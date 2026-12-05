@@ -175,16 +175,23 @@ final class DaemonPolicyTests: XCTestCase {
     func testInitialAboutBlankDoesNotResolveOrCommitTrackedLoad() {
         let requested = NavToken()
         let stray = NavToken()
+        let blankURL = URL(string: "about:blank")
         var tracker = NavigationLoadTracker()
-        tracker.begin()
+        tracker.begin(expectsNonBlankTarget: true)
         XCTAssertNil(tracker.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: TestLoadError(reason: "missing")))
 
         // Implicit initial about:blank callbacks carry nil or an unrelated navigation token.
-        tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(stray))
-        XCTAssertFalse(tracker.didCommit(navigationID: nil))
-        XCTAssertFalse(tracker.didFinish(navigationID: nil))
-        XCTAssertFalse(tracker.didCommit(navigationID: ObjectIdentifier(stray)))
-        XCTAssertFalse(tracker.didFinish(navigationID: ObjectIdentifier(stray)))
+        XCTAssertFalse(tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(stray)))
+        XCTAssertFalse(tracker.didCommit(navigationID: nil, currentURL: blankURL))
+        XCTAssertEqual(
+            tracker.didFinish(navigationID: nil, currentURL: blankURL, blankFallbackError: TestLoadError(reason: "blank")),
+            .ignored
+        )
+        XCTAssertFalse(tracker.didCommit(navigationID: ObjectIdentifier(stray), currentURL: blankURL))
+        XCTAssertEqual(
+            tracker.didFinish(navigationID: ObjectIdentifier(stray), currentURL: blankURL, blankFallbackError: TestLoadError(reason: "blank")),
+            .ignored
+        )
         XCTAssertFalse(tracker.didCommitSinceLoadBegan)
         XCTAssertTrue(tracker.isLoading)
 
@@ -202,10 +209,36 @@ final class DaemonPolicyTests: XCTestCase {
         }
     }
 
+    func testTrackedLoadFinishingOnAboutBlankWithoutTargetFailsClosed() {
+        let requested = NavToken()
+        let blankURL = URL(string: "about:blank")
+        var tracker = NavigationLoadTracker()
+        tracker.begin(expectsNonBlankTarget: true)
+        tracker.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: nil)
+
+        // If WebKit substitutes about:blank on the tracked navigation instead of loading http://127.0.0.1:1/,
+        // neither commit nor finish treats the blank frame as the requested page.
+        XCTAssertFalse(tracker.didCommit(navigationID: ObjectIdentifier(requested), currentURL: blankURL))
+        XCTAssertFalse(tracker.didCommitSinceLoadBegan)
+        XCTAssertEqual(
+            tracker.didFinish(
+                navigationID: ObjectIdentifier(requested),
+                currentURL: blankURL,
+                blankFallbackError: TestLoadError(reason: "blank-fallback")
+            ),
+            .failedBlankFallback
+        )
+        if case .settled(.failure(let err)) = tracker.phase {
+            XCTAssertEqual(err as? TestLoadError, TestLoadError(reason: "blank-fallback"))
+        } else {
+            XCTFail("Expected blank fallback failure, got \(tracker.phase)")
+        }
+    }
+
     func testSynchronousFailureBeforeBindAndWaitIsRetained() {
         let requested = NavToken()
         var tracker = NavigationLoadTracker()
-        tracker.begin()
+        tracker.begin(expectsNonBlankTarget: true)
 
         // WebKit can reject a restricted port synchronously inside `load(_:)` before `bind` or `waitForLoad`.
         XCTAssertTrue(tracker.didFail(
@@ -227,22 +260,31 @@ final class DaemonPolicyTests: XCTestCase {
     func testClientRedirectAfterCommitAdoptsFollowUpNavigation() {
         let initial = NavToken()
         let redirected = NavToken()
+        let startURL = URL(string: "https://example.com/start")
+        let finalURL = URL(string: "https://example.com/final")
         var tracker = NavigationLoadTracker()
-        tracker.begin()
+        tracker.begin(expectsNonBlankTarget: true)
         tracker.bind(navigationID: ObjectIdentifier(initial), missingNavigationError: nil)
 
-        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(initial)))
+        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(initial), currentURL: startURL))
         XCTAssertTrue(tracker.didCommitSinceLoadBegan)
 
         // Inline script navigates to a second URL before the first document's onload finishes.
-        tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(redirected))
+        XCTAssertTrue(tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(redirected)))
         XCTAssertFalse(tracker.didFail(
             navigationID: ObjectIdentifier(initial),
             isCancelled: true,
             error: TestLoadError(reason: "cancelled")
         ))
-        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(redirected)))
-        XCTAssertTrue(tracker.didFinish(navigationID: ObjectIdentifier(redirected)))
+        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(redirected), currentURL: finalURL))
+        XCTAssertEqual(
+            tracker.didFinish(
+                navigationID: ObjectIdentifier(redirected),
+                currentURL: finalURL,
+                blankFallbackError: TestLoadError(reason: "blank")
+            ),
+            .succeeded
+        )
         if case .settled(.success) = tracker.phase {} else {
             XCTFail("Expected settled success after client redirect, got \(tracker.phase)")
         }

@@ -43,6 +43,10 @@ public enum WebKitEngineError: Error, LocalizedError, Sendable {
 final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var loadTracker = NavigationLoadTracker()
+    /// Retains the active `WKNavigation` while `.loading` so `libmalloc` cannot reuse its address
+    /// for a subsequent navigation (`ObjectIdentifier` ABA).
+    private var retainedNavigation: WKNavigation?
+    private var currentTargetDescription: String?
     var isLoading: Bool { loadTracker.isLoading }
     var onDiagnostic: ((DiagnosticEntry) -> Void)?
     var onURLChange: ((URL?) -> Void)?
@@ -59,7 +63,9 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             resumeWaiters(with: .failure(CancellationError()))
         }
         pendingAgentURL = nil
-        loadTracker.begin()
+        retainedNavigation = nil
+        currentTargetDescription = nil
+        loadTracker.begin(expectsNonBlankTarget: false)
     }
 
     /// Marks the main-frame navigation to exactly `url` as requested by the agent, not the page.
@@ -68,13 +74,19 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             resumeWaiters(with: .failure(CancellationError()))
         }
         pendingAgentURL = url
-        loadTracker.begin()
+        retainedNavigation = nil
+        currentTargetDescription = url.absoluteString
+        loadTracker.begin(expectsNonBlankTarget: !NavigationLoadTracker.isBlankOrEmpty(url))
     }
 
     func bindNavigation(_ navigation: WKNavigation?, missingNavigationError: Error?) {
+        if loadTracker.isLoading, let navigation {
+            retainedNavigation = navigation
+        }
         let navID = navigation.map(ObjectIdentifier.init)
         if let immediate = loadTracker.bind(navigationID: navID, missingNavigationError: missingNavigationError) {
             pendingAgentURL = nil
+            retainedNavigation = nil
             resumeWaiters(with: immediate)
         }
     }
@@ -103,6 +115,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
                 let error = WebKitEngineError.navigationTimedOut(urlDescription)
                 self.loadTracker.forceSettle(.failure(error))
                 self.pendingAgentURL = nil
+                self.retainedNavigation = nil
                 self.resumeWaiters(with: .failure(error))
             }
         }
@@ -111,6 +124,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     func cancelAll(error: Error) {
         loadTracker.forceSettle(.failure(error))
         pendingAgentURL = nil
+        retainedNavigation = nil
         resumeWaiters(with: .failure(error))
     }
 
@@ -152,6 +166,9 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             return
         }
         if WebNavigationPolicy.allowsPageInitiatedNavigation(to: url) {
+            if NavigationLoadTracker.isBlankOrEmpty(url) {
+                loadTracker.allowBlankNavigation()
+            }
             decisionHandler(.allow)
             return
         }
@@ -160,12 +177,17 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init))
+        if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
+            retainedNavigation = navigation
+        }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         let wasLoading = loadTracker.isLoading
-        let matched = loadTracker.didCommit(navigationID: navigation.map(ObjectIdentifier.init))
+        let matched = loadTracker.didCommit(
+            navigationID: navigation.map(ObjectIdentifier.init),
+            currentURL: webView.url
+        )
         if matched || !wasLoading {
             onURLChange?(webView.url)
         }
@@ -173,13 +195,29 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let wasLoading = loadTracker.isLoading
-        let matched = loadTracker.didFinish(navigationID: navigation.map(ObjectIdentifier.init))
-        if matched || !wasLoading {
+        let targetDesc = currentTargetDescription ?? "target URL"
+        let fallbackError = WebKitEngineError.navigationFailed(
+            "Navigation to '\(targetDesc)' ended on about:blank without loading target document"
+        )
+        let disposition = loadTracker.didFinish(
+            navigationID: navigation.map(ObjectIdentifier.init),
+            currentURL: webView.url,
+            blankFallbackError: fallbackError
+        )
+        switch disposition {
+        case .ignored:
+            if !wasLoading {
+                onURLChange?(webView.url)
+            }
+        case .succeeded:
             onURLChange?(webView.url)
-        }
-        if matched {
             pendingAgentURL = nil
+            retainedNavigation = nil
             resumeWaiters(with: .success(()))
+        case .failedBlankFallback:
+            pendingAgentURL = nil
+            retainedNavigation = nil
+            resumeWaiters(with: .failure(fallbackError))
         }
     }
 
@@ -193,6 +231,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             error: wrapped
         ) {
             pendingAgentURL = nil
+            retainedNavigation = nil
             resumeWaiters(with: .failure(wrapped))
         }
     }
@@ -211,6 +250,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             error: wrapped
         ) {
             pendingAgentURL = nil
+            retainedNavigation = nil
             resumeWaiters(with: .failure(wrapped))
         }
     }
@@ -219,6 +259,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
         loadTracker.forceSettle(.failure(wrapped))
         pendingAgentURL = nil
+        retainedNavigation = nil
         resumeWaiters(with: .failure(wrapped))
     }
 

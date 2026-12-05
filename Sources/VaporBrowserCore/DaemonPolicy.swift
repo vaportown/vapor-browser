@@ -174,15 +174,18 @@ public enum UpdateInstallGate {
 
 /// Tracks the lifecycle of a single engine-driven main-frame load (`open`, `navigate`, `back`, `reload`).
 ///
-/// Prevents two WebKit timing races from misreporting a failed load as an `about:blank` success:
+/// Prevents WebKit timing and fallback quirks from misreporting a failed load as an `about:blank` success:
 /// 1. **Pre-wait settlement:** WebKit can reject a restricted port (such as `:1`) or invalid target
 ///    synchronously inside `WKWebView.load(_:)` before `waitForLoad` registers its continuation.
 ///    Keeping `.settled(Result)` until the next `begin()` ensures `waitForLoad` rethrows that error
 ///    instead of treating `!isLoading` as success.
 /// 2. **Unrelated navigation callbacks:** A newly created `WKWebView`'s implicit initial
 ///    `about:blank` load (`navigation == nil` or another `WKNavigation` identity) must neither mark
-///    the requested load as committed nor resolve its waiter. Once the tracked load has committed,
-///    a client-side redirect started by that page may adopt the follow-up `WKNavigation` identity.
+///    the requested load as committed nor resolve its waiter. Once the tracked load has committed a
+///    real document, a client-side redirect started by that page may adopt the follow-up identity.
+/// 3. **Silent `about:blank` fallback:** If WebKit finishes the tracked `WKNavigation` for a
+///    non-`about:blank` target while the web view's URL is still empty/`about:blank` (and no explicit
+///    `about:blank` redirect was permitted), the load fails closed instead of returning a blank tab.
 public struct NavigationLoadTracker: Sendable {
     public enum Phase: Sendable {
         case idle
@@ -190,10 +193,17 @@ public struct NavigationLoadTracker: Sendable {
         case settled(Result<Void, Error>)
     }
 
+    public enum FinishDisposition: Equatable, Sendable {
+        case ignored
+        case succeeded
+        case failedBlankFallback
+    }
+
     public private(set) var phase: Phase = .idle
     public private(set) var didCommitSinceLoadBegan = false
     private var boundNavigation = false
     private var activeNavigationID: ObjectIdentifier?
+    private var expectsNonBlankTarget = false
 
     public init() {}
 
@@ -202,11 +212,26 @@ public struct NavigationLoadTracker: Sendable {
         return false
     }
 
-    public mutating func begin() {
+    public static func isBlankOrEmpty(_ url: URL?) -> Bool {
+        guard let raw = url?.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty
+        else {
+            return true
+        }
+        return raw.lowercased() == "about:blank"
+    }
+
+    public mutating func begin(expectsNonBlankTarget: Bool = false) {
         phase = .loading
         didCommitSinceLoadBegan = false
         boundNavigation = false
         activeNavigationID = nil
+        self.expectsNonBlankTarget = expectsNonBlankTarget
+    }
+
+    /// Marks that `decidePolicyFor` explicitly allowed a main-frame navigation to `about:blank`.
+    public mutating func allowBlankNavigation() {
+        expectsNonBlankTarget = false
     }
 
     /// Binds the `WKNavigation` returned by `WKWebView.load` / `goBack` / `reload`.
@@ -233,29 +258,45 @@ public struct NavigationLoadTracker: Sendable {
         return result
     }
 
-    public mutating func didStartProvisionalNavigation(navigationID: ObjectIdentifier?) {
-        guard case .loading = phase, let navigationID else { return }
+    /// Returns `true` when `navigationID` becomes the newly tracked navigation.
+    @discardableResult
+    public mutating func didStartProvisionalNavigation(navigationID: ObjectIdentifier?) -> Bool {
+        guard case .loading = phase, let navigationID else { return false }
         if !boundNavigation && activeNavigationID == nil {
             activeNavigationID = navigationID
-        } else if didCommitSinceLoadBegan {
-            activeNavigationID = navigationID
+            return true
         }
+        if didCommitSinceLoadBegan {
+            activeNavigationID = navigationID
+            return true
+        }
+        return false
     }
 
-    /// Returns `true` when this commit belongs to the tracked load.
+    /// Returns `true` when this commit belongs to the tracked load and committed an expected document.
     @discardableResult
-    public mutating func didCommit(navigationID: ObjectIdentifier?) -> Bool {
+    public mutating func didCommit(navigationID: ObjectIdentifier?, currentURL: URL?) -> Bool {
         guard case .loading = phase, matchesTracked(navigationID) else { return false }
+        if expectsNonBlankTarget && Self.isBlankOrEmpty(currentURL) {
+            return false
+        }
         didCommitSinceLoadBegan = true
         return true
     }
 
-    /// Returns `true` when this finish settles the tracked load with `.success(())`.
-    @discardableResult
-    public mutating func didFinish(navigationID: ObjectIdentifier?) -> Bool {
-        guard case .loading = phase, matchesTracked(navigationID) else { return false }
+    /// Evaluates `didFinish` for `navigationID` against the tracked load and `currentURL`.
+    public mutating func didFinish(
+        navigationID: ObjectIdentifier?,
+        currentURL: URL?,
+        blankFallbackError: @autoclosure () -> Error
+    ) -> FinishDisposition {
+        guard case .loading = phase, matchesTracked(navigationID) else { return .ignored }
+        if expectsNonBlankTarget && Self.isBlankOrEmpty(currentURL) {
+            phase = .settled(.failure(blankFallbackError()))
+            return .failedBlankFallback
+        }
         phase = .settled(.success(()))
-        return true
+        return .succeeded
     }
 
     /// Returns `true` when this error settles the tracked load with `.failure(error)`.

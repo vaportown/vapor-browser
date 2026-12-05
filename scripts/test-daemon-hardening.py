@@ -342,6 +342,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         print("PASS: the daemon never writes screenshot paths; the CLI --out and the MCP bridge save locally")
 
         rpc({"closeTab": {"tabId": tab}})
+    except BaseException:
+        log.flush()
+        sys.stderr.write("\n--- vapor-browser daemon.log tail ---\n")
+        sys.stderr.write(log_path.read_text(errors="replace")[-4000:])
+        sys.stderr.write("\n--- end daemon.log ---\n")
+        raise
     finally:
         fixture.shutdown()
         daemon.terminate()
