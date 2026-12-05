@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="${VAPOR_BROWSER_REPO:-hraness/vapor-browser}"
+REPO="${VAPOR_BROWSER_REPO:-vaportown/vapor-browser}"
 APP_DIR="${APP_DIR:-$HOME/Applications}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 INSTALL_VAPOR_PLUGIN=false

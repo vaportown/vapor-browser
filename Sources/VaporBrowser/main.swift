@@ -1595,7 +1595,7 @@ case "render-marketing":
 
 case "check-updates":
     let feedURL = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
-        ?? "https://github.com/hraness/vapor-browser/releases/latest/download/appcast.xml"
+        ?? "https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml"
     print("vapor-browser v\(appVersion) (build \(VaporBrowserVersion.buildNumber))")
     print("Appcast feed: \(feedURL)")
     if BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path) {
