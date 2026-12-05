@@ -235,6 +235,66 @@ final class DaemonPolicyTests: XCTestCase {
         }
     }
 
+    func testAllowBlankNavigationRequiresPriorCommitAndPreCommitCancelFailsFast() {
+        let requested = NavToken()
+        let blankRedirect = NavToken()
+        let blankURL = URL(string: "about:blank")
+        let pageURL = URL(string: "https://example.com/app")
+
+        // 1. Pre-commit allowBlankNavigation() must not disarm expectsNonBlankTarget.
+        var preCommit = NavigationLoadTracker()
+        preCommit.begin(expectsNonBlankTarget: true)
+        preCommit.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: nil)
+        preCommit.allowBlankNavigation()
+        XCTAssertEqual(
+            preCommit.didFinish(
+                navigationID: ObjectIdentifier(requested),
+                currentURL: blankURL,
+                blankFallbackError: TestLoadError(reason: "still-guarded")
+            ),
+            .failedBlankFallback
+        )
+
+        // 2. Post-commit allowBlankNavigation() allows a committed page to navigate to about:blank.
+        var postCommit = NavigationLoadTracker()
+        postCommit.begin(expectsNonBlankTarget: true)
+        postCommit.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: nil)
+        XCTAssertTrue(postCommit.didCommit(navigationID: ObjectIdentifier(requested), currentURL: pageURL))
+        postCommit.allowBlankNavigation()
+        XCTAssertTrue(postCommit.didStartProvisionalNavigation(navigationID: ObjectIdentifier(blankRedirect)))
+        XCTAssertTrue(postCommit.didCommit(navigationID: ObjectIdentifier(blankRedirect), currentURL: blankURL))
+        XCTAssertEqual(
+            postCommit.didFinish(
+                navigationID: ObjectIdentifier(blankRedirect),
+                currentURL: blankURL,
+                blankFallbackError: TestLoadError(reason: "unexpected")
+            ),
+            .succeeded
+        )
+
+        // 3. Pre-commit cancellation of the bound navigation fails immediately instead of stalling.
+        let other = NavToken()
+        var cancelled = NavigationLoadTracker()
+        cancelled.begin(expectsNonBlankTarget: true)
+        // Prior-load cancellation before bind is ignored.
+        XCTAssertFalse(cancelled.didFail(
+            navigationID: ObjectIdentifier(other),
+            isCancelled: true,
+            error: TestLoadError(reason: "prior-cancel")
+        ))
+        cancelled.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: nil)
+        XCTAssertTrue(cancelled.didFail(
+            navigationID: ObjectIdentifier(requested),
+            isCancelled: true,
+            error: TestLoadError(reason: "provisional-cancel")
+        ))
+        if case .settled(.failure(let err)) = cancelled.phase {
+            XCTAssertEqual(err as? TestLoadError, TestLoadError(reason: "provisional-cancel"))
+        } else {
+            XCTFail("Expected immediate failure on pre-commit cancel, got \(cancelled.phase)")
+        }
+    }
+
     func testSynchronousFailureBeforeBindAndWaitIsRetained() {
         let requested = NavToken()
         var tracker = NavigationLoadTracker()

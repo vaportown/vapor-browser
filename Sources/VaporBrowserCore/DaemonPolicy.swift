@@ -229,8 +229,11 @@ public struct NavigationLoadTracker: Sendable {
         self.expectsNonBlankTarget = expectsNonBlankTarget
     }
 
-    /// Marks that `decidePolicyFor` explicitly allowed a main-frame navigation to `about:blank`.
+    /// Marks that `decidePolicyFor` explicitly allowed a main-frame navigation to `about:blank`
+    /// initiated after the requested page already committed (e.g. a script setting `location.href`).
+    /// Ignored before commit so initial WebKit `about:blank` setup cannot disarm `expectsNonBlankTarget`.
     public mutating func allowBlankNavigation() {
+        guard didCommitSinceLoadBegan else { return }
         expectsNonBlankTarget = false
     }
 
@@ -306,7 +309,16 @@ public struct NavigationLoadTracker: Sendable {
         isCancelled: Bool,
         error: Error
     ) -> Bool {
-        guard !isCancelled, case .loading = phase else { return false }
+        guard case .loading = phase else { return false }
+        if isCancelled {
+            // Ignore cancellation of prior loads during `load(_:)` and post-commit client redirects,
+            // but fail immediately if the bound provisional load itself is cancelled before commit.
+            guard boundNavigation, !didCommitSinceLoadBegan, matchesTracked(navigationID) else {
+                return false
+            }
+            phase = .settled(.failure(error))
+            return true
+        }
         if !boundNavigation && activeNavigationID == nil {
             phase = .settled(.failure(error))
             return true
