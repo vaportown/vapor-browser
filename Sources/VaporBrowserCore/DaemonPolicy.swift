@@ -169,3 +169,119 @@ public enum UpdateInstallGate {
         }
     }
 }
+
+// MARK: - Navigation load tracking
+
+/// Tracks the lifecycle of a single engine-driven main-frame load (`open`, `navigate`, `back`, `reload`).
+///
+/// Prevents two WebKit timing races from misreporting a failed load as an `about:blank` success:
+/// 1. **Pre-wait settlement:** WebKit can reject a restricted port (such as `:1`) or invalid target
+///    synchronously inside `WKWebView.load(_:)` before `waitForLoad` registers its continuation.
+///    Keeping `.settled(Result)` until the next `begin()` ensures `waitForLoad` rethrows that error
+///    instead of treating `!isLoading` as success.
+/// 2. **Unrelated navigation callbacks:** A newly created `WKWebView`'s implicit initial
+///    `about:blank` load (`navigation == nil` or another `WKNavigation` identity) must neither mark
+///    the requested load as committed nor resolve its waiter. Once the tracked load has committed,
+///    a client-side redirect started by that page may adopt the follow-up `WKNavigation` identity.
+public struct NavigationLoadTracker: Sendable {
+    public enum Phase: Sendable {
+        case idle
+        case loading
+        case settled(Result<Void, Error>)
+    }
+
+    public private(set) var phase: Phase = .idle
+    public private(set) var didCommitSinceLoadBegan = false
+    private var boundNavigation = false
+    private var activeNavigationID: ObjectIdentifier?
+
+    public init() {}
+
+    public var isLoading: Bool {
+        if case .loading = phase { return true }
+        return false
+    }
+
+    public mutating func begin() {
+        phase = .loading
+        didCommitSinceLoadBegan = false
+        boundNavigation = false
+        activeNavigationID = nil
+    }
+
+    /// Binds the `WKNavigation` returned by `WKWebView.load` / `goBack` / `reload`.
+    /// Returns an immediate terminal result if `navigationID == nil` and the load is still `.loading`.
+    @discardableResult
+    public mutating func bind(
+        navigationID: ObjectIdentifier?,
+        missingNavigationError: Error?
+    ) -> Result<Void, Error>? {
+        guard case .loading = phase else { return nil }
+        boundNavigation = true
+        if let navigationID {
+            if !didCommitSinceLoadBegan {
+                activeNavigationID = navigationID
+            }
+            return nil
+        }
+        let result: Result<Void, Error> = if let missingNavigationError {
+            .failure(missingNavigationError)
+        } else {
+            .success(())
+        }
+        phase = .settled(result)
+        return result
+    }
+
+    public mutating func didStartProvisionalNavigation(navigationID: ObjectIdentifier?) {
+        guard case .loading = phase, let navigationID else { return }
+        if !boundNavigation && activeNavigationID == nil {
+            activeNavigationID = navigationID
+        } else if didCommitSinceLoadBegan {
+            activeNavigationID = navigationID
+        }
+    }
+
+    /// Returns `true` when this commit belongs to the tracked load.
+    @discardableResult
+    public mutating func didCommit(navigationID: ObjectIdentifier?) -> Bool {
+        guard case .loading = phase, matchesTracked(navigationID) else { return false }
+        didCommitSinceLoadBegan = true
+        return true
+    }
+
+    /// Returns `true` when this finish settles the tracked load with `.success(())`.
+    @discardableResult
+    public mutating func didFinish(navigationID: ObjectIdentifier?) -> Bool {
+        guard case .loading = phase, matchesTracked(navigationID) else { return false }
+        phase = .settled(.success(()))
+        return true
+    }
+
+    /// Returns `true` when this error settles the tracked load with `.failure(error)`.
+    @discardableResult
+    public mutating func didFail(
+        navigationID: ObjectIdentifier?,
+        isCancelled: Bool,
+        error: Error
+    ) -> Bool {
+        guard !isCancelled, case .loading = phase else { return false }
+        if !boundNavigation && activeNavigationID == nil {
+            phase = .settled(.failure(error))
+            return true
+        }
+        guard matchesTracked(navigationID) else { return false }
+        phase = .settled(.failure(error))
+        return true
+    }
+
+    /// Settles unconditionally (timeout, tab close, or WebContent crash), preserving `didCommitSinceLoadBegan`.
+    public mutating func forceSettle(_ result: Result<Void, Error>) {
+        phase = .settled(result)
+    }
+
+    private func matchesTracked(_ navigationID: ObjectIdentifier?) -> Bool {
+        guard let navigationID, let activeNavigationID else { return false }
+        return navigationID == activeNavigationID
+    }
+}

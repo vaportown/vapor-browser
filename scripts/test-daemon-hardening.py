@@ -207,11 +207,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
             time.sleep(0.2)
         print("PASS: the 65th concurrent connection gets 503 and capacity returns when connections close")
 
-        # --- A failed open leaves no tab behind.
-        result = rpc({"openTab": {"url": "http://127.0.0.1:1/", "ephemeral": True}})
-        assert not result["ok"], result
-        tabs = rpc({"listTabs": {}})
-        assert tabs["ok"] and tabs["data"] == [], tabs
+        # --- A failed open leaves no tab behind (both restricted port :1 and closed TCP port).
+        closed_port = free_port()
+        for bad_url in ("http://127.0.0.1:1/", f"http://127.0.0.1:{closed_port}/"):
+            result = rpc({"openTab": {"url": bad_url, "ephemeral": True}})
+            assert not result["ok"], (bad_url, result)
+            tabs = rpc({"listTabs": {}})
+            assert tabs["ok"] and tabs["data"] == [], (bad_url, tabs)
         print("PASS: a failed open closes its tab")
 
         # A page that committed but is still loading a subresource at the timeout is kept, with a

@@ -42,7 +42,8 @@ public enum WebKitEngineError: Error, LocalizedError, Sendable {
 @MainActor
 final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
-    private(set) var isLoading = false
+    private var loadTracker = NavigationLoadTracker()
+    var isLoading: Bool { loadTracker.isLoading }
     var onDiagnostic: ((DiagnosticEntry) -> Void)?
     var onURLChange: ((URL?) -> Void)?
     /// The exact URL of a load the agent asked for (`open`, `navigate`). The main-frame navigation
@@ -51,18 +52,31 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     private var pendingAgentURL: URL?
     /// Whether the main frame committed a document since the current load began. A load that
     /// times out after committing has a usable page; one that never committed has nothing.
-    private(set) var didCommitSinceLoadBegan = false
+    var didCommitSinceLoadBegan: Bool { loadTracker.didCommitSinceLoadBegan }
 
     func beginNavigation() {
-        isLoading = true
-        didCommitSinceLoadBegan = false
+        if !waiters.isEmpty {
+            resumeWaiters(with: .failure(CancellationError()))
+        }
+        pendingAgentURL = nil
+        loadTracker.begin()
     }
 
     /// Marks the main-frame navigation to exactly `url` as requested by the agent, not the page.
     func beginAgentNavigation(to url: URL) {
-        isLoading = true
-        didCommitSinceLoadBegan = false
+        if !waiters.isEmpty {
+            resumeWaiters(with: .failure(CancellationError()))
+        }
         pendingAgentURL = url
+        loadTracker.begin()
+    }
+
+    func bindNavigation(_ navigation: WKNavigation?, missingNavigationError: Error?) {
+        let navID = navigation.map(ObjectIdentifier.init)
+        if let immediate = loadTracker.bind(navigationID: navID, missingNavigationError: missingNavigationError) {
+            pendingAgentURL = nil
+            resumeWaiters(with: immediate)
+        }
     }
 
     private func isPendingAgentNavigation(_ url: URL?) -> Bool {
@@ -71,37 +85,36 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func waitForLoad(urlDescription: String, timeoutSeconds: Double = 20.0) async throws {
-        if !isLoading {
+        switch loadTracker.phase {
+        case .idle:
             return
+        case .settled(let result):
+            try result.get()
+            return
+        case .loading:
+            break
         }
         let waiterId = UUID()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             waiters[waiterId] = continuation
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(timeoutSeconds))
-                guard let self else { return }
-                if let pending = self.waiters.removeValue(forKey: waiterId) {
-                    self.isLoading = false
-                    self.pendingAgentURL = nil
-                    pending.resume(throwing: WebKitEngineError.navigationTimedOut(urlDescription))
-                }
+                guard let self, self.waiters[waiterId] != nil else { return }
+                let error = WebKitEngineError.navigationTimedOut(urlDescription)
+                self.loadTracker.forceSettle(.failure(error))
+                self.pendingAgentURL = nil
+                self.resumeWaiters(with: .failure(error))
             }
         }
     }
 
     func cancelAll(error: Error) {
-        isLoading = false
+        loadTracker.forceSettle(.failure(error))
         pendingAgentURL = nil
-        let current = waiters
-        waiters.removeAll()
-        for (_, cont) in current {
-            cont.resume(throwing: error)
-        }
+        resumeWaiters(with: .failure(error))
     }
 
-    private func completeAll(with result: Result<Void, Error>) {
-        isLoading = false
-        pendingAgentURL = nil
+    private func resumeWaiters(with result: Result<Void, Error>) {
         let current = waiters
         waiters.removeAll()
         for (_, cont) in current {
@@ -147,25 +160,41 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        isLoading = true
+        loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init))
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        didCommitSinceLoadBegan = true
-        onURLChange?(webView.url)
+        let wasLoading = loadTracker.isLoading
+        let matched = loadTracker.didCommit(navigationID: navigation.map(ObjectIdentifier.init))
+        if matched || !wasLoading {
+            onURLChange?(webView.url)
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        onURLChange?(webView.url)
-        completeAll(with: .success(()))
+        let wasLoading = loadTracker.isLoading
+        let matched = loadTracker.didFinish(navigationID: navigation.map(ObjectIdentifier.init))
+        if matched || !wasLoading {
+            onURLChange?(webView.url)
+        }
+        if matched {
+            pendingAgentURL = nil
+            resumeWaiters(with: .success(()))
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         let nsErr = error as NSError
-        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled {
-            return
+        let isCancelled = nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled
+        let wrapped = WebKitEngineError.navigationFailed(error.localizedDescription)
+        if loadTracker.didFail(
+            navigationID: navigation.map(ObjectIdentifier.init),
+            isCancelled: isCancelled,
+            error: wrapped
+        ) {
+            pendingAgentURL = nil
+            resumeWaiters(with: .failure(wrapped))
         }
-        completeAll(with: .failure(WebKitEngineError.navigationFailed(error.localizedDescription)))
     }
 
     func webView(
@@ -174,14 +203,23 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         withError error: Error
     ) {
         let nsErr = error as NSError
-        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled {
-            return
+        let isCancelled = nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled
+        let wrapped = WebKitEngineError.navigationFailed(error.localizedDescription)
+        if loadTracker.didFail(
+            navigationID: navigation.map(ObjectIdentifier.init),
+            isCancelled: isCancelled,
+            error: wrapped
+        ) {
+            pendingAgentURL = nil
+            resumeWaiters(with: .failure(wrapped))
         }
-        completeAll(with: .failure(WebKitEngineError.navigationFailed(error.localizedDescription)))
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        completeAll(with: .failure(WebKitEngineError.navigationFailed("WebKit content process terminated.")))
+        let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
+        loadTracker.forceSettle(.failure(wrapped))
+        pendingAgentURL = nil
+        resumeWaiters(with: .failure(wrapped))
     }
 
     // MARK: - WKUIDelegate
@@ -623,7 +661,13 @@ public final class WebKitEngine: BrowserEngine {
             var timeoutWarning: String?
             if targetURL.absoluteString != "about:blank" {
                 handle.delegate.beginAgentNavigation(to: targetURL)
-                handle.webView.load(URLRequest(url: targetURL))
+                let navigation = handle.webView.load(URLRequest(url: targetURL))
+                handle.delegate.bindNavigation(
+                    navigation,
+                    missingNavigationError: WebKitEngineError.navigationFailed(
+                        "WebKit did not start navigation to '\(targetURL.absoluteString)'"
+                    )
+                )
                 do {
                     try await handle.delegate.waitForLoad(urlDescription: targetURL.absoluteString)
                 } catch WebKitEngineError.navigationTimedOut(let description)
@@ -665,7 +709,13 @@ public final class WebKitEngine: BrowserEngine {
 
         return try await withActiveTab(handle) {
             handle.delegate.beginAgentNavigation(to: targetURL)
-            handle.webView.load(URLRequest(url: targetURL))
+            let navigation = handle.webView.load(URLRequest(url: targetURL))
+            handle.delegate.bindNavigation(
+                navigation,
+                missingNavigationError: WebKitEngineError.navigationFailed(
+                    "WebKit did not start navigation to '\(targetURL.absoluteString)'"
+                )
+            )
             try await handle.delegate.waitForLoad(urlDescription: targetURL.absoluteString)
 
             let finalURL = handle.webView.url?.absoluteString ?? record.url
@@ -909,7 +959,8 @@ public final class WebKitEngine: BrowserEngine {
             let didGoBack = handle.webView.canGoBack
             if didGoBack {
                 handle.delegate.beginNavigation()
-                handle.webView.goBack()
+                let navigation = handle.webView.goBack()
+                handle.delegate.bindNavigation(navigation, missingNavigationError: nil)
                 try? await handle.delegate.waitForLoad(urlDescription: "back", timeoutSeconds: 10.0)
             }
 
@@ -930,7 +981,8 @@ public final class WebKitEngine: BrowserEngine {
 
         return try await withActiveTab(handle) {
             handle.delegate.beginNavigation()
-            handle.webView.reload()
+            let navigation = handle.webView.reload()
+            handle.delegate.bindNavigation(navigation, missingNavigationError: nil)
             try? await handle.delegate.waitForLoad(urlDescription: record.url, timeoutSeconds: 15.0)
 
             let currentURL = handle.webView.url?.absoluteString ?? record.url

@@ -166,4 +166,85 @@ final class DaemonPolicyTests: XCTestCase {
         XCTAssertFalse(same("https://example.com/", "data:text/html,hi"))
         XCTAssertFalse(same("data:text/html,a", "data:text/html,b"))
     }
+
+    // MARK: - Navigation load tracking
+
+    private final class NavToken {}
+    private struct TestLoadError: Error, Equatable { let reason: String }
+
+    func testInitialAboutBlankDoesNotResolveOrCommitTrackedLoad() {
+        let requested = NavToken()
+        let stray = NavToken()
+        var tracker = NavigationLoadTracker()
+        tracker.begin()
+        XCTAssertNil(tracker.bind(navigationID: ObjectIdentifier(requested), missingNavigationError: TestLoadError(reason: "missing")))
+
+        // Implicit initial about:blank callbacks carry nil or an unrelated navigation token.
+        tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(stray))
+        XCTAssertFalse(tracker.didCommit(navigationID: nil))
+        XCTAssertFalse(tracker.didFinish(navigationID: nil))
+        XCTAssertFalse(tracker.didCommit(navigationID: ObjectIdentifier(stray)))
+        XCTAssertFalse(tracker.didFinish(navigationID: ObjectIdentifier(stray)))
+        XCTAssertFalse(tracker.didCommitSinceLoadBegan)
+        XCTAssertTrue(tracker.isLoading)
+
+        // When the requested navigation then fails (e.g. connection refused), the load fails cleanly.
+        XCTAssertTrue(tracker.didFail(
+            navigationID: ObjectIdentifier(requested),
+            isCancelled: false,
+            error: TestLoadError(reason: "refused")
+        ))
+        XCTAssertFalse(tracker.isLoading)
+        if case .settled(.failure(let err)) = tracker.phase {
+            XCTAssertEqual(err as? TestLoadError, TestLoadError(reason: "refused"))
+        } else {
+            XCTFail("Expected settled failure, got \(tracker.phase)")
+        }
+    }
+
+    func testSynchronousFailureBeforeBindAndWaitIsRetained() {
+        let requested = NavToken()
+        var tracker = NavigationLoadTracker()
+        tracker.begin()
+
+        // WebKit can reject a restricted port synchronously inside `load(_:)` before `bind` or `waitForLoad`.
+        XCTAssertTrue(tracker.didFail(
+            navigationID: ObjectIdentifier(requested),
+            isCancelled: false,
+            error: TestLoadError(reason: "restricted-port")
+        ))
+        XCTAssertNil(tracker.bind(
+            navigationID: ObjectIdentifier(requested),
+            missingNavigationError: TestLoadError(reason: "missing")
+        ))
+        if case .settled(.failure(let err)) = tracker.phase {
+            XCTAssertEqual(err as? TestLoadError, TestLoadError(reason: "restricted-port"))
+        } else {
+            XCTFail("Expected pre-wait failure to remain settled, got \(tracker.phase)")
+        }
+    }
+
+    func testClientRedirectAfterCommitAdoptsFollowUpNavigation() {
+        let initial = NavToken()
+        let redirected = NavToken()
+        var tracker = NavigationLoadTracker()
+        tracker.begin()
+        tracker.bind(navigationID: ObjectIdentifier(initial), missingNavigationError: nil)
+
+        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(initial)))
+        XCTAssertTrue(tracker.didCommitSinceLoadBegan)
+
+        // Inline script navigates to a second URL before the first document's onload finishes.
+        tracker.didStartProvisionalNavigation(navigationID: ObjectIdentifier(redirected))
+        XCTAssertFalse(tracker.didFail(
+            navigationID: ObjectIdentifier(initial),
+            isCancelled: true,
+            error: TestLoadError(reason: "cancelled")
+        ))
+        XCTAssertTrue(tracker.didCommit(navigationID: ObjectIdentifier(redirected)))
+        XCTAssertTrue(tracker.didFinish(navigationID: ObjectIdentifier(redirected)))
+        if case .settled(.success) = tracker.phase {} else {
+            XCTFail("Expected settled success after client redirect, got \(tracker.phase)")
+        }
+    }
 }
