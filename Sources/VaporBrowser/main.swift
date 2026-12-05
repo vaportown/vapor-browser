@@ -1595,13 +1595,13 @@ case "render-marketing":
 
 case "check-updates":
     let feedURL = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
-        ?? "https://github.com/hraness/vapor-browser/releases/latest/download/appcast.xml"
+        ?? "https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml"
     print("vapor-browser v\(appVersion) (build \(VaporBrowserVersion.buildNumber))")
     print("Appcast feed: \(feedURL)")
     if BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path) {
         print("Automatic updates: handled by the app this copy is bundled in; Sparkle is disabled here.")
     } else if Bundle.main.bundleURL.pathExtension == "app", Bundle.main.bundleIdentifier != nil {
-        print("Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon quits.")
+        print("Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon is idle.")
     } else {
         print("Automatic updates: install VaporBrowser.app to enable Sparkle 2 background updates in daemon mode (`vapor-browser serve`).")
     }

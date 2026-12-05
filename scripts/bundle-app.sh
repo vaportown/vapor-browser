@@ -162,7 +162,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>SUFeedURL</key>
-    <string>https://github.com/hraness/vapor-browser/releases/latest/download/appcast.xml</string>
+    <string>https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>xGTS/XMx40zx4cg4pYuaosFSzpG27wYBP2C+2ik7i44=</string>
     <key>SUEnableAutomaticChecks</key>

@@ -12,6 +12,7 @@ All notable changes to Vapor Browser will be documented in this file.
 - **The daemon no longer writes screenshot files.** The `path` argument let any caller write a PNG anywhere the daemon's user can. The daemon now only returns the image. `vapor-browser screenshot --out` still saves the file, and the `vapor-browser mcp` bridge saves `browser_screenshot`'s `path` on the agent's machine.
 - **Sturdier HTTP handling.** Chunked request bodies are decoded as they arrive instead of from the start on every packet, the CRLF after each chunk is checked, and `Transfer-Encoding` values other than `chunked` (or alongside `Content-Length`) are refused. More than 64 open connections get a 503, a client has 5 seconds to send its request headers, and a client that stops reading a response is disconnected after 60 seconds.
 - **MCP fixes.** `GET /mcp` returns 405 instead of 404, and JSON-RPC parse errors include `"id": null`.
+- **Moved to `vaportown/vapor-browser`.** Updates the Sparkle `SUFeedURL` appcast feed, `install.sh` default repository, and shared macOS release workflow reference to `vaportown/*`.
 
 ## 0.4.3
 
