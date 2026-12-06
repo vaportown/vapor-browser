@@ -84,6 +84,25 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'pull_request' && 1 || 7 }}
 
+  shipping-build:
+    name: Optimized build (Xcode 26.3)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      # The signed archive uses Swift 6.2.4 on this image. Keep that compiler covered
+      # alongside the newer SDK used for the macOS test and performance checks.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Compile both shipping executables
+        run: |
+          swift --version
+          swift build -c release
+
   formal-tla:
     name: Formal (TLA+ model check & trace validation)
     needs: changes

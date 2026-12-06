@@ -47,7 +47,7 @@ public actor BrowserHistoryStore {
         [.int(Int64(max(0, min(200, limit)))), .int(Int64(max(0, offset)))]
     }
 
-    private func touch(_ session: HistorySession, at: Int64, db: HistorySQLite) throws {
+    private static func touch(_ session: HistorySession, at: Int64, db: HistorySQLite) throws {
         guard Self.validID(session.id), (try? StoreId.normalizeProfile(session.profile)) == session.profile,
             session.source != .human || session.profile == HistorySession.desktopProfile
         else {
@@ -100,7 +100,7 @@ public actor BrowserHistoryStore {
                 )
             }.first
             if let old, old.session != session.id || old.url != location { throw BrowserHistoryError.invalidSession }
-            try touch(session, at: old?.visited ?? instant, db: db)
+            try Self.touch(session, at: old?.visited ?? instant, db: db)
             var fields = old.map { Self.fields($0.metadata) } ?? [:]
             fields.merge(supplied) { _, new in new }
             fields = BrowserHistoryPrivacy.metadata(fields, url: url)
@@ -188,8 +188,11 @@ public actor BrowserHistoryStore {
             ownerID: r.string(4), message: r.string(5), status: status, requestedAt: date(r.number(7)),
             finishedAt: r.optional(8) == nil ? nil : date(r.number(8)))
     }
+    private static func handoff(_ id: String, in db: HistorySQLite) throws -> HistoryHandoff? {
+        try db.rows(requestColumns + " WHERE h.id=?", [.text(id)], map: request).first
+    }
     public func handoff(id: String) throws -> HistoryHandoff? {
-        try db().rows(Self.requestColumns + " WHERE h.id=?", [.text(id)], map: Self.request).first
+        try Self.handoff(id, in: db())
     }
     public func pendingHandoffs(profile: String? = nil) throws -> [HistoryHandoff] {
         let scope = profile == nil ? "" : "AND s.profile=?"
@@ -207,7 +210,7 @@ public actor BrowserHistoryStore {
         let db = try db()
         let instant = Self.ms(at)
         return try db.transaction {
-            if let existing = try handoff(id: id) {
+            if let existing = try Self.handoff(id, in: db) {
                 let original = try db.rows("SELECT original FROM handoffs WHERE id=?", [.text(id)]) { $0.data(0) }.first
                 guard existing.sessionID == session.id, existing.tabID == session.tabID,
                     existing.profile == session.profile, existing.ownerID == ownerID,
@@ -221,7 +224,7 @@ public actor BrowserHistoryStore {
                 "SELECT id FROM handoffs WHERE session=? AND state='needsYou'", [.text(session.id)]
             ) { $0.string(0) }
             guard active.isEmpty else { throw BrowserHistoryError.conflictingRequest }
-            try touch(session, at: instant, db: db)
+            try Self.touch(session, at: instant, db: db)
             try db.run(
                 "INSERT INTO handoffs(id,session,owner,msg,original,state,requested) VALUES(?,?,?,?,?,'needsYou',?)",
                 [
@@ -229,14 +232,14 @@ public actor BrowserHistoryStore {
                     .blob(Data(SHA256.hash(data: Data(msg.utf8)))), .int(instant),
                 ])
             try db.bump()
-            guard let request = try handoff(id: id) else { throw BrowserHistoryError.invalidHandoff }
+            guard let request = try Self.handoff(id, in: db) else { throw BrowserHistoryError.invalidHandoff }
             return request
         }
     }
     public func updateHandoff(id: String, message: String) throws -> HistoryHandoff {
         let db = try db()
         return try db.transaction {
-            guard let existing = try handoff(id: id) else { throw BrowserHistoryError.invalidHandoff }
+            guard let existing = try Self.handoff(id, in: db) else { throw BrowserHistoryError.invalidHandoff }
             guard existing.status == .needsYou else { return existing }
             guard let msg = BrowserHistoryPrivacy.text(message, max: 2048) else {
                 throw BrowserHistoryError.invalidHandoff
@@ -244,7 +247,7 @@ public actor BrowserHistoryStore {
             if msg == existing.message { return existing }
             try db.run("UPDATE handoffs SET msg=? WHERE id=? AND state='needsYou'", [.text(msg), .text(id)])
             try db.bump()
-            guard let changed = try handoff(id: id) else { throw BrowserHistoryError.invalidHandoff }
+            guard let changed = try Self.handoff(id, in: db) else { throw BrowserHistoryError.invalidHandoff }
             return changed
         }
     }
@@ -253,7 +256,7 @@ public actor BrowserHistoryStore {
         guard status != .needsYou else { throw BrowserHistoryError.invalidHandoff }
         let db = try db()
         return try db.transaction {
-            guard let existing = try handoff(id: id) else { return nil }
+            guard let existing = try Self.handoff(id, in: db) else { return nil }
             guard existing.status == .needsYou else { return existing }
             let instant = max(Self.ms(at), Self.ms(existing.requestedAt))
             try db.run(
@@ -262,7 +265,7 @@ public actor BrowserHistoryStore {
             try db.run(
                 "UPDATE sessions SET updated=max(updated,?) WHERE id=?", [.int(instant), .text(existing.sessionID)])
             try db.bump()
-            return try handoff(id: id)
+            return try Self.handoff(id, in: db)
         }
     }
     public func interruptHandoffs(ownerID: String, at: Date = Date()) throws {
