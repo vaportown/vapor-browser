@@ -84,6 +84,8 @@ curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/script
 
 This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, checks its SHA-256, and links `vapor-browser` into `~/.local/bin`. It needs an Apple silicon Mac with macOS 14 or later, and no Xcode. Pin a version or change the location with `sh -s -- --version <X.Y.Z> --app-dir /Applications --prefix <dir>`.
 
+Open Vapor Browser from Applications to browse directly. Enter a web address in the window to visit it. This window uses its own website data store, separate from the profiles that agents use.
+
 To build from source instead (Swift 6 toolchain):
 
 ```bash

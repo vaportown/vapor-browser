@@ -463,7 +463,19 @@ final class TabHandle {
             else {
                 return
             }
-            NSWorkspace.shared.open(url)
+            let workspace = NSWorkspace.shared
+            // Select the target explicitly so a change of default browser cannot send
+            // the blocked ceremony back to Vapor, including another installed copy.
+            let preferred = workspace.urlForApplication(toOpen: url)
+            let candidates = [preferred].compactMap { $0 } + workspace.urlsForApplications(toOpen: url)
+            guard let browser = candidates.first(where: { candidate in
+                guard let identifier = Bundle(url: candidate)?.bundleIdentifier else { return false }
+                return identifier != "town.vapor.browser"
+            }) else {
+                NSLog("Vapor Browser could not find another browser for the security-key handoff.")
+                return
+            }
+            workspace.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
         }
         handoffSession.onWindowHidden = { [weak self] in
             self?.handoffPresented = false
@@ -541,6 +553,7 @@ private final class EngineMonitorHolder: @unchecked Sendable {
 ///   `showWindow(tabId:visible:true)` is explicitly requested.
 @MainActor
 public final class WebKitEngine: BrowserEngine {
+    var hasVisibleDesktopWindow: (() -> Bool)?
     private var ledger = BrowserSessionLedger(recordTrace: false)
     private var tabs: [String: TabHandle] = [:]
     private var tabOrder: [String] = []
@@ -1299,7 +1312,7 @@ public final class WebKitEngine: BrowserEngine {
 
     private func updateActivationPolicyIfNoWindowsVisible() {
         let anyVisible = tabs.values.contains { $0.window.isVisible }
-        if !anyVisible {
+        if !anyVisible, hasVisibleDesktopWindow?() != true {
             NSApp.setActivationPolicy(.accessory)
         }
     }

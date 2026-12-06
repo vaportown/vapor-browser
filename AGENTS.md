@@ -37,6 +37,11 @@
 - Start with the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` through `host-run --mode=heavy --lane=mac-ui` and inspect all four PNG checkpoints.
 - This journey runs the actual AppKit footer and WKWebView offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, actual handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Native journey replays use the `mac-ui` lane. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
 
+## Standalone browser journey
+
+- Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` through `host-run --mode=heavy --lane=mac-ui` with full Xcode and inspect the four PNGs.
+- The journey renders the shipping AppKit window and WKWebView offscreen with a nonpersistent website store and an ephemeral loopback server. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a second valid page after the error. Keep focus and live accounts out of this fixture.
+
 ## README and site images
 
 - `docs/images/handoff-*.png` are rendered by the shipping window code, not drawn. `vapor-browser render-marketing <dir>` (`Sources/VaporBrowser/MarketingRenderer.swift`) builds the real handoff window offscreen with a nonpersistent website store and a synthetic sign-in page, and writes 2080×1400 PNGs. No network, no frontmost window, no real account.

@@ -147,6 +147,20 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>Vapor Browser</string>
     <key>CFBundleExecutable</key>
     <string>vapor-browser</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>town.vapor.browser.web</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>http</string>
+                <string>https</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>

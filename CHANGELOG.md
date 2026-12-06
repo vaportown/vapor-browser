@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser will be documented in this file.
 
+## 0.5.0
+
+- Open Vapor Browser from Finder to browse in a window with an address field. Vapor Browser can open HTTP and HTTPS links from macOS and keeps its browsing data separate from agent profiles.
+- When Vapor Browser is your default browser, the sign-in handoff can open the page in another registered browser.
+
 ## 0.4.4
 
 - **Web pages can no longer send a tab to local files.** A page could use `window.open`, a `target="_blank"` link, a plain link or `location` to move its tab to a `file:`, `data:` or `javascript:` URL, and the agent would then read that content through `eval` or `snapshot`. Pages may now only navigate to `http:` and `https:`; blocked attempts show up in `logs`. URLs you open yourself with `open` or `navigate` are unchanged.

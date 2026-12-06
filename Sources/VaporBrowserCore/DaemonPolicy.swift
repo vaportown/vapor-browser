@@ -109,6 +109,8 @@ public enum NoArgumentLaunch {
     public enum Action: Equatable, Sendable {
         /// A person ran the binary in a terminal: print help.
         case printHelp
+        /// LaunchServices opened the bundle without an installed agent service.
+        case openDesktop
         /// LaunchServices (Finder, Sparkle relaunch, `open`) started the app: ask launchd to
         /// start the installed service instead of exiting with the service down.
         case kickstartService
@@ -126,12 +128,11 @@ public enum NoArgumentLaunch {
         guard meaningful.isEmpty,
               runningFromAppBundle,
               !stdinIsTerminal,
-              !stdoutIsTerminal,
-              launchAgentInstalled
+              !stdoutIsTerminal
         else {
             return .printHelp
         }
-        return .kickstartService
+        return launchAgentInstalled ? .kickstartService : .openDesktop
     }
 }
 
