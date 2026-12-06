@@ -105,10 +105,10 @@ Agents then drive tabs with epoch-verified refs:
 
 ```bash
 vapor-browser open https://console.example.com --profile work
-vapor-browser snapshot tab-1
-vapor-browser click tab-1 @e7 --epoch 1
-vapor-browser wait tab-1 --text "Deployed"
-vapor-browser show tab-1 --wait --message "Enter the 6-digit code from your authenticator"
+vapor-browser snapshot tab_1
+vapor-browser click tab_1 @e7 --epoch 1
+vapor-browser wait tab_1 --text "Deployed"
+vapor-browser show tab_1 --wait --message "Enter the 6-digit code from your authenticator"
 ```
 
 Local CLI commands auto-start the service if it is offline. Check status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
@@ -117,7 +117,7 @@ Local CLI commands auto-start the service if it is offline. Check status with `v
 
 Opening Vapor Browser from Finder or the Dock displays a chronological timeline of sessions with **Needs you** requests pinned at the top. Open any request, complete the step in its browser window, and choose **Return to agent**; closing the window or choosing **Cancel** reports cancellation, and a process exit marks the request `interrupted` on recovery.
 
-Press `⌘L` to focus the omnibar: enter a URL or hostname to navigate, press `Return` from Home to search history, or press `Return` from a webpage to search the web (`↑`/`↓` and `Return` pick a suggestion, `Tab` autocompletes, `Esc` dismisses, `⌘Y` opens history, and `⌘,` opens cookie settings).
+Press `⌘L` to focus the omnibar: enter a URL or hostname to navigate, press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
 
 Agents can record provenance when opening persistent tabs, search profile or desktop history, and poll durable handoffs across disconnects:
 
@@ -125,22 +125,22 @@ Agents can record provenance when opening persistent tabs, search profile or des
 vapor-browser open https://example.org/garden --profile research --agent-session job-47 --reason "Find the planting guide"
 vapor-browser history search "planting guide" --profile research --limit 10
 vapor-browser history search "planting guide" --desktop
-vapor-browser handoff request tab-1 --message "Verify the planting dates, then choose Return to agent"
+vapor-browser handoff request tab_1 --message "Verify the planting dates, then choose Return to agent"
 vapor-browser handoff status <request-id>
 ```
 
 Repeating an identical `handoff request` returns the same request ID (`needsYou`, `done`, `cancelled`, or `interrupted`); changing the instruction requires finishing the active request first. History is stored in local SQLite with full-text search over titles, Open Graph fields, and session reasons, plus on-device sentence embeddings when macOS provides a model. Ephemeral tabs, recognized mailbox and authentication routes, URL credentials, query strings, and fragments are excluded from indexing.
 
-In **Settings -> Cookies**, select the desktop store or any named agent profile to inspect cookies by site, vendor summary, attributes, expiry, and first-observed timestamp (with a link to the matching session when unique), or delete individual cookies and stores after confirmation.
+In **Settings -> Cookies**, select the desktop store or any named agent profile to inspect cookies by site, vendor summary, attributes, expiry, and first-observed timestamp. Unique visits link back to their matching session, and you can delete individual cookies or full profile stores after confirmation.
 
 ## Teach a demonstrated workflow
 
 Open a page in a persistent profile and record a reusable sequence of clicks and text inputs:
 
 ```bash
-vapor-browser teach tab-1 --as catalog.search
-vapor-browser capabilities tab-1
-vapor-browser run tab-1 catalog.search --json '{"input1":"lamp"}'
+vapor-browser teach tab_1 --as catalog.search
+vapor-browser capabilities tab_1
+vapor-browser run tab_1 catalog.search --json '{"input1":"lamp"}'
 ```
 
 Select **Start teaching** in the native window, demonstrate up to 32 clicks and text-field edits on a single HTTPS or localhost document, and choose **Return to agent** to save (or **Cancel** to discard). The recorder stores control identifiers (`id` or `data-testid`, plus distinct visible labels for buttons and links) and omits typed values so secrets never enter workflow definitions.

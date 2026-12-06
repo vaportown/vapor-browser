@@ -38,9 +38,9 @@ Prefer the `vapor-browser` CLI over raw MCP in terminal coding agents (Claude Co
 
 ## Learned workflows
 
-Use `vapor-browser capabilities <tabId>` to discover workflows for an open tab. A workflow with `matchesPage: true` can run on that page using the listed string inputs. Run `vapor-browser run <tabId> <name> --json '{"input1":"lamp"}'`. You approve text fills in the native window and perform demonstrated clicks directly on the visible page. A `needsReview` result requires verifying the previous action before starting another run.
+Use `vapor-browser capabilities <tabId>` to discover workflows for an open tab. A workflow with `matchesPage: true` can run on that page using the listed string inputs. Run `vapor-browser run <tabId> <name> --json '{"input1":"lamp"}'`. The user approves text fills in the native window and performs demonstrated clicks directly on the visible page. A `needsReview` result requires verifying the previous action before starting another run.
 
-To record a workflow, run `vapor-browser teach <tabId> --as <name>`. Select **Start teaching**, demonstrate the clicks and text fields, and choose **Return to agent** to save. Typed values are omitted from the saved spec, and the command returns the path to the editable offline `transform.js` module.
+To record a workflow, run `vapor-browser teach <tabId> --as <name>`. The user selects **Start teaching**, demonstrates the clicks and text fields, and chooses **Return to agent** to save. Typed values are omitted from the saved spec, and the command returns the path to the editable offline `transform.js` module.
 
 ## Vision fallback (`<canvas>` and custom widgets)
 
@@ -65,7 +65,7 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 
 ## Session history and polling handoffs
 
-Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record session provenance. Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for your direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"` and poll `handoff status <request-id>` (`needsYou`, `done`, `cancelled`, or `interrupted`). Continue consequential actions only after the user completes the requested step and you verify the resulting page state.
+Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record session provenance. Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for the user's direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"` and poll `handoff status <request-id>` (`needsYou`, `done`, `cancelled`, or `interrupted`). Continue consequential actions only after the user completes the requested step and you verify the resulting page state.
 
 ## Daemon and packaging
 
