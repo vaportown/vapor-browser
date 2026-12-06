@@ -7,9 +7,7 @@
 <h1 align="center">Vapor Browser</h1>
 
 <p align="center">
-  Sign in to a site once in an isolated WebKit profile that every coding agent shares, separate from your personal Chrome.
-  <br />
-  Free for Apple silicon Macs (macOS 14+) under FSL-1.1-MIT.
+  Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). Sign in once, hand off 2FA in a native window, and skip personal Chrome.
   <br /><br />
   <a href="#install">Install</a>
   ·
@@ -38,10 +36,10 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 
 - **One sign-in per site, shared across agents.** Sign-ins live in isolated named profiles such as `work` or `staging`. Claude Code, Codex, Antigravity, and any MCP client operate their own tabs in the same profile concurrently.
 - **Sign-ins survive subscription switches.** Profiles belong to your Mac rather than an AI vendor account. When [Vapor](https://github.com/vaportown/vapor) rotates a session to another Claude or Codex subscription at a quota limit, your browser profiles remain signed in.
-- **Interactive and reconnectable handoffs.** When a site asks for a password, 2FA code, or CAPTCHA, the agent opens the native window with a one-line prompt (`show --wait`) or queues a durable polling request (`handoff request`) until you click **Return to agent**.
-- **Demonstrated workflows with step review.** Record up to 32 clicks and text-field edits once (`vapor-browser teach`), then replay them with fresh inputs (`vapor-browser run`) while approving fills and clicks on the visible page.
-- **Separate browser data and cookie inspection.** Safari and Chrome keep their own profiles. Vapor Browser stores desktop browsing separately from named agent profiles, indexes searchable session history in local SQLite, and provides a per-profile cookie inspector.
-- **Epoch-verified element snapshots.** `snapshot` assigns short refs (`@e1`, `@e2`) and a monotonic epoch; `click` and `type` verify the epoch and fail closed if the DOM navigated or mutated.
+- **Interactive and reconnectable handoffs.** On a password, 2FA code, or CAPTCHA, the agent opens the window (`show --wait`) or queues a polling handoff (`handoff request`). Control returns when you click **Return to agent**.
+- **Demonstrated workflows with step review.** Record up to 32 clicks and edits (`vapor-browser teach`). Replay them with fresh inputs (`vapor-browser run`) while approving fills and clicks on the visible page.
+- **Separate browser data and cookie inspection.** Safari and Chrome keep their own profiles. Vapor Browser isolates desktop browsing from agent profiles, indexes searchable history in local SQLite, and includes a cookie inspector.
+- **Misclick-proof page snapshots.** `snapshot` numbers controls (`@e1`, `@e2`) and stamps a page version (`--epoch`). `click` and `type` stop instead of clicking a wrong button if the page changed.
 
 ## Why not a Chrome profile
 
@@ -54,9 +52,9 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 | Sign-in and 2FA handoff | Varies by tool | Varies by tool | Native footer message with `Return to agent` waiter |
 | Setup | None | Create, launch, and maintain a separate profile | Single install |
 
-Chrome 136 stopped honoring `--remote-debugging-port` on the default profile because malware abused it to steal cookies ([Chrome for Developers](https://developer.chrome.com/blog/remote-debugging-port)), though newer Chrome releases allow attaching to your everyday profile after an approval dialog. Chrome DevTools MCP documents that an attached agent can access everything in that browser. Playwright MCP documents that a persistent profile locks to one browser process at a time and is not a security boundary.
+Chrome 136 stopped honoring `--remote-debugging-port` on the default profile because malware abused it to steal cookies ([Chrome for Developers](https://developer.chrome.com/blog/remote-debugging-port)). Newer Chrome releases allow attaching to your everyday profile after an approval dialog, and Chrome DevTools MCP notes that an attached agent can access everything in that browser. Playwright MCP documents that a persistent profile locks to one browser process at a time and is not a security boundary.
 
-Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable; use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
+Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
 
 ## Sign-in handoff flow
 
@@ -92,7 +90,7 @@ cd vapor-browser
 ## Quickstart
 
 1. Sign in to a site inside a named profile, then click **Return to agent**.
-2. Install the background LaunchAgent on `127.0.0.1:7846`.
+2. Start the background browser service so tabs stay ready across agent runs.
 3. Print the CLI skill instructions for your agents.
 
 ```bash
@@ -101,7 +99,7 @@ vapor-browser service install
 vapor-browser skill
 ```
 
-Agents then drive tabs with epoch-verified refs:
+Agents then inspect and click elements using snapshot-versioned refs:
 
 ```bash
 vapor-browser open https://console.example.com --profile work
@@ -117,11 +115,11 @@ Local CLI commands auto-start the service if it is offline. Check status with `v
 
 When a site asks for a file during a handoff, use the site's upload control and select the file in the macOS picker. Then click **Return to agent**.
 
-Opening Vapor Browser from Finder or the Dock displays a chronological timeline of sessions with **Needs you** requests pinned at the top. Open any request, complete the step in its browser window, and choose **Return to agent**; closing the window or choosing **Cancel** reports cancellation, and a process exit marks the request `interrupted` on recovery.
+Opening Vapor Browser from Finder or the Dock displays a chronological timeline of sessions with **Needs you** requests pinned at the top. Open any request, complete the step in its browser window, and choose **Return to agent**. Closing the window or choosing **Cancel** reports cancellation, and a process exit marks the request `interrupted` on recovery.
 
-Press `⌘L` to focus the omnibar: enter a URL or hostname to navigate, press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
+Press `⌘L` to focus the omnibar and enter a URL or hostname to navigate. Press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
 
-Agents can record provenance when opening persistent tabs, search profile or desktop history, and poll durable handoffs across disconnects:
+Agents can tag persistent tabs with their session ID and task reason, search profile or desktop history, and poll durable handoffs across disconnects:
 
 ```sh
 vapor-browser open https://example.org/garden --profile research --agent-session job-47 --reason "Find the planting guide"
@@ -145,7 +143,7 @@ vapor-browser capabilities tab_1
 vapor-browser run tab_1 catalog.search --json '{"input1":"lamp"}'
 ```
 
-Select **Start teaching** in the native window, demonstrate up to 32 clicks and text-field edits on a single HTTPS or localhost document, and choose **Return to agent** to save (or **Cancel** to discard). The recorder stores control identifiers (`id` or `data-testid`, plus distinct visible labels for buttons and links) and omits typed values so secrets never enter workflow definitions.
+Select **Start teaching** in the native window and demonstrate up to 32 clicks and text-field edits on one HTTPS or localhost page. Choose **Return to agent** to save, or **Cancel** to discard. The recorder stores control identifiers (`id` or `data-testid`, plus distinct visible labels for buttons and links) and omits typed values so secrets never enter workflow definitions.
 
 `teach` also writes an editable `transform.js` module that maps named string inputs to the demonstrated steps inside an isolated QuickJS worker. The worker enforces CPU, heap, and output caps with zero network or browser APIs. During `run`, you review and approve text fills in the native window and perform clicks on the visible control. If an invocation is interrupted, `run` returns `needsReview` so you can verify the page state before resuming at the first unverified step. All three commands are exposed over MCP as `browser_teach`, `browser_capabilities`, and `browser_run`.
 
@@ -167,7 +165,7 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 
 Add `--json` for machine-readable output, or omit `--agent` to print all configurations. Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
-## Daemon endpoints and request admission
+## Local daemon endpoints and request checks
 
 `vapor-browser serve` listens on `127.0.0.1:7846`:
 
@@ -178,18 +176,18 @@ Add `--json` for machine-readable output, or omit `--agent` to print all configu
 
 The daemon caps open tabs at 16 (evicting least-recently-used hidden tabs first), closes hidden tabs idle past 30 minutes, and sheds idle hidden tabs under macOS memory pressure. Visible, minimized, and handoff tabs are never evicted. Configure limits with `--max-tabs`, `--idle-ttl`, and `--listen <host:port>` (or `VAPOR_BROWSER_URL`).
 
-### Request admission rules
+### Local request checks
 
-Because requests operate signed-in profiles, the HTTP server enforces strict header rules before reading any request body:
+Because requests operate signed-in profiles, the HTTP server checks request headers before reading any body:
 
-- **Browser origins are rejected.** Any request carrying an `Origin` header or CORS preflight is refused, and no CORS headers are emitted. A web page open in Safari or Chrome on the same Mac cannot drive your profiles (`--allow-origin http://localhost:6274` admits one explicit origin).
+- **Browser origins are rejected.** Any request carrying an `Origin` header or CORS preflight is refused, and no CORS headers are emitted. A web page open in Safari or Chrome on the same Mac cannot drive your profiles (`--allow-origin http://localhost:6274` allows one explicit origin).
 - **DNS rebinding is rejected.** `Host` must match a loopback name, the configured `--listen` address, or an explicit `--allow-host <name>`.
 - **Non-loopback listeners require bearer auth.** Binding outside loopback requires `--auth-token-file <path>` (`chmod 600`) or `VAPOR_BROWSER_SERVE_TOKEN` (unless `--allow-unauthenticated` is passed on a trusted network).
 - **Main-frame navigation is restricted to `http:` and `https:`.** Web pages cannot redirect or `window.open` a tab to `file:`, `data:`, or `javascript:` URLs.
 
 ### Remote access from Linux or cloud VMs
 
-Forward port `7846` over [Rex](https://www.superlogical.com/rex) or SSH:
+Forward port `7846` over [Rex](https://www.superlogical.com/rex), Superlogical's programmable terminal, or SSH:
 
 ```bash
 rex forward 7846:127.0.0.1:7846     # or: ssh -N -L 7846:127.0.0.1:7846 you@your-mac
@@ -208,12 +206,12 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is exposed both on the CLI and as an MCP tool (21 MCP tools total across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP):
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 21 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
 | `tabs` | `browser_tabs` | List open browser tabs, optionally filtered by profile. | `--profile <name>` |
-| `open` | `browser_open` | Open a new tab bound to a persistent profile or a non-persistent store, with optional session provenance. | `[url]`, `--profile <name>`, `--ephemeral`, `--agent-session <id>`, `--reason <text>` |
+| `open` | `browser_open` | Open a new tab bound to a persistent profile or a non-persistent store, with optional session and task tags. | `[url]`, `--profile <name>`, `--ephemeral`, `--agent-session <id>`, `--reason <text>` |
 | `navigate` | `browser_navigate` | Navigate an open tab, incrementing its snapshot epoch and invalidating prior refs. | `<tabId> <url>` |
 | `wait` | `browser_wait` | Wait for a CSS selector or visible text before taking a snapshot. | `<tabId>`, `--selector`, `--text`, `--timeout` |
 | `snapshot` | `browser_snapshot` | Capture a compact interactive element tree (`@e1`, `@e2`, ...) and current epoch. | `<tabId>`, `--selector`, `--max-elements`, `--out`, `--json` |
@@ -237,12 +235,13 @@ Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--messag
 ## Vapor suite
 
 - **[vapor.town](https://vapor.town)**: product overview, documentation, and Cloud Relay
-- **[vapor](https://github.com/vaportown/vapor)**: CLI wrapper (`vapor claude`, `vapor codex`, `vapor agy`) and local `vapord` coordinator for macOS and Linux
-- **[vapor-mac](https://github.com/vaportown/vapor-mac)**: menu bar app (`⌘⇧V`), full session window (`⌘O`), and iOS companion
+- **[vapor](https://github.com/vaportown/vapor)**: pools your coding subscriptions and rotates sessions in place at a quota limit
+- **[vapor-mac](https://github.com/vaportown/vapor-mac)**: menu bar app (`⌘⇧V`), desktop session window (`⌘O`), and iOS companion
+- **[vapor-trail](https://github.com/vaportown/vapor-trail)**: prices local coding transcripts in cents (`fuel`) and forecasts quota runway
 - **[vapor-plugin-claude-reset](https://github.com/vaportown/vapor-plugin-claude-reset)**: optional helper that claims Claude's free resets in an isolated WebKit store
-- **[vapor-diagrams](https://github.com/vaportown/vapor-diagrams)**: zero-dependency TypeScript SVG architecture diagram engine and CLI
-- **[vapor-music](https://github.com/vaportown/vapor-music)**: URL-encoded ASCII score language, pure-JavaScript synthesizer, and generative composer
-- **[vapor-forum](https://github.com/vaportown/vapor-forum)**: planned architecture of local-first SQLite channels, task claims, and decisions for agents
+- **[vapor-diagrams](https://github.com/vaportown/vapor-diagrams)**: renders matching light and dark architecture SVGs from JSON specs
+- **[vapor-music](https://github.com/vaportown/vapor-music)**: text music scores that fit in a shareable URL, with a pure-JavaScript synthesizer and composer
+- **[vapor-forum](https://github.com/vaportown/vapor-forum)**: architecture blueprints for shared project threads, task claims, and saved decisions
 
 <a id="verification--architecture"></a>
 ## Verification & architecture
