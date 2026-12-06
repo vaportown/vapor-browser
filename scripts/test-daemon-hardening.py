@@ -232,6 +232,17 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert opened["ok"], opened
         tab = opened["data"]["tabId"]
 
+        # Exercise the shipping CLI and RPC on the private daemon. An ephemeral tab
+        # may discover capabilities but cannot persist a demonstration or start a replay.
+        discover = subprocess.run([str(binary), "capabilities", tab, "--url", base],
+                                  env=environment, capture_output=True, text=True, timeout=10)
+        assert discover.returncode == 0 and json.loads(discover.stdout) == [], discover.stderr
+        for operation in ({"teachWorkflow": {"tabId": tab, "name": "demo"}},
+                          {"runWorkflow": {"tabId": tab, "name": "demo", "inputs": {}}}):
+            denied = rpc(operation)
+            assert not denied["ok"] and "persistent profile" in denied["error"], denied
+        print("PASS: real CLI discovery and ephemeral workflow isolation")
+
         def tab_state():
             value = rpc({"eval": {"tabId": tab, "expression": "JSON.stringify([location.href, document.title, document.body ? document.body.innerText : ''])"}})
             assert value["ok"], value

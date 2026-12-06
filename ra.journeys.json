@@ -38,6 +38,34 @@
         "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
       ]
     },
+    "confirm-workflow-step": {
+      "title": "Review and approve one recorded workflow action",
+      "start": "Open a workflow confirmation on a synthetic offscreen tab window. Requires full Xcode and the mac-ui host-run lane.",
+      "steps": [
+        {
+          "action": "Review the proposed action, profile and site in the native sheet.",
+          "expect": "The full description and both controls fit in the sheet. Return has no approval shortcut.",
+          "image": "05-workflow-confirmation.png"
+        },
+        {
+          "action": "Choose Allow once, then cancel the next request.",
+          "expect": "The first request resolves approved. The second resolves declined and the tab remains open."
+        },
+        {
+          "action": "Interrupt the request or close its parent window during review.",
+          "expect": "Each pending approval resolves declined and the host can start a fresh review."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "WorkflowPromptTests"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/WorkflowPrompt.swift",
+        "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
+      ]
+    },
     "browse-from-address": {
       "title": "Open a page from the standalone browser and recover from an unsupported address",
       "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode and the mac-ui host-run lane.",
@@ -58,7 +86,7 @@
           "image": "03-unsupported-address.png"
         },
         {
-          "action": "Open another valid HTTP address.",
+          "action": "Open a valid HTTPS address.",
           "expect": "WebKit renders the new page and clears the error.",
           "image": "04-recovered.png"
         }

@@ -4,6 +4,7 @@ import PackageDescription
 
 var packageDependencies: [Package.Dependency] = []
 var packageProducts: [Product] = [
+    .executable(name: "vapor-engram-worker", targets: ["VaporEngramWorker"]),
     .library(
         name: "VaporBrowserCore",
         targets: ["VaporBrowserCore"]
@@ -11,8 +12,12 @@ var packageProducts: [Product] = [
 ]
 var packageTargets: [Target] = [
     .target(
-        name: "VaporBrowserCore"
+        name: "CQuickJS",
+        exclude: ["LICENSE", "UNICODE-LICENSE", "PROVENANCE.json"],
+        cSettings: [.define("_GNU_SOURCE"), .define("QUICKJS_NG_BUILD")]
     ),
+    .executableTarget(name: "VaporEngramWorker", dependencies: ["CQuickJS"]),
+    .target(name: "VaporBrowserCore"),
     .testTarget(
         name: "VaporBrowserCoreTests",
         dependencies: ["VaporBrowserCore"]
