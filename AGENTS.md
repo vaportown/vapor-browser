@@ -40,7 +40,8 @@
 ## Standalone browser journey
 
 - Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` through `host-run --mode=heavy --lane=mac-ui` with full Xcode and inspect the four PNGs.
-- The journey renders the shipping AppKit window and WKWebView offscreen with a nonpersistent website store and an ephemeral loopback server. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a second valid page after the error. Keep focus and live accounts out of this fixture.
+- The journey renders the shipping AppKit window and WKWebView offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
+- CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. To replay after building, run `python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"` through the `mac-ui` lane. This smoke test opens a window.
 
 ## README and site images
 

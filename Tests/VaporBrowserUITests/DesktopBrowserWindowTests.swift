@@ -1,5 +1,4 @@
 import AppKit
-import Network
 import WebKit
 import XCTest
 @testable import VaporBrowserUI
@@ -8,14 +7,22 @@ final class DesktopBrowserWindowTests: XCTestCase {
     @MainActor
     func testAddressNavigationAndRecovery() throws {
         NSApplication.shared.finishLaunching()
-        let server = try DesktopPageFixture()
-        defer { server.stop() }
-        try waitUntil("starting the loopback listener") { server.port != nil }
-        let port = try XCTUnwrap(server.port)
-        let start = "http://localhost:\(port)/start"
-        let restored = "http://localhost:\(port)/recovered"
+        let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
+        let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
+        let pages = [
+            start: page(title: "Fixture", heading: "Vapor Browser fixture"),
+            restored: page(title: "Recovered", heading: "You’re back online"),
+        ]
+        var requests: [URL] = []
 
-        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true)
+        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true) { webView, request in
+            guard let url = request.url, let html = pages[url] else {
+                XCTFail("The journey requested an unexpected address.")
+                return nil
+            }
+            requests.append(url)
+            return webView.loadSimulatedRequest(request, responseHTML: html)
+        }
         defer { controller.window.close() }
         controller.show()
         XCTAssertTrue(controller.isVisible)
@@ -27,29 +34,34 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.webView.configuration.websiteDataStore.isPersistent)
         try capture(controller, named: "01-address-on-launch.png")
 
-        controller.addressField.stringValue = start
+        controller.addressField.stringValue = start.absoluteString
         controller.submitAddress()
         try waitForPage("Fixture", controller: controller)
-        XCTAssertEqual(controller.addressField.stringValue, start)
+        XCTAssertEqual(requests, [start])
+        XCTAssertEqual(controller.webView.url, start)
+        XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
         XCTAssertFalse(controller.webView.isHidden)
         try capture(controller, named: "02-page-open.png")
 
         controller.window.setContentSize(controller.window.contentMinSize)
         controller.addressField.stringValue = "file:///private/unsupported"
         controller.submitAddress()
-        XCTAssertEqual(controller.webView.url?.absoluteString, start)
+        XCTAssertEqual(requests, [start])
+        XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.statusLabel.stringValue, "Enter a valid HTTP or HTTPS address.")
         XCTAssertFalse(controller.statusLabel.isHidden)
         controller.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification))
-        try waitUntil("restoring the committed address") { controller.addressField.stringValue == start }
+        try waitUntil("restoring the committed address") { controller.addressField.stringValue == start.absoluteString }
         XCTAssertFalse(controller.statusLabel.isHidden, "Returning focus to the rendered page keeps the error visible.")
         controller.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertFalse(controller.toolbar.hasAmbiguousLayout)
         try capture(controller, named: "03-unsupported-address.png")
 
-        XCTAssertTrue(controller.open(try XCTUnwrap(URL(string: restored))))
+        XCTAssertTrue(controller.open(restored))
         try waitForPage("Recovered", controller: controller)
-        XCTAssertEqual(controller.addressField.stringValue, restored)
+        XCTAssertEqual(requests, [start, restored])
+        XCTAssertEqual(controller.webView.url, restored)
+        XCTAssertEqual(controller.addressField.stringValue, restored.absoluteString)
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
         try capture(controller, named: "04-recovered.png")
@@ -76,6 +88,17 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
     }
 
+    private func page(title: String, heading: String) -> String {
+        """
+        <!doctype html><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+        <link rel="icon" href="data:,">
+        <title>\(title)</title>
+        <style>body{margin:34px;background:#f6f4ee;color:#222;font:16px -apple-system}h1{font-size:26px}</style>
+        <h1>\(heading)</h1><p>Sample page for the standalone browser journey.</p>
+        """
+    }
+
     @MainActor
     private func waitUntil(_ operation: @autoclosure () -> String, timeout: TimeInterval = 3, _ ready: () -> Bool) throws {
         let deadline = Date().addingTimeInterval(timeout)
@@ -93,16 +116,21 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let toolbar = controller.toolbar
         let page = controller.webView
         var pageSnapshot: Result<NSImage, Error>?
-        if page.url != nil, !page.isHidden {
-            let configuration = WKSnapshotConfiguration()
-            configuration.afterScreenUpdates = false
-            page.takeSnapshot(with: configuration) { image, error in
+        if let url = page.url, DesktopBrowserWindowController.accepts(url), !page.isHidden {
+            page.takeSnapshot(with: nil) { image, error in
                 if let image { pageSnapshot = .success(image) }
                 else { pageSnapshot = .failure(error ?? DesktopFixtureError.timeout("capturing \(name)")) }
             }
             try waitUntil("capturing \(name)") { pageSnapshot != nil }
         }
         let imageForPage = try pageSnapshot?.get()
+        if let imageForPage {
+            let pixels = try XCTUnwrap(imageForPage.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+            let background = try XCTUnwrap(pixels.colorAt(x: pixels.pixelsWide - 30, y: pixels.pixelsHigh - 30)?.usingColorSpace(.sRGB))
+            XCTAssertEqual(background.redComponent, 246.0 / 255, accuracy: 0.04)
+            XCTAssertEqual(background.greenComponent, 244.0 / 255, accuracy: 0.04)
+            XCTAssertEqual(background.blueComponent, 238.0 / 255, accuracy: 0.04)
+        }
         content.displayIfNeeded()
         let chrome = try XCTUnwrap(toolbar.layer)
         let image = NSImage(size: content.bounds.size)
@@ -134,55 +162,6 @@ private enum DesktopFixtureError: LocalizedError {
         switch self {
         case .timeout(let operation): "Timed out while \(operation)."
         case .navigation(let detail): "Fixture navigation failed. \(detail)"
-        }
-    }
-}
-
-/// Serves only the two synthetic pages from an ephemeral loopback port.
-private final class DesktopPageFixture {
-    private let listener: NWListener
-    private let queue = DispatchQueue(label: "vapor.desktop-page-fixture")
-
-    init() throws {
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        listener = try NWListener(using: parameters)
-        let queue = self.queue
-        listener.newConnectionHandler = { connection in
-            connection.start(queue: queue)
-            Self.receive(on: connection)
-        }
-        listener.start(queue: queue)
-    }
-
-    var port: UInt16? { listener.port?.rawValue }
-
-    func stop() { listener.cancel() }
-
-    private static func receive(on connection: NWConnection, request: Data = Data()) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { content, _, complete, error in
-            var request = request
-            if let content { request.append(content) }
-            guard request.count < 16_384, error == nil else {
-                connection.cancel()
-                return
-            }
-            let line = String(decoding: request, as: UTF8.self)
-            guard line.contains("\r\n\r\n") else {
-                if complete { connection.cancel() }
-                else { receive(on: connection, request: request) }
-                return
-            }
-            let recovered = line.hasPrefix("GET /recovered ")
-            let title = recovered ? "Recovered" : "Fixture"
-            let heading = recovered ? "You’re back online" : "Vapor Browser fixture"
-            let body = """
-                <!doctype html><meta charset="utf-8"><title>\(title)</title>
-                <style>body{margin:34px;background:#f6f4ee;color:#222;font:16px -apple-system}h1{font-size:26px}</style>
-                <h1>\(heading)</h1><p>Local page for the standalone browser journey.</p>
-                """
-            let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
-            connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
         }
     }
 }

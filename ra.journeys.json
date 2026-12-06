@@ -40,7 +40,7 @@
     },
     "browse-from-address": {
       "title": "Open a page from the standalone browser and recover from an unsupported address",
-      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and an ephemeral loopback fixture. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode and the mac-ui host-run lane.",
       "steps": [
         {
           "action": "Show the standalone browser window.",

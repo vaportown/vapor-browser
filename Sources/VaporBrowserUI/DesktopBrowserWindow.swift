@@ -11,14 +11,24 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let webView: WKWebView
 
     private let offscreen: Bool
+    private let loadRequest: @MainActor (WKWebView, URLRequest) -> WKNavigation?
     private var navigation: WKNavigation?
     private var committedURL: URL?
     private var addressObservation: NSKeyValueObservation?
     private let backButton: HandoffActionButton
     private let forwardButton: HandoffActionButton
 
-    public init(dataStore: WKWebsiteDataStore, offscreen: Bool = false) {
+    public convenience init(dataStore: WKWebsiteDataStore, offscreen: Bool = false) {
+        self.init(dataStore: dataStore, offscreen: offscreen) { $0.load($1) }
+    }
+
+    init(
+        dataStore: WKWebsiteDataStore,
+        offscreen: Bool,
+        loadRequest: @escaping @MainActor (WKWebView, URLRequest) -> WKNavigation?
+    ) {
         self.offscreen = offscreen
+        self.loadRequest = loadRequest
         let rect = NSRect(x: 0, y: 0, width: 1060, height: 720)
         let window = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
         self.window = window
@@ -101,7 +111,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         // A newly typed destination must never label an older, still interactive document.
         webView.isHidden = committedURL != nil
         setStatus("")
-        navigation = webView.load(URLRequest(url: url))
+        navigation = loadRequest(webView, URLRequest(url: url))
         return true
     }
 
