@@ -199,6 +199,7 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         // Agent profiles always use named data stores, including the profile named "default".
         let browser = DesktopBrowserWindowController(dataStore: .default())
         let handoffs = SessionHandoffs.shared
+        browser.liveHandoffs = { await TransientHandoffs.shared.list() }
         browser.onCheckPendingHandoffs = { try? await handoffs.recover() }
         browser.onFocusHandoff = { try await handoffs.focus($0) }
         desktopBrowser = browser

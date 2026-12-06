@@ -131,7 +131,10 @@ final class ObservedCookies {
             saved = false
         }
         for index in snapshot.indices {
-            snapshot[index].origin = persisted[snapshot[index].observationID] ?? candidates[snapshot[index].observationID]
+            // A newer observation from another process can supersede this WebKit reply.
+            if let origin = persisted[snapshot[index].observationID], origin.firstSeen <= started {
+                snapshot[index].origin = origin
+            }
         }
         let shouldNotify = !ready || items != snapshot || wasSaved != saved
         items = snapshot

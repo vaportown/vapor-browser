@@ -59,6 +59,20 @@ public struct HistoryHandoff: Codable, Equatable, Sendable, Identifiable {
     public let status: HistoryHandoffStatus
     public let requestedAt: Date
     public let finishedAt: Date?
+
+    public init(id: String, sessionID: String, tabID: String?, profile: String, ownerID: String,
+                message: String, status: HistoryHandoffStatus, requestedAt: Date, finishedAt: Date? = nil) {
+        self.id = id
+        self.sessionID = sessionID
+        self.tabID = tabID
+        self.profile = profile
+        self.ownerID = ownerID
+        self.message = message
+        self.status = status
+        self.requestedAt = requestedAt
+        self.finishedAt = finishedAt
+    }
+
 }
 
 public enum BrowserHistoryError: Error, Equatable, LocalizedError, Sendable {

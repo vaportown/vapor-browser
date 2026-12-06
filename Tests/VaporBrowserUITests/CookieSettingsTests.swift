@@ -41,13 +41,29 @@ final class CookieSettingsTests: XCTestCase {
         XCTAssertEqual(again[key], baseline)
         let lateEmpty = try await first.reconcile(scope: .desktop, candidates: [:], observedAt: Date(timeIntervalSinceReferenceDate: 101))
         XCTAssertEqual(lateEmpty[key], baseline)
-        let other = try await second.reconcile(scope: .profile("default"), candidates: [key: linked], observedAt: linked.firstSeen)
+        let other = try await first.reconcile(scope: .profile("default"), candidates: [key: linked], observedAt: linked.firstSeen)
         XCTAssertEqual(other[key], linked)
         _ = try await second.reconcile(scope: .desktop, candidates: [:], observedAt: Date(timeIntervalSinceReferenceDate: 103))
         let stale = try await first.reconcile(scope: .desktop, candidates: [key: baseline], observedAt: baseline.firstSeen)
         XCTAssertTrue(stale.isEmpty)
-        let recreated = try await second.reconcile(scope: .desktop, candidates: [key: linked], observedAt: Date(timeIntervalSinceReferenceDate: 104))
-        XCTAssertEqual(recreated[key], linked)
+        // The first observer still holds the session link returned by the archive, while
+        // another observer has already recorded that this profile no longer has the cookie.
+        _ = try await second.reconcile(scope: .profile("default"), candidates: [:], observedAt: Date(timeIntervalSinceReferenceDate: 103))
+        let recreatedAt = Date(timeIntervalSinceReferenceDate: 104)
+        let recreated = try await first.reconcile(scope: .profile("default"), candidates: other, observedAt: recreatedAt)
+        XCTAssertEqual(recreated[key], CookieOrigin(firstSeen: recreatedAt, inBaseline: false, visit: nil))
+
+        // Empty inventories can advance the watermark without rewriting the plist. The
+        // stale observation falls between these two empty reads and still predates absence.
+        let emptyScope = CookieScope.profile("initially-empty")
+        _ = try await second.reconcile(scope: emptyScope, candidates: [:], observedAt: baseline.firstSeen)
+        _ = try await second.reconcile(scope: emptyScope, candidates: [:], observedAt: recreatedAt)
+        let now = Date(timeIntervalSinceReferenceDate: 105)
+        let freshKey = CookieKey(try cookie("locale")).fingerprint
+        let fresh = CookieOrigin(firstSeen: now, inBaseline: false, visit: linked.visit)
+        let newlyPresent = try await first.reconcile(scope: emptyScope, candidates: [key: linked, freshKey: fresh], observedAt: now)
+        XCTAssertEqual(newlyPresent[key], CookieOrigin(firstSeen: now, inBaseline: false, visit: nil))
+        XCTAssertEqual(newlyPresent[freshKey], fresh)
         let bytes = try Data(contentsOf: dir.appendingPathComponent("desktop.plist"))
         XCTAssertNil(bytes.range(of: Data("fixture-only-value".utf8)))
         XCTAssertNil(bytes.range(of: Data("sessionid".utf8)))
@@ -61,8 +77,9 @@ final class CookieSettingsTests: XCTestCase {
         let other = WKWebsiteDataStore.nonPersistent()
         let ga = try cookie("_ga")
         let login = try cookie("sessionid")
+        // Each ephemeral store brings up its own WebKit resources.
+        let seedOtherStore = Task { @MainActor in await other.httpCookieStore.setCookie(ga) }
         await store.httpCookieStore.setCookie(ga)
-        await other.httpCookieStore.setCookie(ga)
         let inventory = observations.inventory(scope: .desktop, store: store)
         await inventory.refresh()
         XCTAssertTrue(try XCTUnwrap(inventory.items.first?.origin).inBaseline)
@@ -81,7 +98,7 @@ final class CookieSettingsTests: XCTestCase {
         window.contentView = view
         window.showOffscreen()
         defer { window.close() }
-        await inventory.refresh()
+        await seedOtherStore.value
         try click("sessionid,", in: view)
         try checkpoint(view, name: "01-cookie-details.png")
         try click("Open matching session,", in: view)
@@ -133,12 +150,7 @@ final class CookieSettingsTests: XCTestCase {
 
     private func checkpoint(_ view: NSView, name: String) throws {
         guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
-        view.layoutSubtreeIfNeeded()
-        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
-        let location = URL(fileURLWithPath: dir, isDirectory: true)
-        try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
-        let data = try XCTUnwrap(image.representation(using: .png, properties: [:]))
-        try data.write(to: location.appendingPathComponent(name))
+        let url = URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name)
+        try NativeCheckpoint.write(view: view, to: url)
     }
 }

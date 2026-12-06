@@ -139,8 +139,13 @@ final class BrowserHistoryTests: XCTestCase {
         let location = dir.appendingPathComponent("index.sqlite")
         let encoder: @Sendable (String) async -> HistoryVector? = { text in
             let t = text.lowercased()
-            let v = (t.contains("feline") || t.contains("kitten")) ? [0.3, 1.0, -0.7] : [-0.4, -1.0, 0.6]
-            return HistoryVector(model: "fixture/en/v1", values: v)
+            // Apple's installed English model scored the related sentences around 0.40,
+            // between an unrelated outerwear page (0.27) and identical text (1.0).
+            let values: [Double]
+            if t.contains("kitten") { values = [1, 0] }
+            else if t.contains("feline") { values = [0.4, 0.917] }
+            else { values = [0.27, 0.963] }
+            return HistoryVector(model: "fixture/en/v1", values: values)
         }
         let history = BrowserHistoryStore(databaseURL: location, embedding: encoder)
         let session = HistorySession(id: "animals", profile: "work", source: .agent)

@@ -23,7 +23,7 @@ extension WebKitEngine {
                 throw WorkflowProblem("This workflow name is already in use on this origin.")
             }
             let scope = "\(name) · \(tab.profile) · \(origin)"
-            self.presentWindow(for: tab, message: "Demonstrate the workflow, then choose Return to agent to save it.", resetDefaultIfNil: true)
+            try self.presentWindow(for: tab, message: "Demonstrate the workflow, then choose Return to agent to save it.", resetDefaultIfNil: true)
             defer { tab.handoffSession.returnToAgent() }
             let allowed = await tab.workflowPrompt.ask(in: tab.window, title: "Teach a workflow", detail:
                 "\(scope)\n\nDemonstrate button clicks and text fields on this page. Field contents are omitted. Your actions on the website take effect while you teach. Cancel the handoff to discard the demonstration.", accept: "Start teaching")
@@ -56,7 +56,7 @@ extension WebKitEngine {
                 guard pending.plan.scope == scope else {
                     throw WorkflowProblem("Restore the original workflow revision and open the teaching page before reviewing the pending action.")
                 }
-                self.presentWindow(for: tab, message: "Check the outcome of the previous workflow action.", resetDefaultIfNil: true)
+                try self.presentWindow(for: tab, message: "Check the outcome of the previous workflow action.", resetDefaultIfNil: true)
                 defer { tab.handoffSession.returnToAgent() }
                 let target = record.steps.indices.contains(pending.step) ? record.steps[pending.step].key : "previously recorded control"
                 let detail = "\(context)\nStep \(pending.step + 1) · \(target)\n\nInspect the visible account and the result. Verifying this action ends this invocation."
@@ -89,7 +89,7 @@ extension WebKitEngine {
             ]))
             let signature = LearnedWorkflow.digest(String(decoding: signatureData, as: UTF8.self))
             try self.checkWorkflowTab(tab, url: url)
-            self.presentWindow(for: tab, message: "Review the workflow and its target before each action.", resetDefaultIfNil: true)
+            try self.presentWindow(for: tab, message: "Review the workflow and its target before each action.", resetDefaultIfNil: true)
             defer { tab.handoffSession.returnToAgent() }
             let previous = try journal.progress()
             if let previous, previous.status == .running && previous.signature != signature {
@@ -143,7 +143,7 @@ extension WebKitEngine {
                             verified = try await document.verifyFill(value)
                         } else {
                             try await document.armClick()
-                            self.presentWindow(for: tab, message: "Click “\(label)” yourself. Check the result, then choose Return to agent.", resetDefaultIfNil: true)
+                            try self.presentWindow(for: tab, message: "Click “\(label)” yourself. Check the result, then choose Return to agent.", resetDefaultIfNil: true)
                             let result = await tab.waitForHandoff()
                             if result.status == "done" {
                                 verified = try await document.didClick()

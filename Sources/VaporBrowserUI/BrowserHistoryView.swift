@@ -25,6 +25,8 @@ final class BrowserHistoryView: NSView {
     private var changeTask: Task<Void, Never>?
     private var lastRevision: Int64?
     var openURL: (URL) -> Void = { _ in }
+    var liveHandoffs: (() async -> [HistoryHandoff])?
+    private var transient: [HistoryHandoff] = []
     var checkPendingHandoffs: (() async -> Void)?
     private var nextOwnerCheck = Date.distantPast
     var focusHandoff: (HistoryHandoff) -> Void = { _ in }
@@ -63,27 +65,43 @@ final class BrowserHistoryView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func display(_ next: Screen, monitor: Bool = true) {
+    func display(_ next: Screen, monitor: Bool = true, resetPosition: Bool = true) {
         screen = next
-        page = 0
+        if resetPosition {
+            page = 0
+            scroll.contentView.scroll(to: .zero)
+        }
         lastRevision = nil
-        scroll.contentView.scroll(to: .zero)
         refresh()
         changeTask?.cancel()
-        guard monitor, let history else { return }
+        guard monitor else { return }
         changeTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled, let self else { return }
-                guard let window, window.isVisible, !window.isMiniaturized else { continue }
-                if case .timeline(_, let pending, _) = rendered, !pending.isEmpty, Date() >= nextOwnerCheck {
-                    nextOwnerCheck = Date().addingTimeInterval(5)
-                    await checkPendingHandoffs?()
+            while !Task.isCancelled, self != nil {
+                if let self, let window = self.window, window.isVisible, !window.isMiniaturized {
+                    await self.checkForChanges()
                 }
-                guard !Task.isCancelled else { return }
-                if let revision = try? await history.revision(), revision != lastRevision { refresh() }
+                try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    func checkForChanges() async {
+        var liveChanged = false
+        if screen == .timeline {
+            let fresh = (await liveHandoffs?() ?? []).filter { $0.status == .needsYou }.sorted { $0.id < $1.id }
+            guard !Task.isCancelled, screen == .timeline else { return }
+            if transient != fresh {
+                transient = fresh
+                liveChanged = true
+            }
+            if case .timeline(_, let pending, _) = rendered, !pending.isEmpty, Date() >= nextOwnerCheck {
+                nextOwnerCheck = Date().addingTimeInterval(5)
+                await checkPendingHandoffs?()
+            }
+        }
+        guard !Task.isCancelled else { return }
+        let revision = try? await history?.revision()
+        if liveChanged || revision != lastRevision { refresh() }
     }
 
     func pause() {
@@ -96,16 +114,17 @@ final class BrowserHistoryView: NSView {
         generation += 1
         let revisionAtRequest = generation
         refreshTask?.cancel()
-        guard let history else { renderEmptyTimeline(); return }
+        guard let history else { renderTimeline([], handoffs: pending([])); return }
         let screen = screen, offset = page * Self.pageSize, limit = Self.pageSize + 1
         refreshTask = Task { [weak self] in
             do {
                 let revision = try await history.revision()
                 switch screen {
                 case .timeline:
-                    let handoffs = try await history.pendingHandoffs()
+                    let stored = try await history.pendingHandoffs()
                     let sessions = try await history.timeline(limit: limit, offset: offset)
                     guard let self, generation == revisionAtRequest else { return }
+                    let handoffs = pending(stored)
                     if needsRender(.timeline(sessions, handoffs, page)) { renderTimeline(sessions, handoffs: handoffs) }
                 case .results(let query):
                     let visits = try await history.search(query: query, profile: nil, limit: limit, offset: offset)
@@ -175,10 +194,10 @@ final class BrowserHistoryView: NSView {
                             accent: accent, compact: compact, description: description, activate: action))
     }
 
-    private func renderEmptyTimeline() {
-        reset()
-        heading("Browsing history")
-        note("Pages you visit in Vapor Browser will appear here.")
+    private func pending(_ stored: [HistoryHandoff]) -> [HistoryHandoff] {
+        var seen = Set<String>()
+        return (stored + transient).filter { $0.status == .needsYou && seen.insert($0.id).inserted }
+            .sorted { ($0.requestedAt, $0.id) < ($1.requestedAt, $1.id) }
     }
 
     private func renderTimeline(_ sessions: [HistorySessionSummary], handoffs: [HistoryHandoff]) {

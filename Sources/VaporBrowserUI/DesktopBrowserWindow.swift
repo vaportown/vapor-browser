@@ -16,10 +16,14 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let addressSurface = NSView()
     let content = NSView()
 
+    public var liveHandoffs: (() async -> [HistoryHandoff])?
     public var onCheckPendingHandoffs: (() async -> Void)?
     public var onFocusHandoff: ((HistoryHandoff) async throws -> Void)?
     public var makeSettingsView: ((@escaping (String) -> Void) -> NSView)? { didSet { updateControls() } }
-    public let desktopHistorySession: HistorySession
+    public private(set) var desktopHistorySession: HistorySession
+    private var sessionEnded = false
+    private var acceptsPageActivity = true
+    private weak var endedNavigation: WKNavigation?
 
     private let history: BrowserHistoryStore?
     private let persistentStore: Bool
@@ -57,8 +61,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         self.loadRequest = loadRequest
         self.history = history
         persistentStore = dataStore.isPersistent
-        let session = UUID().uuidString
-        desktopHistorySession = HistorySession(id: session, profile: HistorySession.desktopProfile, source: .human, tabID: session)
+        desktopHistorySession = Self.newHumanSession()
         home = BrowserHistoryView(history: history)
         let rect = NSRect(x: 0, y: 0, width: 1060, height: 720)
         let browserWindow = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
@@ -90,6 +93,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         home.openURL = { [weak self] url in self?.open(url) }
         home.goHome = { [weak self] in self?.showHistory() }
         home.showSession = { [weak self] id in self?.showSession(id) }
+        home.liveHandoffs = { [weak self] in await self?.liveHandoffs?() ?? [] }
         home.checkPendingHandoffs = { [weak self] in await self?.onCheckPendingHandoffs?() }
         home.focusHandoff = { [weak self] handoff in self?.openHandoff(handoff) }
         installContent()
@@ -110,6 +114,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     public var isVisible: Bool { window.isVisible || window.isMiniaturized }
 
     public func show() {
+        acceptsPageActivity = true
         if offscreen {
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
             window.orderBack(nil)
@@ -119,13 +124,14 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             window.makeKeyAndOrderFront(nil)
             NSApplication.shared.activate()
         }
-        if !home.isHidden { home.display(home.screen) }
-        if persistentStore, showingPage, !webView.isHidden, let committedURL {
+        if !home.isHidden { home.display(home.screen, resetPosition: false) }
+        if persistentStore, !sessionEnded, showingPage, !webView.isHidden, let committedURL {
             CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: committedURL)
         }
     }
 
     public func hide() {
+        endHumanSession()
         home.pause()
         dismissSuggestions()
         if window.isMiniaturized { window.deminiaturize(nil) }
@@ -135,7 +141,20 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     public func windowWillClose(_ notification: Notification) {
         home.pause()
         dismissSuggestions()
+        endHumanSession()
+    }
+
+    private static func newHumanSession() -> HistorySession {
+        let id = UUID().uuidString
+        return HistorySession(id: id, profile: HistorySession.desktopProfile, source: .human, tabID: id)
+    }
+
+    private func endHumanSession() {
         leaveCookies()
+        visit = nil
+        endedNavigation = navigation
+        sessionEnded = true
+        acceptsPageActivity = false
     }
 
     public static func accepts(_ url: URL) -> Bool { BrowserOmnibar.accepts(url) }
@@ -143,6 +162,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     @discardableResult
     public func open(_ url: URL) -> Bool {
         guard Self.accepts(url) else { return false }
+        acceptsPageActivity = true
         restoring = false
         preparePage(url)
         navigation = loadRequest(webView, URLRequest(url: url))
@@ -248,6 +268,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             if webView.url == url, committedURL == url, item == nil || item === webView.backForwardList.currentItem {
                 committedURL = url
                 webView.isHidden = false
+                if sessionEnded { recordCommit(url); enrichVisit() }
                 updateAddress()
             } else {
                 restoring = true
@@ -381,6 +402,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         addressField.placeholderAttributedString = NSAttributedString(string: "Search history or enter an address",
             attributes: [.foregroundColor: BrowserSurface.muted])
         addressField.setAccessibilityLabel("Search history or enter an address")
+        addressField.cell?.sendsActionOnEndEditing = false
         addressField.isBordered = false
         addressField.isBezeled = false
         addressField.drawsBackground = false
@@ -499,6 +521,11 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func recordCommit(_ url: URL) {
+        guard acceptsPageActivity else { return }
+        if sessionEnded {
+            desktopHistorySession = Self.newHumanSession()
+            sessionEnded = false
+        }
         if persistentStore {
             CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: url)
         }
@@ -551,7 +578,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard self.navigation === navigation, let url = webView.url, Self.accepts(url) else { return }
         committedURL = url
-        recordCommit(url)
+        if endedNavigation !== navigation { recordCommit(url) }
         guard showingPage else { return }
         if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
         rememberPage(url)

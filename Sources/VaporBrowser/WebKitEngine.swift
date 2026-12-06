@@ -404,8 +404,9 @@ final class TabHandle {
     var handoffPresented = false
     let historySession: HistorySession?
     var requestID: String?
-    var completionWrite: Task<Void, Error>?
+    var previousReceipt: DurableHandoffReceipt?
     private var committedVisit: (id: String, url: URL, at: Date, write: Task<Void, Never>)?
+    private var committedDocumentURL: URL?
     private var locationObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
@@ -486,9 +487,9 @@ final class TabHandle {
             // document has committed, excluding provisional URLs and fragment-only changes.
             locationObserver = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in
-                    guard let self, let last = self.committedVisit, let url = self.webView.url,
-                          !self.webView.isLoading, url != last.url,
-                          BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last.url) else { return }
+                    guard let self, let last = self.committedDocumentURL, let url = self.webView.url,
+                          !self.webView.isLoading, url != last,
+                          BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
                     self.recordCommit(self.webView)
                     self.enrichVisit(self.webView)
                 }
@@ -524,6 +525,7 @@ final class TabHandle {
 
     private func recordCommit(_ view: WKWebView) {
         committedVisit = nil
+        committedDocumentURL = view.url
         guard let session = historySession else { return }
         CookieObservations.shared.leave(profile: profile, tabID: tabId)
         guard let url = view.url, BrowserHistoryPrivacy.location(url) != nil else { return }
@@ -1189,7 +1191,7 @@ public final class WebKitEngine: BrowserEngine {
             let handle = try requireTabHandle(tabId: tabId)
             return try await withActiveTab(handle) {
                 if visible {
-                    presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
+                    try presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
                     return "Shown window for \(handle.tabId) (profile: \(handle.profile))"
                 } else {
                     handle.handoffSession.cancelAndHide()
@@ -1201,7 +1203,7 @@ public final class WebKitEngine: BrowserEngine {
         if visible {
             let handle = try resolveTargetTabForShow(tabId: nil)
             return try await withActiveTab(handle) {
-                presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
+                try presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
                 return "Shown window for \(handle.tabId) (profile: \(handle.profile))"
             }
         } else {
@@ -1248,9 +1250,11 @@ public final class WebKitEngine: BrowserEngine {
     public func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         guard handle.historySession != nil else { throw WorkflowProblem("A durable handoff requires a persistent profile. Use show --wait for an ephemeral tab.") }
-        guard let request = SessionHandoffs.shared.begin(handle, message: message) else { throw BrowserHistoryError.conflictingRequest }
-        presentWindow(for: handle, message: message, resetDefaultIfNil: true)
-        return try await request.value
+        return try await withActiveTab(handle) {
+            try presentWindow(for: handle, message: message, resetDefaultIfNil: true, claim: true)
+            guard let id = handle.requestID else { throw BrowserHistoryError.invalidHandoff }
+            return try await SessionHandoffs.shared.status(id)
+        }
     }
 
     public func handoffStatus(id: String) async throws -> HistoryHandoff {
@@ -1260,7 +1264,7 @@ public final class WebKitEngine: BrowserEngine {
     public func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         return try await withActiveTab(handle) {
-            presentWindow(for: handle, message: message, resetDefaultIfNil: true)
+            try presentWindow(for: handle, message: message, resetDefaultIfNil: true, claim: true)
             return await handle.waitForHandoff()
         }
     }
@@ -1279,10 +1283,10 @@ public final class WebKitEngine: BrowserEngine {
         return handle
     }
 
-    func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool) {
+    func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false) throws {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil ? HandoffDefaults.showMessage : nil)
-        SessionHandoffs.shared.begin(handle, message: instruction)
+        let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
+        try SessionHandoffs.shared.begin(handle, message: instruction, claim: claim)
         handle.handoffPresented = true
         handle.hiddenForQuit = false
         handle.handoffSession.begin(message: instruction)

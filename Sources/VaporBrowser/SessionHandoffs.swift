@@ -34,13 +34,10 @@ final class SessionHandoffs: NSObject {
 
     private final class Active {
         weak var handle: TabHandle?
-        var completion: Task<Void, Error>?
-        var message: String
-        var write: Task<HistoryHandoff, Error>
-        init(handle: TabHandle, message: String, write: Task<HistoryHandoff, Error>) {
+        let receipt: DurableHandoffReceipt
+        init(_ handle: TabHandle, _ receipt: DurableHandoffReceipt) {
             self.handle = handle
-            self.message = message
-            self.write = write
+            self.receipt = receipt
         }
     }
 
@@ -52,55 +49,58 @@ final class SessionHandoffs: NSObject {
     }
 
     func recover() async throws {
+        for active in Array(requests.values) where active.receipt.isTerminal {
+            await persistCompletion(active.receipt)
+        }
         let pending = try await history.pendingHandoffs()
         for owner in Set(pending.map(\.ownerID)) where owner != HandoffOwner.id && HandoffOwner.ended(owner) {
             try await history.interruptHandoffs(ownerID: owner)
         }
     }
 
-    /// Set up the durable row before the window can send Done, then serialize later writes per tab.
+    /// Keep terminal intent until SQLite confirms the write. Polls and the Home refresh can
+    /// reconcile it after a transient failure, even if the tab has already gone away.
+    private func persistCompletion(_ receipt: DurableHandoffReceipt) async {
+        do {
+            _ = try await receipt.flush().value
+            requests.removeValue(forKey: receipt.id)
+        } catch {
+            logStderr("Could not persist handoff completion: " + error.localizedDescription)
+        }
+    }
+
     @discardableResult
-    func begin(_ handle: TabHandle, message: String?) -> Task<HistoryHandoff, Error>? {
-        guard let session = handle.historySession, !handle.workflowActive else { return nil }
+    func begin(_ handle: TabHandle, message: String?, claim: Bool) throws -> DurableHandoffReceipt? {
+        guard let session = handle.historySession, !handle.workflowActive else {
+            TransientHandoffs.shared.present(handle, message: message)
+            return nil
+        }
         if let id = handle.requestID, let active = requests[id] {
-            if let message, active.message != message {
-                let previous = active.write
-                active.message = message
-                active.write = Task {
-                    _ = try await previous.value
-                    return try await history.updateHandoff(id: id, message: message)
-                }
-            }
-            return active.write
+            try active.receipt.prepare(message: message, claim: claim)
+            _ = active.receipt.flush()
+            return active.receipt
         }
-        let message = message ?? HandoffDefaults.showMessage
         let id = UUID().uuidString
-        let predecessor = handle.completionWrite
-        let begin = Task {
-            try await predecessor?.value
-            return try await history.beginHandoff(id: id, session: session, message: message, ownerID: HandoffOwner.id)
-        }
+        let receipt = DurableHandoffReceipt(id: id, session: session, message: message ?? HandoffDefaults.showMessage,
+                                           ownerID: HandoffOwner.id, claimed: claim, predecessor: handle.previousReceipt)
         handle.requestID = id
-        let active = Active(handle: handle, message: message, write: begin)
-        requests[id] = active
+        requests[id] = Active(handle, receipt)
         handle.handoffSession.onCompletion = { [weak self, weak handle] result in
             guard let self, let handle, handle.requestID == id else { return }
             handle.requestID = nil
-            let completion = Task {
-                defer { self.requests.removeValue(forKey: id) }
-                _ = try await active.write.value
-                _ = try await self.history.finishHandoff(id: id, status: result.status == "done" ? .done : .cancelled)
-            }
-            active.completion = completion
-            handle.completionWrite = completion
+            handle.previousReceipt = receipt
+            receipt.finish(result.status == "done" ? .done : .cancelled)
+            Task { await self.persistCompletion(receipt) }
         }
-        return begin
+        _ = receipt.flush()
+        return receipt
     }
 
     func status(_ id: String) async throws -> HistoryHandoff {
         if let active = requests[id] {
-            _ = try await active.write.value
-            try await active.completion?.value
+            let stored = try await active.receipt.flush().value
+            if stored.status != .needsYou { requests.removeValue(forKey: id) }
+            return stored
         }
         guard var result = try await history.handoff(id: id) else { throw BrowserHistoryError.invalidHandoff }
         if result.status == .needsYou, HandoffOwner.ended(result.ownerID) {
@@ -111,7 +111,9 @@ final class SessionHandoffs: NSObject {
     }
 
     func focus(_ handoff: HistoryHandoff) async throws {
-        guard (try await status(handoff.id)).status == .needsYou else { throw BrowserHistoryError.invalidHandoff }
+        if !handoff.id.hasPrefix("live-"), (try await status(handoff.id)).status != .needsYou {
+            throw BrowserHistoryError.invalidHandoff
+        }
         if focusLocal(handoff.id) { return }
         let token = UUID().uuidString
         let focused = await withCheckedContinuation { continuation in
@@ -126,6 +128,7 @@ final class SessionHandoffs: NSObject {
     }
 
     private func focusLocal(_ id: String) -> Bool {
+        if id.hasPrefix("live-") { return TransientHandoffs.shared.focus(id) }
         guard let handle = requests[id]?.handle, handle.requestID == id, handle.hasActiveHandoff else { return false }
         NSApp.setActivationPolicy(.regular)
         if handle.window.isMiniaturized { handle.window.deminiaturize(nil) }

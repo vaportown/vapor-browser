@@ -137,7 +137,7 @@ vapor-browser handoff request tab_1 --message "Verify the planting dates, then c
 vapor-browser handoff status <request-id>
 ```
 
-A request ID can be polled after reconnecting. Its status is `needsYou`, `done`, `cancelled` or `interrupted`. For a single blocking call, use `show --wait`. MCP exposes `browser_history_search`, `browser_request_handoff` and `browser_handoff_status`.
+A request ID can be polled after reconnecting. Repeating the same request returns the same ID. A different instruction requires the current request to finish first. Ephemeral handoffs and workflow approvals appear in Home only while their windows are live. Its status is `needsYou`, `done`, `cancelled` or `interrupted`. For a single blocking call, use `show --wait`. MCP exposes `browser_history_search`, `browser_request_handoff` and `browser_handoff_status`.
 
 History lives in a local SQLite database. Vapor indexes page titles, searchable Open Graph fields, and session context. Supported languages also get on-device sentence embeddings when macOS has a model available. Ephemeral tabs, recognized mailbox and authentication routes, URL credentials, query strings and fragments stay out of the index.
 

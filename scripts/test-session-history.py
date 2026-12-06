@@ -62,9 +62,13 @@ def daemon(env):
 
         eventually(health, lambda status: status == 200)
 
-        def cli(*args):
-            result = subprocess.run([binary, *args, "--url", base], check=True, env=env, text=True,
+        def cli(*args, reject=False):
+            result = subprocess.run([binary, *args, "--url", base], check=False, env=env, text=True,
                                     capture_output=True, timeout=35)
+            if reject:
+                assert result.returncode != 0, f"Unexpected success for {args[0]}"
+                return result.stderr
+            assert result.returncode == 0, (args[0], result.stderr)
             return json.loads(result.stdout)
 
         yield cli
@@ -95,8 +99,18 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             uuid.UUID(first["id"])
             assert first["status"] == "needsYou"
             assert cli("handoff", "request", tab, "--message", first["message"])["id"] == first["id"]
+            cli("handoff", "request", tab, "--message", "Unrelated second task", reject=True)
+            cli("show", tab, "--message", "Conflicting legacy instructions", reject=True)
+            assert cli("handoff", "status", first["id"])["message"] == first["message"]
             cli("show", tab, "--hide")
             eventually(lambda: cli("handoff", "status", first["id"]), lambda row: row["status"] == "cancelled")
+            # The callback URL must stay excluded while later safe History API routes are indexed.
+            cli("navigate", tab, f"http://127.0.0.1:{site.server_port}/oauth/callback")
+            for slug in ("transplanted", "perennials"):
+                cli("eval", tab, f"history.pushState(null, '', '/{slug}'); document.title = '{slug}'; true")
+                eventually(lambda: cli("history", "search", slug, "--profile", profile),
+                           lambda rows: any(row["url"].endswith("/" + slug) for row in rows))
+            assert all("/oauth/callback" not in row["url"] for row in search())
             second = cli("handoff", "request", tab, "--message", "Review the garden again")
             assert second["id"] != first["id"]
         with daemon(env) as cli:

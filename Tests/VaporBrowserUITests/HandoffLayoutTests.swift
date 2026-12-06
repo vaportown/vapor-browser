@@ -143,18 +143,11 @@ final class HandoffLayoutTests: XCTestCase {
         let deadline = Date().addingTimeInterval(5)
         while snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
         let pageImage = try XCTUnwrap(snapshot).get()
-        let footerBitmap = try XCTUnwrap(footer.bitmapImageRepForCachingDisplay(in: footer.bounds))
-        footer.cacheDisplay(in: footer.bounds, to: footerBitmap)
-        let image = NSImage(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
-        image.lockFocus()
-        pageImage.draw(in: NSRect(x: 0, y: footer.frame.height, width: page.frame.width, height: page.frame.height))
-        footerBitmap.draw(in: NSRect(origin: .zero, size: footer.frame.size))
-        image.unlockFocus()
-        let bitmap = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
-        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
-        let directory = URL(fileURLWithPath: output, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: directory.appendingPathComponent(name))
+        let pagePixels = try XCTUnwrap(pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let bitmap = try NativeCheckpoint(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
+        bitmap.context.draw(pagePixels, in: NSRect(x: 0, y: footer.frame.height, width: page.frame.width, height: page.frame.height))
+        try bitmap.draw(footer)
+        try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
     }
 
     @MainActor

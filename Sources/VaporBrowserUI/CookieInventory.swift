@@ -207,10 +207,22 @@ actor CookieOriginArchive {
         let width = MemoryLayout<TimeInterval>.size
         let bytes = pread(lock, &watermark, width, 0)
         guard bytes == 0 || bytes == width else { throw POSIXError(.EIO) }
-        if let prior, max(prior.observedAt.timeIntervalSinceReferenceDate, watermark) > observedAt.timeIntervalSinceReferenceDate {
-            return prior.entries
+        let lastSnapshot = max(prior?.observedAt ?? .distantPast,
+                               bytes == width ? Date(timeIntervalSinceReferenceDate: watermark) : .distantPast)
+        if lastSnapshot > observedAt { return prior?.entries ?? [:] }
+
+        var entries = [String: CookieOrigin](minimumCapacity: candidates.count)
+        for (key, candidate) in candidates {
+            if let recorded = prior?.entries[key] {
+                entries[key] = recorded
+            } else if candidate.firstSeen <= lastSnapshot {
+                // Another observer saw this key absent after our cached origin. The cookie
+                // now present starts a new lifetime with no evidence of its setting session.
+                entries[key] = CookieOrigin(firstSeen: observedAt, inBaseline: false, visit: nil)
+            } else {
+                entries[key] = candidate
+            }
         }
-        let entries = candidates.merging(prior?.entries.filter { candidates[$0.key] != nil } ?? [:]) { _, old in old }
         if prior?.entries != entries {
             let encoder = PropertyListEncoder()
             encoder.outputFormat = .binary

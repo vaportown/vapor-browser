@@ -57,7 +57,7 @@ vapor-browser login work https://dash.cloudflare.com --message "Sign in to your 
 vapor-browser show <tabId> --message "Complete two-factor verification, then choose Return to agent" --wait
 vapor-browser show <tabId> --hide   # conceal without closing the tab
 ```
-`login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again starts a fresh handoff or updates the current instructions.
+`login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
 
 ## Daemon & Packaging
 - Installed via `./scripts/install.sh` as `~/Applications/VaporBrowser.app` (`town.vapor.browser`) with `~/.local/bin/vapor-browser` symlinked to its executable (keeps `WKWebsiteDataStore`, Passkeys, and AutoFill stable).
