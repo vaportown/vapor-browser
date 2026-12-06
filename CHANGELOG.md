@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser will be documented in this file.
 
+## 0.6.0
+
+- Open Vapor Browser from Finder to browse in a window with an address field. Vapor Browser can open HTTP and HTTPS links from macOS and keeps its browsing data separate from agent profiles.
+- When Vapor Browser is your default browser, the sign-in handoff can open the page in another registered browser.
+
 ## 0.5.0
 
 - Teach a workflow by demonstrating clicks and text fields in one browser tab. The CLI and MCP can list it and replay it with fresh input values. The owner approves text fills in the native window and performs clicks directly on the visible page.

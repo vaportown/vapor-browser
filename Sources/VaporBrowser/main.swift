@@ -8,6 +8,7 @@ import VaporBrowserUI
 import WebKit
 
 private let appVersion = VaporBrowserVersion.current
+private let pendingDesktopRelaunchVersionKey = "PendingDesktopRelaunchVersion"
 private let defaultDaemonURL = ProcessInfo.processInfo.environment["VAPOR_BROWSER_URL"]
     ?? "http://\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"
 
@@ -159,7 +160,43 @@ private func installStandardMenus() {
 @MainActor
 final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
     var allowTermination = false
+    var opensDesktopOnLaunch = false
     var hideWindows: (() -> Void)?
+    private var desktopBrowser: DesktopBrowserWindowController?
+
+    var hasVisibleDesktopWindow: Bool { desktopBrowser?.isVisible == true }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if opensDesktopOnLaunch { showDesktop() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !opensDesktopOnLaunch, isInstalledServiceBinary(), consumeUpdateRelaunch() { return false }
+        showDesktop()
+        return false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.last(where: DesktopBrowserWindowController.accepts) else { return }
+        if desktop().open(url) { showDesktop() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        opensDesktopOnLaunch
+    }
+
+    private func showDesktop() {
+        NSApp.setActivationPolicy(.regular)
+        desktop().show()
+    }
+
+    private func desktop() -> DesktopBrowserWindowController {
+        if let desktopBrowser { return desktopBrowser }
+        // Agent profiles always use named data stores, including the profile named "default".
+        let browser = DesktopBrowserWindowController(dataStore: .default())
+        desktopBrowser = browser
+        return browser
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if allowTermination || Self.isSystemQuit() {
@@ -167,6 +204,8 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         }
         logStderr("Quit requested from a window; hiding windows and keeping the daemon running.")
         hideWindows?()
+        desktopBrowser?.hide()
+        NSApp.setActivationPolicy(.accessory)
         return .terminateCancel
     }
 
@@ -183,6 +222,19 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+@MainActor
+private func runDesktopBrowser() {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let delegate = DaemonAppDelegate()
+    delegate.allowTermination = true
+    delegate.opensDesktopOnLaunch = true
+    app.delegate = delegate
+    installStandardMenus()
+    app.run()
+    _ = delegate
+}
+
 #if canImport(Sparkle)
 /// Installs downloaded updates without dialogs. ⌘Q no longer quits the daemon, so waiting for a
 /// quit could wait forever: once an update is ready, it is installed as soon as the daemon is idle
@@ -195,6 +247,7 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
     /// Whether restarting the daemon now would interrupt anyone. Set once the engine exists.
     var isIdle: (() -> Bool)?
     private var pendingInstall: (() -> Void)?
+    private var pendingInstallVersion: String?
     private var retryTimer: Timer?
     static let retryInterval: TimeInterval = 60
 
@@ -208,6 +261,7 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
         MainActor.assumeIsolated {
             logStderr("Update \(version) is ready; installing when the daemon is idle.")
             self.pendingInstall = install.block
+            self.pendingInstallVersion = version
             self.installIfIdle()
         }
         return true
@@ -225,6 +279,10 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
             retryTimer?.invalidate()
             retryTimer = nil
             pendingInstall = nil
+            if let version = pendingInstallVersion {
+                UserDefaults.standard.set(version, forKey: pendingDesktopRelaunchVersionKey)
+                pendingInstallVersion = nil
+            }
             logStderr("Installing the downloaded update and relaunching.")
             appDelegate?.allowTermination = true
             install()
@@ -396,10 +454,12 @@ private func runServe(args: [String]) -> Int32 {
 
     let reaperPolicy = TabReaperPolicy(maxTabs: maxTabs, idleTTLMs: idleTTLMs)
     let engine = WebKitEngine(reaperPolicy: reaperPolicy)
+    engine.hasVisibleDesktopWindow = { [weak appDelegate] in appDelegate?.hasVisibleDesktopWindow == true }
     appDelegate.hideWindows = { [weak engine] in engine?.hideAllWindowsForQuit() }
     #if canImport(Sparkle)
-    updaterDelegate.isIdle = { [weak engine] in
-        engine?.isIdleForUpdate(quietMs: UpdateInstallGate.defaultQuietMs) ?? true
+    updaterDelegate.isIdle = { [weak engine, weak appDelegate] in
+        appDelegate?.hasVisibleDesktopWindow != true &&
+            (engine?.isIdleForUpdate(quietMs: UpdateInstallGate.defaultQuietMs) ?? true)
     }
     #endif
     engine.startReaper()
@@ -1529,6 +1589,15 @@ private func isInstalledServiceBinary() -> Bool {
     return URL(fileURLWithPath: binary).resolvingSymlinksInPath().standardizedFileURL.path == mine
 }
 
+/// Sparkle can open a new process or send a reopen event to the restarted service.
+/// Only the installed bundle consumes the marker, and only for the installed update's version.
+private func consumeUpdateRelaunch() -> Bool {
+    let preferences = UserDefaults.standard
+    guard preferences.string(forKey: pendingDesktopRelaunchVersionKey) == appVersion else { return false }
+    preferences.removeObject(forKey: pendingDesktopRelaunchVersionKey)
+    return true
+}
+
 /// A LaunchServices start has no terminal, so write where a person can find it: the service log
 /// (`~/Library/Logs/vapor-browser.log`) and the unified log (Console.app).
 private func reportLaunchServicesProblem(_ message: String) {
@@ -1552,13 +1621,13 @@ let rawArgs = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-
 
 if rawArgs.isEmpty {
     // Finder, `open` and Sparkle's relaunch start the app through LaunchServices with no
-    // arguments. Hand control back to the installed LaunchAgent instead of leaving it down.
+    // arguments. Restore the installed service before showing the desktop browser.
     let action = NoArgumentLaunch.decide(
         arguments: rawArgs,
         runningFromAppBundle: Bundle.main.bundleURL.pathExtension == "app",
         stdinIsTerminal: isatty(STDIN_FILENO) != 0,
         stdoutIsTerminal: isatty(STDOUT_FILENO) != 0,
-        launchAgentInstalled: FileManager.default.fileExists(atPath: LaunchAgentConfig.defaultPlistURL().path)
+        launchAgentInstalled: isInstalledServiceBinary()
     )
     if action == .kickstartService {
         let target = "gui/\(getuid())/\(LaunchAgentConfig.label)"
@@ -1588,9 +1657,13 @@ if rawArgs.isEmpty {
                 "Restarted the Vapor Browser service: it was running \(runningVersion ?? "?"), this bundle is \(appVersion)."
             )
         }
-        exit(0)
+        if consumeUpdateRelaunch() { exit(0) }
     }
-    printHelp()
+    if action == .printHelp {
+        printHelp()
+    } else {
+        runDesktopBrowser()
+    }
     exit(0)
 }
 

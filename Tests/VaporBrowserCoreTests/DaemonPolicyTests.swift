@@ -76,13 +76,16 @@ final class DaemonPolicyTests: XCTestCase {
         )
     }
 
-    func testTerminalOrUninstalledLaunchPrintsHelp() {
-        XCTAssertEqual(
-            NoArgumentLaunch.decide(arguments: [], runningFromAppBundle: true, stdinIsTerminal: true, stdoutIsTerminal: true, launchAgentInstalled: true),
-            .printHelp
-        )
+    func testLaunchServicesStartOpensDesktopWithoutAnInstalledService() {
         XCTAssertEqual(
             NoArgumentLaunch.decide(arguments: [], runningFromAppBundle: true, stdinIsTerminal: false, stdoutIsTerminal: false, launchAgentInstalled: false),
+            .openDesktop
+        )
+    }
+
+    func testTerminalOrUnbundledLaunchPrintsHelp() {
+        XCTAssertEqual(
+            NoArgumentLaunch.decide(arguments: [], runningFromAppBundle: true, stdinIsTerminal: true, stdoutIsTerminal: true, launchAgentInstalled: true),
             .printHelp
         )
         XCTAssertEqual(

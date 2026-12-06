@@ -65,6 +65,40 @@
         "Sources/VaporBrowserUI/WorkflowPrompt.swift",
         "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
       ]
+    },
+    "browse-from-address": {
+      "title": "Open a page from the standalone browser and recover from an unsupported address",
+      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode and the mac-ui host-run lane.",
+      "steps": [
+        {
+          "action": "Show the standalone browser window.",
+          "expect": "The address field is visible and editable before any page opens.",
+          "image": "01-address-on-launch.png"
+        },
+        {
+          "action": "Enter the fixture’s HTTP address.",
+          "expect": "WebKit renders the destination directly and its address appears above the page.",
+          "image": "02-page-open.png"
+        },
+        {
+          "action": "At the minimum window size, enter a file URL.",
+          "expect": "The window keeps the page and shows that HTTP or HTTPS is required.",
+          "image": "03-unsupported-address.png"
+        },
+        {
+          "action": "Open a valid HTTPS address.",
+          "expect": "WebKit renders the new page and clears the error.",
+          "image": "04-recovered.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
+      ]
     }
   }
 }

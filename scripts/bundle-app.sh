@@ -160,6 +160,20 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>Vapor Browser</string>
     <key>CFBundleExecutable</key>
     <string>vapor-browser</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>town.vapor.browser.web</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>http</string>
+                <string>https</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -174,6 +188,12 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- A general-purpose browser opens HTTP links in WebKit. Native URLSession traffic still uses ATS. -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoadsInWebContent</key>
+        <true/>
+    </dict>
     <key>SUFeedURL</key>
     <string>https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
