@@ -1,6 +1,32 @@
 {
   "version": 1,
   "journeys": {
+    "inspect-site-cookies": {
+      "title": "Inspect a cookie and remove it from the selected store",
+      "start": "A real offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive and synthetic cookies. Requires full Xcode and the mac-ui host-run lane.",
+      "steps": [
+        {
+          "action": "Open a site's cookie and follow its matching session.",
+          "expect": "The detail shows the site, purpose, scope and first observation. The session action identifies the synthetic visit.",
+          "image": "01-cookie-details.png"
+        },
+        {
+          "action": "Cancel an individual removal, then confirm it. Clear the rest of this store.",
+          "expect": "Cancel keeps both cookies. Confirmation removes the selected cookie, then the remaining one. The other store keeps its cookie.",
+          "image": "02-empty-cookie-store.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/CookieSettingsView.swift",
+        "Sources/VaporBrowserUI/CookieObservations.swift",
+        "Tests/VaporBrowserUITests/CookieSettingsTests.swift"
+      ]
+    },
     "complete-browser-handoff": {
       "title": "Return control to the agent while keeping the authenticated page open",
       "start": "Real offscreen AppKit windows and WKWebView with synthetic HTML and a nonpersistent profile. Requires full Xcode and the mac-ui host-run lane. Test windows cannot become key or main; no account is contacted.",
@@ -96,6 +122,38 @@
         "scripts/replay-desktop-browser.sh"
       ],
       "sources": [
+        "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
+      ]
+    },
+    "browse-session-history": {
+      "title": "Resume a handoff, find a past session, and revisit a page",
+      "start": "Offscreen native window, isolated SQLite history, nonpersistent WebKit store, and simulated pages. Requires full Xcode and the mac-ui host-run lane.",
+      "steps": [
+        {
+          "action": "Open the main window with an agent request and two recorded sessions.",
+          "expect": "Needs you appears above chronological human and agent sessions.",
+          "image": "05-needs-you-and-history.png"
+        },
+        {
+          "action": "Open the handoff, finish the synthetic request, and inspect its session.",
+          "expect": "The request disappears and the session lists the agent’s reason and visited page.",
+          "image": "06-session-details.png"
+        },
+        {
+          "action": "Return to history and type Night train in the omnibar.",
+          "expect": "Local and web search actions appear with a matching visit. Submitting the local search opens history results. Reopening a result records a separate human visit with Open Graph metadata. Back and Forward restore the result and page.",
+          "image": "07-omnibar-history.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh",
+        "testSessionsRequestsAndOmnibar"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/BrowserHistoryView.swift",
+        "Sources/VaporBrowserUI/BrowserOmnibar.swift",
         "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
         "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
       ]

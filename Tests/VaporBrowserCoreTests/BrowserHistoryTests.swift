@@ -1,0 +1,167 @@
+import Foundation
+import XCTest
+
+@testable import VaporBrowserCore
+
+@MainActor
+final class BrowserHistoryTests: XCTestCase {
+    private let url = URL(string: "https://example.test/reading?access_token=discard-me#fragment")!
+    private let epoch = Date(timeIntervalSince1970: 1_000)
+    private var directory: URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+    private func store(_ dir: URL) -> BrowserHistoryStore {
+        BrowserHistoryStore(databaseURL: dir.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
+    }
+
+    func testVisitEnrichmentRepetitionProvenanceAndReopen() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let history = store(dir)
+        let reopened = store(dir)
+        let session = HistorySession(
+            id: "s", profile: "work", source: .agent, tabID: "t", agentSessionID: "thread42", reason: "Plan workshop",
+            startedAt: epoch)
+        try await history.recordVisit(session: session, id: "v1", url: url, title: "", at: epoch)
+        try await history.recordVisit(
+            session: session, id: "v1", url: url, title: "Guide",
+            metadata: [
+                "og:site_name": "Atlas", "og:image": "/art.png?signature=discard-me", "og:image:alt": "chart",
+                "article:tag#2": "Astronomy",
+                "description": "Read https://example.test/path?access_token=discard-me", "script": "discard-me",
+            ], at: epoch.addingTimeInterval(1))
+        try await reopened.recordVisit(
+            session: session, id: "v1", url: url, title: "", at: epoch.addingTimeInterval(10))
+        try await history.recordVisit(
+            session: session, id: "v2", url: url, title: "Revisit", at: epoch.addingTimeInterval(2))
+        let first = try await reopened.visits(sessionID: session.id, profile: "work", limit: 1, offset: 1)
+        let visit = try XCTUnwrap(first.first)
+        XCTAssertEqual(visit.visitedAt, epoch)
+        XCTAssertEqual(visit.title, "Guide")
+        XCTAssertEqual(visit.source, .agent)
+        XCTAssertEqual(visit.reason, "Plan workshop")
+        XCTAssertEqual(visit.agentSessionID, "thread42")
+        XCTAssertEqual(visit.url, "https://example.test/reading")
+        XCTAssertEqual(visit.metadata["og:image"], "https://example.test/art.png")
+        XCTAssertEqual(visit.metadata["description"], "Read https://example.test/path")
+        XCTAssertNil(visit.metadata["script"])
+        let timeline = try await reopened.timeline()
+        XCTAssertEqual(timeline.first?.visitCount, 2)
+        XCTAssertEqual(timeline.first?.lastVisit?.id, "v2")
+        XCTAssertEqual(timeline.first?.lastActivity, epoch.addingTimeInterval(2))
+        let lexical = try await history.agentSearch(query: "astro", profile: "work")
+        let reason = try await history.agentSearch(query: "workshop", profile: "work")
+        let thread = try await history.agentSearch(query: "thread42", profile: "work")
+        let secret = try await history.search(query: "discard", profile: nil)
+        XCTAssertEqual(lexical.map(\.id), ["v1"])
+        XCTAssertEqual(reason.map(\.id), ["v2", "v1"])
+        XCTAssertEqual(thread.map(\.id), ["v2", "v1"])
+        XCTAssertTrue(secret.isEmpty)
+        await history.waitForIndex()
+        await reopened.waitForIndex()
+    }
+
+    func testAgentAndHumanScopesAndExcludedVisits() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let history = store(dir)
+        let desktop = HistorySession(id: "desktop", profile: HistorySession.desktopProfile, source: .human)
+        let named = HistorySession(id: "agent", profile: HistorySession.desktopProfile, source: .agent)
+        let ephemeral = HistorySession(id: "temporary", profile: "ephemeral:123", source: .agent)
+        for session in [desktop, named, ephemeral] {
+            try await history.recordVisit(
+                session: session, id: session.id, url: url, title: "Shared headline", at: epoch)
+        }
+        for address in [
+            "https://mail.proton.me/u/0/inbox/abc", "https://mail.google.com/mail/u/0",
+            "https://outlook.live.com/mail/", "https://webmail.tenant.test/a", "https://example.test/owa/",
+            "https://example.test/app/#/inbox/42", "https://example.test/oauth/callback?code=123",
+            "https://user:password@example.test/path", "file:///Users/example/document.txt",
+        ] {
+            let url = try XCTUnwrap(URL(string: address))
+            try await history.recordVisit(session: desktop, id: UUID().uuidString, url: url, title: "Never index this")
+        }
+        let humanResults = try await history.desktopSearch(query: "shared")
+        let agentResults = try await history.agentSearch(query: "shared", profile: HistorySession.desktopProfile)
+        let wrongProfile = try await history.agentSearch(query: "shared", profile: "other")
+        let all = try await history.search(query: "", profile: nil)
+        XCTAssertEqual(humanResults.map(\.id), ["desktop"])
+        XCTAssertEqual(agentResults.map(\.id), ["agent"])
+        XCTAssertTrue(wrongProfile.isEmpty)
+        XCTAssertEqual(Set(all.map(\.id)), ["desktop", "agent"])
+        await history.waitForIndex()
+    }
+
+    func testRequestsSurviveRestartAndTerminalResultsWinAcrossConnections() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let a = store(dir)
+        let b = store(dir)
+        let s = HistorySession(id: "s", profile: "work", source: .agent, tabID: "t", startedAt: epoch)
+        let original = try await a.beginHandoff(id: "id", session: s, message: "Review", ownerID: "worker1", at: epoch)
+        let repeatBegin = try await b.beginHandoff(
+            id: "id", session: s, message: "Review", ownerID: "worker1", at: epoch)
+        XCTAssertEqual(repeatBegin, original)
+        let previousRevision = try await a.revision()
+        let updated = try await b.updateHandoff(id: "id", message: "Review invoice")
+        let nextRevision = try await a.revision()
+        let redelivered = try await b.beginHandoff(id: "id", session: s, message: "Review", ownerID: "worker1")
+        XCTAssertEqual(redelivered, updated)
+        XCTAssertEqual(updated.message, "Review invoice")
+        XCTAssertEqual(updated.id, original.id)
+        XCTAssertGreaterThan(nextRevision, previousRevision)
+        do {
+            _ = try await b.beginHandoff(id: "next", session: s, message: "Other", ownerID: "worker2")
+            XCTFail("A second pending request for the same session must fail")
+        } catch { XCTAssertEqual(error as? BrowserHistoryError, .conflictingRequest) }
+        async let done = a.finishHandoff(id: "id", status: .done)
+        async let cancelled = b.finishHandoff(id: "id", status: .cancelled)
+        let terminals = try await (done, cancelled)
+        XCTAssertEqual(terminals.0, terminals.1)
+        XCTAssertTrue(terminals.0?.status == .done || terminals.0?.status == .cancelled)
+        let unchanged = try await a.updateHandoff(id: "id", message: "Late update")
+        XCTAssertEqual(unchanged, terminals.0)
+        _ = try await a.beginHandoff(id: "next", session: s, message: "Other", ownerID: "worker2", at: epoch)
+        try await a.interruptHandoffs(ownerID: "worker1")
+        var pending = try await b.pendingHandoffs(profile: "work")
+        XCTAssertEqual(pending.map(\.id), ["next"])
+        try await b.interruptHandoffs(ownerID: "worker2")
+        pending = try await a.pendingHandoffs()
+        let interrupted = try await a.handoff(id: "next")
+        XCTAssertTrue(pending.isEmpty)
+        XCTAssertEqual(interrupted?.status, .interrupted)
+        XCTAssertNotNil(interrupted?.finishedAt)
+        await a.waitForIndex()
+        await b.waitForIndex()
+    }
+
+    func testPersistedQuantizedSemanticSearchAndModelIsolation() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let location = dir.appendingPathComponent("index.sqlite")
+        let encoder: @Sendable (String) async -> HistoryVector? = { text in
+            let t = text.lowercased()
+            // Apple's installed English model scored the related sentences around 0.40,
+            // between an unrelated outerwear page (0.27) and identical text (1.0).
+            let values: [Double]
+            if t.contains("kitten") { values = [1, 0] }
+            else if t.contains("feline") { values = [0.4, 0.917] }
+            else { values = [0.27, 0.963] }
+            return HistoryVector(model: "fixture/en/v1", values: values)
+        }
+        let history = BrowserHistoryStore(databaseURL: location, embedding: encoder)
+        let session = HistorySession(id: "animals", profile: "work", source: .agent)
+        try await history.recordVisit(session: session, id: "a", url: url, title: "Feline behavior")
+        try await history.recordVisit(session: session, id: "b", url: url, title: "Woodworking")
+        await history.waitForIndex()
+        let reader = BrowserHistoryStore(databaseURL: location, embedding: encoder)
+        let semantic = try await reader.agentSearch(query: "kitten", profile: "work")
+        XCTAssertEqual(semantic.map(\.id), ["a"])
+        let other = BrowserHistoryStore(
+            databaseURL: location, embedding: { _ in HistoryVector(model: "fixture/fr/v1", values: [0.3, 1, -0.7]) })
+        let incompatible = try await other.agentSearch(query: "kitten", profile: "work")
+        let lexical = try await other.agentSearch(query: "woodwork", profile: "work")
+        XCTAssertTrue(incompatible.isEmpty)
+        XCTAssertEqual(lexical.map(\.id), ["b"])
+        await reader.waitForIndex()
+        await other.waitForIndex()
+    }
+}

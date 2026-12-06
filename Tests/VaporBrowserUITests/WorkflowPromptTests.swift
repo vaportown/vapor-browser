@@ -5,8 +5,7 @@ import XCTest
 @MainActor
 final class WorkflowPromptTests: XCTestCase {
     private func window() -> HandoffTestWindow {
-        _ = NSApplication.shared
-        NSApp.finishLaunching()
+        NativeTestApplication.start()
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 620, height: 430),
                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -47,13 +46,9 @@ final class WorkflowPromptTests: XCTestCase {
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
         guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
         let view = try XCTUnwrap(sheet.contentView)
-        view.layoutSubtreeIfNeeded()
-        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-        let url = URL(fileURLWithPath: dir, isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try png.write(to: url.appendingPathComponent(name))
+        let bitmap = try NativeCheckpoint(size: view.bounds.size)
+        try bitmap.draw(view)
+        try bitmap.write(to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
     }
 
     func testReviewThenAllowOneRequestAndCancelTheNext() async throws {

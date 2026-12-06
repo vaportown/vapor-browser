@@ -71,6 +71,8 @@ jobs:
         run: python3 scripts/test-daemon-profiles.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify daemon hardening (navigation policy, tab cleanup, HTTP framing, connection cap)
         run: python3 scripts/test-daemon-hardening.py "$(swift build --show-bin-path)/vapor-browser"
+      - name: Verify browser history and handoffs across a daemon restart
+        run: python3 scripts/test-session-history.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify packaged desktop app receives HTTP links from LaunchServices
         run: python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Save synthetic native handoff checkpoints

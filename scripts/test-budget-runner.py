@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Required XCTest execution budgets; SwiftPM compilation/planning is separate."""
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,17 @@ import time
 
 GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms'}
 IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
-EVENT = re.compile(r"Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)")
+CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
+EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
+UI = 'VaporBrowserUITests'
+# These offscreen fixtures own independent stores and write distinct checkpoint files.
+# New or unrecognized cases stay in the original serial process by default.
+INDEPENDENT_UI = {
+    UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
+    UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
+    UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
+}
 
 def discover(text):
     groups = {name: [] for name in GROUPS}
@@ -55,17 +66,56 @@ def bundle_for(active, module, package):
         raise ValueError(f'Missing active test product for {module}')
     return bundle
 
-def execution_ok(expected, output, returncode):
+def partition(module, cases):
+    if module != UI:
+        return [cases]
+    missing = INDEPENDENT_UI.difference(cases)
+    if missing:
+        raise ValueError(f'Missing independent native cases: {sorted(missing)}')
+    original = [case for case in cases if case not in INDEPENDENT_UI]
+    if not original:
+        raise ValueError('Missing original native XCTest cases')
+    return [original, [case for case in cases if case in INDEPENDENT_UI]]
+
+def identities_ok(expected, output):
     events = [(f'{cls}/{method}', state) for cls, method, state in EVENT.findall(output)]
     started = Counter(case for case, state in events if state == 'started')
     passed = Counter(case for case, state in events if state == 'passed')
+    return (len(events) == len(CASE_LINE.findall(output))
+            and started == Counter(expected) and passed == Counter(expected)
+            and not any(state in ('failed', 'skipped') for _, state in events))
+
+def execution_ok(expected, output, returncode):
     counts = re.findall(r'Executed (\d+) tests?, with (\d+) failures?', output)
-    return (returncode == 0 and started == Counter(expected) and passed == Counter(expected)
-            and not any(state in ('failed', 'skipped') for _, state in events)
+    return (returncode == 0 and identities_ok(expected, output)
             and bool(counts) and tuple(map(int, counts[-1])) == (len(expected), 0))
 
-def qualifies(expected, output, code, elapsed, maximum):
-    return execution_ok(expected, output, code) and elapsed <= maximum
+def verified_shards(cases, shards, results):
+    return (len(shards) == len(results)
+            and all(execution_ok(shard, output, code) for shard, (output, code) in zip(shards, results))
+            and identities_ok(cases, '\n'.join(output for output, _ in results)))
+
+def execute_shards(shards, xctest, bundle, runtime, timeout):
+    def execute(cases):
+        try:
+            result = subprocess.run([xctest, '-XCTest', ','.join(cases), str(bundle)], env=runtime,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=timeout)
+            return result.stdout, result.returncode
+        except subprocess.TimeoutExpired as error:
+            partial = error.stdout or b''
+            if isinstance(partial, bytes):
+                partial = partial.decode(errors='replace')
+            return partial + f'\nXCTest timed out after {timeout} seconds.\n', None
+        except OSError as error:
+            return f'Could not launch XCTest: {error}\n', None
+
+    if len(shards) == 1:
+        return [execute(shards[0])]
+    with ThreadPoolExecutor(max_workers=len(shards)) as pool:
+        return list(pool.map(execute, shards))
+
+def qualifies(verified, elapsed, maximum):
+    return verified and elapsed <= maximum
 
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
@@ -83,15 +133,18 @@ def run(package, active, test_list):
             runtime = dict(env)
             for key in ('DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH'):
                 runtime[key] = str(bundle.parent) + (':'+runtime[key] if runtime.get(key) else '')
+            shards = partition(module, cases)
             started = time.monotonic_ns()
-            result = subprocess.run([xctest, '-XCTest', ','.join(cases), str(bundle)], env=runtime,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
-            elapsed = (time.monotonic_ns() - started) // 1_000_000
-            print(result.stdout, end='')
-            ok = qualifies(cases, result.stdout, result.returncode, elapsed, maximum)
-            print(json.dumps({'module': module, 'expectedCases': len(cases),
-                'executionVerified': execution_ok(cases, result.stdout, result.returncode),
-                'elapsedMs': elapsed, 'maximumMs': maximum, 'ok': ok}, sort_keys=True))
+            # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
+            results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
+            duration = time.monotonic_ns() - started
+            elapsed = (duration + (999_999 if module == UI else 0)) // 1_000_000
+            for output, _ in results:
+                print(output, end='')
+            verified = verified_shards(cases, shards, results)
+            ok = qualifies(verified, elapsed, maximum)
+            print(json.dumps({'module': module, 'expectedCases': len(cases), 'shards': shards,
+                'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum, 'ok': ok}, sort_keys=True))
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
         all_ok = all_ok and ok  # Always run both required groups, including after a failure.

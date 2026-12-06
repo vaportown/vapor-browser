@@ -3,6 +3,14 @@ import VaporBrowserCore
 import XCTest
 @testable import VaporBrowserUI
 
+/// Match an app process: AppKit receives its launch notification once, even when
+/// multiple journeys create and close independent offscreen windows.
+@MainActor
+enum NativeTestApplication {
+    private static let launched: Void = NSApplication.shared.finishLaunching()
+    static func start() { _ = launched }
+}
+
 /// Visible to AppKit while remaining offscreen and unable to take keyboard focus.
 @MainActor
 final class HandoffTestWindow: NSWindow {
@@ -13,6 +21,7 @@ final class HandoffTestWindow: NSWindow {
     func showOffscreen() {
         // AppKit normalizes the constructor's origin before first ordering.
         // Set it explicitly while hidden, and retain it across later ordering.
+        animationBehavior = .none
         setFrameOrigin(NSPoint(x: -12000, y: -12000))
         orderBack(nil)
         setFrameOrigin(NSPoint(x: -12000, y: -12000))
@@ -22,8 +31,7 @@ final class HandoffTestWindow: NSWindow {
 final class HandoffSessionTests: XCTestCase {
     @MainActor
     private func fixture() -> (HandoffTestWindow, HandoffFooterView, HandoffSession) {
-        _ = NSApplication.shared
-        NSApplication.shared.finishLaunching()
+        NativeTestApplication.start()
         let window = HandoffTestWindow(
             contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
@@ -78,6 +86,8 @@ final class HandoffSessionTests: XCTestCase {
         XCTAssertTrue(window.isVisible)
         XCTAssertLessThan(window.frame.maxX, 0)
         let page = window.contentView
+        var signals: [String] = []
+        session.onCompletion = { signals.append($0.status) }
         let first = Task { await session.waitForCompletion() }
         let second = Task { await session.waitForCompletion() }
         await registered(2, in: session)
@@ -87,6 +97,8 @@ final class HandoffSessionTests: XCTestCase {
         let b = await second.value
         XCTAssertEqual(a, b)
         XCTAssertEqual(a.status, "done")
+        session.returnToAgent()
+        XCTAssertEqual(signals, ["done"])
         XCTAssertEqual(a.tabId, "tab_fixture")
         XCTAssertEqual(a.url, "https://example.invalid/account")
         XCTAssertTrue(window.isVisible)

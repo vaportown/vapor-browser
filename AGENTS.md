@@ -43,6 +43,12 @@
 - The journey renders the shipping AppKit window and WKWebView offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. To replay after building, run `python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"` through the `mac-ui` lane. This smoke test opens a window.
 
+## Cookie settings journey
+
+- Map and walk `inspect-site-cookies` with the pinned ra command on the `mac-ui` lane. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion and store-scoped clear-all.
+
+- Map and walk `browse-session-history` with the same pinned ra command and mac-ui lane. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, human visit attribution, and Back/Forward. Inspect checkpoints 05–07.
+
 ## Workflow confirmation journey
 
 - Map and walk `confirm-workflow-step` with the same pinned ra command and `mac-ui` lane as the handoff journey. It uses an offscreen native tab window to verify review details, one-time approval, explicit cancellation and closing the tab. Inspect `05-workflow-confirmation.png` in the replay output.
@@ -56,7 +62,8 @@
 ## Required test execution budgets
 
 - `scripts/check-budgets.sh` strictly compiles and discovers every XCTest case, then measures native execution separately from SwiftPM package planning. The Foundation core retains its 6,000 ms limit; cold AppKit/WebKit tests have a separate required 10,000 ms limit in the same CI job.
-- The runner uses the active build directory, verifies every discovered case starts and passes exactly once, and rejects missing, duplicate, skipped, foreign or unsupported test identities. Neither group may be omitted. Runner regression tests are required by the same gate. Adopting Swift Testing requires an intentional runner migration; unsupported identifiers fail closed.
+- Core cases execute serially. Native cases run in two simultaneous XCTest processes. The original native suite stays serial in its process, along with new cases by default. The independent home and cookie fixtures use the second process. Both cold launches, all offscreen PNG checkpoints and the slower process’s exit count toward the single 10,000 ms wall-clock limit.
+- The runner uses the active build directory and verifies each discovered identity starts and passes exactly once, both within its assigned process and across the native suite. Missing, duplicate, skipped, failed, foreign or unsupported cases, process failures and timeouts fail the gate. Both required budget groups always run. Runner regression tests are required by the same gate. Adopting Swift Testing requires an intentional runner migration.
 
 ## Daemon safety rules
 

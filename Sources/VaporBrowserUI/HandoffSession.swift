@@ -6,6 +6,7 @@ import VaporBrowserCore
 public final class HandoffSession: NSObject, NSWindowDelegate {
     public private(set) var isActive = true
     public private(set) var result: HandoffResult?
+    public var onCompletion: ((HandoffResult) -> Void)?
     public var onWindowHidden: (() -> Void)?
 
     private let window: NSWindow
@@ -71,6 +72,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         footer.onOpenExternal = nil
         window.delegate = nil
         onWindowHidden = nil
+        onCompletion = nil
     }
 
     private func complete(status: String) {
@@ -79,6 +81,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         result = completed
         isActive = false
         footer.finishHandoff(status: status)
+        onCompletion?(completed)
         let pending = waiters
         waiters.removeAll()
         for continuation in pending { continuation.resume(returning: completed) }

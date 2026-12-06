@@ -251,6 +251,18 @@ actor MockBrowserEngine: BrowserEngine {
 }
 
 final class McpDispatcherTests: XCTestCase {
+    func testUnprotectedRemoteListenerRejectsHistoryOnBothTransports() async throws {
+        let dispatcher = McpDispatcher(engine: MockBrowserEngine(), permitsLocalHistory: false)
+        let command = DaemonCommand.searchHistory(query: "garden", profile: nil, desktop: true, limit: 5, offset: 0)
+        let rpc = await dispatcher.dispatchDaemonCommand(command)
+        XCTAssertFalse(rpc.ok)
+        XCTAssertTrue(rpc.error?.contains("authenticated listener") == true)
+        let mcp = await callTool(dispatcher, id: 1, name: "browser_history_search",
+                                 arguments: ["query": .string("garden"), "desktop": .bool(true)])
+        XCTAssertEqual(mcp.isError, true)
+        XCTAssertTrue(mcp.content.first?.text?.contains("authenticated listener") == true)
+    }
+
     func testWorkflowCommandsUseSameTabAndInputsAcrossCLIAndMCP() async throws {
         let engine = MockBrowserEngine()
         let dispatcher = McpDispatcher(engine: engine)
@@ -330,7 +342,7 @@ final class McpDispatcherTests: XCTestCase {
         // 4. tools/list verifies the canonical tools
         let listResp = await dispatcher.handle(McpRequest(id: .int(2), method: "tools/list"))
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 18)
+        XCTAssertEqual(tools.count, 21)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -351,6 +363,9 @@ final class McpDispatcherTests: XCTestCase {
             "browser_teach",
             "browser_capabilities",
             "browser_run",
+            "browser_history_search",
+            "browser_request_handoff",
+            "browser_handoff_status",
         ])
 
         // 5. browser_open

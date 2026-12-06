@@ -695,7 +695,7 @@ public enum VaporSkillDocument {
     vapor-browser show <tabId> --message "Complete two-factor verification, then choose Return to agent" --wait
     vapor-browser show <tabId> --hide   # conceal without closing the tab
     ```
-    `login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again starts a fresh handoff or updates the current instructions.
+    `login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
     If a site triggers a WebAuthn passkey or hardware security-key prompt that macOS `WKWebView` rejects (`NotAllowedError`), Vapor Browser logs a `webauthn_blocked` diagnostic and displays an **Open in Browser** fallback button in the footer.
 
     ## Daemon & Packaging
@@ -707,5 +707,10 @@ public enum VaporSkillDocument {
     ## Tips
     - Reuse open tabs with `vapor-browser tabs [--profile <name>]`; clean up with `vapor-browser close <tabId>`.
     - Use `vapor-browser eval <tabId> "<js>"` for targeted read-only DOM extraction when a snapshot is overkill.
+
+    ## Session history
+
+    Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record provenance.
+    Search with `history search "<words>" --profile <name> [--limit N] [--offset N]`; select `--desktop` for the person's desktop browsing. A persistent profile handoff can return immediately with `handoff request <tabId> --message "<instruction>"`. Poll `handoff status <request-id>` for `needsYou`, `done`, `cancelled`, or `interrupted`. Continue consequential work only after the person explicitly completes the expected step and the resulting state is verified.
     """
 }
