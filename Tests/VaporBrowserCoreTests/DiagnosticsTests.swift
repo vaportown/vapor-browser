@@ -91,5 +91,28 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertTrue(diagnosticsUserScriptJS.contains("XMLHttpRequest"))
         XCTAssertTrue(diagnosticsUserScriptJS.contains("vaporDiag"))
         XCTAssertTrue(diagnosticsUserScriptJS.contains("postMessage"))
+        XCTAssertTrue(diagnosticsUserScriptJS.contains("navigator.credentials"))
+        XCTAssertTrue(diagnosticsUserScriptJS.contains("webauthn_blocked"))
+    }
+
+    func testWebAuthnBlockedCountsAsErrorAndSummarizes() {
+        var buffer = TabDiagnosticBuffer(capacity: 10)
+        buffer.append(DiagnosticEntry(
+            timestampMs: 1,
+            kind: .webauthnBlocked,
+            message: "WebAuthn get blocked in WKWebView: NotAllowedError",
+            url: "https://www.npmjs.com/package/vapor-music/access"
+        ))
+        XCTAssertEqual(buffer.errorCount(), 1)
+        XCTAssertEqual(buffer.summaryLine(), "! 1 WebAuthn prompt blocked")
+
+        buffer.append(DiagnosticEntry(
+            timestampMs: 2,
+            kind: .webauthnBlocked,
+            message: "WebAuthn get blocked again",
+            url: "https://www.npmjs.com/package/vapor-music/access"
+        ))
+        XCTAssertEqual(buffer.errorCount(), 2)
+        XCTAssertEqual(buffer.summaryLine(), "! 2 WebAuthn prompts blocked")
     }
 }
