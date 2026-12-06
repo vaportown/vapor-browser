@@ -34,7 +34,7 @@
   <img alt="A Vapor Browser window on a two-step verification page. The footer reads: Enter the code from your authenticator, then choose Return to agent. It names the profile (work) and the site, and has Cancel and Return to agent buttons." src="docs/images/handoff-two-factor.png" width="860" />
 </p>
 
-Free. Apple silicon Macs, macOS 14 or later. It comes inside [Vapor for Mac](https://github.com/hraness/vapor-mac) and also installs on its own, with any agent that can run a command or speak MCP.
+Free. Apple silicon Macs, macOS 14 or later. It comes inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and also installs on its own, with any agent that can run a command or speak MCP.
 
 ## What it does
 
@@ -79,7 +79,7 @@ These images are made by the app's own window code with a sample page: `bash scr
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hraness/vapor-browser/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/scripts/install.sh | sh
 ```
 
 This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, checks its SHA-256, and links `vapor-browser` into `~/.local/bin`. It needs an Apple silicon Mac with macOS 14 or later, and no Xcode. Pin a version or change the location with `sh -s -- --version <X.Y.Z> --app-dir /Applications --prefix <dir>`.
@@ -87,7 +87,7 @@ This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, c
 To build from source instead (Swift 6 toolchain):
 
 ```bash
-git clone https://github.com/hraness/vapor-browser.git
+git clone https://github.com/vaportown/vapor-browser.git
 cd vapor-browser
 ./scripts/install.sh
 ```
@@ -234,9 +234,9 @@ bash scripts/render-marketing.sh   # regenerate docs/images from the real window
 ## The rest of Vapor
 
 - **[vapor.town](https://vapor.town)**: what Vapor is, with docs
-- **[vapor](https://github.com/hraness/vapor)**: the CLI that starts agents on the subscription with the most room and switches at a limit
-- **[vapor-mac](https://github.com/hraness/vapor-mac)**: the menu bar app; it lists the tabs your agents have open here
-- **[vapor-plugin-claude-reset](https://github.com/hraness/vapor-plugin-claude-reset)**: claims Claude's free resets, using the same kind of separate sign-in
+- **[vapor](https://github.com/vaportown/vapor)**: the CLI that starts agents on the subscription with the most room and switches at a limit
+- **[vapor-mac](https://github.com/vaportown/vapor-mac)**: the menu bar app; it lists the tabs your agents have open here
+- **[vapor-plugin-claude-reset](https://github.com/vaportown/vapor-plugin-claude-reset)**: claims Claude's free resets, using the same kind of separate sign-in
 
 ## License
 

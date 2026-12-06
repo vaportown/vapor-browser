@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Code-enforced repo hygiene & supply-chain pinning gate for hraness/vapor-browser.
+# Code-enforced repo hygiene & supply-chain pinning gate for vaportown/vapor-browser.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +19,7 @@ for wf in sorted(root.glob(".github/workflows/*.y*ml")):
         m = re.match(r"^\s*-?\s*uses:\s*([^\s#]+)", line)
         if m:
             ref = m.group(1)
-            if ref.startswith("./") or ref.startswith("hraness/.github/"):
+            if ref.startswith("./") or ref.startswith("vaportown/.github/"):
                 continue
             if not re.search(r"@[0-9a-f]{40}$", ref):
                 errors.append(f"{wf}:{idx}: action `{ref}` is not pinned to a 40-char commit SHA")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Code-enforced build & test-time budget gate for hraness/vapor-browser.
+# Code-enforced build & test-time budget gate for vaportown/vapor-browser.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
