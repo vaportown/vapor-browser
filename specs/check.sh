@@ -27,6 +27,10 @@ find_tla2tools() {
 }
 
 if ! java -version >/dev/null 2>&1; then
+    if [[ "${CI:-false}" == "true" ]]; then
+        echo "A Java runtime is required for formal verification in CI." >&2
+        exit 1
+    fi
     echo "==> Java runtime not installed; skipping TLC model checking."
     exit 0
 fi
@@ -47,12 +51,14 @@ fi
 TMP_META="$(mktemp -d)"
 trap 'rm -rf "$TMP_META"' EXIT
 
-echo "==> Running TLC on BrowserSession.tla..."
 (
     cd "$SCRIPT_DIR"
-    java -XX:+UseParallelGC -cp "$JAR_PATH" tlc2.TLC \
-        -deadlock -workers auto -metadir "$TMP_META/browser-session" \
-        -config BrowserSession.cfg BrowserSession.tla
+    for model in BrowserSession EngramExecution; do
+        echo "==> Running TLC on $model.tla..."
+        java -XX:+UseParallelGC -cp "$JAR_PATH" tlc2.TLC \
+            -deadlock -workers auto -metadir "$TMP_META/$model" \
+            -config "$model.cfg" "$model.tla"
+    done
 )
 
 echo "==> All TLA+ checks and trace validations passed."

@@ -69,13 +69,19 @@ done
 
 if [[ -z "$BINARY_PATH" ]]; then
     BINARY_PATH="$REPO_ROOT/.build/release/vapor-browser"
-    if [[ ! -x "$BINARY_PATH" ]]; then
+    if [[ ! -x "$BINARY_PATH" || ! -x "$REPO_ROOT/.build/release/vapor-engram-worker" ]]; then
         echo "==> Building vapor-browser (release)..."
         (
             cd "$REPO_ROOT"
             swift build -c release
         )
     fi
+fi
+
+WORKER_PATH="$(dirname "$BINARY_PATH")/vapor-engram-worker"
+if [[ ! -x "$WORKER_PATH" ]]; then
+    echo "error: Engram worker missing beside $BINARY_PATH; build the package with swift build -c release" >&2
+    exit 1
 fi
 
 if [[ ! -x "$BINARY_PATH" ]]; then
@@ -107,6 +113,13 @@ echo "==> Assembling $APP_PATH (v$VERSION, build $BUILD_NUMBER)..."
 rm -rf "$APP_PATH"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$FRAMEWORKS_DIR"
 install -m 755 "$BINARY_PATH" "$MACOS_DIR/vapor-browser"
+install -m 755 "$WORKER_PATH" "$MACOS_DIR/vapor-engram-worker"
+{
+    cat "$REPO_ROOT/Sources/CQuickJS/LICENSE"
+    # Several upstream files carry additional MIT copyright notices.
+    printf '\n%s\n' 'Copyright (c) 2016-2017 Fabrice Bellard' 'Copyright (c) 2017-2025 Charlie Gordon' 'Copyright (c) 2023 Marcin Kolny'
+} > "$RESOURCES_DIR/QuickJS-LICENSE"
+install -m 644 "$REPO_ROOT/Sources/CQuickJS/UNICODE-LICENSE" "$RESOURCES_DIR/Unicode-LICENSE"
 
 ICON_SRC="$REPO_ROOT/Resources/AppIcon.icns"
 if [[ -f "$ICON_SRC" ]]; then
@@ -206,6 +219,7 @@ if [[ -d "$SPARKLE_V/Updater.app" ]]; then
     sign_item "$SPARKLE_V/Updater.app"
 fi
 sign_item "$SPARKLE_DST"
+sign_item "$MACOS_DIR/vapor-engram-worker"
 sign_item "$MACOS_DIR/vapor-browser"
 sign_item "$APP_PATH"
 

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser will be documented in this file.
 
+## 0.5.0
+
+- Teach a workflow by demonstrating clicks and text fields in one browser tab. The CLI and MCP can list it and replay it with fresh input values. The owner approves text fills in the native window and performs clicks directly on the visible page.
+- Edit the generated local JavaScript to transform inputs or skip demonstrated steps. A bounded QuickJS worker runs the module offline. An interrupted action stays pending until the owner checks its outcome.
+
 ## 0.4.4
 
 - **Web pages can no longer send a tab to local files.** A page could use `window.open`, a `target="_blank"` link, a plain link or `location` to move its tab to a `file:`, `data:` or `javascript:` URL, and the agent would then read that content through `eval` or `snapshot`. Pages may now only navigate to `http:` and `https:`; blocked attempts show up in `logs`. URLs you open yourself with `open` or `navigate` are unchanged.

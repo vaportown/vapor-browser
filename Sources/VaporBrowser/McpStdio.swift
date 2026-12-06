@@ -40,6 +40,7 @@ enum McpStdio {
             // A screenshot `path` is written here, on the agent's machine, never by the daemon.
             let localScreenshot = McpClientScreenshot.extractPath(from: requestData)
             var request = URLRequest(url: url)
+            request.timeoutInterval = config.timeoutIntervalForRequest
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")

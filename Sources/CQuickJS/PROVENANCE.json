@@ -1,0 +1,29 @@
+{
+  "package": "quickjs-ng",
+  "version": "0.18.0",
+  "license": "MIT and Unicode-3.0",
+  "sourceArchiveUrl": "https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz",
+  "sha256": "28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd",
+  "files": [
+    "dtoa.c",
+    "dtoa.h",
+    "libregexp.c",
+    "libregexp.h",
+    "libregexp-opcode.h",
+    "libunicode.c",
+    "libunicode.h",
+    "libunicode-table.h",
+    "quickjs.c",
+    "include/quickjs.h",
+    "quickjs-atom.h",
+    "quickjs-c-atomics.h",
+    "quickjs-opcode.h",
+    "builtin-array-fromasync.h",
+    "builtin-iterator-zip.h",
+    "builtin-iterator-zip-keyed.h",
+    "cutils.h",
+    "list.h",
+    "LICENSE"
+  ],
+  "commit": "d7215b0ad3fc2c562e8317fd9bca058fd4863804"
+}

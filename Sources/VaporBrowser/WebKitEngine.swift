@@ -390,6 +390,9 @@ final class TabHandle {
     var inFlightCount: Int = 0
     var onWindowHidden: (() -> Void)?
     /// Set when the window is handed to a person; cleared when it is hidden.
+    let workflowPrompt = WorkflowPrompt()
+    var workflowActive = false
+    var workflowCancelled = false
     var handoffPresented = false
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
@@ -466,6 +469,7 @@ final class TabHandle {
             NSWorkspace.shared.open(url)
         }
         handoffSession.onWindowHidden = { [weak self] in
+            self?.cancelWorkflow()
             self?.handoffPresented = false
             self?.onWindowHidden?()
         }
@@ -494,7 +498,14 @@ final class TabHandle {
         await handoffSession.waitForCompletion()
     }
 
+    func cancelWorkflow() {
+        guard workflowActive else { return }
+        workflowCancelled = true
+        workflowPrompt.cancel()
+    }
+
     func tearDown() {
+        cancelWorkflow()
         handoffSession.tearDown()
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: TabDiagnosticsMessageHandler.handlerName
@@ -547,6 +558,7 @@ public final class WebKitEngine: BrowserEngine {
     private var dataStores: [String: WKWebsiteDataStore] = [:]
     private var knownProfiles: Set<String> = [StoreId.defaultProfile]
     private let reaperPolicy: TabReaperPolicy
+    let workflowLibrary = WorkflowLibrary()
     private let profileIndex: ProfileIndexStore
     private let monitors = EngineMonitorHolder()
 
@@ -757,8 +769,8 @@ public final class WebKitEngine: BrowserEngine {
 
     public func navigate(tabId: String, url rawURL: String) async throws -> BrowserTabInfo {
         let targetURL = try normalizeURL(rawURL)
-        let record = try ledger.navigate(tabId: tabId, url: targetURL.absoluteString)
         let handle = try requireTabHandle(tabId: tabId)
+        let record = try ledger.navigate(tabId: tabId, url: targetURL.absoluteString)
 
         return try await withActiveTab(handle) {
             handle.delegate.beginAgentNavigation(to: targetURL)
@@ -1106,6 +1118,7 @@ public final class WebKitEngine: BrowserEngine {
         } else {
             let now = Self.nowMs()
             for handle in tabs.values {
+                handle.cancelWorkflow()
                 handle.lastActiveAtMs = now
                 handle.inFlightCount += 1
                 handle.handoffSession.cancelAndHide()
@@ -1130,6 +1143,7 @@ public final class WebKitEngine: BrowserEngine {
             if handle.window.isMiniaturized {
                 handle.hiddenForQuit = true
             }
+            handle.cancelWorkflow()
             handle.handoffSession.cancelAndHide()
             handle.handoffPresented = false
         }
@@ -1154,10 +1168,11 @@ public final class WebKitEngine: BrowserEngine {
         else {
             throw WebKitEngineError.noOpenTabs
         }
+        guard !handle.workflowActive else { throw WorkflowProblem("A workflow owns this tab.") }
         return handle
     }
 
-    private func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool) {
+    func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool) {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil ? HandoffDefaults.showMessage : nil)
         handle.handoffPresented = true
@@ -1201,6 +1216,25 @@ public final class WebKitEngine: BrowserEngine {
             "profiles": .array(profileEntries),
             "persistedStoreCount": .int(Int64(persistedIdentifiers.count)),
         ])
+    }
+
+    func workflowTab(_ id: String) throws -> TabHandle { try requireTabHandle(tabId: id) }
+
+    func invalidateWorkflowRefs(_ handle: TabHandle) throws {
+        _ = try ledger.navigate(tabId: handle.tabId, url: handle.webView.url?.absoluteString ?? "")
+    }
+
+    func withWorkflow<T>(tabId: String, _ body: @MainActor (TabHandle, URL, String) async throws -> T) async throws -> T {
+        let handle = try requireTabHandle(tabId: tabId)
+        guard handle.inFlightCount == 0, !handle.hasActiveHandoff, !handle.webView.isLoading,
+              !StoreId.isEphemeralProfile(handle.profile), let url = handle.webView.url else {
+            throw WorkflowProblem("Choose an idle, loaded tab in a persistent profile. Finish any active handoff first.")
+        }
+        let origin = try LearnedWorkflow.origin(of: url)
+        handle.workflowActive = true
+        handle.workflowCancelled = false
+        defer { handle.workflowActive = false }
+        return try await withActiveTab(handle) { try await body(handle, url, origin) }
     }
 
     // MARK: - Helpers
@@ -1262,6 +1296,7 @@ public final class WebKitEngine: BrowserEngine {
             }
             throw SessionError.tabNotFound(tabId: tabId)
         }
+        guard !handle.workflowActive else { throw WorkflowProblem("A workflow owns this tab.") }
         return handle
     }
 

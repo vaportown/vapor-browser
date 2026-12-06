@@ -119,6 +119,22 @@ vapor-browser show tab_1 --wait --message "Enter the code from your authenticato
 
 Local commands start the browser if it is not running. `vapor-browser service status` shows whether it is up, and `vapor-browser service uninstall` removes the background service.
 
+## Teach a workflow
+
+Open the page in a persistent profile and use the tab ID from `open`.
+
+```bash
+vapor-browser teach tab-1 --as catalog.search
+vapor-browser capabilities tab-1
+vapor-browser run tab-1 catalog.search --json '{"input1":"lamp"}'
+```
+
+Choose **Start teaching** in the native window, demonstrate the actions, then choose **Return to agent** to save. Choose **Cancel** to discard the recording. Teaching performs the actions on the site. The recorder saves control identifiers and signatures. It omits field values. Use the input names reported by `capabilities` for each replay.
+
+A workflow supports up to 32 clicks and text-field edits in one main-frame document on HTTPS or localhost. Supported controls need a unique `id` or `data-testid`. Guided buttons and links also need a distinct visible label. Open the original page in the same profile to replay it. Check the visible account and target before approving each action. For a click, perform the action yourself on the visible control, verify its effect, and choose Return to agent. If the CLI returns `needsReview`, return to the original page and run the same workflow to check whether the pending action took effect. Reconciliation ends that invocation. Run it again with the same inputs to resume at the first unverified action. A new run after completion requires a separate native confirmation.
+
+Teaching returns the path to an editable `transform.js`. It receives the named inputs and returns an ordered subset of the demonstrated actions. For example, `input.input1.trim()` can normalize a search term. The module runs in a separate QuickJS process with bounded CPU time, heap and output, and no browser or network API. The matching MCP tools are `browser_teach`, `browser_capabilities` and `browser_run`.
+
 ## Connect an agent
 
 Terminal agents with a shell (Claude Code, Codex, OpenCode, Antigravity) can use the commands directly. `vapor-browser skill` prints or installs [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md), which teaches them how. Editors and remote clients use MCP:
@@ -213,7 +229,9 @@ Additional CLI utilities: `health`, `profiles`, `login <profile> [--url <url>]`,
 | **TLA+ Safety** | `ClosedTabImmutable` | Closed tabs hold no active refs and reject all subsequent navigation, snapshots, and actions. |
 | **100-Seed DST** | `Tests/VaporBrowserCoreTests/SimulationTests.swift` | Runs 100 deterministic SplitMix64 seeds × 150 steps, asserting all invariants after every transition and validating exported JSONL traces with `specs/validate_trace.py`. |
 
-Run the formal check and trace validator:
+The Engram write model checks three concurrent plans, including two that share an account and capability across profiles. It checks exact approval scope and expiry at dispatch, at-most-once dispatch per plan, and the readback required to release a fence after an uncertain result or restart. [Engram execution model](specs/EngramExecution.tla)
+
+Run the formal checks and trace validator with these commands.
 
 ```bash
 bash specs/check.sh

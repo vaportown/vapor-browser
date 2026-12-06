@@ -677,6 +677,9 @@ public enum VaporSkillDocument {
        vapor-browser logs <tabId> [--clear]
        ```
 
+    ## Learned workflows
+    Run `vapor-browser capabilities <tabId>` to list workflows for an open tab. Teach one with `vapor-browser teach <tabId> --as <name>`. Choose Start teaching, demonstrate the actions, then Return to agent to save. Use `vapor-browser run <tabId> <name> --json '{"input1":"lamp"}'` with the input names reported by capabilities. The human reviews each action and performs clicks in the page. A needsReview result requires checking the earlier outcome.
+
     ## Vision Escape Hatch (`<canvas>` / Custom Widgets)
     When DOM refs are missing or insufficient, capture an annotated screenshot and click by coordinates:
     ```bash
