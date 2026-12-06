@@ -115,6 +115,8 @@ Local CLI commands auto-start the service if it is offline. Check status with `v
 
 ## Browser history, cookies, and handoffs
 
+When a site asks for a file during a handoff, use the site's upload control and select the file in the macOS picker. Then click **Return to agent**.
+
 Opening Vapor Browser from Finder or the Dock displays a chronological timeline of sessions with **Needs you** requests pinned at the top. Open any request, complete the step in its browser window, and choose **Return to agent**; closing the window or choosing **Cancel** reports cancellation, and a process exit marks the request `interrupted` on recovery.
 
 Press `⌘L` to focus the omnibar: enter a URL or hostname to navigate, press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
