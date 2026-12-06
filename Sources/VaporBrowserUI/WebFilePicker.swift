@@ -95,7 +95,8 @@ public final class WebFilePicker {
 
     private static func presentPanel(in window: NSWindow, options: Options, completion: @escaping Selection) -> Dismiss {
         let panel = NSOpenPanel()
-        panel.message = "Choose files to share with \(options.origin)."
+        let items = options.allowsDirectories ? "folders" : "files"
+        panel.message = "Choose \(items) to share with \(options.origin)."
         panel.prompt = "Choose"
         panel.canChooseFiles = !options.allowsDirectories
         panel.canChooseDirectories = options.allowsDirectories

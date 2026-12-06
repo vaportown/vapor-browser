@@ -614,6 +614,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func commit(_ url: URL, navigation: WKNavigation?) {
+        filePicker.cancel()
         observedNavigationCommit = true
         committedURL = url
         if endedNavigation !== navigation { recordCommit(url) }

@@ -190,6 +190,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        filePicker.cancel()
         let wasLoading = loadTracker.isLoading
         let matched = loadTracker.didCommit(
             navigationID: navigation.map(ObjectIdentifier.init),
