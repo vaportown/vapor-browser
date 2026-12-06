@@ -95,6 +95,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
             assert cli("history", "search", "notebooks", "--desktop") == []
+            cli("handoff", "request", tab, "--message", "https://mail.proton.me/inbox/private", reject=True)
             first = cli("handoff", "request", tab, "--message", "Review the synthetic garden page")
             uuid.UUID(first["id"])
             assert first["status"] == "needsYou"
@@ -111,6 +112,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
                 eventually(lambda: cli("history", "search", slug, "--profile", profile),
                            lambda rows: any(row["url"].endswith("/" + slug) for row in rows))
             assert all("/oauth/callback" not in row["url"] for row in search())
+            private = cli("open", "about:blank", "--ephemeral")["tabId"]
+            cli("show", private, "--message", "First private instruction")
+            cli("show", private, "--message", "Updated private instruction")
+            cli("show", private, "--wait", "--message", "Different private task", reject=True)
+            cli("show", private, "--hide")
+            cli("close", private)
             second = cli("handoff", "request", tab, "--message", "Review the garden again")
             assert second["id"] != first["id"]
         with daemon(env) as cli:

@@ -1285,7 +1285,7 @@ public final class WebKitEngine: BrowserEngine {
 
     func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false) throws {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
+        let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && !handle.hasActiveHandoff && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
         try SessionHandoffs.shared.begin(handle, message: instruction, claim: claim)
         handle.handoffPresented = true
         handle.hiddenForQuit = false

@@ -60,19 +60,22 @@ final class SessionHandoffs: NSObject {
 
     /// Keep terminal intent until SQLite confirms the write. Polls and the Home refresh can
     /// reconcile it after a transient failure, even if the tab has already gone away.
-    private func persistCompletion(_ receipt: DurableHandoffReceipt) async {
+    @discardableResult
+    private func persistCompletion(_ receipt: DurableHandoffReceipt) async -> Bool {
         do {
             _ = try await receipt.flush().value
             requests.removeValue(forKey: receipt.id)
+            return true
         } catch {
             logStderr("Could not persist handoff completion: " + error.localizedDescription)
+            return false
         }
     }
 
     @discardableResult
     func begin(_ handle: TabHandle, message: String?, claim: Bool) throws -> DurableHandoffReceipt? {
         guard let session = handle.historySession, !handle.workflowActive else {
-            TransientHandoffs.shared.present(handle, message: message)
+            try TransientHandoffs.shared.present(handle, message: message, claim: claim)
             return nil
         }
         if let id = handle.requestID, let active = requests[id] {
@@ -80,8 +83,10 @@ final class SessionHandoffs: NSObject {
             _ = active.receipt.flush()
             return active.receipt
         }
+        let instruction = message ?? HandoffDefaults.showMessage
+        guard BrowserHistoryPrivacy.canStoreHandoffMessage(instruction) else { throw BrowserHistoryError.invalidHandoff }
         let id = UUID().uuidString
-        let receipt = DurableHandoffReceipt(id: id, session: session, message: message ?? HandoffDefaults.showMessage,
+        let receipt = DurableHandoffReceipt(id: id, session: session, message: instruction,
                                            ownerID: HandoffOwner.id, claimed: claim, predecessor: handle.previousReceipt)
         handle.requestID = id
         requests[id] = Active(handle, receipt)
@@ -90,7 +95,15 @@ final class SessionHandoffs: NSObject {
             handle.requestID = nil
             handle.previousReceipt = receipt
             receipt.finish(result.status == "done" ? .done : .cancelled)
-            Task { await self.persistCompletion(receipt) }
+            // Another process may be polling this ID. Retry here even if the owner is hidden.
+            Task {
+                var delay = 250
+                while self.requests[id] != nil {
+                    if await self.persistCompletion(receipt) { break }
+                    do { try await Task.sleep(for: .milliseconds(delay)) } catch { break }
+                    delay = min(60_000, delay * 4)
+                }
+            }
         }
         _ = receipt.flush()
         return receipt

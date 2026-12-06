@@ -17,7 +17,9 @@ final class TransientHandoffs: NSObject {
         weak var tab: TabHandle?
         let summary: HistoryHandoff
         let kind: String
-        init(tab: TabHandle, summary: HistoryHandoff, kind: String) {
+        let claimed: Bool
+        init(tab: TabHandle, summary: HistoryHandoff, kind: String, claimed: Bool) {
+            self.claimed = claimed
             self.tab = tab
             self.summary = summary
             self.kind = kind
@@ -30,14 +32,17 @@ final class TransientHandoffs: NSObject {
         center.addObserver(self, selector: #selector(receiveReply), name: Self.reply, object: nil, suspensionBehavior: .deliverImmediately)
     }
 
-    func present(_ tab: TabHandle, message: String?) {
+    func present(_ tab: TabHandle, message: String?, claim: Bool) throws {
         let previous = open.values.first { $0.tab === tab }
+        if let previous, let message, message != previous.summary.message, previous.claimed || claim {
+            throw BrowserHistoryError.conflictingRequest
+        }
         let id = previous?.summary.id ?? "live-" + UUID().uuidString
         let kind = tab.workflowActive ? "workflow" : "private"
         let summary = HistoryHandoff(id: id, sessionID: id, tabID: tab.tabId, profile: tab.profile, ownerID: processID,
                                      message: message ?? previous?.summary.message ?? HandoffDefaults.showMessage,
                                      status: .needsYou, requestedAt: previous?.summary.requestedAt ?? Date())
-        open[id] = Entry(tab: tab, summary: summary, kind: kind)
+        open[id] = Entry(tab: tab, summary: summary, kind: kind, claimed: claim || previous?.claimed == true)
         tab.handoffSession.onCompletion = { [weak self] _ in self?.open.removeValue(forKey: id) }
     }
 

@@ -157,6 +157,10 @@ public enum BrowserHistoryPrivacy {
     /// Titles or descriptions sometimes echo the address bar. Remove signed queries from embedded URLs too.
     private static let webAddresses = try! NSRegularExpression(pattern: #"(?i)https?://[^\s<>"']+"#)
 
+    public static func canStoreHandoffMessage(_ message: String) -> Bool {
+        text(message, max: 2048) != nil
+    }
+
     static func text(_ raw: String?, max: Int) -> String? {
         guard let raw else { return nil }
         let limited = String(decoding: raw.utf8.prefix(max), as: UTF8.self)
