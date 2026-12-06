@@ -175,6 +175,12 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- A general-purpose browser opens HTTP links in WebKit. Native URLSession traffic still uses ATS. -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoadsInWebContent</key>
+        <true/>
+    </dict>
     <key>SUFeedURL</key>
     <string>https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>

@@ -10,10 +10,10 @@ final class DesktopBrowserWindowTests: XCTestCase {
         NSApplication.shared.finishLaunching()
         let server = try DesktopPageFixture()
         defer { server.stop() }
-        try waitUntil { server.port != nil }
+        try waitUntil("starting the loopback listener") { server.port != nil }
         let port = try XCTUnwrap(server.port)
-        let start = "http://127.0.0.1:\(port)/start"
-        let restored = "http://127.0.0.1:\(port)/recovered"
+        let start = "http://localhost:\(port)/start"
+        let restored = "http://localhost:\(port)/recovered"
 
         let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true)
         defer { controller.window.close() }
@@ -29,7 +29,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
         controller.addressField.stringValue = start
         controller.submitAddress()
-        try waitUntil { !controller.webView.isLoading && controller.webView.title == "Fixture" }
+        try waitForPage("Fixture", controller: controller)
         XCTAssertEqual(controller.addressField.stringValue, start)
         XCTAssertFalse(controller.webView.isHidden)
         try capture(controller, named: "02-page-open.png")
@@ -41,14 +41,14 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(controller.statusLabel.stringValue, "Enter a valid HTTP or HTTPS address.")
         XCTAssertFalse(controller.statusLabel.isHidden)
         controller.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification))
-        try waitUntil { controller.addressField.stringValue == start }
+        try waitUntil("restoring the committed address") { controller.addressField.stringValue == start }
         XCTAssertFalse(controller.statusLabel.isHidden, "Returning focus to the rendered page keeps the error visible.")
         controller.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertFalse(controller.toolbar.hasAmbiguousLayout)
         try capture(controller, named: "03-unsupported-address.png")
 
         XCTAssertTrue(controller.open(try XCTUnwrap(URL(string: restored))))
-        try waitUntil { !controller.webView.isLoading && controller.webView.title == "Recovered" }
+        try waitForPage("Recovered", controller: controller)
         XCTAssertEqual(controller.addressField.stringValue, restored)
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
@@ -66,12 +66,23 @@ final class DesktopBrowserWindowTests: XCTestCase {
     }
 
     @MainActor
-    private func waitUntil(_ ready: () -> Bool) throws {
-        let deadline = Date().addingTimeInterval(3)
+    private func waitForPage(_ title: String, controller: DesktopBrowserWindowController) throws {
+        try waitUntil("loading \(title), url=\(controller.webView.url?.absoluteString ?? "nil")", timeout: 5) {
+            (!controller.webView.isLoading && controller.webView.title == title) ||
+                !controller.statusLabel.isHidden
+        }
+        if controller.webView.title != title {
+            throw DesktopFixtureError.navigation(controller.statusLabel.stringValue)
+        }
+    }
+
+    @MainActor
+    private func waitUntil(_ operation: @autoclosure () -> String, timeout: TimeInterval = 3, _ ready: () -> Bool) throws {
+        let deadline = Date().addingTimeInterval(timeout)
         while !ready() && Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }
-        if !ready() { throw DesktopFixtureError.fixtureDidNotLoad }
+        if !ready() { throw DesktopFixtureError.timeout(operation()) }
     }
 
     @MainActor
@@ -83,22 +94,30 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let page = controller.webView
         var pageSnapshot: Result<NSImage, Error>?
         if page.url != nil, !page.isHidden {
-            page.takeSnapshot(with: nil) { image, error in
+            let configuration = WKSnapshotConfiguration()
+            configuration.afterScreenUpdates = false
+            page.takeSnapshot(with: configuration) { image, error in
                 if let image { pageSnapshot = .success(image) }
-                else { pageSnapshot = .failure(error ?? DesktopFixtureError.fixtureDidNotLoad) }
+                else { pageSnapshot = .failure(error ?? DesktopFixtureError.timeout("capturing \(name)")) }
             }
-            try waitUntil { pageSnapshot != nil }
+            try waitUntil("capturing \(name)") { pageSnapshot != nil }
         }
         let imageForPage = try pageSnapshot?.get()
-        let chrome = try XCTUnwrap(toolbar.bitmapImageRepForCachingDisplay(in: toolbar.bounds))
-        toolbar.cacheDisplay(in: toolbar.bounds, to: chrome)
+        content.displayIfNeeded()
+        let chrome = try XCTUnwrap(toolbar.layer)
         let image = NSImage(size: content.bounds.size)
-        image.lockFocus()
-        NSColor(srgbRed: 0.118, green: 0.122, blue: 0.133, alpha: 1).setFill()
-        content.bounds.fill()
-        imageForPage?.draw(in: page.frame)
-        chrome.draw(in: toolbar.frame)
-        image.unlockFocus()
+        do {
+            image.lockFocus()
+            defer { image.unlockFocus() }
+            NSColor(srgbRed: 0.118, green: 0.122, blue: 0.133, alpha: 1).setFill()
+            content.bounds.fill()
+            imageForPage?.draw(in: page.frame)
+            let context = try XCTUnwrap(NSGraphicsContext.current?.cgContext)
+            context.saveGState()
+            context.translateBy(x: toolbar.frame.minX, y: toolbar.frame.minY)
+            chrome.render(in: context)
+            context.restoreGState()
+        }
         let bitmap = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
         let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
         let directory = URL(fileURLWithPath: output, isDirectory: true)
@@ -107,8 +126,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
     }
 }
 
-private enum DesktopFixtureError: Error {
-    case fixtureDidNotLoad
+private enum DesktopFixtureError: LocalizedError {
+    case timeout(String)
+    case navigation(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .timeout(let operation): "Timed out while \(operation)."
+        case .navigation(let detail): "Fixture navigation failed. \(detail)"
+        }
+    }
 }
 
 /// Serves only the two synthetic pages from an ephemeral loopback port.

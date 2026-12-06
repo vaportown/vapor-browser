@@ -3,7 +3,7 @@ import WebKit
 
 /// A person-operated browser window. Its caller supplies the dedicated website data store.
 @MainActor
-public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegate, NSTextFieldDelegate {
+public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, NSTextFieldDelegate {
     let window: NSWindow
     let addressField = NSTextField()
     let statusLabel = NSTextField(labelWithString: "")
@@ -53,6 +53,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
         installContent()
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         addressObservation = webView.observe(\.url) { [weak self] _, _ in
             // Same-document navigation can change the address without committing a page.
             Task { @MainActor [weak self] in
@@ -98,7 +99,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
         addressField.stringValue = url.absoluteString
         // A newly typed destination must never label an older, still interactive document.
-        webView.isHidden = true
+        webView.isHidden = committedURL != nil
         setStatus("")
         navigation = webView.load(URLRequest(url: url))
         return true
@@ -144,6 +145,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
         toolbar.wantsLayer = true
         toolbar.layerContentsRedrawPolicy = .onSetNeedsDisplay
+        toolbar.layer?.backgroundColor = root.layer?.backgroundColor
         toolbar.translatesAutoresizingMaskIntoConstraints = false
 
         let addressSurface = NSView()
@@ -272,12 +274,17 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             setStatus("This window opens HTTP and HTTPS addresses.")
             return
         }
-        if action.targetFrame == nil {
-            decisionHandler(.cancel)
-            if action.navigationType == .linkActivated { open(url) }
-            return
-        }
         decisionHandler(.allow)
+    }
+
+    public func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if action.navigationType == .linkActivated, let url = action.request.url { open(url) }
+        return nil
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
