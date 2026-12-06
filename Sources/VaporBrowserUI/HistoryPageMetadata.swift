@@ -33,7 +33,7 @@ public enum HistoryPageMetadata {
         guard webView.url == expectedURL else { return nil }
         guard let document = value as? [String: Any], let title = document["title"] as? String,
               let fields = document["fields"] as? [String: String] else {
-            return (webView.title ?? "", [:])
+            return nil
         }
         return (title, fields)
     }

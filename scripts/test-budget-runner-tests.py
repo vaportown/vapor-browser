@@ -1,7 +1,10 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
+import threading
 import unittest
+from unittest.mock import patch
 import json
 
 spec = importlib.util.spec_from_file_location('runner', Path(__file__).with_name('test-budget-runner.py'))
@@ -26,9 +29,54 @@ class BudgetRunnerTests(unittest.TestCase):
             self.assertFalse(runner.execution_ok([CORE], output, status))
 
     def test_budget_and_execution_failures_cannot_pass(self):
-        self.assertTrue(runner.qualifies([CORE], log(CORE), 0, 6000, 6000))
-        self.assertFalse(runner.qualifies([CORE], log(CORE), 0, 6001, 6000))
-        self.assertFalse(runner.qualifies([CORE], log(CORE, 'failed'), 1, 1, 6000))
+        passed = runner.execution_ok([CORE], log(CORE), 0)
+        failed = runner.execution_ok([CORE], log(CORE, 'failed'), 1)
+        self.assertTrue(runner.qualifies(passed, 6000, 6000))
+        self.assertFalse(runner.qualifies(passed, 6001, 6000))
+        self.assertFalse(runner.qualifies(failed, 1, 6000))
+
+    def test_only_explicit_independent_cases_leave_original_native_process(self):
+        original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
+        unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
+        independent = sorted(runner.INDEPENDENT_UI)
+        self.assertEqual(len(independent), 4)
+        cases = [independent[0], original, unknown, *independent[1:]]
+        self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
+        self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])
+        for incomplete in (cases[1:], independent):
+            with self.assertRaises(ValueError):
+                runner.partition(runner.UI, incomplete)
+
+    def test_each_shard_and_combined_identities_must_match(self):
+        expected, shards = [CORE, UI], [[CORE], [UI]]
+        first, second = (log(CORE), 0), (log(UI), 0)
+        self.assertTrue(runner.verified_shards(expected, shards, [first, second]))
+        # Swapped outputs can look complete when concatenated. A mistaken partition can
+        # also pass both subprocesses while skipping or duplicating a discovered case.
+        self.assertFalse(runner.verified_shards(expected, shards, [second, first]))
+        self.assertFalse(runner.verified_shards(expected, [[CORE], [CORE]], [first, first]))
+        self.assertFalse(runner.verified_shards(expected, [[CORE]], [first]))
+        for results in ([first], [first, (log(UI), 2)], [first, (log(UI, 'failed'), 0)],
+                        [first, (log(UI, 'skipped'), 0)], [first, (log(UI) + log(UI), 0)],
+                        [first, (log(UI) + "Test Case 'unsupported(parameter:)' passed.\n", 0)]):
+            self.assertFalse(runner.verified_shards(expected, shards, results))
+
+    def test_independent_processes_are_dispatched_concurrently(self):
+        rendezvous = threading.Barrier(2, timeout=2)
+        def run(argv, **kwargs):
+            rendezvous.wait()
+            self.assertEqual(argv[:2], ['xctest', '-XCTest'])
+            return subprocess.CompletedProcess(argv, 0, log(argv[2]))
+        with patch.object(runner.subprocess, 'run', side_effect=run):
+            results = runner.execute_shards([[CORE], [UI]], 'xctest', 'bundle', {}, timeout=30)
+        self.assertTrue(runner.verified_shards([CORE, UI], [[CORE], [UI]], results))
+
+    def test_timeout_or_launch_error_fails_even_after_complete_output(self):
+        for error in (subprocess.TimeoutExpired(['xctest'], 30, output=log(CORE).encode()),
+                      OSError('launch failed')):
+            with patch.object(runner.subprocess, 'run', side_effect=error):
+                results = runner.execute_shards([[CORE]], 'xctest', 'bundle', {}, timeout=30)
+            self.assertFalse(runner.verified_shards([CORE], [[CORE]], results))
 
     def test_active_products_support_both_swift_engines(self):
         with tempfile.TemporaryDirectory() as directory:

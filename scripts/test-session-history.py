@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
                         for query in ("SELECT profile,source,reason FROM sessions", "SELECT url,title,substr(meta,1,256) FROM pages", "SELECT count(*) FROM visits"):
                             print("Synthetic history:", history.execute(query).fetchall(), flush=True)
                 raise
+            assert hits[0]["title"] == "Garden notebooks", hits[0]
             assert hits[0]["url"] == url.split("?")[0] and hits[0]["source"] == "agent"
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"

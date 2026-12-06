@@ -32,6 +32,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private var settings: NSView?
     private var navigation: WKNavigation?
     private var committedURL: URL?
+    private var observedNavigationCommit = false
     private var addressObservation: NSKeyValueObservation?
     private var searchTask: Task<Void, Never>?
     private var visitTask: Task<Void, Never>?
@@ -588,12 +589,18 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         self.navigation = navigation
+        observedNavigationCommit = false
         leaveCookies()
         setStatus("")
     }
 
     public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard self.navigation === navigation, let url = webView.url, Self.accepts(url) else { return }
+        commit(url, navigation: navigation)
+    }
+
+    private func commit(_ url: URL, navigation: WKNavigation?) {
+        observedNavigationCommit = true
         committedURL = url
         if endedNavigation !== navigation { recordCommit(url) }
         guard showingPage else { return }
@@ -606,9 +613,11 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard self.navigation === navigation else { return }
+        if let url = webView.url, Self.accepts(url), !observedNavigationCommit || url != committedURL {
+            commit(url, navigation: navigation)
+        }
         self.navigation = nil
-        if webView.url != committedURL { updateSameDocumentAddress() }
-        else { enrichVisit() }
+        enrichVisit()
         updateControls()
     }
 

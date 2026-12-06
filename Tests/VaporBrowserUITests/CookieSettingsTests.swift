@@ -100,6 +100,7 @@ final class CookieSettingsTests: XCTestCase {
         defer { window.close() }
         await seedOtherStore.value
         try click("sessionid,", in: view)
+        XCTAssertTrue(shows("First observed", in: view))
         try checkpoint(view, name: "01-cookie-details.png")
         try click("Open matching session,", in: view)
         XCTAssertEqual(opened, "demo")
@@ -120,7 +121,9 @@ final class CookieSettingsTests: XCTestCase {
         try click("Clear all", in: view)
         let clear = try await dialog(in: window)
         try click("Clear all cookies", in: clear)
-        try await waitUntil { inventory.items.isEmpty }
+        try await waitUntil {
+            inventory.items.isEmpty && self.shows("Cookies cleared from Personal browser.", in: view)
+        }
         try checkpoint(view, name: "02-empty-cookie-store.png")
         let untouched = await other.httpCookieStore.allCookies()
         XCTAssertEqual(untouched.map(\.name), ["_ga"])
@@ -135,6 +138,12 @@ final class CookieSettingsTests: XCTestCase {
     private func dialog(in window: NSWindow) async throws -> NSView {
         try await waitUntil { window.attachedSheet?.contentView != nil }
         return try XCTUnwrap(window.attachedSheet?.contentView)
+    }
+
+    private func shows(_ text: String, in view: NSView) -> Bool {
+        guard !view.isHidden else { return false }
+        if (view as? NSTextField)?.stringValue == text { return true }
+        return view.subviews.contains { shows(text, in: $0) }
     }
 
     private func find(_ name: String, in view: NSView) -> NSButton? {
