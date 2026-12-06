@@ -1,11 +1,12 @@
 import AppKit
+import QuartzCore
 import WebKit
 import XCTest
 @testable import VaporBrowserUI
 
 final class DesktopBrowserWindowTests: XCTestCase {
     @MainActor
-    func testAddressNavigationAndRecovery() throws {
+    func testAddressNavigationAndRecovery() async throws {
         NSApplication.shared.finishLaunching()
         let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
         let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
@@ -32,16 +33,20 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(controller.addressField.isEditable)
         XCTAssertEqual(controller.addressField.stringValue, "")
         XCTAssertFalse(controller.webView.configuration.websiteDataStore.isPersistent)
-        try capture(controller, named: "01-address-on-launch.png")
+        try await waitUntil("laying out the address field") {
+            controller.window.contentView?.layoutSubtreeIfNeeded()
+            return controller.addressField.bounds.width > 0 && controller.toolbar.bounds.height > 0
+        }
+        try await capture(controller, named: "01-address-on-launch.png")
 
         controller.addressField.stringValue = start.absoluteString
         controller.submitAddress()
-        try waitForPage("Fixture", controller: controller)
+        try await waitForPage("Fixture", controller: controller)
         XCTAssertEqual(requests, [start])
         XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
         XCTAssertFalse(controller.webView.isHidden)
-        try capture(controller, named: "02-page-open.png")
+        try await capture(controller, named: "02-page-open.png")
 
         controller.window.setContentSize(controller.window.contentMinSize)
         controller.addressField.stringValue = "file:///private/unsupported"
@@ -50,21 +55,22 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.statusLabel.stringValue, "Enter a valid HTTP or HTTPS address.")
         XCTAssertFalse(controller.statusLabel.isHidden)
-        controller.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification))
-        try waitUntil("restoring the committed address") { controller.addressField.stringValue == start.absoluteString }
+        XCTAssertTrue(controller.window.makeFirstResponder(nil))
+        XCTAssertNil(controller.addressField.currentEditor())
+        try await waitUntil("restoring the committed address") { controller.addressField.stringValue == start.absoluteString }
         XCTAssertFalse(controller.statusLabel.isHidden, "Returning focus to the rendered page keeps the error visible.")
         controller.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertFalse(controller.toolbar.hasAmbiguousLayout)
-        try capture(controller, named: "03-unsupported-address.png")
+        try await capture(controller, named: "03-unsupported-address.png")
 
         XCTAssertTrue(controller.open(restored))
-        try waitForPage("Recovered", controller: controller)
+        try await waitForPage("Recovered", controller: controller)
         XCTAssertEqual(requests, [start, restored])
         XCTAssertEqual(controller.webView.url, restored)
         XCTAssertEqual(controller.addressField.stringValue, restored.absoluteString)
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
-        try capture(controller, named: "04-recovered.png")
+        try await capture(controller, named: "04-recovered.png")
     }
 
     @MainActor
@@ -78,8 +84,8 @@ final class DesktopBrowserWindowTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForPage(_ title: String, controller: DesktopBrowserWindowController) throws {
-        try waitUntil("loading \(title), url=\(controller.webView.url?.absoluteString ?? "nil")", timeout: 5) {
+    private func waitForPage(_ title: String, controller: DesktopBrowserWindowController) async throws {
+        try await waitUntil("loading \(title), url=\(controller.webView.url?.absoluteString ?? "nil")", timeout: 5) {
             (!controller.webView.isLoading && controller.webView.title == title) ||
                 !controller.statusLabel.isHidden
         }
@@ -100,16 +106,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
     }
 
     @MainActor
-    private func waitUntil(_ operation: @autoclosure () -> String, timeout: TimeInterval = 3, _ ready: () -> Bool) throws {
+    private func waitUntil(_ operation: @autoclosure () -> String, timeout: TimeInterval = 3, _ ready: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !ready() && Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            try await Task.sleep(for: .milliseconds(10))
         }
         if !ready() { throw DesktopFixtureError.timeout(operation()) }
     }
 
     @MainActor
-    private func capture(_ controller: DesktopBrowserWindowController, named name: String) throws {
+    private func capture(_ controller: DesktopBrowserWindowController, named name: String) async throws {
         guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
         let content = try XCTUnwrap(controller.window.contentView)
         content.layoutSubtreeIfNeeded()
@@ -121,7 +127,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
                 if let image { pageSnapshot = .success(image) }
                 else { pageSnapshot = .failure(error ?? DesktopFixtureError.timeout("capturing \(name)")) }
             }
-            try waitUntil("capturing \(name)") { pageSnapshot != nil }
+            try await waitUntil("capturing \(name)") { pageSnapshot != nil }
         }
         let imageForPage = try pageSnapshot?.get()
         if let imageForPage {
@@ -133,6 +139,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         content.displayIfNeeded()
         let chrome = try XCTUnwrap(toolbar.layer)
+        CATransaction.flush()
         let image = NSImage(size: content.bounds.size)
         do {
             image.lockFocus()
