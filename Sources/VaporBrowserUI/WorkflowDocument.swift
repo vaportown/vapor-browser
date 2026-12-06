@@ -84,13 +84,24 @@ public struct WorkflowDocument {
     const labelOf = el => (el.getAttribute("aria-label") || el.labels?.[0]?.textContent ||
         (el.tagName === "INPUT" && /^(button|submit)$/.test(el.type) ? el.value : "") ||
         (el.matches("a,button") ? el.textContent : "") || el.id || el.getAttribute("data-testid") || "").trim();
+    const buttonSelector = 'button,a[href],input[type="button" i],input[type="submit" i]';
+    const visibleLabel = el => (el.localName === "input" ? el.value : el.innerText || "").trim().replace(/\s+/g," ");
+    const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible" &&
+        (!el.checkVisibility || el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));
+    function uniqueButton(el) {
+        const label = visibleLabel(el);
+        const controls = doc.querySelectorAll(buttonSelector);
+        if (!label || label.length > 160 || controls.length > 2048 ||
+            Array.from(controls).some(other => other !== el && visible(other) &&
+                visibleLabel(other).normalize("NFKC").toLowerCase() === label.normalize("NFKC").toLowerCase()))
+            throw Error("A guided click requires a unique visible button or link label.");
+    }
     function describe(el, kind) {
         const tag = el.localName;
         const attribute = validKey(el.id) ? "id" : "data-testid";
         const key = el.getAttribute(attribute);
         if (!validKey(key) || el.matches(":disabled, [aria-disabled=true i]") ||
-            el.closest("[inert],[hidden],[aria-hidden=true i]") || (!el.getClientRects().length || getComputedStyle(el).visibility !== "visible" ||
-                (el.checkVisibility && !el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))))
+            el.closest("[inert],[hidden],[aria-hidden=true i]") || !visible(el))
             throw Error("The demonstrated control must be visible, enabled and have a stable id or data-testid.");
         if (kind === "fill") {
             if (!el.matches('textarea,input[type="text" i],input:not([type]),input[type="search" i]') || el.readOnly ||
@@ -107,7 +118,7 @@ public struct WorkflowDocument {
             !["","_self"].includes(el.getAttribute("formtarget") || form.target))) throw Error("Form leaves this tab or origin.");
         const matches = doc.querySelectorAll("[" + attribute + '="' + key + '"]');
         if (matches.length !== 1 || matches[0] !== el) throw Error("The control identifier is ambiguous.");
-        const label = labelOf(el);
+        const label = kind === "click" ? visibleLabel(el) : labelOf(el);
         if (!label || label.length > 160) throw Error("The control needs a short, visible label.");
         const stamp = JSON.stringify([kind,tag,attribute,key,el.type,label,el.href, el.target, el.formAction, el.formTarget, form?.action, el.formMethod, form?.method, form?.target]);
         return {kind,tag,attribute,key,stamp,label};
@@ -134,11 +145,14 @@ public struct WorkflowDocument {
         doc.addEventListener("keydown", e => {
             if (e.isTrusted && e.key === "Enter" && !e.target?.matches("button,a")) invalid = true;
         },{capture:true,signal:events.signal});
-        window.addEventListener("pagehide", () => { invalid = true; events.abort(); },{once:true,signal:events.signal});
         window.addEventListener("blur", () => {
             if (doc.activeElement?.matches("iframe,frame")) invalid = true;
         },{signal:events.signal});
     }
+    window.addEventListener("pagehide", () => {
+        invalid = true;
+        globalThis.vaporWorkflow?.stop(session);
+    },{once:true,signal:events.signal});
     globalThis.vaporWorkflow = {
         async finish(token) {
             check(token); events.abort();
@@ -152,6 +166,7 @@ public struct WorkflowDocument {
                 throw Error("Invalid workflow control.");
             const el = doc.querySelector("[" + step.attribute + '="' + step.key + '"]');
             if (!el) throw Error("The demonstrated control is missing.");
+            if (step.kind === "click") uniqueButton(el);
             const row = describe(el,step.kind);
             if (row.tag !== step.tag || await digest(row.stamp) !== step.signature)
                 throw Error("The demonstrated control has changed. Teach it again.");
@@ -165,6 +180,7 @@ public struct WorkflowDocument {
             const p = pinned; pinned = null;
             if (!p || p.row.kind !== "click" || !p.el.isConnected || describe(p.el,"click").stamp !== p.row.stamp)
                 throw Error("The demonstrated control has changed.");
+            uniqueButton(p.el);
             const observe = event => {
                 if (!event.isTrusted) return;
                 doc.removeEventListener("click", observe, true);

@@ -6,7 +6,18 @@ import XCTest
 
 @MainActor
 final class WorkflowDocumentTests: XCTestCase {
-    func testWebKitDemonstrationCompilesAndReplaysInTheSameDocument() async throws {
+    private var stage = "load synthetic page"
+
+    func testWebKitDemonstrationCompilesAndReplaysInTheSameDocument() async {
+        do {
+            try await exerciseDemonstration()
+        } catch {
+            let detail = error as NSError
+            XCTFail("Workflow stage '\(stage)': \(detail.domain) \(detail.code) — \(detail.localizedDescription) \(detail.userInfo)")
+        }
+    }
+
+    private func exerciseDemonstration() async throws {
         _ = NSApplication.shared
         NSApp.finishLaunching()
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 620, height: 430),
@@ -24,7 +35,7 @@ final class WorkflowDocumentTests: XCTestCase {
         page.navigationDelegate = navigation
         page.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
             <meta charset="utf-8">
-            <label for="query">Search catalog</label><input id="query">
+            <label for="query">Search catalog</label><input id="query" spellcheck="false" autocorrect="off" autocomplete="off">
             <button id="unused">Script-only action</button>
             <button id="confirm">Add item</button>
             <script>
@@ -35,16 +46,21 @@ final class WorkflowDocumentTests: XCTestCase {
             </script>
             """)
         await fulfillment(of: [loaded], timeout: 3)
+        stage = "start isolated recorder"
         let recorder = WorkflowDocument(page)
         try await recorder.begin(recording: true, expectedURL: url.absoluteString)
         // A page-dispatched click cannot add an action to a demonstration. Route
         // the actual edit through AppKit's text input responder into WebKit.
-        _ = try await page.evaluateJavaScript("document.querySelector('button').click(); document.querySelector('input').focus()")
+        stage = "send AppKit text input"
         _ = window.makeFirstResponder(page)
+        _ = try await page.evaluateJavaScript("document.querySelector('button').click(); document.querySelector('input').focus(); true")
+        try await waitForDOM("document.activeElement?.id === 'query'", in: page)
         page.insertText("sample demonstration")
         try await waitForDOM("document.body.dataset.typed === 'yes'", in: page)
+        stage = "send native click while teaching"
         try await clickConfirmation(in: page, window: window)
         try await waitForDOM("document.body.dataset.clicked === 'yes'", in: page)
+        stage = "finish demonstration"
         let steps = try await recorder.finishRecording()
         XCTAssertEqual(steps.map(\.kind), [.fill, .click])
         XCTAssertEqual(steps.map(\.key), ["query", "confirm"])
@@ -55,11 +71,13 @@ final class WorkflowDocumentTests: XCTestCase {
         XCTAssertFalse(record.module.contains("sample demonstration"))
         await recorder.stop()
 
+        stage = "compile demonstration with QuickJS"
         let result = try EngramSandbox.transform(module: record.module, input: .object(["input1": .string("new query")]))
         let actions = try record.actions(from: result)
         XCTAssertEqual(actions.map(\.step), [0, 1])
         let action = try XCTUnwrap(actions.first)
         let step = steps[action.step]
+        stage = "replay and verify fill"
         let player = WorkflowDocument(page)
         try await player.begin(recording: false, expectedURL: url.absoluteString)
         let label = try await player.prepare(step)
@@ -70,10 +88,11 @@ final class WorkflowDocumentTests: XCTestCase {
         let visible = try await page.evaluateJavaScript("document.querySelector('input').value") as? String
         XCTAssertEqual(visible, "new query")
 
+        stage = "arm and observe guided click"
         let buttonLabel = try await player.prepare(steps[1])
         XCTAssertEqual(buttonLabel, "Add item")
         try await player.armClick()
-        _ = try await page.evaluateJavaScript("delete document.body.dataset.clicked; document.querySelector('#confirm').click()")
+        _ = try await page.evaluateJavaScript("delete document.body.dataset.clicked; document.querySelector('#confirm').click(); true")
         let scriptedClick = try await player.didClick()
         XCTAssertFalse(scriptedClick)
         try await clickConfirmation(in: page, window: window)
@@ -83,8 +102,9 @@ final class WorkflowDocumentTests: XCTestCase {
 
         // Replace the reviewed node with a visually identical clone between
         // prepare and dispatch, then change its label before a fresh prepare.
+        stage = "reject changed controls"
         _ = try await player.prepare(step)
-        _ = try await page.evaluateJavaScript("const old = document.querySelector('input'); old.replaceWith(old.cloneNode(true))")
+        _ = try await page.evaluateJavaScript("const old = document.querySelector('input'); old.replaceWith(old.cloneNode(true)); true")
         do {
             try await player.perform(value: "unexpected")
             XCTFail("Replaced element accepted a previously approved action")
@@ -94,8 +114,24 @@ final class WorkflowDocumentTests: XCTestCase {
             _ = try await player.prepare(step)
             XCTFail("Changed label accepted the old signature")
         } catch {}
+        _ = try await page.evaluateJavaScript("document.querySelector('#unused').textContent = 'Add item'")
+        do {
+            _ = try await player.prepare(steps[1])
+            XCTFail("Guided click accepted two visible controls with the same label")
+        } catch {}
+        // A restored page must permit a fresh lesson while refusing the old session's approval.
+        _ = try await page.evaluateJavaScript("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}))")
+        stage = "start new session after pagehide"
+        let fresh = WorkflowDocument(page)
+        try await fresh.begin(recording: false, expectedURL: url.absoluteString)
+        do {
+            _ = try await player.prepare(steps[1])
+            XCTFail("Expired isolated-world session regained access")
+        } catch {}
         await player.stop()
+        await fresh.stop()
 
+        stage = "reject password page"
         _ = try await page.evaluateJavaScript("document.querySelector('input').type = 'password'")
         do {
             try await WorkflowDocument(page).begin(recording: true, expectedURL: url.absoluteString)

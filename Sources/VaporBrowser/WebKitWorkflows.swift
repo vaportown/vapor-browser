@@ -48,14 +48,13 @@ extension WebKitEngine {
     public func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue {
         try await withWorkflow(tabId: tabId) { tab, url, origin in
             let (record, module) = try self.workflowLibrary.load(profile: tab.profile, origin: origin, name: name)
-            let digest = LearnedWorkflow.digest(url.absoluteString)
+            let scope = try record.writeScope(liveProfile: tab.profile, liveURL: url, module: module)
             let dir = try self.workflowLibrary.directory(profile: tab.profile, origin: origin, name: name)
             let journal = try WorkflowJournal(directory: dir)
             let context = "\(name) · \(tab.profile) · \(origin)"
             if let pending = try journal.pending() {
-                guard pending.plan.scope.profile == tab.profile, pending.plan.scope.origin == origin,
-                      pending.plan.scope.subject == record.documentDigest, pending.plan.scope.capability == name else {
-                    throw WorkflowProblem("The pending intent belongs to a different workflow scope.")
+                guard pending.plan.scope == scope else {
+                    throw WorkflowProblem("Restore the original workflow revision and open the teaching page before reviewing the pending action.")
                 }
                 self.presentWindow(for: tab, message: "Check the outcome of the previous workflow action.", resetDefaultIfNil: true)
                 defer { tab.handoffSession.returnToAgent() }
@@ -72,10 +71,11 @@ extension WebKitEngine {
                 guard evidence != .unknown, !tab.workflowCancelled, tab.webView.url == url else {
                     return Self.workflowStatus("needsReview", completed: try journal.progress()?.nextAction ?? 0, pending: pending.step)
                 }
-                try journal.resolve(pending, scope: pending.plan.scope, evidence: evidence)
+                let (current, source) = try self.workflowLibrary.load(profile: tab.profile, origin: origin, name: name)
+                guard let liveURL = tab.webView.url else { throw WorkflowProblem("The page closed during review.") }
+                try journal.resolve(pending, scope: current.writeScope(liveProfile: tab.profile, liveURL: liveURL, module: source), evidence: evidence)
                 return Self.workflowStatus("reviewed", completed: try journal.progress()?.nextAction ?? 0)
             }
-            guard digest == record.documentDigest else { throw WorkflowProblem("Open the same page used to teach this workflow.") }
             guard Set(inputs.keys) == Set(record.parameters), inputs.values.allSatisfy(LearnedWorkflow.displayableValue) else {
                 throw WorkflowProblem("Supply the listed input parameters as printable strings of at most 160 UTF-8 bytes.")
             }
@@ -84,9 +84,6 @@ extension WebKitEngine {
             let actions = try record.actions(from: output)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            let manifest = String(decoding: try encoder.encode(record), as: UTF8.self)
-            let scope = try EngramWriteScope(profile: tab.profile, origin: origin, subject: digest, capability: name,
-                                            revision: LearnedWorkflow.digest(manifest + "\n" + module))
             let signatureData = try encoder.encode(JSONValue.object([
                 "scope": try .fromEncodable(scope), "inputs": args, "actions": try .fromEncodable(actions),
             ]))
@@ -120,7 +117,7 @@ extension WebKitEngine {
                     try self.checkWorkflowTab(tab, url: url)
                     let label = try await document.prepare(record.steps[action.step])
                     let instruction = action.value.map { "Set “\(label)” to “\($0)”" } ?? "You will click “\(label)” on the page."
-                    let detail = "\(context)\nStep \(action.step + 1) · \(instruction)\n\nCheck the visible account and target before approving."
+                    let detail = "\(context)\nStep \(action.step + 1) · \(instruction)\nControl: \(record.steps[action.step].key)\n\nCheck the visible account and target before approving."
                     let request = String(decoding: try encoder.encode(action), as: UTF8.self)
                     let plan = EngramWritePlan(scope: scope, requestDigest: LearnedWorkflow.digest(request), expiresAt: Self.workflowNow + 300_000)
                     var ledger = EngramLedger()

@@ -54,6 +54,16 @@ final class LearnedWorkflowTests: XCTestCase {
         XCTAssertThrowsError(try LearnedWorkflow.origin(of: URL(string: "https://user:password@example.test")))
     }
 
+    func testReadbackScopeRequiresOriginalDocumentProfileAndModuleRevision() throws {
+        let record = try workflow()
+        let url = try XCTUnwrap(URL(string: origin + "/catalog"))
+        let original = try record.writeScope(liveProfile: "work", liveURL: url, module: record.module)
+        XCTAssertThrowsError(try record.writeScope(liveProfile: "work", liveURL: url.appendingPathComponent("other"), module: record.module))
+        XCTAssertThrowsError(try record.writeScope(liveProfile: "personal", liveURL: url, module: record.module))
+        let edited = try record.writeScope(liveProfile: "work", liveURL: url, module: record.module + "// edited")
+        XCTAssertNotEqual(original, edited)
+    }
+
     func testCrashLeavesIntentAndSecondCoordinatorCannotClaimIt() throws {
         let record = try workflow()
         try withLibrary { library in

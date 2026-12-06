@@ -92,6 +92,21 @@ public struct LearnedWorkflow: Codable, Equatable, Sendable {
         try steps.forEach { try $0.validate() }
     }
 
+    /// Bind a DOM approval to the live profile and document and to the exact locally loaded program.
+    /// Website account identity is verified by the person in the native handoff.
+    public func writeScope(liveProfile: String, liveURL: URL, module: String) throws -> EngramWriteScope {
+        let liveOrigin = try Self.origin(of: liveURL)
+        let document = Self.digest(liveURL.absoluteString)
+        guard liveOrigin == origin, liveProfile == profile, document == documentDigest else {
+            throw WorkflowProblem("Open the original workflow page in its teaching profile.")
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let manifest = String(decoding: try encoder.encode(self), as: UTF8.self)
+        return try EngramWriteScope(profile: liveProfile, origin: liveOrigin, subject: document, capability: name,
+                                    revision: Self.digest(manifest + "\n" + module))
+    }
+
     /// Parameter names use the one-based action index, making gaps and repeated fills unambiguous.
     public var parameters: [String] {
         steps.indices.filter { steps[$0].kind == .fill }.map { "input\($0 + 1)" }
