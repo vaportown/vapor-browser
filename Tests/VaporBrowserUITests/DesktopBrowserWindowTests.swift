@@ -2,13 +2,16 @@ import AppKit
 import QuartzCore
 import WebKit
 import XCTest
-import VaporBrowserCore
+@testable import VaporBrowserCore
 @testable import VaporBrowserUI
 
 final class DesktopBrowserWindowTests: XCTestCase {
+    // Both journeys use distinct synthetic origins and never write site data. Sharing the
+    // ephemeral store lets WebKit reuse its network process while every window starts fresh.
+    @MainActor private static let fixtureStore = WKWebsiteDataStore.nonPersistent()
     @MainActor
     func testAddressNavigationAndRecovery() async throws {
-        NSApplication.shared.finishLaunching()
+        NativeTestApplication.start()
         let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
         let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
         let pages = [
@@ -17,7 +20,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         ]
         var requests: [URL] = []
 
-        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true) { webView, request in
             guard let url = request.url, let html = pages[url] else {
                 XCTFail("The journey requested an unexpected address.")
                 return nil
@@ -25,6 +28,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             requests.append(url)
             return webView.loadSimulatedRequest(request, responseHTML: html)
         }
+        controller.window.animationBehavior = .none
         defer { controller.window.close() }
         controller.show()
         XCTAssertTrue(controller.isVisible)
@@ -78,10 +82,10 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
     @MainActor
     func testSessionsRequestsAndOmnibar() async throws {
-        NSApplication.shared.finishLaunching()
+        NativeTestApplication.start()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"))
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
         let agent = HistorySession(id: "agent-work", profile: "work", source: .agent, tabID: "demo-tab",
                                    agentSessionID: "fixture-run", reason: "Compare train routes")
         let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/timetable"))
@@ -90,7 +94,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let user = HistorySession(id: "human", profile: HistorySession.desktopProfile, source: .human)
         let secondURL = try XCTUnwrap(URL(string: "https://atlas.example.invalid/stations"))
         try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas")
-        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true, history: history) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { webView, request in
             guard let target = request.url, target.host == url.host else {
                 XCTFail("Only the rail fixture may be opened")
                 return nil
@@ -99,6 +103,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return webView.loadSimulatedRequest(request, responseHTML:
                 "<title>\(title)</title><meta property='og:site_name' content='Night Rail'><h1>Timetable</h1>")
         }
+        controller.window.animationBehavior = .none
         defer { controller.window.close() }
         let isolatedCookies = controller.webView.configuration.websiteDataStore
         controller.makeSettingsView = { callback in
@@ -274,10 +279,23 @@ final class DesktopBrowserWindowTests: XCTestCase {
         bitmap.context.setFillColor(BrowserSurface.panel.cgColor)
         bitmap.context.fill(content.bounds)
         if let url = page.url, DesktopBrowserWindowController.accepts(url), !page.isHidden {
-            let pageImage = try await page.takeSnapshot(configuration: nil)
-            let pagePixels = try XCTUnwrap(pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
-            let sample = try XCTUnwrap(pagePixels.cropping(to: CGRect(x: pagePixels.width - 30, y: pagePixels.height - 30, width: 1, height: 1)))
-            let background = try XCTUnwrap(NSBitmapImageRep(cgImage: sample).colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+            // Pixel verification tells us when WebKit has actually painted. An offscreen
+            // window can wait for a throttled display frame if every snapshot asks to repaint.
+            let configuration = WKSnapshotConfiguration()
+            configuration.afterScreenUpdates = false
+            let deadline = Date().addingTimeInterval(3)
+            var pagePixels: CGImage
+            var background: NSColor
+            repeat {
+                let pageImage = try await page.takeSnapshot(configuration: configuration)
+                pagePixels = try XCTUnwrap(pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                let sample = try XCTUnwrap(pagePixels.cropping(to: CGRect(x: pagePixels.width - 30, y: pagePixels.height - 30, width: 1, height: 1)))
+                background = try XCTUnwrap(NSBitmapImageRep(cgImage: sample).colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+                if abs(background.redComponent - 246.0 / 255) < 0.04,
+                   abs(background.greenComponent - 244.0 / 255) < 0.04,
+                   abs(background.blueComponent - 238.0 / 255) < 0.04 { break }
+                try await Task.sleep(for: .milliseconds(10))
+            } while Date() < deadline
             XCTAssertEqual(background.redComponent, 246.0 / 255, accuracy: 0.04)
             XCTAssertEqual(background.greenComponent, 244.0 / 255, accuracy: 0.04)
             XCTAssertEqual(background.blueComponent, 238.0 / 255, accuracy: 0.04)

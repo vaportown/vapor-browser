@@ -8,7 +8,7 @@ final class HandoffLayoutTests: XCTestCase {
     @MainActor
     func testVerificationPageAndHandoffControlsRemainUsable() throws {
         _ = NSApplication.shared
-        NSApplication.shared.finishLaunching()
+        NativeTestApplication.start()
         let window = HandoffTestWindow(
             contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 650),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false

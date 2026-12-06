@@ -18,8 +18,7 @@ final class WorkflowDocumentTests: XCTestCase {
     }
 
     private func exerciseDemonstration() async throws {
-        _ = NSApplication.shared
-        NSApp.finishLaunching()
+        NativeTestApplication.start()
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 620, height: 430),
                                        styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

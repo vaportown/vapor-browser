@@ -54,9 +54,13 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
         filter.isBordered = false
         filter.drawsBackground = false
         filter.focusRingType = .none
-        filter.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        let filterFont = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        filter.font = filterFont
         filter.textColor = BrowserSurface.ink
-        filter.placeholderString = "Filter by site, provider, or cookie name"
+        filter.placeholderAttributedString = NSAttributedString(
+            string: "Filter by site, provider, or cookie name",
+            attributes: [.font: filterFont, .foregroundColor: BrowserSurface.muted]
+        )
         filter.setAccessibilityLabel("Filter cookies")
         filter.delegate = self
         BrowserSurface.layer(filter, color: BrowserSurface.field, radius: 5)
