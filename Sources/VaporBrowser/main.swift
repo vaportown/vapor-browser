@@ -34,6 +34,8 @@ private func printHelp() {
       login <profile> [url] [--daemon-url <url>] [--message "..."]
                                             Sign in through the persistent Browser host; Return to agent keeps the page open
       skill                                 Print concise agent skill instructions (SKILL.md)
+      setup-agents [--agent <claude|codex|antigravity|all>] [--dry-run] [--uninstall] [--json]
+                                            Install/sync global Vapor Browser rules and SKILL.md for coding agents
       check-updates                         Show version and Sparkle automatic update feed status
       mcp-config [--agent <name>] [--binary <path>] [--url <url>] [--json]
                                             Print ready-to-paste MCP config for coding agents
@@ -538,6 +540,54 @@ private func runMcpConfig(args: [String]) -> Int32 {
         print("# Note: \(out.notes)")
     }
     return 0
+}
+
+private func runSetupAgents(args: [String]) -> Int32 {
+    let agentArg = flagValue("--agent", in: args)?.lowercased()
+    let dryRun = hasFlag(["--dry-run"], in: args)
+    let uninstall = hasFlag(["--uninstall"], in: args)
+    let asJSON = hasFlag(["--json"], in: args)
+
+    let explicitTargets: [AgentRuleTarget]?
+    if let agentArg {
+        if agentArg == "all" {
+            explicitTargets = AgentRuleTarget.allCases
+        } else if let target = AgentRuleTarget(rawValue: agentArg) {
+            explicitTargets = [target]
+        } else {
+            let valid = AgentRuleTarget.allCases.map(\.rawValue).joined(separator: ", ")
+            logStderr("Unknown agent '\(agentArg)'. Valid targets: \(valid), all")
+            return 2
+        }
+    } else {
+        explicitTargets = nil
+    }
+
+    do {
+        let outcomes = uninstall
+            ? try AgentRulesInstaller.uninstall(explicitTargets: explicitTargets, dryRun: dryRun)
+            : try AgentRulesInstaller.install(explicitTargets: explicitTargets, dryRun: dryRun)
+
+        if asJSON {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(outcomes)
+            print(String(decoding: data, as: UTF8.self))
+            return 0
+        }
+
+        for outcome in outcomes {
+            print("[\(outcome.status)] \(outcome.displayName): \(outcome.detail)")
+            if outcome.status != "skipped" {
+                print("  rules: \(outcome.instructionsPath)")
+                print("  skill: \(outcome.skillPath)")
+            }
+        }
+        return 0
+    } catch {
+        logStderr("setup-agents failed: \(error.localizedDescription)")
+        return 1
+    }
 }
 
 // MARK: - Local Daemon Auto-Start
@@ -1576,6 +1626,9 @@ case "mcp-config":
 case "skill":
     print(VaporSkillDocument.markdown)
     exit(0)
+
+case "setup-agents":
+    exit(runSetupAgents(args: subArgs))
 
 case "render-marketing":
     // Maintainer command: writes README and website screenshots from the real handoff UI.

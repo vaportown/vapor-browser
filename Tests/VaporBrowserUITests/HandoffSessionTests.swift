@@ -154,5 +154,24 @@ final class HandoffSessionTests: XCTestCase {
         XCTAssertNil(footer.onDone)
         XCTAssertNil(footer.onCancel)
         XCTAssertNil(footer.onHide)
+        XCTAssertNil(footer.onOpenExternal)
+    }
+
+    @MainActor
+    func testWebAuthnBlockedNoticeSetsStateAndResetsOnNewHandoff() {
+        let (window, footer, session) = fixture()
+        defer { window.close() }
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+
+        footer.showWebAuthnBlockedNotice()
+        XCTAssertTrue(footer.isWebAuthnBlocked)
+
+        session.returnToAgent()
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+
+        footer.showWebAuthnBlockedNotice()
+        XCTAssertTrue(footer.isWebAuthnBlocked)
+        session.begin(message: "Fresh handoff")
+        XCTAssertFalse(footer.isWebAuthnBlocked)
     }
 }

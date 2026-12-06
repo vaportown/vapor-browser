@@ -693,9 +693,11 @@ public enum VaporSkillDocument {
     vapor-browser show <tabId> --hide   # conceal without closing the tab
     ```
     `login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again starts a fresh handoff or updates the current instructions.
+    If a site triggers a WebAuthn passkey or hardware security-key prompt that macOS `WKWebView` rejects (`NotAllowedError`), Vapor Browser logs a `webauthn_blocked` diagnostic and displays an **Open in Browser** fallback button in the footer.
 
     ## Daemon & Packaging
-    - Installed via `./scripts/install.sh` as `~/Applications/VaporBrowser.app` (`town.vapor.browser`) with `~/.local/bin/vapor-browser` symlinked to its executable (keeps `WKWebsiteDataStore`, Passkeys, and AutoFill stable).
+    - Installed via `./scripts/install.sh` as `~/Applications/VaporBrowser.app` (`town.vapor.browser`) with `~/.local/bin/vapor-browser` symlinked to its executable (keeps `WKWebsiteDataStore` and AutoFill stable).
+    - Sync global agent rules + `SKILL.md` for Claude Code, Codex, and Antigravity: `vapor-browser setup-agents`.
     - Manage the background macOS `LaunchAgent`: `vapor-browser service install | status | uninstall`.
     - Tune tab lifecycle manually: `vapor-browser serve --max-tabs 16 --idle-ttl 30m` (idle reaper, LRU tab cap, and macOS memory-pressure eviction).
 

@@ -148,15 +148,18 @@ public final class HandoffFooterView: NSView {
     private let profile: String
     private let messageLabel: NSTextField
     private let subtitleLabel: NSTextField
+    private let openExternalButton: HandoffActionButton
     private let cancelButton: HandoffActionButton
     private let doneButton: HandoffActionButton
     private let statusDot = NSView()
 
     public private(set) var isHandoffActive = true
+    public private(set) var isWebAuthnBlocked = false
 
     public var onDone: (() -> Void)?
     public var onCancel: (() -> Void)?
     public var onHide: (() -> Void)?
+    public var onOpenExternal: (() -> Void)?
 
     public init(profile: String, initialMessage: String, initialURL: URL? = nil) {
         self.profile = profile
@@ -186,6 +189,21 @@ public final class HandoffFooterView: NSView {
         subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        self.openExternalButton = HandoffActionButton(
+            title: "Open in Browser",
+            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium),
+            textColor: NSColor(srgbRed: 0xF0 / 255.0, green: 0xC6 / 255.0, blue: 0x74 / 255.0, alpha: 1.0),
+            backgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.14),
+            hoverBackgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.22),
+            highlightedBackgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.30),
+            borderColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.35),
+            hoverBorderColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.55),
+            horizontalPadding: 14,
+            minHeight: 34
+        )
+        openExternalButton.toolTip = "Open this page in your default browser to complete security-key or passkey authentication"
+        openExternalButton.isHidden = true
 
         self.cancelButton = HandoffActionButton(
             title: "Cancel",
@@ -230,6 +248,8 @@ public final class HandoffFooterView: NSView {
         ).cgColor
         translatesAutoresizingMaskIntoConstraints = false
 
+        openExternalButton.target = self
+        openExternalButton.action = #selector(handleOpenExternalClick)
         cancelButton.target = self
         cancelButton.action = #selector(handleCancelClick)
         doneButton.target = self
@@ -253,7 +273,7 @@ public final class HandoffFooterView: NSView {
         textStack.spacing = 2
         textStack.translatesAutoresizingMaskIntoConstraints = false
 
-        let buttonStack = NSStackView(views: [cancelButton, doneButton])
+        let buttonStack = NSStackView(views: [openExternalButton, cancelButton, doneButton])
         buttonStack.orientation = .horizontal
         buttonStack.alignment = .centerY
         buttonStack.spacing = 10
@@ -310,6 +330,8 @@ public final class HandoffFooterView: NSView {
 
     public func beginHandoff(message: String) {
         isHandoffActive = true
+        isWebAuthnBlocked = false
+        openExternalButton.isHidden = true
         updateMessage(message)
         doneButton.setLabel("Return to agent")
         doneButton.isEnabled = true
@@ -320,6 +342,8 @@ public final class HandoffFooterView: NSView {
 
     public func finishHandoff(status: String) {
         isHandoffActive = false
+        isWebAuthnBlocked = false
+        openExternalButton.isHidden = true
         let returned = status == "done"
         updateMessage(returned ? "Control returned. Page stays open." : "Handoff cancelled. Agent has control.")
         doneButton.setLabel(returned ? "Returned" : "Cancelled")
@@ -327,6 +351,19 @@ public final class HandoffFooterView: NSView {
         cancelButton.setLabel("Hide")
         cancelButton.toolTip = "Hide this window (Esc)"
         statusDot.layer?.backgroundColor = NSColor(srgbRed: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x98 / 255.0, alpha: 1).cgColor
+    }
+
+    /// Surfaces a clear notice and an "Open in Browser" escape hatch when macOS WKWebView
+    /// rejects a WebAuthn passkey or hardware security-key ceremony (`NotAllowedError`).
+    public func showWebAuthnBlockedNotice() {
+        isWebAuthnBlocked = true
+        openExternalButton.isHidden = false
+        updateMessage("Security keys / passkeys aren't supported in WKWebView yet. Use OTP fallback or Open in Browser.")
+        statusDot.layer?.backgroundColor = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 1).cgColor
+    }
+
+    @objc private func handleOpenExternalClick() {
+        onOpenExternal?()
     }
 
     @objc private func handleDoneClick() {

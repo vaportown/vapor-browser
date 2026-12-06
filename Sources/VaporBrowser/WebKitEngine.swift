@@ -370,6 +370,9 @@ private final class TabDiagnosticsMessageHandler: NSObject, WKScriptMessageHandl
             status: status
         )
         owner?.diagnostics.append(entry)
+        if kind == .webauthnBlocked {
+            owner?.footerView.showWebAuthnBlockedNotice()
+        }
     }
 }
 
@@ -452,6 +455,15 @@ final class TabHandle {
         }
         delegate.onURLChange = { [weak self] url in
             self?.footerView.updateLocation(url: url)
+        }
+        footerView.onOpenExternal = { [weak webView] in
+            guard let url = webView?.url,
+                  let scheme = url.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https"
+            else {
+                return
+            }
+            NSWorkspace.shared.open(url)
         }
         handoffSession.onWindowHidden = { [weak self] in
             self?.handoffPresented = false

@@ -7,6 +7,7 @@ public enum DiagnosticKind: String, Codable, Equatable, Hashable, Sendable {
     case pageError = "page_error"
     case networkError = "network_error"
     case dialog = "dialog"
+    case webauthnBlocked = "webauthn_blocked"
 }
 
 /// A single diagnostic event recorded from a tab (console error/warning, uncaught error, failed network request, or JS dialog).
@@ -56,11 +57,11 @@ public struct TabDiagnosticBuffer: Equatable, Sendable {
         storage
     }
 
-    /// Returns the number of error-severity entries (`consoleError`, `pageError`, `networkError`).
+    /// Returns the number of error-severity entries (`consoleError`, `pageError`, `networkError`, `webauthnBlocked`).
     public func errorCount() -> Int {
         storage.reduce(into: 0) { count, entry in
             switch entry.kind {
-            case .consoleError, .pageError, .networkError:
+            case .consoleError, .pageError, .networkError, .webauthnBlocked:
                 count += 1
             case .consoleWarn, .dialog:
                 break
@@ -83,6 +84,7 @@ public struct TabDiagnosticBuffer: Equatable, Sendable {
         var pageErrors = 0
         var networkErrors = 0
         var dialogs = 0
+        var webauthnBlocked = 0
 
         for entry in storage {
             switch entry.kind {
@@ -91,10 +93,14 @@ public struct TabDiagnosticBuffer: Equatable, Sendable {
             case .pageError: pageErrors += 1
             case .networkError: networkErrors += 1
             case .dialog: dialogs += 1
+            case .webauthnBlocked: webauthnBlocked += 1
             }
         }
 
         var parts: [String] = []
+        if webauthnBlocked > 0 {
+            parts.append("\(webauthnBlocked) WebAuthn \(webauthnBlocked == 1 ? "prompt" : "prompts") blocked")
+        }
         if consoleErrors > 0 {
             parts.append("\(consoleErrors) console \(consoleErrors == 1 ? "error" : "errors")")
         }
@@ -220,6 +226,50 @@ public let diagnosticsUserScriptJS: String = """
       } catch (_) {}
       return origSend.apply(this, arguments);
     };
+  }
+  if (typeof navigator !== 'undefined' && navigator.credentials) {
+    const wrapCred = (op) => {
+      try {
+        const orig = navigator.credentials[op];
+        if (typeof orig !== 'function') return;
+        navigator.credentials[op] = function(options) {
+          const isWebAuthn = !!(options && typeof options === 'object' && options.publicKey);
+          try {
+            const result = orig.apply(this, arguments);
+            if (isWebAuthn && result && typeof result.then === 'function') {
+              return result.then(
+                (cred) => cred,
+                (err) => {
+                  const name = err && typeof err.name === 'string' ? err.name : '';
+                  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'NotSupportedError') {
+                    emit(
+                      'webauthn_blocked',
+                      'WebAuthn ' + op + ' blocked in WKWebView: ' + safeStr(err),
+                      window.location ? window.location.href : null,
+                      null
+                    );
+                  }
+                  throw err;
+                }
+              );
+            }
+            return result;
+          } catch (err) {
+            if (isWebAuthn) {
+              emit(
+                'webauthn_blocked',
+                'WebAuthn ' + op + ' blocked in WKWebView: ' + safeStr(err),
+                window.location ? window.location.href : null,
+                null
+              );
+            }
+            throw err;
+          }
+        };
+      } catch (_) {}
+    };
+    wrapCred('get');
+    wrapCred('create');
   }
 })();
 """
