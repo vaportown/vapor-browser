@@ -64,6 +64,9 @@ private func printHelp() {
       eval <tabId> <expression>             Evaluate JavaScript inside a tab
       screenshot <tabId> [--out <file> | --path <file>] [--annotate]
                                             Capture a PNG screenshot of a tab (optionally with @eN badges)
+      teach <tabId> --as <name>             Record a UI workflow demonstrated in this tab
+      capabilities <tabId>                  List workflows available in this tab
+      run <tabId> <name> [--json <object>]   Replay a workflow with named string inputs
       close <tabId>                         Close an open tab
       show [tabId] [--message "..."] [--wait] [--hide]
                                             Show/hide a handoff window; Return to agent resumes the wait and keeps the page open
@@ -860,6 +863,15 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
     let daemonURL = flagValue("--url", in: args) ?? defaultDaemonURL
     let base = LoginHandoff.normalizeDaemonBaseURL(daemonURL)
 
+    if let workflow = WorkflowCommand(rawValue: command) {
+        do {
+            let request = try workflow.parseCLI(args)
+            return executeRPC(daemonURL: base, command: request, timeoutSeconds: workflow == .capabilities ? 30 : 3600)
+        } catch {
+            logStderr(error.localizedDescription)
+            return 2
+        }
+    }
     switch command {
     case "health":
         switch sendHTTPRequest(urlString: "\(base)/health", method: "GET") {

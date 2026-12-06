@@ -224,6 +224,23 @@ actor MockBrowserEngine: BrowserEngine {
         )
     }
 
+    var workflowCalls: [DaemonCommand] = []
+
+    func teachWorkflow(tabId: String, name: String) async throws -> JSONValue {
+        workflowCalls.append(.teachWorkflow(tabId: tabId, name: name))
+        return .object(["status": .string("saved")])
+    }
+
+    func listWorkflows(tabId: String) async throws -> JSONValue {
+        workflowCalls.append(.listWorkflows(tabId: tabId))
+        return .array([.string("demo")])
+    }
+
+    func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue {
+        workflowCalls.append(.runWorkflow(tabId: tabId, name: name, inputs: inputs))
+        return .object(["status": .string("done")])
+    }
+
     func setNextHandoffStatus(_ status: String) {
         nextHandoffStatus = status
     }
@@ -234,6 +251,61 @@ actor MockBrowserEngine: BrowserEngine {
 }
 
 final class McpDispatcherTests: XCTestCase {
+    func testWorkflowCommandsUseSameTabAndInputsAcrossCLIAndMCP() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        let tab: JSONValue = .string("tab-7")
+        let name: JSONValue = .string("demo")
+        let inputs: JSONValue = .object(["input1": .string("two words")])
+        let routes: [(WorkflowCommand, [String], [String: JSONValue], JSONValue)] = [
+            (.teach, ["tab-7", "--as=demo"], ["tabId": tab, "name": name], .object(["status": .string("saved")])),
+            (.capabilities, ["--url", "http://localhost:7000", "tab-7"], ["tabId": tab], .array([name])),
+            (.run, ["tab-7", "demo", "--json", #"{"input1":"two words"}"#],
+             ["tabId": tab, "name": name, "inputs": inputs], .object(["status": .string("done")])),
+        ]
+        let expected: [DaemonCommand] = [
+            .teachWorkflow(tabId: "tab-7", name: "demo"),
+            .listWorkflows(tabId: "tab-7"),
+            .runWorkflow(tabId: "tab-7", name: "demo", inputs: ["input1": "two words"]),
+        ]
+        for ((command, argv, args, result), expectedCall) in zip(routes, expected) {
+            let cli = try command.parseCLI(argv)
+            XCTAssertEqual(cli, expectedCall)
+            let wire = try JSONDecoder().decode(DaemonCommand.self, from: JSONEncoder().encode(cli))
+            let daemon = await dispatcher.dispatchDaemonCommand(wire)
+            XCTAssertEqual(daemon, .success(result))
+            let tool = await callTool(dispatcher, id: 5, name: "browser_\(command.rawValue)", arguments: args)
+            XCTAssertNil(tool.isError)
+            let payload = try XCTUnwrap(tool.content.first?.text)
+            XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: Data(payload.utf8)), result)
+        }
+        let calls = await engine.workflowCalls
+        XCTAssertEqual(calls, expected.flatMap { [$0, $0] })
+    }
+
+    func testMalformedWorkflowArgumentsNeverReachEngine() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        let cases: [(WorkflowCommand, [String], [String: JSONValue])] = [
+            (.teach, ["--as", "demo"], ["name": .string("demo")]),
+            (.teach, ["t", "--as", "x", "--as", "y"], ["tabId": .string("t"), "name": .string("  ")]),
+            (.capabilities, ["t", "--profile=other"], ["tabId": .string("t"), "profile": .string("other")]),
+            (.run, ["t", "demo", "--json"], ["tabId": .string("t"), "name": .string("demo"), "inputs": .null]),
+            (.run, ["t", "demo", "--json", #"{"n":1}"#],
+             ["tabId": .string("t"), "name": .string("demo"), "inputs": .object(["n": .int(1)])]),
+        ]
+        for (command, argv, args) in cases {
+            XCTAssertThrowsError(try command.parseCLI(argv))
+            let response = await dispatcher.handle(McpRequest(id: .int(3), method: "tools/call", params: .object([
+                "name": .string("browser_\(command.rawValue)"), "arguments": .object(args),
+            ])))
+            XCTAssertEqual(response?.error?.code, McpError.invalidParams)
+        }
+        let calls = await engine.workflowCalls
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(try WorkflowCommand.run.parseCLI(["t", "demo"]), .runWorkflow(tabId: "t", name: "demo", inputs: [:]))
+    }
+
     func testFullMcpJsonRpcRoundTrip() async throws {
         let engine = MockBrowserEngine()
         let dispatcher = McpDispatcher(engine: engine)
@@ -255,10 +327,10 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(pingResp?.id, .string("p1"))
         XCTAssertNil(pingResp?.error)
 
-        // 4. tools/list verifies all 15 canonical tools
+        // 4. tools/list verifies the canonical tools
         let listResp = await dispatcher.handle(McpRequest(id: .int(2), method: "tools/list"))
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 15)
+        XCTAssertEqual(tools.count, 18)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -276,6 +348,9 @@ final class McpDispatcherTests: XCTestCase {
             "browser_logs",
             "browser_close",
             "browser_show_window",
+            "browser_teach",
+            "browser_capabilities",
+            "browser_run",
         ])
 
         // 5. browser_open

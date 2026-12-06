@@ -280,7 +280,7 @@ public struct McpCallToolResult: Codable, Equatable, Sendable {
 
 // MARK: - Canonical MCP Tool Catalog
 
-/// Returns the 15 canonical agent-friendly MCP tools exposed by `vapor-browser`.
+/// Returns the canonical agent-friendly MCP tools exposed by `vapor-browser`.
 public func mcpToolDefinitions() -> [McpToolDefinition] {
     [
         McpToolDefinition(
@@ -601,7 +601,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                 "additionalProperties": .bool(false),
             ])
         ),
-    ]
+    ] + WorkflowCommand.allCases.map(\.tool)
 }
 
 // MARK: - Daemon HTTP / RPC Protocol Types
@@ -609,6 +609,9 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
 /// Typed command sent between CLI / stdio MCP bridge and the local `vapor-browser` daemon.
 public enum DaemonCommand: Codable, Equatable, Sendable {
     case health
+    case teachWorkflow(tabId: String, name: String)
+    case listWorkflows(tabId: String)
+    case runWorkflow(tabId: String, name: String, inputs: [String: String])
     case listTabs(profile: String?)
     /// `keepOpenOnTimeout`: when the page is still loading after the timeout, return the tab instead
     /// of closing it (used by `login`, which shows the window either way). A load that fails is
@@ -760,6 +763,9 @@ public enum BrowserEngineError: Error, LocalizedError, Equatable, Sendable {
 /// Async backend abstraction for `vapor-browser`.
 /// Enables full MCP & daemon testing against an in-memory mock engine without GUI windows.
 public protocol BrowserEngine: Sendable {
+    func teachWorkflow(tabId: String, name: String) async throws -> JSONValue
+    func listWorkflows(tabId: String) async throws -> JSONValue
+    func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue
     func listTabs(profile: String?) async throws -> [BrowserTabInfo]
     func openTab(url: String, profile: String?) async throws -> BrowserTabInfo
     func openTab(url: String, profile: String?, ephemeral: Bool) async throws -> BrowserTabInfo
@@ -785,6 +791,18 @@ public protocol BrowserEngine: Sendable {
 }
 
 public extension BrowserEngine {
+    func teachWorkflow(tabId: String, name: String) async throws -> JSONValue {
+        throw BrowserEngineError.unsupported("teach")
+    }
+
+    func listWorkflows(tabId: String) async throws -> JSONValue {
+        throw BrowserEngineError.unsupported("capabilities")
+    }
+
+    func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue {
+        throw BrowserEngineError.unsupported("run")
+    }
+
     func openTab(url: String, profile: String?, ephemeral: Bool) async throws -> BrowserTabInfo {
         try await openTab(url: url, profile: profile)
     }
@@ -951,6 +969,12 @@ public struct McpDispatcher: Sendable {
                     "server": .string(serverName),
                     "version": .string(serverVersion),
                 ]))
+            case .teachWorkflow(let tabId, let name):
+                return .success(try await engine.teachWorkflow(tabId: tabId, name: name))
+            case .listWorkflows(let tabId):
+                return .success(try await engine.listWorkflows(tabId: tabId))
+            case .runWorkflow(let tabId, let name, let inputs):
+                return .success(try await engine.runWorkflow(tabId: tabId, name: name, inputs: inputs))
             case .listTabs(let profile):
                 let tabs = try await engine.listTabs(profile: profile)
                 return .success(try JSONValue.fromEncodable(tabs))
@@ -1034,6 +1058,8 @@ public struct McpDispatcher: Sendable {
         let toolResult: McpCallToolResult
         do {
             toolResult = try await executeTool(name: name, args: args)
+        } catch let paramError as WorkflowArgumentError {
+            return .failure(id: id, error: McpError(code: McpError.invalidParams, message: paramError.localizedDescription))
         } catch let paramError as ToolParamError {
             return .failure(
                 id: id,
@@ -1055,6 +1081,15 @@ public struct McpDispatcher: Sendable {
     }
 
     private func executeTool(name: String, args: [String: JSONValue]) async throws -> McpCallToolResult {
+        if let workflow = WorkflowCommand.allCases.first(where: { $0.toolName == name }) {
+            let result = try await dispatchDaemonCommand(workflow.command(arguments: args))
+            guard result.ok, let value = result.data else {
+                return .text(result.error ?? "Workflow failed.", isError: true)
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return .text(String(decoding: try encoder.encode(value), as: UTF8.self))
+        }
         switch name {
         case "browser_tabs":
             let profile = args["profile"]?.stringValue

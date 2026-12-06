@@ -36,6 +36,12 @@ Prefer the `vapor-browser` CLI over raw MCP in terminal coding agents (Claude Co
    vapor-browser logs <tabId> [--clear]
    ```
 
+## Learned workflows
+
+Use `vapor-browser capabilities <tabId>` to discover workflows for the open tab. A workflow with `matchesPage: true` can run there with the listed string inputs. Use `vapor-browser run <tabId> <name> --json '{"input1":"lamp"}'`. The owner approves text fills in the native window and performs demonstrated clicks on the visible page. A `needsReview` result requires checking the previous action before another run.
+
+To learn a workflow, use `vapor-browser teach <tabId> --as <name>`. The owner selects Start teaching, demonstrates the clicks and text fields, and chooses Return to agent to save. Demonstration values are omitted. The result includes the path to the editable offline transform.
+
 ## Vision Escape Hatch (`<canvas>` / Custom Widgets)
 When DOM refs are missing or insufficient, capture an annotated screenshot and click by coordinates:
 ```bash
