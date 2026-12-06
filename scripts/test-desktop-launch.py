@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 
 
@@ -32,6 +33,17 @@ class Fixture(BaseHTTPRequestHandler):
 
 binary = Path(sys.argv[1]).resolve()
 bundle_script = Path(__file__).with_name("bundle-app.sh")
+
+
+def app_processes(executable):
+    # LaunchServices may append the legacy process serial number to the command.
+    argv = re.escape(str(executable)) + r"( -psn_[0-9]+_[0-9]+)?"
+    matches = subprocess.run(["pgrep", "-fx", argv], capture_output=True, text=True, check=False)
+    if matches.returncode not in (0, 1):
+        raise RuntimeError(matches.stderr)
+    return [int(pid) for pid in matches.stdout.split()]
+
+
 with tempfile.TemporaryDirectory(prefix="vapor-desktop-launch-") as directory:
     app = Path(directory).resolve() / "VaporBrowser.app"
     subprocess.run([bundle_script, "--binary", binary, "--out", app], check=True)
@@ -51,12 +63,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-desktop-launch-") as directory:
                 raise RuntimeError(f"Packaged launch did not request {url} (open status {launch.poll()})")
         finally:
             # Stop only this smoke test's executable, which lives at its own temporary path.
-            matches = subprocess.run(
-                ["pgrep", "-fx", re.escape(str(executable))], capture_output=True, text=True, check=False
-            )
-            for pid in matches.stdout.split():
+            for pid in app_processes(executable):
                 try:
-                    os.kill(int(pid), signal.SIGTERM)
+                    os.kill(pid, signal.SIGTERM)
                 except ProcessLookupError:
                     pass
             try:
@@ -66,5 +75,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-desktop-launch-") as directory:
                 launch.wait(timeout=5)
             server.shutdown()
             thread.join(timeout=5)
+            deadline = time.monotonic() + 5
+            while app_processes(executable):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("The isolated desktop smoke app did not exit after SIGTERM.")
+                time.sleep(0.1)
 
-print("Packaged Vapor Browser received and loaded the LaunchServices HTTP URL")
+print("Packaged Vapor Browser received and requested the LaunchServices HTTP URL")
