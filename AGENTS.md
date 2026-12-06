@@ -43,6 +43,12 @@
 - The journey renders the shipping AppKit window and WKWebView offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. To replay after building, run `python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"` through the `mac-ui` lane. This smoke test opens a window.
 
+## Cookie settings journey
+
+- Map and walk `inspect-site-cookies` with the pinned ra command on the `mac-ui` lane. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion and store-scoped clear-all.
+
+- Map and walk `browse-session-history` with the same pinned ra command and mac-ui lane. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, human visit attribution, and Back/Forward. Inspect checkpoints 05–07.
+
 ## Workflow confirmation journey
 
 - Map and walk `confirm-workflow-step` with the same pinned ra command and `mac-ui` lane as the handoff journey. It uses an offscreen native tab window to verify review details, one-time approval, explicit cancellation and closing the tab. Inspect `05-workflow-confirmation.png` in the replay output.

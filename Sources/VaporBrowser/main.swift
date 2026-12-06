@@ -47,7 +47,11 @@ private func printHelp() {
       health                                Check daemon health
       profiles                              List known profiles and WKWebsiteDataStore UUIDs
       tabs [--profile <name>]               List open tabs
-      open [url] [--profile <name> | --ephemeral]
+      history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]
+                                            Search local page metadata and session context
+      handoff request <tabId> --message "..."  Show a task and return a durable request ID
+      handoff status <id>                    Check whether the person has finished
+      open [url] [--profile <name> | --ephemeral] [--agent-session <id>] [--reason "..."]
                                             Open a new tab (default: about:blank, profile: default)
       navigate <tabId> <url>                Navigate an open tab (increments snapshot epoch)
       snapshot <tabId> [--selector <css>] [--max-elements <N>] [--out <file>] [--json]
@@ -194,6 +198,9 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         if let desktopBrowser { return desktopBrowser }
         // Agent profiles always use named data stores, including the profile named "default".
         let browser = DesktopBrowserWindowController(dataStore: .default())
+        let handoffs = SessionHandoffs.shared
+        browser.onCheckPendingHandoffs = { try? await handoffs.recover() }
+        browser.onFocusHandoff = { try await handoffs.focus($0) }
         desktopBrowser = browser
         return browser
     }
@@ -465,7 +472,7 @@ private func runServe(args: [String]) -> Int32 {
     engine.startReaper()
     engine.startMemoryPressureMonitor()
 
-    let dispatcher = McpDispatcher(engine: engine)
+    let dispatcher = McpDispatcher(engine: engine, permitsLocalHistory: admission.isLoopbackOnly || admission.authToken != nil)
     let server = VaporHttpServer(
         host: parsed.host,
         port: parsed.port,
@@ -505,7 +512,7 @@ private func runServe(args: [String]) -> Int32 {
 
 @MainActor
 private func runLogin(args: [String]) -> Int32 {
-    let pos = positionalArgs(in: args, valueFlags: ["--url", "--daemon-url", "--message"])
+    let pos = positionalArgs(in: args, valueFlags: ["--url", "--daemon-url", "--message", "--agent-session", "--reason"])
     guard let rawProfile = pos.first else {
         logStderr("Usage: vapor-browser login <profile> [url] [--daemon-url <url>] [--message \"...\"]")
         return 2
@@ -547,7 +554,8 @@ private func runLogin(args: [String]) -> Int32 {
 
     logStderr("Opening login in the persistent Browser daemon for profile '\(profile)'.")
     logStderr("Choose Return to agent when sign-in is complete; the page will stay open.")
-    switch LoginHandoff.run(profile: profile, url: targetURL.absoluteString, message: handoffMessage, request: { command, timeout in
+    switch LoginHandoff.run(profile: profile, url: targetURL.absoluteString, message: handoffMessage,
+                            agentSessionID: flagValue("--agent-session", in: args), reason: flagValue("--reason", in: args), request: { command, timeout in
         sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeout)
     }) {
     case .success(let result):
@@ -933,6 +941,10 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
     }
     switch command {
+    case "history", "handoff":
+        do { return try executeRPC(daemonURL: base, command: SessionCommand.parseCLI(group: command, args: args)) }
+        catch { logStderr(error.localizedDescription); return 2 }
+
     case "health":
         switch sendHTTPRequest(urlString: "\(base)/health", method: "GET") {
         case .failure(let error):
@@ -965,7 +977,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         return executeRPC(daemonURL: base, command: .listTabs(profile: profile))
 
     case "open":
-        let pos = positionalArgs(in: args, valueFlags: ["--url", "--profile"])
+        let pos = positionalArgs(in: args, valueFlags: ["--url", "--profile", "--agent-session", "--reason"])
         let url = pos.first ?? "about:blank"
         let profile = flagValue("--profile", in: args)
         let isEphemeral = hasFlag(["--ephemeral"], in: args)
@@ -975,7 +987,8 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
         return executeRPC(
             daemonURL: base,
-            command: .openTab(url: url, profile: profile, ephemeral: isEphemeral ? true : nil)
+            command: .openTab(url: url, profile: profile, ephemeral: isEphemeral ? true : nil,
+                              agentSessionID: flagValue("--agent-session", in: args), reason: flagValue("--reason", in: args))
         )
 
     case "navigate":

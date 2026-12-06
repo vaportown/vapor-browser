@@ -78,6 +78,8 @@ final class HandoffSessionTests: XCTestCase {
         XCTAssertTrue(window.isVisible)
         XCTAssertLessThan(window.frame.maxX, 0)
         let page = window.contentView
+        var signals: [String] = []
+        session.onCompletion = { signals.append($0.status) }
         let first = Task { await session.waitForCompletion() }
         let second = Task { await session.waitForCompletion() }
         await registered(2, in: session)
@@ -87,6 +89,8 @@ final class HandoffSessionTests: XCTestCase {
         let b = await second.value
         XCTAssertEqual(a, b)
         XCTAssertEqual(a.status, "done")
+        session.returnToAgent()
+        XCTAssertEqual(signals, ["done"])
         XCTAssertEqual(a.tabId, "tab_fixture")
         XCTAssertEqual(a.url, "https://example.invalid/account")
         XCTAssertTrue(window.isVisible)

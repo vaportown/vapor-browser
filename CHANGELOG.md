@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser will be documented in this file.
 
+## 0.7.0
+
+- The desktop app opens to a session timeline with pending human handoffs, a searchable omnibar and a cookie inspector for the desktop and named profiles.
+- Persistent visits carry their source, optional agent conversation and reason, and Open Graph metadata. Local full-text and on-device semantic search are available through the CLI and MCP.
+- Agents can request a human handoff, disconnect and poll its durable result. Cookie details distinguish first observation from creation and link to a matching browsing session when available.
+
 ## 0.6.0
 
 - Open Vapor Browser from Finder to browse in a window with an address field. Vapor Browser can open HTTP and HTTPS links from macOS and keeps its browsing data separate from agent profiles.

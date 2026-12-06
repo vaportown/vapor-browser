@@ -6,4 +6,5 @@ export RA_WALK_DIR="${RA_WALK_DIR:-$ROOT_DIR/.ra/desktop-browser-preview}"
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-swift test --package-path "$ROOT_DIR" --disable-sandbox --filter DesktopBrowserWindowTests
+filter="DesktopBrowserWindowTests/${1:-testAddressNavigationAndRecovery}"
+swift test --package-path "$ROOT_DIR" --disable-sandbox --filter "$filter"

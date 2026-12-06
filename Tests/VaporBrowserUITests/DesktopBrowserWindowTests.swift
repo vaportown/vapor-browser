@@ -2,6 +2,7 @@ import AppKit
 import QuartzCore
 import WebKit
 import XCTest
+import VaporBrowserCore
 @testable import VaporBrowserUI
 
 final class DesktopBrowserWindowTests: XCTestCase {
@@ -71,6 +72,107 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
         try await capture(controller, named: "04-recovered.png")
+    }
+
+    @MainActor
+    func testSessionsRequestsAndOmnibar() async throws {
+        NSApplication.shared.finishLaunching()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"))
+        let agent = HistorySession(id: "agent-work", profile: "work", source: .agent, tabID: "demo-tab",
+                                   agentSessionID: "fixture-run", reason: "Compare train routes")
+        let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/timetable"))
+        try await history.recordVisit(session: agent, id: "outbound", url: url, title: "Night train timetable")
+        _ = try await history.beginHandoff(id: "request", session: agent, message: "Choose a departure time", ownerID: "fixture")
+        let user = HistorySession(id: "human", profile: HistorySession.desktopProfile, source: .human)
+        let secondURL = try XCTUnwrap(URL(string: "https://atlas.example.invalid/stations"))
+        try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas")
+        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true, history: history) { webView, request in
+            XCTAssertEqual(request.url, url)
+            return webView.loadSimulatedRequest(request, responseHTML:
+                "<title>Night train timetable</title><meta property='og:site_name' content='Night Rail'><h1>Timetable</h1>")
+        }
+        defer { controller.window.close() }
+        let isolatedCookies = controller.webView.configuration.websiteDataStore
+        controller.makeSettingsView = { callback in
+            CookieSettingsView(store: isolatedCookies, observations: CookieObservations(directory: directory), onOpenSession: callback)
+        }
+        var opened: [String] = []
+        controller.onFocusHandoff = { handoff in
+            opened.append(handoff.id)
+            _ = try await history.finishHandoff(id: handoff.id, status: .done)
+        }
+        controller.show()
+        func rows(_ view: NSView) -> [BrowserListRow] {
+            if let row = view as? BrowserListRow { return [row] }
+            return view.subviews.flatMap(rows)
+        }
+        func row(_ text: String) -> BrowserListRow? {
+            rows(controller.home).first { $0.accessibilityLabel()?.contains(text) == true }
+        }
+        try await waitUntil("showing requests and sessions") { row("Choose a departure time") != nil && row("Station atlas") != nil }
+        let actual = rows(controller.home).compactMap { $0.accessibilityLabel() }
+        XCTAssertLessThan(try XCTUnwrap(actual.firstIndex(where: { $0.contains("Choose a departure time") })),
+                          try XCTUnwrap(actual.firstIndex(where: { $0.contains("Compare train routes") })))
+        try await capture(controller, named: "05-needs-you-and-history.png")
+        row("Choose a departure time")?.performClick(nil)
+        try await waitUntil("focusing the exact handoff") { opened == ["request"] }
+        controller.home.refresh()
+        try await waitUntil("removing the completed request") { row("Choose a departure time") == nil }
+        row("Compare train routes")?.performClick(nil)
+        try await waitUntil("opening session details") { row("Night train timetable") != nil }
+        XCTAssertEqual(controller.home.screen, .session(agent.id))
+        try await capture(controller, named: "06-session-details.png")
+        controller.goBack()
+        controller.addressField.stringValue = "Night train"
+        controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.addressField))
+        try await waitUntil("finding local history in the address field") {
+            controller.suggestions.options.contains { $0.destination == .page(url) }
+        }
+        try await capture(controller, named: "07-omnibar-history.png")
+        let editor = NSTextView()
+        XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))))
+        XCTAssertEqual(controller.suggestions.active, .web("Night train"))
+        XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveUp(_:))))
+        XCTAssertEqual(controller.suggestions.active, .history("Night train"))
+        controller.submitAddress()
+        try await waitUntil("displaying local results") {
+            controller.home.screen == .results("Night train") && row("Night train timetable") != nil
+        }
+        row("Night train timetable")?.performClick(nil)
+        try await waitForPage("Night train timetable", controller: controller)
+        let deadline = Date().addingTimeInterval(3)
+        var saved: [HistoryVisit] = []
+        repeat {
+            saved = try await history.visits(sessionID: controller.desktopHistorySession.id, profile: HistorySession.desktopProfile)
+            if saved.first?.metadata["og:site_name"] == "Night Rail" { break }
+            try await Task.sleep(for: .milliseconds(10))
+        } while Date() < deadline
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved.first?.source, .human)
+        XCTAssertEqual(saved.first?.metadata["og:site_name"], "Night Rail")
+        controller.goBack()
+        XCTAssertFalse(controller.home.isHidden)
+        controller.goForward()
+        XCTAssertFalse(controller.webView.isHidden)
+        XCTAssertEqual(controller.webView.url, url)
+        controller.showSettings()
+        let settings = try XCTUnwrap(controller.content.subviews.first { $0 is CookieSettingsView })
+        XCTAssertFalse(settings.isHidden)
+        controller.goBack()
+        XCTAssertTrue(settings.isHidden)
+        XCTAssertFalse(controller.webView.isHidden)
+    }
+
+    func testOmnibarClassifiesAddressesAndEncodesWebSearch() throws {
+        XCTAssertEqual(BrowserOmnibar.destination(for: "example.com/a", preferHistory: true), .page(try XCTUnwrap(URL(string: "https://example.com/a"))))
+        XCTAssertEqual(BrowserOmnibar.destination(for: "localhost:8000/a", preferHistory: true), .page(try XCTUnwrap(URL(string: "http://localhost:8000/a"))))
+        XCTAssertEqual(BrowserOmnibar.destination(for: "file:///tmp/example", preferHistory: true), .invalid)
+        XCTAssertEqual(BrowserOmnibar.destination(for: "train fares", preferHistory: true), .history("train fares"))
+        XCTAssertEqual(BrowserOmnibar.destination(for: "train fares", preferHistory: false), .web("train fares"))
+        let search = try XCTUnwrap(BrowserOmnibar.webSearch("trains & buses"))
+        XCTAssertEqual(URLComponents(url: search, resolvingAgainstBaseURL: false)?.queryItems, [URLQueryItem(name: "q", value: "trains & buses")])
     }
 
     @MainActor
@@ -146,12 +248,26 @@ final class DesktopBrowserWindowTests: XCTestCase {
             defer { image.unlockFocus() }
             NSColor(srgbRed: 0.118, green: 0.122, blue: 0.133, alpha: 1).setFill()
             content.bounds.fill()
-            imageForPage?.draw(in: page.frame)
             let context = try XCTUnwrap(NSGraphicsContext.current?.cgContext)
+            if let imageForPage { imageForPage.draw(in: page.convert(page.bounds, to: content)) }
+            else {
+                context.saveGState()
+                let frame = controller.content.convert(controller.content.bounds, to: content)
+                context.translateBy(x: frame.minX, y: frame.minY)
+                controller.content.layer?.render(in: context)
+                context.restoreGState()
+            }
             context.saveGState()
             context.translateBy(x: toolbar.frame.minX, y: toolbar.frame.minY)
             chrome.render(in: context)
             context.restoreGState()
+            if !controller.suggestions.isHidden {
+                context.saveGState()
+                let frame = controller.suggestions.frame
+                context.translateBy(x: frame.minX, y: frame.minY)
+                controller.suggestions.layer?.render(in: context)
+                context.restoreGState()
+            }
         }
         let bitmap = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
         let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))

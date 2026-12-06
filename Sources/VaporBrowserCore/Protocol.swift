@@ -61,8 +61,10 @@ public enum JSONValue: Equatable, Hashable, Sendable {
     }
 
     /// Encodes any `Encodable` value into a `JSONValue`.
-    public static func fromEncodable<T: Encodable>(_ value: T) throws -> JSONValue {
-        let data = try JSONEncoder().encode(value)
+    public static func fromEncodable<T: Encodable>(_ value: T, dateEncoding: JSONEncoder.DateEncodingStrategy = .deferredToDate) throws -> JSONValue {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = dateEncoding
+        let data = try encoder.encode(value)
         return try JSONDecoder().decode(JSONValue.self, from: data)
     }
 }
@@ -311,6 +313,8 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                         "type": .string("string"),
                         "description": .string("Profile name for cookie/storage isolation (defaults to 'default'). Mutually exclusive with ephemeral: true."),
                     ]),
+                    "agentSessionID": .object(["type": .string("string"), "description": .string("The originating agent conversation or job ID.")]),
+                    "reason": .object(["type": .string("string"), "description": .string("Why the agent opened this session.")]),
                     "ephemeral": .object([
                         "type": .string("boolean"),
                         "description": .string("When true, open the tab with a disposable non-persistent WebKit store (mutually exclusive with profile)."),
@@ -601,7 +605,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                 "additionalProperties": .bool(false),
             ])
         ),
-    ] + WorkflowCommand.allCases.map(\.tool)
+    ] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool)
 }
 
 // MARK: - Daemon HTTP / RPC Protocol Types
@@ -609,6 +613,9 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
 /// Typed command sent between CLI / stdio MCP bridge and the local `vapor-browser` daemon.
 public enum DaemonCommand: Codable, Equatable, Sendable {
     case health
+    case searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int)
+    case requestHandoff(tabId: String, message: String)
+    case handoffStatus(id: String)
     case teachWorkflow(tabId: String, name: String)
     case listWorkflows(tabId: String)
     case runWorkflow(tabId: String, name: String, inputs: [String: String])
@@ -616,7 +623,7 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     /// `keepOpenOnTimeout`: when the page is still loading after the timeout, return the tab instead
     /// of closing it (used by `login`, which shows the window either way). A load that fails is
     /// always closed.
-    case openTab(url: String, profile: String?, ephemeral: Bool? = nil, keepOpenOnTimeout: Bool? = nil)
+    case openTab(url: String, profile: String?, ephemeral: Bool? = nil, keepOpenOnTimeout: Bool? = nil, agentSessionID: String? = nil, reason: String? = nil)
     case navigate(tabId: String, url: String)
     case snapshot(tabId: String, selector: String? = nil, maxElements: Int? = nil)
     case click(tabId: String, ref: String, epoch: UInt64)
@@ -763,6 +770,10 @@ public enum BrowserEngineError: Error, LocalizedError, Equatable, Sendable {
 /// Async backend abstraction for `vapor-browser`.
 /// Enables full MCP & daemon testing against an in-memory mock engine without GUI windows.
 public protocol BrowserEngine: Sendable {
+    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo
+    func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff
+    func handoffStatus(id: String) async throws -> HistoryHandoff
+    func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit]
     func teachWorkflow(tabId: String, name: String) async throws -> JSONValue
     func listWorkflows(tabId: String) async throws -> JSONValue
     func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue
@@ -791,6 +802,22 @@ public protocol BrowserEngine: Sendable {
 }
 
 public extension BrowserEngine {
+    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo {
+        try await openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: keepOpenOnTimeout)
+    }
+
+    func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff {
+        throw BrowserEngineError.unsupported("requestHandoff")
+    }
+
+    func handoffStatus(id: String) async throws -> HistoryHandoff {
+        throw BrowserEngineError.unsupported("handoffStatus")
+    }
+
+    func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+        throw BrowserEngineError.unsupported("searchHistory")
+    }
+
     func teachWorkflow(tabId: String, name: String) async throws -> JSONValue {
         throw BrowserEngineError.unsupported("teach")
     }
@@ -868,13 +895,16 @@ public struct McpDispatcher: Sendable {
     public let serverName: String
     public let serverVersion: String
     public let protocolVersion: String
+    private let permitsLocalHistory: Bool
 
     public init(
         engine: any BrowserEngine,
+        permitsLocalHistory: Bool = true,
         serverName: String = "vapor-browser",
         serverVersion: String = VaporBrowserVersion.current,
         protocolVersion: String = "2024-11-05"
     ) {
+        self.permitsLocalHistory = permitsLocalHistory
         self.engine = engine
         self.serverName = serverName
         self.serverVersion = serverVersion
@@ -969,6 +999,18 @@ public struct McpDispatcher: Sendable {
                     "server": .string(serverName),
                     "version": .string(serverVersion),
                 ]))
+            case .searchHistory(let query, let profile, let desktop, let limit, let offset):
+                guard permitsLocalHistory else { return .failure("History requires a local or authenticated listener.") }
+                guard desktop == (profile == nil), !(profile ?? "ok").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, query.utf8.count <= 2048,
+                      (1...100).contains(limit), offset >= 0 else { return .failure("Invalid history scope, query, or pagination.") }
+                return .success(try await JSONValue.fromEncodable(engine.searchHistory(query: query, profile: profile, desktop: desktop, limit: limit, offset: offset), dateEncoding: .iso8601))
+            case .requestHandoff(let tabId, let message):
+                guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, message.utf8.count <= 2048 else { return .failure("Provide a short instruction for the person.") }
+                return .success(try await JSONValue.fromEncodable(engine.requestHandoff(tabId: tabId, message: message), dateEncoding: .iso8601))
+            case .handoffStatus(let id):
+                guard UUID(uuidString: id) != nil else { return .failure("Invalid handoff request ID.") }
+                return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))
             case .teachWorkflow(let tabId, let name):
                 return .success(try await engine.teachWorkflow(tabId: tabId, name: name))
             case .listWorkflows(let tabId):
@@ -978,7 +1020,7 @@ public struct McpDispatcher: Sendable {
             case .listTabs(let profile):
                 let tabs = try await engine.listTabs(profile: profile)
                 return .success(try JSONValue.fromEncodable(tabs))
-            case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout):
+            case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout, let agentSessionID, let reason):
                 let isEphemeral = ephemeral ?? false
                 if isEphemeral,
                    let profile,
@@ -988,7 +1030,7 @@ public struct McpDispatcher: Sendable {
                 }
                 let tab = try await engine.openTab(
                     url: url, profile: profile, ephemeral: isEphemeral,
-                    keepOpenOnTimeout: keepOpenOnTimeout ?? false
+                    keepOpenOnTimeout: keepOpenOnTimeout ?? false, agentSessionID: agentSessionID, reason: reason
                 )
                 return .success(try JSONValue.fromEncodable(tab))
             case .navigate(let tabId, let url):
@@ -1081,10 +1123,18 @@ public struct McpDispatcher: Sendable {
     }
 
     private func executeTool(name: String, args: [String: JSONValue]) async throws -> McpCallToolResult {
+        let command: DaemonCommand?
         if let workflow = WorkflowCommand.allCases.first(where: { $0.toolName == name }) {
-            let result = try await dispatchDaemonCommand(workflow.command(arguments: args))
+            command = try workflow.command(arguments: args)
+        } else if let session = SessionCommand.allCases.first(where: { $0.toolName == name }) {
+            command = try session.command(args)
+        } else {
+            command = nil
+        }
+        if let command {
+            let result = await dispatchDaemonCommand(command)
             guard result.ok, let value = result.data else {
-                return .text(result.error ?? "Workflow failed.", isError: true)
+                return .text(result.error ?? "Command failed.", isError: true)
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
@@ -1123,7 +1173,7 @@ public struct McpDispatcher: Sendable {
                     expected: "either 'profile' or 'ephemeral: true', not both"
                 )
             }
-            let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral)
+            let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: false, agentSessionID: args["agentSessionID"]?.stringValue, reason: args["reason"]?.stringValue)
             let opened = "Opened \(tab.tabId) (profile: \(tab.profile), epoch: \(tab.epoch)) -> \(tab.url)"
             return .text(tab.warning.map { "\(opened)\nWarning: \($0)" } ?? opened)
 

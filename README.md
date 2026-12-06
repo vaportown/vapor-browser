@@ -41,7 +41,7 @@ Free. Apple silicon Macs, macOS 14 or later. It comes inside [Vapor for Mac](htt
 - **One sign-in per site, shared by every agent.** Sign-ins live in named profiles such as `work` or `staging`. Claude Code, Codex and anything else you run all use the same profile, at the same time.
 - **Sign-ins survive a change of subscription.** A profile belongs to you, not to an agent or an account. When [Vapor](https://vapor.town) moves a session to another Claude or Codex account at a limit, the browser is still signed in.
 - **A clear handoff when a site needs you.** For a password, a code or a CAPTCHA, the agent shows the window with a one-line message and waits. You do that step and press **Return to agent**.
-- **Nothing of yours is in it.** It is a separate browser. Your own cookies, history, saved passwords and extensions are not there for an agent, or a page an agent visits, to reach.
+- **Vapor has its own browser data.** Safari and Chrome keep their own profiles. Vapor stores its desktop browsing separately from named agent profiles. Agents can explicitly search Vapor’s desktop history.
 - **Built for agents to operate.** A page snapshot lists what can be clicked, each with a short reference. A click names the snapshot it was planned against and is refused if the page has changed since.
 
 ## Why not a Chrome profile
@@ -120,6 +120,28 @@ vapor-browser show tab_1 --wait --message "Enter the code from your authenticato
 ```
 
 Local commands start the browser if it is not running. `vapor-browser service status` shows whether it is up, and `vapor-browser service uninstall` removes the background service.
+
+## Browser history and handoffs
+
+Open Vapor Browser from Finder or the Dock for a chronological view of your sessions. **Needs you** pins outstanding agent requests above the timeline. Open a request, complete the task in its original browser window, then choose **Return to agent**. The page stays open and the agent receives the result. Closing an active handoff or choosing Cancel reports cancellation. A request whose browser process exits is marked interrupted when recovered.
+
+Press **⌘L** to focus the omnibar. Enter a URL or a hostname to browse, or type words to search. From Home, Return searches history. From a webpage, Return searches the web. The suggestions include both actions and matching visited pages. Use the arrow keys and Return to choose one, Tab to complete the selected address, and Escape to dismiss suggestions. **⌘Y** opens history and **⌘,** opens cookie settings.
+
+Agents can attach a conversation ID and a reason when opening a persistent tab. The history API returns the session ID, source, reason, timestamp, page address, title and available publisher metadata. Select a profile explicitly to search agent visits, or select desktop history for pages visited in the human browser.
+
+```sh
+vapor-browser open https://example.org/garden --profile research --agent-session job-47 --reason "Find the planting guide"
+vapor-browser history search "planting guide" --profile research --limit 10
+vapor-browser history search "planting guide" --desktop
+vapor-browser handoff request tab_1 --message "Verify the planting dates, then choose Return to agent."
+vapor-browser handoff status <request-id>
+```
+
+A request ID can be polled after reconnecting. Its status is `needsYou`, `done`, `cancelled` or `interrupted`. For a single blocking call, use `show --wait`. MCP exposes `browser_history_search`, `browser_request_handoff` and `browser_handoff_status`.
+
+History lives in a local SQLite database. Vapor indexes page titles, searchable Open Graph fields, and session context. Supported languages also get on-device sentence embeddings when macOS has a model available. Ephemeral tabs, recognized mailbox and authentication routes, URL credentials, query strings and fragments stay out of the index.
+
+In **Settings → Cookies**, select the desktop or an agent profile to inspect cookies by site. Details explain known vendors and show the available cookie attributes, expiry and first-observed time. When a single matching session was open at observation, you can follow the session link. Existing cookies may predate observation. You can delete one cookie or clear the selected store after confirmation.
 
 ## Teach a workflow
 

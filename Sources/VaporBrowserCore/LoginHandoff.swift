@@ -87,10 +87,11 @@ public enum LoginHandoff {
 
     public static func run(
         profile: String, url: String, message: String,
+        agentSessionID: String? = nil, reason: String? = nil,
         request: (DaemonCommand, TimeInterval) -> Result<DaemonResult, Error>
     ) -> Result<JSONValue, LoginHandoffError> {
         let opened: DaemonResult
-        switch request(.openTab(url: url, profile: profile, ephemeral: false, keepOpenOnTimeout: true), 30) {
+        switch request(.openTab(url: url, profile: profile, ephemeral: false, keepOpenOnTimeout: true, agentSessionID: agentSessionID, reason: reason), 30) {
         case .failure: return .failure(.daemonUnavailable)
         case .success(let value): opened = value
         }

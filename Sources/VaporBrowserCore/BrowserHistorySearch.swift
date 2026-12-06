@@ -1,0 +1,195 @@
+import Foundation
+
+extension BrowserHistoryStore {
+    func scheduleIndex() {
+        guard indexTask == nil else { return }
+        indexTask = Task(priority: .utility) { [weak self] in await self?.drainIndex() }
+    }
+
+    func waitForIndex() async { await indexTask?.value }
+
+    private func drainIndex() async {
+        defer { indexTask = nil }
+        do {
+            let db = try db()
+            while !Task.isCancelled {
+                let pending = try db.rows(
+                    """
+                    SELECT id,digest,title,meta,url FROM pages WHERE model IS NULL AND retry<=?
+                    ORDER BY retry,id LIMIT 8
+                    """, [.int(Self.ms(Date()))]
+                ) { ($0.number(0), $0.data(1), $0.string(2), $0.data(3), $0.string(4)) }
+                if pending.isEmpty { return }
+                for (id, digest, title, metadata, url) in pending {
+                    let body = Self.embeddingText(title: title, metadata: Self.fields(metadata), url: url)
+                    let vector = await embedding(body)
+                    if let vector { try refreshModel(vector.model, using: db) }
+                    try db.transaction {
+                        // Another process may have enriched, deleted, indexed or reused this page ID while we awaited.
+                        let live = try db.rows(
+                            "SELECT 1 FROM pages WHERE id=? AND digest=? AND model IS NULL",
+                            [.int(id), .blob(digest)]
+                        ) { $0.number(0) }
+                        guard !live.isEmpty else { return }
+                        guard let vector else {
+                            try db.run(
+                                "UPDATE pages SET retry=? WHERE id=?",
+                                [.int(Self.ms(Date().addingTimeInterval(86400))), .int(id)])
+                            return
+                        }
+                        try db.run(
+                            "UPDATE pages SET model=?,vector=? WHERE id=?",
+                            [.text(vector.model), .blob(vector.bytes), .int(id)])
+                        for (band, bucket) in vector.bands.enumerated() {
+                            try db.run(
+                                "INSERT INTO buckets(model,band,bucket,page) VALUES(?,?,?,?)",
+                                [.text(vector.model), .int(Int64(band)), .int(bucket), .int(id)])
+                        }
+                        try db.bump()
+                    }
+                }
+                await Task.yield()
+            }
+        } catch {
+            // Pending rows survive crashes or contention and are retried when the store is next used.
+        }
+    }
+
+    private static func embeddingText(title: String, metadata: [String: String], url: String) -> String {
+        let lead = ["og:title", "og:description", "description", "og:site_name", "article:section", "keywords"]
+        var parts = [title]
+        var seen: Set<String> = [title]
+        for key in lead + metadata.keys.sorted() {
+            if let value = metadata[key], seen.insert(value).inserted { parts.append(value) }
+        }
+        parts.append(url)
+        return String(parts.joined(separator: "\n").prefix(2400))
+    }
+
+    /// Apple's sentence vectors are comparable only within a language and model revision. When the
+    /// OS changes the installed model, queue the corresponding old pages for a background rebuild.
+    private func refreshModel(_ model: String, using db: HistorySQLite) throws {
+        guard !checkedModels.contains(model) else { return }
+        let parts = model.split(separator: "/")
+        guard parts.count == 4, parts[0] == "apple-sentence" else { return }
+        let family = parts.prefix(2).joined(separator: "/") + "/"
+        let outdated = try db.rows(
+            "SELECT DISTINCT model FROM pages WHERE model GLOB ? AND model<>?",
+            [.text(family + "*"), .text(model)]
+        ) { $0.string(0) }
+        if !outdated.isEmpty {
+            try db.transaction {
+                for old in outdated {
+                    try db.run("DELETE FROM buckets WHERE model=?", [.text(old)])
+                    try db.run("UPDATE pages SET vector=NULL,model=NULL,retry=0 WHERE model=?", [.text(old)])
+                }
+            }
+            scheduleIndex()
+        }
+        checkedModels.insert(model)
+    }
+
+    private enum Scope {
+        case timeline(String?)
+        case agent(String)
+        case desktop
+        var predicate: String {
+            switch self {
+            case .timeline(nil): "1"
+            case .timeline(.some): "s.profile=?"
+            case .agent: "s.profile=? AND s.source='agent'"
+            case .desktop: "s.profile=? AND s.source='human'"
+            }
+        }
+        var bindings: [HistorySQLite.Value] {
+            switch self {
+            case .timeline(nil): []
+            case .timeline(.some(let profile)), .agent(let profile): [.text(profile)]
+            case .desktop: [.text(HistorySession.desktopProfile)]
+            }
+        }
+    }
+
+    public func search(query: String, profile: String?, limit: Int = 30, offset: Int = 0) async throws -> [HistoryVisit]
+    {
+        try await ranked(query: query, scope: .timeline(profile), limit: limit, offset: offset)
+    }
+    public func agentSearch(query: String, profile: String, limit: Int = 30, offset: Int = 0) async throws
+        -> [HistoryVisit]
+    {
+        guard (try? StoreId.normalizeProfile(profile)) == profile else { throw BrowserHistoryError.invalidSession }
+        return try await ranked(query: query, scope: .agent(profile), limit: limit, offset: offset)
+    }
+    public func desktopSearch(query: String, limit: Int = 30, offset: Int = 0) async throws -> [HistoryVisit] {
+        try await ranked(query: query, scope: .desktop, limit: limit, offset: offset)
+    }
+
+    private func ranked(query: String, scope: Scope, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+        let db = try db()
+        guard limit > 0 else { return [] }
+        let words = String(query.prefix(256)).split { !$0.isLetter && !$0.isNumber }.prefix(12)
+        guard !words.isEmpty else {
+            guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+            return try db.rows(
+                """
+                SELECT \(Self.visitColumns) \(Self.visitJoin) WHERE \(scope.predicate)
+                ORDER BY v.at DESC,v.id LIMIT ? OFFSET ?
+                """, scope.bindings + Self.pageBounds(limit, offset)
+            ) { Self.visit($0) }
+        }
+        let fts = words.map { "\"\($0)\"*" }.joined(separator: " AND ")
+        // Search remains available when the platform has no sentence model for this language.
+        let hasVectors = try db.rows("SELECT 1 FROM buckets LIMIT 1") { $0.number(0) }.first != nil
+        var neighbors: [(Int64, Int64)] = []
+        if hasVectors, let vector = await embedding(String(query.prefix(256))) {
+            try Task.checkCancellation()
+            try refreshModel(vector.model, using: db)
+            let bands = vector.bands
+            let clause = bands.enumerated().map { band, bucket in
+                let values = [bucket] + (0..<8).map { bucket ^ (1 << $0) }
+                return "(b.band=\(band) AND b.bucket IN (\(values.map(String.init).joined(separator:","))))"
+            }.joined(separator: " OR ")
+            let candidates = try db.rows(
+                """
+                WITH candidates AS (
+                    SELECT b.page,count(*) AS matches FROM buckets b WHERE (\(clause)) AND b.model=?
+                    AND EXISTS(SELECT 1 FROM visits v JOIN sessions s ON s.id=v.session WHERE v.page=b.page AND \(scope.predicate))
+                    GROUP BY b.page ORDER BY matches DESC,b.page DESC LIMIT 384),
+                recent AS (
+                    SELECT p.id FROM pages p WHERE p.model=? AND EXISTS(
+                        SELECT 1 FROM visits v JOIN sessions s ON s.id=v.session WHERE v.page=p.id AND \(scope.predicate))
+                    ORDER BY p.id DESC LIMIT 96),
+                selected AS (SELECT page FROM candidates UNION SELECT id FROM recent)
+                SELECT p.id,p.vector FROM selected c JOIN pages p ON p.id=c.page
+                """, [.text(vector.model)] + scope.bindings + [.text(vector.model)] + scope.bindings
+            ) { ($0.number(0), $0.data(1)) }
+            for (page, bytes) in candidates {
+                let score = vector.cosine(bytes)
+                if score >= 0.60 { neighbors.append((page, Int64((score * 1000).rounded()))) }
+            }
+        }
+        try Task.checkCancellation()
+        // Only integer page IDs from SQLite and integer cosine scores are interpolated here.
+        let vectors =
+            neighbors.isEmpty
+            ? "SELECT NULL,0 WHERE 0" : "VALUES " + neighbors.map { "(\($0.0),\($0.1))" }.joined(separator: ",")
+        return try db.rows(
+            """
+            WITH semantic(page,score) AS (\(vectors)),
+            page_hits(page,score) AS (
+                SELECT rowid,2000 - rank FROM pages_fts WHERE pages_fts MATCH ?
+                UNION ALL SELECT page,score FROM semantic),
+            session_hits(session,score) AS (
+                SELECT s.id,1500 - f.rank FROM sessions_fts f JOIN sessions s ON s.rowid=f.rowid
+                WHERE sessions_fts MATCH ? AND \(scope.predicate)),
+            hits(visit,score) AS (
+                SELECT v.id,max(h.score) FROM page_hits h JOIN visits v ON v.page=h.page JOIN sessions s ON s.id=v.session
+                WHERE \(scope.predicate) GROUP BY v.id
+                UNION ALL SELECT v.id,h.score FROM session_hits h JOIN visits v ON v.session=h.session),
+            ranked(visit,score) AS (SELECT visit,max(score) FROM hits GROUP BY visit)
+            SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN ranked r ON r.visit=v.id
+            ORDER BY r.score DESC,v.at DESC,v.id LIMIT ? OFFSET ?
+            """, [.text(fts), .text(fts)] + scope.bindings + scope.bindings + Self.pageBounds(limit, offset)
+        ) { Self.visit($0) }
+    }
+}

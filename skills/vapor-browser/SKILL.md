@@ -67,3 +67,8 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 ## Tips
 - Reuse open tabs with `vapor-browser tabs [--profile <name>]`; clean up with `vapor-browser close <tabId>`.
 - Use `vapor-browser eval <tabId> "<js>"` for targeted read-only DOM extraction when a snapshot is overkill.
+
+## Session history
+
+Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record provenance.
+Search with `history search "<words>" --profile <name> [--limit N] [--offset N]`; select `--desktop` for the person's desktop browsing. A persistent profile handoff can return immediately with `handoff request <tabId> --message "<instruction>"`. Poll `handoff status <request-id>` for `needsYou`, `done`, `cancelled`, or `interrupted`. Continue consequential work only after the person explicitly completes the expected step and the resulting state is verified.

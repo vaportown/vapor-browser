@@ -1,0 +1,144 @@
+import AppKit
+import WebKit
+import XCTest
+@testable import VaporBrowserUI
+
+@MainActor
+final class CookieSettingsTests: XCTestCase {
+    private func cookie(_ name: String, domain: String = ".example.test", path: String = "/") throws -> HTTPCookie {
+        try XCTUnwrap(HTTPCookie(properties: [.domain: domain, .path: path, .name: name,
+                                               .value: "fixture-only-value-9af7",
+                                               .secure: "TRUE", .expires: Date().addingTimeInterval(900)]))
+    }
+
+    func testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries() throws {
+        let ga = try cookie("_ga_123")
+        let grouped = CookieItem.group([ga, ga])
+        XCTAssertEqual(grouped.count, 1)
+        XCTAssertEqual(grouped.first?.count, 2)
+        XCTAssertEqual(CookieAttribution(CookieKey(ga)).vendor, "Google Analytics")
+        XCTAssertEqual(CookieAttribution(CookieKey(try cookie("__stripe_mid"))).vendor, "Stripe")
+        XCTAssertEqual(CookieAttribution(CookieKey(try cookie("locale", domain: "fakegithub.com"))).vendor, "fakegithub.com")
+        let one = CookieVisit(sessionID: "one", host: "shop.example.test")
+        let two = CookieVisit(sessionID: "two", host: "another.example.test")
+        let misleading = CookieVisit(sessionID: "bad", host: "notexample.test")
+        XCTAssertEqual(ObservedCookies.relatedVisit(key: CookieKey(ga), visits: ["a": one, "b": misleading]), one)
+        XCTAssertNil(ObservedCookies.relatedVisit(key: CookieKey(ga), visits: ["a": one, "b": two]))
+        XCTAssertNil(ObservedCookies.relatedVisit(key: CookieKey(ga), visits: ["a": misleading]))
+    }
+
+    func testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = CookieOriginArchive(directory: dir)
+        let second = CookieOriginArchive(directory: dir)
+        let baseline = CookieOrigin(firstSeen: Date(timeIntervalSinceReferenceDate: 100), inBaseline: true, visit: nil)
+        let linked = CookieOrigin(firstSeen: Date(timeIntervalSinceReferenceDate: 102), inBaseline: false,
+                                  visit: CookieVisit(sessionID: "session-123", host: "example.test"))
+        let key = CookieKey(try cookie("sessionid")).fingerprint
+        _ = try await first.reconcile(scope: .desktop, candidates: [key: baseline], observedAt: baseline.firstSeen)
+        let again = try await second.reconcile(scope: .desktop, candidates: [key: linked], observedAt: linked.firstSeen)
+        XCTAssertEqual(again[key], baseline)
+        let lateEmpty = try await first.reconcile(scope: .desktop, candidates: [:], observedAt: Date(timeIntervalSinceReferenceDate: 101))
+        XCTAssertEqual(lateEmpty[key], baseline)
+        let other = try await second.reconcile(scope: .profile("default"), candidates: [key: linked], observedAt: linked.firstSeen)
+        XCTAssertEqual(other[key], linked)
+        _ = try await second.reconcile(scope: .desktop, candidates: [:], observedAt: Date(timeIntervalSinceReferenceDate: 103))
+        let stale = try await first.reconcile(scope: .desktop, candidates: [key: baseline], observedAt: baseline.firstSeen)
+        XCTAssertTrue(stale.isEmpty)
+        let recreated = try await second.reconcile(scope: .desktop, candidates: [key: linked], observedAt: Date(timeIntervalSinceReferenceDate: 104))
+        XCTAssertEqual(recreated[key], linked)
+        let bytes = try Data(contentsOf: dir.appendingPathComponent("desktop.plist"))
+        XCTAssertNil(bytes.range(of: Data("fixture-only-value".utf8)))
+        XCTAssertNil(bytes.range(of: Data("sessionid".utf8)))
+    }
+
+    func testInspectCancelThenRemoveFromOnlyOneStore() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let observations = CookieObservations(directory: dir)
+        let store = WKWebsiteDataStore.nonPersistent()
+        let other = WKWebsiteDataStore.nonPersistent()
+        let ga = try cookie("_ga")
+        let login = try cookie("sessionid")
+        await store.httpCookieStore.setCookie(ga)
+        await other.httpCookieStore.setCookie(ga)
+        let inventory = observations.inventory(scope: .desktop, store: store)
+        await inventory.refresh()
+        XCTAssertTrue(try XCTUnwrap(inventory.items.first?.origin).inBaseline)
+        observations.visit(profile: nil, tabID: "tab-1", sessionID: "demo", url: URL(string: "https://example.test/private")!)
+        await store.httpCookieStore.setCookie(login)
+        await inventory.refresh()
+        let item = try XCTUnwrap(inventory.items.first { $0.key.name == "sessionid" })
+        XCTAssertEqual(item.origin?.visit?.sessionID, "demo")
+
+        var opened: String?
+        var site: URL?
+        let view = CookieSettingsView(store: store, observations: observations, onOpenWebsite: { site = $0 }) { opened = $0 }
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 740, height: 650),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.showOffscreen()
+        defer { window.close() }
+        await inventory.refresh()
+        try click("sessionid,", in: view)
+        try checkpoint(view, name: "01-cookie-details.png")
+        try click("Open matching session,", in: view)
+        XCTAssertEqual(opened, "demo")
+        try click("Open website,", in: view)
+        XCTAssertEqual(site?.absoluteString, "https://example.test/")
+
+        try click("Remove cookie", in: view)
+        let review = try await dialog(in: window)
+        try click("Cancel", in: review)
+        await Task.yield()
+        let afterCancel = await store.httpCookieStore.allCookies()
+        XCTAssertEqual(afterCancel.count, 2)
+        try click("Remove cookie", in: view)
+        let accepted = try await dialog(in: window)
+        try click("Remove cookie", in: accepted)
+        try await waitUntil { inventory.items.count == 1 && self.find("Clear all", in: view)?.isEnabled == true }
+        XCTAssertEqual(inventory.items.first?.key.name, "_ga")
+        try click("Clear all", in: view)
+        let clear = try await dialog(in: window)
+        try click("Clear all cookies", in: clear)
+        try await waitUntil { inventory.items.isEmpty }
+        try checkpoint(view, name: "02-empty-cookie-store.png")
+        let untouched = await other.httpCookieStore.allCookies()
+        XCTAssertEqual(untouched.map(\.name), ["_ga"])
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition() && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(8)) }
+        XCTAssertTrue(condition())
+    }
+
+    private func dialog(in window: NSWindow) async throws -> NSView {
+        try await waitUntil { window.attachedSheet?.contentView != nil }
+        return try XCTUnwrap(window.attachedSheet?.contentView)
+    }
+
+    private func find(_ name: String, in view: NSView) -> NSButton? {
+        if let button = view as? NSButton, button.title == name || button.accessibilityLabel()?.hasPrefix(name) == true { return button }
+        return view.subviews.lazy.compactMap { self.find(name, in: $0) }.first
+    }
+
+    private func click(_ name: String, in view: NSView) throws {
+        let button = try XCTUnwrap(find(name, in: view), "Missing \(name)")
+        XCTAssertTrue(button.isEnabled)
+        _ = button.sendAction(button.action, to: button.target)
+    }
+
+    private func checkpoint(_ view: NSView, name: String) throws {
+        guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        view.layoutSubtreeIfNeeded()
+        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let location = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: location, withIntermediateDirectories: true)
+        let data = try XCTUnwrap(image.representation(using: .png, properties: [:]))
+        try data.write(to: location.appendingPathComponent(name))
+    }
+}

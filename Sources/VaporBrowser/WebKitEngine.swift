@@ -49,6 +49,9 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     private var currentTargetDescription: String?
     var isLoading: Bool { loadTracker.isLoading }
     var onDiagnostic: ((DiagnosticEntry) -> Void)?
+    var onDocumentLeaving: (() -> Void)?
+    var onPageCommit: ((WKWebView) -> Void)?
+    var onPageFinish: ((WKWebView) -> Void)?
     var onURLChange: ((URL?) -> Void)?
     /// The exact URL of a load the agent asked for (`open`, `navigate`). The main-frame navigation
     /// to that URL is exempt from `WebNavigationPolicy`, so the agent may still open `file:` or
@@ -177,6 +180,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        onDocumentLeaving?()
         if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
             retainedNavigation = navigation
         }
@@ -189,6 +193,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             currentURL: webView.url
         )
         if matched || !wasLoading {
+            onPageCommit?(webView)
             onURLChange?(webView.url)
         }
     }
@@ -207,9 +212,11 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         switch disposition {
         case .ignored:
             if !wasLoading {
+                onPageFinish?(webView)
                 onURLChange?(webView.url)
             }
         case .succeeded:
+            onPageFinish?(webView)
             onURLChange?(webView.url)
             pendingAgentURL = nil
             retainedNavigation = nil
@@ -256,6 +263,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        onDocumentLeaving?()
         let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
         loadTracker.forceSettle(.failure(wrapped))
         pendingAgentURL = nil
@@ -394,10 +402,20 @@ final class TabHandle {
     var workflowActive = false
     var workflowCancelled = false
     var handoffPresented = false
+    let historySession: HistorySession?
+    var requestID: String?
+    var completionWrite: Task<Void, Error>?
+    private var committedVisit: (id: String, url: URL, at: Date, write: Task<Void, Never>)?
+    private var locationObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
 
-    init(tabId: String, profile: String, dataStore: WKWebsiteDataStore, lastActiveAtMs: UInt64) {
+    init(tabId: String, profile: String, dataStore: WKWebsiteDataStore, lastActiveAtMs: UInt64,
+         agentSessionID: String?, reason: String?) {
+        historySession = dataStore.isPersistent ? HistorySession(
+            id: UUID().uuidString, profile: profile, source: .agent, tabID: tabId,
+            agentSessionID: agentSessionID, reason: reason
+        ) : nil
         self.tabId = tabId
         self.profile = profile
         self.lastActiveAtMs = lastActiveAtMs
@@ -459,6 +477,23 @@ final class TabHandle {
         delegate.onURLChange = { [weak self] url in
             self?.footerView.updateLocation(url: url)
         }
+        if historySession != nil {
+            CookieObservations.shared.track(store: dataStore, profile: profile)
+            delegate.onDocumentLeaving = { CookieObservations.shared.leave(profile: profile, tabID: tabId) }
+            delegate.onPageCommit = { [weak self] view in self?.recordCommit(view) }
+            delegate.onPageFinish = { [weak self] view in self?.enrichVisit(view) }
+            // History API navigation has no navigation-delegate commit. Observe only after a
+            // document has committed, excluding provisional URLs and fragment-only changes.
+            locationObserver = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in
+                    guard let self, let last = self.committedVisit, let url = self.webView.url,
+                          !self.webView.isLoading, url != last.url,
+                          BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last.url) else { return }
+                    self.recordCommit(self.webView)
+                    self.enrichVisit(self.webView)
+                }
+            }
+        }
         footerView.onOpenExternal = { [weak webView] in
             guard let url = webView?.url,
                   let scheme = url.scheme?.lowercased(),
@@ -484,6 +519,34 @@ final class TabHandle {
             self?.cancelWorkflow()
             self?.handoffPresented = false
             self?.onWindowHidden?()
+        }
+    }
+
+    private func recordCommit(_ view: WKWebView) {
+        committedVisit = nil
+        guard let session = historySession else { return }
+        CookieObservations.shared.leave(profile: profile, tabID: tabId)
+        guard let url = view.url, BrowserHistoryPrivacy.location(url) != nil else { return }
+        CookieObservations.shared.visit(profile: profile, tabID: tabId, sessionID: session.id, url: url)
+        let id = UUID().uuidString
+        let at = Date()
+        // A commit precedes the new title. Only take title and metadata from the finished document.
+        let write = Task {
+            do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: id, url: url, title: "", at: at) }
+            catch { logStderr("Failed to record a browser history visit: " + error.localizedDescription) }
+        }
+        committedVisit = (id, url, at, write)
+    }
+
+    private func enrichVisit(_ view: WKWebView) {
+        guard let session = historySession, let visit = committedVisit, view.url == visit.url else { return }
+        let title = view.title ?? ""
+        Task {
+            let fields = await HistoryPageMetadata.read(from: view, expectedURL: visit.url)
+            await visit.write.value
+            do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: visit.id, url: visit.url,
+                                                                  title: title, metadata: fields, at: visit.at) }
+            catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription) }
         }
     }
 
@@ -525,6 +588,11 @@ final class TabHandle {
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         delegate.onDiagnostic = nil
+        locationObserver = nil
+        if historySession != nil { CookieObservations.shared.leave(profile: profile, tabID: tabId) }
+        delegate.onDocumentLeaving = nil
+        delegate.onPageCommit = nil
+        delegate.onPageFinish = nil
         delegate.onURLChange = nil
         onWindowHidden = nil
         diagnosticsHandler.owner = nil
@@ -682,6 +750,14 @@ public final class WebKitEngine: BrowserEngine {
         ephemeral: Bool,
         keepOpenOnTimeout: Bool
     ) async throws -> BrowserTabInfo {
+        try await openTab(url: rawURL, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: keepOpenOnTimeout, agentSessionID: nil, reason: nil)
+    }
+
+    public func openTab(url rawURL: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool,
+                        agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo {
+        guard (agentSessionID?.utf8.count ?? 0) <= 256, (reason?.utf8.count ?? 0) <= 2048 else {
+            throw WorkflowProblem("Session ID or reason is too long.")
+        }
         // 1. Validate URL, mutual exclusivity, and profile name BEFORE evicting any tab.
         let targetURL = try normalizeURL(rawURL)
         let resolvedProfile: String?
@@ -727,7 +803,7 @@ public final class WebKitEngine: BrowserEngine {
             tabId: record.tabId,
             profile: record.profile,
             dataStore: store,
-            lastActiveAtMs: now
+            lastActiveAtMs: now, agentSessionID: agentSessionID, reason: reason
         )
         handle.onWindowHidden = { [weak self] in
             self?.updateActivationPolicyIfNoWindowsVisible()
@@ -1163,6 +1239,24 @@ public final class WebKitEngine: BrowserEngine {
         updateActivationPolicyIfNoWindowsVisible()
     }
 
+    public func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+        if desktop && profile == nil { return try await BrowserHistoryStore.shared.desktopSearch(query: query, limit: limit, offset: offset) }
+        guard !desktop, let profile else { throw BrowserHistoryError.invalidSession }
+        return try await BrowserHistoryStore.shared.agentSearch(query: query, profile: StoreId.normalizeProfile(profile), limit: limit, offset: offset)
+    }
+
+    public func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff {
+        let handle = try resolveTargetTabForShow(tabId: tabId)
+        guard handle.historySession != nil else { throw WorkflowProblem("A durable handoff requires a persistent profile. Use show --wait for an ephemeral tab.") }
+        guard let request = SessionHandoffs.shared.begin(handle, message: message) else { throw BrowserHistoryError.conflictingRequest }
+        presentWindow(for: handle, message: message, resetDefaultIfNil: true)
+        return try await request.value
+    }
+
+    public func handoffStatus(id: String) async throws -> HistoryHandoff {
+        try await SessionHandoffs.shared.status(id)
+    }
+
     public func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         return try await withActiveTab(handle) {
@@ -1188,6 +1282,7 @@ public final class WebKitEngine: BrowserEngine {
     func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool) {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil ? HandoffDefaults.showMessage : nil)
+        SessionHandoffs.shared.begin(handle, message: instruction)
         handle.handoffPresented = true
         handle.hiddenForQuit = false
         handle.handoffSession.begin(message: instruction)

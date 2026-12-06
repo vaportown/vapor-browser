@@ -1,76 +1,110 @@
 import AppKit
+import VaporBrowserCore
 import WebKit
 
-/// A person-operated browser window. Its caller supplies the dedicated website data store.
+/// Person-operated desktop browser. All navigation, including links opened by Launch Services,
+/// goes through the same WebKit store and address policy.
 @MainActor
-public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, NSTextFieldDelegate {
+public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, NSTextFieldDelegate, NSWindowDelegate {
     let window: NSWindow
     let addressField = NSTextField()
     let statusLabel = NSTextField(labelWithString: "")
     let toolbar = NSView()
     let webView: WKWebView
+    let home: BrowserHistoryView
+    let suggestions = BrowserSuggestionView()
+    let addressSurface = NSView()
+    let content = NSView()
 
+    public var onCheckPendingHandoffs: (() async -> Void)?
+    public var onFocusHandoff: ((HistoryHandoff) async throws -> Void)?
+    public var makeSettingsView: ((@escaping (String) -> Void) -> NSView)? { didSet { updateControls() } }
+    public let desktopHistorySession: HistorySession
+
+    private let history: BrowserHistoryStore?
+    private let persistentStore: Bool
     private let offscreen: Bool
     private let loadRequest: @MainActor (WKWebView, URLRequest) -> WKNavigation?
+    private var settings: NSView?
     private var navigation: WKNavigation?
     private var committedURL: URL?
     private var addressObservation: NSKeyValueObservation?
-    private let backButton: HandoffActionButton
-    private let forwardButton: HandoffActionButton
+    private var searchTask: Task<Void, Never>?
+    private var visitTask: Task<Void, Never>?
+    private var visit: (id: String, date: Date, url: URL)?
+    private let backButton = DesktopBrowserWindowController.navigationButton(symbol: "chevron.left", label: "Go back")
+    private let forwardButton = DesktopBrowserWindowController.navigationButton(symbol: "chevron.right", label: "Go forward")
+    private let reloadButton = DesktopBrowserWindowController.navigationButton(symbol: "arrow.clockwise", label: "Reload page")
+    private let homeButton = DesktopBrowserWindowController.navigationButton(symbol: "clock.arrow.circlepath", label: "Browsing history")
+    private let settingsButton = DesktopBrowserWindowController.navigationButton(symbol: "gearshape", label: "Settings")
+    private var showingPage = false
+    private var restoring = false
+    private enum Location {
+        case history(BrowserHistoryView.Screen)
+        case settings
+        case page(URL, WKBackForwardListItem?)
+    }
+    private var trail: [Location] = [.history(.timeline)]
+    private var current = 0
 
     public convenience init(dataStore: WKWebsiteDataStore, offscreen: Bool = false) {
-        self.init(dataStore: dataStore, offscreen: offscreen) { $0.load($1) }
+        self.init(dataStore: dataStore, offscreen: offscreen, history: dataStore.isPersistent ? .shared : nil) { $0.load($1) }
     }
 
-    init(
-        dataStore: WKWebsiteDataStore,
-        offscreen: Bool,
-        loadRequest: @escaping @MainActor (WKWebView, URLRequest) -> WKNavigation?
-    ) {
+    init(dataStore: WKWebsiteDataStore, offscreen: Bool, history: BrowserHistoryStore? = nil,
+         loadRequest: @escaping @MainActor (WKWebView, URLRequest) -> WKNavigation?) {
         self.offscreen = offscreen
         self.loadRequest = loadRequest
+        self.history = history
+        persistentStore = dataStore.isPersistent
+        let session = UUID().uuidString
+        desktopHistorySession = HistorySession(id: session, profile: HistorySession.desktopProfile, source: .human, tabID: session)
+        home = BrowserHistoryView(history: history)
         let rect = NSRect(x: 0, y: 0, width: 1060, height: 720)
-        let window = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
-        self.window = window
+        let browserWindow = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
+        window = browserWindow
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         webView = WKWebView(frame: .zero, configuration: configuration)
-        backButton = Self.navigationButton(title: "‹", accessibilityLabel: "Go Back")
-        forwardButton = Self.navigationButton(title: "›", accessibilityLabel: "Go Forward")
         super.init()
-
+        if persistentStore { CookieObservations.shared.track(store: dataStore, profile: nil) }
         window.title = "Vapor Browser"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 420, height: 280)
         window.initialFirstResponder = addressField
-        window.focusAddress = { [weak self] in self?.focusAddress() }
-        if offscreen {
-            window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
-        } else {
-            window.center()
-        }
-
+        window.delegate = self
+        browserWindow.handleShortcut = { [weak self] event in self?.handleShortcut(event) ?? false }
+        if offscreen { window.setFrameOrigin(NSPoint(x: -12000, y: -12000)) }
+        else { window.center() }
+        addressField.delegate = self
         addressField.target = self
         addressField.action = #selector(submitAddress)
-        addressField.delegate = self
-        backButton.target = self
-        backButton.action = #selector(goBack)
-        forwardButton.target = self
-        forwardButton.action = #selector(goForward)
-        backButton.isEnabled = false
-        forwardButton.isEnabled = false
-
+        for (button, action) in [(backButton, #selector(goBack)), (forwardButton, #selector(goForward)),
+                                 (reloadButton, #selector(reload)), (settingsButton, #selector(showSettings)),
+                                 (homeButton, #selector(showHistory))] {
+            button.target = self
+            button.action = action
+        }
+        suggestions.choose = { [weak self] in self?.navigate($0) }
+        home.openURL = { [weak self] url in self?.open(url) }
+        home.goHome = { [weak self] in self?.showHistory() }
+        home.showSession = { [weak self] id in self?.showSession(id) }
+        home.checkPendingHandoffs = { [weak self] in await self?.onCheckPendingHandoffs?() }
+        home.focusHandoff = { [weak self] handoff in self?.openHandoff(handoff) }
         installContent()
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
         addressObservation = webView.observe(\.url) { [weak self] _, _ in
-            // Same-document navigation can change the address without committing a page.
             Task { @MainActor [weak self] in
                 guard let self, self.navigation == nil, !self.webView.isLoading else { return }
                 self.updateSameDocumentAddress()
             }
         }
+        webView.isHidden = true
+        updateControls()
+        home.display(.timeline, monitor: false)
     }
 
     public var isVisible: Bool { window.isVisible || window.isMiniaturized }
@@ -80,169 +114,343 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
             window.orderBack(nil)
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
-            return
+        } else {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            NSApplication.shared.activate()
         }
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        window.makeKeyAndOrderFront(nil)
-        NSApplication.shared.activate()
+        if !home.isHidden { home.display(home.screen) }
+        if persistentStore, showingPage, !webView.isHidden, let committedURL {
+            CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: committedURL)
+        }
     }
 
     public func hide() {
+        home.pause()
+        dismissSuggestions()
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.orderOut(nil)
     }
 
-    public static func accepts(_ url: URL) -> Bool {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let scheme = components.scheme?.lowercased(),
-              scheme == "https" || scheme == "http",
-              let host = components.host, !host.isEmpty,
-              components.user == nil, components.password == nil else {
-            return false
-        }
-        return true
+    public func windowWillClose(_ notification: Notification) {
+        home.pause()
+        dismissSuggestions()
+        leaveCookies()
     }
+
+    public static func accepts(_ url: URL) -> Bool { BrowserOmnibar.accepts(url) }
 
     @discardableResult
     public func open(_ url: URL) -> Bool {
         guard Self.accepts(url) else { return false }
-        if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
-        addressField.stringValue = url.absoluteString
-        // A newly typed destination must never label an older, still interactive document.
-        webView.isHidden = committedURL != nil
-        setStatus("")
+        restoring = false
+        preparePage(url)
         navigation = loadRequest(webView, URLRequest(url: url))
         return true
     }
 
+    private func preparePage(_ url: URL) {
+        dismissSuggestions()
+        home.pause()
+        if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
+        home.isHidden = true
+        settings?.isHidden = true
+        showingPage = true
+        addressField.stringValue = url.absoluteString
+        // Never label the previous interactive document with the new destination.
+        webView.isHidden = true
+        setStatus("")
+        updateControls()
+    }
+
     @objc func submitAddress() {
-        let input = addressField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destination = input.contains("://") ? input : "https://\(input)"
-        guard let url = URL(string: destination), open(url) else {
+        let destination = suggestions.active ?? BrowserOmnibar.destination(for: addressField.stringValue, preferHistory: !showingPage)
+        navigate(destination)
+    }
+
+    private func navigate(_ destination: BrowserOmnibar.Destination) {
+        dismissSuggestions()
+        switch destination {
+        case .page(let url): open(url)
+        case .history(let query): present(.history(.results(query)))
+        case .web(let query):
+            if let url = BrowserOmnibar.webSearch(query) { open(url) }
+        case .invalid:
             setStatus("Enter a valid HTTP or HTTPS address.")
-            focusAddress()
-            return
+            focusAddress(showRecent: false)
         }
     }
 
-    @objc private func goBack() {
-        navigation = webView.goBack()
+    private func openHandoff(_ handoff: HistoryHandoff) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                guard let onFocusHandoff else { throw CocoaError(.fileNoSuchFile) }
+                try await onFocusHandoff(handoff)
+            } catch {
+                setStatus("This request is no longer available. Check Needs you for the latest requests.")
+                home.refresh()
+            }
+        }
     }
 
-    @objc private func goForward() {
-        navigation = webView.goForward()
+    @objc public func showHistory() { present(.history(.timeline)) }
+    func showSession(_ id: String) { present(.history(.session(id))) }
+    @objc public func showSettings() {
+        guard persistentStore || makeSettingsView != nil else { return }
+        present(.settings)
     }
 
-    private func focusAddress() {
+    private func present(_ location: Location, remember: Bool = true) {
+        dismissSuggestions()
+        if navigation != nil { webView.stopLoading(); navigation = nil }
+        if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
+        setStatus("")
+        showingPage = false
+        restoring = false
+        webView.isHidden = true
+        home.pause()
+        settings?.isHidden = true
+        home.isHidden = true
+        addressField.stringValue = ""
+        switch location {
+        case .history(let screen):
+            home.isHidden = false
+            home.display(screen)
+            if case .results(let query) = screen { addressField.stringValue = query }
+        case .settings:
+            if settings == nil {
+                let onOpenSession: (String) -> Void = { [weak self] id in self?.showSession(id) }
+                if let makeSettingsView { settings = makeSettingsView(onOpenSession) }
+                else if persistentStore {
+                    settings = CookieSettingsView(onOpenWebsite: { [weak self] url in _ = self?.open(url) },
+                                                  onOpenSession: onOpenSession)
+                }
+                if let settings { mount(settings) }
+            }
+            settings?.isHidden = false
+        case .page: return
+        }
+        if remember { append(location) }
+        updateControls()
+    }
+
+    @objc func goBack() { traverse(-1) }
+    @objc func goForward() { traverse(1) }
+
+    private func traverse(_ delta: Int) {
+        let index = current + delta
+        guard trail.indices.contains(index) else { return }
+        current = index
+        switch trail[index] {
+        case .page(let url, let item):
+            preparePage(url)
+            if webView.url == url, committedURL == url, item == nil || item === webView.backForwardList.currentItem {
+                committedURL = url
+                webView.isHidden = false
+                updateAddress()
+            } else {
+                restoring = true
+                if let item, let request = webView.go(to: item) { navigation = request }
+                else { navigation = loadRequest(webView, URLRequest(url: url)) }
+            }
+        case let surface: present(surface, remember: false)
+        }
+        updateControls()
+    }
+
+    private func append(_ location: Location) {
+        switch (trail[current], location) {
+        case (.history(let a), .history(let b)) where a == b: return
+        case (.settings, .settings): return
+        case (.page(let a, let x), .page(let b, let y)) where a == b && x === y: return
+        default: break
+        }
+        trail.removeSubrange((current + 1)..<trail.count)
+        trail.append(location)
+        current = trail.count - 1
+    }
+
+    @objc private func reload() {
+        if !home.isHidden { home.refresh(); return }
+        guard showingPage else { return }
+        if webView.isLoading { webView.stopLoading() }
+        else if let committedURL { restoring = true; navigation = webView.reload() ?? loadRequest(webView, URLRequest(url: committedURL)) }
+    }
+
+    private func focusAddress(showRecent: Bool = true) {
         window.makeFirstResponder(addressField)
         addressField.currentEditor()?.selectAll(nil)
+        if showRecent { updateSuggestions(input: addressField.stringValue) }
+    }
+
+    public func controlTextDidChange(_ notification: Notification) {
+        setStatus("")
+        updateSuggestions(input: addressField.stringValue)
     }
 
     public func controlTextDidEndEditing(_ notification: Notification) {
-        // NSTextField also sends its Return action when ending an edit.
+        dismissSuggestions()
         Task { @MainActor [weak self] in
-            guard let self, self.navigation == nil, !self.webView.isHidden else { return }
-            self.updateAddress()
+            guard let self, navigation == nil, showingPage, !webView.isHidden else { return }
+            updateAddress()
         }
+    }
+
+    public func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        switch commandSelector {
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+            guard !suggestions.isHidden else { return false }
+            suggestions.move(commandSelector == #selector(NSResponder.moveDown(_:)) ? 1 : -1)
+        case #selector(NSResponder.insertTab(_:)):
+            guard case .page(let url) = suggestions.active, url.absoluteString != addressField.stringValue else { return false }
+            addressField.stringValue = url.absoluteString
+            textView.string = url.absoluteString
+            textView.setSelectedRange(NSRange(location: (url.absoluteString as NSString).length, length: 0))
+            updateSuggestions(input: url.absoluteString)
+        case #selector(NSResponder.insertNewline(_:)):
+            submitAddress()
+        case #selector(NSResponder.cancelOperation(_:)):
+            dismissSuggestions()
+            window.makeFirstResponder(showingPage ? webView : nil)
+            if showingPage { updateAddress() }
+            else if case .results(let query) = home.screen { addressField.stringValue = query }
+            else { addressField.stringValue = "" }
+        default: return false
+        }
+        return true
+    }
+
+    func updateSuggestions(input: String) {
+        searchTask?.cancel()
+        let preferHistory = !showingPage
+        suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: []))
+        guard let history else { return }
+        searchTask = Task { [weak self] in
+            do {
+                let visits: [HistoryVisit]
+                if input.isEmpty {
+                    visits = try await history.timeline(limit: 7).compactMap(\.lastVisit)
+                } else {
+                    try await Task.sleep(for: .milliseconds(100))
+                    visits = try await history.search(query: input, profile: nil, limit: 8)
+                }
+                guard !Task.isCancelled else { return }
+                self?.suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: visits), preservingSelection: true)
+            } catch { /* The typed address and search actions remain available. */ }
+        }
+    }
+
+    private func dismissSuggestions() {
+        searchTask?.cancel()
+        suggestions.update([])
+    }
+
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        if flags == .command {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "l", "k": focusAddress()
+            case "y": showHistory()
+            case ",": showSettings()
+            case "[": goBack()
+            case "]": goForward()
+            case "r": reload()
+            default: return false
+            }
+            return true
+        }
+        if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "h" {
+            showHistory()
+            return true
+        }
+        return false
     }
 
     private func installContent() {
         let root = NSView()
-        root.wantsLayer = true
-        root.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        root.layer?.backgroundColor = NSColor(srgbRed: 0.118, green: 0.122, blue: 0.133, alpha: 1).cgColor
+        window.appearance = NSAppearance(named: .darkAqua)
+        BrowserSurface.layer(root, color: BrowserSurface.panel)
         window.contentView = root
-
-        toolbar.wantsLayer = true
-        toolbar.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        toolbar.layer?.backgroundColor = root.layer?.backgroundColor
-        toolbar.translatesAutoresizingMaskIntoConstraints = false
-
-        let addressSurface = NSView()
-        addressSurface.wantsLayer = true
-        addressSurface.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        addressSurface.layer?.backgroundColor = NSColor(white: 1, alpha: 0.055).cgColor
-        addressSurface.layer?.borderColor = NSColor(white: 1, alpha: 0.19).cgColor
+        BrowserSurface.layer(toolbar, color: BrowserSurface.panel)
+        BrowserSurface.layer(addressSurface, color: BrowserSurface.field, radius: 7)
+        addressSurface.layer?.borderColor = BrowserSurface.rule.cgColor
         addressSurface.layer?.borderWidth = 1
-        addressSurface.layer?.cornerRadius = 7
-        addressSurface.layer?.cornerCurve = .continuous
-        addressSurface.translatesAutoresizingMaskIntoConstraints = false
-
-        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        addressField.font = font
-        addressField.textColor = NSColor(white: 0.94, alpha: 1)
-        addressField.placeholderAttributedString = NSAttributedString(
-            string: "Enter a web address",
-            attributes: [.font: font, .foregroundColor: NSColor(white: 0.68, alpha: 1)]
-        )
-        addressField.setAccessibilityLabel("Web address")
+        addressField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        addressField.textColor = BrowserSurface.ink
+        addressField.placeholderAttributedString = NSAttributedString(string: "Search history or enter an address",
+            attributes: [.foregroundColor: BrowserSurface.muted])
+        addressField.setAccessibilityLabel("Search history or enter an address")
         addressField.isBordered = false
         addressField.isBezeled = false
         addressField.drawsBackground = false
         addressField.usesSingleLineMode = true
         addressField.lineBreakMode = .byTruncatingTail
         addressField.focusRingType = .none
-        addressField.appearance = NSAppearance(named: .darkAqua)
-        addressField.translatesAutoresizingMaskIntoConstraints = false
-
-        statusLabel.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .medium)
-        statusLabel.textColor = NSColor(srgbRed: 0.96, green: 0.76, blue: 0.48, alpha: 1)
-        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        statusLabel.textColor = BrowserSurface.tint
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
-
-        let row = NSStackView(views: [backButton, forwardButton, addressSurface])
+        let row = NSStackView(views: [backButton, forwardButton, reloadButton, addressSurface, homeButton, settingsButton])
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.spacing = 6
-
+        row.spacing = 5
         let controls = NSStackView(views: [row, statusLabel])
         controls.orientation = .vertical
         controls.alignment = .leading
         controls.spacing = 6
-        controls.translatesAutoresizingMaskIntoConstraints = false
-
-        webView.wantsLayer = true
-        webView.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        webView.translatesAutoresizingMaskIntoConstraints = false
-
+        for view in [toolbar, content, addressSurface, addressField, controls, suggestions] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        BrowserSurface.layer(content, color: BrowserSurface.panel)
         addressSurface.addSubview(addressField)
         toolbar.addSubview(controls)
+        root.addSubview(content)
         root.addSubview(toolbar)
-        root.addSubview(webView)
+        mount(webView)
+        mount(home)
+        root.addSubview(suggestions)
         NSLayoutConstraint.activate([
-            toolbar.topAnchor.constraint(equalTo: root.topAnchor),
-            toolbar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            toolbar.topAnchor.constraint(equalTo: root.topAnchor), toolbar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            controls.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: 10),
-            controls.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: -10),
-            controls.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 12),
-            controls.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -12),
-            row.widthAnchor.constraint(equalTo: controls.widthAnchor),
-            statusLabel.widthAnchor.constraint(lessThanOrEqualTo: controls.widthAnchor),
+            controls.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: 9),
+            controls.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: -9),
+            controls.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
+            controls.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -10),
+            row.widthAnchor.constraint(equalTo: controls.widthAnchor), statusLabel.widthAnchor.constraint(equalTo: controls.widthAnchor),
             addressSurface.heightAnchor.constraint(equalToConstant: 34),
-            addressField.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor, constant: 10),
-            addressField.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: -10),
+            addressField.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor, constant: 9),
+            addressField.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: -9),
             addressField.centerYAnchor.constraint(equalTo: addressSurface.centerYAnchor),
-            webView.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
-            webView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            suggestions.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor),
+            suggestions.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor),
+            suggestions.topAnchor.constraint(equalTo: addressSurface.bottomAnchor, constant: 3),
+            content.topAnchor.constraint(equalTo: toolbar.bottomAnchor), content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: root.leadingAnchor), content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
         ])
     }
 
-    private static func navigationButton(title: String, accessibilityLabel: String) -> HandoffActionButton {
-        let button = HandoffActionButton(
-            title: title,
-            font: NSFont.systemFont(ofSize: 20, weight: .medium),
-            textColor: NSColor(white: 0.94, alpha: 1),
-            backgroundColor: NSColor(white: 1, alpha: 0.065),
-            hoverBackgroundColor: NSColor(white: 1, alpha: 0.13),
-            highlightedBackgroundColor: NSColor(white: 1, alpha: 0.20),
-            horizontalPadding: 0
-        )
-        button.setAccessibilityLabel(accessibilityLabel)
-        button.toolTip = accessibilityLabel
-        button.widthAnchor.constraint(equalToConstant: 34).isActive = true
+    private func mount(_ view: NSView) {
+        BrowserSurface.layer(view)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: content.topAnchor), view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: content.leadingAnchor), view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+        ])
+    }
+
+    private static func navigationButton(symbol: String, label: String) -> HandoffActionButton {
+        let button = HandoffActionButton(title: "", font: .systemFont(ofSize: 13), textColor: BrowserSurface.ink,
+            backgroundColor: .clear, hoverBackgroundColor: BrowserSurface.hover,
+            highlightedBackgroundColor: BrowserSurface.selected, horizontalPadding: 0)
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        button.imagePosition = .imageOnly
+        button.contentTintColor = BrowserSurface.ink
+        button.setAccessibilityLabel(label)
+        button.toolTip = label
+        button.widthAnchor.constraint(equalToConstant: 32).isActive = true
         return button
     }
 
@@ -252,33 +460,74 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func updateAddress() {
-        guard addressField.currentEditor() == nil, let committedURL else { return }
+        guard showingPage, addressField.currentEditor() == nil, let committedURL else { return }
         addressField.stringValue = committedURL.absoluteString
     }
 
     private func updateSameDocumentAddress() {
-        guard let url = webView.url, Self.accepts(url), !webView.isHidden,
-              let committedURL, let old = URLComponents(url: committedURL, resolvingAgainstBaseURL: false),
+        guard showingPage, !webView.isHidden, let url = webView.url, Self.accepts(url), let committedURL, url != committedURL,
+              let old = URLComponents(url: committedURL, resolvingAgainstBaseURL: false),
               let new = URLComponents(url: url, resolvingAgainstBaseURL: false),
               new.scheme == old.scheme, new.host == old.host, new.port == old.port else { return }
         self.committedURL = url
-        updateAddress()
+        recordCommit(url)
+        enrichVisit()
+        if showingPage { rememberPage(url); updateAddress() }
     }
 
-    private func updateHistory() {
-        backButton.isEnabled = webView.canGoBack
-        forwardButton.isEnabled = webView.canGoForward
+    private func rememberPage(_ url: URL) {
+        let item = webView.backForwardList.currentItem
+        let location = Location.page(url, item)
+        if restoring { trail[current] = location; restoring = false }
+        else if let item, let existing = trail.lastIndex(where: {
+            if case .page(let previousURL, let existing) = $0 { return existing === item && previousURL == url }
+            return false
+        }) { current = existing }
+        else { append(location) }
+        updateControls()
     }
 
-    public func webView(
-        _ webView: WKWebView,
-        decidePolicyFor action: WKNavigationAction,
-        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
-    ) {
-        if action.targetFrame?.isMainFrame == false {
-            decisionHandler(.allow)
-            return
+    private func updateControls() {
+        backButton.isEnabled = current > 0
+        forwardButton.isEnabled = current + 1 < trail.count
+        reloadButton.isEnabled = showingPage
+        settingsButton.isEnabled = persistentStore || makeSettingsView != nil
+    }
+
+    private func leaveCookies() {
+        if persistentStore { CookieObservations.shared.leave(profile: nil, tabID: desktopHistorySession.id) }
+    }
+
+    private func recordCommit(_ url: URL) {
+        if persistentStore {
+            CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: url)
         }
+        guard let history else { return }
+        let stamp = (id: UUID().uuidString, date: Date(), url: url)
+        visit = stamp
+        let session = desktopHistorySession
+        visitTask = Task {
+            do {
+                try await history.recordVisit(session: session, id: stamp.id, url: url, title: "", at: stamp.date)
+            } catch { setStatus("This page could not be saved to browsing history.") }
+        }
+    }
+
+    private func enrichVisit() {
+        guard let history, let visit, webView.url == visit.url else { return }
+        let session = desktopHistorySession, commit = visitTask, title = webView.title ?? ""
+        Task { [weak self, weak webView] in
+            guard let webView else { return }
+            let metadata = await HistoryPageMetadata.read(from: webView, expectedURL: visit.url)
+            await commit?.value
+            do { try await history.recordVisit(session: session, id: visit.id, url: visit.url, title: title, metadata: metadata, at: visit.date) }
+            catch { self?.setStatus("This page could not be saved to browsing history.") }
+        }
+    }
+
+    public func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        if action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
         guard let url = action.request.url, Self.accepts(url) else {
             decisionHandler(.cancel)
             setStatus("This window opens HTTP and HTTPS addresses.")
@@ -287,36 +536,36 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         decisionHandler(.allow)
     }
 
-    public func webView(
-        _ webView: WKWebView,
-        createWebViewWith configuration: WKWebViewConfiguration,
-        for action: WKNavigationAction,
-        windowFeatures: WKWindowFeatures
-    ) -> WKWebView? {
+    public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                        for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if action.navigationType == .linkActivated, let url = action.request.url { open(url) }
         return nil
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         self.navigation = navigation
+        leaveCookies()
         setStatus("")
     }
 
     public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard self.navigation === navigation, let url = webView.url, Self.accepts(url) else { return }
-        if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
         committedURL = url
+        recordCommit(url)
+        guard showingPage else { return }
+        if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
+        rememberPage(url)
         updateAddress()
         webView.isHidden = false
         if window.firstResponder === window { window.makeFirstResponder(webView) }
-        updateHistory()
     }
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard self.navigation === navigation else { return }
         self.navigation = nil
-        updateSameDocumentAddress()
-        updateHistory()
+        if webView.url != committedURL { updateSameDocumentAddress() }
+        else { enrichVisit() }
+        updateControls()
     }
 
     public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -329,52 +578,41 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         navigation = nil
+        leaveCookies()
+        guard showingPage else { return }
         setStatus("The page closed unexpectedly. Press Return in the address field to reopen it.")
-        focusAddress()
+        focusAddress(showRecent: false)
     }
 
     private func showLoadError(_ failedNavigation: WKNavigation?, error: Error) {
         guard navigation === failedNavigation else { return }
         navigation = nil
-        // After a failed provisional load the previous document may still exist underneath.
-        // Keep it hidden when the address field is showing the failed destination.
+        restoring = false
+        guard showingPage else { return }
         let failure = error as NSError
         if failure.domain != NSURLErrorDomain || failure.code != NSURLErrorCancelled || statusLabel.isHidden {
             setStatus("Couldn’t open the page. Check the address and try again.")
         }
-        focusAddress()
-        updateHistory()
+        focusAddress(showRecent: false)
+        updateControls()
     }
 }
 
 @MainActor
 private final class DesktopBrowserWindow: NSWindow {
     let offscreen: Bool
-    var focusAddress: (() -> Void)?
+    var handleShortcut: ((NSEvent) -> Bool)?
 
     init(rect: NSRect, offscreen: Bool) {
         self.offscreen = offscreen
-        super.init(
-            contentRect: rect,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
+        super.init(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     }
-
     override var canBecomeKey: Bool { !offscreen && super.canBecomeKey }
     override var canBecomeMain: Bool { !offscreen && super.canBecomeMain }
-
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         offscreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
-
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "l" {
-            focusAddress?()
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
+        handleShortcut?(event) == true || super.performKeyEquivalent(with: event)
     }
 }

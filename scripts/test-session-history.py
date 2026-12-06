@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Exercise history and reconnectable handoffs on a disposable Mac UI runner with an isolated daemon."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+import uuid
+
+
+class Page(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'<title>Garden notebooks</title><meta property="og:description" content="Planning a rose garden">'
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+binary = str(Path(sys.argv[1]).resolve())
+profile = "vapor-browser-history-fixture"
+client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def eventually(operation, ready):
+    deadline = time.monotonic() + 25
+    while True:
+        value = operation()
+        if ready(value):
+            return value
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"Timed out waiting for fixture: {value!r}")
+        time.sleep(0.1)
+
+
+@contextmanager
+def daemon(env):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+    process = subprocess.Popen([binary, "serve", "--listen", f"127.0.0.1:{port}"], env=env)
+    try:
+        def health():
+            assert process.poll() is None, "Fixture daemon exited before health"
+            try:
+                with client.open(base + "/health", timeout=2) as response:
+                    return response.status
+            except OSError:
+                return 0
+
+        eventually(health, lambda status: status == 200)
+
+        def cli(*args):
+            result = subprocess.run([binary, *args, "--url", base], check=True, env=env, text=True,
+                                    capture_output=True, timeout=35)
+            return json.loads(result.stdout)
+
+        yield cli
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=15)
+
+
+with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, ThreadingHTTPServer(("127.0.0.1", 0), Page) as site:
+    server = threading.Thread(target=site.serve_forever, daemon=True)
+    server.start()
+    try:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VAPOR_BROWSER_")}
+        home = str(Path(home).resolve())
+        env.update(HOME=home, XDG_STATE_HOME=home + "/state")
+        url = f"http://127.0.0.1:{site.server_port}/garden?private=discard"
+        with daemon(env) as cli:
+            tab = cli("open", url, "--profile", profile, "--agent-session", "fixture-job", "--reason", "Find a planting guide")["tabId"]
+            def search():
+                return cli("history", "search", "notebooks", "--profile", profile)
+            hits = eventually(search, lambda rows: bool(rows and rows[0]["metadata"].get("og:description")))
+            assert hits[0]["url"] == url.split("?")[0] and hits[0]["source"] == "agent"
+            assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
+            assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
+            assert cli("history", "search", "notebooks", "--desktop") == []
+            first = cli("handoff", "request", tab, "--message", "Review the synthetic garden page")
+            uuid.UUID(first["id"])
+            assert first["status"] == "needsYou"
+            assert cli("handoff", "request", tab, "--message", first["message"])["id"] == first["id"]
+            cli("show", tab, "--hide")
+            eventually(lambda: cli("handoff", "status", first["id"]), lambda row: row["status"] == "cancelled")
+            second = cli("handoff", "request", tab, "--message", "Review the garden again")
+            assert second["id"] != first["id"]
+        with daemon(env) as cli:
+            interrupted = cli("handoff", "status", second["id"])
+            assert interrupted["status"] == "interrupted" and interrupted["finishedAt"]
+            assert cli("handoff", "status", first["id"])["status"] == "cancelled"
+            assert cli("history", "search", "notebooks", "--profile", profile)[0]["sessionID"] == hits[0]["sessionID"]
+        print("PASS: real WebKit metadata, scoped search, repeat request, cancellation, restart and durable receipts")
+    finally:
+        site.shutdown()
+        server.join()

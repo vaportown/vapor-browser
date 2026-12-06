@@ -28,6 +28,9 @@ var packageTargets: [Target] = [
 packageDependencies.append(
     .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.6.4")
 )
+packageDependencies.append(
+    .package(url: "https://github.com/vaportown/vapor-mac.git", revision: "d0d3a5680f4f20ddf6b19a0d740b7986194fda8b")
+)
 packageProducts.append(
     .executable(
         name: "vapor-browser",
@@ -35,7 +38,9 @@ packageProducts.append(
     )
 )
 packageTargets.append(
-    .target(name: "VaporBrowserUI", dependencies: ["VaporBrowserCore"])
+    .target(name: "VaporBrowserUI", dependencies: [
+        "VaporBrowserCore", .product(name: "VaporUI", package: "vapor-mac"),
+    ])
 )
 packageTargets.append(
     .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore"])
