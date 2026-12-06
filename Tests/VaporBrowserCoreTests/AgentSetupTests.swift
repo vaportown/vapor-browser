@@ -70,4 +70,18 @@ final class AgentSetupTests: XCTestCase {
         XCTAssertEqual(removed.first(where: { $0.agent == .antigravity })?.status, "removed")
         XCTAssertFalse(FileManager.default.fileExists(atPath: AgentRuleTarget.claude.skillFile(homeDirectory: tmp).path))
     }
+
+    func testAutoDetectSkipsAntigravityWhenOnlyHomeAgentsFileExists() throws {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-browser-agent-stray-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let strayAgents = tmp.appendingPathComponent("AGENTS.md")
+        try "# Cross-agent file\n".write(to: strayAgents, atomically: true, encoding: .utf8)
+
+        let outcomes = try AgentRulesInstaller.install(homeDirectory: tmp)
+        XCTAssertEqual(outcomes.first(where: { $0.agent == .antigravity })?.status, "skipped")
+        XCTAssertEqual(try String(contentsOf: strayAgents, encoding: .utf8), "# Cross-agent file\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tmp.appendingPathComponent(".gemini").path))
+    }
 }

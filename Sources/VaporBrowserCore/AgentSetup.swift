@@ -153,7 +153,7 @@ public enum AgentRulesInstaller {
             let instrURL = target.instructionsFile(homeDirectory: homeDirectory)
             let skillURL = target.skillFile(homeDirectory: homeDirectory)
 
-            if onlyIfDetected && !fileManager.fileExists(atPath: detectDir.path) && !fileManager.fileExists(atPath: instrURL.path) {
+            if onlyIfDetected && !fileManager.fileExists(atPath: detectDir.path) {
                 outcomes.append(AgentSetupOutcome(
                     agent: target,
                     displayName: target.displayName,
