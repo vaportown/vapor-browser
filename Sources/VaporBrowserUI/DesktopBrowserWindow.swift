@@ -559,12 +559,12 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
     private func enrichVisit() {
         guard let history, let visit, webView.url == visit.url else { return }
-        let session = desktopHistorySession, commit = visitTask, title = webView.title ?? ""
+        let session = desktopHistorySession, commit = visitTask
         Task { [weak self, weak webView] in
             guard let webView else { return }
-            let metadata = await HistoryPageMetadata.read(from: webView, expectedURL: visit.url)
+            guard let document = await HistoryPageMetadata.read(from: webView, expectedURL: visit.url) else { return }
             await commit?.value
-            do { try await history.recordVisit(session: session, id: visit.id, url: visit.url, title: title, metadata: metadata, at: visit.date) }
+            do { try await history.recordVisit(session: session, id: visit.id, url: visit.url, title: document.title, metadata: document.fields, at: visit.date) }
             catch { self?.setStatus("This page could not be saved to browsing history.") }
         }
     }

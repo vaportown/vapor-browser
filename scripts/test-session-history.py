@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -87,14 +88,30 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
         env.update(HOME=home, XDG_STATE_HOME=home + "/state")
         url = f"http://127.0.0.1:{site.server_port}/garden?private=discard"
         with daemon(env) as cli:
-            tab = cli("open", url, "--profile", profile, "--agent-session", "fixture-job", "--reason", "Find a planting guide")["tabId"]
+            opened = cli("open", url, "--profile", profile, "--agent-session", "fixture-job", "--reason", "Find a planting guide")
+            tab = opened["tabId"]
+            assert opened["profile"] == profile and opened["url"] == url, opened
             def search():
                 return cli("history", "search", "notebooks", "--profile", profile)
-            hits = eventually(search, lambda rows: bool(rows and rows[0]["metadata"].get("og:description")))
+            try:
+                hits = eventually(search, lambda rows: bool(rows and rows[0]["metadata"].get("og:description")))
+            except AssertionError:
+                # Only this owned fixture database and synthetic page may appear in CI diagnostics.
+                db = Path(home) / "Library/Application Support/VaporBrowser/History/history.sqlite"
+                print("Synthetic browser tab:", opened, flush=True)
+                print("Synthetic document:", cli("eval", tab, "[document.title, document.querySelector('meta[property]')?.content]"), flush=True)
+                if db.is_file():
+                    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as history:
+                        for query in ("SELECT profile,source,reason FROM sessions", "SELECT url,title,substr(meta,1,256) FROM pages", "SELECT count(*) FROM visits"):
+                            print("Synthetic history:", history.execute(query).fetchall(), flush=True)
+                raise
             assert hits[0]["url"] == url.split("?")[0] and hits[0]["source"] == "agent"
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
             assert cli("history", "search", "notebooks", "--desktop") == []
+            if "--capture-only" in sys.argv[2:]:
+                print("PASS: headless capture and agent search")
+                sys.exit(0)
             cli("handoff", "request", tab, "--message", "https://mail.proton.me/inbox/private", reject=True)
             first = cli("handoff", "request", tab, "--message", "Review the synthetic garden page")
             uuid.UUID(first["id"])

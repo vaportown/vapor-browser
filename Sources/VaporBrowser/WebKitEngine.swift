@@ -541,13 +541,16 @@ final class TabHandle {
     }
 
     private func enrichVisit(_ view: WKWebView) {
-        guard let session = historySession, let visit = committedVisit, view.url == visit.url else { return }
-        let title = view.title ?? ""
+        guard let session = historySession, let url = view.url, BrowserHistoryPrivacy.location(url) != nil else { return }
+        // WKWebView may publish its final URL after didCommit. The matching didFinish
+        // is still a committed document and must get an index entry.
+        if committedVisit?.url != url { recordCommit(view) }
+        guard let visit = committedVisit else { return }
         Task {
-            let fields = await HistoryPageMetadata.read(from: view, expectedURL: visit.url)
+            guard let document = await HistoryPageMetadata.read(from: view, expectedURL: visit.url) else { return }
             await visit.write.value
             do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: visit.id, url: visit.url,
-                                                                  title: title, metadata: fields, at: visit.at) }
+                                                                  title: document.title, metadata: document.fields, at: visit.at) }
             catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription) }
         }
     }
