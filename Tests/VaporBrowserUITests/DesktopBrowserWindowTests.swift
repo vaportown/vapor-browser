@@ -49,7 +49,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.webView.isHidden)
         try await capture(controller, named: "02-page-open.png")
 
-        controller.window.setContentSize(controller.window.contentMinSize)
+        controller.window.setContentSize(NSSize(width: 420, height: 280))
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(controller.window.contentView?.bounds.width ?? 0, 420, accuracy: 1)
         controller.addressField.stringValue = "file:///private/unsupported"
         controller.submitAddress()
         XCTAssertEqual(requests, [start])
@@ -150,6 +152,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("finding local history in the address field") {
             controller.suggestions.options.contains { $0.destination == .page(url) }
         }
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(controller.addressSurface.bounds.width, controller.toolbar.bounds.width * 0.7)
+        XCTAssertEqual(controller.suggestions.bounds.width, controller.addressSurface.bounds.width, accuracy: 1)
         try await capture(controller, named: "07-omnibar-history.png")
         let editor = NSTextView()
         XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))))

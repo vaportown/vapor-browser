@@ -109,21 +109,30 @@ final class BrowserListRow: NSButton {
             detail.widthAnchor.constraint(lessThanOrEqualTo: lines.widthAnchor).isActive = true
         }
         leading.widthAnchor.constraint(lessThanOrEqualTo: lines.widthAnchor).isActive = true
-        let row = NSStackView(views: [glyph, lines])
-        row.spacing = 11
-        row.alignment = .centerY
+        for view in [glyph as NSView, lines] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
         if let trailing {
             let end = BrowserSurface.label(trailing, size: 11, color: BrowserSurface.muted, mono: true)
             end.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-            row.addArrangedSubview(end)
+            end.setContentHuggingPriority(.required, for: .horizontal)
+            end.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(end)
+            NSLayoutConstraint.activate([
+                end.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+                end.centerYAnchor.constraint(equalTo: centerYAnchor),
+                lines.trailingAnchor.constraint(equalTo: end.leadingAnchor, constant: -10),
+            ])
+        } else {
+            lines.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10).isActive = true
         }
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
         NSLayoutConstraint.activate([
+            glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            glyph.centerYAnchor.constraint(equalTo: centerYAnchor),
             glyph.widthAnchor.constraint(equalToConstant: 20),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            lines.leadingAnchor.constraint(equalTo: glyph.trailingAnchor, constant: 11),
+            lines.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: description == nil ? (compact ? 40 : 54) : 70),
         ])
     }

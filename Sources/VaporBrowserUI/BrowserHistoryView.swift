@@ -48,8 +48,8 @@ final class BrowserHistoryView: NSView {
         list.spacing = 0
         list.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(list)
-        let wide = list.widthAnchor.constraint(equalToConstant: 840)
-        wide.priority = .defaultHigh
+        let fill = list.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -36)
+        fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -58,7 +58,8 @@ final class BrowserHistoryView: NSView {
             document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             list.topAnchor.constraint(equalTo: document.topAnchor, constant: 26),
             list.leadingAnchor.constraint(greaterThanOrEqualTo: document.leadingAnchor, constant: 18),
-            list.centerXAnchor.constraint(equalTo: document.centerXAnchor), wide,
+            list.centerXAnchor.constraint(equalTo: document.centerXAnchor),
+            list.widthAnchor.constraint(lessThanOrEqualToConstant: 840), fill,
             list.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -26),
         ])
     }

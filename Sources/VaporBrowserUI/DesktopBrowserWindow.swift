@@ -400,7 +400,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         addressField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         addressField.textColor = BrowserSurface.ink
         addressField.placeholderAttributedString = NSAttributedString(string: "Search history or enter an address",
-            attributes: [.foregroundColor: BrowserSurface.muted])
+            attributes: [.foregroundColor: BrowserSurface.muted, .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)])
         addressField.setAccessibilityLabel("Search history or enter an address")
         addressField.cell?.sendsActionOnEndEditing = false
         addressField.isBordered = false
@@ -414,10 +414,27 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         statusLabel.lineBreakMode = .byWordWrapping
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
-        let row = NSStackView(views: [backButton, forwardButton, reloadButton, addressSurface, homeButton, settingsButton])
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 5
+        let row = NSView()
+        let buttons = [backButton, forwardButton, reloadButton, homeButton, settingsButton]
+        for button in buttons {
+            row.addSubview(button)
+            button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        }
+        addressSurface.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(addressSurface)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 34),
+            backButton.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            forwardButton.leadingAnchor.constraint(equalTo: backButton.trailingAnchor, constant: 5),
+            reloadButton.leadingAnchor.constraint(equalTo: forwardButton.trailingAnchor, constant: 5),
+            addressSurface.leadingAnchor.constraint(equalTo: reloadButton.trailingAnchor, constant: 5),
+            addressSurface.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            homeButton.leadingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: 5),
+            settingsButton.leadingAnchor.constraint(equalTo: homeButton.trailingAnchor, constant: 5),
+            settingsButton.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+        ])
         let controls = NSStackView(views: [row, statusLabel])
         controls.orientation = .vertical
         controls.alignment = .leading
