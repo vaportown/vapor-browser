@@ -126,6 +126,36 @@
         "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
       ]
     },
+    "attach-a-file": {
+      "title": "Cancel a file selection, then attach a file",
+      "start": "The real offscreen browser window and WebKit view load a simulated page. A scripted file chooser returns only a temporary fixture file. Requires full Xcode and the mac-ui host-run lane.",
+      "steps": [
+        {
+          "action": "Open the website's file chooser and cancel it.",
+          "expect": "The form stays open without an attachment.",
+          "image": "08-upload-cancelled.png"
+        },
+        {
+          "action": "Open the chooser again and select the fixture file.",
+          "expect": "The form reads the selected name and bytes through WebKit.",
+          "image": "09-upload-attached.png"
+        },
+        {
+          "action": "Open a multiple-file chooser and navigate to a different site before selecting.",
+          "expect": "Navigation dismisses the first site's chooser. A late selection cannot attach a file on the new site."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Sources/VaporBrowserUI/WebFilePicker.swift",
+        "Tests/VaporBrowserUITests/WebFilePickerTests.swift"
+      ]
+    },
     "browse-session-history": {
       "title": "Resume a handoff, find a past session, and revisit a page",
       "start": "Offscreen native window, isolated SQLite history, nonpersistent WebKit store, and simulated pages. Requires full Xcode and the mac-ui host-run lane.",

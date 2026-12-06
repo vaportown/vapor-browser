@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser will be documented in this file.
 
+## 0.7.1
+
+- Websites can open the macOS file picker in the desktop browser and in visible agent handoffs. The picker names the requesting site and shares the files you choose.
+
 ## 0.7.0
 
 - The desktop app opens to a session timeline with pending human handoffs, a searchable omnibar and a cookie inspector for the desktop and named profiles.

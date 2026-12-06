@@ -1,0 +1,179 @@
+import AppKit
+import WebKit
+import XCTest
+@testable import VaporBrowserUI
+
+final class WebFilePickerTests: XCTestCase {
+    @MainActor
+    func testUnfocusableParentAndConcurrentRequestsAreDeclined() {
+        NativeTestApplication.start()
+        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true)
+        controller.window.animationBehavior = .none
+        controller.show()
+        defer {
+            controller.filePicker.cancel()
+            controller.window.close()
+        }
+        XCTAssertTrue(controller.window.isVisible)
+        XCTAssertFalse(controller.window.canBecomeKey)
+        let options = WebFilePicker.Options(
+            origin: "https://upload.example.invalid", allowsMultipleSelection: false, allowsDirectories: false
+        )
+        var denied: [[URL]?] = []
+        controller.filePicker.choose(in: controller.window, options: options) { denied.append($0) }
+        XCTAssertEqual(denied, [nil])
+        XCTAssertNil(controller.window.attachedSheet)
+
+        let presenter = TestFilePresenter()
+        let picker = WebFilePicker(canPresent: { _ in true }, present: presenter.present)
+        defer { picker.cancel() }
+        var first: [[URL]?] = []
+        var second: [[URL]?] = []
+        picker.choose(in: controller.window, options: options) { first.append($0) }
+        picker.choose(in: controller.window, options: options) { second.append($0) }
+        XCTAssertTrue(first.isEmpty)
+        XCTAssertEqual(second, [nil])
+        XCTAssertEqual(presenter.responses.count, 1)
+        presenter.responses.first?(nil)
+        XCTAssertEqual(first, [nil])
+    }
+
+    @MainActor
+    func testCancelThenAttachAndRevokeOnNavigation() async throws {
+        NativeTestApplication.start()
+        let uploadURL = try XCTUnwrap(URL(string: "https://upload.example.invalid/"))
+        let nextURL = try XCTUnwrap(URL(string: "https://next.example.invalid/"))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = directory.appendingPathComponent("note.txt")
+        let contents = "Hello from the Vapor fixture."
+        try contents.write(to: fixture, atomically: true, encoding: .utf8)
+
+        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true) { webView, request in
+            guard request.url == uploadURL || request.url == nextURL else {
+                XCTFail("Expected a synthetic fixture URL only.")
+                return nil
+            }
+            return webView.loadSimulatedRequest(request, responseHTML: Self.fixturePage)
+        }
+        let presenter = TestFilePresenter()
+        controller.filePicker = WebFilePicker(canPresent: { _ in true }, present: presenter.present)
+        controller.window.animationBehavior = .none
+        defer {
+            controller.filePicker.cancel()
+            controller.window.close()
+        }
+        controller.show()
+        XCTAssertFalse(controller.window.canBecomeKey)
+        XCTAssertTrue(controller.open(uploadURL))
+        let page = controller.webView
+        try await waitUntil("loading the file upload page") { page.url == uploadURL && page.title == "Upload fixture" }
+
+        _ = try await page.evaluateJavaScript("document.querySelector('input').click(); true")
+        try await waitUntil("opening the file picker") { presenter.responses.count == 1 }
+        XCTAssertEqual(presenter.options.first?.origin, "https://upload.example.invalid")
+        XCTAssertEqual(presenter.options.first?.allowsMultipleSelection, false)
+        XCTAssertEqual(presenter.options.first?.allowsDirectories, false)
+        presenter.responses[0](nil)
+        try await waitUntil("cancelling the file picker") { try await Self.status(of: page) == "Selection cancelled." }
+        let filesAfterCancel = try await page.evaluateJavaScript("document.querySelector('input').files.length") as? Int
+        XCTAssertEqual(filesAfterCancel, 0)
+        try await capture(page, name: "08-upload-cancelled.png")
+
+        _ = try await page.evaluateJavaScript("document.querySelector('input').click(); true")
+        try await waitUntil("reopening the file picker") { presenter.responses.count == 2 }
+        presenter.responses[1]([fixture])
+        try await waitUntil("reading the selected file from the form") {
+            try await Self.status(of: page) == "note.txt: " + contents
+        }
+        try await capture(page, name: "09-upload-attached.png")
+
+        _ = try await page.evaluateJavaScript("document.querySelector('input').multiple = true; document.querySelector('input').click(); true")
+        try await waitUntil("opening a multiple-file picker") { presenter.responses.count == 3 }
+        XCTAssertEqual(presenter.options.last?.allowsMultipleSelection, true)
+        XCTAssertTrue(controller.open(nextURL))
+        try await waitUntil("revoking the picker during navigation") { presenter.dismissals == 1 && page.url == nextURL }
+        presenter.responses[2]([fixture])
+        try await waitUntil("loading the new document") { page.title == "Upload fixture" && !page.isLoading }
+        let filesAfterNavigation = try await page.evaluateJavaScript("document.querySelector('input').files.length") as? Int
+        XCTAssertEqual(filesAfterNavigation, 0)
+    }
+
+    @MainActor
+    private func waitUntil(_ operation: String, _ condition: () async throws -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(2)
+        repeat {
+            if try await condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        } while Date() < deadline
+        throw UploadFixtureError.timeout(operation)
+    }
+
+    @MainActor
+    private static func status(of page: WKWebView) async throws -> String? {
+        try await page.evaluateJavaScript("document.querySelector('output').textContent") as? String
+    }
+
+    @MainActor
+    private func capture(_ page: WKWebView, name: String) async throws {
+        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        let configuration = WKSnapshotConfiguration()
+        configuration.afterScreenUpdates = false
+        let image = try await page.takeSnapshot(configuration: configuration)
+        let pixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]))
+        let directory = URL(fileURLWithPath: output, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try png.write(to: directory.appendingPathComponent(name))
+    }
+
+    private static let fixturePage = """
+        <!doctype html>
+        <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+        <link rel="icon" href="data:,">
+        <title>Upload fixture</title>
+        <style>
+          body { margin: 34px; background: #f6f4ee; color: #222; font: 16px -apple-system; }
+          h1 { font-size: 26px; }
+          input { margin-top: 6px; }
+          output { display: block; margin-top: 18px; font-family: monospace; }
+        </style>
+        <h1>Attach a file</h1>
+        <form>
+          <label>Attachment<br><input type="file" name="attachment"></label>
+        </form>
+        <output></output>
+        <script>
+          const field = document.querySelector('input');
+          const output = document.querySelector('output');
+          field.addEventListener('cancel', () => { output.textContent = 'Selection cancelled.'; });
+          field.addEventListener('change', async () => {
+            const file = new FormData(field.form).get('attachment');
+            output.textContent = file.name + ': ' + await file.text();
+          });
+        </script>
+        """
+}
+
+@MainActor
+private final class TestFilePresenter {
+    var options: [WebFilePicker.Options] = []
+    var responses: [@MainActor ([URL]?) -> Void] = []
+    var dismissals = 0
+
+    func present(
+        in window: NSWindow,
+        options: WebFilePicker.Options,
+        completion: @escaping @MainActor ([URL]?) -> Void
+    ) -> @MainActor () -> Void {
+        self.options.append(options)
+        responses.append(completion)
+        return { self.dismissals += 1 }
+    }
+}
+
+private enum UploadFixtureError: Error {
+    case timeout(String)
+}

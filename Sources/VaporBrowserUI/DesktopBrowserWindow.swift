@@ -11,6 +11,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let statusLabel = NSTextField(labelWithString: "")
     let toolbar = NSView()
     let webView: WKWebView
+    var filePicker = WebFilePicker()
     let home: BrowserHistoryView
     let suggestions = BrowserSuggestionView()
     let addressSurface = NSView()
@@ -151,6 +152,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func endHumanSession() {
+        filePicker.cancel()
         leaveCookies()
         visit = nil
         endedNavigation = navigation
@@ -171,6 +173,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func preparePage(_ url: URL) {
+        filePicker.cancel()
         dismissSuggestions()
         home.pause()
         if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
@@ -223,6 +226,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func present(_ location: Location, remember: Bool = true) {
+        filePicker.cancel()
         dismissSuggestions()
         if navigation != nil { webView.stopLoading(); navigation = nil }
         if addressField.currentEditor() != nil { window.makeFirstResponder(nil) }
@@ -587,7 +591,17 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         return nil
     }
 
+    public func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
+    ) {
+        filePicker.choose(for: webView, parameters: parameters, frame: frame, completion: completionHandler)
+    }
+
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        filePicker.cancel()
         self.navigation = navigation
         observedNavigationCommit = false
         leaveCookies()
@@ -630,6 +644,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        filePicker.cancel()
         navigation = nil
         leaveCookies()
         guard showingPage else { return }

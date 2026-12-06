@@ -36,7 +36,7 @@ Free. Apple silicon Macs, macOS 14 or later. It comes inside [Vapor for Mac](htt
 
 - **One sign-in per site, shared by every agent.** Sign-ins live in named profiles such as `work` or `staging`. Claude Code, Codex and anything else you run all use the same profile, at the same time.
 - **Sign-ins survive a change of subscription.** A profile belongs to you, not to an agent or an account. When [Vapor](https://vapor.town) moves a session to another Claude or Codex account at a limit, the browser is still signed in.
-- **A clear handoff when a site needs you.** For a password, a code or a CAPTCHA, the agent shows the window with a one-line message and waits. You do that step and press **Return to agent**.
+- **A clear handoff when a site needs you.** The agent can show the window and wait while you sign in or choose a file. For an upload, use the site's file control and select the files in the macOS picker. Then press **Return to agent**.
 - **Vapor has its own browser data.** Safari and Chrome keep their own profiles. Vapor stores its desktop browsing separately from named agent profiles. Agents can explicitly search Vapor’s desktop history.
 - **Built for agents to operate.** A page snapshot lists what can be clicked, each with a short reference. A click names the snapshot it was planned against and is refused if the page has changed since.
 

@@ -41,6 +41,7 @@ public enum WebKitEngineError: Error, LocalizedError, Sendable {
 /// and auto-dismisses JavaScript dialogs so background tabs never hang.
 @MainActor
 final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
+    let filePicker = WebFilePicker()
     private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var loadTracker = NavigationLoadTracker()
     /// Retains the active `WKNavigation` while `.loading` so `libmalloc` cannot reuse its address
@@ -62,6 +63,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     var didCommitSinceLoadBegan: Bool { loadTracker.didCommitSinceLoadBegan }
 
     func beginNavigation() {
+        filePicker.cancel()
         if !waiters.isEmpty {
             resumeWaiters(with: .failure(CancellationError()))
         }
@@ -180,6 +182,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        filePicker.cancel()
         onDocumentLeaving?()
         if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
             retainedNavigation = navigation
@@ -263,6 +266,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        filePicker.cancel()
         onDocumentLeaving?()
         let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
         loadTracker.forceSettle(.failure(wrapped))
@@ -272,6 +276,15 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     // MARK: - WKUIDelegate
+
+    func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
+    ) {
+        filePicker.choose(for: webView, parameters: parameters, frame: frame, completion: completionHandler)
+    }
 
     func webView(
         _ webView: WKWebView,
@@ -517,6 +530,7 @@ final class TabHandle {
             workspace.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
         }
         handoffSession.onWindowHidden = { [weak self] in
+            self?.delegate.filePicker.cancel()
             self?.cancelWorkflow()
             self?.handoffPresented = false
             self?.onWindowHidden?()
@@ -585,6 +599,7 @@ final class TabHandle {
     }
 
     func tearDown() {
+        delegate.filePicker.cancel()
         cancelWorkflow()
         handoffSession.tearDown()
         webView.configuration.userContentController.removeScriptMessageHandler(
