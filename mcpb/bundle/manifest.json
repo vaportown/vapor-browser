@@ -1,0 +1,46 @@
+{
+  "manifest_version": "0.3",
+  "name": "vapor-browser",
+  "display_name": "Vapor Browser",
+  "version": "0.7.1",
+  "description": "Isolated macOS WebKit profiles for coding agents with epoch DOM safety and human 2FA handoff.",
+  "author": {
+    "name": "Vapor",
+    "url": "https://vapor.town"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vaportown/vapor-browser"
+  },
+  "homepage": "https://vapor.town/browser",
+  "documentation": "https://vapor.town/docs/vapor-browser-cli-and-mcp",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.mjs"
+      ]
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "privacy_policies": [
+    "https://vapor.town/privacy"
+  ],
+  "keywords": [
+    "browser",
+    "webkit",
+    "automation",
+    "macos",
+    "coding-agents"
+  ],
+  "license": "MIT"
+}
