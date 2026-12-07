@@ -1,0 +1,60 @@
+name: MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: preflight checks the organization OIDC namespace; publish registers the released MCP bundle.
+        required: true
+        default: preflight
+        type: choice
+        options: [preflight, publish]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  registry:
+    if: >-
+      github.repository == 'vaportown/vapor-browser' &&
+      github.repository_id == '1483869131' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Package MCP bundle and ensure immutable release asset
+        if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node mcpb/publish.mjs package > "$RUNNER_TEMP/pkg.json"
+          VERSION="$(jq -r .version "$RUNNER_TEMP/pkg.json")"
+          FILE="$(jq -r .fileName "$RUNNER_TEMP/pkg.json")"
+          TAG="mcpb-v${VERSION}"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "dist/$FILE" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Vapor Browser MCP Bundle v${VERSION}" \
+              --notes "Deterministic MCP bundle launcher for Vapor Browser v${VERSION}."
+          fi
+      - name: Run MCP Registry operation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+        run: node mcpb/publish.mjs "$OPERATION"
