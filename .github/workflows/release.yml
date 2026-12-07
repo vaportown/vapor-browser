@@ -105,7 +105,7 @@ jobs:
     name: Build, Sign & Release macOS App Bundle
     needs: plan
     if: needs.plan.outputs.should_release == 'true'
-    uses: vaportown/.github/.github/workflows/macos-swiftpm-release.yml@663ac2727d14a67b649cc7c745a658ce632e0ef5 # main
+    uses: vaportown/.github/.github/workflows/macos-swiftpm-release.yml@6757925cc3bc000ce48399b232ab686b3aac62cd # main
     with:
       app_name: VaporBrowser
       bundle_script: scripts/bundle-app.sh
