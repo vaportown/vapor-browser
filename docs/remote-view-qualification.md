@@ -35,7 +35,7 @@ Two hosts: an Apple M5 Max with macOS 27.2.1 (the first quiet run; a later run w
 | Animation frames a second: hidden, offscreen, offscreen without the switch | 0, 60, 0 | 0, 32 then 4, 0 |
 | Damage hint after a DOM change: hidden, offscreen | none, 5 to 19 | none, 39 then 15 |
 
-Snapshot times include the copy into an IOSurface-backed pixel buffer. Input-to-marker is host time only: from injecting the input to the first snapshot whose 16-cell marker shows it, with no network, encode, or decode. Host CPU adds the test process, the web content process, and the GPU process; VideoToolbox's encoder service is not counted. The encoder reported hardware on both hosts.
+Snapshot times include the copy into an IOSurface-backed pixel buffer. Input-to-marker is host time only: from injecting the input to the first snapshot whose 16-cell marker shows it, with no network, encode, or decode. Host CPU adds the test process, the web content process, and the GPU process; VideoToolbox's encoder service is not counted. The encoder reported hardware on both hosts. A fourth CI run on a slow runner (unrelated tests also ran three times their usual time) measured a 2x snapshot p50 of 34.4 ms and 7.1 frames a second at full tab size; its rerun measured 12.8 ms and 20.3 frames a second.
 
 ## Against the falsifying measurements
 
@@ -61,6 +61,6 @@ What no snapshot shows, because WebKit draws it outside the web view: `<select>`
 - Motion: whether video and WebGL frames advance in snapshots, not only appear.
 - Camera and microphone requests in the app: in a test process without camera usage strings, WebKit neither granted nor settled the request and never asked the delegate.
 - A context menu, `<select>`, date, and colour picker opened at this Mac: these, the camera case, the password field, and the menu watchdog run only in CI, because a failure would open a menu or panel on the person's screen or turn on secure keyboard input.
-- Secure keyboard input: with the key-window override, a focused password field may turn on secure keyboard input for every app on the host (measured in CI), and input-method compositions into a password field were refused, as macOS forces Roman input there.
+- Secure keyboard input: with the key-window override, a focused password field turns on secure keyboard input for every app on the host (two of three CI runs), and in two CI runs it stayed on for at least 3 s after focus moved to a text field. The remote view must turn the override off, or close the window, when it stops driving a tab. Also, input-method compositions into a password field were refused, as macOS forces Roman input there.
 - A page that writes the pasteboard after a trusted click: `navigator.clipboard.writeText` was refused (`NotAllowedError`) in the test process.
 - Screen Recording capture (`capture` source), which needs the permission.
