@@ -70,8 +70,11 @@
   redraw();
   setInterval(redraw, 100);
 
-  const frame = new URLSearchParams(location.search).get('frame');
-  if (frame) document.getElementById('frame').src = frame;
+  // The second origin's port; the page builds the address itself.
+  const framePort = Number.parseInt(new URLSearchParams(location.search).get('framePort') || '', 10);
+  if (Number.isInteger(framePort) && framePort > 0 && framePort < 65536) {
+    document.getElementById('frame').src = 'http://localhost:' + framePort + '/frame.html';
+  }
 
   // Counters the measurement reads: whether timers and animation frames run.
   const counters = { raf: 0, timeouts: 0 };

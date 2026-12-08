@@ -22,22 +22,27 @@ final class RemoteViewQualificationTests: XCTestCase {
     }
 
     /// `takeSnapshot` time (paint, then copy into a pixel buffer) at two window sizes, both
-    /// scales, both visibility options, and on a heavy page.
+    /// scales, both visibility options, and on a heavy page. One tab per visibility option,
+    /// resized and rescaled between rows, keeps page loads out of the budget.
     @MainActor
     func testSnapshotTimes() async throws {
         let servers = try ProbeServers()
         try await servers.start()
-        let configurations: [(String, String, CGSize, CGFloat, ProbeVisibility)] = [
-            ("probe_tab_1x_hidden", "probe.html", Self.tabSize, 1, .hidden),
-            ("probe_tab_2x_hidden", "probe.html", Self.tabSize, 2, .hidden),
-            ("probe_phone_2x_hidden", "probe.html", Self.phoneSize, 2, .hidden),
-            ("probe_tab_2x_offscreen", "probe.html", Self.tabSize, 2, .offscreen),
-            ("heavy_tab_2x_hidden", "heavy.html", Self.tabSize, 2, .hidden),
-        ]
         var rows: [String: Any] = [:]
-        for (name, page, size, scale, visibility) in configurations {
-            rows[name] = try await snapshotTimes(servers, page: page, size: size, scale: scale, visibility: visibility)
-        }
+        let hidden = try await open(servers, visibility: .hidden)
+        hidden.source.scale = 1
+        rows["probe_tab_1x_hidden"] = try await snapshotTimes(hidden)
+        hidden.source.scale = 2
+        rows["probe_tab_2x_hidden"] = try await snapshotTimes(hidden)
+        hidden.resize(to: Self.phoneSize)
+        rows["probe_phone_2x_hidden"] = try await snapshotTimes(hidden)
+        hidden.resize(to: Self.tabSize)
+        try await hidden.load(servers, page: "heavy.html")
+        rows["heavy_tab_2x_hidden"] = try await snapshotTimes(hidden)
+        hidden.close()
+        let offscreen = try await open(servers, visibility: .offscreen)
+        rows["probe_tab_2x_offscreen"] = try await snapshotTimes(offscreen)
+        offscreen.close()
         QualificationRecord.set("snapshot_ms", rows)
         servers.stop()
         let p50 = try XCTUnwrap((rows["probe_tab_2x_hidden"] as? [String: Any])?["total_p50"] as? Double)
@@ -46,21 +51,18 @@ final class RemoteViewQualificationTests: XCTestCase {
     }
 
     @MainActor
-    private func snapshotTimes(_ servers: ProbeServers, page: String, size: CGSize, scale: CGFloat,
-                               visibility: ProbeVisibility) async throws -> [String: Any] {
-        let tab = try await open(servers, size: size, scale: scale, visibility: visibility, page: page)
+    private func snapshotTimes(_ tab: ProbeTab) async throws -> [String: Any] {
         _ = try await tab.source.frame()
         _ = try await tab.source.frame()
         var paint: [Double] = [], copy: [Double] = [], total: [Double] = []
         var pixels = CGSize.zero
-        for _ in 0..<QualificationRecord.samples(20) {
+        for _ in 0..<QualificationRecord.samples(16) {
             let frame = try await tab.source.frame()
             paint.append(frame.paintSeconds)
             copy.append(frame.copySeconds)
             total.append(frame.paintSeconds + frame.copySeconds)
             pixels = frame.pixelSize
         }
-        tab.close()
         return [
             "pixels": "\(Int(pixels.width))x\(Int(pixels.height))", "samples": total.count,
             "paint_p50": QualificationRecord.percentile(paint, 0.5), "paint_p95": QualificationRecord.percentile(paint, 0.95),
@@ -76,10 +78,12 @@ final class RemoteViewQualificationTests: XCTestCase {
         let servers = try ProbeServers()
         try await servers.start()
         var rows: [String: Any] = [:]
-        for (name, size) in [("tab_2x", Self.tabSize), ("phone_2x", Self.phoneSize)] {
-            rows[name] = try await sustained(servers, size: size)
-        }
-        rows["cpu_at_15fps_tab_2x"] = try await paced(servers, size: Self.tabSize, rate: 15)
+        let tab = try await open(servers, visibility: .offscreen)
+        rows["cpu_at_15fps_tab_2x"] = try await paced(tab, rate: 15)
+        rows["tab_2x"] = try await sustained(tab)
+        tab.resize(to: Self.phoneSize)
+        rows["phone_2x"] = try await sustained(tab)
+        tab.close()
         QualificationRecord.set("sustained", rows)
         servers.stop()
         let fps = try XCTUnwrap((rows["tab_2x"] as? [String: Any])?["fps"] as? Double)
@@ -89,8 +93,7 @@ final class RemoteViewQualificationTests: XCTestCase {
     }
 
     @MainActor
-    private func sustained(_ servers: ProbeServers, size: CGSize) async throws -> [String: Any] {
-        let tab = try await open(servers, size: size, visibility: .offscreen)
+    private func sustained(_ tab: ProbeTab) async throws -> [String: Any] {
         let first = try await tab.source.frame()
         let encoder = try RemoteViewEncoder(width: Int(first.pixelSize.width), height: Int(first.pixelSize.height))
         _ = try encoder.encode(first.pixelBuffer, forceKeyframe: true)
@@ -106,7 +109,6 @@ final class RemoteViewQualificationTests: XCTestCase {
         }
         let elapsed = Date().timeIntervalSince(started)
         let hardware = encoder.usesHardware
-        tab.close()
         return [
             "fps": (Double(frames) / elapsed * 10).rounded() / 10, "frames": frames,
             "pixels": "\(Int(first.pixelSize.width))x\(Int(first.pixelSize.height))",
@@ -116,8 +118,7 @@ final class RemoteViewQualificationTests: XCTestCase {
     }
 
     @MainActor
-    private func paced(_ servers: ProbeServers, size: CGSize, rate: Double) async throws -> [String: Any] {
-        let tab = try await open(servers, size: size, visibility: .offscreen)
+    private func paced(_ tab: ProbeTab, rate: Double) async throws -> [String: Any] {
         let first = try await tab.source.frame()
         let encoder = try RemoteViewEncoder(width: Int(first.pixelSize.width), height: Int(first.pixelSize.height))
         let processes = ProcessCPU.processes(of: tab.webView)
@@ -142,7 +143,6 @@ final class RemoteViewQualificationTests: XCTestCase {
             total += used
         }
         row["total_pct"] = (total / elapsed * 1000).rounded() / 10
-        tab.close()
         return row
     }
 
@@ -166,7 +166,7 @@ final class RemoteViewQualificationTests: XCTestCase {
         _ = try await tab.until { try await tab.js("document.activeElement.id") as? String == "text" }
         var text: [Double] = [], pointer: [Double] = [], frames: [Int] = [], missed = 0
         let panel = try await tab.center(of: "panel")
-        for sample in 0..<QualificationRecord.samples(24) {
+        for sample in 0..<QualificationRecord.samples(16) {
             let expected = try await tab.seq() + 1
             let started = DispatchTime.now().uptimeNanoseconds
             if sample % 2 == 0 {

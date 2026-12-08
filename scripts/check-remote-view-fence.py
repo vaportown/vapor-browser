@@ -31,6 +31,12 @@ FLAG = 'VAPOR_REMOTE_VIEW_LAB'
 CALLER_NAMES = re.compile(
     r'VaporBrowserRemoteView|VAPOR_REMOTE_VIEW_LAB|RemoteView[A-Z]\w*|SnapshotFrameSource|'
     r'town\.vapor\.view|townVaporView|"view\.(attach|input|control|detach|open|still|challenge|restart|close)"')
+# APIs that resolve a real state folder: a persistent website store, defaults, or a folder
+# in the home directory. The fenced code and its tests use non-persistent stores and the
+# temporary folder only.
+STATE_PATHS = re.compile(
+    r'WKWebsiteDataStore\.default|\.default\(\)|forIdentifier:|applicationSupportDirectory|cachesDirectory|'
+    r'libraryDirectory|homeDirectory|NSHomeDirectory|UserDefaults|Library/|\.config/|HTTPCookieStorage\.shared|URLCache\.shared')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
                   b'town.vapor.view', b'townVaporView')
 
@@ -65,6 +71,10 @@ def source_errors(root):
         code = [line for line in lines if line and not line.startswith('//')]
         if not code or code[0] != f'#if {FLAG}' or code[-1] != '#endif':
             errors.append(f'{path.relative_to(root)}: not wrapped in #if {FLAG} ... #endif')
+    for path in sources + sorted((root / 'Tests' / TESTS).glob('**/*.swift')):
+        for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            if STATE_PATHS.search(line):
+                errors.append(f'{path.relative_to(root)}:{number}: resolves a real state folder')
     for path in sorted(root.glob('Sources/**/*')):
         if not path.is_file() or path.is_relative_to(fenced) or path.suffix not in ('.swift', '.c', '.h', '.m', '.js', '.json', '.plist'):
             continue

@@ -52,6 +52,10 @@ class FenceTests(unittest.TestCase):
             {fenced: FENCED, 'Sources/VaporBrowser/HttpServer.swift': 'let injector = RemoteViewInjector()\n'},
             {fenced: FENCED, 'Sources/VaporBrowserCore/Protocol.swift': 'case "view.input": break\n'},
             {fenced: FENCED, 'skills/vapor-browser/SKILL.md': 'Use townVaporView.\n'},
+            {fenced: FENCED.replace('{}', '{ let s = WKWebsiteDataStore.default() }')},
+            {fenced: FENCED, f'Tests/{fence.TESTS}/Probe.swift': 'let store = WKWebsiteDataStore(forIdentifier: id)\n'},
+            {fenced: FENCED, f'Tests/{fence.TESTS}/Record.swift': 'FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)\n'},
+            {fenced: FENCED, f'Tests/{fence.TESTS}/Prefs.swift': 'UserDefaults.standard.set(1, forKey: "k")\n'},
         ):
             self.assertTrue(fence.source_errors(self.tree(files)), files)
 

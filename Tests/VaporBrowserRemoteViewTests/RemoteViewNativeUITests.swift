@@ -1,5 +1,6 @@
 #if VAPOR_REMOTE_VIEW_LAB
 import AppKit
+import WebKit
 import XCTest
 @testable import VaporBrowserRemoteView
 
@@ -20,6 +21,27 @@ final class RemoteViewNativeUITests: XCTestCase {
         let tab = ProbeTab(size: CGSize(width: 1280, height: 860), visibility: .hidden, installsViewScript: installsViewScript)
         try await tab.load(servers)
         return (servers, tab)
+    }
+
+    /// No test here can reach a real state folder: every probe web view uses a
+    /// non-persistent store, and the results file goes to the temporary folder unless a
+    /// path is given. `check-remote-view-fence.py` refuses the APIs that resolve real folders.
+    @MainActor
+    func testProbeTabsReachNoRealStateFolder() throws {
+        for visibility in [ProbeVisibility.hidden, .offscreen] {
+            let tab = ProbeTab(size: CGSize(width: 200, height: 200), visibility: visibility)
+            XCTAssertFalse(tab.webView.configuration.websiteDataStore.isPersistent)
+            XCTAssertTrue(tab.webView.configuration.websiteDataStore === ProbeTab.store)
+            tab.close()
+        }
+        let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? "/var/empty")
+        let support = home.appendingPathComponent("Library").appendingPathComponent("Application Support").path
+        let results = QualificationRecord.url.standardizedFileURL.path
+        if ProcessInfo.processInfo.environment["VAPOR_VIEW_RESULTS"] == nil {
+            XCTAssertTrue(results.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path), results)
+        }
+        XCTAssertFalse(results.hasPrefix(support), results)
+        XCTAssertFalse(results.hasPrefix(home.appendingPathComponent(".config").path), results)
     }
 
     @MainActor
@@ -82,6 +104,7 @@ final class RemoteViewNativeUITests: XCTestCase {
         }
         let (servers, tab) = try await open()
         let watchdog = RemoteViewMenuWatchdog()
+        var intercepted: [String: Bool] = [:]
         let opened = Box(0)
         let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in
             opened.value += 1
@@ -90,6 +113,7 @@ final class RemoteViewNativeUITests: XCTestCase {
             try await tab.click(id)
             let asked = await tab.until { tab.nativeUI.notices.contains { if case let .picker(_, k, _, _) = $0 { k == kind } else { false } } }
             XCTAssertTrue(asked, "no picker for \(id)")
+            intercepted[id] = asked
         }
         let picker = try XCTUnwrap(tab.nativeUI.notices.compactMap { if case let .picker(id, "select", _, options) = $0 { (id, options) } else { nil } }.first)
         XCTAssertEqual(picker.1, ["us", "gb", "jp"])
@@ -107,11 +131,12 @@ final class RemoteViewNativeUITests: XCTestCase {
         let suppressed = await tab.until { tab.nativeUI.notices.contains(.contextMenuSuppressed) }
         XCTAssertTrue(suppressed)
 
-        // A camera request is denied with a notice.
+        // A camera request is never granted. In a test process without camera usage strings,
+        // WebKit may refuse or hold it before asking the delegate; the run records which.
         try await tab.click("camera")
-        let denied = try await tab.until { (try await tab.js("probe.results().camera") as? String).map { $0 != "granted" } ?? false }
-        XCTAssertTrue(denied)
-        let camera = try await tab.js("probe.results().camera") as? String ?? ""
+        _ = try await tab.until(2) { try await tab.js("probe.results().camera") as? String != nil }
+        let camera = try await tab.js("probe.results().camera") as? String ?? "unsettled"
+        XCTAssertNotEqual(camera, "granted")
 
         // A page script may write the host's pasteboard after a trusted click, as for a person at the host.
         try await tab.click("clipboard")
@@ -124,7 +149,7 @@ final class RemoteViewNativeUITests: XCTestCase {
         XCTAssertEqual(watchdog.cancelled, 0)
         watchdog.stop()
         QualificationRecord.set("native_ui_pickers", [
-            "menus_opened": opened.value, "select_date_color_intercepted": true, "context_menu_suppressed": true,
+            "menus_opened": opened.value, "pickers_intercepted": intercepted, "context_menu_suppressed": suppressed,
             "camera": camera, "camera_delegate_consulted": tab.nativeUI.notices.contains { if case .permissionDenied = $0 { true } else { false } },
             "clipboard_write_from_trusted_click": clipboard,
         ])

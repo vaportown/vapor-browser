@@ -86,6 +86,9 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
     let source: SnapshotFrameSource
     let visibility: ProbeVisibility
     private(set) var occlusionDetectionOff = false
+    /// One non-persistent store for every probe tab in the process, so tabs share one
+    /// network process. It never touches disk.
+    static let store = WKWebsiteDataStore.nonPersistent()
     private var loaded: CheckedContinuation<Void, Error>?
 
     init(size: CGSize, visibility: ProbeVisibility, scale: CGFloat = 2, installsViewScript: Bool = true,
@@ -98,7 +101,7 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
         window.animationBehavior = .none
         window.presentsAsKey = presentsAsKey
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = Self.store
         configuration.mediaTypesRequiringUserActionForPlayback = []
         if installsViewScript { RemoteViewPageScript.install(into: configuration, handler: nativeUI) }
         webView = RemoteViewWebView(frame: NSRect(origin: .zero, size: size), configuration: configuration)
@@ -124,12 +127,17 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
     }
 
     func load(_ servers: ProbeServers, page: String = "probe.html") async throws {
-        let url = URL(string: "http://127.0.0.1:\(servers.main.port)/\(page)?frame="
-                      + "http%3A%2F%2Flocalhost%3A\(servers.frame.port)%2Fframe.html")!
+        let url = URL(string: "http://127.0.0.1:\(servers.main.port)/\(page)?framePort=\(servers.frame.port)")!
         try await withCheckedThrowingContinuation { continuation in
             loaded = continuation
             webView.load(URLRequest(url: url))
         }
+    }
+
+    /// Resize the window and the web view, starting a new geometry epoch.
+    func resize(to size: CGSize) {
+        window.setContentSize(size)
+        injector.resize(to: size)
     }
 
     func close() {
