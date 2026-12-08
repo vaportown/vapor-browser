@@ -73,6 +73,14 @@ jobs:
       - name: Show remote view functional results
         if: always()
         run: cat "${{ runner.temp }}/remote-view-qualification.json" || true
+      - name: Save remote view functional results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: remote-view-functional
+          path: ${{ runner.temp }}/remote-view-qualification.json
+          if-no-files-found: warn
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
       - name: Verify CLI login transport and missing-daemon recovery
         run: python3 scripts/test-login-handoff.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify a fresh daemon lists profiles without crashing

@@ -89,7 +89,11 @@ final class RemoteViewInputModelTests: XCTestCase {
         XCTAssertEqual(RemoteViewTextPolicy.refusal(for: compose, focusKind: "password"), "composition into a password field")
         XCTAssertEqual(RemoteViewTextPolicy.refusal(for: .commitComposition, focusKind: "password"), "composition into a password field")
         XCTAssertNil(RemoteViewTextPolicy.refusal(for: .text("hunter2"), focusKind: "password"))
-        for kind in [nil, "text", "one-time-code", "textarea"] {
+        // Fails closed: no focus report yet.
+        XCTAssertEqual(RemoteViewTextPolicy.refusal(for: compose, focusKind: nil), "composition before the focused field is known")
+        XCTAssertEqual(RemoteViewTextPolicy.refusal(for: .commitComposition, focusKind: nil), "composition before the focused field is known")
+        XCTAssertNil(RemoteViewTextPolicy.refusal(for: .text("x"), focusKind: nil))
+        for kind in ["text", "one-time-code", "textarea", "contenteditable"] {
             XCTAssertNil(RemoteViewTextPolicy.refusal(for: compose, focusKind: kind))
         }
     }

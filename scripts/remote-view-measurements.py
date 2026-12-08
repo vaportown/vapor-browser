@@ -5,8 +5,13 @@ The measurements are not part of the required group: one run on a hosted runner 
 noisy to gate on. This runs RemoteViewMeasurementTests RUNS times, each in its own XCTest
 process, then combines the runs: the best run for a capability (snapshot time, frames a
 second, encode time) and the worst for a promise (latency, CPU, how long secure input
-stays on). It writes combined.json and summary.md to the output folder and fails when a
-budget is missed, a run fails, or no run reached the paced rate the CPU budget needs.
+stays on). It writes combined.json and summary.md to the output folder. It fails when a
+budget in budgets.json is exceeded, a run fails, or a measurement could not be taken.
+A design target this runner misses is not a failure: the summary lists it under
+"Targets missed on this runner" with the target and the figure.
+
+It runs only on GitHub's hosted runners, with VAPOR_VIEW_HOST_TESTS=1 set by the workflow;
+it never sets that switch itself.
 
 Usage: remote-view-measurements.py PACKAGE_DIR ACTIVE_BIN_PATH OUTPUT_DIR [RUNS]
 """
@@ -40,6 +45,31 @@ def pick(runs, path, best):
     if not values:
         return None
     return min(values) if best else max(values)
+
+
+# Design targets (not budgets): reported when missed, never a failure on their own.
+TARGETS = (
+    ('sustained tab_2x fps (best)', '>=', 12, 'at least 12 frames a second at full tab size, 2x'),
+    ('snapshot probe_tab_2x_hidden p95 ms (worst)', '<=', 60, 'host time per frame p95 under 60 ms'),
+    ('input to marker hidden text p95 ms (worst)', '<=', 60, 'host time from input to frame p95 under 60 ms'),
+    ('input to marker hidden pointer p95 ms (worst)', '<=', 60, 'host time from input to frame p95 under 60 ms'),
+    ('secure input off_after_blur_ms (worst)', '<=', 3000, 'secure input off within 3 s of the blur'),
+    ('host paced: unprompted change to frame, max ms (worst)', '<=', 250, 'a page change shown within 0.25 s while controlled'),
+    ('cpu at 15 fps: runs that kept the pace at 2x', '>=', 3, 'every run keeps a paced 15 frames a second at 2x'),
+)
+
+# Figures every run must yield; a missing one means a measurement could not be taken.
+REQUIRED = ('snapshot probe_tab_2x_hidden p50 ms (best)', 'snapshot probe_tab_2x_hidden p95 ms (worst)',
+            'sustained tab_2x fps (best)', 'sustained tab_1x fps (best)', 'sustained phone_2x fps (best)',
+            'input to marker hidden text p95 ms (worst)', 'input to marker hidden pointer p95 ms (worst)',
+            'secure input off_after_blur_ms (worst)', 'secure input off_after_close_ms (worst)',
+            'host paced: unprompted change to frame, max ms (worst)')
+
+
+def host_allows(environ):
+    """The measurements open web views: only on GitHub's hosted runners, with the workflow's switch."""
+    return (environ.get('VAPOR_VIEW_HOST_TESTS') == '1' and environ.get('GITHUB_ACTIONS') == 'true'
+            and environ.get('RUNNER_ENVIRONMENT') == 'github-hosted')
 
 
 def paced_cpu(runs):
@@ -77,6 +107,9 @@ def combine(runs, budgets):
         runs, ['host_paced', 'still_page', 'frames_sent_after_first'], False)
 
     row, cpu, held = paced_cpu(runs)
+    figures['cpu at 15 fps: runs that kept the pace at 2x'] = sum(
+        1 for r in runs if r.get('sustained', {}).get('cpu_at_15fps_tab_2x', {}).get('frames', 0)
+        >= 0.9 * r.get('sustained', {}).get('cpu_at_15fps_tab_2x', {}).get('target_frames', 1))
     figures['cpu at 15 fps, percent of one core (worst run that kept the pace)'] = cpu and cpu.get('total_pct')
     figures['cpu at 15 fps: row and runs that kept the pace'] = f'{row} in {held} of {len(runs)}' if row else 'none'
     figures['cpu ms per frame at that row (worst)'] = cpu and cpu.get('cpu_ms_per_frame')
@@ -93,6 +126,15 @@ def combine(runs, budgets):
                               'motion_present_moved': motion, 'video_seconds_advanced': video}
     figures['table disagreements'] = [r.get('table_check', {}).get('disagreements', 'no table check') for r in runs]
 
+    failures += [f'measurement not taken: {key}' for key in REQUIRED if figures.get(key) is None]
+    missed = []
+    for key, sense, target, label in TARGETS:
+        value = figures.get(key)
+        if value is None:
+            continue
+        if (sense == '>=' and value < target) or (sense == '<=' and value > target):
+            missed.append(f'{label}: target {sense} {target}, measured {value} ({key})')
+    figures['targets missed on this runner'] = missed
     snapshot = figures['snapshot probe_tab_2x_hidden p50 ms (best)']
     limit = budgets['view_snapshot_ms_p50']['max']
     if snapshot is None or snapshot > limit:
@@ -112,24 +154,33 @@ def combine(runs, budgets):
 def summary(figures, arrangements, failures, runs, outcomes):
     lines = ['### Remote view measurements', '', f'{len(runs)} runs; host: {json.dumps(runs[0].get("host", {})) if runs else "none"}',
              '', '| Figure | Value |', '| :--- | ---: |']
-    lines += [f'| {key} | {value} |' for key, value in figures.items()]
+    lines += [f'| {key} | {value} |' for key, value in figures.items() if key != 'targets missed on this runner']
     lines += ['', '| Arrangement | Animation frames a second | Damage hint ms | Mutation hint ms | Video seconds advanced |',
               '| :--- | :--- | :--- | :--- | :--- |']
     lines += [f'| {name} | {a["raf_per_s"]} | {a["damage_hint_ms"]} | {a["mutation_hint_ms"]} | {a["video_seconds_advanced"]} |'
               for name, a in arrangements.items()]
     lines += ['', 'Motion (present, moved) per run:', '']
     lines += [f'- {name}: {a["motion_present_moved"]}' for name, a in arrangements.items()]
-    lines += ['', f'XCTest exit codes: {outcomes}', '', 'Failures: ' + ('; '.join(failures) if failures else 'none'), '']
+    missed = figures.get('targets missed on this runner', [])
+    lines += ['', '#### Targets missed on this runner', '']
+    lines += [f'- {item}' for item in missed] or ['- (every design target checked here was met)']
+    lines += ['', f'XCTest exit codes: {outcomes}', '', '#### Failures (budgets exceeded or measurements not taken)', '']
+    lines += [f'- {item}' for item in failures] or ['- none']
+    lines += ['']
     return '\n'.join(lines)
 
 
 def main(package, active, output, runs=3):
+    if not host_allows(os.environ):
+        print('remote view measurements refused: they open web views, override the key window, and inject input, '
+              'so they run only on GitHub hosted runners with VAPOR_VIEW_HOST_TESTS=1 set by the workflow', file=sys.stderr)
+        return 2
     package, active, output = Path(package).resolve(), Path(active).resolve(), Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     budgets = json.loads((package / 'budgets.json').read_text())['budgets']
     bundle = runner.bundle_for(active, runner.VIEW, package)
     xctest = subprocess.check_output(['xcrun', '--find', 'xctest'], text=True).strip()
-    environ = dict(os.environ, VAPOR_VIEW_HOST_TESTS='1', VAPOR_VIEW_MEASURE='1')
+    environ = dict(os.environ, VAPOR_VIEW_MEASURE='1')
     for key in ('DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH'):
         environ[key] = str(bundle.parent) + (':' + environ[key] if environ.get(key) else '')
     results, outcomes = [], []

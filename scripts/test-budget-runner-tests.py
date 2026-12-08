@@ -44,10 +44,11 @@ class BudgetRunnerTests(unittest.TestCase):
         measure = 'VaporBrowserRemoteViewTests.RemoteViewMeasurementTests/testC'
         child = 'VaporBrowserRemoteViewTests.RemoteViewSecureInputChild/testD'
         cases = [pure, web, measure, child]
-        ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true'}
+        ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
         self.assertEqual(runner.required_view_cases(cases, ci), [pure, web])
-        for environ in ({}, {'CI': 'true'}, {'VAPOR_VIEW_HOST_TESTS': '1'}, {'GITHUB_ACTIONS': 'true', 'CI': 'true'}):
-            self.assertEqual(runner.required_view_cases(cases, environ), [pure])
+        missing_one = [{k: v for k, v in ci.items() if k != key} for key in ci]
+        for environ in ({}, {'CI': 'true'}, dict(ci, RUNNER_ENVIRONMENT='self-hosted'), *missing_one):
+            self.assertEqual(runner.required_view_cases(cases, environ), [pure], environ)
         with self.assertRaises(ValueError):
             runner.required_view_cases([measure, web], {})
 

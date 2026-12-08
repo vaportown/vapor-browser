@@ -170,11 +170,16 @@ public enum RemoteViewKeyTable {
 public enum RemoteViewTextPolicy {
     /// macOS forces Roman input in a password field, so an input method has nothing to
     /// compose there; a composition into one would put marked text where the person
-    /// types a secret. Committed text is allowed.
+    /// types a secret. Committed text is allowed. Until the view script has reported the
+    /// focused field, the field may be a password field, so compositions are refused.
     public static func refusal(for message: RemoteViewInputMessage, focusKind: String?) -> String? {
         switch message {
         case .compose, .commitComposition:
-            focusKind == "password" ? "composition into a password field" : nil
+            switch focusKind {
+            case nil: "composition before the focused field is known"
+            case "password": "composition into a password field"
+            default: nil
+            }
         default:
             nil
         }

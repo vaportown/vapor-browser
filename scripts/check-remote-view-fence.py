@@ -15,7 +15,9 @@ until the view channel, the hold, and the presence check ship. This check holds 
 3. Capabilities: no source outside the fenced target and its tests uses what the fenced
    code does (synthesized events sent to a view's responders, the text input client, the
    tracking-area owner, a key-window override, VideoToolbox compression, WebKit's private
-   selectors), so a copy under new names fails too.
+   switch by selector or key-value coding, selectors built at run time), so a copy under
+   new names fails too. Nothing anywhere, the fenced code included, may post to or watch
+   the system's event stream or drive other apps.
 
 With --binary, it also reads a built executable and fails if any symbol or string of the
 fenced target, or any selector or function of those capabilities, is in it.
@@ -48,8 +50,17 @@ CAPABILITIES = re.compile(
     r'NSEvent\.(mouseEvent|keyEvent|enterExitEvent)\(|mouseEventWithType|keyEventWithType|enterExitEventWithType|'
     r'CGEvent\(scrollWheelEvent|insertText\(|insertText:|setMarkedText|unmarkText|trackingAreas|'
     r'override\s+(public\s+)?var\s+isKeyWindow|didBecomeKeyNotification|didResignKeyNotification|'
-    r'VTCompressionSession|_windowOcclusionDetectionEnabled|_setWindowOcclusionDetectionEnabled|'
-    r'_webProcessIdentifier|_gpuProcessIdentifier|NSSelectorFromString\(\s*"_|object_setClass')
+    r'VTCompressionSession|windowOcclusionDetectionEnabled|WindowOcclusionDetectionEnabled|'
+    r'_webProcessIdentifier|_gpuProcessIdentifier|object_setClass|'
+    r'CGEvent\(\s*(keyboardEventSource|mouseEventSource)|CGEventCreate(Keyboard|Mouse|ScrollWheel)Event|'
+    # Selectors built at run time, which a name check cannot read, and key-value coding.
+    r'NSSelectorFromString|sel_registerName|Selector\(\(|NSClassFromString|'
+    r'(setValue|value)\([^)]*forKey:|(setValue|value)\(forKey:')
+# Posting to the system's event stream, monitoring it, or driving other apps: refused
+# everywhere, the fenced code and its tests included.
+GLOBAL_EVENTS = re.compile(
+    r'CGEventPost|\.post\(\s*tap:|postToPid|CGEventTapCreate|tapCreate\(|addGlobalMonitorForEvents|'
+    r'AXUIElement|AXIsProcessTrusted|NSAppleScript|IOHIDPostEvent')
 PRODUCT_SUFFIXES = ('.swift', '.c', '.h', '.m', '.mm', '.cpp', '.js', '.json', '.plist')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
                   b'RemoteViewApplication', b'town.vapor.view', b'townVaporView',
@@ -57,7 +68,10 @@ BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFr
                   b'_setWindowOcclusionDetectionEnabled:', b'_windowOcclusionDetectionEnabled', b'_webProcessIdentifier',
                   b'_gpuProcessIdentifier', b'insertText:replacementRange:', b'setMarkedText:selectedRange:replacementRange:',
                   b'unmarkText', b'mouseEventWithType:', b'keyEventWithType:', b'enterExitEventWithType:',
-                  b'VTCompressionSessionCreate', b'VTCompressionSessionEncodeFrame')
+                  b'VTCompressionSessionCreate', b'VTCompressionSessionEncodeFrame',
+                  # Key-value coding of the private switch resolves either spelling.
+                  b'windowOcclusionDetectionEnabled', b'WindowOcclusionDetectionEnabled',
+                  b'CGEventPost', b'CGEventTapCreate', b'addGlobalMonitorForEventsMatchingMask', b'AXUIElementPostKeyboardEvent')
 
 
 def package_errors(package):
@@ -113,6 +127,8 @@ def source_errors(root):
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if STATE_PATHS.search(line):
                 errors.append(f'{path.relative_to(root)}:{number}: resolves a real state folder')
+            if GLOBAL_EVENTS.search(line):
+                errors.append(f'{path.relative_to(root)}:{number}: posts or watches system events')
     product = [path for path in sorted(root.glob('Sources/**/*')) + sorted(root.glob('Resources/**/*'))
                if path.is_file() and not path.is_relative_to(fenced) and path.suffix in PRODUCT_SUFFIXES]
     for path in product:
@@ -121,6 +137,8 @@ def source_errors(root):
                 errors.append(f'{path.relative_to(root)}:{number}: names fenced remote view code')
             if CAPABILITIES.search(line):
                 errors.append(f'{path.relative_to(root)}:{number}: uses a remote view capability outside the fenced target')
+            if GLOBAL_EVENTS.search(line):
+                errors.append(f'{path.relative_to(root)}:{number}: posts or watches system events')
     for name in ('skills', 'mcpb'):
         for path in sorted((root / name).glob('**/*')):
             if path.is_file() and CALLER_NAMES.search(path.read_text(encoding='utf-8', errors='replace')):

@@ -79,6 +79,22 @@ class FenceTests(unittest.TestCase):
             {fenced: FENCED, 'Sources/VaporBrowserUI/Bridge.mm': '[view insertText:@"x" replacementRange:r];\n'},
             {fenced: FENCED, 'Resources/lab.json': '{"world": "town.vapor.view"}\n'},
             {fenced: FENCED, f'Tests/{fence.TESTS}/Probe.swift': 'func leak() {}\n'},
+            # The private switch through key-value coding, with and without the underscore.
+            {fenced: FENCED, 'Sources/VaporBrowser/Tab.swift': 'webView.setValue(false, forKey: "windowOcclusionDetectionEnabled")\n'},
+            {fenced: FENCED, 'Sources/VaporBrowser/Tab.swift': 'webView.setValue(false, forKey: "_windowOcclusionDetectionEnabled")\n'},
+            {fenced: FENCED, 'Sources/VaporBrowser/Tab.swift': 'webView.setValue(false, forKey: name)\n'},
+            # A key event built from a CGEvent and handed to a view.
+            {fenced: FENCED, 'Sources/VaporBrowser/Keys.swift':
+                'let e = CGEvent(keyboardEventSource: nil, virtualKey: 12, keyDown: true)\nview.keyDown(with: NSEvent(cgEvent: e!)!)\n'},
+            # Posting to the system event stream, in product code and in the fenced code.
+            {fenced: FENCED, 'Sources/VaporBrowser/Post.swift': 'event.post(tap: .cghidEventTap)\n'},
+            {fenced: FENCED, 'Sources/VaporBrowser/Post.swift': 'CGEventPost(.cghidEventTap, event)\n'},
+            {fenced: FENCED.replace('{}', '{ func f(_ e: CGEvent) { e.post(tap: .cgSessionEventTap) } }')},
+            {fenced: FENCED.replace('{}', '{ func f() { NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { _ in } } }')},
+            {fenced: FENCED, f'Tests/{fence.TESTS}/Probe.swift': '#if VAPOR_REMOTE_VIEW_LAB\nlet e = AXUIElementCreateSystemWide()\n#endif\n'},
+            # A selector built from pieces at run time.
+            {fenced: FENCED, 'Sources/VaporBrowser/Sel.swift': 'let s = NSSelectorFromString("insert" + "Text:replacementRange:")\n'},
+            {fenced: FENCED, 'Sources/VaporBrowser/Sel.swift': 'let s = sel_registerName("_set" + "WindowOcclusion" + "DetectionEnabled:")\n'},
         ):
             self.assertTrue(fence.source_errors(self.tree(files)), files)
         nested = '#if VAPOR_REMOTE_VIEW_LAB\n#if os(macOS)\nlet a = 1\n#else\nlet a = 2\n#endif\n#endif\n'
@@ -86,6 +102,7 @@ class FenceTests(unittest.TestCase):
 
     def test_binary_with_fenced_strings_or_capabilities_fails(self):
         for text in ('header town.vapor.view trailer', 'sel _setWindowOcclusionDetectionEnabled: end',
+                     'kvc windowOcclusionDetectionEnabled end', 'CGEventPost',
                      'x insertText:replacementRange: y', 'VTCompressionSessionCreate'):
             root = self.tree({'bin': text})
             self.assertTrue(fence.binary_errors(root / 'bin'), text)

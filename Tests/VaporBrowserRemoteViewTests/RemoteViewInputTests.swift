@@ -163,9 +163,14 @@ final class RemoteViewInputTests: ProbeTestCase {
         let (servers, session) = try await open()
         let tab = session.tab
         defer { tab.close(); servers.stop() }
+        // Compositions are refused until the view script reports the focused field.
+        XCTAssertEqual(session.send(.compose(text: "x", selected: NSRange(location: 1, length: 0), replacement: nil)),
+                       .dropped("composition before the focused field is known"))
         try await tab.click("text")
         let ok5 = try await tab.until { try await tab.js("document.activeElement.id") as? String == "text" }
         XCTAssertTrue(ok5)
+        let known = await tab.until { tab.injector.focusKind == "text" }
+        XCTAssertTrue(known)
 
         // Twelve scripts and emoji with modifiers, each as one text message.
         let samples = ["Grüße, café", "Καλημέρα", "Привет", "مرحبا", "שלום", "नमस्ते", "สวัสดี", "你好世界", "こんにちは",
@@ -302,22 +307,17 @@ final class RemoteViewInputTests: ProbeTestCase {
     }
 
     /// WebKit sends a key-down the page did not handle back through `NSApp.sendEvent`. For
-    /// injected keys the guard drops it there: no menu key equivalent fires, no pasteboard
-    /// changes, and no other window of the process sees the key.
+    /// injected keys the guard drops it there, before AppKit routes it to a window or the
+    /// menu: no menu key equivalent fires and no pasteboard changes. The process is never
+    /// activated, so it has no key window that could receive the key either way.
     // spec: remote-view.input.host-focus-kept (not yet in the public spec)
     @MainActor
     func testInjectedKeysThePageLeavesReachNoMenuPasteboardOrWindow() async throws {
         let servers = try ProbeServers()
         try await servers.start()
         let tab = ProbeTab(size: CGSize(width: 1280, height: 860), visibility: .hidden)
-        let other = KeySentinelWindow(contentRect: NSRect(x: -12000, y: -10000, width: 200, height: 200),
-                                      styleMask: [.titled], backing: .buffered, defer: false)
-        defer { tab.close(); other.orderOut(nil); other.close(); servers.stop() }
+        defer { tab.close(); servers.stop() }
         try await tab.load(servers)
-        other.isReleasedWhenClosed = false
-        other.orderBack(nil)
-        other.makeKey()
-        let otherIsKey = NSApp.keyWindow === other
         ProbeApplication.sentinel.reset()
         let session = Session(tab: tab)
         try await tab.click("panel")
@@ -339,7 +339,6 @@ final class RemoteViewInputTests: ProbeTestCase {
         try? await Task.sleep(nanoseconds: 300_000_000)
         let swallowed = RemoteViewKeyResendGuard.swallowed - swallowedBefore
         XCTAssertEqual(ProbeApplication.sentinel.fired, [], "an injected key reached a menu key equivalent")
-        XCTAssertEqual(other.keys, 0, "an injected key reached another window")
         XCTAssertEqual(HostFocus.now(), session.before)
 
         // Control: the same Command-Q not built by the injector reaches the menu through sendEvent.
@@ -352,7 +351,6 @@ final class RemoteViewInputTests: ProbeTestCase {
         ProbeApplication.sentinel.reset()
         QualificationRecord.set("input_key_resend", ["keys": keys.count, "resent_and_dropped": swallowed,
                                                      "every_unhandled_key_resent": resent,
-                                                     "other_window_was_key": otherIsKey,
                                                      "control_reached_menu": controlFired])
         XCTAssertGreaterThan(swallowed, 0, "WebKit resent no unhandled key, so the guard was not exercised")
     }

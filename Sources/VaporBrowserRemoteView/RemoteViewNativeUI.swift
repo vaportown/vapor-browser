@@ -63,6 +63,8 @@ public final class RemoteViewNativeUI: NSObject, WKUIDelegate, WKScriptMessageHa
     /// Notices in the order they happened.
     public private(set) var notices: [RemoteViewNotice] = []
     public var onNotice: (@MainActor (RemoteViewNotice) -> Void)?
+    /// The tab's injector learns the focused field's kind from the view script.
+    public weak var injector: RemoteViewInjector?
     /// Set while a viewer controls the page; returns the viewer's answer.
     public var controllingViewer: ((RemoteViewNotice) async -> DialogAnswer)?
     /// Supplies files the viewer chose; `nil` cancels the request.
@@ -71,6 +73,7 @@ public final class RemoteViewNativeUI: NSObject, WKUIDelegate, WKScriptMessageHa
     private static let messageLimit = 1024
 
     private func notify(_ notice: RemoteViewNotice) {
+        if case let .focus(kind, _) = notice { injector?.focusKind = kind }
         notices.append(notice)
         onNotice?(notice)
     }

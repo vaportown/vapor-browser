@@ -32,10 +32,11 @@ VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests'}
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
 VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
                     'password fields, and inject input, so they run only in this repository\'s CI '
-                    '(VAPOR_VIEW_HOST_TESTS=1 with GITHUB_ACTIONS=true)')
+                    '(VAPOR_VIEW_HOST_TESTS=1 set by the workflow, GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted)')
 
 def view_host_tests(environ):
-    return environ.get('VAPOR_VIEW_HOST_TESTS') == '1' and environ.get('GITHUB_ACTIONS') == 'true'
+    return (environ.get('VAPOR_VIEW_HOST_TESTS') == '1' and environ.get('GITHUB_ACTIONS') == 'true'
+            and environ.get('RUNNER_ENVIRONMENT') == 'github-hosted')
 
 def required_view_cases(cases, environ):
     """The remote view cases the required group runs: never the measurements; outside CI, only pure ones."""
@@ -147,7 +148,7 @@ def run(package, active, test_list):
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'TMPDIR', 'DEVELOPER_DIR', 'SDKROOT',
         'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
         # The remote view's web-view cases run only with the workflow's own switch.
-        'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'VAPOR_VIEW_RESULTS') if key in os.environ}
+        'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
     rows, all_ok = [], True
     for module, cases in groups.items():
         metric, elapsed, ok = GROUPS[module], 0, False

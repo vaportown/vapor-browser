@@ -23,11 +23,19 @@ final class RemoteViewStatePathTests: XCTestCase {
         XCTAssertFalse(results.hasPrefix(home.appendingPathComponent(".config").path), results)
     }
 
-    /// Outside this repository's CI the web-view cases skip, whatever `CI` says.
-    func testWebViewCasesNeedTheWorkflowsOwnSwitch() {
-        let environment = ProcessInfo.processInfo.environment
-        let expected = environment["VAPOR_VIEW_HOST_TESTS"] == "1" && environment["GITHUB_ACTIONS"] == "true"
-        XCTAssertEqual(ProbeHost.enabled, expected)
+    /// Outside GitHub's hosted runners the web-view cases skip, whatever `CI` says; each of
+    /// the three variables is needed.
+    func testWebViewCasesNeedTheWorkflowsSwitchOnAHostedRunner() {
+        let full = ["VAPOR_VIEW_HOST_TESTS": "1", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]
+        XCTAssertTrue(ProbeHost.enabled(in: full))
+        for key in full.keys {
+            var missing = full
+            missing[key] = nil
+            XCTAssertFalse(ProbeHost.enabled(in: missing), key)
+        }
+        XCTAssertFalse(ProbeHost.enabled(in: full.merging(["RUNNER_ENVIRONMENT": "self-hosted"]) { $1 }))
+        XCTAssertFalse(ProbeHost.enabled(in: ["CI": "true", "VAPOR_VIEW_HOST_TESTS": "1"]))
+        XCTAssertEqual(ProbeHost.enabled, ProbeHost.enabled(in: ProcessInfo.processInfo.environment))
     }
 }
 #endif

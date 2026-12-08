@@ -6,20 +6,24 @@ import XCTest
 @testable import VaporBrowserRemoteView
 
 /// Where the web-view tests may run. Every case that opens a web view, overrides the key
-/// window, focuses a password field, or injects input runs only on this repository's CI
-/// runners: the workflow sets `VAPOR_VIEW_HOST_TESTS=1`, and GitHub Actions sets
-/// `GITHUB_ACTIONS`. `CI` is not the switch, since many local tools set it.
+/// window, focuses a password field, or injects input runs only on GitHub's hosted runners
+/// for this repository: the workflow sets `VAPOR_VIEW_HOST_TESTS=1`, GitHub Actions sets
+/// `GITHUB_ACTIONS`, and its hosted runners set `RUNNER_ENVIRONMENT=github-hosted`. `CI` is
+/// not the switch, since many local tools set it.
 enum ProbeHost {
-    static var enabled: Bool {
-        let environment = ProcessInfo.processInfo.environment
-        return environment["VAPOR_VIEW_HOST_TESTS"] == "1" && environment["GITHUB_ACTIONS"] == "true"
+    static func enabled(in environment: [String: String]) -> Bool {
+        environment["VAPOR_VIEW_HOST_TESTS"] == "1" && environment["GITHUB_ACTIONS"] == "true"
+            && environment["RUNNER_ENVIRONMENT"] == "github-hosted"
     }
+
+    static var enabled: Bool { enabled(in: ProcessInfo.processInfo.environment) }
 
     /// The measurement job sets `VAPOR_VIEW_MEASURE=1` as well.
     static var measures: Bool { enabled && ProcessInfo.processInfo.environment["VAPOR_VIEW_MEASURE"] == "1" }
 
-    static let skipReason = "web-view tests run only in this repository's CI (VAPOR_VIEW_HOST_TESTS=1 with GITHUB_ACTIONS=true): "
-        + "they open web views, override the key window, focus password fields, and inject input"
+    static let skipReason = "web-view tests run only on GitHub hosted runners (VAPOR_VIEW_HOST_TESTS=1 from the workflow, "
+        + "GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted): they open web views, override the key window, "
+        + "focus password fields, and inject input"
 }
 
 /// A test case that opens web views: skipped with a printed reason outside CI.
@@ -189,9 +193,7 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
         webView.navigationDelegate = self
         webView.uiDelegate = nativeUI
         window.contentView = webView
-        nativeUI.onNotice = { [injector] notice in
-            if case let .focus(kind, _) = notice { injector.focusKind = kind }
-        }
+        nativeUI.injector = injector
         if visibility == .invisibleOnScreen, let screen = NSScreen.main {
             window.alphaValue = 0
             window.ignoresMouseEvents = true
@@ -344,18 +346,6 @@ struct HostFocus: Equatable {
 
     static var thisProcessIsFrontmost: Bool {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
-    }
-}
-
-/// Another window of the process: counts the keys and key equivalents AppKit routes to it.
-@MainActor
-final class KeySentinelWindow: NSWindow {
-    private(set) var keys = 0
-    override var canBecomeKey: Bool { true }
-    override func keyDown(with event: NSEvent) { keys += 1 }
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        keys += 1
-        return true
     }
 }
 
