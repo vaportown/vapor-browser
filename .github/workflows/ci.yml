@@ -5,9 +5,8 @@ on:
     branches: [main]
     paths-ignore:
       - "docs/**"
+  # Every pull request runs this workflow so the `Required` job always reports.
   pull_request:
-    paths-ignore:
-      - "docs/**"
 
 permissions:
   contents: read
@@ -122,3 +121,33 @@ jobs:
           key: tla2tools-latest-v1
       - name: Run TLA+ and trace checks
         run: bash specs/check.sh
+
+  required:
+    name: Required
+    if: always()
+    needs: [changes, macos, shipping-build, formal-tla]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every job result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN_SWIFT: ${{ needs.changes.outputs.swift }}
+          RUN_TLA: ${{ needs.changes.outputs.tla }}
+          MACOS: ${{ needs.macos.result }}
+          SHIPPING: ${{ needs.shipping-build.result }}
+          TLA: ${{ needs.formal-tla.result }}
+        run: |
+          set -euo pipefail
+          echo "changes=$CHANGES swift=$RUN_SWIFT tla=$RUN_TLA macos=$MACOS shipping=$SHIPPING formal=$TLA"
+          [[ "$CHANGES" == success ]]
+          if [[ "$RUN_SWIFT" == false ]]; then
+            [[ "$MACOS" == skipped && "$SHIPPING" == skipped ]]
+          else
+            [[ "$MACOS" == success && "$SHIPPING" == success ]]
+          fi
+          if [[ "$RUN_TLA" == false ]]; then
+            [[ "$TLA" == skipped ]]
+          else
+            [[ "$TLA" == success ]]
+          fi
