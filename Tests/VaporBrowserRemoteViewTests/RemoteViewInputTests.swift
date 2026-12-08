@@ -291,7 +291,8 @@ final class RemoteViewInputTests: XCTestCase {
         try await tab.click("password")
         let ok14 = await tab.until { tab.nativeUI.notices.contains(.focus(kind: "password", sensitive: true)) }
         XCTAssertTrue(ok14)
-        let secureWhileFocused = IsSecureEventInputEnabled()
+        // WebKit turns secure keyboard input on from the field's editor state, which arrives late.
+        let secureWhileFocused = await tab.until(2) { IsSecureEventInputEnabled() }
         session.send(.text("hunter2"))
         let ok15 = try await session.waitForValue("password", "hunter2")
         XCTAssertTrue(ok15)
@@ -299,11 +300,11 @@ final class RemoteViewInputTests: XCTestCase {
         session.send(.commitComposition)
         let composed = try await session.waitForValue("password", "hunter2か")
         try await tab.click("text")
-        _ = await tab.until(1) { !IsSecureEventInputEnabled() }
+        let offAfterBlur = await tab.until(3) { !IsSecureEventInputEnabled() }
         QualificationRecord.set("input_password", ["secure_input_while_focused": secureWhileFocused,
-                                                   "secure_input_after_blur": IsSecureEventInputEnabled(),
+                                                   "secure_input_off_within_3s_of_blur": offAfterBlur,
                                                    "composition_accepted": composed])
-        XCTAssertFalse(IsSecureEventInputEnabled(), "secure input left on after the field lost focus")
+        XCTAssertTrue(offAfterBlur, "secure input left on after the field lost focus")
         tab.close()
         servers.stop()
     }

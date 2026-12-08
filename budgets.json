@@ -15,10 +15,10 @@
       "note": "Required native AppKit/WebKit XCTest execution, including cold UI startup. All discovered UI cases must execute and pass, separately from the unchanged 6s core limit."
     },
     "remote_view_test_ms": {
-      "max": 90000,
+      "max": 72500,
       "unit": "ms",
       "goal": 30000,
-      "note": "Required remote view XCTest execution (fenced frame source, input injection, and encoder against the offscreen probe page), including its qualification measurements, in its own process. All discovered cases must execute and pass."
+      "note": "Required remote view XCTest execution (fenced frame source, input injection, and encoder against the offscreen probe page), including its qualification measurements, in its own process. All discovered cases must execute and pass. CI measured 60,340 ms on an Apple M1 virtual machine; the limit adds the 20 percent ratchet headroom."
     },
     "view_snapshot_ms_p50": {
       "max": 25,
