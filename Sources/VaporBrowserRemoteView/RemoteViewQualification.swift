@@ -30,6 +30,9 @@ public struct RemoteViewQualification: Equatable, Sendable {
     public let measuredOn: String
 
     public static let table: [RemoteViewQualification] = [
+        RemoteViewQualification(macOSMajor: 26, visibility: .offscreenOrdered, damageScriptRunsHidden: false,
+                                needsOcclusionSwitch: true, snapshotMisses: [], needsKeyOverride: true,
+                                measuredOn: "Apple M1 virtual machine in CI, macOS 26.7.2"),
         RemoteViewQualification(macOSMajor: 27, visibility: .offscreenOrdered, damageScriptRunsHidden: false,
                                 needsOcclusionSwitch: true, snapshotMisses: [], needsKeyOverride: true, measuredOn: "Apple M5 Max, macOS 27.2.1"),
     ]

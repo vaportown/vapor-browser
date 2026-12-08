@@ -45,9 +45,13 @@ final class RemoteViewQualificationTests: XCTestCase {
         offscreen.close()
         QualificationRecord.set("snapshot_ms", rows)
         servers.stop()
-        let p50 = try XCTUnwrap((rows["probe_tab_2x_hidden"] as? [String: Any])?["total_p50"] as? Double)
+        // The budget applies to the visibility option the qualification table chose for this
+        // macOS: a view keeps its page in that state.
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        let row = RemoteViewQualification.row(forMajor: major)?.visibility == .hidden ? "probe_tab_2x_hidden" : "probe_tab_2x_offscreen"
+        let p50 = try XCTUnwrap((rows[row] as? [String: Any])?["total_p50"] as? Double)
         let budget = try Self.budget("view_snapshot_ms_p50")
-        XCTAssertLessThanOrEqual(p50, budget, "takeSnapshot p50 at 2x is over the budget")
+        XCTAssertLessThanOrEqual(p50, budget, "takeSnapshot p50 at 2x (\(row)) is over the budget")
     }
 
     @MainActor
@@ -164,40 +168,42 @@ final class RemoteViewQualificationTests: XCTestCase {
         let tab = try await open(servers, visibility: visibility)
         try await tab.click("text")
         _ = try await tab.until { try await tab.js("document.activeElement.id") as? String == "text" }
-        var text: [Double] = [], pointer: [Double] = [], frames: [Int] = [], missed = 0
         let panel = try await tab.center(of: "panel")
-        for sample in 0..<QualificationRecord.samples(16) {
-            let expected = try await tab.seq() + 1
+        // One script call before the samples: a hidden page runs script late, and each
+        // sample adds exactly one to the marker, so the expected value is counted here.
+        var expected = try await tab.seq()
+        var text: [Double] = [], pointer: [Double] = [], missed = 0
+        let count = QualificationRecord.samples(8)
+        for sample in 0..<(count * 2) {
+            let isText = sample < count
+            expected = (expected + 1) & 0xffff
             let started = DispatchTime.now().uptimeNanoseconds
-            if sample % 2 == 0 {
+            if isText {
                 tab.injector.send(.text("x"))
             } else {
-                // A press on the text panel: one mousedown, no focus change.
+                // A press on the text panel: one mousedown, then its release.
                 tab.injector.send(.pointer(x: panel.x, y: panel.y, button: 0, modifiers: [], phase: .down, clickCount: 1, epoch: 1))
             }
             var shown = false
-            for attempt in 1...30 {
+            for _ in 1...30 {
                 let frame = try await tab.source.frame()
-                if ProbeMarker.decode(frame) == expected & 0xffff {
-                    let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
-                    if sample % 2 == 0 { text.append(ms) } else { pointer.append(ms) }
-                    frames.append(attempt)
+                if ProbeMarker.decode(frame) == expected {
+                    let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
+                    if isText { text.append(seconds) } else { pointer.append(seconds) }
                     shown = true
                     break
                 }
             }
             if !shown { missed += 1 }
-            if sample % 2 == 1 {
+            if !isText {
                 tab.injector.send(.pointer(x: panel.x, y: panel.y, button: 0, modifiers: [], phase: .up, clickCount: 1, epoch: 1))
-                // Return focus to the field for the next text sample.
-                try await tab.js("document.getElementById('text').focus(); true")
             }
         }
         tab.close()
         return [
             "text_p50": QualificationRecord.percentile(text, 0.5), "text_p95": QualificationRecord.percentile(text, 0.95),
             "pointer_p50": QualificationRecord.percentile(pointer, 0.5), "pointer_p95": QualificationRecord.percentile(pointer, 0.95),
-            "snapshots_needed_max": frames.max() ?? -1, "missed": missed,
+            "samples": count * 2, "missed": missed,
         ]
     }
 

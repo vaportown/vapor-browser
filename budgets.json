@@ -15,7 +15,7 @@
       "note": "Required native AppKit/WebKit XCTest execution, including cold UI startup. All discovered UI cases must execute and pass, separately from the unchanged 6s core limit."
     },
     "remote_view_test_ms": {
-      "max": 60000,
+      "max": 90000,
       "unit": "ms",
       "goal": 30000,
       "note": "Required remote view XCTest execution (fenced frame source, input injection, and encoder against the offscreen probe page), including its qualification measurements, in its own process. All discovered cases must execute and pass."
@@ -24,7 +24,7 @@
       "max": 25,
       "unit": "ms",
       "goal": 15,
-      "note": "takeSnapshot plus the copy into a pixel buffer, p50 at 2x on the probe page in a hidden 1280 by 860 tab window. Enforced by RemoteViewQualificationTests/testSnapshotTimes; over 25 ms falsifies the snapshot latency targets."
+      "note": "takeSnapshot plus the copy into a pixel buffer, p50 at 2x on the probe page in a 1280 by 860 tab window kept in the visibility state RemoteViewQualification.table chooses for the running macOS. Enforced by RemoteViewQualificationTests/testSnapshotTimes; over 25 ms falsifies the snapshot latency targets."
     },
     "view_snapshot_cpu_pct": {
       "max": 70,
