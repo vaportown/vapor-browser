@@ -31,6 +31,8 @@ jobs:
           fetch-depth: 0
       - name: Verify repo hygiene & workflow pinning
         run: bash scripts/verify-repo.sh
+      - name: Check names and citations against the pinned spec
+        uses: vaportown/vapor-spec@4545ec6b1b192fe811a389765d75593b23bbc619 # main 2026-12-08
       - id: filter
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then

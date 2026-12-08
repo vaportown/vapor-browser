@@ -16,6 +16,13 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 - **Backstage vs. frontstage:** Explain user-facing capabilities such as demonstrated workflows (`teach`, `capabilities`, and `run`) and session history in concrete developer terms first, and keep internal TLA+ and state-machine identifiers (`BrowserSessionLedger`, `NoStaleRefAction`, `EngramExecution.tla`) inside `## Verification & architecture`.
 - **Canonical names and URLs:** Write `Vapor` and `Vapor Browser` in prose (`vapor-browser` for the CLI binary; `VaporBrowser.app` for the macOS bundle). Point every repository and raw asset URL to `vaportown/*` (never `hraness/*`).
 
+## Names and required behaviour (`vapor-spec`)
+
+- [`vaportown/vapor-spec`](https://github.com/vaportown/vapor-spec) defines the name of each Vapor concept and the behaviour each product must show. `.spec/` pins one commit of it. Use the glossary's words in new code, interface text, and documents: a harness is one AI subscription set up on a machine, and a session is one conversation with a harness.
+- CI runs the spec check in the `Detect changed scopes` job of every pull request the `CI` workflow runs (pull requests that touch only `docs/**` skip that workflow). It fails when a change adds a use of a name the glossary retired (the counts in `.spec/ledger.json` may only fall), cites a statement that does not exist, or edits the pinned copy. Run it before pushing, with a clone of vapor-spec beside this repository: `VAPOR_SPEC_DIR=../vapor-spec sh ../vapor-spec/tool/ci-check.sh origin/main`.
+- Cite the statement a change implements or tests with a marker comment. The vapor-spec README shows the form, and `python3 ../vapor-spec/tool/vapor_spec show <id>` prints a statement or a term.
+- Never edit `.spec/index.json` or `.spec/lock.json` by hand, and never raise a count in `.spec/ledger.json`. An exception in `.spec/repo.json` needs a reason a reviewer would accept.
+
 ## Build and verification
 
 - Verify repository hygiene and macOS builds with:
