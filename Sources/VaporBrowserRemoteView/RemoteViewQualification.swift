@@ -39,12 +39,13 @@ public struct RemoteViewQualification: Equatable, Sendable {
     public let measuredOn: String
 
     public static let table: [RemoteViewQualification] = [
-        // The private switch kept animation frames at 32, 4, 0, 0, and 30 a second across
-        // five CI runs: not reliable.
+        // The private switch kept animation frames at 32, 4, 0, 0, and 30 a second across five
+        // CI runs, then 28, 50, and 61: not reliable. In a hidden page, content drawn only in
+        // animation frames is never drawn, so WebGL and the large canvas are missing there.
         RemoteViewQualification(macOSMajor: 26, arrangement: .hiddenHostPaced, damageScriptRunsHidden: false,
-                                mutationHintsRunHidden: nil, privateSwitchKeepsPageLive: false,
-                                invisibleWindowKeepsPageLive: nil, inactivePolicyKeepsPageLive: nil,
-                                snapshotMisses: nil, needsKeyOverride: true,
+                                mutationHintsRunHidden: true, privateSwitchKeepsPageLive: false,
+                                invisibleWindowKeepsPageLive: false, inactivePolicyKeepsPageLive: false,
+                                snapshotMisses: ["webgl", "accelerated_canvas"], needsKeyOverride: true,
                                 measuredOn: "Apple M1 virtual machine in CI, macOS 26.7.2"),
         RemoteViewQualification(macOSMajor: 27, arrangement: .hiddenHostPaced, damageScriptRunsHidden: false,
                                 mutationHintsRunHidden: nil, privateSwitchKeepsPageLive: true,

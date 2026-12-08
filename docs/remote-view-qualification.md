@@ -1,66 +1,99 @@
 # Remote view qualification
 
-These numbers decide whether a remote view can use the `snapshot` frame source: a `WKWebView.takeSnapshot` of the tab's web view, copied into a pixel buffer and encoded as H.264 with VideoToolbox. The code under test is fenced (see `AGENTS.md`); no build that ships contains it.
+These numbers decide how a remote view can use the `snapshot` frame source: a `WKWebView.takeSnapshot` of the tab's web view, copied into a pixel buffer and encoded as H.264 with VideoToolbox. The code under test is fenced (see `AGENTS.md`); no build that ships contains it.
 
-`Tests/VaporBrowserRemoteViewTests` measures them on the bundled probe page in offscreen windows with a non-persistent store and two loopback origins, and writes a results file:
+## How it is measured
 
-```bash
-VAPOR_VIEW_RESULTS=/tmp/remote-view.json swift test --filter VaporBrowserRemoteViewTests
-VAPOR_VIEW_SAMPLES_FACTOR=5 swift test --filter RemoteViewQualificationTests   # more samples
-```
+Every case that opens a web view runs only in this repository's CI. The required `macOS` job runs the functional cases (`RemoteViewInputTests`, `RemoteViewNativeUITests`, `RemoteViewSourceTests`) with no timing assertion and prints their results in the `Show remote view functional results` step. The `Remote view measurements` workflow, which is not a required check, runs `RemoteViewMeasurementTests` three times on a hosted runner, combines the runs with `scripts/remote-view-measurements.py` (the best run for a capability, the worst for a promise), checks the `view_*` budgets, and uploads every run and a summary as the `remote-view-measurements` artifact. Start it by hand from the Actions tab, or let a pull request that changes the remote view code start it.
 
-CI prints its results file in the `Show remote view qualification results` step.
+The arrangements measured, for a tab whose page is not on the host's screen:
+
+- **Hidden** (B1): the tab window is never ordered in, as agent tabs are; the host paces snapshots. The table ships this.
+- **Private switch** (A): a window ordered in off every display with WebKit's private `_windowOcclusionDetectionEnabled` switch off. Test code only, for the record.
+- **Off-display**: the same window with the switch left on.
+- **Invisible on screen** (B3): a transparent, click-through window that leaves screen captures out, with one column of points on the main display.
+- **Inactive policy** (B4): hidden, with `WKPreferences.inactiveSchedulingPolicy` set to `none`.
 
 ## Results
 
-Times are milliseconds. "Hidden" is a tab window that is never ordered in, as agent tabs are. "Offscreen" is a window ordered in at a position off every display with WebKit's window occlusion detection switched off.
+Times are milliseconds. The CI runner is an Apple M1 virtual machine with macOS 26.7.2. The columns give the three runs of one measurement job combined (best for a capability, worst for a promise), and the earlier required-group runs for comparison. The Apple M5 Max column, macOS 27.2.1, comes from one run on a development Mac before the web-view cases were limited to CI; it is not repeated.
 
-Two hosts: an Apple M5 Max with macOS 27.2.1 (the first quiet run; a later run with other work on the Mac measured roughly twice the times), and the CI runner, an Apple M1 virtual machine with macOS 26.7.2 (three runs, each figure in run order). Neither is a physical lowest supported Mac.
+| Measurement | M1 VM, measurement job | M1 VM, earlier runs | M5 Max, earlier |
+| --- | --- | --- | --- |
+| Snapshot p50, 1280 by 860 at 1x, hidden (best) | 3.0 | 4.1 to 6.6 | 1.5 |
+| Snapshot p50, 1280 by 860 at 2x, hidden (best) | 11.8 | 11.6 to 41.0 | 4.1 |
+| Snapshot p95, same row (worst) | 346.5 | 14.0 to 53.3 | 4.5 |
+| Snapshot p50, 402 by 760 at 2x, hidden (best) | 4.2 | 5.4 to 8.6 | 2.2 |
+| Snapshot p50, heavy page at 2x, hidden (best) | 19.9 | 24.6 to 28.7 | 9.6 |
+| Sustained frames a second with encoding, 1280 by 860 at 2x (best) | 16.2 | 9.9 to 23.0 | 63.8 |
+| Same at 1x (best) | 58.2 | not measured | not measured |
+| Same at 402 by 760, 2x (best) | 31.6 | 46.8 to 49.7 | 148.5 |
+| H.264 encode p50, 2560 by 1720 (best) | 17.8 | 18.3 to 23.6 | 10.1 |
+| Host CPU at 15 frames a second, percent of one core | 51.0 (2x; the one run of three that kept the pace) | 52.8 to 58.1 (not checked for pace) | 24.4 |
+| Host CPU per frame at 15 frames a second, 2x / 1x | 37.1 to 84.1 / 20.1 to 23.8 | | |
+| Text input to marker p50 / p95, hidden (worst) | 20.8 / 448.5 | 16.8 to 136 / 966 to 1917 | 4.7 / 6.4 |
+| Text input to marker p50 / p95, invisible on screen (worst) | 16.3 / 76.3 | | |
+| Pointer input to marker p50 / p95, hidden (worst) | 32.1 / 65.5 | | |
 
-| Measurement | M5 Max, macOS 27 | M1 virtual machine, macOS 26 |
-| --- | --- | --- |
-| Snapshot p50 / p95, 1280 by 860 at 1x, hidden | 1.5 / 1.6 | 6.6, 4.1 / 11.5, 5.5 |
-| Snapshot p50 / p95, 1280 by 860 at 2x, hidden | 4.1 / 4.5 | 16.3, 41.0, 11.6 / 19.8, 53.3, 14.0 |
-| Snapshot p50 / p95, 1280 by 860 at 2x, offscreen | 4.3 / 4.5 | 18.8, 14.6, 18.5 / 32.4, 20.5, 35.0 |
-| Snapshot p50 / p95, 402 by 760 at 2x, hidden | 2.2 / 2.4 | 7.4, 8.6, 5.4 / 12.5, 19.7, 33.2 |
-| Snapshot p50 / p95, heavy page at 2x, hidden | 9.6 / 9.9 | 28.7, 24.6, 25.8 / 33.3, 36.2, 42.1 |
-| Sustained frames a second with encoding, 1280 by 860 at 2x | 63.8 | 9.9, 23.0, 14.6 |
-| Sustained frames a second with encoding, 402 by 760 at 2x | 148.5 | 49.7, 48.6, 46.8 |
-| H.264 encode p50 / p95, 2560 by 1720 | 10.1 / 10.4 | 21.3, 18.3, 23.6 / 43.6, 24.3, 30.3 |
-| H.264 encode p50 / p95, 804 by 1520 | 3.6 / 5.6 | 9.4, 9.0, 8.8 / 13.2, 14.2, 14.7 |
-| Host CPU at 15 frames a second, percent of one core | 24.4 | 52.8, 54.4, 58.1 |
-| Text input to marker p50 / p95, offscreen | 4.8 / 6.1 | 21.8, 25.4, 13.7 / 159, 105, 857 |
-| Text input to marker p50 / p95, hidden | 4.7 / 6.4 | 16.8, 136, 26.1 / 966, 1416, 1917 |
-| Pointer input to marker p50 / p95, offscreen | 4.9 / 8.0 | 28.9, 27.4, 29.4 / 38.8, 131.8, 35.7 |
-| Animation frames a second: hidden, offscreen, offscreen without the switch | 0, 60, 0 | 0, 32 then 4, 0 |
-| Damage hint after a DOM change: hidden, offscreen | none, 5 to 19 | none, 39 then 15 |
+Snapshot times include the copy into an IOSurface-backed pixel buffer. Input-to-marker is host time only: from injecting the input to the first snapshot whose 16-cell marker shows it, with no network, encode, or decode. Host CPU adds the test process, the web content process, and the GPU process; VideoToolbox's encoder service is not counted. The CPU figure counts only runs that delivered at least 90 percent of the target frames: at 2x the runs delivered 23, 60, and 69 of 75, so one counts; at 1x all three kept the pace at 30.5 to 35.5 percent. The encoder reported hardware.
 
-Snapshot times include the copy into an IOSurface-backed pixel buffer. Input-to-marker is host time only: from injecting the input to the first snapshot whose 16-cell marker shows it, with no network, encode, or decode. Host CPU adds the test process, the web content process, and the GPU process; VideoToolbox's encoder service is not counted. The encoder reported hardware on both hosts. A fourth CI run on a slow runner (unrelated tests also ran three times their usual time) measured a 2x snapshot p50 of 34.4 ms and 7.1 frames a second at full tab size; its rerun measured 12.8 ms and 20.3 frames a second.
+### Arrangements, three runs
+
+| Arrangement | Animation frames a second | Damage hint after a page change | Mutation hint after a page change | Page state |
+| --- | --- | --- | --- | --- |
+| Hidden (B1) | 0, 0, 0 | none | 3 to 4 ms | hidden |
+| Private switch (A) | 28, 50, 61 (earlier: 32, 4, 0, 0, 30) | 7 to 28 ms | 2 to 4 ms | visible |
+| Off-display, switch on | 0, 0, 0 | none | 1 to 12 ms | hidden |
+| Invisible on screen (B3) | 0, 0, 0 | none | 1 to 2 ms | hidden |
+| Inactive policy (B4) | 0, 0, 0 | none | 1 to 2 ms | hidden |
+
+The page change comes from the page's own timer, not from a host script call. The mutation hint is the view script's `MutationObserver` message, which needs no animation frame (B2).
+
+### Motion
+
+The motion page draws an animated WebGL canvas and a 1024 by 1024 2D canvas in animation frames, and plays an H.264 file from the loopback server. Two snapshots 0.5 s apart:
+
+| Arrangement | WebGL | Large 2D canvas | H.264 video |
+| --- | --- | --- | --- |
+| Hidden, invisible on screen, off-display, inactive policy | never drawn | never drawn | shown and moving, 0.7 to 1.6 s of video in 0.5 s |
+| Private switch | shown and moving (in one run of three it did not move) | shown and moving | shown and moving |
+
+The page cannot confirm that WebKit draws the large canvas with the GPU or decodes the video in hardware.
+
+### Host pacing without the page script
+
+With no view script, `RemoteViewSnapshotPacer` in a hidden page: a change the page made from its own timer reached a sent frame in at most 47.4 to 107.7 ms (p50 26 to 37); an unchanging page sent nothing after its first frame across 3 to 5 floor checks; an input started a burst of 2 to 5 frames over 0.33 to 0.42 s. A playing video kept the pacer in a burst for the whole run.
+
+### Secure keyboard input
+
+With the key-window override, focusing a password field turned on secure keyboard input for every app on the host after 32 to 915 ms. It went off 7 to 773 ms after focus moved to a text field, at once when the window closed, and within 98 ms after the process that focused it exited without cleanup. The functional test requires it off within 3 s of the window closing.
 
 ## Against the falsifying measurements
 
 The design named three measurements that would disprove the `snapshot` rows of its latency table: a 2x snapshot p50 over 25 ms, a sustained rate under 12 frames a second, or a damage script that does not run in the hidden page.
 
-- **The damage script does not run in a hidden page.** On both macOS versions, a hidden tab window and a window ordered in off every display both leave the page hidden: no animation frames, throttled timers, and no damage hints. This disproves the targets for the hidden window the browser uses today. The page stays visible, and the script runs, only in a window ordered in off every display with WebKit's private `_windowOcclusionDetectionEnabled` switch off (option 2). `RemoteViewQualification.table` chooses option 2 for macOS 26 and 27, which puts a private WebKit property on the remote view path.
-- **Snapshot p50 at 2x** holds on the M5 Max (4 ms). On the M1 virtual machine it held in five of six rows (11.6 to 18.8 ms) and failed once (41.0 ms, with an 18.5 ms copy, during a run where unchanged native tests also ran slow). The heavy page sits at the limit there (24.6 to 28.7 ms).
-- **Sustained rate at 1280 by 860, 2x, with encoding** holds on the M5 Max (64) and fails or barely holds on the M1 virtual machine (9.9, 23.0, 14.6). At the phone size it holds on both (47 or more).
-- **Tail latency.** On the M1 virtual machine, text input reached the marker at p50 14 to 26 ms but p95 up to 1.9 s, so the 140 ms p95 of the direct `snapshot` row is at risk on slow hosts before any network time.
+- **The damage script does not run in a hidden page.** Disproved on macOS 26 and 27, and in every public arrangement measured on macOS 26: hidden, off-display, invisible on screen (B3), and the inactive policy (B4) all ran 0 animation frames a second. Only the private switch ran them, and not reliably on macOS 26 (from 0 to 61 a second across eight runs). The table therefore ships the hidden window with host pacing (B1) on both versions. The `MutationObserver` hint does arrive from a hidden page, in 1 to 12 ms (B2).
+- **Snapshot p50 at 2x** holds: 11.8 ms on the M1 virtual machine (best of three) and 4.1 ms on the M5 Max. Its p95 does not: 346.5 ms in the worst run.
+- **Sustained rate.** At 1x and at the phone's size it holds (58.2 and 31.6). At full tab size and 2x it is marginal on the M1 virtual machine (16.2 best; earlier runs 9.9 to 23.0), and the paced 15 frames a second held in only one run of three there.
 
-So: on a current fast Mac the measurements support the `snapshot` targets, with option 2. On the slowest host measured they do not hold reliably at full tab size and 2x; a lower scale or the phone's width does. A physical lowest supported Mac has not been measured.
+So on the slow host the targets hold at 1x or at the phone's size, and at 2x only at a best run. A physical lowest supported Mac has not been measured.
 
-## What a snapshot cannot show
+## What a snapshot does not show
 
-Every in-page probe case showed in a snapshot on both macOS versions and in every visibility option: a WebGL canvas, a large 2D canvas, a software 2D canvas, a `<video>` playing a canvas stream, a cross-origin frame from a second loopback origin, and marked text from an input method. The probe draws constant colours, so this shows presence, not motion.
+- **Content drawn in animation frames, in a hidden page.** A page that draws WebGL or a canvas from `requestAnimationFrame` never draws it while hidden, so a snapshot shows the canvas blank. `RemoteViewQualification.table` lists `webgl` and `accelerated_canvas` as missed on macOS 26. Content drawn from timers shows (the probe page's canvases and a cross-origin frame appeared in every arrangement), and a playing H.264 video shows and moves.
+- **Interface drawn outside the web view:** `<select>` menus, date and colour pickers, context menus, `alert`, `confirm`, and `prompt`, permission prompts, the file panel, and the input method's candidate window. The view script stops the first three from opening (CI checks that no menu, colour panel, or other window opens), context menus are suppressed, dialogs and file requests go to the viewer, and a watchdog closed a menu the script missed in 2.06 s while the main thread kept running.
 
-What no snapshot shows, because WebKit draws it outside the web view: `<select>` menus, date and colour pickers, context menus, `alert`, `confirm`, and `prompt`, permission prompts, the file panel, and the input method's candidate window. The view script stops the first three from opening (CI checks that no menu opens), context menus are suppressed, dialogs and file requests go to the viewer, and a watchdog closes a menu the script missed within 2.1 s while the main thread keeps running.
+## Injected keys
+
+WebKit sends a key-down the page did not handle back through `NSApp.sendEvent`. In CI, with a main menu carrying Quit, Close, Find, Settings, Hide, Use Selection for Find, and a Services-style item as sentinels, 7 of 8 injected keys (Command-Q, -W, -F, -H, -E, Command-Shift-L, F5, Escape) came back that way, and the key resend guard dropped all 7: no menu item fired, neither pasteboard changed, and no other window saw a key. The same Command-Q sent to `sendEvent` without the guard's mark fired the Quit sentinel. The test process runs as an accessory app, as the browser does.
+
+What the guard does not cover: an injected key goes through the web view's `interpretKeyEvents`, so the host's active input method sees the non-text keys and shortcuts the injector sends.
 
 ## Qualified by hand
 
-- The visibility table on a host with the screen locked and the display asleep.
-- Latency on a physical lowest supported Mac and with a viewer on another device, a network, and a decoder.
-- Motion: whether video and WebGL frames advance in snapshots, not only appear.
+- The arrangements on a host with the screen locked and the display asleep, and B3 on a physical display (it failed on the CI virtual machine's display).
+- Latency on a physical lowest supported Mac, with a viewer on another device, a network, and a decoder.
+- Whether the GPU draws the large canvas, and whether the video is decoded in hardware.
 - Camera and microphone requests in the app: in a test process without camera usage strings, WebKit neither granted nor settled the request and never asked the delegate.
-- A context menu, `<select>`, date, and colour picker opened at this Mac: these, the camera case, the password field, and the menu watchdog run only in CI, because a failure would open a menu or panel on the person's screen or turn on secure keyboard input.
-- Secure keyboard input: with the key-window override, a focused password field turns on secure keyboard input for every app on the host (two of three CI runs), and in two CI runs it stayed on for at least 3 s after focus moved to a text field. The remote view must turn the override off, or close the window, when it stops driving a tab. Also, input-method compositions into a password field were refused, as macOS forces Roman input there.
 - A page that writes the pasteboard after a trusted click: `navigator.clipboard.writeText` was refused (`NotAllowedError`) in the test process.
-- Screen Recording capture (`capture` source), which needs the permission.
+- Screen Recording capture (the `capture` source), which needs the permission.
