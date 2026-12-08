@@ -3,7 +3,7 @@
   "journeys": {
     "inspect-site-cookies": {
       "title": "Inspect a cookie and remove it from the selected store",
-      "start": "A real offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive and synthetic cookies. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "A real offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive and synthetic cookies. Requires full Xcode.",
       "steps": [
         {
           "action": "Open a site's cookie and follow its matching session.",
@@ -29,7 +29,7 @@
     },
     "complete-browser-handoff": {
       "title": "Return control to the agent while keeping the authenticated page open",
-      "start": "Real offscreen AppKit windows and WKWebView with synthetic HTML and a nonpersistent profile. Requires full Xcode and the mac-ui host-run lane. Test windows cannot become key or main; no account is contacted.",
+      "start": "Real offscreen AppKit windows and WKWebView with synthetic HTML and a nonpersistent profile. Requires full Xcode. Test windows cannot become key or main; no account is contacted.",
       "steps": [
         {
           "action": "Open a verification page in a normal window.",
@@ -66,7 +66,7 @@
     },
     "confirm-workflow-step": {
       "title": "Review and approve one recorded workflow action",
-      "start": "Open a workflow confirmation on a synthetic offscreen tab window. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "Open a workflow confirmation on a synthetic offscreen tab window. Requires full Xcode.",
       "steps": [
         {
           "action": "Review the proposed action, profile and site in the native sheet.",
@@ -94,7 +94,7 @@
     },
     "browse-from-address": {
       "title": "Open a page from the standalone browser and recover from an unsupported address",
-      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode.",
       "steps": [
         {
           "action": "Show the standalone browser window.",
@@ -128,7 +128,7 @@
     },
     "attach-a-file": {
       "title": "Cancel a file selection, then attach a file",
-      "start": "The real offscreen browser window and WebKit view load a simulated page. A scripted file chooser returns only a temporary fixture file. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "The real offscreen browser window and WebKit view load a simulated page. A scripted file chooser returns only a temporary fixture file. Requires full Xcode.",
       "steps": [
         {
           "action": "Open the website's file chooser and cancel it.",
@@ -158,7 +158,7 @@
     },
     "browse-session-history": {
       "title": "Resume a handoff, find a past session, and revisit a page",
-      "start": "Offscreen native window, isolated SQLite history, nonpersistent WebKit store, and simulated pages. Requires full Xcode and the mac-ui host-run lane.",
+      "start": "Offscreen native window, isolated SQLite history, nonpersistent WebKit store, and simulated pages. Requires full Xcode.",
       "steps": [
         {
           "action": "Open the main window with an agent request and two recorded sessions.",

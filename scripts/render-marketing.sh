@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Regenerate docs/images from the shipping handoff UI (offscreen AppKit + WKWebView, synthetic page).
-# Run under host-run's mac-ui lane:
-#   host-run --mode=heavy --lane=mac-ui --label=vapor-browser-screens -- bash scripts/render-marketing.sh
+# Usage: bash scripts/render-marketing.sh [OUT_DIR]
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$ROOT_DIR/docs/images}"
