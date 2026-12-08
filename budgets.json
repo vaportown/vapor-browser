@@ -18,7 +18,7 @@
       "max": 90000,
       "unit": "ms",
       "goal": 40000,
-      "note": "Required remote view XCTest execution in its own process: the functional cases only (frame source behaviour, input injection, the key resend guard, native interface handling), with no timing assertion. The web-view cases run only with VAPOR_VIEW_HOST_TESTS=1 under GitHub Actions; elsewhere only the pure cases run. CI measured the functional cases at 30.3, 39.4, and 39.7 s before two cases were added, then 37.5 and 45.3 s with them; the limit is a little over twice the median (39.4 s), and the goal is the median. Measurements run in the separate Remote view measurements workflow."
+      "note": "Required remote view XCTest execution in its own process: the functional cases only (frame source behaviour, input injection, the key resend guard, native interface handling), with no timing assertion. The web-view cases run only with VAPOR_VIEW_HOST_TESTS=1 under GitHub Actions; elsewhere only the pure cases run. CI measured the functional cases at 30.3, 39.4, and 39.7 s before two cases were added, then 37.5, 45.3, 37.2, 12.5, 35.7, and 35.5 s with them; the limit is a little over twice the median (39.4 s), and the goal is the median. Measurements run in the separate Remote view measurements workflow."
     },
     "view_snapshot_ms_p50": {
       "max": 25,
