@@ -10,7 +10,8 @@ import subprocess
 import sys
 import time
 
-GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms'}
+GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms',
+          'VaporBrowserRemoteViewTests': 'remote_view_test_ms'}
 IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
 CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
@@ -123,7 +124,9 @@ def run(package, active, test_list):
     xctest = subprocess.check_output(['xcrun', '--find', 'xctest'], text=True).strip()
     # XCTest prints its environment on launch errors: only forward runtime paths.
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'TMPDIR', 'DEVELOPER_DIR', 'SDKROOT',
-        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR') if key in os.environ}
+        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
+        # The remote view tests run their host-wide cases only in CI and write their results file.
+        'CI', 'VAPOR_VIEW_RESULTS', 'VAPOR_VIEW_SAMPLES_FACTOR') if key in os.environ}
     rows, all_ok = [], True
     for module, cases in groups.items():
         metric, elapsed, ok = GROUPS[module], 0, False
@@ -138,7 +141,7 @@ def run(package, active, test_list):
             # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
             results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
             duration = time.monotonic_ns() - started
-            elapsed = (duration + (999_999 if module == UI else 0)) // 1_000_000
+            elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
             for output, _ in results:
                 print(output, end='')
             verified = verified_shards(cases, shards, results)

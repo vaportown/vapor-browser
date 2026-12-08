@@ -11,6 +11,8 @@ spec = importlib.util.spec_from_file_location('runner', Path(__file__).with_name
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 CORE, UI = 'VaporBrowserCoreTests.Suite/testCore', 'VaporBrowserUITests.Suite/testUI'
+VIEW = 'VaporBrowserRemoteViewTests.Suite/testView'
+ALL = CORE+'\n'+UI+'\n'+VIEW
 
 def log(case, state='passed', count=1):
     cls, method = case.split('/')
@@ -18,8 +20,9 @@ def log(case, state='passed', count=1):
 
 class BudgetRunnerTests(unittest.TestCase):
     def test_requires_complete_known_unique_discovery(self):
-        self.assertEqual(runner.discover(CORE+'\n'+UI)['VaporBrowserCoreTests'], [CORE])
-        for text in [CORE, UI, CORE+'\n'+CORE+'\n'+UI, CORE+'\n'+UI+'\nOther.Tests/testX', CORE+'\n'+UI+'()']:
+        self.assertEqual(runner.discover(ALL)['VaporBrowserCoreTests'], [CORE])
+        self.assertEqual(runner.discover(ALL)['VaporBrowserRemoteViewTests'], [VIEW])
+        for text in [CORE, UI, CORE+'\n'+UI, ALL+'\n'+CORE, ALL+'\nOther.Tests/testX', ALL+'()']:
             with self.assertRaises(ValueError): runner.discover(text)
 
     def test_exact_started_and_passed_identities_are_required(self):

@@ -45,6 +45,25 @@ packageTargets.append(
 packageTargets.append(
     .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore"])
 )
+// Remote view frame sources, input injection, and encoding (design slice 16.2).
+// Fenced twice until the view channel, the hold, and the presence check ship:
+// no product or non-test target depends on this target, and its sources compile
+// only when VAPOR_REMOTE_VIEW_LAB is defined, which happens in debug builds alone.
+// `scripts/check-remote-view-fence.py` fails the build check if either fence moves.
+packageTargets.append(
+    .target(
+        name: "VaporBrowserRemoteView",
+        swiftSettings: [.define("VAPOR_REMOTE_VIEW_LAB", .when(configuration: .debug))]
+    )
+)
+packageTargets.append(
+    .testTarget(
+        name: "VaporBrowserRemoteViewTests",
+        dependencies: ["VaporBrowserRemoteView"],
+        resources: [.copy("ViewProbe")],
+        swiftSettings: [.define("VAPOR_REMOTE_VIEW_LAB", .when(configuration: .debug))]
+    )
+)
 packageTargets.append(
     .executableTarget(
         name: "VaporBrowser",

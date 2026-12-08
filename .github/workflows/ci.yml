@@ -66,7 +66,11 @@ jobs:
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
           RA_WALK_DIR: ${{ runner.temp }}/handoff-preview
+          VAPOR_VIEW_RESULTS: ${{ runner.temp }}/remote-view-qualification.json
         run: bash scripts/check-budgets.sh
+      - name: Show remote view qualification results
+        if: always()
+        run: cat "${{ runner.temp }}/remote-view-qualification.json" || true
       - name: Verify CLI login transport and missing-daemon recovery
         run: python3 scripts/test-login-handoff.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify a fresh daemon lists profiles without crashing
@@ -104,6 +108,10 @@ jobs:
         run: |
           swift --version
           swift build -c release
+      - name: Verify release builds hold no remote view code
+        run: |
+          BIN="$(swift build -c release --show-bin-path)"
+          python3 scripts/check-remote-view-fence.py --binary "$BIN/vapor-browser" --binary "$BIN/vapor-engram-worker"
 
   formal-tla:
     name: Formal (TLA+ model check & trace validation)
