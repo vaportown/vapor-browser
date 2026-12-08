@@ -5,7 +5,9 @@ import WebKit
 /// Injects a viewer's input into one web view. Events go to the web view's own responder
 /// methods, never through `NSWindow.sendEvent` or the system event stream, so AppKit's
 /// click-to-activate handling never runs and the host's key window and active app stay
-/// as they are. Text goes through the text input client as characters.
+/// as they are. Text goes through the text input client as characters. WebKit sends a
+/// key-down the page did not handle back through `NSApp.sendEvent`; the key resend guard
+/// drops it there, and keys are refused while the guard is not installed.
 @MainActor
 public final class RemoteViewInjector {
     public enum Outcome: Equatable, Sendable {
@@ -20,6 +22,8 @@ public final class RemoteViewInjector {
     private var lastPoint = CGPoint.zero
     private var eventNumber = 0
     private var pointerInside = false
+    /// The focused field's kind, from the view script's `focus` message.
+    public var focusKind: String?
 
     public init(webView: WKWebView) {
         self.webView = webView
@@ -58,10 +62,12 @@ public final class RemoteViewInjector {
             textClient.insertText?(text, replacementRange: NSRange(location: NSNotFound, length: 0))
             return .injected
         case let .compose(text, selected, replacement):
+            if let reason = RemoteViewTextPolicy.refusal(for: message, focusKind: focusKind) { return .dropped(reason) }
             textClient.setMarkedText?(text, selectedRange: selected,
                                       replacementRange: replacement ?? NSRange(location: NSNotFound, length: 0))
             return .injected
         case .commitComposition:
+            if let reason = RemoteViewTextPolicy.refusal(for: message, focusKind: focusKind) { return .dropped(reason) }
             textClient.unmarkText?()
             return .injected
         case .releaseAll:
@@ -135,7 +141,16 @@ public final class RemoteViewInjector {
             webView.mouseMoved(with: event)
             return
         }
-        if !pointerInside, let entered = NSEvent.enterExitEvent(with: .mouseEntered, location: event.locationInWindow,
+        let inside = webView.bounds.contains(webView.convert(event.locationInWindow, from: nil))
+        if pointerInside, !inside, let exited = NSEvent.enterExitEvent(with: .mouseExited, location: event.locationInWindow,
+                                                                      modifierFlags: [], timestamp: event.timestamp,
+                                                                      windowNumber: event.windowNumber, context: nil,
+                                                                      eventNumber: eventNumber, trackingNumber: 0, userData: nil) {
+            owner.mouseExited?(with: exited)
+            pointerInside = false
+            return
+        }
+        if !pointerInside, inside, let entered = NSEvent.enterExitEvent(with: .mouseEntered, location: event.locationInWindow,
                                                                  modifierFlags: [], timestamp: event.timestamp,
                                                                  windowNumber: event.windowNumber, context: nil,
                                                                  eventNumber: eventNumber, trackingNumber: 0, userData: nil) {
@@ -194,6 +209,7 @@ public final class RemoteViewInjector {
 
     private func keyEvent(_ key: RemoteViewKey, modifiers: RemoteViewModifiers, down: Bool) -> Outcome {
         guard let window = webView.window else { return .dropped("no window") }
+        guard RemoteViewKeyResendGuard.isInstalled else { return .dropped("key resend guard not installed") }
         let flags = appKitModifiers(modifiers)
         let characters = flags.contains(.control) ? Self.controlCharacters(key.characters) : key.characters
         guard let event = NSEvent.keyEvent(with: down ? .keyDown : .keyUp, location: .zero, modifierFlags: flags,
@@ -201,6 +217,7 @@ public final class RemoteViewInjector {
                                            windowNumber: window.windowNumber, context: nil,
                                            characters: characters, charactersIgnoringModifiers: key.characters,
                                            isARepeat: false, keyCode: key.virtualKeyCode) else { return .dropped("event") }
+        RemoteViewKeyResendGuard.register(event)
         if down { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
         return .injected
     }

@@ -7,7 +7,7 @@ import XCTest
 /// Interface the page asks for outside its own pixels: dialogs, pickers, menus, permission
 /// prompts, and file panels. None may stay open on the host during a view.
 // spec: remote-view.page.native-ui (not yet in the public spec)
-final class RemoteViewNativeUITests: XCTestCase {
+final class RemoteViewNativeUITests: ProbeTestCase {
     /// Values set from notification and timer callbacks, which all run on the main thread.
     private final class Box<Value>: @unchecked Sendable {
         var value: Value
@@ -23,30 +23,10 @@ final class RemoteViewNativeUITests: XCTestCase {
         return (servers, tab)
     }
 
-    /// No test here can reach a real state folder: every probe web view uses a
-    /// non-persistent store, and the results file goes to the temporary folder unless a
-    /// path is given. `check-remote-view-fence.py` refuses the APIs that resolve real folders.
-    @MainActor
-    func testProbeTabsReachNoRealStateFolder() throws {
-        for visibility in [ProbeVisibility.hidden, .offscreen] {
-            let tab = ProbeTab(size: CGSize(width: 200, height: 200), visibility: visibility)
-            XCTAssertFalse(tab.webView.configuration.websiteDataStore.isPersistent)
-            XCTAssertTrue(tab.webView.configuration.websiteDataStore === ProbeTab.store)
-            tab.close()
-        }
-        let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? "/var/empty")
-        let support = home.appendingPathComponent("Library").appendingPathComponent("Application Support").path
-        let results = QualificationRecord.url.standardizedFileURL.path
-        if ProcessInfo.processInfo.environment["VAPOR_VIEW_RESULTS"] == nil {
-            XCTAssertTrue(results.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path), results)
-        }
-        XCTAssertFalse(results.hasPrefix(support), results)
-        XCTAssertFalse(results.hasPrefix(home.appendingPathComponent(".config").path), results)
-    }
-
     @MainActor
     func testDialogsGoToTheControllingViewerOrKeepTodaysAnswers() async throws {
         let (servers, tab) = try await open()
+        defer { tab.close(); servers.stop() }
         let before = HostFocus.now()
         // No controlling viewer: alert is dismissed, confirm is false, prompt has no text.
         for id in ["alert", "confirm", "prompt"] { try await tab.click(id) }
@@ -70,13 +50,12 @@ final class RemoteViewNativeUITests: XCTestCase {
         let results = try await tab.js("JSON.stringify(probe.results())") as? String ?? ""
         XCTAssertTrue(results.contains(#""confirm":true"#), results)
         XCTAssertEqual(HostFocus.now(), before)
-        tab.close()
-        servers.stop()
     }
 
     @MainActor
     func testFileRequestsGoToTheViewerNamingTheOrigin() async throws {
         let (servers, tab) = try await open()
+        defer { tab.close(); servers.stop() }
         let before = HostFocus.now()
         try await tab.click("file")
         let requested = await tab.until { tab.nativeUI.notices.contains(.fileRequested(multiple: false, origin: "http://127.0.0.1:\(servers.main.port)")) }
@@ -89,20 +68,16 @@ final class RemoteViewNativeUITests: XCTestCase {
         XCTAssertTrue(attached)
         try? FileManager.default.removeItem(at: file)
         XCTAssertEqual(HostFocus.now(), before)
-        tab.close()
-        servers.stop()
     }
 
     /// Native clicks on a select, a date input, a colour input, and the context menu target,
     /// and a camera request. If interception failed, a menu, a panel, or a permission prompt
-    /// would show on this screen, so this runs only in CI.
+    /// would show on the screen.
     @MainActor
     func testPickersContextMenuAndPermissionsNeverOpenOnTheHost() async throws {
-        guard ProbeApplication.allowsHostWideEffects else {
-            QualificationRecord.set("native_ui_pickers", ["run": "CI only: a failure would open a menu or panel on this screen"])
-            return
-        }
         let (servers, tab) = try await open()
+        defer { tab.close(); servers.stop() }
+        let windowsBefore = NSApp.windows.filter(\.isVisible).count
         let watchdog = RemoteViewMenuWatchdog()
         var intercepted: [String: Bool] = [:]
         let opened = Box(0)
@@ -146,6 +121,9 @@ final class RemoteViewNativeUITests: XCTestCase {
         try? await Task.sleep(nanoseconds: 200_000_000)
         NotificationCenter.default.removeObserver(observer)
         XCTAssertEqual(opened.value, 0, "a native menu opened on the host")
+        // A colour input opens the shared colour panel and a date input a popover window.
+        XCTAssertFalse(NSColorPanel.sharedColorPanelExists, "the colour panel opened")
+        XCTAssertEqual(NSApp.windows.filter(\.isVisible).count, windowsBefore, "a picker window opened")
         XCTAssertEqual(watchdog.cancelled, 0)
         watchdog.stop()
         QualificationRecord.set("native_ui_pickers", [
@@ -153,20 +131,14 @@ final class RemoteViewNativeUITests: XCTestCase {
             "camera": camera, "camera_delegate_consulted": tab.nativeUI.notices.contains { if case .permissionDenied = $0 { true } else { false } },
             "clipboard_write_from_trusted_click": clipboard,
         ])
-        tab.close()
-        servers.stop()
     }
 
     /// A select the view script did not catch opens a real menu. The watchdog closes it
     /// within its limit, and work on the main thread and off it keeps running meanwhile.
-    /// The menu would show on this screen, so this runs only in CI.
     @MainActor
     func testAMenuTheScriptMissedIsClosedByTheWatchdog() async throws {
-        guard ProbeApplication.allowsHostWideEffects else {
-            QualificationRecord.set("native_ui_watchdog", ["run": "CI only: opens a real menu"])
-            return
-        }
         let (servers, tab) = try await open(installsViewScript: false)
+        defer { tab.close(); servers.stop() }
         let watchdog = RemoteViewMenuWatchdog(limit: 2)
         let began = Box<Date?>(nil), ended = Box<Date?>(nil)
         let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in began.value = Date() }
@@ -190,14 +162,11 @@ final class RemoteViewNativeUITests: XCTestCase {
         let open = began.value.flatMap { start in ended.value.map { $0.timeIntervalSince(start) } } ?? -1
         QualificationRecord.set("native_ui_watchdog", ["menu_opened": menuOpened, "closed": closed,
                                                        "open_seconds": (open * 100).rounded() / 100, "main_ticks_while_open": ticks.value - ticksAtOpen])
-        if menuOpened {
-            XCTAssertTrue(closed)
-            XCTAssertLessThan(open, 2.6)
-            XCTAssertEqual(watchdog.cancelled, 1)
-            XCTAssertGreaterThan(ticks.value - ticksAtOpen, 10)
-        }
-        tab.close()
-        servers.stop()
+        XCTAssertTrue(menuOpened, "the select opened no menu, so the watchdog was not exercised")
+        XCTAssertTrue(closed)
+        XCTAssertLessThan(open, 2.6)
+        XCTAssertEqual(watchdog.cancelled, 1)
+        XCTAssertGreaterThan(ticks.value - ticksAtOpen, 10)
     }
 }
 #endif

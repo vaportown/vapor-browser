@@ -7,12 +7,18 @@ until the view channel, the hold, and the presence check ship. This check holds 
 1. Package: no product and no non-test target depends on VaporBrowserRemoteView, and its
    sources compile only under VAPOR_REMOTE_VIEW_LAB, which Package.swift defines for debug
    builds alone. Every source file is wrapped in that condition.
+   A fenced file holds one block: no `#else` or `#elseif` at its top level, and no code
+   after the block closes.
 2. Callers: no source outside the fenced target and its tests names the target, the flag,
    or a view command, so no route, /rpc command, MCP tool, CLI command, socket, or XPC
    service reaches it.
+3. Capabilities: no source outside the fenced target and its tests uses what the fenced
+   code does (synthesized events sent to a view's responders, the text input client, the
+   tracking-area owner, a key-window override, VideoToolbox compression, WebKit's private
+   selectors), so a copy under new names fails too.
 
 With --binary, it also reads a built executable and fails if any symbol or string of the
-fenced target is in it.
+fenced target, or any selector or function of those capabilities, is in it.
 
 Usage: check-remote-view-fence.py [--package-json FILE] [--binary PATH ...] [--root DIR]
 """
@@ -27,7 +33,7 @@ TARGET = 'VaporBrowserRemoteView'
 TESTS = 'VaporBrowserRemoteViewTests'
 FLAG = 'VAPOR_REMOTE_VIEW_LAB'
 # Names a caller would need to reach the fenced code: the module, the flag, its types,
-# the page script's world and handler, and the view commands design 16 reserves.
+# the page script's world and handler, and the reserved view commands.
 CALLER_NAMES = re.compile(
     r'VaporBrowserRemoteView|VAPOR_REMOTE_VIEW_LAB|RemoteView[A-Z]\w*|SnapshotFrameSource|'
     r'town\.vapor\.view|townVaporView|"view\.(attach|input|control|detach|open|still|challenge|restart|close)"')
@@ -37,8 +43,21 @@ CALLER_NAMES = re.compile(
 STATE_PATHS = re.compile(
     r'WKWebsiteDataStore\.default|\.default\(\)|forIdentifier:|applicationSupportDirectory|cachesDirectory|'
     r'libraryDirectory|homeDirectory|NSHomeDirectory|UserDefaults|Library/|\.config/|HTTPCookieStorage\.shared|URLCache\.shared')
+# What the fenced code does, as product source would spell it. Product code uses none of these.
+CAPABILITIES = re.compile(
+    r'NSEvent\.(mouseEvent|keyEvent|enterExitEvent)\(|mouseEventWithType|keyEventWithType|enterExitEventWithType|'
+    r'CGEvent\(scrollWheelEvent|insertText\(|insertText:|setMarkedText|unmarkText|trackingAreas|'
+    r'override\s+(public\s+)?var\s+isKeyWindow|didBecomeKeyNotification|didResignKeyNotification|'
+    r'VTCompressionSession|_windowOcclusionDetectionEnabled|_setWindowOcclusionDetectionEnabled|'
+    r'_webProcessIdentifier|_gpuProcessIdentifier|NSSelectorFromString\(\s*"_|object_setClass')
+PRODUCT_SUFFIXES = ('.swift', '.c', '.h', '.m', '.mm', '.cpp', '.js', '.json', '.plist')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
-                  b'town.vapor.view', b'townVaporView')
+                  b'RemoteViewApplication', b'town.vapor.view', b'townVaporView',
+                  # Selectors and functions of the capabilities above.
+                  b'_setWindowOcclusionDetectionEnabled:', b'_windowOcclusionDetectionEnabled', b'_webProcessIdentifier',
+                  b'_gpuProcessIdentifier', b'insertText:replacementRange:', b'setMarkedText:selectedRange:replacementRange:',
+                  b'unmarkText', b'mouseEventWithType:', b'keyEventWithType:', b'enterExitEventWithType:',
+                  b'VTCompressionSessionCreate', b'VTCompressionSessionEncodeFrame')
 
 
 def package_errors(package):
@@ -60,27 +79,48 @@ def package_errors(package):
     return errors
 
 
+def wrapper_error(text):
+    """None when the file is one `#if FLAG` block with nothing outside it and no top-level `#else`."""
+    code = [line.strip() for line in text.splitlines()]
+    code = [line for line in code if line and not line.startswith('//')]
+    if not code or code[0] != f'#if {FLAG}' or code[-1] != '#endif':
+        return f'not wrapped in #if {FLAG} ... #endif'
+    depth = 0
+    for index, line in enumerate(code):
+        if line.startswith('#if'):
+            depth += 1
+        elif line.startswith('#endif'):
+            depth -= 1
+            if depth == 0 and index != len(code) - 1:
+                return f'code outside the #if {FLAG} block'
+        elif depth == 1 and (line.startswith('#else') or line.startswith('#elseif')):
+            return f'#else or #elseif in the #if {FLAG} block compiles without the flag'
+    return None
+
+
 def source_errors(root):
     errors = []
     fenced = root / 'Sources' / TARGET
     sources = sorted(fenced.glob('**/*.swift'))
     if not sources:
         errors.append(f'no sources under {fenced.relative_to(root)}')
-    for path in sources:
-        lines = [line.strip() for line in path.read_text(encoding='utf-8').splitlines()]
-        code = [line for line in lines if line and not line.startswith('//')]
-        if not code or code[0] != f'#if {FLAG}' or code[-1] != '#endif':
-            errors.append(f'{path.relative_to(root)}: not wrapped in #if {FLAG} ... #endif')
-    for path in sources + sorted((root / 'Tests' / TESTS).glob('**/*.swift')):
+    tests = sorted((root / 'Tests' / TESTS).glob('**/*.swift'))
+    for path in sources + tests:
+        error = wrapper_error(path.read_text(encoding='utf-8'))
+        if error:
+            errors.append(f'{path.relative_to(root)}: {error}')
+    for path in sources + tests:
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if STATE_PATHS.search(line):
                 errors.append(f'{path.relative_to(root)}:{number}: resolves a real state folder')
-    for path in sorted(root.glob('Sources/**/*')):
-        if not path.is_file() or path.is_relative_to(fenced) or path.suffix not in ('.swift', '.c', '.h', '.m', '.js', '.json', '.plist'):
-            continue
+    product = [path for path in sorted(root.glob('Sources/**/*')) + sorted(root.glob('Resources/**/*'))
+               if path.is_file() and not path.is_relative_to(fenced) and path.suffix in PRODUCT_SUFFIXES]
+    for path in product:
         for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
             if CALLER_NAMES.search(line):
                 errors.append(f'{path.relative_to(root)}:{number}: names fenced remote view code')
+            if CAPABILITIES.search(line):
+                errors.append(f'{path.relative_to(root)}:{number}: uses a remote view capability outside the fenced target')
     for name in ('skills', 'mcpb'):
         for path in sorted((root / name).glob('**/*')):
             if path.is_file() and CALLER_NAMES.search(path.read_text(encoding='utf-8', errors='replace')):

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion probe</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #111; font: 14px/1.4 -apple-system, sans-serif; }
+  body { padding: 12px; }
+  .box { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; }
+  #countdown { font: 48px/1 monospace; }
+</style>
+</head>
+<body>
+<canvas id="webgl" class="box" width="240" height="160"></canvas>
+<canvas id="accel" class="box" width="1024" height="1024" style="width:240px;height:240px"></canvas>
+<video id="video" class="box" width="240" height="180" muted loop autoplay playsinline src="motion.mp4"></video>
+<div id="countdown">0</div>
+<script src="motion.js"></script>
+</body>
+</html>

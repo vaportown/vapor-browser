@@ -5,29 +5,85 @@ import WebKit
 import XCTest
 @testable import VaporBrowserRemoteView
 
-/// The test process behaves like the browser daemon: an app that never activates.
+/// Where the web-view tests may run. Every case that opens a web view, overrides the key
+/// window, focuses a password field, or injects input runs only on this repository's CI
+/// runners: the workflow sets `VAPOR_VIEW_HOST_TESTS=1`, and GitHub Actions sets
+/// `GITHUB_ACTIONS`. `CI` is not the switch, since many local tools set it.
+enum ProbeHost {
+    static var enabled: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["VAPOR_VIEW_HOST_TESTS"] == "1" && environment["GITHUB_ACTIONS"] == "true"
+    }
+
+    /// The measurement job sets `VAPOR_VIEW_MEASURE=1` as well.
+    static var measures: Bool { enabled && ProcessInfo.processInfo.environment["VAPOR_VIEW_MEASURE"] == "1" }
+
+    static let skipReason = "web-view tests run only in this repository's CI (VAPOR_VIEW_HOST_TESTS=1 with GITHUB_ACTIONS=true): "
+        + "they open web views, override the key window, focus password fields, and inject input"
+}
+
+/// A test case that opens web views: skipped with a printed reason outside CI.
+class ProbeTestCase: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        guard ProbeHost.enabled else {
+            print("Skipping \(name): \(ProbeHost.skipReason)")
+            throw XCTSkip(ProbeHost.skipReason)
+        }
+    }
+}
+
+/// The test process behaves like the browser daemon: an accessory app with a main menu.
+/// The menu's items carry the key equivalents an injected key must never reach; each
+/// records its firing instead of acting.
 @MainActor
 enum ProbeApplication {
+    final class Sentinel: NSObject {
+        private(set) var fired: [String] = []
+        @objc func fire(_ sender: NSMenuItem) { fired.append(sender.title) }
+        func reset() { fired.removeAll() }
+    }
+
+    static let sentinel = Sentinel()
+    static let sentinelKeys: [(String, String, NSEvent.ModifierFlags)] = [
+        ("Quit", "q", .command), ("Close", "w", .command), ("Find", "f", .command), ("Settings", ",", .command),
+        ("Hide", "h", .command), ("Use Selection for Find", "e", .command), ("Service", "l", [.command, .shift]),
+    ]
+
     private static let launched: Void = {
-        NSApplication.shared.setActivationPolicy(.prohibited)
-        NSApplication.shared.finishLaunching()
+        // Created as the guard's subclass when this is the first use of the shared application.
+        _ = RemoteViewApplication.shared
+        precondition(RemoteViewKeyResendGuard.install(), "the key resend guard could not be installed")
+        NSApp.setActivationPolicy(.accessory)
+        let menu = NSMenu(title: "Main")
+        let appItem = NSMenuItem(title: "App", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "App")
+        for (title, key, modifiers) in sentinelKeys {
+            let item = NSMenuItem(title: title, action: #selector(Sentinel.fire(_:)), keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            item.target = sentinel
+            submenu.addItem(item)
+        }
+        appItem.submenu = submenu
+        menu.addItem(appItem)
+        NSApp.mainMenu = menu
+        NSApp.finishLaunching()
     }()
     static func start() { _ = launched }
-
-    /// Cases whose failure would show a menu or panel on this screen, or switch on secure
-    /// keyboard input for every app, run only in CI, never at a Mac where a person works.
-    static var allowsHostWideEffects: Bool { ProcessInfo.processInfo.environment["CI"] == "true" }
 }
 
 /// Serves the bundled probe from one loopback port. Two servers make two origins.
 final class ProbeServer: @unchecked Sendable {
     let listener: NWListener
     let root: URL
+    /// Files served by name from outside the bundle, such as a video made by the test.
+    let extra: [String: URL]
     private(set) var port: UInt16 = 0
     private let queue = DispatchQueue(label: "probe-server")
 
-    init(root: URL) throws {
+    init(root: URL, extra: [String: URL] = [:]) throws {
         self.root = root
+        self.extra = extra
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -52,28 +108,51 @@ final class ProbeServer: @unchecked Sendable {
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [root] data, _, _, _ in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [root, extra] data, _, _, _ in
             let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             let path = request.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
             let name = String(path.split(separator: "?").first ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            let file = root.appendingPathComponent(name.isEmpty ? "probe.html" : name)
+            let file = extra[name] ?? root.appendingPathComponent(name.isEmpty ? "probe.html" : name)
             let body = name.contains("..") ? nil : try? Data(contentsOf: file)
-            let type = file.pathExtension == "js" ? "text/javascript" : "text/html; charset=utf-8"
-            var head = body == nil ? "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n"
-                : "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body!.count)\r\n"
+            let type = switch file.pathExtension {
+            case "js": "text/javascript"
+            case "mp4": "video/mp4"
+            default: "text/html; charset=utf-8"
+            }
+            var head: String, payload = Data()
+            if let body {
+                // Media loads ask for byte ranges.
+                let range = request.split(separator: "\r\n").first { $0.lowercased().hasPrefix("range: bytes=") }
+                    .map { $0.dropFirst("range: bytes=".count).split(separator: "-", omittingEmptySubsequences: false) }
+                if let range, let start = Int(range.first ?? ""), start < body.count {
+                    let end = min(Int(range.count > 1 ? range[1] : "") ?? body.count - 1, body.count - 1)
+                    payload = body.subdata(in: start..<(end + 1))
+                    head = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes \(start)-\(end)/\(body.count)\r\n"
+                } else {
+                    payload = body
+                    head = "HTTP/1.1 200 OK\r\n"
+                }
+                head += "Content-Type: \(type)\r\nAccept-Ranges: bytes\r\nContent-Length: \(payload.count)\r\n"
+            } else {
+                head = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n"
+            }
             head += "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(head.utf8) + (body ?? Data()), completion: .contentProcessed { _ in connection.cancel() })
+            connection.send(content: Data(head.utf8) + payload, completion: .contentProcessed { _ in connection.cancel() })
         }
     }
 }
 
-enum ProbeVisibility: String {
-    /// Option 3: the tab window is never ordered in, as agent tabs are today.
+enum ProbeVisibility: String, CaseIterable {
+    /// B1: the tab window is never ordered in, as agent tabs are today.
     case hidden
-    /// Option 2: ordered in at a position off every display, with WebKit's occlusion detection off.
+    /// A: ordered in at a position off every display, with WebKit's private occlusion switch off.
     case offscreen
-    /// Option 2 without the private switch: ordered in off every display, occlusion detection on.
+    /// Ordered in off every display, occlusion detection on.
     case offscreenOccludable
+    /// B3: a transparent, click-through window with one column of points on the main display.
+    case invisibleOnScreen
+    /// B4: hidden, with `WKPreferences.inactiveSchedulingPolicy` set to `none`.
+    case hiddenInactivePolicyNone
 }
 
 /// One viewed probe tab: the host window, the web view, the injector, and the snapshot source.
@@ -100,9 +179,8 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         window.presentsAsKey = presentsAsKey
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = Self.store
-        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let configuration = Self.configuration()
+        if visibility == .hiddenInactivePolicyNone { configuration.preferences.inactiveSchedulingPolicy = .none }
         if installsViewScript { RemoteViewPageScript.install(into: configuration, handler: nativeUI) }
         webView = RemoteViewWebView(frame: NSRect(origin: .zero, size: size), configuration: configuration)
         injector = RemoteViewInjector(webView: webView)
@@ -111,7 +189,17 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
         webView.navigationDelegate = self
         webView.uiDelegate = nativeUI
         window.contentView = webView
-        if visibility != .hidden {
+        nativeUI.onNotice = { [injector] notice in
+            if case let .focus(kind, _) = notice { injector.focusKind = kind }
+        }
+        if visibility == .invisibleOnScreen, let screen = NSScreen.main {
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.sharingType = .none
+            window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+            window.setFrameOrigin(NSPoint(x: screen.frame.maxX - 1, y: screen.frame.minY))
+            window.orderFrontRegardless()
+        } else if visibility == .offscreen || visibility == .offscreenOccludable {
             // WebKit's private switch, as its own test tools use it; test code only.
             let selector = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
             if visibility == .offscreen, webView.responds(to: selector) {
@@ -125,6 +213,17 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
         }
         window.makeFirstResponder(webView)
     }
+
+    /// Every probe web view's configuration: the shared non-persistent store.
+    static func configuration() -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = store
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        return configuration
+    }
+
+    /// Whether the off-display position is off every attached display.
+    var isOffEveryDisplay: Bool { !NSScreen.screens.contains { $0.frame.intersects(window.frame) } }
 
     func load(_ servers: ProbeServers, page: String = "probe.html") async throws {
         let url = URL(string: "http://127.0.0.1:\(servers.main.port)/\(page)?framePort=\(servers.frame.port)")!
@@ -141,6 +240,7 @@ final class ProbeTab: NSObject, WKNavigationDelegate {
     }
 
     func close() {
+        window.presentsAsKey = false
         webView.stopLoading()
         window.orderOut(nil)
         window.close()
@@ -205,9 +305,9 @@ final class ProbeServers: @unchecked Sendable {
     let main: ProbeServer
     let frame: ProbeServer
 
-    init() throws {
+    init(extra: [String: URL] = [:]) throws {
         let root = try XCTUnwrap(Bundle.module.url(forResource: "ViewProbe", withExtension: nil))
-        main = try ProbeServer(root: root)
+        main = try ProbeServer(root: root, extra: extra)
         frame = try ProbeServer(root: root)
     }
 
@@ -222,22 +322,40 @@ final class ProbeServers: @unchecked Sendable {
     }
 }
 
-/// What the host's person would notice: the active app, the key window, and the clipboard.
+/// What the host's person would notice: the frontmost app, this process's key window and
+/// active state, the general and find pasteboards, and the sentinel menu items.
 @MainActor
 struct HostFocus: Equatable {
+    let frontmost: String?
     let keyWindow: ObjectIdentifier?
     let appActive: Bool
     let pasteboardChangeCount: Int
+    let findPasteboardChangeCount: Int
+    let menuActions: [String]
 
     static func now() -> HostFocus {
-        HostFocus(keyWindow: NSApp.keyWindow.map(ObjectIdentifier.init), appActive: NSApp.isActive,
-                  pasteboardChangeCount: NSPasteboard.general.changeCount)
+        let front = NSWorkspace.shared.frontmostApplication
+        return HostFocus(frontmost: front.map { $0.bundleIdentifier ?? "pid \($0.processIdentifier)" },
+                         keyWindow: NSApp.keyWindow.map(ObjectIdentifier.init), appActive: NSApp.isActive,
+                         pasteboardChangeCount: NSPasteboard.general.changeCount,
+                         findPasteboardChangeCount: NSPasteboard(name: .find).changeCount,
+                         menuActions: ProbeApplication.sentinel.fired)
     }
 
-    /// The frontmost app is never this process. Another app may come forward because the
-    /// person switched apps; that is not a failure of injection.
     static var thisProcessIsFrontmost: Bool {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+    }
+}
+
+/// Another window of the process: counts the keys and key equivalents AppKit routes to it.
+@MainActor
+final class KeySentinelWindow: NSWindow {
+    private(set) var keys = 0
+    override var canBecomeKey: Bool { true }
+    override func keyDown(with event: NSEvent) { keys += 1 }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        keys += 1
+        return true
     }
 }
 

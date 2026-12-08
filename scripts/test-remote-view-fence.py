@@ -2,6 +2,8 @@
 import copy
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -59,9 +61,42 @@ class FenceTests(unittest.TestCase):
         ):
             self.assertTrue(fence.source_errors(self.tree(files)), files)
 
-    def test_binary_with_fenced_strings_fails(self):
-        root = self.tree({'bin': 'header town.vapor.view trailer'})
-        self.assertTrue(fence.binary_errors(root / 'bin'))
+    def test_capability_and_shape_probes_fail(self):
+        """A review's bypasses: each passed the name-based check."""
+        fenced = f'Sources/{fence.TARGET}/RemoteViewInjector.swift'
+        for files in (
+            # Code in an #else branch compiles in release.
+            {fenced: '#if VAPOR_REMOTE_VIEW_LAB\nimport AppKit\n#else\nfunc leak() {}\n#endif\n'},
+            # Code between two fenced blocks.
+            {fenced: '#if VAPOR_REMOTE_VIEW_LAB\n#endif\nfunc leak() {}\n#if VAPOR_REMOTE_VIEW_LAB\n#endif\n'},
+            # Injection copied into a product target under new names.
+            {fenced: FENCED, 'Sources/VaporBrowser/Pointer.swift':
+                'let e = NSEvent.mouseEvent(with: .leftMouseDown, location: p, modifierFlags: [], timestamp: 0, '
+                'windowNumber: n, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)\nview.mouseDown(with: e!)\n'},
+            # The private selector used from product code.
+            {fenced: FENCED, 'Sources/VaporBrowser/Tab.swift': 'let s = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")\n'},
+            {fenced: FENCED, 'Sources/VaporBrowser/Window.swift': 'override var isKeyWindow: Bool { true }\n'},
+            {fenced: FENCED, 'Sources/VaporBrowserUI/Bridge.mm': '[view insertText:@"x" replacementRange:r];\n'},
+            {fenced: FENCED, 'Resources/lab.json': '{"world": "town.vapor.view"}\n'},
+            {fenced: FENCED, f'Tests/{fence.TESTS}/Probe.swift': 'func leak() {}\n'},
+        ):
+            self.assertTrue(fence.source_errors(self.tree(files)), files)
+        nested = '#if VAPOR_REMOTE_VIEW_LAB\n#if os(macOS)\nlet a = 1\n#else\nlet a = 2\n#endif\n#endif\n'
+        self.assertIsNone(fence.wrapper_error(nested))
+
+    def test_binary_with_fenced_strings_or_capabilities_fails(self):
+        for text in ('header town.vapor.view trailer', 'sel _setWindowOcclusionDetectionEnabled: end',
+                     'x insertText:replacementRange: y', 'VTCompressionSessionCreate'):
+            root = self.tree({'bin': text})
+            self.assertTrue(fence.binary_errors(root / 'bin'), text)
+
+    @unittest.skipUnless(shutil.which('cc') and shutil.which('nm'), 'needs a C compiler and nm')
+    def test_symbols_are_read_with_nm(self):
+        root = self.tree({'clean.c': 'int vapor_probe_clean = 1;\n', 'lab.c': 'int RemoteViewProbeSymbol = 1;\n'})
+        for name in ('clean', 'lab'):
+            subprocess.run(['cc', '-c', str(root / f'{name}.c'), '-o', str(root / f'{name}.o')], check=True)
+        self.assertEqual(fence.binary_errors(root / 'clean.o'), [])
+        self.assertTrue(any('symbols' in error for error in fence.binary_errors(root / 'lab.o')))
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 python3 "$ROOT_DIR/scripts/test-budget-runner-tests.py"
 python3 "$ROOT_DIR/scripts/test-remote-view-fence.py"
+python3 "$ROOT_DIR/scripts/test-remote-view-measurements.py"
 TEST_LIST="$(mktemp)"
 trap 'rm -f "$TEST_LIST"' EXIT
 # Strictly build the CLI executable and discover every test target before timing native execution.

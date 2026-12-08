@@ -166,6 +166,73 @@ public enum RemoteViewKeyTable {
     }
 }
 
+/// Text the host refuses whatever the page would do with it.
+public enum RemoteViewTextPolicy {
+    /// macOS forces Roman input in a password field, so an input method has nothing to
+    /// compose there; a composition into one would put marked text where the person
+    /// types a secret. Committed text is allowed.
+    public static func refusal(for message: RemoteViewInputMessage, focusKind: String?) -> String? {
+        switch message {
+        case .compose, .commitComposition:
+            focusKind == "password" ? "composition into a password field" : nil
+        default:
+            nil
+        }
+    }
+}
+
+/// When the snapshot source takes its next frame, with no page script: the host paces
+/// itself. A burst starts on each input from the controlling viewer, on each change hint,
+/// and when a floor check finds a changed thumbnail; during a burst the source snapshots
+/// as fast as it can, no faster than `cap`, and the burst ends `quiet` after the last of
+/// them. Between bursts a floor check compares a thumbnail every `floorControlling` while
+/// a viewer controls, every `floorWatching` otherwise, and sends nothing when it matches.
+public struct RemoteViewSnapshotPacer: Equatable, Sendable {
+    public enum Step: Equatable, Sendable {
+        /// Take a frame and send it.
+        case frame
+        /// Take a frame and send it only if its thumbnail changed.
+        case floorCheck
+    }
+
+    public let cap: TimeInterval
+    public let quiet: TimeInterval
+    public let floorControlling: TimeInterval
+    public let floorWatching: TimeInterval
+    public var controlling: Bool
+    public private(set) var burstUntil: TimeInterval?
+    public private(set) var last: TimeInterval?
+
+    public init(cap: TimeInterval = 1.0 / 30, quiet: TimeInterval = 0.3, floorControlling: TimeInterval = 0.25,
+                floorWatching: TimeInterval = 0.5, controlling: Bool = true) {
+        self.cap = cap
+        self.quiet = quiet
+        self.floorControlling = floorControlling
+        self.floorWatching = floorWatching
+        self.controlling = controlling
+    }
+
+    /// An input from the controlling viewer, or a change hint, at `time`.
+    public mutating func poke(at time: TimeInterval) {
+        burstUntil = max(burstUntil ?? 0, time + quiet)
+    }
+
+    /// When to take the next frame, and what to do with it.
+    public func next(now: TimeInterval) -> (at: TimeInterval, step: Step) {
+        guard let last else { return (now, .frame) }
+        if let until = burstUntil, now < until { return (max(now, last + cap), .frame) }
+        return (max(now, last + (controlling ? floorControlling : floorWatching)), .floorCheck)
+    }
+
+    /// Record a frame taken at `time`. A changed thumbnail starts a burst, or keeps one going,
+    /// so a burst ends only after `quiet` with no input, no hint, and no change.
+    public mutating func took(at time: TimeInterval, step: Step, changed: Bool) {
+        last = time
+        if changed { poke(at: time) }
+        if let until = burstUntil, time >= until { burstUntil = nil }
+    }
+}
+
 /// When the snapshot source takes its next frame. A damage hint asks for a frame at once;
 /// while hints keep coming, the interval doubles up to `slowest`; a floor timer checks a
 /// thumbnail at `floor` so changes the page script cannot see still show, and a still

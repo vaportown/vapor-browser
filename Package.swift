@@ -45,7 +45,7 @@ packageTargets.append(
 packageTargets.append(
     .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore"])
 )
-// Remote view frame sources, input injection, and encoding (design slice 16.2).
+// Remote view frame sources, input injection, and encoding.
 // Fenced twice until the view channel, the hold, and the presence check ship:
 // no product or non-test target depends on this target, and its sources compile
 // only when VAPOR_REMOTE_VIEW_LAB is defined, which happens in debug builds alone.

@@ -4,8 +4,9 @@ import Carbon
 import XCTest
 @testable import VaporBrowserRemoteView
 
-/// The input table on the probe page, in a tab window that is never ordered in.
-final class RemoteViewInputTests: XCTestCase {
+/// The input table on the probe page, in a tab window that is never ordered in, in an
+/// accessory process with a main menu, as the browser runs. CI only.
+final class RemoteViewInputTests: ProbeTestCase {
     @MainActor
     private final class Session {
         let tab: ProbeTab
@@ -60,6 +61,7 @@ final class RemoteViewInputTests: XCTestCase {
     func testPointerScrollAndKeysArriveTrustedWithoutMovingHostFocus() async throws {
         let (servers, session) = try await open()
         let tab = session.tab
+        defer { tab.close(); servers.stop() }
         var record: [String: Any] = [:]
 
         // Clicks with click counts and modifiers.
@@ -153,8 +155,6 @@ final class RemoteViewInputTests: XCTestCase {
         session.send(.releaseAll)
         XCTAssertEqual(HostFocus.now(), session.before)
         QualificationRecord.set("input_pointer_scroll_keys", record)
-        tab.close()
-        servers.stop()
     }
 
     // spec: remote-view.input.text-as-characters (not yet in the public spec)
@@ -162,6 +162,7 @@ final class RemoteViewInputTests: XCTestCase {
     func testTextAndCompositionsArriveAsCharacters() async throws {
         let (servers, session) = try await open()
         let tab = session.tab
+        defer { tab.close(); servers.stop() }
         try await tab.click("text")
         let ok5 = try await tab.until { try await tab.js("document.activeElement.id") as? String == "text" }
         XCTAssertTrue(ok5)
@@ -226,8 +227,6 @@ final class RemoteViewInputTests: XCTestCase {
         XCTAssertEqual(session.outcomes.filter { $0 != .injected }, [])
         XCTAssertEqual(HostFocus.now(), session.before)
         QualificationRecord.set("input_text_and_compositions", record)
-        tab.close()
-        servers.stop()
     }
 
     // spec: remote-view.input.stale-geometry (not yet in the public spec)
@@ -235,6 +234,7 @@ final class RemoteViewInputTests: XCTestCase {
     func testInputAimedAtAFrameBeforeAResizeIsDropped() async throws {
         let (servers, session) = try await open()
         let tab = session.tab
+        defer { tab.close(); servers.stop() }
         let point = try await tab.center(of: "text")
         let old = tab.injector.geometry.current.epoch
         tab.injector.resize(to: CGSize(width: 1000, height: 800))
@@ -255,8 +255,6 @@ final class RemoteViewInputTests: XCTestCase {
         XCTAssertTrue(ok12)
         let value13 = try await session.events("mousedown").count
         XCTAssertEqual(value13, 1)
-        tab.close()
-        servers.stop()
     }
 
     /// Without the key-window override the page sees itself unfocused. Recorded for the
@@ -265,6 +263,7 @@ final class RemoteViewInputTests: XCTestCase {
     func testWithoutTheKeyOverrideThePageReportsNoFocus() async throws {
         let (servers, session) = try await open(presentsAsKey: false)
         let tab = session.tab
+        defer { tab.close(); servers.stop() }
         try await tab.click("text")
         session.send(.text("abc"))
         let arrived = try await session.waitForValue("text", "abc")
@@ -274,42 +273,88 @@ final class RemoteViewInputTests: XCTestCase {
             XCTAssertEqual(row.needsKeyOverride, !focus)
         }
         XCTAssertEqual(HostFocus.now(), session.before)
-        tab.close()
-        servers.stop()
     }
 
-    /// A password field with the override on: committed text, a composition, and whether
-    /// WebKit turns on secure keyboard input for every app on the host. CI only.
+    /// A password field with the override on: committed text arrives, the injector refuses
+    /// a composition, and secure keyboard input, which WebKit turns on for every app on the
+    /// host, is off once the tab window closes.
+    // spec: remote-view.input.secure-input-released (not yet in the public spec)
     @MainActor
-    func testPasswordFieldTextAndSecureInput() async throws {
-        guard ProbeApplication.allowsHostWideEffects else {
-            QualificationRecord.set("input_password", ["run": "CI only: secure keyboard input affects every app on the host"])
-            return
-        }
+    func testPasswordFieldTakesTextRefusesCompositionAndReleasesSecureInput() async throws {
         let (servers, session) = try await open()
         let tab = session.tab
+        defer { tab.close(); servers.stop() }
         try await tab.click("password")
-        let ok14 = await tab.until { tab.nativeUI.notices.contains(.focus(kind: "password", sensitive: true)) }
-        XCTAssertTrue(ok14)
-        // WebKit turns secure keyboard input on from the field's editor state, which arrives late.
-        let secureWhileFocused = await tab.until(2) { IsSecureEventInputEnabled() }
+        let focused = await tab.until { tab.injector.focusKind == "password" }
+        XCTAssertTrue(focused)
         session.send(.text("hunter2"))
-        let ok15 = try await session.waitForValue("password", "hunter2")
-        XCTAssertTrue(ok15)
-        session.send(.compose(text: "か", selected: NSRange(location: 1, length: 0), replacement: nil))
-        session.send(.commitComposition)
-        let composed = try await session.waitForValue("password", "hunter2か")
-        try await tab.click("text")
-        // Measured, not asserted: on macOS 26 WebKit sometimes keeps secure input on after the blur.
-        let offAfterBlur = await tab.until(3) { !IsSecureEventInputEnabled() }
+        let typed = try await session.waitForValue("password", "hunter2")
+        XCTAssertTrue(typed)
+        // The injector refuses, whatever WebKit would do with it.
+        XCTAssertEqual(session.send(.compose(text: "か", selected: NSRange(location: 1, length: 0), replacement: nil)),
+                       .dropped("composition into a password field"))
+        XCTAssertEqual(session.send(.commitComposition), .dropped("composition into a password field"))
+        let value = try await session.value("password")
+        XCTAssertEqual(value, "hunter2")
         tab.close()
-        let offAfterClose = await tab.until(3) { !IsSecureEventInputEnabled() }
-        QualificationRecord.set("input_password", ["secure_input_while_focused": secureWhileFocused,
-                                                   "secure_input_off_within_3s_of_blur": offAfterBlur,
-                                                   "secure_input_off_within_3s_of_close": offAfterClose,
-                                                   "composition_accepted": composed])
-        XCTAssertTrue(offAfterClose, "secure input left on after the tab window closed")
-        servers.stop()
+        let released = await tab.until(3) { !IsSecureEventInputEnabled() }
+        XCTAssertTrue(released, "secure input left on after the tab window closed")
+    }
+
+    /// WebKit sends a key-down the page did not handle back through `NSApp.sendEvent`. For
+    /// injected keys the guard drops it there: no menu key equivalent fires, no pasteboard
+    /// changes, and no other window of the process sees the key.
+    // spec: remote-view.input.host-focus-kept (not yet in the public spec)
+    @MainActor
+    func testInjectedKeysThePageLeavesReachNoMenuPasteboardOrWindow() async throws {
+        let servers = try ProbeServers()
+        try await servers.start()
+        let tab = ProbeTab(size: CGSize(width: 1280, height: 860), visibility: .hidden)
+        let other = KeySentinelWindow(contentRect: NSRect(x: -12000, y: -10000, width: 200, height: 200),
+                                      styleMask: [.titled], backing: .buffered, defer: false)
+        defer { tab.close(); other.orderOut(nil); other.close(); servers.stop() }
+        try await tab.load(servers)
+        other.isReleasedWhenClosed = false
+        other.orderBack(nil)
+        other.makeKey()
+        let otherIsKey = NSApp.keyWindow === other
+        ProbeApplication.sentinel.reset()
+        let session = Session(tab: tab)
+        try await tab.click("panel")
+        try await tab.js("probe.clearLog(); true")
+        let swallowedBefore = RemoteViewKeyResendGuard.swallowed
+        let keys: [(String, String, RemoteViewModifiers)] = [
+            ("KeyQ", "q", .command), ("KeyW", "w", .command), ("KeyF", "f", .command), ("KeyH", "h", .command),
+            ("KeyE", "e", .command), ("KeyL", "l", [.command, .shift]), ("F5", "F5", []), ("Escape", "Escape", []),
+        ]
+        for (code, key, modifiers) in keys {
+            XCTAssertEqual(session.send(.key(code: code, key: key, modifiers: modifiers, down: true)), .injected, code)
+            session.send(.key(code: code, key: key, modifiers: modifiers, down: false))
+        }
+        // Not in the key table: dropped before it is built.
+        XCTAssertEqual(session.send(.key(code: "Comma", key: ",", modifiers: .command, down: true)), .dropped("unknown key"))
+        let arrived = try await tab.until(2) { try await session.events("keydown").count >= keys.count }
+        XCTAssertTrue(arrived, "the page did not see every injected key")
+        let resent = await tab.until(2) { RemoteViewKeyResendGuard.swallowed - swallowedBefore >= keys.count }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let swallowed = RemoteViewKeyResendGuard.swallowed - swallowedBefore
+        XCTAssertEqual(ProbeApplication.sentinel.fired, [], "an injected key reached a menu key equivalent")
+        XCTAssertEqual(other.keys, 0, "an injected key reached another window")
+        XCTAssertEqual(HostFocus.now(), session.before)
+
+        // Control: the same Command-Q not built by the injector reaches the menu through sendEvent.
+        let control = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                                     timestamp: ProcessInfo.processInfo.systemUptime,
+                                                     windowNumber: tab.window.windowNumber, context: nil, characters: "q",
+                                                     charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 0x0C))
+        NSApp.sendEvent(control)
+        let controlFired = ProbeApplication.sentinel.fired
+        ProbeApplication.sentinel.reset()
+        QualificationRecord.set("input_key_resend", ["keys": keys.count, "resent_and_dropped": swallowed,
+                                                     "every_unhandled_key_resent": resent,
+                                                     "other_window_was_key": otherIsKey,
+                                                     "control_reached_menu": controlFired])
+        XCTAssertGreaterThan(swallowed, 0, "WebKit resent no unhandled key, so the guard was not exercised")
     }
 }
 #endif

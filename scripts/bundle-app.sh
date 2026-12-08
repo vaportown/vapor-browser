@@ -90,13 +90,9 @@ if [[ ! -x "$BINARY_PATH" ]]; then
 fi
 
 # Remote view frame sources, input injection, and encoding never ship before their
-# access boundary does. Refuse to bundle a binary that carries any of it.
-for marker in VaporBrowserRemoteView RemoteViewInjector SnapshotFrameSource RemoteViewEncoder town.vapor.view townVaporView; do
-    if grep -qa "$marker" "$BINARY_PATH" "$WORKER_PATH"; then
-        echo "error: $marker found in a shipping binary; remote view code must stay fenced" >&2
-        exit 1
-    fi
-done
+# access boundary does. Refuse to bundle a binary that carries any of it; the check's
+# lists of names, capabilities, and selectors live in one place.
+python3 "$REPO_ROOT/scripts/check-remote-view-fence.py" --root "$REPO_ROOT" --binary "$BINARY_PATH" --binary "$WORKER_PATH"
 
 SPARKLE_SRC="$REPO_ROOT/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 if [[ ! -d "$SPARKLE_SRC" ]]; then

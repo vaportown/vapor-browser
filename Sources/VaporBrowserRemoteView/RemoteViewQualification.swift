@@ -2,39 +2,54 @@
 import Foundation
 
 /// What was measured for the snapshot source on each macOS major version, and the page
-/// visibility option a view uses there. `RemoteViewQualificationTests` measures the running
-/// macOS and fails when it has no row here or disagrees with its row.
+/// arrangement a view uses there. The measurement job (`RemoteViewMeasurementTests`) measures
+/// the running macOS and fails when it has no row here or disagrees with a measured value.
+/// `nil` means not measured, or not measured reliably.
 public struct RemoteViewQualification: Equatable, Sendable {
-    public enum Visibility: String, Sendable {
-        /// The tab window ordered in at a position off every display, with WebKit's window
-        /// occlusion detection off, so the page stays visible: animation frames, timers, and
-        /// the damage script run.
-        case offscreenOrdered
-        /// The window stays hidden and each snapshot forces a rendering update. The page is
-        /// hidden between frames.
-        case hidden
+    public enum Arrangement: String, Sendable {
+        /// The tab window stays hidden and the host paces snapshots; each snapshot forces a
+        /// rendering update, and the page is hidden between frames. Public API only.
+        case hiddenHostPaced
+        /// A transparent, click-through window with a point on an awake display, so the page
+        /// stays visible. Public API only; used where it qualifies.
+        case invisibleOnScreen
     }
 
     public let macOSMajor: Int
-    public let visibility: Visibility
-    /// Animation frames and the damage script run while the window is hidden.
+    public let arrangement: Arrangement
+    /// Animation frames, and so the damage script's hints, run while the window is hidden.
     public let damageScriptRunsHidden: Bool
-    /// An ordered-in window off every display counts as occluded, and so hidden, unless
-    /// WebKit's private `_windowOcclusionDetectionEnabled` switch is off.
-    public let needsOcclusionSwitch: Bool
-    /// In-page content a snapshot leaves out: `webgl`, `accelerated_canvas`, `video`, `cross_origin_frame`.
-    public let snapshotMisses: Set<String>
+    /// The view script's `MutationObserver` hint arrives from a hidden page after a change
+    /// the page makes on its own.
+    public let mutationHintsRunHidden: Bool?
+    /// A window ordered in off every display, with WebKit's private
+    /// `_windowOcclusionDetectionEnabled` switch off, keeps animation frames running.
+    /// Recorded for the measurement only; no arrangement uses it.
+    public let privateSwitchKeepsPageLive: Bool?
+    /// A transparent, click-through window on an awake display keeps animation frames running.
+    public let invisibleWindowKeepsPageLive: Bool?
+    /// `WKPreferences.inactiveSchedulingPolicy = .none` keeps animation frames running in a hidden window.
+    public let inactivePolicyKeepsPageLive: Bool?
+    /// In-page content a snapshot leaves out or shows still while it moves: `webgl`,
+    /// `accelerated_canvas`, `video`, `cross_origin_frame`. `nil` until motion is measured.
+    public let snapshotMisses: Set<String>?
     /// The page reports focus only with the key-window override.
     public let needsKeyOverride: Bool
     /// Where the row was measured.
     public let measuredOn: String
 
     public static let table: [RemoteViewQualification] = [
-        RemoteViewQualification(macOSMajor: 26, visibility: .offscreenOrdered, damageScriptRunsHidden: false,
-                                needsOcclusionSwitch: true, snapshotMisses: [], needsKeyOverride: true,
+        // The private switch kept animation frames at 32, 4, 0, 0, and 30 a second across
+        // five CI runs: not reliable.
+        RemoteViewQualification(macOSMajor: 26, arrangement: .hiddenHostPaced, damageScriptRunsHidden: false,
+                                mutationHintsRunHidden: nil, privateSwitchKeepsPageLive: false,
+                                invisibleWindowKeepsPageLive: nil, inactivePolicyKeepsPageLive: nil,
+                                snapshotMisses: nil, needsKeyOverride: true,
                                 measuredOn: "Apple M1 virtual machine in CI, macOS 26.7.2"),
-        RemoteViewQualification(macOSMajor: 27, visibility: .offscreenOrdered, damageScriptRunsHidden: false,
-                                needsOcclusionSwitch: true, snapshotMisses: [], needsKeyOverride: true, measuredOn: "Apple M5 Max, macOS 27.2.1"),
+        RemoteViewQualification(macOSMajor: 27, arrangement: .hiddenHostPaced, damageScriptRunsHidden: false,
+                                mutationHintsRunHidden: nil, privateSwitchKeepsPageLive: true,
+                                invisibleWindowKeepsPageLive: nil, inactivePolicyKeepsPageLive: nil,
+                                snapshotMisses: nil, needsKeyOverride: true, measuredOn: "Apple M5 Max, macOS 27.2.1"),
     ]
 
     public static func row(forMajor major: Int) -> RemoteViewQualification? {

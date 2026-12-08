@@ -77,7 +77,7 @@
   }
 
   // Counters the measurement reads: whether timers and animation frames run.
-  const counters = { raf: 0, timeouts: 0 };
+  const counters = { raf: 0, timeouts: 0, mutatedAt: 0 };
   const tick = () => { counters.raf++; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   setInterval(() => { counters.timeouts++; }, 10);
@@ -90,5 +90,10 @@
     counters: () => Object.assign({ visibility: document.visibilityState }, counters),
     rect: (id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; },
     mutate: () => { document.getElementById('panel').dataset.mutation = String(Date.now()); },
+    // A change the page makes on its own, from its own timer; the time it happened.
+    scheduleMutation: (ms) => {
+      counters.mutatedAt = 0;
+      setTimeout(() => { counters.mutatedAt = Date.now(); document.getElementById('panel').dataset.own = String(counters.mutatedAt); }, ms);
+    },
   };
 })();

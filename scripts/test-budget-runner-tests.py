@@ -38,6 +38,19 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.qualifies(passed, 6001, 6000))
         self.assertFalse(runner.qualifies(failed, 1, 6000))
 
+    def test_remote_view_web_view_cases_need_the_workflow_switch(self):
+        pure = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        web = 'VaporBrowserRemoteViewTests.RemoteViewInputTests/testB'
+        measure = 'VaporBrowserRemoteViewTests.RemoteViewMeasurementTests/testC'
+        child = 'VaporBrowserRemoteViewTests.RemoteViewSecureInputChild/testD'
+        cases = [pure, web, measure, child]
+        ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true'}
+        self.assertEqual(runner.required_view_cases(cases, ci), [pure, web])
+        for environ in ({}, {'CI': 'true'}, {'VAPOR_VIEW_HOST_TESTS': '1'}, {'GITHUB_ACTIONS': 'true', 'CI': 'true'}):
+            self.assertEqual(runner.required_view_cases(cases, environ), [pure])
+        with self.assertRaises(ValueError):
+            runner.required_view_cases([measure, web], {})
+
     def test_only_explicit_independent_cases_leave_original_native_process(self):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'

@@ -35,7 +35,9 @@ public enum RemoteViewPageScript {
         requestAnimationFrame(flush);
       };
       const watch = () => {
-        new MutationObserver(() => hint('mutation')).observe(document, {
+        // The observer's callback runs as a microtask, so it needs no animation frame: a
+        // hidden page, which runs none, still sends this hint at once.
+        new MutationObserver(() => { hint('mutation'); post({ type: 'mutated', top }); }).observe(document, {
           subtree: true, childList: true, attributes: true, characterData: true,
         });
       };

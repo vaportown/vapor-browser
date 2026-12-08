@@ -49,6 +49,8 @@ public enum RemoteViewNotice: Equatable, Sendable {
     case focus(kind: String, sensitive: Bool)
     case contextMenuSuppressed
     case damage(kinds: [String])
+    /// The page's DOM changed; sent without waiting for an animation frame.
+    case mutated
 }
 
 /// Answers the page's dialogs, permission requests, and file requests during a view.
@@ -60,7 +62,7 @@ public final class RemoteViewNativeUI: NSObject, WKUIDelegate, WKScriptMessageHa
 
     /// Notices in the order they happened.
     public private(set) var notices: [RemoteViewNotice] = []
-    public var onNotice: ((RemoteViewNotice) -> Void)?
+    public var onNotice: (@MainActor (RemoteViewNotice) -> Void)?
     /// Set while a viewer controls the page; returns the viewer's answer.
     public var controllingViewer: ((RemoteViewNotice) async -> DialogAnswer)?
     /// Supplies files the viewer chose; `nil` cancels the request.
@@ -133,6 +135,8 @@ public final class RemoteViewNativeUI: NSObject, WKUIDelegate, WKScriptMessageHa
             let options = (body["options"] as? [[String: Any]] ?? []).compactMap { $0["value"] as? String }
             notify(.picker(id: (body["id"] as? NSNumber)?.intValue ?? 0, kind: body["kind"] as? String ?? "",
                            value: body["value"] as? String ?? "", options: options))
+        case "mutated":
+            notify(.mutated)
         case "contextmenu-suppressed":
             notify(.contextMenuSuppressed)
         default:

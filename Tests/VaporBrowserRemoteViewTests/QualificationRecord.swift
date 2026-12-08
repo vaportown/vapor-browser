@@ -39,7 +39,7 @@ enum QualificationRecord {
             "build": sysctl("kern.osversion"),
             "model": sysctl("hw.model"),
             "chip": sysctl("machdep.cpu.brand_string"),
-            "ci": ProcessInfo.processInfo.environment["CI"] == "true",
+            "github_actions": ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
         ]
     }
 
@@ -49,12 +49,6 @@ enum QualificationRecord {
         let sorted = seconds.sorted()
         let rank = Int((p * Double(sorted.count)).rounded(.up)) - 1
         return (sorted[min(max(rank, 0), sorted.count - 1)] * 10_000).rounded() / 10
-    }
-
-    /// Sample counts: small enough for the required test budget, larger on request.
-    static func samples(_ standard: Int) -> Int {
-        let factor = Int(ProcessInfo.processInfo.environment["VAPOR_VIEW_SAMPLES_FACTOR"] ?? "") ?? 1
-        return standard * max(factor, 1)
     }
 }
 #endif

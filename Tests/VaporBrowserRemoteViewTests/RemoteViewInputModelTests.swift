@@ -83,5 +83,49 @@ final class RemoteViewInputModelTests: XCTestCase {
         pacer.took(at: time, changed: true)
         XCTAssertTrue(pacer.next().floorCheck)
     }
+
+    func testCompositionsIntoAPasswordFieldAreRefused() {
+        let compose = RemoteViewInputMessage.compose(text: "か", selected: NSRange(location: 1, length: 0), replacement: nil)
+        XCTAssertEqual(RemoteViewTextPolicy.refusal(for: compose, focusKind: "password"), "composition into a password field")
+        XCTAssertEqual(RemoteViewTextPolicy.refusal(for: .commitComposition, focusKind: "password"), "composition into a password field")
+        XCTAssertNil(RemoteViewTextPolicy.refusal(for: .text("hunter2"), focusKind: "password"))
+        for kind in [nil, "text", "one-time-code", "textarea"] {
+            XCTAssertNil(RemoteViewTextPolicy.refusal(for: compose, focusKind: kind))
+        }
+    }
+
+    func testTheHostPacesSnapshotsInBurstsWithAFloorCheck() {
+        var pacer = RemoteViewSnapshotPacer()
+        XCTAssertEqual(pacer.next(now: 0).step, .frame)
+        pacer.took(at: 0, step: .frame, changed: true)
+        // The first frame changed, so a burst runs for 300 ms at no more than 30 a second.
+        XCTAssertEqual(pacer.next(now: 0.01).at, 1.0 / 30, accuracy: 1e-9)
+        XCTAssertEqual(pacer.next(now: 0.01).step, .frame)
+        // Still frames until the burst ends; then floor checks every 250 ms while controlling.
+        var time = 1.0 / 30
+        while pacer.next(now: time).step == .frame {
+            pacer.took(at: time, step: .frame, changed: false)
+            time += 1.0 / 30
+        }
+        XCTAssertEqual(time, 0.3, accuracy: 0.04)
+        let check = pacer.next(now: time)
+        XCTAssertEqual(check.step, .floorCheck)
+        XCTAssertEqual(check.at - pacer.last!, 0.25, accuracy: 1e-9)
+        pacer.took(at: check.at, step: .floorCheck, changed: false)
+        XCTAssertEqual(pacer.next(now: check.at).step, .floorCheck)
+        // Watchers only: every 500 ms.
+        pacer.controlling = false
+        XCTAssertEqual(pacer.next(now: check.at).at - check.at, 0.5, accuracy: 1e-9)
+        // An input starts a burst at once.
+        pacer.poke(at: check.at + 0.1)
+        XCTAssertEqual(pacer.next(now: check.at + 0.1).step, .frame)
+        XCTAssertEqual(pacer.next(now: check.at + 0.1).at, check.at + 0.1, accuracy: 1e-9)
+        // A floor check that finds a change starts one too.
+        var watched = RemoteViewSnapshotPacer(controlling: false)
+        watched.took(at: 0, step: .frame, changed: false)
+        XCTAssertEqual(watched.next(now: 0.1).step, .floorCheck)
+        watched.took(at: 0.5, step: .floorCheck, changed: true)
+        XCTAssertEqual(watched.next(now: 0.5).step, .frame)
+    }
 }
 #endif
