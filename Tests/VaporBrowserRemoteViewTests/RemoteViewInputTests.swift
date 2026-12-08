@@ -171,6 +171,7 @@ final class RemoteViewInputTests: ProbeTestCase {
         XCTAssertTrue(ok5)
         let known = await tab.until { tab.injector.focusKind == "text" }
         XCTAssertTrue(known)
+        session.outcomes.removeAll()
 
         // Twelve scripts and emoji with modifiers, each as one text message.
         let samples = ["Grüße, café", "Καλημέρα", "Привет", "مرحبا", "שלום", "नमस्ते", "สวัสดี", "你好世界", "こんにちは",
