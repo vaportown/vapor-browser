@@ -68,7 +68,7 @@ final class WebFilePickerTests: XCTestCase {
         XCTAssertFalse(controller.window.canBecomeKey)
         XCTAssertTrue(controller.open(uploadURL))
         let page = controller.webView
-        try await waitUntil("loading the file upload page") { page.url == uploadURL && page.title == "Upload fixture" }
+        try await waitUntil("loading the file upload page", timeout: Self.pageLoad) { page.url == uploadURL && page.title == "Upload fixture" }
 
         _ = try await step("clicking the file field") {
             try await page.evaluateJavaScript("document.querySelector('input').click(); true")
@@ -103,20 +103,28 @@ final class WebFilePickerTests: XCTestCase {
         XCTAssertTrue(controller.open(nextURL))
         try await waitUntil("revoking the picker during navigation") { presenter.dismissals == 1 && page.url == nextURL }
         presenter.responses[2]([fixture])
-        try await waitUntil("loading the new document") { page.title == "Upload fixture" && !page.isLoading }
+        // A cross-site load starts a new web content process: on a loaded 3-CPU runner it can
+        // take over 2 s, so page loads get the same 5 s bound as the browser window tests.
+        try await waitUntil("loading the new document", timeout: Self.pageLoad) { page.title == "Upload fixture" && !page.isLoading }
         let filesAfterNavigation = try await step("counting files after navigating") {
             try await page.evaluateJavaScript("document.querySelector('input').files.length") as? Int
         }
         XCTAssertEqual(filesAfterNavigation, 0)
     }
 
+    /// The bound on a page load, as in `DesktopBrowserWindowTests.waitForPage`.
+    private static let pageLoad: TimeInterval = 5
+
     @MainActor
-    private func waitUntil(_ operation: String, _ condition: () async throws -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(2)
+    private func waitUntil(_ operation: String, timeout: TimeInterval = 2, _ condition: () async throws -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
         repeat {
             if try await step(operation, condition) { return }
             try await step(operation + ", between polls") { try await Task.sleep(for: .milliseconds(10)) }
         } while Date() < deadline
+        // XCTest can report an earlier Swift error it observed instead of the one a test
+        // throws, so the step is recorded as a failure first.
+        XCTFail("timed out: \(operation)")
         throw UploadFixtureError.timeout(operation)
     }
 

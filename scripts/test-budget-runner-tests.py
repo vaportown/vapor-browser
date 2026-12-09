@@ -53,9 +53,9 @@ class BudgetRunnerTests(unittest.TestCase):
         ok, runs = self.retime([(True, 10001), (True, 12000), (True, 10391), (True, 1)])
         self.assertFalse(ok)
         self.assertEqual(len(runs), runner.ATTEMPTS)
-        # Two seconds added to the fastest M1 runs passes: on M1 a regression fails only when it
-        # puts the fastest of three over 10,000 ms, about 4 s on a median job (CI read +2 s as
-        # 12,079 then 9,171 and passed). Four seconds on the slowest judged run fails.
+        # The whole-run ceiling alone is coarse: two seconds added to the fastest M1 runs passes it
+        # (CI read +2 s as 12,079 then 9,171), and four seconds on the slowest judged run fails.
+        # native_ui_test_sum_ms is the finer check: about 3.3 s on a median M1 job.
         self.assertTrue(self.retime([(True, 6041 + 2000)])[0])
         self.assertTrue(self.retime([(True, 13706), (True, 7099 + 2000)])[0])
         self.assertFalse(self.retime([(True, 13706 + 4000), (True, 10860 + 4000), (True, 8583 + 4000)])[0])
@@ -67,22 +67,24 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.judge([(True, 100), (False, 100)], 10000))
         self.assertFalse(runner.judge([], 10000))
 
-    def test_run_times_the_native_group_again_only_when_over_and_fails_on_any_failed_run(self):
+    def test_run_judges_three_native_runs_by_each_tests_fastest_sum_and_the_whole_run_ceiling(self):
         ui = sorted(runner.INDEPENDENT_UI) + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
-                               'native_ui_test_ms': {'max': 10000, 'maxByCpu': {
-                                   'Apple M1 (Virtual)': 10000, 'Apple M2 Pro (Virtual)': 5000}}}}
+                               'native_ui_test_ms': {'max': 10000, 'maxByCpu': by_cpu(10000, 5000)},
+                               'native_ui_test_sum_ms': {'max': 9000, 'maxByCpu': by_cpu(9000, 5000)}}}
         def scenario(ui_runs, model='Apple M1 (Virtual)', view_runs=((True, 30000),), environ=None):
-            """ui_runs: (passes, elapsedMs) per native run; core passes at once."""
-            plan = [(True, 2000), *ui_runs, *view_runs]
+            """ui_runs: (passes, wall ms, each case's seconds) per native run; core passes at once.
+            The independent process holds four cases, so its sum is four times a case's time."""
+            plan = [(True, 2000, 0.1), *ui_runs, *[(ok, ms, 0.1) for ok, ms in view_runs]]
             clock, calls = [], []
-            for _, elapsed in plan:
+            for _, elapsed, _ in plan:
                 clock += [0, elapsed * 1_000_000 - 999_999]
             def execute(shards, *args, **kwargs):
-                passes = plan[len(calls)][0]
+                passes, _, seconds = plan[len(calls)]
                 calls.append(shards)
-                return [(self.shard_log(shard, passes), 0 if passes else 1) for shard in shards]
+                return [(self.shard_log(shard, passes, seconds), 0 if passes else 1) for shard in shards]
             with tempfile.TemporaryDirectory() as directory, \
                     patch.object(runner, 'execute_shards', side_effect=execute), \
                     patch.object(runner, 'bundle_for', return_value=Path(directory)), \
@@ -97,38 +99,62 @@ class BudgetRunnerTests(unittest.TestCase):
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 return code, len(calls) - 1 - len(view_runs)
-        self.assertEqual(scenario([(True, 9000)]), (0, 1))
-        self.assertEqual(scenario([(True, 10391), (True, 6506)]), (0, 2))
-        self.assertEqual(scenario([(True, 12391), (True, 12598), (True, 11085)]), (1, 3))
-        self.assertEqual(scenario([(True, 10391), (False, 5000)]), (1, 2))
-        self.assertEqual(scenario([(False, 5000)]), (1, 1))
-        # The M2 Pro limit is 5,000 ms: 6,000 three times fails there and passes on M1.
-        self.assertEqual(scenario([(True, 6000)] * 3, model='Apple M2 Pro (Virtual)'), (1, 3))
-        self.assertEqual(scenario([(True, 6000)]), (0, 1))
+        fast = (True, 6000, 1.0)
+        # Three runs always, even when the first is under both limits.
+        self.assertEqual(scenario([fast] * 3), (0, 3))
+        self.assertIn('| `native_ui_test_sum_ms` (slower process, each test\'s fastest) | 4000 ms |', self.printed)
+        # Each test's fastest time across the runs is summed: 4 x 2.0 s.
+        self.assertEqual(scenario([(True, 9500, 3.0), (True, 9500, 2.0), (True, 9500, 2.5)]), (0, 3))
+        self.assertIn('| 8000 ms |', self.printed)
+        # A sum over 9,000 ms fails although every whole run is under its ceiling.
+        self.assertEqual(scenario([(True, 9900, 2.3)] * 3), (1, 3))
+        # The fastest whole run over the 10,000 ms ceiling fails although the sum fits.
+        self.assertEqual(scenario([(True, 12391, 1.0), (True, 12598, 1.0), (True, 11085, 1.0)]), (1, 3))
+        # A failed run fails at once, whatever the times.
+        self.assertEqual(scenario([fast, (False, 5000, 0.1)]), (1, 2))
+        self.assertEqual(scenario([(False, 5000, 0.1)]), (1, 1))
+        # A failed run's time is never shown as the fastest.
+        self.assertIn('| `native_ui_test_ms` (fastest whole run, ceiling) | none | 5000 (failed) |', self.printed)
+        # M2 Pro: 5,000 ms for both.
+        self.assertEqual(scenario([(True, 4800, 1.3)] * 3, model='Apple M2 Pro (Virtual)'), (1, 3))
+        self.assertEqual(scenario([(True, 4800, 1.0)] * 3, model='Apple M2 Pro (Virtual)'), (0, 3))
+        self.assertEqual(scenario([(True, 6000, 1.0)] * 3, model='Apple M2 Pro (Virtual)'), (1, 3))
         self.assertNotIn('::warning', self.printed)
-        # On a pull request an unknown model is judged against max, with a warning naming it.
-        self.assertEqual(scenario([(True, 9000)], model='Apple M9 (Virtual)'), (0, 1))
+        # On a pull request an unknown model is judged against each budget's max, with a warning.
+        self.assertEqual(scenario([fast] * 3, model='Apple M9 (Virtual)'), (0, 3))
         self.assertIn("::warning title=Unknown runner CPU::`native_ui_test_ms` has no limit for CPU model "
                       "'Apple M9 (Virtual)'", self.printed)
+        self.assertIn("::warning title=Unknown runner CPU::`native_ui_test_sum_ms` has no limit", self.printed)
         self.assertIn('Add "Apple M9 (Virtual)" to maxByCpu', self.printed)
         # On a push to main it fails, after running the tests.
         main = {'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF': 'refs/heads/main'}
-        self.assertEqual(scenario([(True, 4000)], model='Apple M9 (Virtual)', environ=main), (1, 1))
+        self.assertEqual(scenario([fast] * 3, model='Apple M9 (Virtual)', environ=main), (1, 3))
         self.assertIn('::error title=Unknown runner CPU::', self.printed)
-        self.assertEqual(scenario([(True, 4000)], environ=main), (0, 1))
-        # A failed run's time is never shown as the fastest.
-        scenario([(True, 10391), (False, 5000)])
-        self.assertIn('| `native_ui_test_ms` | none | 10391, 5000 (failed) |', self.printed)
+        self.assertEqual(scenario([fast] * 3, environ=main), (0, 3))
         # The remote view group runs once, even over its limit.
-        self.assertEqual(scenario([(True, 9000)], view_runs=((True, 95000),)), (1, 1))
+        self.assertEqual(scenario([fast] * 3, view_runs=((True, 95000),)), (1, 3))
+
+    def test_per_test_fastest_sum_takes_each_tests_minimum_and_the_slower_process(self):
+        shards = [['A.X/a', 'A.X/b'], ['A.Y/c']]
+        runs = [[{'A.X/a': 1.0, 'A.X/b': 3.0}, {'A.Y/c': 5.0}],
+                [{'A.X/a': 2.0, 'A.X/b': 1.5}, {'A.Y/c': 2.0}],
+                [{'A.X/a': 0.5, 'A.X/b': 2.0}, {'A.Y/c': 4.0}]]
+        self.assertEqual(runner.per_test_fastest_sum(shards, runs), 2000)  # max(0.5 + 1.5, 2.0)
+        self.assertEqual(runner.per_test_fastest_sum(shards, runs[:1]), 5000)
+        with self.assertRaises(ValueError):
+            runner.per_test_fastest_sum(shards, [[{'A.X/a': 1.0}, {'A.Y/c': 1.0}]])
+        with self.assertRaises(ValueError):
+            runner.per_test_fastest_sum(shards, [])
+        self.assertEqual(runner.durations("Test Case '-[A.X a]' passed (1.250 seconds).\n"
+                                          "Test Case '-[A.X b]' failed (2.000 seconds).\n"), {'A.X/a': 1.25})
 
     @staticmethod
-    def shard_log(shard, passes):
+    def shard_log(shard, passes, seconds=0.1):
         state = 'passed' if passes else 'failed'
         lines = []
         for case in shard:
             cls, method = case.split('/')
-            lines.append(f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\n")
+            lines.append(f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state} ({seconds:.3f} seconds).\n")
         return ''.join(lines) + f'Executed {len(shard)} tests, with {0 if passes else len(shard)} failures\n'
 
     def test_runner_cpu_names_the_model_and_image(self):

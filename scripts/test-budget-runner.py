@@ -15,6 +15,7 @@ GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'nati
 IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
 CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
+DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
@@ -140,25 +141,50 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
-# One run of the same native code read 3.8 to 14.9 s on M1 runners. Time the native group again
-# only when it is over budget and judge the fastest run. A test failure in any run still
-# fails. The other groups run once: the remote view group's results file describes one run,
-# and three of its 270 s timeouts would outlast the job.
+# One run of the same native code read 3.8 to 14.9 s on M1 runners, mostly because the whole
+# runner was slow. The native group always runs three times: each test's fastest time is
+# summed per process and the slower process's sum is judged against native_ui_test_sum_ms,
+# and the fastest whole run against native_ui_test_ms, the ceiling that keeps process start
+# and exit in the gate. A test failure in any run fails. The other groups run once: the
+# remote view group's results file describes one run, and three of its 270 s timeouts would
+# outlast the job.
 ATTEMPTS = 3
 RETIMED = {UI}
+SUM_METRIC = 'native_ui_test_sum_ms'
 
 def judge(runs, maximum):
     """runs: (verified, elapsedMs) per timed run. Every run must verify; the fastest must fit."""
     return bool(runs) and all(verified for verified, _ in runs) and qualifies(True, min(e for _, e in runs), maximum)
 
-def retime(run_once, maximum, attempts=ATTEMPTS):
-    """Run until a run fails, the fastest run fits, or the attempts are spent."""
+def retime(run_once, maximum, attempts=ATTEMPTS, always=False):
+    """Run until a run fails or the attempts are spent; without `always`, also stop once
+    the fastest run fits."""
     runs = []
     while len(runs) < attempts:
         runs.append(run_once())
-        if not runs[-1][0] or judge(runs, maximum):
+        if not runs[-1][0] or (not always and judge(runs, maximum)):
             break
     return judge(runs, maximum), runs
+
+def durations(output):
+    """Each passed case's own duration in seconds, as XCTest reports it."""
+    return {f'{cls}/{method}': float(seconds) for cls, method, seconds in DURATION.findall(output)}
+
+def per_test_fastest_sum(shards, runs):
+    """runs: per run, per shard, {case: seconds}. For each process, the sum of each of its
+    tests' fastest time across the runs; the slower process's sum, in ms."""
+    if not runs:
+        raise ValueError('No runs to judge')
+    sums = []
+    for index, shard in enumerate(shards):
+        total = 0.0
+        for case in shard:
+            times = [run[index].get(case) for run in runs]
+            if None in times:
+                raise ValueError(f'No duration for {case}')
+            total += min(times)
+        sums.append(total)
+    return round(max(sums) * 1000)
 
 def cpu_model():
     try:
@@ -224,8 +250,10 @@ def run(package, active, test_list):
     print(cpu)
     base = base_budgets(package, os.environ)
     rows, notes, all_ok = [], [], True
-    for module, cases in groups.items():
-        metric, runs, ok, refused = GROUPS[module], [], False, False
+
+    def resolve(metric):
+        """(limit, refused) for this runner's model, with its notes and annotations."""
+        refused = False
         try:
             maximum, known = limit_for(budgets[metric], model)
         except ValueError as error:
@@ -250,6 +278,16 @@ def run(package, active, test_list):
         catches = budgets[metric].get('catchesByCpu', {}).get(model)
         if catches:
             notes.append(f'`{metric}` on {model}: {catches}')
+        return maximum, refused
+
+    for module, cases in groups.items():
+        metric, runs, per_test, ok = GROUPS[module], [], [], False
+        maximum, refused = resolve(metric)
+        summed = module in RETIMED
+        if summed:
+            sum_limit, sum_refused = resolve(SUM_METRIC)
+            refused = refused or sum_refused
+        sum_ms = None
         try:
             bundle = bundle_for(active, module, package)
             runtime = dict(env)
@@ -275,9 +313,17 @@ def run(package, active, test_list):
                     'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum,
                     'ok': qualifies(verified, elapsed, maximum)}, sort_keys=True))
                 runs.append((verified, elapsed))
+                per_test.append([durations(output) for output, _ in results])
                 return runs[-1]
 
-            ok, _ = retime(run_once, maximum, ATTEMPTS if module in RETIMED else 1)
+            ok, _ = retime(run_once, maximum, ATTEMPTS if summed else 1, always=summed)
+            if summed:
+                # Judged only on three verified runs; the whole-run ceiling must hold as well.
+                if len(runs) == ATTEMPTS and all(verified for verified, _ in runs):
+                    sum_ms = per_test_fastest_sum(shards, per_test)
+                    print(json.dumps({'module': module, 'metric': SUM_METRIC, 'perTestFastestSumMs': sum_ms,
+                                      'maximumMs': sum_limit, 'runs': len(runs)}, sort_keys=True))
+                ok = ok and sum_ms is not None and sum_ms <= sum_limit
             ok = ok and not refused
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
@@ -285,11 +331,19 @@ def run(package, active, test_list):
         # A failed run's time is never shown as the fastest: it is never the judged one.
         fastest = f'{min(e for _, e in runs)} ms' if runs and all(v for v, _ in runs) else 'none'
         readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
-        rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
+        if summed:
+            wall_ok = bool(runs) and judge(runs, maximum) and not refused
+            rows.append(f"| `{metric}` (fastest whole run, ceiling) | {fastest} | {readings} | {maximum} ms | "
+                        f"{'PASS' if wall_ok else 'FAIL'} |")
+            shown = f'{sum_ms} ms' if sum_ms is not None else 'none'
+            rows.append(f"| `{SUM_METRIC}` (slower process, each test's fastest) | {shown} | "
+                        f"{len(runs)} runs | {sum_limit} ms | {'PASS' if ok else 'FAIL'} |")
+        else:
+            rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
     summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
-        'The native group is timed again, up to three runs, only when it is over its maximum for this CPU; the '
-        'fastest run is judged, and a failed run fails the group.', '',
-        '| Metric | Fastest | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
+        'The native group runs three times. The slower process\'s sum of each test\'s fastest time is judged '
+        f'against `{SUM_METRIC}`, and the fastest whole run against `native_ui_test_ms`; a failed run fails the group.', '',
+        '| Metric | Judged | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
