@@ -63,14 +63,14 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.judge([(True, 100), (False, 100)], 10000))
         self.assertFalse(runner.judge([], 10000))
 
-    def test_run_times_each_group_again_only_when_over_and_fails_on_any_failed_run(self):
+    def test_run_warms_up_then_times_again_only_when_over_and_fails_on_any_failed_run(self):
         ui = sorted(runner.INDEPENDENT_UI) + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'native_ui_test_ms': {'max': 10000},
                                'remote_view_test_ms': {'max': 90000}}}
-        def scenario(ui_runs):
-            """ui_runs: (passes, elapsedMs) per native run; core and remote view pass at once."""
-            plan = [(True, 2000), *ui_runs, (True, 30000)]
+        def scenario(ui_runs, warm_up=(True, 20000)):
+            """ui_runs: (passes, elapsedMs) per timed native run, after an untimed warm-up run."""
+            plan = [(True, 2000), warm_up, *ui_runs, (True, 30000)]
             clock, calls = [], []
             for _, elapsed in plan:
                 clock += [0, elapsed * 1_000_000 - 999_999]
@@ -88,8 +88,10 @@ class BudgetRunnerTests(unittest.TestCase):
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
                 (package/'list.txt').write_text('\n'.join([CORE, *ui, view]))
-                return runner.run(package, package, package/'list.txt'), len(calls) - 2
+                return runner.run(package, package, package/'list.txt'), len(calls) - 3
+        # The slow warm-up run is not judged; a failed one fails before any timed run.
         self.assertEqual(scenario([(True, 9000)]), (0, 1))
+        self.assertEqual(scenario([], warm_up=(False, 100)), (1, 0))
         self.assertEqual(scenario([(True, 10391), (True, 6506)]), (0, 2))
         self.assertEqual(scenario([(True, 12391), (True, 12598), (True, 11085)]), (1, 3))
         self.assertEqual(scenario([(True, 10391), (False, 5000)]), (1, 2))
