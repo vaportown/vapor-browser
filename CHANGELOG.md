@@ -4,6 +4,10 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## Unreleased
 
+- **Anonymous usage reporting in official releases.** Vapor Browser sends subcommand names, feature use, update results, and scrubbed crash reports to `vapor.town`, after a one-time notice in the terminal or a notice in the desktop window that stays until you dismiss it. It never sends URLs, page content, selectors, profile names, or typed text. Run `vapor-browser telemetry disable`, or set `VAPOR_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`, to turn it off. The setting in `~/.config/vapor/telemetry.json` is shared with the `vapor` CLI. Source builds, forks, and debug builds never send.
+- **The service restarts into a newer installed copy.** A service that was running before `scripts/install.sh` or the parent app replaced the bundle used to keep the old version until `vapor-browser service install` or the next login. It now restarts into the copy on disk after a minute with no open tab and no request, and never mid-command. Sparkle installs follow the same rule.
+- **Update opt-outs.** `[update] mode = "off"` in `~/.config/vapor/config.toml` stops the service's Sparkle checks, and `mode = "notify"` checks without installing. `VAPOR_DISABLE_UPDATES=1`, `VAPOR_DISABLE_AUTOUPDATE=1`, and `CI` do the same for the process that has them. `vapor-browser check-updates` shows the mode and version the running service reports.
+- **`GET /v1/features`** reports the running version, update mode, a downloaded update waiting to install, and the open tab count, so Vapor.app can show version skew.
 - The handoff footer shows the agent's whole instruction, wrapping to more lines and growing as needed. In a narrow window the actions move below the text instead of cutting it off.
 - Choose **Open link** (`⌘L`) in the handoff footer to paste a link, such as a sign-in link from an email, and open it in the same tab and profile. A web link on the clipboard is filled in.
 - When a site asks for a passkey or security key, the notice appears under the agent's instruction instead of replacing it, and suggests a code or an emailed link.
