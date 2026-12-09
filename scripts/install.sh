@@ -23,7 +23,7 @@ Options:
   --app-dir <dir>     App bundle directory (default: ~/Applications or $APP_DIR)
   --prefix <dir>      CLI symlink directory (default: ~/.local/bin or $INSTALL_DIR)
   --vapor-plugin      Also install ~/.config/vapor/plugins/browser/plugin.toml
-  --no-agent-rules    Skip syncing global agent instructions / SKILL.md (Claude, Codex, Antigravity)
+  --no-agent-rules    Skip installing global agent rules and SKILL.md (Claude Code, Codex, and Antigravity)
   --from-release      Download prebuilt release from GitHub Releases instead of building
   --version <X.Y.Z>   Install a specific release version (implies --from-release)
   -h, --help          Show this help message
@@ -195,7 +195,7 @@ ln -sfn "$APP_BIN" "${INSTALL_DIR}/vapor-browser"
 echo "==> Symlinked ${INSTALL_DIR}/vapor-browser -> $APP_BIN"
 
 if [ "$INSTALL_AGENT_RULES" = "true" ]; then
-    echo "==> Syncing global agent rules and SKILL.md (Claude, Codex, Antigravity)..."
+    echo "==> Installing global agent rules and SKILL.md (Claude Code, Codex, and Antigravity)..."
     "${INSTALL_DIR}/vapor-browser" setup-agents || echo "warning: setup-agents failed; run 'vapor-browser setup-agents' manually." >&2
 fi
 

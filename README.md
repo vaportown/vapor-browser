@@ -163,6 +163,14 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 | Goose | `~/.config/goose/config.yaml` | `vapor-browser mcp-config --agent goose` |
 | Generic HTTP | `mcp.json` | `vapor-browser mcp-config --agent generic --url http://127.0.0.1:7846` |
 
+`scripts/install.sh` also runs `vapor-browser setup-agents`, which adds Vapor Browser rules and `SKILL.md` to each harness it finds:
+
+- Claude Code: `CLAUDE.md` and `skills/` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
+- Codex: `AGENTS.md` and `skills/` in `$CODEX_HOME` (default `~/.codex`).
+- Antigravity: `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/`.
+
+Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`, and remove the rules with `vapor-browser setup-agents --uninstall`.
+
 Add `--json` for machine-readable output, or omit `--agent` to print all configurations. Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
 ## Local daemon endpoints and request checks

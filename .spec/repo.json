@@ -8,6 +8,7 @@
     {"name": "account", "path": "Tests/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "task", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "task", "path": "Tests/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
+    {"name": "account", "path": "skills/vapor-browser/SKILL.md", "reason": "the skill's account is a sign-in at a website the agent browses, an account outside Vapor, which the glossary keeps"},
     {"name": "account", "path": "scripts/test-login-handoff.py", "reason": "the fixture's account is a sign-in at a website, an account outside Vapor, which the glossary keeps"}
   ]
 }
