@@ -336,6 +336,115 @@ final class AgentSetupTests: XCTestCase {
         XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("# vapor-browser\n"))
     }
 
+    // MARK: - Data safety
+
+    func testInstallSkipsInstructionsFileThatIsNotUTF8() throws {
+        try mkdir(".claude")
+        let claudeFile = home.appendingPathComponent(".claude/CLAUDE.md")
+        let bytes = Data([0x23, 0x20, 0xFF, 0xFE, 0x00, 0xC3, 0x28, 0x0A])
+        try bytes.write(to: claudeFile)
+        let e = env()
+
+        let dry = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude], dryRun: true)
+        XCTAssertEqual(dry.first?.status, "skipped")
+        let outcomes = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(outcomes.first?.status, "skipped")
+        XCTAssertTrue(outcomes.first?.detail.contains(claudeFile.path) ?? false)
+        XCTAssertTrue(outcomes.first?.detail.contains("not UTF-8") ?? false)
+        XCTAssertEqual(try Data(contentsOf: claudeFile), bytes)
+        XCTAssertFalse(fm.fileExists(atPath: AgentRuleTarget.claude.skillFile(e).path))
+
+        let removed = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(removed.first?.status, "unchanged")
+        XCTAssertTrue(removed.first?.detail.contains("left unchanged") ?? false)
+        XCTAssertEqual(try Data(contentsOf: claudeFile), bytes)
+    }
+
+    func testInstallSkipsInstructionsFileThatCannotBeRead() throws {
+        let claudeFile = try write("# Private\n", to: ".claude/CLAUDE.md")
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: claudeFile.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: claudeFile.path) }
+        // Root can read anything; the case only means something for an ordinary user.
+        try XCTSkipIf(fm.isReadableFile(atPath: claudeFile.path), "file stays readable for this user")
+
+        let outcomes = try AgentRulesInstaller.install(environment: env(), explicitTargets: [.claude])
+        XCTAssertEqual(outcomes.first?.status, "skipped")
+        XCTAssertTrue(outcomes.first?.detail.contains("could not be read") ?? false)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: claudeFile.path)
+        XCTAssertEqual(try read(claudeFile), "# Private\n")
+    }
+
+    func testInstallAndUninstallWriteThroughSymlinkedInstructionsFile() throws {
+        try mkdir(".claude")
+        let target = try write("# Dotfiles rules\n", to: "dotfiles/CLAUDE.md")
+        let link = home.appendingPathComponent(".claude/CLAUDE.md")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+        let e = env()
+
+        let outcomes = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(outcomes.first?.status, "updated")
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertTrue(try read(target).hasPrefix("# Dotfiles rules\n"))
+        XCTAssertTrue(try read(target).contains(AgentRulesInstaller.managedBlock))
+
+        _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertEqual(try read(target), "# Dotfiles rules\n")
+    }
+
+    func testDanglingSymlinkIsNotReplaced() throws {
+        try mkdir(".claude")
+        let link = home.appendingPathComponent(".claude/CLAUDE.md")
+        let missing = home.appendingPathComponent("dotfiles/missing.md")
+        try fm.createSymbolicLink(at: link, withDestinationURL: missing)
+
+        let outcomes = try AgentRulesInstaller.install(environment: env(), explicitTargets: [.claude])
+        XCTAssertEqual(outcomes.first?.status, "skipped")
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), missing.path)
+        XCTAssertFalse(fm.fileExists(atPath: missing.path))
+    }
+
+    func testLegacySymlinkHoldingOnlyOurBlockStaysAndTargetIsCleaned() throws {
+        try mkdir(".gemini")
+        let target = try write("\(AgentRulesInstaller.managedBlock)\n", to: "dotfiles/AGENTS.md")
+        let link = home.appendingPathComponent("AGENTS.md")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let outcomes = try AgentRulesInstaller.install(environment: env())
+        XCTAssertEqual(
+            outcome(outcomes, .antigravity)?.migrations,
+            ["removed the Vapor Browser block from \(link.path)"]
+        )
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertTrue(fm.fileExists(atPath: target.path))
+        XCTAssertEqual(try read(target), "")
+    }
+
+    func testLegacySymlinkWithOtherContentKeepsLinkAndContent() throws {
+        let target = try write("# Mine\n\n\(AgentRulesInstaller.managedBlock)\n", to: "dotfiles/AGENTS.md")
+        let link = home.appendingPathComponent("AGENTS.md")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+
+        _ = try AgentRulesInstaller.uninstall(environment: env())
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertEqual(try read(target), "# Mine\n")
+    }
+
+    func testUninstallKeepsSkillFileThatIsNotOurs() throws {
+        let e = env()
+        let foreign = try write("---\nname: another-skill\n---\n\n# Other\n", to: ".claude/skills/vapor-browser/SKILL.md")
+
+        let outcomes = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(outcomes.first?.status, "unchanged")
+        XCTAssertTrue(outcomes.first?.detail.contains("is not the vapor-browser skill") ?? false)
+        XCTAssertEqual(try read(foreign), "---\nname: another-skill\n---\n\n# Other\n")
+
+        let ours = try write(VaporSkillDocument.markdown + "\n", to: ".codex/skills/vapor-browser/SKILL.md")
+        let removed = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.codex])
+        XCTAssertEqual(removed.first?.status, "removed")
+        XCTAssertFalse(fm.fileExists(atPath: ours.path))
+    }
+
     // MARK: - Wording
 
     func testInstalledTextFollowsStyleRules() {

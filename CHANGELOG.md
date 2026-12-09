@@ -7,6 +7,7 @@ All notable changes to Vapor Browser are documented in this file.
 - `vapor-browser setup-agents` installs Antigravity rules as a dedicated always-on rule file, `~/.gemini/config/rules/vapor-browser.md`, and the skill in `~/.gemini/config/skills/`, where both the Antigravity app and CLI load it. Earlier versions wrote the rules to `~/AGENTS.md`, which agents read only when working in your home folder.
 - Updating removes the Vapor Browser block from `~/AGENTS.md` (and the file, if nothing else is left) and the old `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`. The rest of `~/AGENTS.md` stays as it was. `--uninstall` cleans both the new and the old locations.
 - Claude Code rules and skills go to `$CLAUDE_CONFIG_DIR` and Codex rules and skills go to `$CODEX_HOME` when those variables are set.
+- `setup-agents` leaves alone any instructions or skill file it cannot read as UTF-8 text, and reports that harness as skipped. It writes through symlinked files, so a `CLAUDE.md` or `AGENTS.md` kept in a dotfiles repository stays a link. `--uninstall` removes a `SKILL.md` only when its frontmatter names `vapor-browser`.
 - The installed rules and skill are rewritten for any person who installs Vapor Browser, and they say when Playwright or Chrome is the better tool.
 
 ## 0.7.1

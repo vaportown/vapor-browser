@@ -309,7 +309,24 @@ public enum AgentRulesInstaller {
                 continue
             }
 
-            let existingInstr = (try? String(contentsOf: instrURL, encoding: .utf8)) ?? ""
+            // A file that exists but cannot be read is never rewritten: writing would lose its contents.
+            let instrRead = readText(at: instrURL, fileManager: fileManager)
+            let skillRead = readText(at: skillURL, fileManager: fileManager)
+            let unreadable = [instrRead.unreadableReason(instrURL), skillRead.unreadableReason(skillURL)].compactMap { $0 }
+            if !unreadable.isEmpty {
+                outcomes.append(AgentSetupOutcome(
+                    agent: target,
+                    displayName: target.displayName,
+                    instructionsPath: instrURL.path,
+                    skillPath: skillURL.path,
+                    status: "skipped",
+                    detail: unreadable.joined(separator: "; ") + "; left unchanged",
+                    migrations: migrations
+                ))
+                continue
+            }
+
+            let existingInstr = instrRead.text ?? ""
             let desiredInstr: String
             switch target.instructionsStyle {
             case .markedBlock: desiredInstr = upsertManagedBlock(in: existingInstr)
@@ -317,7 +334,7 @@ public enum AgentRulesInstaller {
             }
             let instrChanged = desiredInstr != existingInstr
 
-            let existingSkill = (try? String(contentsOf: skillURL, encoding: .utf8)) ?? ""
+            let existingSkill = skillRead.text ?? ""
             let skillChanged = skillDocument != existingSkill
 
             if !instrChanged && !skillChanged {
@@ -348,12 +365,10 @@ public enum AgentRulesInstaller {
             }
 
             if instrChanged {
-                try fileManager.createDirectory(at: instrURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try desiredInstr.write(to: instrURL, atomically: true, encoding: .utf8)
+                try writeText(desiredInstr, to: instrURL, fileManager: fileManager)
             }
             if skillChanged {
-                try fileManager.createDirectory(at: skillURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try skillDocument.write(to: skillURL, atomically: true, encoding: .utf8)
+                try writeText(skillDocument, to: skillURL, fileManager: fileManager)
             }
 
             outcomes.append(AgentSetupOutcome(
@@ -371,7 +386,8 @@ public enum AgentRulesInstaller {
     }
 
     /// Removes managed Vapor Browser rules and `SKILL.md` for the requested agent targets,
-    /// including the locations earlier versions used.
+    /// including the locations earlier versions used. Files that cannot be read, and skill
+    /// files whose frontmatter does not name `vapor-browser`, are reported and left in place.
     public static func uninstall(
         environment: AgentSetupEnvironment = .current(),
         explicitTargets: [AgentRuleTarget]? = nil,
@@ -384,15 +400,17 @@ public enum AgentRulesInstaller {
         for target in targets {
             let instrURL = target.instructionsFile(environment)
             let skillURL = target.skillFile(environment)
+            var notes: [String] = []
 
             let migrations = try removeLegacyFiles(
                 for: target, environment: environment, dryRun: dryRun, fileManager: fileManager
             )
 
-            let existingInstr = try? String(contentsOf: instrURL, encoding: .utf8)
+            let instrRead = readText(at: instrURL, fileManager: fileManager)
+            if let reason = instrRead.unreadableReason(instrURL) { notes.append(reason + "; left unchanged") }
             var cleanedInstr: String?
             var instrChanged = false
-            if let existingInstr {
+            if let existingInstr = instrRead.text {
                 switch target.instructionsStyle {
                 case .markedBlock:
                     let cleaned = removeManagedBlock(from: existingInstr)
@@ -403,9 +421,23 @@ public enum AgentRulesInstaller {
                     instrChanged = existingInstr.contains(startMarker)
                 }
             }
-            let skillExists = fileManager.fileExists(atPath: skillURL.path)
 
-            if !instrChanged && !skillExists {
+            let skillRead = readText(at: skillURL, fileManager: fileManager)
+            var skillOurs = false
+            if let reason = skillRead.unreadableReason(skillURL) {
+                notes.append(reason + "; left unchanged")
+            } else if let skill = skillRead.text {
+                skillOurs = isVaporSkillDocument(skill)
+                if !skillOurs {
+                    notes.append("\(skillURL.path) is not the vapor-browser skill; left unchanged")
+                }
+            }
+
+            func detail(_ base: String) -> String {
+                ([base] + notes).joined(separator: "; ")
+            }
+
+            if !instrChanged && !skillOurs {
                 let migrated = !migrations.isEmpty
                 outcomes.append(AgentSetupOutcome(
                     agent: target,
@@ -413,7 +445,7 @@ public enum AgentRulesInstaller {
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: migrated ? (dryRun ? "would-remove" : "removed") : "unchanged",
-                    detail: migrated ? "earlier install locations" : "No Vapor Browser rules or SKILL.md present",
+                    detail: detail(migrated ? "earlier install locations" : "No Vapor Browser rules or SKILL.md present"),
                     migrations: migrations
                 ))
                 continue
@@ -426,7 +458,7 @@ public enum AgentRulesInstaller {
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: "would-remove",
-                    detail: describeChanges(instrChanged: instrChanged, skillChanged: skillExists),
+                    detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillOurs)),
                     migrations: migrations
                 ))
                 continue
@@ -434,12 +466,13 @@ public enum AgentRulesInstaller {
 
             if instrChanged {
                 if let cleanedInstr {
-                    try cleanedInstr.write(to: instrURL, atomically: true, encoding: .utf8)
+                    try writeText(cleanedInstr, to: instrURL, fileManager: fileManager)
                 } else {
+                    // Removes a symlink itself, never the file it points to.
                     try fileManager.removeItem(at: instrURL)
                 }
             }
-            if skillExists {
+            if skillOurs {
                 try fileManager.removeItem(at: skillURL)
                 removeDirectoryIfEmpty(skillURL.deletingLastPathComponent(), fileManager: fileManager)
             }
@@ -450,7 +483,7 @@ public enum AgentRulesInstaller {
                 instructionsPath: instrURL.path,
                 skillPath: skillURL.path,
                 status: "removed",
-                detail: describeChanges(instrChanged: instrChanged, skillChanged: skillExists),
+                detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillOurs)),
                 migrations: migrations
             ))
         }
@@ -470,10 +503,13 @@ public enum AgentRulesInstaller {
         var changes: [String] = []
 
         for url in target.legacyInstructionsFiles(environment) {
-            guard let existing = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            guard let existing = readText(at: url, fileManager: fileManager).text else { continue }
             let cleaned = removeManagedBlock(from: existing)
             guard cleaned != existing else { continue }
-            let deleteFile = cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let onlyOurBlock = cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            // A symlinked file (for example one kept in a dotfiles repository) is never deleted;
+            // its target is rewritten without the block.
+            let deleteFile = onlyOurBlock && !isSymbolicLink(url, fileManager: fileManager)
             if deleteFile {
                 changes.append("\(verb) \(url.path) (it held only the Vapor Browser block)")
             } else {
@@ -483,12 +519,12 @@ public enum AgentRulesInstaller {
             if deleteFile {
                 try fileManager.removeItem(at: url)
             } else {
-                try cleaned.write(to: url, atomically: true, encoding: .utf8)
+                try writeText(cleaned, to: url, fileManager: fileManager)
             }
         }
 
         for url in target.legacySkillFiles(environment) {
-            guard let existing = try? String(contentsOf: url, encoding: .utf8),
+            guard let existing = readText(at: url, fileManager: fileManager).text,
                   isVaporSkillDocument(existing)
             else { continue }
             changes.append("\(verb) \(url.path)")
@@ -498,6 +534,58 @@ public enum AgentRulesInstaller {
         }
 
         return changes
+    }
+
+    /// Result of reading a file that may be rewritten.
+    enum FileRead: Equatable {
+        case missing
+        case text(String)
+        case unreadable(String)
+
+        var text: String? {
+            if case .text(let value) = self { return value }
+            return nil
+        }
+
+        func unreadableReason(_ url: URL) -> String? {
+            if case .unreadable(let reason) = self { return "\(url.path) \(reason)" }
+            return nil
+        }
+    }
+
+    /// Distinguishes a missing file, which is safe to create, from one that exists but cannot
+    /// be read as UTF-8 text, which must not be rewritten.
+    static func readText(at url: URL, fileManager: FileManager) -> FileRead {
+        let isLink = isSymbolicLink(url, fileManager: fileManager)
+        if !isLink && (try? fileManager.attributesOfItem(atPath: url.path)) == nil {
+            return .missing
+        }
+        if isLink && !fileManager.fileExists(atPath: url.path) {
+            return .unreadable("is a symlink to a missing file")
+        }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return .unreadable("could not be read (\(error.localizedDescription))")
+        }
+        guard let text = String(data: data, encoding: .utf8) else {
+            return .unreadable("is not UTF-8 text")
+        }
+        return .text(text)
+    }
+
+    /// Writes `text` to `url`, or through `url` to its destination when `url` is a symlink,
+    /// so the link survives.
+    static func writeText(_ text: String, to url: URL, fileManager: FileManager) throws {
+        let destination = isSymbolicLink(url, fileManager: fileManager) ? url.resolvingSymlinksInPath() : url
+        try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: destination, atomically: true, encoding: .utf8)
+    }
+
+    static func isSymbolicLink(_ url: URL, fileManager: FileManager) -> Bool {
+        let type = (try? fileManager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+        return type == .typeSymbolicLink
     }
 
     private static func removeDirectoryIfEmpty(_ directory: URL, fileManager: FileManager) {
