@@ -227,49 +227,5 @@ public let diagnosticsUserScriptJS: String = """
       return origSend.apply(this, arguments);
     };
   }
-  if (typeof navigator !== 'undefined' && navigator.credentials) {
-    const wrapCred = (op) => {
-      try {
-        const orig = navigator.credentials[op];
-        if (typeof orig !== 'function') return;
-        navigator.credentials[op] = function(options) {
-          const isWebAuthn = !!(options && typeof options === 'object' && options.publicKey);
-          try {
-            const result = orig.apply(this, arguments);
-            if (isWebAuthn && result && typeof result.then === 'function') {
-              return result.then(
-                (cred) => cred,
-                (err) => {
-                  const name = err && typeof err.name === 'string' ? err.name : '';
-                  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'NotSupportedError') {
-                    emit(
-                      'webauthn_blocked',
-                      'WebAuthn ' + op + ' blocked in WKWebView: ' + safeStr(err),
-                      window.location ? window.location.href : null,
-                      null
-                    );
-                  }
-                  throw err;
-                }
-              );
-            }
-            return result;
-          } catch (err) {
-            if (isWebAuthn) {
-              emit(
-                'webauthn_blocked',
-                'WebAuthn ' + op + ' blocked in WKWebView: ' + safeStr(err),
-                window.location ? window.location.href : null,
-                null
-              );
-            }
-            throw err;
-          }
-        };
-      } catch (_) {}
-    };
-    wrapCred('get');
-    wrapCred('create');
-  }
 })();
 """

@@ -91,8 +91,8 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertTrue(diagnosticsUserScriptJS.contains("XMLHttpRequest"))
         XCTAssertTrue(diagnosticsUserScriptJS.contains("vaporDiag"))
         XCTAssertTrue(diagnosticsUserScriptJS.contains("postMessage"))
-        XCTAssertTrue(diagnosticsUserScriptJS.contains("navigator.credentials"))
-        XCTAssertTrue(diagnosticsUserScriptJS.contains("webauthn_blocked"))
+        // The passkey script owns navigator.credentials; the native bridge records webauthn_blocked.
+        XCTAssertFalse(diagnosticsUserScriptJS.contains("navigator.credentials"))
     }
 
     func testWebAuthnBlockedCountsAsErrorAndSummarizes() {

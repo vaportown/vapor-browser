@@ -638,6 +638,32 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case logs(tabId: String, clear: Bool = false)
     case closeTab(tabId: String)
     case showWindow(tabId: String?, visible: Bool, message: String? = nil, wait: Bool? = nil)
+    /// The passkeys a persistent profile holds (CLI only; not an MCP tool).
+    case listPasskeys(profile: String)
+    /// Deletes one of a persistent profile's passkeys from this Mac (CLI only).
+    case deletePasskey(profile: String, credentialId: String)
+}
+
+/// A saved passkey as `vapor-browser passkeys` lists it: no key material and no user handle.
+public struct PasskeySummary: Codable, Equatable, Sendable {
+    public let credentialId: String
+    public let rpId: String
+    /// The page that saved it; nil for a passkey saved before origins were recorded.
+    public let origin: String?
+    public let userName: String
+    public let userDisplayName: String
+    public let createdAt: Date
+    public let storage: String
+
+    public init(record: PasskeyRecord) {
+        credentialId = record.credentialIDString
+        rpId = record.rpID
+        origin = record.origin
+        userName = record.userName
+        userDisplayName = record.userDisplayName
+        createdAt = record.createdAt
+        storage = record.keyStorage
+    }
 }
 
 /// Typed response returned by the local `vapor-browser` daemon.
@@ -799,6 +825,8 @@ public protocol BrowserEngine: Sendable {
     func showWindow(tabId: String?, visible: Bool) async throws -> String
     func showWindow(tabId: String?, visible: Bool, message: String?) async throws -> String
     func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult
+    func listPasskeys(profile: String) async throws -> [PasskeySummary]
+    func deletePasskey(profile: String, credentialId: String) async throws -> Bool
 }
 
 public extension BrowserEngine {
@@ -812,6 +840,14 @@ public extension BrowserEngine {
 
     func handoffStatus(id: String) async throws -> HistoryHandoff {
         throw BrowserEngineError.unsupported("handoffStatus")
+    }
+
+    func listPasskeys(profile: String) async throws -> [PasskeySummary] {
+        throw BrowserEngineError.unsupported("passkeys")
+    }
+
+    func deletePasskey(profile: String, credentialId: String) async throws -> Bool {
+        throw BrowserEngineError.unsupported("passkeys delete")
     }
 
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
@@ -1008,6 +1044,16 @@ public struct McpDispatcher: Sendable {
             case .requestHandoff(let tabId, let message):
                 guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, message.utf8.count <= 2048 else { return .failure("Provide a short instruction for the person.") }
                 return .success(try await JSONValue.fromEncodable(engine.requestHandoff(tabId: tabId, message: message), dateEncoding: .iso8601))
+            case .listPasskeys(let profile):
+                guard permitsLocalHistory else { return .failure("Passkeys require a local or authenticated listener.") }
+                return .success(try await JSONValue.fromEncodable(engine.listPasskeys(profile: profile), dateEncoding: .iso8601))
+            case .deletePasskey(let profile, let credentialId):
+                guard permitsLocalHistory else { return .failure("Passkeys require a local or authenticated listener.") }
+                guard Base64URL.decode(credentialId) != nil, !credentialId.isEmpty else {
+                    return .failure("Give the credential ID that `vapor-browser passkeys <profile>` lists.")
+                }
+                let deleted = try await engine.deletePasskey(profile: profile, credentialId: credentialId)
+                return .success(.object(["deleted": .bool(deleted), "profile": .string(profile), "credentialId": .string(credentialId)]))
             case .handoffStatus(let id):
                 guard UUID(uuidString: id) != nil else { return .failure("Invalid handoff request ID.") }
                 return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))

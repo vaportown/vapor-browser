@@ -63,7 +63,13 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 
 `login` and `show --wait` display a native action footer (`Return to agent` and `Cancel`) below the page and return JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Choosing **Return to agent** completes the wait and leaves the page open with inactive **Returned** and **Hide** controls. Choosing **Cancel** or closing an active handoff hides the window and returns `cancelled`. Calling `show` again can update an unclaimed handoff; once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
 
-The footer shows your whole message, wrapping to more lines in a narrow window. **Open link** (`⌘L`) lets the user paste a link, such as a sign-in link from an email, and opens it in the same tab and profile, so the sign-in is saved there. When a site asks for a passkey or security key, which `WKWebView` rejects, the footer adds a notice under your message suggesting a code or an emailed link, and the tab's `logs` show `webauthn_blocked`.
+The footer shows your whole message, wrapping to more lines in a narrow window. **Open link** (`⌘L`) lets the user paste a link, such as a sign-in link from an email, and opens it in the same tab and profile, so the sign-in is saved there.
+
+## Passkeys
+
+Vapor Browser is the page's passkey provider, one set of passkeys per profile. Signing in needs nobody when the profile holds one passkey for the site and the page that asks has the same origin as the page that saved it: click the site's passkey button and continue. Vapor Browser marks those sign-ins as user-verified on purpose: the user's approval when the passkey was saved, plus an unlocked Mac, stands in for a check at each sign-in. A different page of the same site, or a choice among several passkeys, needs the user on the visible window. Saving a new passkey needs the user, because it changes how the site signs in: open the window, for example `vapor-browser show <tabId> --message "Choose Save on the passkey sheet, then choose Return to agent" --wait`, and let the user approve it. With the window hidden, the site receives `NotAllowedError`, and after the user cancels, the tab refuses saves for 10 seconds. Frames get no passkeys, only the main page. List or delete a profile's passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+
+When a site asks for a hardware security key, a passkey on a phone, or a passkey this profile does not have (including passkeys in iCloud Keychain), the footer adds a notice under your message suggesting a code or an emailed link, and the tab's `logs` show `webauthn_blocked`. Report that limit instead of retrying.
 
 ## Session history and polling handoffs
 
