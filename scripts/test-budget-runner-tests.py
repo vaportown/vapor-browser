@@ -38,6 +38,77 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.qualifies(passed, 6001, 6000))
         self.assertFalse(runner.qualifies(failed, 1, 6000))
 
+    def retime(self, readings, maximum=10000):
+        feed = iter(readings)
+        return runner.retime(lambda: next(feed), maximum)
+
+    def test_over_budget_is_timed_again_and_the_fastest_run_is_judged(self):
+        # Readings from main on identical code: the slow runner passes on its second run.
+        self.assertEqual(self.retime([(True, 8283)]), (True, [(True, 8283)]))
+        self.assertEqual(self.retime([(True, 10391), (True, 6506)]), (True, [(True, 10391), (True, 6506)]))
+        self.assertEqual(self.retime([(True, 10598), (True, 10271), (True, 9130)])[0], True)
+        self.assertEqual(self.retime([(True, 10000)])[0], True)
+
+    def test_all_three_runs_over_budget_fail(self):
+        ok, runs = self.retime([(True, 10001), (True, 12000), (True, 10391), (True, 1)])
+        self.assertFalse(ok)
+        self.assertEqual(len(runs), runner.ATTEMPTS)
+        # A test that gains two seconds over the slowest main readings fails every run.
+        self.assertFalse(self.retime([(True, 10391 + 2000), (True, 10598 + 2000), (True, 9085 + 2000)])[0])
+
+    def test_a_test_failure_fails_regardless_of_time(self):
+        self.assertEqual(self.retime([(False, 100), (True, 100)]), (False, [(False, 100)]))
+        self.assertEqual(self.retime([(True, 11000), (False, 100)]), (False, [(True, 11000), (False, 100)]))
+        self.assertFalse(self.retime([(True, 11000), (True, 12000), (False, 100)])[0])
+        self.assertFalse(runner.judge([(True, 100), (False, 100)], 10000))
+        self.assertFalse(runner.judge([], 10000))
+
+    def test_run_times_each_group_again_only_when_over_and_fails_on_any_failed_run(self):
+        ui = sorted(runner.INDEPENDENT_UI) + ['VaporBrowserUITests.HandoffLayoutTests/testA']
+        view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'native_ui_test_ms': {'max': 10000},
+                               'remote_view_test_ms': {'max': 90000}}}
+        def scenario(ui_runs):
+            """ui_runs: (passes, elapsedMs) per native run; core and remote view pass at once."""
+            plan = [(True, 2000), *ui_runs, (True, 30000)]
+            clock, calls = [], []
+            for _, elapsed in plan:
+                clock += [0, elapsed * 1_000_000 - 999_999]
+            def execute(shards, *args, **kwargs):
+                passes = plan[len(calls)][0]
+                calls.append(shards)
+                return [(self.shard_log(shard, passes), 0 if passes else 1) for shard in shards]
+            with tempfile.TemporaryDirectory() as directory, \
+                    patch.object(runner, 'execute_shards', side_effect=execute), \
+                    patch.object(runner, 'bundle_for', return_value=Path(directory)), \
+                    patch.object(runner.subprocess, 'check_output', return_value='xctest'), \
+                    patch.object(runner.time, 'monotonic_ns', side_effect=clock), \
+                    patch.dict(runner.os.environ, {}, clear=True), \
+                    patch('builtins.print'):
+                package = Path(directory)
+                (package/'budgets.json').write_text(json.dumps(budgets))
+                (package/'list.txt').write_text('\n'.join([CORE, *ui, view]))
+                return runner.run(package, package, package/'list.txt'), len(calls) - 2
+        self.assertEqual(scenario([(True, 9000)]), (0, 1))
+        self.assertEqual(scenario([(True, 10391), (True, 6506)]), (0, 2))
+        self.assertEqual(scenario([(True, 12391), (True, 12598), (True, 11085)]), (1, 3))
+        self.assertEqual(scenario([(True, 10391), (False, 5000)]), (1, 2))
+        self.assertEqual(scenario([(False, 5000)]), (1, 1))
+
+    @staticmethod
+    def shard_log(shard, passes):
+        state = 'passed' if passes else 'failed'
+        lines = []
+        for case in shard:
+            cls, method = case.split('/')
+            lines.append(f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\n")
+        return ''.join(lines) + f'Executed {len(shard)} tests, with {0 if passes else len(shard)} failures\n'
+
+    def test_runner_cpu_names_the_model_and_image(self):
+        line = runner.runner_cpu({'ImageOS': 'macos26', 'ImageVersion': '20261130.0538.1'})
+        self.assertRegex(line, r'^Runner CPU: .+ \(\d+ logical CPUs\), image macos26 20261130\.0538\.1$')
+        self.assertNotIn('image', runner.runner_cpu({}))
+
     def test_remote_view_web_view_cases_need_the_workflow_switch(self):
         pure = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         web = 'VaporBrowserRemoteViewTests.RemoteViewInputTests/testB'

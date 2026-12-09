@@ -140,6 +140,32 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
+# Hosted runners differ in speed by about 2x on identical code. Time a group again only
+# when it is over budget and judge the fastest run. A test failure in any run still fails.
+ATTEMPTS = 3
+
+def judge(runs, maximum):
+    """runs: (verified, elapsedMs) per timed run. Every run must verify; the fastest must fit."""
+    return bool(runs) and all(verified for verified, _ in runs) and qualifies(True, min(e for _, e in runs), maximum)
+
+def retime(run_once, maximum, attempts=ATTEMPTS):
+    """Run until a run fails, the fastest run fits, or the attempts are spent."""
+    runs = []
+    while len(runs) < attempts:
+        runs.append(run_once())
+        if not runs[-1][0] or judge(runs, maximum):
+            break
+    return judge(runs, maximum), runs
+
+def runner_cpu(environ=os.environ):
+    try:
+        model = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True,
+                               text=True, check=False).stdout.strip()
+    except OSError:
+        model = ''
+    image = ' '.join(filter(None, (environ.get('ImageOS'), environ.get('ImageVersion'))))
+    return f"Runner CPU: {model or 'unknown'} ({os.cpu_count()} logical CPUs)" + (f', image {image}' if image else '')
+
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
     budgets = json.loads((package/'budgets.json').read_text())['budgets']
@@ -149,9 +175,11 @@ def run(package, active, test_list):
         'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
         # The remote view's web-view cases run only with the workflow's own switch.
         'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
+    cpu = runner_cpu()
+    print(cpu)
     rows, all_ok = [], True
     for module, cases in groups.items():
-        metric, elapsed, ok = GROUPS[module], 0, False
+        metric, runs, ok = GROUPS[module], [], False
         maximum = budgets[metric]['max']
         try:
             bundle = bundle_for(active, module, package)
@@ -163,23 +191,34 @@ def run(package, active, test_list):
                     print(VIEW_SKIP_REASON)
                 cases = required_view_cases(cases, os.environ)
             shards = partition(module, cases)
-            started = time.monotonic_ns()
-            # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
-            results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
-            duration = time.monotonic_ns() - started
-            elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
-            for output, _ in results:
-                print(output, end='')
-            verified = verified_shards(cases, shards, results)
-            ok = qualifies(verified, elapsed, maximum)
-            print(json.dumps({'module': module, 'expectedCases': len(cases), 'shards': shards,
-                'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum, 'ok': ok}, sort_keys=True))
+
+            def run_once():
+                # The span is the XCTest processes alone: build and discovery finished above.
+                started = time.monotonic_ns()
+                # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
+                results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
+                duration = time.monotonic_ns() - started
+                elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
+                for output, _ in results:
+                    print(output, end='')
+                verified = verified_shards(cases, shards, results)
+                print(json.dumps({'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
+                    'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum,
+                    'ok': qualifies(verified, elapsed, maximum)}, sort_keys=True))
+                runs.append((verified, elapsed))
+                return runs[-1]
+
+            ok, _ = retime(run_once, maximum)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
-        all_ok = all_ok and ok  # Always run both required groups, including after a failure.
-        rows.append(f"| `{metric}` | {elapsed} ms | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
-    summary = '\n'.join(['### Required XCTest execution budgets', '',
-        '| Metric | Actual | Maximum | Status |', '| :--- | ---: | ---: | :---: |', *rows, ''])
+        all_ok = all_ok and ok  # Always run every required group, including after a failure.
+        fastest = f'{min(e for _, e in runs)} ms' if runs else 'none'
+        readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
+        rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
+    summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '',
+        'Each group is timed again, up to three runs, only when it is over its maximum; the fastest run is judged, '
+        'and a failed run fails the group.', '',
+        '| Metric | Fastest | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
