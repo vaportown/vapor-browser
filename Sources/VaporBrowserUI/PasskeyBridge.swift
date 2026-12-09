@@ -83,7 +83,10 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         let frame = message.frameInfo
         guard frame.isMainFrame else {
-            if op != "abort" { report(PasskeyEvent(operation: op, rpID: nil, credentialPrefix: nil, error: "frame")) }
+            if op != "abort" {
+                report(PasskeyEvent(operation: op, rpID: nil, credentialPrefix: nil, error: "frame"))
+                onNotice?(.frame)
+            }
             replyHandler(Self.failure(.notAllowed("Vapor Browser serves passkeys to the top-level page only, not to frames.")), nil)
             return
         }
@@ -97,7 +100,12 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         let securityOrigin = frame.securityOrigin
-        let origin = PasskeyOrigin(scheme: securityOrigin.protocol, host: securityOrigin.host, port: securityOrigin.port)
+        guard let origin = PasskeyOrigin.calling(protocol: securityOrigin.protocol, host: securityOrigin.host, port: securityOrigin.port)
+        else {
+            report(PasskeyEvent(operation: op, rpID: nil, credentialPrefix: nil, error: "opaque origin"))
+            replyHandler(Self.failure(.notAllowed("Passkeys need an http or https page, and this page has no origin.")), nil)
+            return
+        }
         let payload: Data
         do {
             guard let publicKey = body["publicKey"], JSONSerialization.isValidJSONObject(publicKey) else {
@@ -118,6 +126,12 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
                 if op == "create" {
                     let options = try Self.decode(PasskeyCreationOptions.self, payload)
                     let (result, record) = try await authenticator.register(options, origin: origin, profile: profile, presence: presence)
+                    if Task.isCancelled {
+                        // The page aborted, navigated, or closed while the passkey was saved: it
+                        // will never receive the credential, so take the passkey out again.
+                        _ = try? authenticator.store.delete(profile: profile, credentialID: record.credentialID)
+                        throw PasskeyError.abort
+                    }
                     self?.report(PasskeyEvent(operation: "saved", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
                     reply = ["ok": true, "credential": try Self.object(result)]
                 } else {
@@ -161,10 +175,18 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
 
 /// Answers for the person through sheets on a tab window. A person can respond only while the
 /// window is on screen and not minimized; a hidden agent tab has nobody to ask.
+///
+/// Against clickjacking, a sheet's approval buttons work only after it has been on screen for
+/// `armDelay`, and after the person cancels a save, further saves from the tab are refused
+/// without a sheet for `cancelCooldown`.
 @MainActor
 public final class WindowPasskeyPresence: PasskeyPresence {
     public weak var window: NSWindow?
+    public var armDelay: Duration = .milliseconds(500)
+    public var cancelCooldown: TimeInterval = 10
+    public var now: () -> Date = { Date() }
     private let prompt = WorkflowPrompt()
+    private var refuseSavesUntil: Date?
 
     public init(window: NSWindow?) {
         self.window = window
@@ -177,8 +199,11 @@ public final class WindowPasskeyPresence: PasskeyPresence {
 
     public func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool {
         guard let window else { return false }
+        if let until = refuseSavesUntil, now() < until { return false }
         let text = Self.consentText(request)
-        return await prompt.ask(in: window, title: text.title, detail: text.detail, accept: "Save")
+        let accepted = await prompt.ask(in: window, title: text.title, detail: text.detail, accept: "Save", armAfter: armDelay)
+        if !accepted, !Task.isCancelled { refuseSavesUntil = now().addingTimeInterval(cancelCooldown) }
+        return accepted
     }
 
     /// The consent sheet's copy. Page-supplied names are cleaned and shortened.
@@ -190,13 +215,34 @@ public final class WindowPasskeyPresence: PasskeyPresence {
         let title = shortTitle.utf8.count <= 96 ? shortTitle : "Save a passkey?"
         var detail = "Agents using profile \(profile) can then sign in to \(site) as \(user.isEmpty ? "this user" : user). "
             + "The passkey stays on this Mac."
-        if request.replacesExisting {
-            detail += " It replaces the passkey this profile already has for this user."
+        if request.alreadyRegistered {
+            detail += " The site says this profile already has its passkey, so Vapor Browser tells it so and saves nothing."
+        } else if request.hasExisting {
+            detail += " This profile already has a passkey for this user; it stays until you delete it."
         }
         return (title, detail)
     }
 
-    public func chooseCredential(_ candidates: [PasskeyRecord]) async -> Int? {
+    public func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool {
+        guard let window else { return false }
+        let text = Self.signInText(request)
+        return await prompt.ask(in: window, title: text.title, detail: text.detail, accept: "Sign in", armAfter: armDelay)
+    }
+
+    /// The sheet for a passkey a different page saved: who asks, for which site and user, and
+    /// which page saved it.
+    static func signInText(_ request: PasskeySignInRequest) -> (title: String, detail: String) {
+        let record = request.record
+        let requester = display(request.origin, limit: 160)
+        let site = display(record.rpID, limit: 120)
+        let user = display(record.userName.isEmpty ? record.userDisplayName : record.userName, limit: 80)
+        let savedBy = record.origin.map { display($0, limit: 160) }
+        let detail = "\(requester) wants to sign in to \(site) as \(user.isEmpty ? "this user" : user) with a passkey "
+            + (savedBy.map { "saved by \($0)." } ?? "saved before Vapor Browser recorded which page saved it.")
+        return ("Sign in with a passkey?", detail)
+    }
+
+    public func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int? {
         guard let window, let site = candidates.first?.rpID else { return nil }
         // Newest six; the sheet offers six buttons at most.
         let offered = Array(candidates.enumerated().sorted { $0.element.createdAt > $1.element.createdAt }.prefix(6))
@@ -204,13 +250,11 @@ public final class WindowPasskeyPresence: PasskeyPresence {
             let name = Self.display(record.userName.isEmpty ? record.userDisplayName : record.userName, limit: 36)
             return name.isEmpty ? "Passkey \(record.logID)" : name
         }
-        if offered.count == 1 {
-            let accepted = await prompt.ask(in: window, title: "Sign in with a passkey?",
-                                            detail: "Sign in to \(Self.display(site, limit: 120)) as \(labels[0]).", accept: "Sign in")
-            return accepted ? offered[0].offset : nil
-        }
-        let choice = await prompt.choose(in: window, title: "Choose a passkey",
-                                         detail: "Sign in to \(Self.display(site, limit: 120)) as:", options: labels)
+        let siteText = Self.display(site, limit: 120)
+        let sameOrigin = offered.allSatisfy { $0.element.origin == origin }
+        let detail = sameOrigin ? "Sign in to \(siteText) as:"
+            : "\(Self.display(origin, limit: 160)) wants to sign in to \(siteText). Another page saved some of these passkeys. Sign in as:"
+        let choice = await prompt.choose(in: window, title: "Choose a passkey", detail: detail, options: labels, armAfter: armDelay)
         return choice.map { offered[$0].offset }
     }
 

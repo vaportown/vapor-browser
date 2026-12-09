@@ -7,6 +7,11 @@ Without a path it downloads https://publicsuffix.org/list/public_suffix_list.dat
 authenticator uses the list to refuse a relying party ID that is a public suffix (`co.uk`,
 `github.io`). Rules keep their PSL form (`*.` wildcards, `!` exceptions); labels outside ASCII
 are stored in their IDNA (punycode) form, because WebKit reports hosts that way.
+
+Punycode comes from Python's built-in `idna` codec, which implements IDNA2003, not the
+IDNA2008/UTS 46 processing WebKit uses. The two agree on every label except those holding the
+deviation characters (sharp s, final sigma, ZWJ, ZWNJ), which IDNA2003 maps away. The script
+refuses a list with such a label instead of writing a rule WebKit would never match.
 """
 import pathlib
 import sys
@@ -17,6 +22,10 @@ OUT = ROOT / 'Sources' / 'VaporBrowserCore' / 'PublicSuffixListData.swift'
 URL = 'https://publicsuffix.org/list/public_suffix_list.dat'
 
 
+# Characters IDNA2003 maps away and IDNA2008 keeps.
+IDNA_DEVIATIONS = ('\u00df', '\u03c2', '\u200c', '\u200d')
+
+
 def ascii_rule(rule):
     prefix = ''
     if rule.startswith('!'):
@@ -25,6 +34,9 @@ def ascii_rule(rule):
     for label in rule.split('.'):
         if label == '*' or label.isascii():
             labels.append(label.lower())
+        elif any(ch in label for ch in IDNA_DEVIATIONS):
+            sys.exit(f'Rule {rule!r} has a label IDNA2003 and IDNA2008 encode differently; '
+                     'convert it with an IDNA2008 encoder before updating.')
         else:
             labels.append(label.encode('idna').decode('ascii'))
     return prefix + '.'.join(labels)

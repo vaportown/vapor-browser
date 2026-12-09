@@ -3,12 +3,16 @@ import Foundation
 import XCTest
 @testable import VaporBrowserCore
 
-/// Answers for a person without any window. `answer` nil never answers (until cancelled).
+/// Answers for a person without any window. `answer` nil never answers (until cancelled);
+/// `approveWhenCancelled` then approves at the moment the request is cancelled.
 private final class StubPresence: PasskeyPresence, @unchecked Sendable {
     var present = true
     var answer: Bool? = true
+    var approveWhenCancelled = false
+    var signInAnswer = true
     var choice: Int? = 0
     private(set) var confirmations: [PasskeyCreationRequest] = []
+    private(set) var signIns: [PasskeySignInRequest] = []
     private(set) var offered: [[PasskeyRecord]] = []
 
     func personCanRespond() async -> Bool { present }
@@ -17,12 +21,85 @@ private final class StubPresence: PasskeyPresence, @unchecked Sendable {
         confirmations.append(request)
         if let answer { return answer }
         while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
-        return false
+        return approveWhenCancelled
     }
 
-    func chooseCredential(_ candidates: [PasskeyRecord]) async -> Int? {
+    func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool {
+        signIns.append(request)
+        return signInAnswer
+    }
+
+    func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int? {
         offered.append(candidates)
         return choice
+    }
+}
+
+/// A minimal CBOR reader written apart from `CBORValue`, so the encoder is checked against an
+/// independent parse rather than against itself.
+private enum CBOR: Equatable {
+    case int(Int)
+    case bytes(Data)
+    case text(String)
+    case array([CBOR])
+    case map([(CBOR, CBOR)])
+
+    static func == (lhs: CBOR, rhs: CBOR) -> Bool {
+        switch (lhs, rhs) {
+        case let (.int(a), .int(b)): return a == b
+        case let (.bytes(a), .bytes(b)): return a == b
+        case let (.text(a), .text(b)): return a == b
+        case let (.array(a), .array(b)): return a == b
+        case let (.map(a), .map(b)): return a.count == b.count && zip(a, b).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }
+        default: return false
+        }
+    }
+
+    subscript(key: CBOR) -> CBOR? {
+        guard case .map(let pairs) = self else { return nil }
+        return pairs.first { $0.0 == key }?.1
+    }
+
+    struct Malformed: Error {}
+
+    /// Parses one item from `data[offset...]`, advancing `offset`.
+    static func parse(_ data: [UInt8], _ offset: inout Int) throws -> CBOR {
+        guard offset < data.count else { throw Malformed() }
+        let head = data[offset]
+        offset += 1
+        let major = head >> 5
+        let info = Int(head & 0x1f)
+        var argument = 0
+        switch info {
+        case 0..<24: argument = info
+        case 24, 25, 26, 27:
+            let width = 1 << (info - 24)
+            guard offset + width <= data.count else { throw Malformed() }
+            for byte in data[offset..<offset + width] { argument = argument << 8 | Int(byte) }
+            offset += width
+        default: throw Malformed()
+        }
+        switch major {
+        case 0: return .int(argument)
+        case 1: return .int(-1 - argument)
+        case 2, 3:
+            guard offset + argument <= data.count else { throw Malformed() }
+            let slice = Data(data[offset..<offset + argument])
+            offset += argument
+            return major == 2 ? .bytes(slice) : .text(String(decoding: slice, as: UTF8.self))
+        case 4: return .array(try (0..<argument).map { _ in try parse(data, &offset) })
+        case 5: return .map(try (0..<argument).map { _ in (try parse(data, &offset), try parse(data, &offset)) })
+        default: throw Malformed()
+        }
+    }
+
+    /// The single item `data` holds, refusing trailing bytes.
+    static func parseAll(_ data: Data) throws -> CBOR {
+        let bytes = [UInt8](data)
+        var offset = 0
+        let value = try parse(bytes, &offset)
+        guard offset == bytes.count else { throw Malformed() }
+        return value
     }
 }
 
@@ -152,9 +229,15 @@ final class PasskeyTests: XCTestCase {
     func testCOSEKeyAuthenticatorDataAndAttestationObjectLayout() throws {
         let key = P256.Signing.PrivateKey()
         let raw = key.publicKey.rawRepresentation
-        let cose = WebAuthnEncoding.coseKey(key.publicKey)
-        XCTAssertEqual(cose, Data([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]) + raw.prefix(32)
-                       + Data([0x22, 0x58, 0x20]) + raw.suffix(32))
+        // RFC 9053 EC2 key: kty 2, alg -7 (ES256), crv 1 (P-256), x and y from CryptoKit.
+        let cose = try CBOR.parseAll(WebAuthnEncoding.coseKey(key.publicKey))
+        XCTAssertEqual(cose[.int(1)], .int(2))
+        XCTAssertEqual(cose[.int(3)], .int(-7))
+        XCTAssertEqual(cose[.int(-1)], .int(1))
+        XCTAssertEqual(cose[.int(-2)], .bytes(raw.prefix(32)))
+        XCTAssertEqual(cose[.int(-3)], .bytes(raw.suffix(32)))
+        guard case .map(let coseEntries) = cose else { return XCTFail("COSE key is not a map") }
+        XCTAssertEqual(coseEntries.map(\.0), [.int(1), .int(3), .int(-1), .int(-2), .int(-3)], "CTAP2 canonical key order")
 
         let id = Data([0xaa, 0xbb, 0xcc])
         let flags = WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified
@@ -166,17 +249,14 @@ final class PasskeyTests: XCTestCase {
         XCTAssertEqual(created[37..<53], Data(count: 16), "all-zero AAGUID")
         XCTAssertEqual(created[53..<55], Data([0x00, 0x03]))
         XCTAssertEqual(created[55..<58], id)
-        XCTAssertEqual(created.suffix(from: 58), cose)
+        XCTAssertEqual(try CBOR.parseAll(created.suffix(from: 58)), cose, "the COSE key ends the authenticator data")
 
         let asserted = WebAuthnEncoding.authenticatorData(rpID: "example.com", flags: flags, signCount: 0)
         XCTAssertEqual(asserted.count, 37)
         XCTAssertEqual(asserted[32], 0x05)
 
-        let attestation = WebAuthnEncoding.noneAttestationObject(authenticatorData: created)
-        var expected = Data([0xa3, 0x63]) + Data("fmt".utf8) + Data([0x64]) + Data("none".utf8)
-        expected += Data([0x67]) + Data("attStmt".utf8) + Data([0xa0])
-        expected += Data([0x68]) + Data("authData".utf8) + Data([0x58, UInt8(created.count)]) + created
-        XCTAssertEqual(attestation, expected)
+        let attestation = try CBOR.parseAll(WebAuthnEncoding.noneAttestationObject(authenticatorData: created))
+        XCTAssertEqual(attestation, .map([(.text("fmt"), .text("none")), (.text("attStmt"), .map([])), (.text("authData"), .bytes(created))]))
     }
 
     // MARK: Ceremonies
@@ -189,6 +269,7 @@ final class PasskeyTests: XCTestCase {
         XCTAssertEqual(presence.confirmations.first?.rpID, "example.com")
         XCTAssertEqual(presence.confirmations.first?.profile, "claude:work")
         XCTAssertEqual(record.keyStorage, "memory")
+        XCTAssertEqual(record.origin, "https://login.example.com")
         XCTAssertEqual(created.publicKeyAlgorithm, -7)
         XCTAssertEqual(created.transports, ["internal"])
         XCTAssertTrue(created.credProps)
@@ -217,7 +298,8 @@ final class PasskeyTests: XCTestCase {
                        #"{"type":"webauthn.get","challenge":""# + Base64URL.encode(challenge) + #"","origin":"https://login.example.com","crossOrigin":false}"#)
         let signature = try P256.Signing.ECDSASignature(derRepresentation: XCTUnwrap(Base64URL.decode(assertion.signature)))
         XCTAssertTrue(publicKey.isValidSignature(signature, for: assertionData + Data(SHA256.hash(data: assertionClient))))
-        XCTAssertTrue(presence.offered.isEmpty, "One saved passkey signs in without asking.")
+        XCTAssertTrue(presence.offered.isEmpty && presence.signIns.isEmpty,
+                      "The page that saved the only passkey signs in without asking.")
 
         // Another profile never sees this profile's passkey.
         await expect("NotAllowedError") {
@@ -288,14 +370,31 @@ final class PasskeyTests: XCTestCase {
         let (second, _) = try await authenticator.register(creation(userID: Data([2])), origin: origin, profile: "p", presence: presence)
         let firstID = try XCTUnwrap(Base64URL.decode(first.id))
 
+        // An excluded passkey: the person answers first, then the page learns it is registered.
+        let asked = presence.confirmations.count
         await expect("InvalidStateError") {
             _ = try await authenticator.register(self.creation(userID: Data([3]), exclude: [firstID]), origin: self.origin, profile: "p", presence: presence)
         }
-        // The same site and user replaces the earlier passkey.
+        XCTAssertEqual(presence.confirmations.count, asked + 1)
+        XCTAssertEqual(presence.confirmations.last?.alreadyRegistered, true)
+        presence.answer = false
+        await expect("NotAllowedError") {
+            _ = try await authenticator.register(self.creation(userID: Data([3]), exclude: [firstID]), origin: self.origin, profile: "p", presence: presence)
+        }
+        presence.answer = true
+        presence.present = false
+        await expect("NotAllowedError") {
+            _ = try await authenticator.register(self.creation(userID: Data([3]), exclude: [firstID]), origin: self.origin, profile: "p", presence: presence)
+        }
+        presence.present = true
+        XCTAssertEqual(try store.records(profile: "p", rpID: nil).count, 2)
+
+        // The same site and user adds a passkey and keeps the earlier one: the site has not
+        // accepted the new one when it is saved.
         let (replacement, _) = try await authenticator.register(creation(userID: Data([2])), origin: origin, profile: "p", presence: presence)
-        XCTAssertEqual(presence.confirmations.last?.replacesExisting, true)
-        XCTAssertEqual(Set(try store.records(profile: "p", rpID: "example.com").map(\.credentialIDString)), [first.id, replacement.id])
-        XCTAssertNil(try store.signingKey(profile: "p", credentialID: XCTUnwrap(Base64URL.decode(second.id))))
+        XCTAssertEqual(presence.confirmations.last?.hasExisting, true)
+        XCTAssertEqual(Set(try store.records(profile: "p", rpID: "example.com").map(\.credentialIDString)), [first.id, second.id, replacement.id])
+        XCTAssertNotNil(try store.secret(profile: "p", credentialID: XCTUnwrap(Base64URL.decode(second.id))))
 
         let (allowed, _) = try await authenticator.authenticate(
             request(allow: [PasskeyCredentialDescriptor(id: replacement.id), PasskeyCredentialDescriptor(id: "AAAA")]),
@@ -305,7 +404,7 @@ final class PasskeyTests: XCTestCase {
 
         presence.choice = 1
         let (picked, _) = try await authenticator.authenticate(request(), origin: origin, profile: "p", presence: presence)
-        XCTAssertEqual(presence.offered.last?.count, 2)
+        XCTAssertEqual(presence.offered.last?.count, 3)
         XCTAssertEqual(picked.id, presence.offered.last?[1].credentialIDString)
 
         presence.choice = nil
@@ -319,6 +418,82 @@ final class PasskeyTests: XCTestCase {
         await expect("SecurityError") {
             _ = try await authenticator.authenticate(self.request(rpID: "github.io"), origin: self.origin, profile: "p", presence: presence)
         }
+    }
+
+    func testSignInFromAnotherOriginOfTheSiteNeedsTheSheet() async throws {
+        let store = InMemoryPasskeyStore()
+        let presence = StubPresence()
+        let authenticator = PasskeyAuthenticator(store: store)
+        let (created, _) = try await authenticator.register(creation(), origin: origin, profile: "p", presence: presence)
+        let other = PasskeyOrigin(scheme: "https", host: "uploads.example.com", port: nil)
+
+        // Another origin under the same rpId: the person sees who asks and which page saved it.
+        let (assertion, _) = try await authenticator.authenticate(request(), origin: other, profile: "p", presence: presence)
+        XCTAssertEqual(assertion.id, created.id)
+        XCTAssertEqual(presence.signIns.map(\.origin), ["https://uploads.example.com"])
+        XCTAssertEqual(presence.signIns.first?.record.origin, "https://login.example.com")
+        let client = try XCTUnwrap(Base64URL.decode(assertion.clientDataJSON))
+        XCTAssertTrue(String(decoding: client, as: UTF8.self).contains(#""origin":"https://uploads.example.com""#))
+
+        presence.signInAnswer = false
+        await expect("NotAllowedError") {
+            _ = try await authenticator.authenticate(self.request(), origin: other, profile: "p", presence: presence)
+        }
+        presence.present = false
+        do {
+            _ = try await authenticator.authenticate(request(), origin: other, profile: "p", presence: presence)
+            XCTFail("Expected NotAllowedError")
+        } catch let error as PasskeyError {
+            XCTAssertEqual(error.domExceptionName, "NotAllowedError")
+            XCTAssertEqual(error.notice, .needsPerson)
+        }
+        // The saving origin still signs in with nobody present.
+        _ = try await authenticator.authenticate(request(), origin: origin, profile: "p", presence: presence)
+        XCTAssertEqual(presence.signIns.count, 2)
+
+        // A record without a saved origin always asks.
+        let legacy = PasskeyRecord(credentialID: Data([9, 9]), rpID: "legacy.example", origin: nil, userName: "ada", userDisplayName: "Ada",
+                                   createdAt: Date(), profile: "p", keyStorage: "memory")
+        try store.save(legacy, secret: PasskeySecret(key: .software(P256.Signing.PrivateKey()), userHandle: Data([1])))
+        let legacyOrigin = PasskeyOrigin(scheme: "https", host: "legacy.example", port: nil)
+        await expect("NotAllowedError") {
+            _ = try await authenticator.authenticate(self.request(rpID: nil), origin: legacyOrigin, profile: "p", presence: presence)
+        }
+        presence.present = true
+        presence.signInAnswer = true
+        _ = try await authenticator.authenticate(request(rpID: nil), origin: legacyOrigin, profile: "p", presence: presence)
+        XCTAssertEqual(presence.signIns.last?.record.origin, nil)
+    }
+
+    func testAbortAfterApprovalSavesNothing() async throws {
+        let store = InMemoryPasskeyStore()
+        let presence = StubPresence()
+        presence.answer = nil
+        presence.approveWhenCancelled = true
+        let authenticator = PasskeyAuthenticator(store: store)
+        let options = creation()
+        let page = origin
+        let pending = Task { try await authenticator.register(options, origin: page, profile: "p", presence: presence) }
+        while presence.confirmations.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+        pending.cancel()
+        do {
+            _ = try await pending.value
+            XCTFail("Expected AbortError")
+        } catch let error as PasskeyError {
+            XCTAssertEqual(error, .abort)
+        }
+        XCTAssertTrue(try store.records(profile: "p", rpID: nil).isEmpty)
+    }
+
+    func testOpaqueAndNonWebOriginsAreRefused() {
+        XCTAssertNil(PasskeyOrigin.calling(protocol: "", host: "", port: 0), "opaque origin")
+        XCTAssertNil(PasskeyOrigin.calling(protocol: "https", host: "", port: 0))
+        XCTAssertNil(PasskeyOrigin.calling(protocol: "file", host: "", port: 0))
+        XCTAssertNil(PasskeyOrigin.calling(protocol: "data", host: "", port: 0))
+        XCTAssertNil(PasskeyOrigin.calling(protocol: "vapor-app", host: "example.com", port: 0))
+        XCTAssertEqual(PasskeyOrigin.calling(protocol: "https", host: "Example.com", port: 443)?.serialized, "https://example.com")
+        XCTAssertEqual(PasskeyOrigin.calling(protocol: "http", host: "localhost", port: 8080)?.serialized, "http://localhost:8080")
+        XCTAssertTrue(passkeyUserScriptJS.contains("if (w.origin === 'null') return;"))
     }
 
     func testMissingPasskeysSayWhichNoticeApplies() async throws {
@@ -360,5 +535,6 @@ final class PasskeyTests: XCTestCase {
         XCTAssertTrue(passkeyUserScriptJS.contains("apply(origCreate, this, arguments)"))
         XCTAssertTrue(passkeyUserScriptJS.contains("apply(origGet, this, arguments)"))
         XCTAssertFalse(passkeyUserScriptJS.contains("console.log"))
+        XCTAssertTrue(passkeyUserScriptJS.contains("if (!hasActivation())"), "create() needs a click or key press")
     }
 }

@@ -121,8 +121,10 @@ vapor-browser passkeys work
 vapor-browser passkeys delete work <credentialId>
 ```
 
-- **Saving needs you.** The site's request opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. With the window hidden, the site receives `NotAllowedError`.
-- **Signing in needs no click** when the profile holds one passkey for the site. With several, the window asks which one to use.
+- **Saving needs you.** The site's request, which must follow a click or key press on the page, opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. **Save** works once the sheet has been on screen for half a second. With the window hidden, the site receives `NotAllowedError`. After you choose Cancel, the tab refuses further saves for 10 seconds without asking. Saving again for the same user adds a passkey and keeps the old one until you delete it.
+- **Signing in needs no click** when the profile holds one passkey for the site and the page asking has the same origin as the page that saved it. Another page of the same site, such as `uploads.example.com` for a passkey `login.example.com` saved, gets a sheet naming both; with several passkeys, the window asks which one to use. With the window hidden, those requests receive `NotAllowedError`.
+- **User verification is consent plus an unlocked Mac.** Vapor Browser reports the user as verified (the WebAuthn UV flag) on every sign-in without asking for Touch ID or a password each time. Your approval when the passkey was saved, together with a signed-in, unlocked Mac, stands in for per-use verification, so agents can sign back in on their own. Sites that need a fresh biometric check for each sign-in get the same answer, so keep passkeys for such sites out of agent profiles.
+- **Main page only.** Requests from frames are refused with a footer notice, and a frame reports no platform authenticator.
 - **Passkeys stay on this Mac and in their profile.** They never sync, another profile cannot use them, and an ephemeral tab keeps its passkeys in memory until the tab closes. Deleting one with `passkeys delete` removes it from this Mac only; the site keeps its copy of the public key until you remove it there.
 - **Unavailable for now:** passkeys in iCloud Keychain, passkeys on a phone (QR code), and hardware security keys. The footer says so under the agent's message and suggests a code or an emailed link.
 

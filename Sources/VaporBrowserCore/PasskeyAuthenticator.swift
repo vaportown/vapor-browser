@@ -6,8 +6,9 @@ import Foundation
 /// signature counter that stays 0.
 ///
 /// The origin always comes from WebKit's record of the calling frame, never from the page.
-/// Saving a passkey needs a person's approval through `PasskeyPresence`; signing in with a
-/// passkey this profile already holds does not, so an agent can sign back in by itself.
+/// Saving a passkey needs a person's approval through `PasskeyPresence`. Signing in does not
+/// when exactly one passkey fits and the page asking has the same origin as the page that saved
+/// it, so an agent can sign back in by itself; any other sign-in goes through a sheet.
 public struct PasskeyAuthenticator: Sendable {
     public static let es256 = -7
     /// WebAuthn's recommended default ceremony timeout.
@@ -49,17 +50,16 @@ public struct PasskeyAuthenticator: Sendable {
 
         let existing = try storedRecords(profile: profile, rpID: rpID)
         let excluded = Set((options.excludeCredentials ?? []).filter { $0.type == "public-key" }.compactMap { Base64URL.decode($0.id) })
-        if existing.contains(where: { excluded.contains($0.credentialID) }) {
-            throw PasskeyError.invalidState("A passkey for this site is already saved in this profile.")
-        }
+        // An excluded passkey is reported only after the person answers, so a page cannot probe
+        // which passkeys this profile holds without anyone seeing it ask.
+        let alreadyRegistered = existing.contains { excluded.contains($0.credentialID) }
 
         guard await presence.personCanRespond() else {
             throw PasskeyError.notAllowed("Saving a passkey needs a person, and nobody is viewing this tab.", notice: .needsPerson)
         }
-        let replaced = existing.filter { $0.userHandle == userHandle }
         let request = PasskeyCreationRequest(
-            rpID: rpID, userName: options.user.name, userDisplayName: options.user.displayName,
-            profile: profile, replacesExisting: !replaced.isEmpty
+            rpID: rpID, userName: options.user.name, userDisplayName: options.user.displayName, profile: profile,
+            hasExisting: existing.contains { $0.userName == options.user.name }, alreadyRegistered: alreadyRegistered
         )
         let answer = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
             await presence.confirmCreation(request)
@@ -70,6 +70,9 @@ public struct PasskeyAuthenticator: Sendable {
         case .some(false): throw PasskeyError.notAllowed("Saving the passkey was cancelled.")
         case .some(true): break
         }
+        if alreadyRegistered {
+            throw PasskeyError.invalidState("A passkey for this site is already saved in this profile.")
+        }
 
         let key: PasskeySigningKey
         do { key = try store.makeKey() } catch {
@@ -77,7 +80,7 @@ public struct PasskeyAuthenticator: Sendable {
         }
         let credentialID = newCredentialID()
         let record = PasskeyRecord(
-            credentialID: credentialID, rpID: rpID, userHandle: userHandle,
+            credentialID: credentialID, rpID: rpID, origin: origin.serialized,
             userName: options.user.name, userDisplayName: options.user.displayName,
             createdAt: now(), profile: profile, keyStorage: keyStorage(key)
         )
@@ -87,12 +90,12 @@ public struct PasskeyAuthenticator: Sendable {
         )
         let clientData = WebAuthnEncoding.clientDataJSON(type: .create, challenge: challenge, origin: origin.serialized)
         // An abort, navigation, or hidden window after approval: the page never receives this
-        // credential, so neither save it nor drop the passkey it would replace.
+        // credential, so it is not saved. (`PasskeyBridge` removes it again if that happens
+        // between here and the reply.) A passkey for the same user is kept: the site has not
+        // accepted the new one yet, and only a person deletes passkeys.
         if Task.isCancelled { throw PasskeyError.abort }
         do {
-            try store.save(record, key: key)
-            // One discoverable credential per site and user, as authenticators keep it.
-            for old in replaced { try store.delete(profile: profile, credentialID: old.credentialID) }
+            try store.save(record, secret: PasskeySecret(key: key, userHandle: userHandle))
         } catch {
             throw PasskeyError.notAllowed("Vapor Browser could not save the passkey.")
         }
@@ -131,14 +134,27 @@ public struct PasskeyAuthenticator: Sendable {
             )
         }
 
-        var chosen = candidates[0]
-        if candidates.count > 1 {
+        let chosen: PasskeyRecord
+        if candidates.count == 1, let saved = candidates[0].origin, saved == origin.serialized {
+            // The page that saved this passkey, asking again: no sheet.
+            chosen = candidates[0]
+        } else {
+            // Several passkeys, or one saved by a different page (or by a record that predates
+            // saved origins): a person decides.
             guard await presence.personCanRespond() else {
-                throw PasskeyError.notAllowed("Several passkeys fit this request; a person needs to choose one.")
+                throw PasskeyError.notAllowed(
+                    candidates.count > 1 ? "Several passkeys fit this request; a person needs to choose one."
+                        : "This passkey was saved by a different page; a person needs to approve signing in.",
+                    notice: .needsPerson
+                )
             }
             let offered = candidates
-            let pick = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
-                await presence.chooseCredential(offered)
+            let requester = origin.serialized
+            let pick: Int?? = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
+                if offered.count == 1 {
+                    return await presence.confirmSignIn(PasskeySignInRequest(origin: requester, record: offered[0])) ? 0 : nil
+                }
+                return await presence.chooseCredential(offered, origin: requester)
             }
             if Task.isCancelled { throw PasskeyError.abort }
             guard case .some(.some(let index)) = pick, candidates.indices.contains(index) else {
@@ -147,11 +163,12 @@ public struct PasskeyAuthenticator: Sendable {
             chosen = candidates[index]
         }
 
-        let key: PasskeySigningKey?
-        do { key = try store.signingKey(profile: profile, credentialID: chosen.credentialID) } catch {
+        let secret: PasskeySecret?
+        do { secret = try store.secret(profile: profile, credentialID: chosen.credentialID) } catch {
             throw PasskeyError.notAllowed("Vapor Browser could not read the passkey.")
         }
-        guard let key else { throw PasskeyError.notAllowed("The passkey was deleted.") }
+        guard let secret else { throw PasskeyError.notAllowed("The passkey was deleted.") }
+        let key = secret.key
         let authenticatorData = WebAuthnEncoding.authenticatorData(
             rpID: rpID, flags: WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified, signCount: 0
         )
@@ -167,7 +184,7 @@ public struct PasskeyAuthenticator: Sendable {
             clientDataJSON: Base64URL.encode(clientData),
             authenticatorData: Base64URL.encode(authenticatorData),
             signature: Base64URL.encode(signature),
-            userHandle: Base64URL.encode(chosen.userHandle)
+            userHandle: Base64URL.encode(secret.userHandle)
         )
         return (result, chosen)
     }

@@ -47,15 +47,20 @@ public enum PasskeyNotice: String, Equatable, Sendable {
     case otherDevice
     /// No passkey saved in this profile matches the request.
     case noSavedPasskey
-    /// Saving a passkey needs a person to approve it, and the window is hidden.
+    /// Saving a passkey, or using one another page saved, needs a person, and the window is hidden.
     case needsPerson
+    /// A frame inside the page asked; passkeys are served to the main page only.
+    case frame
 }
 
-/// A stored passkey's public details. The private key stays in the `PasskeyStore`.
+/// A stored passkey's details that are not secret: what a listing or a sheet shows. The private
+/// key and the user handle stay in the `PasskeyStore` as a `PasskeySecret`.
 public struct PasskeyRecord: Codable, Equatable, Sendable {
     public let credentialID: Data
     public let rpID: String
-    public let userHandle: Data
+    /// The serialized origin of the page that saved the passkey. Nil for a record saved before
+    /// Vapor Browser recorded it; such a passkey always signs in through a sheet.
+    public let origin: String?
     public let userName: String
     public let userDisplayName: String
     public let createdAt: Date
@@ -63,11 +68,11 @@ public struct PasskeyRecord: Codable, Equatable, Sendable {
     /// Where the private key lives: `secure-enclave`, `keychain`, or `memory`.
     public let keyStorage: String
 
-    public init(credentialID: Data, rpID: String, userHandle: Data, userName: String, userDisplayName: String,
+    public init(credentialID: Data, rpID: String, origin: String?, userName: String, userDisplayName: String,
                 createdAt: Date, profile: String, keyStorage: String) {
         self.credentialID = credentialID
         self.rpID = rpID
-        self.userHandle = userHandle
+        self.origin = origin
         self.userName = userName
         self.userDisplayName = userDisplayName
         self.createdAt = createdAt
@@ -80,6 +85,17 @@ public struct PasskeyRecord: Codable, Equatable, Sendable {
 
     /// A short prefix of the credential ID, safe to log.
     public var logID: String { String(credentialIDString.prefix(8)) }
+}
+
+/// A passkey's secret part, read only for the one credential a ceremony uses.
+public struct PasskeySecret: Sendable {
+    public let key: PasskeySigningKey
+    public let userHandle: Data
+
+    public init(key: PasskeySigningKey, userHandle: Data) {
+        self.key = key
+        self.userHandle = userHandle
+    }
 }
 
 /// A credential descriptor from `excludeCredentials` or `allowCredentials`.
@@ -202,15 +218,33 @@ public struct PasskeyCreationRequest: Equatable, Sendable {
     public let userName: String
     public let userDisplayName: String
     public let profile: String
-    /// True when saving replaces this profile's passkey for the same site and user.
-    public let replacesExisting: Bool
+    /// True when this profile already has a passkey for the same site and user name. Saving adds
+    /// another; the old one stays until someone deletes it.
+    public let hasExisting: Bool
+    /// True when the site listed a passkey this profile holds in `excludeCredentials`: after the
+    /// person answers, the page learns it is already registered and nothing is saved.
+    public let alreadyRegistered: Bool
 
-    public init(rpID: String, userName: String, userDisplayName: String, profile: String, replacesExisting: Bool) {
+    public init(rpID: String, userName: String, userDisplayName: String, profile: String,
+                hasExisting: Bool = false, alreadyRegistered: Bool = false) {
         self.rpID = rpID
         self.userName = userName
         self.userDisplayName = userDisplayName
         self.profile = profile
-        self.replacesExisting = replacesExisting
+        self.hasExisting = hasExisting
+        self.alreadyRegistered = alreadyRegistered
+    }
+}
+
+/// What the sign-in sheet shows when a page other than the one that saved a passkey asks for it.
+public struct PasskeySignInRequest: Equatable, Sendable {
+    /// The serialized origin of the page asking now.
+    public let origin: String
+    public let record: PasskeyRecord
+
+    public init(origin: String, record: PasskeyRecord) {
+        self.origin = origin
+        self.record = record
     }
 }
 
@@ -221,6 +255,8 @@ public protocol PasskeyPresence: Sendable {
     func personCanRespond() async -> Bool
     /// Asks the person to approve saving a passkey. Must return false when cancelled.
     func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool
-    /// Asks the person which of several passkeys to sign in with; nil when they decline.
-    func chooseCredential(_ candidates: [PasskeyRecord]) async -> Int?
+    /// Asks the person to approve signing in with a passkey a different page saved.
+    func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool
+    /// Asks the person which of several passkeys `origin` may sign in with; nil when they decline.
+    func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int?
 }

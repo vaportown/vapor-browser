@@ -13,7 +13,8 @@ private final class ApprovingPresence: PasskeyPresence, @unchecked Sendable {
         confirmations.append(request)
         return true
     }
-    func chooseCredential(_ candidates: [PasskeyRecord]) async -> Int? { 0 }
+    func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool { true }
+    func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int? { 0 }
 }
 
 @MainActor
@@ -62,15 +63,7 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.onNotice = { notices.append($0) }
         bridge.install(in: controller)
         defer { bridge.uninstall(from: controller) }
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        configuration.userContentController = controller
-        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: configuration)
-        let waiter = LoadWaiter()
-        webView.navigationDelegate = waiter
-        let url = try XCTUnwrap(URL(string: "https://login.example.test/signin"))
-        webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.page)
-        try await waiter.wait()
+        let webView = try await load(controller: controller)
 
         let createChallenge = Data((0..<32).map { UInt8($0) })
         let created = try await run(webView, """
@@ -157,12 +150,17 @@ final class PasskeyBridgeTests: XCTestCase {
             later.abort();
             const user = { id: new Uint8Array([9]), name: 'ada@example.test', displayName: 'Ada' };
             const es256 = [{ type: 'public-key', alg: -7 }];
+            // create() needs transient activation, which this script call has only before its first await.
+            const excluded = errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
+              challenge: new Uint8Array(16), pubKeyCredParams: es256,
+              excludeCredentials: [{ type: 'public-key', id: new Uint8Array(cred) }] } }));
+            const rsaOnly = errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
+              challenge: new Uint8Array(16), pubKeyCredParams: [{ type: 'public-key', alg: -257 }] } }));
             return {
-              excluded: await errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
-                challenge: new Uint8Array(16), pubKeyCredParams: es256,
-                excludeCredentials: [{ type: 'public-key', id: new Uint8Array(cred) }] } })),
-              rsaOnly: await errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
-                challenge: new Uint8Array(16), pubKeyCredParams: [{ type: 'public-key', alg: -257 }] } })),
+              excluded: await excluded,
+              rsaOnly: await rsaOnly,
+              noClick: await new Promise((resolve) => setTimeout(() => resolve(errorName(navigator.credentials.create({ publicKey: {
+                rp: { id: 'example.test', name: 'Example' }, user, challenge: new Uint8Array(16), pubKeyCredParams: es256 } }))), 0)),
               publicSuffix: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'test' } })),
               otherSite: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'example.org' } })),
               missing: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'login.example.test' } })),
@@ -172,10 +170,13 @@ final class PasskeyBridgeTests: XCTestCase {
               conditionalAborted: await pending,
               malformed: await errorName(navigator.credentials.create({ publicKey: { rp: { name: 'x' }, challenge: new Uint8Array(16), pubKeyCredParams: es256 } })),
               frame: await errorName(document.querySelector('iframe').contentWindow.navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'example.test' } })).catch(() => 'no frame'),
+              frameUVPAA: await document.querySelector('iframe').contentWindow.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(),
             };
             """, arguments: ["cred": [UInt8](try XCTUnwrap(Base64URL.decode(credentialID)))])
         XCTAssertEqual(errors["excluded"] as? String, "InvalidStateError")
+        XCTAssertEqual(presence.confirmations.last?.alreadyRegistered, true, "The person answers before the page learns it.")
         XCTAssertEqual(errors["rsaOnly"] as? String, "NotSupportedError")
+        XCTAssertEqual(errors["noClick"] as? String, "NotAllowedError", "create() without a click or key press is refused")
         XCTAssertEqual(errors["publicSuffix"] as? String, "SecurityError")
         XCTAssertEqual(errors["otherSite"] as? String, "SecurityError")
         XCTAssertEqual(errors["missing"] as? String, "NotAllowedError")
@@ -185,27 +186,51 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(errors["malformed"] as? String, "TypeError")
         // Frames are refused, even same-origin ones: WebKit cannot show their ancestors.
         XCTAssertEqual(errors["frame"] as? String, "NotAllowedError")
-        XCTAssertEqual(notices, [.noSavedPasskey, .otherDevice])
+        XCTAssertEqual(errors["frameUVPAA"] as? Bool, false, "A frame is told there is no platform authenticator.")
+        XCTAssertEqual(notices, [.noSavedPasskey, .otherDevice, .frame])
         XCTAssertEqual(try store.records(profile: "fixture", rpID: nil).count, 1)
+
+        // A page with an opaque origin (an https response sandboxed by its CSP) keeps WebKit's
+        // own methods: the script does not install there.
+        try await load(controller: controller, into: webView, headers: ["Content-Security-Policy": "sandbox allow-scripts"])
+        let opaque = try await run(webView, """
+            return { origin: self.origin, native: Function.prototype.toString.call(navigator.credentials.create).includes('[native code]') };
+            """, arguments: [:])
+        XCTAssertEqual(opaque["origin"] as? String, "null")
+        XCTAssertEqual(opaque["native"] as? Bool, true)
     }
 
     /// The consent copy names the site, the profile, and the user, cleaned of control characters.
     @MainActor
-    func testConsentCopyNamesSiteProfileAndUser() {
+    func testConsentAndSignInCopyNameSiteProfileUserAndOrigins() {
         let request = PasskeyCreationRequest(rpID: "example.com", userName: "ada@example.com\u{202E}\n", userDisplayName: "Ada",
-                                             profile: "claude:work", replacesExisting: true)
+                                             profile: "claude:work", hasExisting: true)
         let text = WindowPasskeyPresence.consentText(request)
         XCTAssertEqual(text.title, "Save a passkey for example.com?")
         XCTAssertEqual(text.detail, "Agents using profile claude:work can then sign in to example.com as ada@example.com. "
-                       + "The passkey stays on this Mac. It replaces the passkey this profile already has for this user.")
+                       + "The passkey stays on this Mac. This profile already has a passkey for this user; it stays until you delete it.")
         let long = PasskeyCreationRequest(rpID: String(repeating: "a", count: 90) + ".example.com", userName: "", userDisplayName: "",
-                                          profile: "p", replacesExisting: false)
+                                          profile: "p")
         XCTAssertEqual(WindowPasskeyPresence.consentText(long).title, "Save a passkey?")
         XCTAssertTrue(WindowPasskeyPresence.consentText(long).detail.contains("as this user."))
+        let excluded = PasskeyCreationRequest(rpID: "example.com", userName: "ada", userDisplayName: "", profile: "p", alreadyRegistered: true)
+        XCTAssertTrue(WindowPasskeyPresence.consentText(excluded).detail.hasSuffix("tells it so and saves nothing."))
+
+        let record = PasskeyRecord(credentialID: Data([1]), rpID: "example.com", origin: "https://login.example.com",
+                                   userName: "ada@example.com", userDisplayName: "Ada", createdAt: Date(), profile: "p", keyStorage: "memory")
+        let signIn = WindowPasskeyPresence.signInText(PasskeySignInRequest(origin: "https://uploads.example.com", record: record))
+        XCTAssertEqual(signIn.title, "Sign in with a passkey?")
+        XCTAssertEqual(signIn.detail, "https://uploads.example.com wants to sign in to example.com as ada@example.com "
+                       + "with a passkey saved by https://login.example.com.")
+        let legacy = PasskeyRecord(credentialID: Data([1]), rpID: "example.com", origin: nil, userName: "ada", userDisplayName: "",
+                                   createdAt: Date(), profile: "p", keyStorage: "memory")
+        XCTAssertTrue(WindowPasskeyPresence.signInText(PasskeySignInRequest(origin: "https://example.com", record: legacy))
+            .detail.hasSuffix("saved before Vapor Browser recorded which page saved it."))
     }
 
     /// The chooser on an offscreen tab window: one button per passkey, newest first, and the
-    /// answer is the index in the caller's list. A hidden window has nobody to ask.
+    /// answer is the index in the caller's list. A hidden window has nobody to ask. The
+    /// buttons work only once the sheet has been on screen for the arm delay.
     @MainActor
     func testChooserOffersEachPasskeyAndReturnsTheCallersIndex() async throws {
         NativeTestApplication.start()
@@ -214,28 +239,108 @@ final class PasskeyBridgeTests: XCTestCase {
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let presence = WindowPasskeyPresence(window: window)
+        presence.armDelay = .milliseconds(200)
         let hidden = await presence.personCanRespond()
         XCTAssertFalse(hidden, "A hidden tab has nobody to ask.")
         window.showOffscreen()
         let visible = await presence.personCanRespond()
         XCTAssertTrue(visible)
 
-        let older = PasskeyRecord(credentialID: Data([1]), rpID: "example.com", userHandle: Data([1]), userName: "ada@example.com",
+        let older = PasskeyRecord(credentialID: Data([1]), rpID: "example.com", origin: "https://example.com", userName: "ada@example.com",
                                   userDisplayName: "Ada", createdAt: Date(timeIntervalSince1970: 1), profile: "p", keyStorage: "memory")
-        let newer = PasskeyRecord(credentialID: Data([2]), rpID: "example.com", userHandle: Data([2]), userName: "grace@example.com",
+        let newer = PasskeyRecord(credentialID: Data([2]), rpID: "example.com", origin: "https://login.example.com", userName: "grace@example.com",
                                   userDisplayName: "Grace", createdAt: Date(timeIntervalSince1970: 2), profile: "p", keyStorage: "memory")
-        let choose = Task { await presence.chooseCredential([older, newer]) }
+        let choose = Task { await presence.chooseCredential([older, newer], origin: "https://example.com") }
         let chooser = try await attachedSheet(window)
         let buttons = descendants(chooser.contentView ?? NSView()).compactMap { ($0 as? NSButton)?.title }
         XCTAssertEqual(buttons, ["grace@example.com", "ada@example.com", "Cancel"])
-        XCTAssertTrue(labels(in: chooser).contains("Sign in to example.com as:"))
+        XCTAssertTrue(labels(in: chooser).contains(
+            "https://example.com wants to sign in to example.com. Another page saved some of these passkeys. Sign in as:"))
+        // Not armed yet: a click that was aimed at the page does nothing.
+        XCTAssertFalse(try button("ada@example.com", in: chooser).isEnabled)
+        try button("ada@example.com", in: chooser).performClick(nil)
+        XCTAssertNotNil(window.attachedSheet)
+        for _ in 0..<100 where !(try button("ada@example.com", in: chooser).isEnabled) { try await Task.sleep(for: .milliseconds(10)) }
         try saveCheckpoint(chooser, name: "passkey-chooser.png")
         try button("ada@example.com", in: chooser).performClick(nil)
         let chosen = await choose.value
         XCTAssertEqual(chosen, 0, "The index refers to the caller's list, not the newest-first buttons.")
     }
 
+    /// A consent sheet closes when the page goes away (navigation and a hidden window both end
+    /// the bridge's ceremonies) and nothing is saved; after the person cancels, the tab's next
+    /// save is refused without a sheet.
+    @MainActor
+    func testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 720, height: 480),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let controller = WKUserContentController()
+        let store = InMemoryPasskeyStore()
+        let presence = WindowPasskeyPresence(window: window)
+        presence.armDelay = .milliseconds(100)
+        let bridge = PasskeyBridge(profile: "fixture", store: store, presence: presence)
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let webView = try await load(controller: controller)
+        window.contentView = webView
+        window.showOffscreen()
+
+        let first = Task { await Self.createErrorName(webView) }
+        _ = try await attachedSheet(window)
+        bridge.cancelAll()
+        let aborted = await first.value
+        XCTAssertEqual(aborted, "AbortError")
+        XCTAssertNil(window.attachedSheet)
+
+        let second = Task { await Self.createErrorName(webView) }
+        let sheet = try await attachedSheet(window)
+        try button("Cancel", in: sheet).performClick(nil)
+        let cancelled = await second.value
+        XCTAssertEqual(cancelled, "NotAllowedError")
+
+        let third = await Self.createErrorName(webView)
+        XCTAssertEqual(third, "NotAllowedError", "Refused for a while after a cancel, without a sheet.")
+        XCTAssertNil(window.attachedSheet)
+        XCTAssertTrue(try store.records(profile: "fixture", rpID: nil).isEmpty)
+    }
+
     // MARK: Helpers
+
+    /// Runs one create() in the page and returns its error name, or "resolved".
+    @MainActor
+    private static func createErrorName(_ webView: WKWebView) async -> String {
+        let value = try? await webView.callAsyncJavaScript("""
+            return await errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' },
+              user: { id: new Uint8Array([1]), name: 'ada@example.test', displayName: 'Ada' },
+              challenge: new Uint8Array(16), pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } }));
+            """, arguments: [:], in: nil, contentWorld: .page)
+        return value as? String ?? "no answer"
+    }
+
+    /// Loads the fixture page as a simulated https response (no network) into `webView`, or into
+    /// a new offscreen web view with a nonpersistent store.
+    @MainActor @discardableResult
+    private func load(controller: WKUserContentController, into existing: WKWebView? = nil,
+                      headers: [String: String] = [:]) async throws -> WKWebView {
+        let webView = existing ?? {
+            let configuration = WKWebViewConfiguration()
+            configuration.websiteDataStore = .nonPersistent()
+            configuration.userContentController = controller
+            return WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: configuration)
+        }()
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        let url = try XCTUnwrap(URL(string: "https://login.example.test/signin"))
+        let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                     headerFields: headers.merging(["Content-Type": "text/html; charset=utf-8"]) { a, _ in a }))
+        webView.loadSimulatedRequest(URLRequest(url: url), response: response, responseData: Data(Self.page.utf8))
+        try await waiter.wait()
+        webView.navigationDelegate = nil
+        return webView
+    }
 
     @MainActor
     private func run(_ webView: WKWebView, _ body: String, arguments: [String: Any]) async throws -> [String: Any] {

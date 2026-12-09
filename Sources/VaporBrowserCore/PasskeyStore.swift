@@ -74,14 +74,15 @@ public enum PasskeyStoreError: Error, Equatable, LocalizedError {
 }
 
 /// Where a profile's passkeys live. Records and keys are scoped by profile: a lookup never
-/// returns another profile's credential.
+/// returns another profile's credential. Listing reads records only; the secret part of a
+/// passkey is read for the one credential a ceremony signs with.
 public protocol PasskeyStore: Sendable {
     /// Where new keys are kept, for `PasskeyRecord.keyStorage`.
     var keyStorage: String { get }
     func makeKey() throws -> PasskeySigningKey
     func records(profile: String, rpID: String?) throws -> [PasskeyRecord]
-    func save(_ record: PasskeyRecord, key: PasskeySigningKey) throws
-    func signingKey(profile: String, credentialID: Data) throws -> PasskeySigningKey?
+    func save(_ record: PasskeyRecord, secret: PasskeySecret) throws
+    func secret(profile: String, credentialID: Data) throws -> PasskeySecret?
     @discardableResult
     func delete(profile: String, credentialID: Data) throws -> Bool
 }
@@ -89,7 +90,7 @@ public protocol PasskeyStore: Sendable {
 /// Keys and records in memory only: ephemeral profiles, and tests. Dropped with the store.
 public final class InMemoryPasskeyStore: PasskeyStore, @unchecked Sendable {
     private let lock = NSLock()
-    private var entries: [(record: PasskeyRecord, key: PasskeySigningKey)] = []
+    private var entries: [(record: PasskeyRecord, secret: PasskeySecret)] = []
 
     public init() {}
 
@@ -103,16 +104,16 @@ public final class InMemoryPasskeyStore: PasskeyStore, @unchecked Sendable {
         }
     }
 
-    public func save(_ record: PasskeyRecord, key: PasskeySigningKey) throws {
+    public func save(_ record: PasskeyRecord, secret: PasskeySecret) throws {
         lock.withLock {
             entries.removeAll { $0.record.profile == record.profile && $0.record.credentialID == record.credentialID }
-            entries.append((record, key))
+            entries.append((record, secret))
         }
     }
 
-    public func signingKey(profile: String, credentialID: Data) throws -> PasskeySigningKey? {
+    public func secret(profile: String, credentialID: Data) throws -> PasskeySecret? {
         lock.withLock {
-            entries.first { $0.record.profile == profile && $0.record.credentialID == credentialID }?.key
+            entries.first { $0.record.profile == profile && $0.record.credentialID == credentialID }?.secret
         }
     }
 
@@ -130,20 +131,22 @@ public final class InMemoryPasskeyStore: PasskeyStore, @unchecked Sendable {
 }
 
 /// Passkeys of persistent profiles in the macOS login keychain, one generic-password item per
-/// credential: service `town.vapor.browser.passkey:<profile>`, account the credential ID, and
-/// data a JSON document holding the record and the key. The key is a Secure Enclave key when
-/// the Mac has one (CryptoKit wraps it; no keychain entitlement is needed), otherwise a
-/// software key protected only by the keychain item. Items never sync. The file-based login
-/// keychain ignores `kSecAttrAccessible`, so a backup or migration copies the items; a Secure
-/// Enclave key in them stays usable on this Mac only. The item's access list trusts the app that
-/// created it, so a differently signed build (an unsigned development build) may get a keychain prompt.
+/// credential: service `town.vapor.browser.passkey:<profile>`, account the credential ID. The
+/// record (site, saving origin, user name, creation time) is JSON in the item's generic
+/// attribute, which listing reads without decrypting anything. The item's data, read only to
+/// sign, holds the key and the user handle. The key is a Secure Enclave key when the Mac has
+/// one (CryptoKit wraps it; no keychain entitlement is needed), otherwise a software key
+/// protected only by the keychain item. Items never sync. The file-based login keychain ignores
+/// `kSecAttrAccessible`, so a backup or migration copies the items; a Secure Enclave key in them
+/// stays usable on this Mac only. The item's access list trusts the app that created it, so a
+/// differently signed build (an unsigned development build) may get a keychain prompt when it signs.
 public struct KeychainPasskeyStore: PasskeyStore, @unchecked Sendable {
     static let servicePrefix = "town.vapor.browser.passkey:"
 
-    private struct Item: Codable {
-        let record: PasskeyRecord
+    private struct Secret: Codable {
         let keyKind: String
         let key: Data
+        let userHandle: Data
     }
 
     /// A `SecKeychain` to use instead of the default search list, for a throwaway keychain.
@@ -184,8 +187,8 @@ public struct KeychainPasskeyStore: PasskeyStore, @unchecked Sendable {
         return query
     }
 
+    /// Attributes only: the item data, which holds the key, is never read here.
     public func records(profile: String, rpID: String?) throws -> [PasskeyRecord] {
-        // macOS cannot return the data of several items in one query, so list accounts first.
         var result: CFTypeRef?
         let status = SecItemCopyMatching(try query(profile, [
             kSecMatchLimit as String: kSecMatchLimitAll,
@@ -193,21 +196,21 @@ public struct KeychainPasskeyStore: PasskeyStore, @unchecked Sendable {
         ]) as CFDictionary, &result)
         if status == errSecItemNotFound { return [] }
         guard status == errSecSuccess else { throw PasskeyStoreError.keychain(status) }
-        let accounts = (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }
-        return try accounts.compactMap { account in
-            guard let id = Base64URL.decode(account) else { return nil }
-            do {
-                return try item(profile: profile, credentialID: id)?.record
-            } catch PasskeyStoreError.corrupt {
-                // One unreadable item must not disable the profile's other passkeys.
-                return nil
-            }
+        let decoder = JSONDecoder()
+        return (result as? [[String: Any]] ?? []).compactMap { attributes -> PasskeyRecord? in
+            // An item without a readable record is skipped: one bad item must not disable the rest.
+            guard let account = attributes[kSecAttrAccount as String] as? String,
+                  let generic = attributes[kSecAttrGeneric as String] as? Data,
+                  let record = try? decoder.decode(PasskeyRecord.self, from: generic),
+                  record.credentialIDString == account, record.profile == profile
+            else { return nil }
+            return record
         }
-        .filter { $0.profile == profile && (rpID == nil || $0.rpID == rpID) }
+        .filter { rpID == nil || $0.rpID == rpID }
         .sorted { $0.createdAt < $1.createdAt }
     }
 
-    private func item(profile: String, credentialID: Data) throws -> Item? {
+    public func secret(profile: String, credentialID: Data) throws -> PasskeySecret? {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(try query(profile, [
             kSecAttrAccount as String: Base64URL.encode(credentialID),
@@ -216,30 +219,26 @@ public struct KeychainPasskeyStore: PasskeyStore, @unchecked Sendable {
         ]) as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess else { throw PasskeyStoreError.keychain(status) }
-        guard let data = result as? Data, let item = try? JSONDecoder().decode(Item.self, from: data),
-              item.record.profile == profile, item.record.credentialID == credentialID
-        else { throw PasskeyStoreError.corrupt }
-        return item
+        guard let data = result as? Data, let secret = try? JSONDecoder().decode(Secret.self, from: data) else {
+            throw PasskeyStoreError.corrupt
+        }
+        return PasskeySecret(key: try PasskeySigningKey(kind: secret.keyKind, blob: secret.key), userHandle: secret.userHandle)
     }
 
-    public func save(_ record: PasskeyRecord, key: PasskeySigningKey) throws {
-        let data = try JSONEncoder().encode(Item(record: record, keyKind: key.kind, key: key.blob))
-        let account = record.credentialIDString
+    public func save(_ record: PasskeyRecord, secret: PasskeySecret) throws {
+        let data = try JSONEncoder().encode(Secret(keyKind: secret.key.kind, key: secret.key.blob, userHandle: secret.userHandle))
+        let generic = try JSONEncoder().encode(record)
         _ = try delete(profile: record.profile, credentialID: record.credentialID)
         let status = SecItemAdd(try query(record.profile, adding: true, [
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: record.credentialIDString,
             kSecAttrLabel as String: "Vapor Browser passkey: \(record.rpID)",
             kSecAttrDescription as String: "Vapor Browser passkey",
+            kSecAttrGeneric as String: generic,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
             kSecAttrSynchronizable as String: false,
             kSecValueData as String: data,
         ]) as CFDictionary, nil)
         guard status == errSecSuccess else { throw PasskeyStoreError.keychain(status) }
-    }
-
-    public func signingKey(profile: String, credentialID: Data) throws -> PasskeySigningKey? {
-        guard let item = try item(profile: profile, credentialID: credentialID) else { return nil }
-        return try PasskeySigningKey(kind: item.keyKind, blob: item.key)
     }
 
     public func delete(profile: String, credentialID: Data) throws -> Bool {

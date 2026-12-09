@@ -74,6 +74,15 @@ public struct PasskeyOrigin: Equatable, Hashable, Sendable {
         self.port = (port == 0 || port == defaultPort) ? nil : port
     }
 
+    /// The origin of a calling frame, from WebKit's `WKSecurityOrigin` parts. Nil for an opaque
+    /// origin (empty protocol or host: sandboxed frames, `data:` pages) and for any scheme but
+    /// http and https; WebAuthn answers those with NotAllowedError.
+    public static func calling(protocol scheme: String, host: String, port: Int) -> PasskeyOrigin? {
+        let origin = PasskeyOrigin(scheme: scheme, host: host, port: port)
+        guard origin.scheme == "https" || origin.scheme == "http", !origin.host.isEmpty else { return nil }
+        return origin
+    }
+
     public init?(url: URL) {
         guard let scheme = url.scheme, let host = url.host, !host.isEmpty else { return nil }
         self.init(scheme: scheme, host: host, port: url.port)

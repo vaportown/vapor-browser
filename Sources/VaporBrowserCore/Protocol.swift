@@ -648,6 +648,8 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
 public struct PasskeySummary: Codable, Equatable, Sendable {
     public let credentialId: String
     public let rpId: String
+    /// The page that saved it; nil for a passkey saved before origins were recorded.
+    public let origin: String?
     public let userName: String
     public let userDisplayName: String
     public let createdAt: Date
@@ -656,6 +658,7 @@ public struct PasskeySummary: Codable, Equatable, Sendable {
     public init(record: PasskeyRecord) {
         credentialId = record.credentialIDString
         rpId = record.rpID
+        origin = record.origin
         userName = record.userName
         userDisplayName = record.userDisplayName
         createdAt = record.createdAt

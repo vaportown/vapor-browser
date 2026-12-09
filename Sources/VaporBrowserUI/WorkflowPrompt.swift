@@ -9,6 +9,7 @@ public final class WorkflowPrompt: NSObject {
         let parent: NSWindow
         let sheet: NSPanel
         let answer: CheckedContinuation<Int?, Never>
+        var armed: Bool
     }
     private var pending: Pending?
 
@@ -16,19 +17,25 @@ public final class WorkflowPrompt: NSObject {
 
     /// The caller supplies the complete human-readable scope and intended action. A summary
     /// too large to display in full fails closed rather than granting a truncated request.
-    public func ask(in window: NSWindow, title: String, detail: String, accept: String) async -> Bool {
+    ///
+    /// With `armAfter`, the approval buttons stay disabled until the sheet has been on screen
+    /// that long, so a click aimed at the page underneath cannot land on them.
+    public func ask(in window: NSWindow, title: String, detail: String, accept: String, armAfter: Duration? = nil) async -> Bool {
         guard Self.isPlain(accept, maxBytes: 32) else { return false }
-        return await present(in: window, title: title, detail: detail, options: [accept]) == 0
+        return await present(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter) == 0
     }
 
     /// Offers up to six options, one button each, plus Cancel. Returns the chosen index, or nil
     /// when the person cancels, the window closes, or the task is cancelled.
-    public func choose(in window: NSWindow, title: String, detail: String, options: [String]) async -> Int? {
+    public func choose(in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration? = nil) async -> Int? {
         guard (2...6).contains(options.count), options.allSatisfy({ Self.isPlain($0, maxBytes: 160) }) else { return nil }
-        return await present(in: window, title: title, detail: detail, options: options)
+        return await present(in: window, title: title, detail: detail, options: options, armAfter: armAfter)
     }
 
-    private func present(in window: NSWindow, title: String, detail: String, options: [String]) async -> Int? {
+    /// Whether the open sheet's approval buttons accept clicks yet.
+    public var isArmed: Bool { pending?.armed ?? false }
+
+    private func present(in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?) async -> Int? {
         guard pending == nil, window.attachedSheet == nil, window.isVisible, !window.isMiniaturized,
               Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
               let sheet = makeSheet(in: window, title: title, detail: detail, options: options)
@@ -38,7 +45,8 @@ public final class WorkflowPrompt: NSObject {
         return await withTaskCancellationHandler {
             await withCheckedContinuation { answer in
                 guard !Task.isCancelled else { answer.resume(returning: nil); return }
-                pending = Pending(id: id, parent: window, sheet: sheet, answer: answer)
+                pending = Pending(id: id, parent: window, sheet: sheet, answer: answer, armed: armAfter == nil)
+                if armAfter != nil { setApprovalsEnabled(false, in: sheet) }
                 let center = NotificationCenter.default
                 center.addObserver(self, selector: #selector(windowClosing), name: NSWindow.willCloseNotification, object: window)
                 center.addObserver(self, selector: #selector(windowClosing), name: NSWindow.willCloseNotification, object: sheet)
@@ -46,9 +54,32 @@ public final class WorkflowPrompt: NSObject {
                 window.beginSheet(sheet) { [weak self] _ in
                     self?.finish(id: id, choice: nil)
                 }
+                if let armAfter { arm(id: id, after: armAfter) }
             }
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(id: id, choice: nil) }
+        }
+    }
+
+    /// Enables the approval buttons once the sheet has stayed attached and on screen for `delay`.
+    /// The wait starts again if the window was hidden or minimized when it ended.
+    private func arm(id: UUID, after delay: Duration) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, let active = self.pending, active.id == id else { return }
+            guard active.sheet.isVisible, active.parent.isVisible, !active.parent.isMiniaturized,
+                  active.parent.attachedSheet === active.sheet
+            else { self.arm(id: id, after: delay); return }
+            self.pending?.armed = true
+            self.setApprovalsEnabled(true, in: active.sheet)
+        }
+    }
+
+    private func setApprovalsEnabled(_ enabled: Bool, in sheet: NSWindow) {
+        var stack: [NSView] = sheet.contentView.map { [$0] } ?? []
+        while let view = stack.popLast() {
+            if let button = view as? NSButton, button.action == #selector(acceptClicked) { button.isEnabled = enabled }
+            stack += view.subviews
         }
     }
 
@@ -70,7 +101,7 @@ public final class WorkflowPrompt: NSObject {
     @objc private func windowClosing(_ notification: Notification) { cancel() }
 
     @objc private func acceptClicked(_ sender: NSButton) {
-        guard let active = pending, sender.window === active.sheet else { return }
+        guard let active = pending, sender.window === active.sheet, active.armed else { return }
         guard active.sheet.sheetParent === active.parent, active.parent.isVisible, !active.parent.isMiniaturized
         else { cancel(); return }
         finish(id: active.id, choice: sender.tag)

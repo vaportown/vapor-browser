@@ -11,6 +11,12 @@ public let passkeyMessageHandlerName = "vaporPasskey"
 /// itself: the native side takes the origin from WebKit's record of the calling frame and
 /// builds `clientDataJSON` itself, so a page cannot claim another site's origin.
 ///
+/// The script stays out of opaque-origin documents (`self.origin === 'null'`: sandboxed frames,
+/// `data:` pages), which keep WebKit's own methods. `create()` needs transient user activation
+/// (a click or key press within the last few seconds), as WebKit's own WebAuthn does on macOS.
+/// Inside a frame the platform authenticator reports itself unavailable, since only the main
+/// page is served.
+///
 /// Results are objects whose prototypes are the page's own `PublicKeyCredential` and
 /// `AuthenticatorAttestationResponse` / `AuthenticatorAssertionResponse`, so `instanceof`
 /// checks in libraries such as @simplewebauthn/browser pass. Own properties shadow the
@@ -24,6 +30,8 @@ public let passkeyUserScriptJS = #"""
   const CC = w.CredentialsContainer;
   // navigator.credentials exists only in secure contexts; WebAuthn needs one.
   if (!handler || typeof handler.postMessage !== 'function' || typeof CC !== 'function' || !w.navigator.credentials) return;
+  // An opaque origin has no site to bind a passkey to; WebKit's own methods refuse it.
+  if (w.origin === 'null') return;
 
   const O = Object;
   const defineProperty = O.defineProperty;
@@ -47,6 +55,15 @@ public let passkeyUserScriptJS = #"""
   const origCreate = CC.prototype.create;
   const origGet = CC.prototype.get;
   const post = (body) => apply(postMessage, handler, [body]);
+  let inFrame = true;
+  try { inFrame = w.top !== w.self; } catch (_) {}
+  // Read through the captured getter, so a page cannot fake a click by redefining isActive.
+  const activation = w.navigator.userActivation;
+  const activationDescriptor = w.UserActivation && O.getOwnPropertyDescriptor(w.UserActivation.prototype, 'isActive');
+  const isActiveGetter = activationDescriptor && activationDescriptor.get;
+  const hasActivation = () => {
+    try { return !!(activation && isActiveGetter && apply(isActiveGetter, activation, [])); } catch (_) { return false; }
+  };
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const LOOKUP = create(null);
@@ -277,6 +294,10 @@ public let passkeyUserScriptJS = #"""
     }
     let publicKey;
     try { publicKey = creationOptions(options.publicKey); } catch (error) { return rejected(error); }
+    if (options.signal && options.signal.aborted) return rejected(abortReason(options.signal));
+    if (!hasActivation()) {
+      return rejected(fail('NotAllowedError', 'Saving a passkey needs a click or key press on the page first.'));
+    }
     return run('create', publicKey, options.signal);
   };
   const getCredential = function get(options) {
@@ -301,13 +322,13 @@ public let passkeyUserScriptJS = #"""
   };
   lock(CC.prototype, 'create', createCredential);
   lock(CC.prototype, 'get', getCredential);
-  lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() { return resolved(true); });
+  lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() { return resolved(!inFrame); });
   lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() { return resolved(false); });
   if (typeof PKC.getClientCapabilities === 'function') {
     lock(PKC, 'getClientCapabilities', function getClientCapabilities() {
       return resolved({
         conditionalCreate: false, conditionalGet: false, hybridTransport: false,
-        passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true,
+        passkeyPlatformAuthenticator: !inFrame, userVerifyingPlatformAuthenticator: !inFrame,
         relatedOrigins: false, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
         signalUnknownCredential: false, 'extension:credProps': true,
       });

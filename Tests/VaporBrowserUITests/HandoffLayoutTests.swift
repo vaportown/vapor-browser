@@ -228,6 +228,13 @@ final class HandoffLayoutTests: XCTestCase {
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.openExternalButton.isHidden)
         assertTextFullyVisible(footer)
+        // A frame asked: passkeys work on the main page only, and another browser may still help.
+        footer.showWebAuthnBlockedNotice(.frame)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("main page only"))
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
         window.setContentSize(NSSize(width: 900, height: 650))
         window.contentView?.layoutSubtreeIfNeeded()
 

@@ -283,14 +283,18 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     static let missingPasskeyNotice = "This page asked for a passkey that isn't saved in this profile. "
         + "Passkeys in iCloud Keychain or on a phone don't work here yet. "
         + "Pick another way to sign in, such as a code or an emailed link."
-    static let needsPersonNotice = "This page asked to save a passkey while the window was hidden. "
-        + "Saving one needs your approval: start it again from the page."
+    static let needsPersonNotice = "This page asked for a passkey while the window was hidden. "
+        + "Saving one, or using one another page saved, needs your approval: start it again from the page."
+    static let framePasskeyNotice = "A frame inside this page asked for a passkey. "
+        + "Vapor Browser serves passkeys to the main page only. "
+        + "Pick another way to sign in, such as a code or an emailed link."
 
     static func noticeText(_ notice: PasskeyNotice) -> String {
         switch notice {
         case .otherDevice: return webAuthnNotice
         case .noSavedPasskey: return missingPasskeyNotice
         case .needsPerson: return needsPersonNotice
+        case .frame: return framePasskeyNotice
         }
     }
     static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https:// or http://."
