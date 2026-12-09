@@ -161,6 +161,31 @@ final class HandoffLayoutTests: XCTestCase {
     }
 
     @MainActor
+    func testVeryLongInstructionTakesTheArrangementThatShowsItWhole() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 650),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let sentence = "Sign in with the account named in the agent's request and confirm the code on your phone. "
+        let footer = installHandoffContentView(in: window, webView: page, profile: "fixture",
+                                               initialMessage: String(repeating: sentence, count: 5))
+        for width in stride(from: 700, through: 1000, by: 50) {
+            window.setContentSize(NSSize(width: CGFloat(width), height: 650))
+            window.contentView?.layoutSubtreeIfNeeded()
+            if !footer.actionsBesideText(forWidth: CGFloat(width)) { continue }
+            assertTextFullyVisible(footer)
+        }
+        window.setContentSize(NSSize(width: 800, height: 650))
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.actionsBesideText(forWidth: 800), "Beside would cut this instruction; below shows it")
+        assertTextFullyVisible(footer)
+    }
+
+    @MainActor
     func testPasskeyNoticeKeepsTheAgentInstructionVisible() throws {
         _ = NSApplication.shared
         let window = NSWindow(
@@ -223,8 +248,13 @@ final class HandoffLayoutTests: XCTestCase {
         footer.showLinkEntry(prefill: "not a link")
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.isLinkEntryVisible)
-        XCTAssertEqual(footer.linkField.stringValue, "", "Only a web link on the clipboard is filled in")
-        XCTAssertEqual(footer.cancelButton.keyEquivalent, "", "Esc closes the field, not the handoff")
+        XCTAssertEqual(footer.linkField.stringValue, "", "Only a web link is filled in")
+        // Synthetic windows cannot become key, so report the field's focus the way AppKit would.
+        footer.linkField.onFocusChange?(true)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "", "Esc closes the focused field, not the handoff")
+        footer.linkField.onFocusChange?(false)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}", "Esc cancels again once the page has focus")
+        footer.linkField.onFocusChange?(true)
         XCTAssertGreaterThan(footer.frame.height, closedHeight)
         assertActionsInside(footer)
         for control in [footer.linkField, footer.linkOpenButton, footer.linkCloseButton] as [NSView] {
@@ -232,9 +262,14 @@ final class HandoffLayoutTests: XCTestCase {
         }
 
         try captureFooter(footer, name: "footer-link-entry-560.png")
+        footer.linkField.stringValue = "someone@example.com"
+        XCTAssertFalse(footer.submitLink(), "An email address is not opened as a site")
         footer.linkField.stringValue = "this is not a link"
         XCTAssertFalse(footer.submitLink())
         window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.frame.height, footer.fittingHeight(forWidth: footer.frame.width), accuracy: 0.5,
+                       "A longer profile line re-measures the footer")
+        assertActionsInside(footer)
         try captureFooter(footer, name: "footer-link-error-560.png")
         XCTAssertTrue(footer.isLinkEntryVisible)
         XCTAssertEqual(footer.subtitleLabel.stringValue, HandoffFooterView.invalidLinkMessage)

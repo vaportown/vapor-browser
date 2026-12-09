@@ -183,10 +183,17 @@ final class HandoffLinkField: NSTextField {
     private let errorBorder = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.9)
 
     var isInvalid = false { didSet { updateBorder() } }
-    private var isEditingNow = false { didSet { updateBorder() } }
+    var onFocusChange: ((Bool) -> Void)?
+    private var isEditingNow = false {
+        didSet {
+            updateBorder()
+            if isEditingNow != oldValue { onFocusChange?(isEditingNow) }
+        }
+    }
 
     init(font: NSFont, textColor: NSColor, placeholderColor: NSColor) {
-        super.init(frame: .zero)
+        // A zero-size text field makes AppKit's own field layout compute an infinite inner frame.
+        super.init(frame: NSRect(x: 0, y: 0, width: 240, height: 30))
         isBezeled = false
         isBordered = false
         drawsBackground = false
@@ -200,7 +207,7 @@ final class HandoffLinkField: NSTextField {
         self.font = font
         self.textColor = textColor
         placeholderAttributedString = NSAttributedString(
-            string: "Paste a link from your email",
+            string: "Paste a link (⌘V), such as one from an email",
             attributes: [.font: font, .foregroundColor: placeholderColor]
         )
         wantsLayer = true
@@ -273,7 +280,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     static let webAuthnNotice = "This page asked for a passkey or security key, which Vapor Browser can't use yet. "
         + "Pick another way to sign in, such as a code or an emailed link. "
         + "To use an emailed link, choose Open link and paste it."
-    static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https://"
+    static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https:// or http://."
 
     private let profile: String
     private var location: URL?
@@ -433,6 +440,10 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             button.action = action
         }
         linkField.delegate = self
+        linkField.onFocusChange = { [weak self] focused in
+            guard let self else { return }
+            self.setEscapeClosesLinkField(focused && self.isLinkEntryVisible)
+        }
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkOpenButton,
@@ -460,18 +471,26 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         var noticeHeight: CGFloat
         var subtitleHeight: CGFloat
         var textBlockHeight: CGFloat
+        /// Whether the instruction or notice needs more lines than its cap at this width.
+        var truncates: Bool
     }
 
     private var visibleActions: [HandoffActionButton] {
         [openExternalButton, openLinkButton, cancelButton, doneButton].filter { !$0.isHidden }
     }
 
-    private static func height(of label: NSTextField, width: CGFloat, maxLines: Int) -> CGFloat {
-        guard !label.isHidden, width > 0, let cell = label.cell, let font = label.font else { return 0 }
-        let measured = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height
+    /// The height `label` needs at `width`, capped at `maxLines`, and whether the cap cut it.
+    private static func height(of label: NSTextField, width: CGFloat, maxLines: Int) -> (CGFloat, Bool) {
+        guard !label.isHidden, width > 0, let cell = label.cell, let font = label.font else { return (0, false) }
+        // The label's own line cap would also cap this measurement, so lift it while measuring.
+        let cap = label.maximumNumberOfLines
+        label.maximumNumberOfLines = 0
+        let measured = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 100_000)).height
+        label.maximumNumberOfLines = cap
+        guard measured.isFinite else { return (0, false) }
         let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
-        let cap = ceil(lineHeight * CGFloat(maxLines)) + 4
-        return ceil(min(measured, cap))
+        let limit = ceil(lineHeight * CGFloat(maxLines)) + 4
+        return (ceil(min(measured, limit)), measured > limit + 0.5)
     }
 
     private var actionsWidth: CGFloat {
@@ -489,13 +508,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let besideWidth = width - textX - Metrics.horizontalPadding - actionsWidth - Metrics.columnGap
         guard besideWidth >= Metrics.minimumTextWidthBesideActions else { return below }
         let beside = candidate(width: width, besideActions: true, textWidth: besideWidth)
+        // Never take the shorter arrangement because it cuts text the other one shows whole.
+        if beside.truncates != below.truncates { return beside.truncates ? below : beside }
         return beside.height <= below.height ? beside : below
     }
 
     private func candidate(width: CGFloat, besideActions: Bool, textWidth: CGFloat) -> Plan {
         let actions = actionsWidth
-        let message = Self.height(of: messageLabel, width: textWidth, maxLines: Self.maxMessageLines)
-        let notice = Self.height(of: noticeLabel, width: textWidth, maxLines: Self.maxNoticeLines)
+        let (message, messageCut) = Self.height(of: messageLabel, width: textWidth, maxLines: Self.maxMessageLines)
+        let (notice, noticeCut) = Self.height(of: noticeLabel, width: textWidth, maxLines: Self.maxNoticeLines)
         let subtitleSize = subtitleLabel.intrinsicContentSize
         let subtitle = ceil(subtitleSize.height)
         // Below the text, the profile line shares the actions' row when it fits there whole.
@@ -510,7 +531,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             : Metrics.verticalPadding * 2 + block + linkRow + Metrics.stackGap + Metrics.buttonHeight
         return Plan(height: ceil(max(Self.minimumHeight, height)), actionsBesideText: besideActions,
                     subtitleInActionRow: subtitleInRow, textWidth: textWidth, messageHeight: message,
-                    noticeHeight: notice, subtitleHeight: subtitle, textBlockHeight: block)
+                    noticeHeight: notice, subtitleHeight: subtitle, textBlockHeight: block,
+                    truncates: messageCut || noticeCut)
     }
 
     /// The height this footer needs at `width` so every line of the instruction, notice, and
@@ -542,6 +564,10 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
 
+    private func place(_ view: NSView, _ rect: NSRect) {
+        view.frame = backingAlignedRect(rect, options: .alignAllEdgesNearest)
+    }
+
     public override func layout() {
         super.layout()
         let width = bounds.width
@@ -549,23 +575,21 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let pad = Metrics.horizontalPadding
         let textX = pad + Metrics.dotSize + Metrics.dotGap
 
-        hairline.frame = NSRect(x: 0, y: 0, width: width, height: 1)
+        place(hairline, NSRect(x: 0, y: 0, width: width, height: 1))
 
         let topRegion = plan.actionsBesideText ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
         var y = Metrics.verticalPadding + (plan.actionsBesideText ? (topRegion - plan.textBlockHeight) / 2 : 0)
         let firstLine = messageLabel.font.map { NSLayoutManager().defaultLineHeight(for: $0) } ?? 16
-        statusDot.frame = NSRect(x: pad, y: y + (firstLine - Metrics.dotSize) / 2,
-                                 width: Metrics.dotSize, height: Metrics.dotSize)
-        messageLabel.preferredMaxLayoutWidth = plan.textWidth
-        messageLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.messageHeight)
+        place(statusDot, NSRect(x: pad, y: y + (firstLine - Metrics.dotSize) / 2,
+                                 width: Metrics.dotSize, height: Metrics.dotSize))
+        place(messageLabel, NSRect(x: textX, y: y, width: plan.textWidth, height: plan.messageHeight))
         y += plan.messageHeight + Metrics.lineGap
         if plan.noticeHeight > 0 {
-            noticeLabel.preferredMaxLayoutWidth = plan.textWidth
-            noticeLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.noticeHeight)
+            place(noticeLabel, NSRect(x: textX, y: y, width: plan.textWidth, height: plan.noticeHeight))
             y += plan.noticeHeight + Metrics.lineGap
         }
         if !plan.subtitleInActionRow {
-            subtitleLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.subtitleHeight)
+            place(subtitleLabel, NSRect(x: textX, y: y, width: plan.textWidth, height: plan.subtitleHeight))
         }
 
         var below = Metrics.verticalPadding + topRegion
@@ -574,11 +598,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             let openWidth = linkOpenButton.intrinsicContentSize.width
             let closeWidth = linkCloseButton.intrinsicContentSize.width
             let fieldWidth = max(120, plan.textWidth - openWidth - closeWidth - Metrics.buttonSpacing * 2)
-            linkField.frame = NSRect(x: textX, y: below, width: fieldWidth, height: Metrics.linkRowHeight)
-            linkOpenButton.frame = NSRect(x: linkField.frame.maxX + Metrics.buttonSpacing, y: below,
-                                          width: openWidth, height: Metrics.linkRowHeight)
-            linkCloseButton.frame = NSRect(x: linkOpenButton.frame.maxX + Metrics.buttonSpacing, y: below,
-                                           width: closeWidth, height: Metrics.linkRowHeight)
+            place(linkField, NSRect(x: textX, y: below, width: fieldWidth, height: Metrics.linkRowHeight))
+            place(linkOpenButton, NSRect(x: linkField.frame.maxX + Metrics.buttonSpacing, y: below,
+                                          width: openWidth, height: Metrics.linkRowHeight))
+            place(linkCloseButton, NSRect(x: linkOpenButton.frame.maxX + Metrics.buttonSpacing, y: below,
+                                           width: closeWidth, height: Metrics.linkRowHeight))
             below += Metrics.linkRowHeight
         }
 
@@ -589,13 +613,13 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         for button in visibleActions.reversed() {
             let buttonWidth = button.intrinsicContentSize.width
             x -= buttonWidth
-            button.frame = NSRect(x: x, y: actionsY, width: buttonWidth, height: Metrics.buttonHeight)
+            place(button, NSRect(x: x, y: actionsY, width: buttonWidth, height: Metrics.buttonHeight))
             x -= Metrics.buttonSpacing
         }
         if plan.subtitleInActionRow {
             let subtitleWidth = max(0, x + Metrics.buttonSpacing - Metrics.columnGap - pad)
-            subtitleLabel.frame = NSRect(x: pad, y: actionsY + (Metrics.buttonHeight - plan.subtitleHeight) / 2,
-                                         width: subtitleWidth, height: plan.subtitleHeight)
+            place(subtitleLabel, NSRect(x: pad, y: actionsY + (Metrics.buttonHeight - plan.subtitleHeight) / 2,
+                                         width: subtitleWidth, height: plan.subtitleHeight))
         }
     }
 
@@ -613,6 +637,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         location = url
         if !isShowingLinkError {
             subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: url)
+            contentChanged()
         }
     }
 
@@ -660,15 +685,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     // MARK: Open link
 
-    /// Shows the link field. A web link on the clipboard is filled in, ready to open.
+    /// Shows the link field and focuses it, ready for ⌘V. It reads the clipboard only when the
+    /// person pastes, so macOS never asks for clipboard access. `prefill` fills in a web link.
     public func showLinkEntry(prefill: String? = nil) {
-        let clipboard = prefill ?? NSPasteboard.general.string(forType: .string)
         if !isLinkEntryVisible {
             isLinkEntryVisible = true
-            linkField.stringValue = clipboard.flatMap { HandoffLink.parse($0) != nil ? $0.trimmingCharacters(in: .whitespacesAndNewlines) : nil } ?? ""
+            linkField.stringValue = prefill.flatMap {
+                HandoffLink.parse($0) != nil ? $0.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+            } ?? ""
             for view in [linkField, linkOpenButton, linkCloseButton] as [NSView] { view.isHidden = false }
-            // Esc closes the field while it is open, not the whole handoff.
-            cancelButton.keyEquivalent = ""
             contentChanged()
             layoutSubtreeIfNeeded()
         }
@@ -683,8 +708,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         for view in [linkField, linkOpenButton, linkCloseButton] as [NSView] { view.isHidden = true }
         linkField.stringValue = ""
         clearLinkError()
-        cancelButton.keyEquivalent = "\u{1b}"
-        cancelButton.keyEquivalentModifierMask = []
+        setEscapeClosesLinkField(false)
         contentChanged()
     }
 
@@ -696,6 +720,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             linkField.isInvalid = true
             subtitleLabel.stringValue = Self.invalidLinkMessage
             subtitleLabel.textColor = Self.amberText
+            contentChanged()
             return false
         }
         hideLinkEntry()
@@ -709,6 +734,13 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         linkField.isInvalid = false
         subtitleLabel.textColor = Self.mutedColor
         subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: location)
+        contentChanged()
+    }
+
+    /// While the link field has focus, Esc closes the field; elsewhere Esc cancels the handoff.
+    func setEscapeClosesLinkField(_ closesField: Bool) {
+        cancelButton.keyEquivalent = closesField ? "" : "\u{1b}"
+        cancelButton.keyEquivalentModifierMask = []
     }
 
     public func controlTextDidChange(_ obj: Notification) {

@@ -535,6 +535,8 @@ final class TabHandle {
             guard let self else { return }
             self.lastActiveAtMs = UInt64(Date().timeIntervalSince1970 * 1000)
             self.webView.load(URLRequest(url: url))
+            // Give the page the keyboard so the person can continue signing in.
+            self.window.makeFirstResponder(self.webView)
         }
         handoffSession.onWindowHidden = { [weak self] in
             self?.delegate.filePicker.cancel()
