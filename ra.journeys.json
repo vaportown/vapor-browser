@@ -33,12 +33,12 @@
       "steps": [
         {
           "action": "Open a verification page in a normal window.",
-          "expect": "The page fills the area above the compact 68-point footer; Return to agent and Cancel are visible.",
+          "expect": "The page fills the area above the footer; the full instruction, Open link, Cancel, and Return to agent are visible.",
           "image": "01-verification-page.png"
         },
         {
           "action": "Shrink to the minimum window size and submit the page confirmation.",
-          "expect": "Verification succeeds and both actions stay inside the 68-point footer without covering the webpage.",
+          "expect": "Verification succeeds. The actions move below the instruction, inside the footer, without covering the webpage.",
           "image": "02-small-window-verified.png"
         },
         {

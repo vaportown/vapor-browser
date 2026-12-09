@@ -63,6 +63,8 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 
 `login` and `show --wait` display a native action footer (`Return to agent` and `Cancel`) below the page and return JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Choosing **Return to agent** completes the wait and leaves the page open with inactive **Returned** and **Hide** controls. Choosing **Cancel** or closing an active handoff hides the window and returns `cancelled`. Calling `show` again can update an unclaimed handoff; once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
 
+The footer shows your whole message, wrapping to more lines in a narrow window. **Open link** (`⌘L`) lets the user paste a link, such as a sign-in link from an email, and opens it in the same tab and profile, so the sign-in is saved there. When a site asks for a passkey or security key, which `WKWebView` rejects, the footer adds a notice under your message suggesting a code or an emailed link, and the tab's `logs` show `webauthn_blocked`.
+
 ## Session history and polling handoffs
 
 Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record session provenance. Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for the user's direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"` and poll `handoff status <request-id>` (`needsYou`, `done`, `cancelled`, or `interrupted`). Continue consequential actions only after the user completes the requested step and you verify the resulting page state.

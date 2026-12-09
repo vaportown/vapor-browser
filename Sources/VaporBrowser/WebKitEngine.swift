@@ -435,7 +435,7 @@ final class TabHandle {
         self.profile = profile
         self.lastActiveAtMs = lastActiveAtMs
 
-        let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.height))
+        let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.minimumHeight))
         let window = NSWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -529,6 +529,14 @@ final class TabHandle {
                 return
             }
             workspace.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+        }
+        // A person pasted a link, such as a sign-in link from an email, into the footer.
+        footerView.onOpenLink = { [weak self] url in
+            guard let self else { return }
+            self.lastActiveAtMs = UInt64(Date().timeIntervalSince1970 * 1000)
+            self.webView.load(URLRequest(url: url))
+            // Give the page the keyboard so the person can continue signing in.
+            self.window.makeFirstResponder(self.webView)
         }
         handoffSession.onWindowHidden = { [weak self] in
             self?.delegate.filePicker.cancel()
