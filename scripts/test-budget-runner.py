@@ -172,14 +172,43 @@ def runner_cpu(model, environ=os.environ):
     return f"Runner CPU: {model or 'unknown'} ({os.cpu_count()} logical CPUs)" + (f', image {image}' if image else '')
 
 def limit_for(spec, model):
-    """(limit, known): a budget with maxByCpu is judged by the runner's CPU model. An unknown
-    model gets the loosest known limit, so a new runner type does not fail every check."""
+    """(limit, known): a budget with maxByCpu is judged by the runner's CPU model. `max` is the
+    ceiling: no model's limit may exceed it, and an unknown model is judged against it."""
     by_cpu = spec.get('maxByCpu')
     if not by_cpu:
         return spec['max'], True
+    if any(limit > spec['max'] for limit in by_cpu.values()):
+        raise ValueError('a maxByCpu limit is above the budget\'s max')
     if model in by_cpu:
         return by_cpu[model], True
-    return max(by_cpu.values()), False
+    return spec['max'], False
+
+def main_push(environ):
+    return environ.get('GITHUB_EVENT_NAME') == 'push' and environ.get('GITHUB_REF') == 'refs/heads/main'
+
+def base_budgets(package, environ):
+    """budgets.json on a pull request's base branch, or None when it cannot be read."""
+    base = environ.get('GITHUB_BASE_REF')
+    if not base or environ.get('GITHUB_EVENT_NAME') != 'pull_request':
+        return None
+    try:
+        subprocess.run(['git', '-C', str(package), 'fetch', '--quiet', '--depth', '1', 'origin', base],
+                       check=True, capture_output=True, timeout=60)
+        text = subprocess.run(['git', '-C', str(package), 'show', 'FETCH_HEAD:budgets.json'],
+                              check=True, capture_output=True, text=True, timeout=60).stdout
+        return json.loads(text)['budgets']
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return None
+
+def limit_change(metric, model, limit, base):
+    """A line naming a limit this pull request changes for the judged model, or None."""
+    if base is None or metric not in base:
+        return None
+    try:
+        before, _ = limit_for(base[metric], model)
+    except (KeyError, ValueError):
+        return None
+    return None if before == limit else f'`{metric}` limit for {model or "unknown"}: {before} -> {limit} ms'
 
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
@@ -193,15 +222,34 @@ def run(package, active, test_list):
     model = cpu_model()
     cpu = runner_cpu(model)
     print(cpu)
+    base = base_budgets(package, os.environ)
     rows, notes, all_ok = [], [], True
     for module, cases in groups.items():
-        metric, runs, ok = GROUPS[module], [], False
-        maximum, known = limit_for(budgets[metric], model)
+        metric, runs, ok, refused = GROUPS[module], [], False, False
+        try:
+            maximum, known = limit_for(budgets[metric], model)
+        except ValueError as error:
+            maximum, known, refused = budgets[metric]['max'], True, True
+            print(f'::error title=Budget table::`{metric}`: {error}')
+            notes.append(f'`{metric}`: {error}.')
+        change = limit_change(metric, model, maximum, base)
+        if change:
+            print(f'::notice title=Budget limit changed::{change}')
+            notes.append(change + '.')
         if not known:
-            note = (f'`{metric}` has no limit for CPU model {model or "unknown"!r}: judged against the loosest '
-                    f'known limit, {maximum} ms. Add a measured limit for this model to budgets.json.')
-            print(f'::warning title=Unknown runner CPU::{note}')
+            add = f'Add "{model}" to maxByCpu for `{metric}` in budgets.json with a measured limit.'
+            if main_push(os.environ):
+                refused = True
+                note = f'`{metric}` has no limit for CPU model {model or "unknown"!r} on main. {add}'
+                print(f'::error title=Unknown runner CPU::{note}')
+            else:
+                note = (f'`{metric}` has no limit for CPU model {model or "unknown"!r}: judged against its '
+                        f'ceiling, {maximum} ms. {add}')
+                print(f'::warning title=Unknown runner CPU::{note}')
             notes.append(note)
+        catches = budgets[metric].get('catchesByCpu', {}).get(model)
+        if catches:
+            notes.append(f'`{metric}` on {model}: {catches}')
         try:
             bundle = bundle_for(active, module, package)
             runtime = dict(env)
@@ -230,10 +278,12 @@ def run(package, active, test_list):
                 return runs[-1]
 
             ok, _ = retime(run_once, maximum, ATTEMPTS if module in RETIMED else 1)
+            ok = ok and not refused
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
         all_ok = all_ok and ok  # Always run every required group, including after a failure.
-        fastest = f'{min(e for _, e in runs)} ms' if runs else 'none'
+        # A failed run's time is never shown as the fastest: it is never the judged one.
+        fastest = f'{min(e for _, e in runs)} ms' if runs and all(v for v, _ in runs) else 'none'
         readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
         rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
     summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
