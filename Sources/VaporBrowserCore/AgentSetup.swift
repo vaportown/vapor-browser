@@ -334,8 +334,16 @@ public enum AgentRulesInstaller {
             }
             let instrChanged = desiredInstr != existingInstr
 
-            let existingSkill = skillRead.text ?? ""
-            let skillChanged = skillDocument != existingSkill
+            // A different skill at our path belongs to someone else: install the rules, leave the skill.
+            var skillNote: String?
+            if let existing = skillRead.text, !existing.isEmpty, !isVaporSkillDocument(existing) {
+                skillNote = "\(skillURL.path) is not the vapor-browser skill; "
+                    + (dryRun ? "would leave it unchanged" : "left unchanged")
+            }
+            let skillChanged = skillNote == nil && skillDocument != (skillRead.text ?? "")
+            func detail(_ base: String) -> String {
+                [base, skillNote].compactMap { $0 }.joined(separator: "; ")
+            }
 
             if !instrChanged && !skillChanged {
                 let migrated = !migrations.isEmpty
@@ -345,7 +353,7 @@ public enum AgentRulesInstaller {
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: migrated ? (dryRun ? "would-update" : "updated") : "unchanged",
-                    detail: migrated ? "earlier install locations" : "Rules and SKILL.md already up to date",
+                    detail: detail(migrated ? "earlier install locations" : (skillNote == nil ? "Rules and SKILL.md already up to date" : "Rules already up to date")),
                     migrations: migrations
                 ))
                 continue
@@ -358,7 +366,7 @@ public enum AgentRulesInstaller {
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: "would-update",
-                    detail: describeChanges(instrChanged: instrChanged, skillChanged: skillChanged),
+                    detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillChanged)),
                     migrations: migrations
                 ))
                 continue
@@ -377,7 +385,7 @@ public enum AgentRulesInstaller {
                 instructionsPath: instrURL.path,
                 skillPath: skillURL.path,
                 status: "updated",
-                detail: describeChanges(instrChanged: instrChanged, skillChanged: skillChanged),
+                detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillChanged)),
                 migrations: migrations
             ))
         }

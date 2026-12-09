@@ -430,6 +430,28 @@ final class AgentSetupTests: XCTestCase {
         XCTAssertEqual(try read(target), "# Mine\n")
     }
 
+    func testInstallKeepsSkillFileThatIsNotOursAndStillInstallsRules() throws {
+        let e = env()
+        let foreignText = "---\nname: another-skill\n---\n\n# Other\n"
+        let foreign = try write(foreignText, to: ".claude/skills/vapor-browser/SKILL.md")
+
+        let dry = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude], dryRun: true)
+        XCTAssertEqual(dry.first?.status, "would-update")
+        XCTAssertEqual(dry.first?.detail, "instructions; \(foreign.path) is not the vapor-browser skill; would leave it unchanged")
+        XCTAssertFalse(fm.fileExists(atPath: AgentRuleTarget.claude.instructionsFile(e).path))
+
+        let first = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(first.first?.status, "updated")
+        XCTAssertEqual(first.first?.detail, "instructions; \(foreign.path) is not the vapor-browser skill; left unchanged")
+        XCTAssertTrue(try read(AgentRuleTarget.claude.instructionsFile(e)).contains(AgentRulesInstaller.managedBlock))
+        XCTAssertEqual(try read(foreign), foreignText)
+
+        let second = try AgentRulesInstaller.install(environment: e, explicitTargets: [.claude])
+        XCTAssertEqual(second.first?.status, "unchanged")
+        XCTAssertEqual(second.first?.detail, "Rules already up to date; \(foreign.path) is not the vapor-browser skill; left unchanged")
+        XCTAssertEqual(try read(foreign), foreignText)
+    }
+
     func testUninstallKeepsSkillFileThatIsNotOurs() throws {
         let e = env()
         let foreign = try write("---\nname: another-skill\n---\n\n# Other\n", to: ".claude/skills/vapor-browser/SKILL.md")
