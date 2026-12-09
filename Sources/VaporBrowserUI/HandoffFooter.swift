@@ -277,9 +277,22 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private static let amber = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 1.0)
     private static let amberText = NSColor(srgbRed: 0xF0 / 255.0, green: 0xC6 / 255.0, blue: 0x74 / 255.0, alpha: 1.0)
 
-    static let webAuthnNotice = "This page asked for a passkey or security key, which Vapor Browser can't use yet. "
+    static let webAuthnNotice = "This page asked for a security key or a passkey on another device, which Vapor Browser can't use yet. "
         + "Pick another way to sign in, such as a code or an emailed link. "
         + "To use an emailed link, choose Open link and paste it."
+    static let missingPasskeyNotice = "This page asked for a passkey that isn't saved in this profile. "
+        + "Passkeys in iCloud Keychain or on a phone don't work here yet. "
+        + "Pick another way to sign in, such as a code or an emailed link."
+    static let needsPersonNotice = "This page asked to save a passkey while the window was hidden. "
+        + "Saving one needs your approval: start it again from the page."
+
+    static func noticeText(_ notice: PasskeyNotice) -> String {
+        switch notice {
+        case .otherDevice: return webAuthnNotice
+        case .noSavedPasskey: return missingPasskeyNotice
+        case .needsPerson: return needsPersonNotice
+        }
+    }
     static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https:// or http://."
 
     private let profile: String
@@ -299,6 +312,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     public private(set) var isHandoffActive = true
     public private(set) var isWebAuthnBlocked = false
+    /// The passkey case the notice explains, while it shows.
+    public private(set) var webAuthnNotice: PasskeyNotice?
     public private(set) var isLinkEntryVisible = false
     private var isShowingLinkError = false
 
@@ -669,16 +684,21 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         contentChanged()
     }
 
-    /// Shows why a passkey or security-key prompt failed, below the agent's instruction so the
+    /// Shows why a passkey or security-key request failed, below the agent's instruction so the
     /// instruction stays visible, and points to sign-in methods that work here.
-    public func showWebAuthnBlockedNotice() {
+    public func showWebAuthnBlockedNotice(_ notice: PasskeyNotice = .otherDevice) {
+        noticeLabel.stringValue = Self.noticeText(notice)
+        webAuthnNotice = notice
         setWebAuthnNotice(visible: true)
+        // Another browser may hold the passkey or reach the security key; saving needs no other browser.
+        openExternalButton.isHidden = notice == .needsPerson
         statusDot.layer?.backgroundColor = Self.amber.cgColor
         contentChanged()
     }
 
     private func setWebAuthnNotice(visible: Bool) {
         isWebAuthnBlocked = visible
+        if !visible { webAuthnNotice = nil }
         noticeLabel.isHidden = !visible
         openExternalButton.isHidden = !visible
     }

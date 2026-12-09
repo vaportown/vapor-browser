@@ -73,6 +73,9 @@ private func printHelp() {
       capabilities <tabId>                  List workflows available in this tab
       run <tabId> <name> [--json <object>]   Replay a workflow with named string inputs
       close <tabId>                         Close an open tab
+      passkeys <profile>                    List the passkeys a profile saved in Vapor Browser
+      passkeys delete <profile> <credentialId>
+                                            Delete one of a profile's passkeys from this Mac
       show [tabId] [--message "..."] [--wait] [--hide]
                                             Show/hide a handoff window; Return to agent resumes the wait and keeps the page open
 
@@ -972,6 +975,17 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             print(String(decoding: data, as: UTF8.self))
             return (200..<300).contains(status) ? 0 : 1
         }
+
+    case "passkeys":
+        let pos = positionalArgs(in: args, valueFlags: ["--url"])
+        if pos.count == 3, pos[0] == "delete" {
+            return executeRPC(daemonURL: base, command: .deletePasskey(profile: pos[1], credentialId: pos[2]))
+        }
+        guard pos.count == 1 else {
+            logStderr("Usage: vapor-browser passkeys <profile> | vapor-browser passkeys delete <profile> <credentialId>")
+            return 2
+        }
+        return executeRPC(daemonURL: base, command: .listPasskeys(profile: pos[0]))
 
     case "tabs":
         let profile = flagValue("--profile", in: args)

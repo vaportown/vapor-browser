@@ -696,7 +696,11 @@ public enum VaporSkillDocument {
     vapor-browser show <tabId> --hide   # conceal without closing the tab
     ```
     `login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
-    If a site triggers a WebAuthn passkey or hardware security-key prompt that macOS `WKWebView` rejects (`NotAllowedError`), Vapor Browser logs a `webauthn_blocked` diagnostic and adds a notice under the instruction that suggests a code or an emailed link. **Open link** (`⌘L`) in the footer opens a pasted link, such as a sign-in link from an email, in the same tab and profile.
+    **Open link** (`⌘L`) in the footer opens a pasted link, such as a sign-in link from an email, in the same tab and profile.
+
+    ## Passkeys
+    Vapor Browser is the page's passkey provider, one set of passkeys per profile. Signing in with a passkey the profile saved needs nobody: click the site's passkey button and continue. Saving a new passkey needs the human, because it changes how the site signs in: open the window, for example `vapor-browser show <tabId> --message "Choose Save on the passkey sheet, then choose Return to agent" --wait`, and let the human approve it. With the window hidden, the site receives `NotAllowedError`. List or delete a profile's passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+    When a site asks for a hardware security key, a passkey on a phone, or a passkey this profile does not have (including passkeys in iCloud Keychain), Vapor Browser logs a `webauthn_blocked` diagnostic and adds a notice under the instruction that suggests a code or an emailed link. Report that limit instead of retrying.
 
     ## Daemon & Packaging
     - Installed via `./scripts/install.sh` as `~/Applications/VaporBrowser.app` (`town.vapor.browser`) with `~/.local/bin/vapor-browser` symlinked to its executable (keeps `WKWebsiteDataStore` and AutoFill stable).

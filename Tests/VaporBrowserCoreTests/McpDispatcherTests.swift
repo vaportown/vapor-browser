@@ -263,6 +263,25 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertTrue(mcp.content.first?.text?.contains("authenticated listener") == true)
     }
 
+    func testPasskeyCommandsNeedALocalListenerAndAValidCredentialID() async throws {
+        let remote = McpDispatcher(engine: MockBrowserEngine(), permitsLocalHistory: false)
+        for command in [DaemonCommand.listPasskeys(profile: "work"), .deletePasskey(profile: "work", credentialId: "AQID")] {
+            let result = await remote.dispatchDaemonCommand(command)
+            XCTAssertFalse(result.ok)
+            XCTAssertTrue(result.error?.contains("authenticated listener") == true)
+        }
+        let local = McpDispatcher(engine: MockBrowserEngine())
+        let invalid = await local.dispatchDaemonCommand(.deletePasskey(profile: "work", credentialId: "a+b/"))
+        XCTAssertFalse(invalid.ok)
+        XCTAssertTrue(invalid.error?.contains("credential ID") == true)
+        let unsupported = await local.dispatchDaemonCommand(.listPasskeys(profile: "work"))
+        XCTAssertFalse(unsupported.ok)
+        // The commands are CLI-only: no MCP tool names them.
+        XCTAssertFalse(mcpToolDefinitions().contains { $0.name.contains("passkey") })
+        let encoded = try JSONEncoder().encode(DaemonCommand.deletePasskey(profile: "work", credentialId: "AQID"))
+        XCTAssertEqual(try JSONDecoder().decode(DaemonCommand.self, from: encoded), .deletePasskey(profile: "work", credentialId: "AQID"))
+    }
+
     func testWorkflowCommandsUseSameTabAndInputsAcrossCLIAndMCP() async throws {
         let engine = MockBrowserEngine()
         let dispatcher = McpDispatcher(engine: engine)

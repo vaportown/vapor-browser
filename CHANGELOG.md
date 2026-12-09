@@ -7,6 +7,7 @@ All notable changes to Vapor Browser are documented in this file.
 - The handoff footer shows the agent's whole instruction, wrapping to more lines and growing as needed. In a narrow window the actions move below the text instead of cutting it off.
 - Choose **Open link** (`⌘L`) in the handoff footer to paste a link, such as a sign-in link from an email, and open it in the same tab and profile. A web link on the clipboard is filled in.
 - When a site asks for a passkey or security key, the notice appears under the agent's instruction instead of replacing it, and suggests a code or an emailed link.
+- Vapor Browser is now its own passkey provider. Sites that offer passkey sign-in can save a passkey in a profile after you choose **Save** on a sheet in the tab window, and agents using that profile then sign in with it without a click. Passkeys are device-bound P-256 keys in the login keychain (in the Secure Enclave when the Mac has one), scoped to one profile, and kept in memory only for ephemeral tabs. `vapor-browser passkeys <profile>` lists them and `vapor-browser passkeys delete <profile> <credentialId>` removes one. Passkeys in iCloud Keychain, phone QR codes, and hardware security keys do not work yet; the footer notice names those cases.
 
 ## 0.7.1
 

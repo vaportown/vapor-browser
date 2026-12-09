@@ -1,0 +1,281 @@
+import AppKit
+import CryptoKit
+import VaporBrowserCore
+import WebKit
+import XCTest
+@testable import VaporBrowserUI
+
+/// Stands in for the person: approves every creation without a sheet, picks the first passkey.
+private final class ApprovingPresence: PasskeyPresence, @unchecked Sendable {
+    private(set) var confirmations: [PasskeyCreationRequest] = []
+    func personCanRespond() async -> Bool { true }
+    func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool {
+        confirmations.append(request)
+        return true
+    }
+    func chooseCredential(_ candidates: [PasskeyRecord]) async -> Int? { 0 }
+}
+
+@MainActor
+private final class LoadWaiter: NSObject, WKNavigationDelegate {
+    private var continuation: CheckedContinuation<Void, Error>?
+    func wait() async throws {
+        try await withCheckedThrowingContinuation { continuation = $0 }
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        continuation?.resume()
+        continuation = nil
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        continuation?.resume(throwing: error)
+        continuation = nil
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        continuation?.resume(throwing: error)
+        continuation = nil
+    }
+}
+
+final class PasskeyBridgeTests: XCTestCase {
+    private static let page = """
+    <!doctype html><meta charset="utf-8"><title>Passkey fixture</title>
+    <script>
+    window.b64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
+      .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+    window.errorName = async (promise) => { try { await promise; return 'resolved'; } catch (e) { return e.name; } };
+    </script>
+    <iframe srcdoc="<p>same origin</p>"></iframe>
+    <p>Sign in with a passkey</p>
+    """
+
+    /// Drives create then get through the page script and the native bridge in an offscreen
+    /// web view (nonpersistent store, simulated https response, no network, no window), and
+    /// verifies the assertion independently with CryptoKit.
+    @MainActor
+    func testPageCreatesThenSignsInWithAVerifiablePasskey() async throws {
+        NativeTestApplication.start()
+        let controller = WKUserContentController()
+        let store = InMemoryPasskeyStore()
+        let presence = ApprovingPresence()
+        let bridge = PasskeyBridge(profile: "fixture", store: store, presence: presence)
+        var notices: [PasskeyNotice] = []
+        bridge.onNotice = { notices.append($0) }
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController = controller
+        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: configuration)
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        let url = try XCTUnwrap(URL(string: "https://login.example.test/signin"))
+        webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.page)
+        try await waiter.wait()
+
+        let createChallenge = Data((0..<32).map { UInt8($0) })
+        let created = try await run(webView, """
+            const cred = await navigator.credentials.create({ publicKey: {
+              rp: { id: 'example.test', name: 'Example' },
+              user: { id: new Uint8Array([1, 2, 3, 4]), name: 'ada@example.test', displayName: 'Ada' },
+              challenge: new Uint8Array(challenge),
+              pubKeyCredParams: [{ type: 'public-key', alg: -8 }, { type: 'public-key', alg: -7 }],
+              authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+              attestation: 'none', extensions: { credProps: true } } });
+            const json = cred.toJSON();
+            return {
+              secure: window.isSecureContext,
+              isCredential: cred instanceof PublicKeyCredential && cred instanceof Credential,
+              isAttestation: cred.response instanceof AuthenticatorAttestationResponse,
+              id: cred.id, rawId: b64(cred.rawId), type: cred.type, attachment: cred.authenticatorAttachment,
+              clientDataJSON: b64(cred.response.clientDataJSON), attestationObject: b64(cred.response.attestationObject),
+              authenticatorData: b64(cred.response.getAuthenticatorData()), publicKey: b64(cred.response.getPublicKey()),
+              algorithm: cred.response.getPublicKeyAlgorithm(), transports: cred.response.getTransports(),
+              rk: cred.getClientExtensionResults().credProps.rk, jsonID: json.id, jsonAttestation: json.response.attestationObject,
+              platform: await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(),
+              conditional: await PublicKeyCredential.isConditionalMediationAvailable(),
+              locked: Object.getOwnPropertyDescriptor(CredentialsContainer.prototype, 'create').configurable,
+              methodLocked: (() => { try { CredentialsContainer.prototype.get = null; } catch (_) {} return typeof navigator.credentials.get; })(),
+            };
+            """, arguments: ["challenge": [UInt8](createChallenge)])
+        XCTAssertEqual(created["secure"] as? Bool, true)
+        XCTAssertEqual(created["isCredential"] as? Bool, true)
+        XCTAssertEqual(created["isAttestation"] as? Bool, true)
+        XCTAssertEqual(created["type"] as? String, "public-key")
+        XCTAssertEqual(created["attachment"] as? String, "platform")
+        XCTAssertEqual(created["algorithm"] as? Int, -7)
+        XCTAssertEqual(created["transports"] as? [String], ["internal"])
+        XCTAssertEqual(created["rk"] as? Bool, true)
+        XCTAssertEqual(created["platform"] as? Bool, true)
+        XCTAssertEqual(created["conditional"] as? Bool, false)
+        XCTAssertEqual(created["locked"] as? Bool, false)
+        XCTAssertEqual(created["methodLocked"] as? String, "function")
+        let credentialID = try XCTUnwrap(created["id"] as? String)
+        XCTAssertEqual(created["rawId"] as? String, credentialID)
+        XCTAssertEqual(created["jsonID"] as? String, credentialID)
+        XCTAssertEqual(created["jsonAttestation"] as? String, created["attestationObject"] as? String)
+        XCTAssertEqual(presence.confirmations.map(\.rpID), ["example.test"])
+        XCTAssertEqual(presence.confirmations.first?.profile, "fixture")
+        let creationClientData = try decoded(created["clientDataJSON"])
+        try assertClientData(creationClientData, type: "webauthn.create", challenge: createChallenge)
+        let publicKey = try P256.Signing.PublicKey(derRepresentation: decoded(created["publicKey"]))
+        let attested = try decoded(created["authenticatorData"])
+        XCTAssertEqual(attested.prefix(32), Data(SHA256.hash(data: Data("example.test".utf8))))
+        XCTAssertEqual(attested[32], 0x45, "UP, UV, and AT; BE and BS clear")
+        XCTAssertEqual(try decoded(created["attestationObject"]), WebAuthnEncoding.noneAttestationObject(authenticatorData: attested))
+
+        // Sign in with the discoverable credential: no allowCredentials, no prompt.
+        let getChallenge = Data((0..<32).map { UInt8(255 - $0) })
+        let asserted = try await run(webView, """
+            const cred = await navigator.credentials.get({ publicKey: {
+              challenge: new Uint8Array(challenge), rpId: 'example.test', userVerification: 'required' } });
+            return {
+              isAssertion: cred.response instanceof AuthenticatorAssertionResponse, id: cred.id,
+              clientDataJSON: b64(cred.response.clientDataJSON), authenticatorData: b64(cred.response.authenticatorData),
+              signature: b64(cred.response.signature), userHandle: b64(cred.response.userHandle),
+              jsonSignature: JSON.parse(JSON.stringify(cred)).response.signature,
+            };
+            """, arguments: ["challenge": [UInt8](getChallenge)])
+        XCTAssertEqual(asserted["isAssertion"] as? Bool, true)
+        XCTAssertEqual(asserted["id"] as? String, credentialID)
+        XCTAssertEqual(try decoded(asserted["userHandle"]), Data([1, 2, 3, 4]))
+        XCTAssertEqual(asserted["jsonSignature"] as? String, asserted["signature"] as? String)
+        let clientData = try decoded(asserted["clientDataJSON"])
+        try assertClientData(clientData, type: "webauthn.get", challenge: getChallenge)
+        let authenticatorData = try decoded(asserted["authenticatorData"])
+        XCTAssertEqual(authenticatorData.count, 37)
+        XCTAssertEqual(authenticatorData.prefix(32), Data(SHA256.hash(data: Data("example.test".utf8))))
+        XCTAssertEqual(authenticatorData[32] & 0x05, 0x05, "user present and verified")
+        XCTAssertEqual(authenticatorData[32] & 0x18, 0, "device-bound: BE and BS clear")
+        let signature = try P256.Signing.ECDSASignature(derRepresentation: decoded(asserted["signature"]))
+        XCTAssertTrue(publicKey.isValidSignature(signature, for: authenticatorData + Data(SHA256.hash(data: clientData))))
+
+        // Errors reach the page as DOMExceptions with the WebAuthn names.
+        let errors = try await run(webView, """
+            const aborted = new AbortController(); aborted.abort();
+            const later = new AbortController();
+            const pending = errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16) }, mediation: 'conditional', signal: later.signal }));
+            later.abort();
+            const user = { id: new Uint8Array([9]), name: 'ada@example.test', displayName: 'Ada' };
+            const es256 = [{ type: 'public-key', alg: -7 }];
+            return {
+              excluded: await errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
+                challenge: new Uint8Array(16), pubKeyCredParams: es256,
+                excludeCredentials: [{ type: 'public-key', id: new Uint8Array(cred) }] } })),
+              rsaOnly: await errorName(navigator.credentials.create({ publicKey: { rp: { id: 'example.test', name: 'Example' }, user,
+                challenge: new Uint8Array(16), pubKeyCredParams: [{ type: 'public-key', alg: -257 }] } })),
+              publicSuffix: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'test' } })),
+              otherSite: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'example.org' } })),
+              missing: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'login.example.test' } })),
+              securityKey: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16),
+                allowCredentials: [{ type: 'public-key', id: new Uint8Array([1]), transports: ['usb'] }] } })),
+              abortedFirst: await errorName(navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16) }, signal: aborted.signal })),
+              conditionalAborted: await pending,
+              malformed: await errorName(navigator.credentials.create({ publicKey: { rp: { name: 'x' }, challenge: new Uint8Array(16), pubKeyCredParams: es256 } })),
+              frame: await errorName(document.querySelector('iframe').contentWindow.navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), rpId: 'example.test' } })).catch(() => 'no frame'),
+            };
+            """, arguments: ["cred": [UInt8](try XCTUnwrap(Base64URL.decode(credentialID)))])
+        XCTAssertEqual(errors["excluded"] as? String, "InvalidStateError")
+        XCTAssertEqual(errors["rsaOnly"] as? String, "NotSupportedError")
+        XCTAssertEqual(errors["publicSuffix"] as? String, "SecurityError")
+        XCTAssertEqual(errors["otherSite"] as? String, "SecurityError")
+        XCTAssertEqual(errors["missing"] as? String, "NotAllowedError")
+        XCTAssertEqual(errors["securityKey"] as? String, "NotAllowedError")
+        XCTAssertEqual(errors["abortedFirst"] as? String, "AbortError")
+        XCTAssertEqual(errors["conditionalAborted"] as? String, "AbortError")
+        XCTAssertEqual(errors["malformed"] as? String, "TypeError")
+        // Frames are refused, even same-origin ones: WebKit cannot show their ancestors.
+        XCTAssertEqual(errors["frame"] as? String, "NotAllowedError")
+        XCTAssertEqual(notices, [.noSavedPasskey, .otherDevice])
+        XCTAssertEqual(try store.records(profile: "fixture", rpID: nil).count, 1)
+    }
+
+    /// The consent copy names the site, the profile, and the user, cleaned of control characters.
+    @MainActor
+    func testConsentCopyNamesSiteProfileAndUser() {
+        let request = PasskeyCreationRequest(rpID: "example.com", userName: "ada@example.com\u{202E}\n", userDisplayName: "Ada",
+                                             profile: "claude:work", replacesExisting: true)
+        let text = WindowPasskeyPresence.consentText(request)
+        XCTAssertEqual(text.title, "Save a passkey for example.com?")
+        XCTAssertEqual(text.detail, "Agents using profile claude:work can then sign in to example.com as ada@example.com. "
+                       + "The passkey stays on this Mac. It replaces the passkey this profile already has for this user.")
+        let long = PasskeyCreationRequest(rpID: String(repeating: "a", count: 90) + ".example.com", userName: "", userDisplayName: "",
+                                          profile: "p", replacesExisting: false)
+        XCTAssertEqual(WindowPasskeyPresence.consentText(long).title, "Save a passkey?")
+        XCTAssertTrue(WindowPasskeyPresence.consentText(long).detail.contains("as this user."))
+    }
+
+    /// The chooser on an offscreen tab window: one button per passkey, newest first, and the
+    /// answer is the index in the caller's list. A hidden window has nobody to ask.
+    @MainActor
+    func testChooserOffersEachPasskeyAndReturnsTheCallersIndex() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 720, height: 480),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let presence = WindowPasskeyPresence(window: window)
+        let hidden = await presence.personCanRespond()
+        XCTAssertFalse(hidden, "A hidden tab has nobody to ask.")
+        window.showOffscreen()
+        let visible = await presence.personCanRespond()
+        XCTAssertTrue(visible)
+
+        let older = PasskeyRecord(credentialID: Data([1]), rpID: "example.com", userHandle: Data([1]), userName: "ada@example.com",
+                                  userDisplayName: "Ada", createdAt: Date(timeIntervalSince1970: 1), profile: "p", keyStorage: "memory")
+        let newer = PasskeyRecord(credentialID: Data([2]), rpID: "example.com", userHandle: Data([2]), userName: "grace@example.com",
+                                  userDisplayName: "Grace", createdAt: Date(timeIntervalSince1970: 2), profile: "p", keyStorage: "memory")
+        let choose = Task { await presence.chooseCredential([older, newer]) }
+        let chooser = try await attachedSheet(window)
+        let buttons = descendants(chooser.contentView ?? NSView()).compactMap { ($0 as? NSButton)?.title }
+        XCTAssertEqual(buttons, ["grace@example.com", "ada@example.com", "Cancel"])
+        XCTAssertTrue(labels(in: chooser).contains("Sign in to example.com as:"))
+        try saveCheckpoint(chooser, name: "passkey-chooser.png")
+        try button("ada@example.com", in: chooser).performClick(nil)
+        let chosen = await choose.value
+        XCTAssertEqual(chosen, 0, "The index refers to the caller's list, not the newest-first buttons.")
+    }
+
+    // MARK: Helpers
+
+    @MainActor
+    private func run(_ webView: WKWebView, _ body: String, arguments: [String: Any]) async throws -> [String: Any] {
+        let value = try await webView.callAsyncJavaScript(body, arguments: arguments, in: nil, contentWorld: .page)
+        return try XCTUnwrap(value as? [String: Any])
+    }
+
+    private func decoded(_ value: Any?) throws -> Data {
+        try XCTUnwrap(Base64URL.decode(try XCTUnwrap(value as? String)))
+    }
+
+    private func assertClientData(_ data: Data, type: String, challenge: Data) throws {
+        XCTAssertEqual(String(decoding: data, as: UTF8.self),
+                       "{\"type\":\"\(type)\",\"challenge\":\"\(Base64URL.encode(challenge))\",\"origin\":\"https://login.example.test\",\"crossOrigin\":false}")
+    }
+
+    @MainActor
+    private func attachedSheet(_ window: NSWindow) async throws -> NSWindow {
+        for _ in 0..<200 where window.attachedSheet == nil { try await Task.sleep(for: .milliseconds(5)) }
+        return try XCTUnwrap(window.attachedSheet)
+    }
+
+    @MainActor
+    private func descendants(_ view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap { descendants($0) }
+    }
+
+    @MainActor
+    private func labels(in sheet: NSWindow) -> [String] {
+        descendants(sheet.contentView ?? NSView()).compactMap { ($0 as? NSTextField)?.stringValue }
+    }
+
+    @MainActor
+    private func button(_ title: String, in sheet: NSWindow) throws -> NSButton {
+        try XCTUnwrap(descendants(sheet.contentView ?? NSView()).compactMap { $0 as? NSButton }.first { $0.title == title })
+    }
+
+    @MainActor
+    private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
+        guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"], let view = sheet.contentView else { return }
+        try NativeCheckpoint.write(view: view, to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
+    }
+}

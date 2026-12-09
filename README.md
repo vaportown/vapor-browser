@@ -54,7 +54,7 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 
 Chrome 136 stopped honoring `--remote-debugging-port` on the default profile because malware abused it to steal cookies ([Chrome for Developers](https://developer.chrome.com/blog/remote-debugging-port)). Newer Chrome releases allow attaching to your everyday profile after an approval dialog, and Chrome DevTools MCP notes that an attached agent can access everything in that browser. Playwright MCP documents that a persistent profile locks to one browser process at a time and is not a security boundary.
 
-Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
+Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Passkeys work when they are saved in Vapor Browser; passkeys in iCloud Keychain, phone QR codes, and hardware security keys are unavailable. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
 
 ## Sign-in handoff flow
 
@@ -110,6 +110,21 @@ vapor-browser show tab_1 --wait --message "Enter the 6-digit code from your auth
 ```
 
 Local CLI commands auto-start the service if it is offline. Check status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
+
+## Passkeys
+
+Sites that offer passkey sign-in work in agent tabs. You approve saving a passkey once, and agents using that profile sign back in with it without a click. Vapor Browser answers the page's WebAuthn calls (`navigator.credentials.create()` and `.get()`) with its own authenticator, which keeps a device-bound P-256 key per profile in your login keychain, inside the Secure Enclave when the Mac has one.
+
+```sh
+vapor-browser login work https://example.com/settings/security --message "Add a passkey, choose Save, then choose Return to agent"
+vapor-browser passkeys work
+vapor-browser passkeys delete work <credentialId>
+```
+
+- **Saving needs you.** The site's request opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. With the window hidden, the site receives `NotAllowedError`.
+- **Signing in needs no click** when the profile holds one passkey for the site. With several, the window asks which one to use.
+- **Passkeys stay on this Mac and in their profile.** They never sync, another profile cannot use them, and an ephemeral tab keeps its passkeys in memory until the tab closes. Deleting one with `passkeys delete` removes it from this Mac only; the site keeps its copy of the public key until you remove it there.
+- **Unavailable for now:** passkeys in iCloud Keychain, passkeys on a phone (QR code), and hardware security keys. The footer says so under the agent's message and suggests a code or an emailed link.
 
 ## Browser history, cookies, and handoffs
 
