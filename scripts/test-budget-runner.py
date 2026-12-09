@@ -140,7 +140,7 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
-# One M1 runner read the same native code from 4.9 to 13.7 s. Time the native group again
+# One run of the same native code read 3.8 to 14.9 s on M1 runners. Time the native group again
 # only when it is over budget and judge the fastest run. A test failure in any run still
 # fails. The other groups run once: the remote view group's results file describes one run,
 # and three of its 270 s timeouts would outlast the job.
