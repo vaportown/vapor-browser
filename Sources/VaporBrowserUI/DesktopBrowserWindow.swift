@@ -9,6 +9,16 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let window: NSWindow
     let addressField = NSTextField()
     let statusLabel = NSTextField(labelWithString: "")
+    let noticeRow = NSView()
+    let noticeLabel = NSTextField(wrappingLabelWithString: "")
+    let noticeDismiss = HandoffActionButton(title: "Dismiss", font: .systemFont(ofSize: 12, weight: .medium),
+        textColor: BrowserSurface.ink, backgroundColor: BrowserSurface.panel, hoverBackgroundColor: BrowserSurface.hover,
+        highlightedBackgroundColor: BrowserSurface.selected, horizontalPadding: 9, minHeight: 27)
+    /// Seconds the notice must stay in front of the person before it counts as seen.
+    static let noticeSeenSeconds = 10
+    private var noticeSeen: (@MainActor () -> Void)?
+    private var noticeKeySeconds = 0
+    private var noticeTimer: Timer?
     let toolbar = NSView()
     let webView: WKWebView
     var filePicker = WebFilePicker()
@@ -440,11 +450,32 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             settingsButton.leadingAnchor.constraint(equalTo: homeButton.trailingAnchor, constant: 5),
             settingsButton.trailingAnchor.constraint(equalTo: row.trailingAnchor),
         ])
-        let controls = NSStackView(views: [row, statusLabel])
+        noticeLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        noticeLabel.textColor = BrowserSurface.ink
+        noticeLabel.maximumNumberOfLines = 3
+        noticeDismiss.target = self
+        noticeDismiss.action = #selector(dismissNotice)
+        noticeDismiss.setAccessibilityLabel("Dismiss notice")
+        BrowserSurface.layer(noticeRow, color: BrowserSurface.raised, radius: 7)
+        for view in [noticeLabel, noticeDismiss] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            noticeRow.addSubview(view)
+        }
+        noticeLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        NSLayoutConstraint.activate([
+            noticeLabel.leadingAnchor.constraint(equalTo: noticeRow.leadingAnchor, constant: 10),
+            noticeLabel.topAnchor.constraint(equalTo: noticeRow.topAnchor, constant: 7),
+            noticeLabel.bottomAnchor.constraint(equalTo: noticeRow.bottomAnchor, constant: -7),
+            noticeDismiss.leadingAnchor.constraint(equalTo: noticeLabel.trailingAnchor, constant: 10),
+            noticeDismiss.trailingAnchor.constraint(equalTo: noticeRow.trailingAnchor, constant: -6),
+            noticeDismiss.centerYAnchor.constraint(equalTo: noticeRow.centerYAnchor),
+        ])
+        noticeRow.isHidden = true
+        let controls = NSStackView(views: [row, statusLabel, noticeRow])
         controls.orientation = .vertical
         controls.alignment = .leading
         controls.spacing = 6
-        for view in [toolbar, content, addressSurface, addressField, controls, suggestions] {
+        for view in [toolbar, content, addressSurface, addressField, controls, suggestions, noticeRow] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         BrowserSurface.layer(content, color: BrowserSurface.panel)
@@ -463,6 +494,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             controls.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
             controls.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -10),
             row.widthAnchor.constraint(equalTo: controls.widthAnchor), statusLabel.widthAnchor.constraint(equalTo: controls.widthAnchor),
+            noticeRow.widthAnchor.constraint(equalTo: controls.widthAnchor),
             addressSurface.heightAnchor.constraint(equalToConstant: 34),
             addressField.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor, constant: 9),
             addressField.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: -9),
@@ -498,10 +530,38 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         return button
     }
 
-    /// Shows a one-time message, such as the usage reporting notice, in the status row under the
-    /// address field. The next page status replaces it.
-    public func showNotice(_ text: String) {
-        setStatus(text)
+    /// Shows a one-time message, such as the usage reporting notice, under the address field until
+    /// the person dismisses it. Page status never replaces it. `onSeen` runs once: when the person
+    /// chooses Dismiss, or after the window has been key and on screen for `noticeSeenSeconds`.
+    /// An offscreen window never counts.
+    public func showNotice(_ text: String, onSeen: @escaping @MainActor () -> Void) {
+        noticeLabel.stringValue = text
+        noticeRow.isHidden = false
+        noticeSeen = onSeen
+        noticeKeySeconds = 0
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tickNotice() }
+        }
+    }
+
+    func tickNotice() {
+        guard !offscreen, !noticeRow.isHidden, window.isVisible, window.isKeyWindow, !window.isMiniaturized else { return }
+        noticeKeySeconds += 1
+        if noticeKeySeconds >= Self.noticeSeenSeconds { noticeWasSeen() }
+    }
+
+    @objc func dismissNotice() {
+        noticeRow.isHidden = true
+        noticeWasSeen()
+    }
+
+    private func noticeWasSeen() {
+        noticeTimer?.invalidate()
+        noticeTimer = nil
+        let seen = noticeSeen
+        noticeSeen = nil
+        seen?()
     }
 
     private func setStatus(_ status: String) {

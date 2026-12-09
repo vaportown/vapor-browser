@@ -31,7 +31,7 @@ final class TelemetryConsentTests: XCTestCase {
     func testMissingFileIsCreatedOnWithFreshIdentityAndPrivateMode() throws {
         let store = TelemetryConsentStore(fileURL: dir.appendingPathComponent("vapor/telemetry.json"))
         XCTAssertNil(store.load())
-        let consent = try store.loadOrCreate()
+        let consent = try XCTUnwrap(store.loadOrCreate())
         XCTAssertTrue(consent.enabled)
         XCTAssertNil(consent.noticeShownAt)
         XCTAssertNotNil(UUID(uuidString: consent.installId))
@@ -46,7 +46,7 @@ final class TelemetryConsentTests: XCTestCase {
 
     func testDisableEnableResetFollowTheSharedSemantics() throws {
         let store = TelemetryConsentStore(fileURL: dir.appendingPathComponent("telemetry.json"))
-        let first = try store.loadOrCreate()
+        let first = try XCTUnwrap(store.loadOrCreate())
         let disabled = try store.disable()
         XCTAssertFalse(disabled.enabled)
         XCTAssertEqual(disabled.installId, first.installId, "disable keeps the identity")
@@ -72,11 +72,22 @@ final class TelemetryConsentTests: XCTestCase {
         XCTAssertEqual(raw?["install_id"] as? String, "abc")
     }
 
-    func testCorruptFileIsReplaced() throws {
+    func testUnreadableFileMeansOffAndIsOnlyReplacedByEnable() throws {
         let store = TelemetryConsentStore(fileURL: dir.appendingPathComponent("telemetry.json"))
         try Data("not json".utf8).write(to: store.fileURL)
-        let consent = try store.loadOrCreate()
-        XCTAssertEqual(store.load(), consent)
+        XCTAssertEqual(store.read(), .unreadable)
+        XCTAssertNil(try store.loadOrCreate(), "an unreadable file is not overwritten")
+        XCTAssertThrowsError(try store.markNoticeShown())
+        XCTAssertThrowsError(try store.disable())
+        XCTAssertEqual(try String(contentsOf: store.fileURL, encoding: .utf8), "not json")
+        let environment = TelemetryEnvironment(variables: [:], isOfficialBuild: true, isDebugBuild: false, managedDisable: false)
+        XCTAssertEqual(TelemetryPolicy.state(file: store.read(), environment: environment), .off([.unreadableFile]))
+        let enabled = try store.enable()
+        XCTAssertEqual(store.read(), .valid(enabled))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.lockURL.path), "writers hold telemetry.lock")
+
+        try Data(#"{"enabled":true}"#.utf8).write(to: store.fileURL)
+        XCTAssertEqual(store.read(), .unreadable, "a file without install_id and salt is unreadable too")
     }
 }
 
@@ -228,8 +239,18 @@ final class TelemetryScrubberTests: XCTestCase {
                        "eyJhbGciOiJIUzI1NiJ9", "AKIAABCDEFGHIJKLMNOP", "user:pass"] {
             XCTAssertFalse(out.contains(secret), "\(secret) leaked: \(out)")
         }
-        XCTAssertTrue(out.contains("~/Library/x.db"))
-        XCTAssertTrue(out.contains("example.com/path"))
+        XCTAssertTrue(out.contains("open [path] for [email]"), out)
+        XCTAssertTrue(out.contains("[url]"), out)
+        XCTAssertFalse(out.contains("example.com"))
+    }
+
+    func testRedactsEveryURLAndPathIncludingProfileStores() {
+        let input = "failed loading https://bank.example/statements?id=7 from ~/Library/WebKit/town.vapor.browser/WebsiteData/Default/5C1B and /var/folders/xy/T/upload.pdf (file:///tmp/a.html)"
+        let out = TelemetryScrubber.scrub(input)
+        for leak in ["bank.example", "statements", "WebKit", "town.vapor.browser", "5C1B", "upload.pdf", "a.html", "/tmp"] {
+            XCTAssertFalse(out.contains(leak), "\(leak) leaked: \(out)")
+        }
+        XCTAssertEqual(out, "failed loading [url] from [path] and [path] ([url])")
     }
 
     func testCapsMessagesAtOneKilobyte() {
@@ -240,7 +261,7 @@ final class TelemetryScrubberTests: XCTestCase {
     func testCrashReportHasNoPathsAndAStableFingerprint() throws {
         let crash = CrashReportInput(
             appVersion: "0.7.1", exceptionType: 1, signal: 11,
-            terminationReason: "Namespace SIGNAL, crashed reading /Users/alice/secret.txt",
+            objcExceptionFormat: "*** -[NSURL initFileURLWithPath:]: nil string parameter at %@ /Users/alice/secret.txt",
             frames: [.init(module: "/Applications/VaporBrowser.app/Contents/MacOS/vapor-browser", offset: 0x1a2b),
                      .init(module: "/System/Library/Frameworks/AppKit.framework/AppKit", offset: 0x10)]
         )
@@ -397,6 +418,19 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertEqual(recorder.currentState(), .off([.remoteSwitch]), "a failed fetch changes nothing")
     }
 
+    func testACrashIsRecordedOnceAcrossProcesses() throws {
+        _ = try store.loadOrCreate()
+        _ = try store.markNoticeShown()
+        let crash = CrashReportInput(appVersion: "0.7.1", signal: 11, occurredAt: Date(timeIntervalSince1970: 1_000),
+                                     frames: [.init(module: "vapor-browser", offset: 1)])
+        recorder().recordCrash(crash)
+        recorder().recordCrash(crash)
+        var later = crash
+        later.occurredAt = Date(timeIntervalSince1970: 2_000)
+        recorder().recordCrash(later)
+        XCTAssertEqual(try spooledNames(recorder()).filter { $0 == "$exception" }.count, 2)
+    }
+
     func testBatchesRespectCountLimit() {
         let events = (0..<250).map { (url: URL(fileURLWithPath: "/tmp/\($0)"), data: Data("{}".utf8)) }
         XCTAssertEqual(TelemetryUploader.batches(events).map(\.count), [100, 100, 50])
@@ -420,29 +454,32 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertEqual(UpdateSettings.configuredMode(toml: "x = 1\n[update]\nchannel = \"beta\"\nmode=\"auto\"\n[later]\n"), .auto)
     }
 
-    private let now: UInt64 = 10_000_000
-
     private func decide(installed: String? = "0.8.0", atStart: String? = "0.7.1", launchd: Bool = true,
-                        window: Bool = false, inFlight: Int = 0, tabs: [TabActivitySnapshot] = []) -> ServiceRestartPolicy.Decision {
+                        idleForMs: UInt64 = ServiceRestartPolicy.minimumIdleMs) -> ServiceRestartPolicy.Decision {
         ServiceRestartPolicy.decide(runningVersion: "0.7.1", installedVersion: installed, installedVersionAtStart: atStart,
-                                    managedByLaunchd: launchd, hasVisibleDesktopWindow: window, inFlightRequests: inFlight,
-                                    tabs: tabs, nowMs: now)
+                                    managedByLaunchd: launchd, idleForMs: idleForMs)
     }
 
-    func testRestartsIntoANewInstalledVersionOnlyWhenIdle() {
+    func testRestartsOnlyAfterAMinuteWithNoTabOrRequest() {
         XCTAssertEqual(decide(), .restart(installedVersion: "0.8.0"))
-        let quiet = TabActivitySnapshot(tabId: "a", lastActiveAtMs: now - UpdateInstallGate.defaultQuietMs)
-        XCTAssertEqual(decide(tabs: [quiet]), .restart(installedVersion: "0.8.0"))
+        XCTAssertEqual(decide(idleForMs: ServiceRestartPolicy.minimumIdleMs - 1), .waitForIdle(installedVersion: "0.8.0"))
+        XCTAssertEqual(decide(idleForMs: 0), .waitForIdle(installedVersion: "0.8.0"))
     }
 
-    func testNeverRestartsMidCommandOrWhileSomeoneIsUsingIt() {
-        let wait = ServiceRestartPolicy.Decision.waitForIdle(installedVersion: "0.8.0")
-        XCTAssertEqual(decide(inFlight: 1), wait)
-        XCTAssertEqual(decide(window: true), wait)
-        XCTAssertEqual(decide(tabs: [TabActivitySnapshot(tabId: "a", lastActiveAtMs: now, isBusy: true)]), wait)
-        XCTAssertEqual(decide(tabs: [TabActivitySnapshot(tabId: "a", lastActiveAtMs: now - 1_000)]), wait)
-        XCTAssertEqual(decide(tabs: [TabActivitySnapshot(tabId: "a", lastActiveAtMs: 0, hasActiveHandoff: true)]), wait)
-        XCTAssertEqual(decide(tabs: [TabActivitySnapshot(tabId: "a", lastActiveAtMs: 0, isVisible: true)]), wait)
+    func testIdleMeansNoTabNoRequestNoWindowContinuously() {
+        XCTAssertTrue(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: false))
+        XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 1, inFlightRequests: 0, hasVisibleDesktopWindow: false),
+                       "an open tab, even a quiet one, is a live session")
+        XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 1, hasVisibleDesktopWindow: false))
+        XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: true))
+        var tracker = ServiceIdleTracker()
+        tracker.observe(idle: true, nowMs: 1_000)
+        tracker.observe(idle: true, nowMs: 31_000)
+        XCTAssertEqual(tracker.idleForMs(nowMs: 61_000), 60_000)
+        tracker.observe(idle: false, nowMs: 62_000)
+        XCTAssertEqual(tracker.idleForMs(nowMs: 62_000), 0)
+        tracker.observe(idle: true, nowMs: 70_000)
+        XCTAssertEqual(tracker.idleForMs(nowMs: 100_000), 30_000, "a busy moment restarts the minute")
     }
 
     func testNoRestartWithoutLaunchdOrAChangeSinceStart() {
@@ -466,5 +503,7 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertEqual((idle?["daemonProtocol"] as? [String: Int])?["min"], 1)
         let pending = try JSONSerialization.jsonObject(with: JSONEncoder().encode(DaemonFeatures(version: "0.7.1", updatePending: "0.8.0", liveSessions: 0))) as? [String: Any]
         XCTAssertEqual((pending?["updatePending"] as? [String: String])?["version"], "0.8.0")
+        let off = DaemonFeatures(version: "0.7.1", updatePending: nil, liveSessions: 0, updateMode: .off, updateModeReason: "CI is set")
+        XCTAssertEqual(try JSONDecoder().decode(DaemonFeatures.self, from: JSONEncoder().encode(off)).updates.mode, "off")
     }
 }

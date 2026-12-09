@@ -47,6 +47,8 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
     /// The vapor.town kill switch, cached for 24 hours.
     public var remoteEnabled: Bool?
     public var remoteCheckedAt: Double?
+    /// Fingerprint and time of crashes already recorded, so two processes never report one twice.
+    public var crashKeys: [String]?
 
     public init() {}
 
@@ -58,6 +60,7 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
         case pendingUpdateMethod = "pending_update_method"
         case remoteEnabled = "remote_enabled"
         case remoteCheckedAt = "remote_checked_at"
+        case crashKeys = "crash_keys"
     }
 }
 
@@ -98,24 +101,46 @@ public final class TelemetryRecorder: @unchecked Sendable {
     }
 
     public func currentState() -> TelemetryState {
-        TelemetryPolicy.state(consent: consentStore.load(), environment: environment)
+        TelemetryPolicy.state(file: consentStore.read(), environment: environment)
     }
 
-    /// Shows the notice through `display` if this process should, then records that it was shown.
-    /// Returns whether it was shown.
+    /// Whether the first-run notice should be shown now. Creates the consent file only when it
+    /// is missing and no override applies; an overridden run leaves nothing behind.
+    public func noticeNeeded(interactive: Bool) -> Bool {
+        guard interactive, currentState() == .awaitingNotice else { return false }
+        guard let consent = try? consentStore.loadOrCreate(now: now()) else { return false }
+        return TelemetryPolicy.shouldShowNotice(consent: consent, environment: environment, interactive: interactive)
+    }
+
+    /// Records that a person could see the notice. Call only once it was printed to a terminal
+    /// or the person dismissed it or kept it in view.
+    public func markNoticeSeen() {
+        _ = try? consentStore.markNoticeShown(now: now())
+    }
+
+    /// For a terminal: prints the notice through `display`, then records that it was seen.
     @discardableResult
     public func showNoticeIfNeeded(interactive: Bool, display: () -> Void) -> Bool {
-        // An overridden run (CI, a development build, an opt-out) leaves no file behind.
-        guard TelemetryPolicy.state(consent: consentStore.load(), environment: environment) == .awaitingNotice else {
-            return false
-        }
-        let consent = try? consentStore.loadOrCreate(now: now())
-        guard TelemetryPolicy.shouldShowNotice(consent: consent, environment: environment, interactive: interactive) else {
-            return false
-        }
+        guard noticeNeeded(interactive: interactive) else { return false }
         display()
-        _ = try? consentStore.markNoticeShown(now: now())
+        markNoticeSeen()
         return true
+    }
+
+    /// Records a crash once, even when the service and a desktop window both receive it.
+    public func recordCrash(_ crash: CrashReportInput) {
+        let properties = CrashReportBuilder.exceptionProperties(crash)
+        guard case .string(let fingerprint)? = properties["$exception_fingerprint"] else { return }
+        let key = fingerprint + "|" + (crash.occurredAt.map { String(Int($0.timeIntervalSince1970)) } ?? "?")
+        var isNew = false
+        withLockedState { state in
+            var seen = state.crashKeys ?? []
+            guard !seen.contains(key) else { return }
+            seen.append(key)
+            state.crashKeys = Array(seen.suffix(50))
+            isNew = true
+        }
+        if isNew { record("$exception", properties) }
     }
 
     /// Records one event. Also records `install_first_run` and `app_daily_active` when due.
@@ -226,12 +251,16 @@ public final class TelemetryRecorder: @unchecked Sendable {
         guard let names = try? fm.contentsOfDirectory(atPath: paths.spool.path) else { return [] }
         var result: [(URL, Data)] = []
         let cutoff = now().timeIntervalSince1970 - Self.maxSpoolAge
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
         for name in names.sorted() where name.hasSuffix(".json") && !name.hasPrefix(".") {
             let url = paths.spool.appendingPathComponent(name)
             let stampMs = Double(name.prefix(13)) ?? 0
-            guard stampMs / 1000 >= cutoff, let data = try? Data(contentsOf: url),
-                  let event = try? JSONDecoder().decode(TelemetryEvent.self, from: data),
-                  TelemetryAllowlist.conforms(event)
+            // What is sent is re-encoded from the decoded, allowlisted event, never the raw bytes.
+            guard stampMs / 1000 >= cutoff, let raw = try? Data(contentsOf: url),
+                  let event = try? JSONDecoder().decode(TelemetryEvent.self, from: raw),
+                  TelemetryAllowlist.conforms(event),
+                  let data = try? encoder.encode(event)
             else {
                 try? fm.removeItem(at: url)
                 continue
@@ -357,6 +386,8 @@ public struct TelemetryUploader: Sendable {
         defer { lock.release() }
         var delivered = 0
         for batch in Self.batches(recorder.spooledEvents()) {
+            // A `telemetry disable` while sending stops the next batch.
+            guard recorder.currentState().sends else { break }
             var body = Data("{\"batch\":[".utf8)
             body.append(contentsOf: batch.map(\.data).joined(separator: Data(",".utf8)))
             body.append(contentsOf: Data("]}".utf8))

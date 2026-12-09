@@ -25,19 +25,20 @@ enum AppTelemetry {
         guard !isDebugBuild, Bundle.main.object(forInfoDictionaryKey: officialReleaseKey) as? Bool == true else {
             return false
         }
-        return signingTeamIdentifier(of: Bundle.main.bundleURL) == releaseTeamIdentifier
+        return runningCodeIsSignedByReleaseTeam()
     }()
 
-    static func signingTeamIdentifier(of url: URL) -> String? {
-        var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return nil }
-        var info: CFDictionary?
-        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-              let dictionary = info as? [String: Any]
-        else {
-            return nil
+    /// Validates this process's own signature against a Developer ID requirement for the release
+    /// team. The kernel has already checked the pages it runs, so this is cheap.
+    static func runningCodeIsSignedByReleaseTeam() -> Bool {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return false }
+        var requirement: SecRequirement?
+        let text = "anchor apple generic and certificate leaf[subject.OU] = \"\(releaseTeamIdentifier)\""
+        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
+            return false
         }
-        return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
+        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
     }
 
     /// `defaults write town.vapor DisableTelemetry -bool true`, or the same key in a configuration profile.
@@ -140,11 +141,15 @@ enum AppTelemetry {
 
     // MARK: Desktop app
 
-    /// The first time the desktop window is shown, the notice is shown in its status row.
+    /// The first time the desktop window is shown, a notice stays under the address field until
+    /// the person dismisses it or keeps the window in front for 10 seconds; only then is it
+    /// recorded as seen. An offscreen window never counts.
     @MainActor
-    static func showDesktopNoticeIfNeeded(display: (String) -> Void) {
-        let shown = recorder.showNoticeIfNeeded(interactive: true) { display(TelemetryPolicy.noticeShort) }
-        if shown || recorder.currentState().records {
+    static func showDesktopNoticeIfNeeded(display: (String, @escaping @MainActor () -> Void) -> Void) {
+        if recorder.noticeNeeded(interactive: true) {
+            display(TelemetryPolicy.noticeShort) { recorder.markNoticeSeen() }
+        }
+        if recorder.currentState().records {
             let (name, properties) = TelemetryEvents.featureUsed(.desktopBrowser)
             recorder.record(name, properties)
         }
@@ -163,7 +168,8 @@ final class CrashCollector: NSObject, MXMetricManagerSubscriber {
                 let manager = MetricManager()
                 for await report in manager.diagnosticReports {
                     if case .crash(let crash) = report.result {
-                        record(fromDiagnostic: crash, appVersion: report.environment.applicationVersion)
+                        record(fromDiagnostic: crash, appVersion: report.environment.applicationVersion,
+                               occurredAt: report.timeRange.end)
                     }
                 }
             }
@@ -178,27 +184,27 @@ final class CrashCollector: NSObject, MXMetricManagerSubscriber {
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
             for crash in payload.crashDiagnostics ?? [] {
-                Self.record(fromLegacy: crash)
+                Self.record(fromLegacy: crash, occurredAt: payload.timeStampEnd)
             }
         }
     }
 
     static func record(_ input: CrashReportInput) {
-        AppTelemetry.recorder.record("$exception", CrashReportBuilder.exceptionProperties(input))
+        AppTelemetry.recorder.recordCrash(input)
     }
 
-    static func record(fromLegacy crash: MXCrashDiagnostic) {
+    static func record(fromLegacy crash: MXCrashDiagnostic, occurredAt: Date) {
         var input = CrashReportInput(
             appVersion: crash.applicationVersion,
             exceptionType: crash.exceptionType?.intValue,
             exceptionCode: crash.exceptionCode?.intValue,
             signal: crash.signal?.intValue,
-            terminationReason: crash.terminationReason,
+            occurredAt: occurredAt,
             frames: legacyFrames(crash.callStackTree.jsonRepresentation())
         )
         if let reason = crash.exceptionReason {
             input.objcExceptionName = reason.exceptionName
-            input.objcExceptionMessage = reason.composedMessage
+            input.objcExceptionFormat = reason.formatString
         }
         record(input)
     }
@@ -226,7 +232,7 @@ final class CrashCollector: NSObject, MXMetricManagerSubscriber {
 
     #if canImport(MetricKit, _version: 369)
     @available(macOS 27.0, *)
-    static func record(fromDiagnostic crash: CrashDiagnostic, appVersion: String) {
+    static func record(fromDiagnostic crash: CrashDiagnostic, appVersion: String, occurredAt: Date) {
         var frames: [CrashReportInput.Frame] = []
         let tree = crash.callStackTree
         let thread = tree.callStackThreads.first { $0.threadAttributed == true } ?? tree.callStackThreads.first
@@ -240,9 +246,9 @@ final class CrashCollector: NSObject, MXMetricManagerSubscriber {
             exceptionType: crash.exceptionType,
             exceptionCode: crash.exceptionCode.map { Int(truncatingIfNeeded: $0) },
             signal: crash.signal,
-            terminationReason: crash.terminationReason?.rawValue,
             objcExceptionName: crash.exceptionReason?.exceptionName,
-            objcExceptionMessage: crash.exceptionReason?.composedMessage,
+            objcExceptionFormat: crash.exceptionReason?.formatString,
+            occurredAt: occurredAt,
             frames: frames
         ))
     }

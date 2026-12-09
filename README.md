@@ -172,7 +172,7 @@ Add `--json` for machine-readable output, or omit `--agent` to print all configu
 - `POST /mcp`: MCP over Streamable HTTP (JSON-RPC 2.0)
 - `POST /rpc`: JSON-RPC endpoint used by the CLI
 - `GET /health`: readiness probe
-- `GET /v1/features`: running version, protocol range, a downloaded update waiting to install, and the open tab count (`liveSessions`), in the same shape as `vapord`
+- `GET /v1/features`: running version, protocol range, update mode, a downloaded update waiting to install, and the open tab count (`liveSessions`), for Vapor.app to show version skew
 - `GET /profiles`: list of persisted profile names
 
 The daemon caps open tabs at 16 (evicting least-recently-used hidden tabs first), closes hidden tabs idle past 30 minutes, and sheds idle hidden tabs under macOS memory pressure. Visible, minimized, and handoff tabs are never evicted. Configure limits with `--max-tabs`, `--idle-ttl`, and `--listen <host:port>` (or `VAPOR_BROWSER_URL`).
@@ -235,7 +235,7 @@ Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--messag
 
 ## Updates
 
-VaporBrowser.app updates itself with Sparkle while the service runs. It downloads a signed update in the background and installs it once the service is idle: no window is open or minimized, no handoff is waiting, no request is in flight, and no tab has been used for 5 minutes. `launchd` then starts the new version.
+VaporBrowser.app updates itself with Sparkle while the service runs. It downloads a signed update in the background and installs it once the service has had no open tab, no request in flight, and no desktop window for a minute. Hidden tabs close after `--idle-ttl` (30 minutes by default), so an update waits at most that long after the last agent command. `launchd` then starts the new version.
 
 ```console
 $ vapor-browser check-updates
@@ -243,24 +243,28 @@ vapor-browser v0.7.1 (build 15)
 Appcast feed: https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml
 Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon is idle.
 Running service: v0.7.1
+Service updates: auto
 ```
 
-When a newer copy lands on disk some other way, such as `scripts/install.sh` or an update to the app that bundles Vapor Browser, the running service checks once a minute and restarts into it under the same idle rule. It never restarts in the middle of a command. `GET /v1/features` reports the waiting version as `updatePending`, so Vapor.app can show when the service and the app on disk differ.
+When a newer copy lands on disk some other way, such as `scripts/install.sh` or an update to the app that bundles Vapor Browser, the running service restarts into it under the same rule. It never restarts while a tab is open or a command is running. `GET /v1/features` reports the waiting version as `updatePending` and the open tab count as `liveSessions`.
 
 Turn updates off with any of these:
 
 | Setting | Effect |
 | --- | --- |
+| `[update] mode = "off"` in `~/.config/vapor/config.toml` | No update checks or installs |
+| `[update] mode = "notify"` in the same file | Checks once a day and logs what is available; never downloads or installs |
 | `VAPOR_DISABLE_UPDATES=1` | No update checks or installs |
 | `VAPOR_DISABLE_AUTOUPDATE=1` | No background checks (the service makes no other kind) |
 | `CI` set | No background checks |
-| `[update] mode = "off"` or `"notify"` in `~/.config/vapor/config.toml` | No background checks; `notify` leaves updates to `vapor-browser check-updates` and the release page |
+
+Environment variables apply only to the process that has them. The background service is started by `launchd` and does not see variables set in your shell, so use `config.toml` to change the service, then restart it with `vapor-browser service install`. `vapor-browser check-updates` prints the mode the running service uses.
 
 A copy bundled inside another app, such as `Vapor.app/Contents/Helpers/VaporBrowser.app`, never updates itself: the parent app updates it, which keeps its code signature valid.
 
 ## Telemetry
 
-Official releases send anonymous usage counts to `https://vapor.town/t/batch`, which strips IP addresses and forwards them to PostHog. They help decide what to fix next. The first time you run `vapor-browser` in a terminal or open the app, it prints a notice, and nothing is sent before that notice.
+Official releases send anonymous usage counts to `https://vapor.town/t/batch`, which strips IP addresses and forwards them to PostHog. They help decide what to fix next. The first time you run `vapor-browser` in a terminal it prints a notice; the app shows the notice under the address field until you dismiss it. Nothing is sent before you have seen it.
 
 What is sent, with an anonymous install ID:
 
@@ -270,9 +274,9 @@ What is sent, with an anonymous install ID:
 | `command_run` | Subcommand name from a fixed list (`open`, `snapshot`, `click`, and so on), exit class, and a duration bucket such as `1-10s` |
 | `feature_used` | One of `login_handoff`, `screenshot`, `snapshot`, `teach_workflow`, `run_workflow`, `history_search`, `mcp_bridge`, and `desktop_browser` |
 | `update_checked`, `update_applied` | Result (`current`, `available`, or `error`), versions, and install method |
-| `$exception` | Crash type, a scrubbed reason, and module names with offsets, read from macOS crash diagnostics on the next launch |
+| `$exception` | Crash type, signal, the exception's constant format string, and module names with offsets, read from macOS crash diagnostics on the next launch |
 
-Every event also carries the app version, build, channel, macOS major and minor version, CPU architecture, and install method. Vapor Browser never sends URLs, page titles or content, selectors, element refs, profile names, typed text, file paths, or command arguments. Crash reasons have home directories, email addresses, tokens, keys, and passwords removed and are cut to 1 KB.
+Every event also carries the app version, build, channel, macOS major and minor version, CPU architecture, and install method. Vapor Browser never sends URLs, page titles or content, selectors, element refs, profile names, typed text, file paths, or command arguments. Crash reports never include the composed exception message or termination reason; every URL and file path is replaced with `[url]` or `[path]`, email addresses, tokens, keys, and passwords are removed, and the text is cut to 1 KB.
 
 ```bash
 vapor-browser telemetry status    # effective state and why
@@ -281,7 +285,7 @@ vapor-browser telemetry enable    # start again with a new install ID
 vapor-browser telemetry reset     # new install ID
 ```
 
-The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `vapor` CLI and Vapor.app, so turning it off in one turns it off in all. Any of these also turns it off: `VAPOR_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`, `CI` set, or the managed preference `defaults write town.vapor DisableTelemetry -bool true`. `VAPOR_TELEMETRY_DEBUG=1` prints each event to stderr and sends nothing. Builds from source, forks, and debug builds never send.
+The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `vapor` CLI and Vapor.app, so turning it off in one turns it off in all, including the background service. If that file cannot be read, telemetry stays off until `vapor-browser telemetry enable`. `VAPOR_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`, and `CI` turn it off for the process that has them, not for the service `launchd` runs; `telemetry disable` and the managed preference `defaults write town.vapor DisableTelemetry -bool true` cover every process. `VAPOR_TELEMETRY_DEBUG=1` prints each event to stderr and sends nothing. Builds from source, forks, and debug builds never send.
 
 ## Vapor suite
 

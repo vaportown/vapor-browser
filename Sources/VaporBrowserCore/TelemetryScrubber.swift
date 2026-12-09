@@ -9,11 +9,10 @@ public enum TelemetryScrubber {
 
     private static let rules: [(NSRegularExpression, String)] = {
         let patterns: [(String, String)] = [
-            // URL userinfo: scheme://user:pass@host
-            (#"([A-Za-z][A-Za-z0-9+.\-]*://)[^/\s@]+@"#, "$1[redacted]@"),
-            // Home directories on macOS and Linux
-            (#"/(?:Users|home)/[^/\s]+"#, "~"),
-            (#"/private/var/folders/[^\s]+"#, "[tmp]"),
+            // Any URL, userinfo included
+            (#"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>()]*"#, "[url]"),
+            // Any absolute or home-relative path
+            (#"(?<![A-Za-z0-9_.\-])~?/[^\s"'<>():;,]*"#, "[path]"),
             // Emails
             (#"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#, "[email]"),
             // JWTs
@@ -87,22 +86,26 @@ public struct CrashReportInput: Equatable, Sendable {
     public var exceptionType: Int?
     public var exceptionCode: Int?
     public var signal: Int?
-    public var terminationReason: String?
     public var objcExceptionName: String?
-    public var objcExceptionMessage: String?
+    /// The Objective-C exception's format string: a constant template from code, never the
+    /// composed message, which can hold URLs, paths, or page text. Termination reasons are free
+    /// text and are not collected.
+    public var objcExceptionFormat: String?
+    /// When the crash happened, for telling one crash from another across processes.
+    public var occurredAt: Date?
     /// The crashed thread's frames, innermost first.
     public var frames: [Frame]
 
     public init(appVersion: String?, exceptionType: Int? = nil, exceptionCode: Int? = nil, signal: Int? = nil,
-                terminationReason: String? = nil, objcExceptionName: String? = nil,
-                objcExceptionMessage: String? = nil, frames: [Frame]) {
+                objcExceptionName: String? = nil, objcExceptionFormat: String? = nil, occurredAt: Date? = nil,
+                frames: [Frame]) {
         self.appVersion = appVersion
         self.exceptionType = exceptionType
         self.exceptionCode = exceptionCode
         self.signal = signal
-        self.terminationReason = terminationReason
         self.objcExceptionName = objcExceptionName
-        self.objcExceptionMessage = objcExceptionMessage
+        self.objcExceptionFormat = objcExceptionFormat
+        self.occurredAt = occurredAt
         self.frames = frames
     }
 
@@ -129,8 +132,7 @@ public struct CrashReportInput: Equatable, Sendable {
         var parts: [String] = []
         if let signal { parts.append(Self.signalNames[signal] ?? "signal \(signal)") }
         if let exceptionCode { parts.append("code \(exceptionCode)") }
-        if let objcExceptionMessage, !objcExceptionMessage.isEmpty { parts.append(objcExceptionMessage) }
-        if let terminationReason, !terminationReason.isEmpty { parts.append(terminationReason) }
+        if let objcExceptionFormat, !objcExceptionFormat.isEmpty { parts.append(objcExceptionFormat) }
         return TelemetryScrubber.scrub(parts.joined(separator: "; "))
     }
 }

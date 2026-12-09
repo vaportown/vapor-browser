@@ -78,6 +78,21 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
         try await capture(controller, named: "04-recovered.png")
+
+        // The usage notice stays until dismissed, and an offscreen window never counts as seen.
+        var seen = 0
+        controller.showNotice("Usage notice") { seen += 1 }
+        XCTAssertFalse(controller.noticeRow.isHidden)
+        controller.addressField.stringValue = "file:///private/unsupported"
+        controller.submitAddress()
+        XCTAssertFalse(controller.noticeRow.isHidden, "page status does not replace the notice")
+        for _ in 0..<(DesktopBrowserWindowController.noticeSeenSeconds + 2) { controller.tickNotice() }
+        XCTAssertEqual(seen, 0)
+        controller.noticeDismiss.performClick(nil)
+        XCTAssertTrue(controller.noticeRow.isHidden)
+        XCTAssertEqual(seen, 1)
+        controller.dismissNotice()
+        XCTAssertEqual(seen, 1, "seen is reported once")
     }
 
     @MainActor

@@ -92,6 +92,25 @@ public enum TelemetryClock {
     }
 }
 
+public enum TelemetryConsentFile: Equatable, Sendable {
+    case missing
+    /// Present but not JSON, or without `enabled`, `install_id`, and `salt`. Telemetry is off and
+    /// the file is never overwritten except by `telemetry enable` or `telemetry reset`.
+    case unreadable
+    case valid(TelemetryConsent)
+}
+
+public enum TelemetryConsentError: Error, LocalizedError, Equatable {
+    case unreadable(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable(let path):
+            return "\(path) cannot be read; run `vapor-browser telemetry enable` or `telemetry reset` to replace it"
+        }
+    }
+}
+
 /// Reads and writes the consent file. Writes are atomic (temporary file, then rename) with mode 0600.
 public struct TelemetryConsentStore: Sendable {
     public let fileURL: URL
@@ -115,42 +134,56 @@ public struct TelemetryConsentStore: Sendable {
             .appendingPathComponent("telemetry.json", isDirectory: false)
     }
 
-    /// The consent on disk, or nil when the file is missing or unreadable. Never creates it.
-    public func load() -> TelemetryConsent? {
-        guard let raw = loadRaw() else { return nil }
-        return TelemetryConsent(dictionary: raw)
+    /// What is on disk. Never creates or changes the file.
+    public func read() -> TelemetryConsentFile {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return .missing }
+        guard let raw = loadRaw(), let consent = TelemetryConsent(dictionary: raw) else { return .unreadable }
+        return .valid(consent)
     }
 
-    /// The consent on disk; a missing or unreadable file is replaced by a fresh one.
+    /// The consent on disk, or nil when the file is missing or unreadable. Never creates it.
+    public func load() -> TelemetryConsent? {
+        if case .valid(let consent) = read() { return consent }
+        return nil
+    }
+
+    /// The consent on disk, creating a fresh file when none exists. An unreadable file is left
+    /// alone (telemetry stays off) and nil is returned.
     @discardableResult
-    public func loadOrCreate(now: Date = Date()) throws -> TelemetryConsent {
-        if let existing = load() { return existing }
-        let fresh = TelemetryConsent.fresh(now: now)
-        if try createIfAbsent(fresh) { return fresh }
-        // Another process created it first: use theirs.
-        return load() ?? fresh
+    public func loadOrCreate(now: Date = Date()) throws -> TelemetryConsent? {
+        try withLock {
+            switch read() {
+            case .valid(let consent): return consent
+            case .unreadable: return nil
+            case .missing:
+                let fresh = TelemetryConsent.fresh(now: now)
+                try write(fresh.dictionary)
+                return fresh
+            }
+        }
     }
 
     /// `disable`: keep the file and identity, stop sending.
     @discardableResult
     public func disable(now: Date = Date()) throws -> TelemetryConsent {
-        try mutate(now: now) { $0.enabled = false }
+        try mutate(now: now, replaceUnreadable: false) { $0.enabled = false }
     }
 
     /// `enable`: on again, with a new identity so earlier events cannot be joined to later ones.
+    /// Replaces an unreadable file.
     @discardableResult
     public func enable(now: Date = Date()) throws -> TelemetryConsent {
-        try mutate(now: now) {
+        try mutate(now: now, replaceUnreadable: true) {
             $0.enabled = true
             $0.installId = TelemetryConsent.newInstallId()
             $0.salt = TelemetryConsent.newSalt()
         }
     }
 
-    /// `reset`: a new identity; the on or off choice is kept.
+    /// `reset`: a new identity; the on or off choice is kept. Replaces an unreadable file.
     @discardableResult
     public func reset(now: Date = Date()) throws -> TelemetryConsent {
-        try mutate(now: now) {
+        try mutate(now: now, replaceUnreadable: true) {
             $0.installId = TelemetryConsent.newInstallId()
             $0.salt = TelemetryConsent.newSalt()
         }
@@ -159,19 +192,48 @@ public struct TelemetryConsentStore: Sendable {
     /// Records that a person saw the notice. Idempotent: the first time is kept.
     @discardableResult
     public func markNoticeShown(now: Date = Date()) throws -> TelemetryConsent {
-        try mutate(now: now) { consent in
+        try mutate(now: now, replaceUnreadable: false) { consent in
             if consent.noticeShownAt == nil { consent.noticeShownAt = TelemetryClock.rfc3339(now) }
         }
     }
 
-    private func mutate(now: Date, _ change: (inout TelemetryConsent) -> Void) throws -> TelemetryConsent {
-        var raw = loadRaw() ?? [:]
-        var consent = TelemetryConsent(dictionary: raw) ?? TelemetryConsent.fresh(now: now)
-        change(&consent)
-        consent.updatedAt = TelemetryClock.rfc3339(now)
-        for (key, value) in consent.dictionary { raw[key] = value }
-        try write(raw)
-        return consent
+    /// `telemetry.lock` beside the consent file. Every writer of every Vapor client holds it
+    /// around its read-modify-write; readers do not need it.
+    public var lockURL: URL { fileURL.deletingLastPathComponent().appendingPathComponent("telemetry.lock") }
+
+    private func withLock<T>(_ body: () throws -> T) throws -> T {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { throw CocoaError(.fileLocking) }
+        defer { flock(fd, LOCK_UN) }
+        return try body()
+    }
+
+    private func mutate(now: Date, replaceUnreadable: Bool,
+                        _ change: (inout TelemetryConsent) -> Void) throws -> TelemetryConsent {
+        try withLock {
+            var raw: [String: Any]
+            var consent: TelemetryConsent
+            switch read() {
+            case .valid(let existing):
+                raw = loadRaw() ?? [:]
+                consent = existing
+            case .missing:
+                raw = [:]
+                consent = TelemetryConsent.fresh(now: now)
+            case .unreadable:
+                guard replaceUnreadable else { throw TelemetryConsentError.unreadable(fileURL.path) }
+                raw = [:]
+                consent = TelemetryConsent.fresh(now: now)
+            }
+            change(&consent)
+            consent.updatedAt = TelemetryClock.rfc3339(now)
+            for (key, value) in consent.dictionary { raw[key] = value }
+            try write(raw)
+            return consent
+        }
     }
 
     private func loadRaw() -> [String: Any]? {
@@ -206,20 +268,6 @@ public struct TelemetryConsentStore: Sendable {
             throw CocoaError(.fileWriteUnknown)
         }
     }
-
-    /// Creates the file only if no other process has; `link(2)` fails when the target exists.
-    private func createIfAbsent(_ consent: TelemetryConsent) throws -> Bool {
-        let temp = try temporaryFile(with: try encoded(consent.dictionary))
-        defer { try? FileManager.default.removeItem(at: temp) }
-        if link(temp.path, fileURL.path) == 0 { return true }
-        if errno == EEXIST {
-            if load() != nil { return false }
-            // An unreadable file is replaced.
-            try write(consent.dictionary)
-            return true
-        }
-        throw CocoaError(.fileWriteUnknown)
-    }
 }
 
 // MARK: - Whether events may be recorded and sent
@@ -234,6 +282,7 @@ public enum TelemetryOffReason: String, Equatable, Sendable, CaseIterable {
     case unofficialBuild = "not an official vaportown release build"
     case managedPreference = "managed preference town.vapor DisableTelemetry"
     case remoteSwitch = "turned off at vapor.town"
+    case unreadableFile = "telemetry.json cannot be read (run `vapor-browser telemetry enable` to replace it)"
 }
 
 public enum TelemetryState: Equatable, Sendable {
@@ -300,6 +349,18 @@ public enum TelemetryPolicy {
         if !reasons.isEmpty { return .off(reasons) }
         guard let consent, consent.noticeShownAt != nil else { return .awaitingNotice }
         return debug ? .debugPrint : .on
+    }
+
+    /// The effective state from what is on disk: an unreadable file is off.
+    public static func state(file: TelemetryConsentFile, environment: TelemetryEnvironment) -> TelemetryState {
+        switch file {
+        case .valid(let consent): return state(consent: consent, environment: environment)
+        case .missing: return state(consent: nil, environment: environment)
+        case .unreadable:
+            var reasons = overrides(environment)
+            if environment.debugRequested { reasons.removeAll { $0 == .developmentBuild || $0 == .unofficialBuild } }
+            return .off([.unreadableFile] + reasons)
+        }
     }
 
     /// Whether this process should show the first-run notice now: telemetry would otherwise be

@@ -195,7 +195,7 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         let browser = desktop()
         browser.show()
-        AppTelemetry.showDesktopNoticeIfNeeded { browser.showNotice($0) }
+        AppTelemetry.showDesktopNoticeIfNeeded { text, onSeen in browser.showNotice(text, onSeen: onSeen) }
     }
 
     private func desktop() -> DesktopBrowserWindowController {
@@ -265,11 +265,31 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
     private var foundUpdateThisCycle = false
     static let retryInterval: TimeInterval = 60
 
+    private var informationTimer: Timer?
+    private weak var informationUpdater: SPUUpdater?
+
+    /// notify mode: probe the feed a minute after start and then daily, without dialogs or downloads.
+    func startInformationChecks(_ updater: SPUUpdater) {
+        informationUpdater = updater
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+            MainActor.assumeIsolated { self?.informationUpdater?.checkForUpdateInformation() }
+        }
+        informationTimer = Timer.scheduledTimer(withTimeInterval: 24 * 60 * 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.informationUpdater?.checkForUpdateInformation() }
+        }
+    }
+
     /// The version Sparkle has downloaded and will install once idle, for `GET /v1/features`.
     var pendingVersion: String? { pendingInstallVersion }
 
     nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
-        MainActor.assumeIsolated { self.foundUpdateThisCycle = true }
+        let version = item.displayVersionString
+        MainActor.assumeIsolated {
+            if !self.foundUpdateThisCycle, self.informationTimer != nil {
+                logStderr("Update \(version) is available (notify mode: not installing).")
+            }
+            self.foundUpdateThisCycle = true
+        }
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
@@ -466,13 +486,13 @@ private func runServe(args: [String]) -> Int32 {
     app.delegate = appDelegate
     installStandardMenus()
 
+    let (updateMode, updateModeReason) = currentUpdateMode()
     #if canImport(Sparkle)
     var sparkleUpdaterController: SPUStandardUpdaterController?
     let updaterDelegate = DaemonUpdaterDelegate()
     updaterDelegate.appDelegate = appDelegate
     let bundlePath = Bundle.main.bundleURL.path
-    let (updateMode, updateModeReason) = currentUpdateMode()
-    if updateMode != .auto {
+    if updateMode == .off {
         // A copy bundled in another app is updated by that app; a self-update would break its
         // code signature. The opt-out variables and CI skip every check.
         logStderr("Sparkle disabled: \(updateModeReason ?? "updates are off").")
@@ -482,14 +502,23 @@ private func runServe(args: [String]) -> Int32 {
             updaterDelegate: updaterDelegate,
             userDriverDelegate: nil
         )
-        // A background daemon must not show update dialogs: download silently and install when
-        // the daemon is idle; launchd (KeepAlive) starts the new version.
-        controller.updater.automaticallyChecksForUpdates = true
-        controller.updater.automaticallyDownloadsUpdates = true
-        controller.startUpdater()
-        sparkleUpdaterController = controller
         let feedURL = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String ?? "(unset)"
-        logStderr("Sparkle automatic updater initialized (feed: \(feedURL); installs silently when idle).")
+        if updateMode == .auto {
+            // A background daemon must not show update dialogs: download silently and install
+            // when the daemon is idle; launchd (KeepAlive) starts the new version.
+            controller.updater.automaticallyChecksForUpdates = true
+            controller.updater.automaticallyDownloadsUpdates = true
+            controller.startUpdater()
+            logStderr("Sparkle automatic updater initialized (feed: \(feedURL); installs silently when idle).")
+        } else {
+            // notify: probe the feed once a day without any dialog, download, or install.
+            controller.updater.automaticallyChecksForUpdates = false
+            controller.updater.automaticallyDownloadsUpdates = false
+            controller.startUpdater()
+            updaterDelegate.startInformationChecks(controller.updater)
+            logStderr("Sparkle in notify mode (feed: \(feedURL)); checks and reports, never installs.")
+        }
+        sparkleUpdaterController = controller
     }
     #endif
 
@@ -497,12 +526,6 @@ private func runServe(args: [String]) -> Int32 {
     let engine = WebKitEngine(reaperPolicy: reaperPolicy)
     engine.hasVisibleDesktopWindow = { [weak appDelegate] in appDelegate?.hasVisibleDesktopWindow == true }
     appDelegate.hideWindows = { [weak engine] in engine?.hideAllWindowsForQuit() }
-    #if canImport(Sparkle)
-    updaterDelegate.isIdle = { [weak engine, weak appDelegate] in
-        appDelegate?.hasVisibleDesktopWindow != true &&
-            (engine?.isIdleForUpdate(quietMs: UpdateInstallGate.defaultQuietMs) ?? true)
-    }
-    #endif
     engine.startReaper()
     engine.startMemoryPressureMonitor()
 
@@ -526,7 +549,8 @@ private func runServe(args: [String]) -> Int32 {
                 let installed = installedVersionProvider()
                 let pending = sparklePendingVersion()
                     ?? installed.flatMap { $0 == appVersion || $0 == installedVersionAtStart ? nil : $0 }
-                return DaemonFeatures(version: appVersion, updatePending: pending, liveSessions: engine.openTabCount)
+                return DaemonFeatures(version: appVersion, updatePending: pending, liveSessions: engine.openTabCount,
+                                      updateMode: updateMode, updateModeReason: updateModeReason)
             }
         },
         admission: admission
@@ -543,16 +567,20 @@ private func runServe(args: [String]) -> Int32 {
     AppTelemetry.startDaemon()
     let restartWatcher = ServiceRestartWatcher(
         managedByLaunchd: ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary(),
-        decide: { [weak engine, weak appDelegate] in
+        isIdleNow: { [weak engine, weak appDelegate] in
+            ServiceIdleTracker.isIdle(
+                openTabs: engine?.openTabCount ?? 0,
+                inFlightRequests: server.openConnectionCount,
+                hasVisibleDesktopWindow: appDelegate?.hasVisibleDesktopWindow == true
+            )
+        },
+        decide: { idleForMs in
             ServiceRestartPolicy.decide(
                 runningVersion: appVersion,
                 installedVersion: installedVersionProvider(),
                 installedVersionAtStart: installedVersionAtStart,
                 managedByLaunchd: true,
-                hasVisibleDesktopWindow: appDelegate?.hasVisibleDesktopWindow == true,
-                inFlightRequests: server.openConnectionCount,
-                tabs: engine?.activitySnapshots() ?? [],
-                nowMs: UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+                idleForMs: idleForMs
             )
         },
         restart: {
@@ -562,6 +590,12 @@ private func runServe(args: [String]) -> Int32 {
             NSApp.terminate(nil)
         }
     )
+    #if canImport(Sparkle)
+    // Sparkle's restart follows the same rule: no open tab or request for a minute.
+    updaterDelegate.isIdle = { [weak restartWatcher] in
+        (restartWatcher?.idleForMs ?? 0) >= ServiceRestartPolicy.minimumIdleMs
+    }
+    #endif
     restartWatcher.start()
 
     installShutdownSignals {
@@ -694,7 +728,8 @@ private func runTelemetry(args: [String]) -> Int32 {
     do {
         switch action {
         case "status":
-            let consent = try store.loadOrCreate()
+            // Never creates the file.
+            let file = store.read()
             let state = recorder.currentState()
             let summary: String
             switch state {
@@ -704,11 +739,19 @@ private func runTelemetry(args: [String]) -> Int32 {
             case .off(let reasons): summary = "off: " + reasons.map(\.rawValue).joined(separator: "; ")
             }
             print("Telemetry:  \(summary)")
-            print("Setting:    \(consent.enabled ? "enabled" : "disabled") in \(store.fileURL.path)")
-            print("Install ID: \(consent.installId)")
-            print("Notice:     \(consent.noticeShownAt.map { "shown \($0)" } ?? "not shown")")
+            switch file {
+            case .missing:
+                print("Setting:    no file yet at \(store.fileURL.path)")
+            case .unreadable:
+                print("Setting:    \(store.fileURL.path) cannot be read; telemetry stays off until `vapor-browser telemetry enable`")
+            case .valid(let consent):
+                print("Setting:    \(consent.enabled ? "enabled" : "disabled") in \(store.fileURL.path)")
+                print("Install ID: \(consent.installId)")
+                print("Notice:     \(consent.noticeShownAt.map { "shown \($0)" } ?? "not shown")")
+            }
             print("Unsent:     \(recorder.spooledEvents().count) event(s)")
             print("Endpoint:   \(TelemetryUploader.batchURL.absoluteString)")
+            print("Note:       environment variables apply only to the process that has them; `telemetry disable` also stops the background service.")
             return 0
         case "disable":
             try store.disable()
@@ -1693,6 +1736,32 @@ private func runService(args: [String]) -> Int32 {
 
 // MARK: - LaunchServices start
 
+/// What the installed service reports on `/v1/features`: its own update mode, which can differ
+/// from this process's because environment variables apply per process. Nil for a service that
+/// predates the route or is not running.
+private func installedServiceFeatures() -> DaemonFeatures? {
+    guard let base = installedServiceBaseURL(),
+          case .success((200, let data)) = sendHTTPRequest(urlString: "\(base)/v1/features", method: "GET", timeoutSeconds: 1.5)
+    else {
+        return nil
+    }
+    return try? JSONDecoder().decode(DaemonFeatures.self, from: data)
+}
+
+private func installedServiceBaseURL() -> String? {
+    var listen = "\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"
+    if let plist = NSDictionary(contentsOf: LaunchAgentConfig.defaultPlistURL()),
+       let arguments = plist["ProgramArguments"] as? [String],
+       let index = arguments.firstIndex(of: "--listen"), index + 1 < arguments.count
+    {
+        listen = arguments[index + 1]
+    }
+    guard let parsed = parseListenAddress(listen) else { return nil }
+    let host = (parsed.host == "0.0.0.0" || parsed.host == "::") ? "127.0.0.1" : parsed.host
+    let hostPart = host.contains(":") ? "[\(host)]" : host
+    return "http://\(hostPart):\(parsed.port)"
+}
+
 /// The version the installed service reports on `/health`, read from the LaunchAgent's `--listen`.
 private func installedServiceHealthVersion() -> String? {
     var listen = "\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"
@@ -1899,9 +1968,16 @@ case "check-updates":
     } else {
         print("Automatic updates: install VaporBrowser.app to enable Sparkle 2 background updates in daemon mode (`vapor-browser serve`).")
     }
-    if let running = installedServiceHealthVersion() {
-        print("Running service: v\(running)\(running == appVersion ? "" : "; it restarts into v\(appVersion) once idle")")
+    // The service decides for itself: its environment, not this shell's, applies to it.
+    if let features = installedServiceFeatures() {
+        let skew = features.version == appVersion ? "" : "; it restarts into v\(appVersion) after a minute with no open tab"
+        print("Running service: v\(features.version)\(skew)")
+        print("Service updates: \(features.updates.mode)\(features.updates.reason.map { " (\($0))" } ?? "")")
+        if let pending = features.updatePending { print("Service update waiting to install: v\(pending.version)") }
+    } else if let running = installedServiceHealthVersion() {
+        print("Running service: v\(running) (predates update reporting)")
     }
+    print("Environment variables apply only to the process that has them. To turn updates off for the service, set [update] mode = \"off\" in ~/.config/vapor/config.toml.")
     finishCommand(0)
 
 case "help":

@@ -23,39 +23,54 @@ func installedBundleVersion() -> String? {
     return dictionary["CFBundleShortVersionString"] as? String
 }
 
-/// Once a minute, asks whether a different version is installed on disk and the daemon is idle;
-/// if so, stops serving and exits so launchd starts the installed copy. Only the LaunchAgent's
-/// own job does this: a daemon a CLI command started is not restarted by launchd.
+/// Every 15 seconds, records whether the service is idle (no open tab, no open request, no
+/// desktop window). Sparkle installs only after a minute of that, and the LaunchAgent's own job
+/// also exits into a newer copy installed on disk under the same rule, so launchd starts it. A
+/// daemon a CLI command started is not restarted by launchd and never exits for this.
 @MainActor
 final class ServiceRestartWatcher {
     private let managedByLaunchd: Bool
-    private let decide: @MainActor () -> ServiceRestartPolicy.Decision
+    private let isIdleNow: @MainActor () -> Bool
+    private let decide: @MainActor (UInt64) -> ServiceRestartPolicy.Decision
     private let restart: @MainActor () -> Void
+    private var tracker = ServiceIdleTracker()
     private var timer: Timer?
     private var loggedWait: String?
 
     init(managedByLaunchd: Bool,
-         decide: @escaping @MainActor () -> ServiceRestartPolicy.Decision,
+         isIdleNow: @escaping @MainActor () -> Bool,
+         decide: @escaping @MainActor (UInt64) -> ServiceRestartPolicy.Decision,
          restart: @escaping @MainActor () -> Void) {
         self.managedByLaunchd = managedByLaunchd
+        self.isIdleNow = isIdleNow
         self.decide = decide
         self.restart = restart
     }
 
+    private static var nowMs: UInt64 { UInt64(max(0, Date().timeIntervalSince1970 * 1000)) }
+
+    /// How long the service has been idle, checked again now.
+    var idleForMs: UInt64 {
+        tracker.observe(idle: isIdleNow(), nowMs: Self.nowMs)
+        return tracker.idleForMs(nowMs: Self.nowMs)
+    }
+
     func start() {
-        guard managedByLaunchd, timer == nil else { return }
+        guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: ServiceRestartPolicy.checkInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
     }
 
     private func check() {
-        switch decide() {
+        let idle = idleForMs
+        guard managedByLaunchd else { return }
+        switch decide(idle) {
         case .none:
             loggedWait = nil
         case .waitForIdle(let version):
             if loggedWait != version {
-                logStderr("Version \(version) is installed; restarting into it once no tab, window, or request is in use.")
+                logStderr("Version \(version) is installed; restarting into it after a minute with no open tab or request.")
                 loggedWait = version
             }
         case .restart(let version):
