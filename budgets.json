@@ -8,33 +8,33 @@
       "goal": 3000,
       "note": "Required Foundation core XCTest process wall-clock duration on macOS CI, retaining the 6s core limit. Strict SwiftPM compilation/discovery precedes execution; all discovered cases must execute and pass."
     },
-    "native_ui_test_ms": {
-      "max": 10000,
-      "maxByCpu": {
-        "Apple M1 (Virtual)": 10000,
-        "Apple M2 Pro (Virtual)": 5000
-      },
-      "catchesByCpu": {
-        "Apple M1 (Virtual)": "the fastest of three whole runs must stay under 10,000 ms: it read 3.8 to 10.7 s (median 6.2 s) in 54 jobs, so it catches a startup or whole-run regression of about 3.8 s on a median job.",
-        "Apple M2 Pro (Virtual)": "the fastest of three whole runs must stay under 5,000 ms: it read 2.8 to 4.3 s (median 3.8 s) in 6 jobs, so it catches about 1.2 s on a median job. Provisional."
-      },
-      "unit": "ms",
-      "goal": 4000,
-      "note": "Required native AppKit/WebKit XCTest execution, including cold UI startup: from launching both XCTest processes to the slower one's exit. All discovered UI cases must execute and pass, separately from the unchanged 6s core limit. The group always runs three times, and this limit is the ceiling for the fastest whole run, so process start and exit stay in the gate; native_ui_test_sum_ms judges the tests themselves. Judged against the limit for the runner's CPU model in maxByCpu; max is the ceiling for every model, an unknown model is judged against it with a warning on a pull request, and it fails a push to main. Apple M2 Pro (Virtual) is provisional until at least 30 jobs have run this gate."
-    },
     "native_ui_test_sum_ms": {
-      "max": 9000,
+      "max": 9500,
       "maxByCpu": {
-        "Apple M1 (Virtual)": 9000,
+        "Apple M1 (Virtual)": 9500,
         "Apple M2 Pro (Virtual)": 5000
       },
       "unit": "ms",
       "goal": 4000,
       "catchesByCpu": {
-        "Apple M1 (Virtual)": "a regression fails when it puts the slower process's sum of each test's fastest time over 9,000 ms: about 3.3 s on a median job (5.7 s).",
+        "Apple M1 (Virtual)": "a regression fails when it puts the slower process's sum of each test's fastest time over 9,500 ms: about 3.8 s on a median job (5.7 s).",
         "Apple M2 Pro (Virtual)": "a regression fails when it puts the slower process's sum of each test's fastest time over 5,000 ms: about 1.3 s on a median job (3.7 s). Provisional."
       },
-      "note": "The native group's tests, without process start and exit: across its three runs, each test's fastest duration as XCTest reports it, summed per XCTest process; the slower process's sum is judged. A runner that is slow for a whole run slows every test in it, and the fastest time of each test removes most of that. Apple M1 (Virtual), from 203 jobs that ran the group three times: 3.6 to 9.4 s, median 5.7 s; 3 of the 203 read over 9,000 ms with no regression (about 1.5 percent). Apple M2 Pro (Virtual), provisional until at least 30 jobs have run this gate: from 30 such jobs, 1.8 to 4.6 s, median 3.7 s; 5,000 ms is the worst job plus about 8 percent and equals that model's whole-run ceiling."
+      "note": "Required native AppKit/WebKit XCTest execution. All discovered UI cases must execute and pass in each of three runs, separately from the unchanged 6s core limit. Across the three runs, each test's fastest duration as XCTest reports it is summed per XCTest process, and the slower process's sum is judged. Cold UI startup inside the first test case is in that test's duration. A runner that is slow for a whole run slows every test in it, and the fastest time of each test removes most of that. Judged against the limit for the runner's CPU model in maxByCpu; max is the ceiling for every model, an unknown model is judged against it with a warning on a pull request, and it fails a push to main. Apple M1 (Virtual): 3.6 to 9.4 s, median 5.7 s, in 203 jobs; 0 of 203 over 9,500 ms (3 were over 9,000), and 0 of 37 on the final head of the change that set it. It catches about 3.8 s on a median job. It comes down when the M1 spread does, or when the M1 runners are retired. Apple M2 Pro (Virtual), provisional: 1.8 to 4.6 s, median 3.7 s, in 33 jobs; 5,000 ms is the worst job plus about 8 percent."
+    },
+    "native_ui_startup_ms": {
+      "max": 1000,
+      "maxByCpu": {
+        "Apple M1 (Virtual)": 1000,
+        "Apple M2 Pro (Virtual)": 1000
+      },
+      "unit": "ms",
+      "goal": 500,
+      "catchesByCpu": {
+        "Apple M1 (Virtual)": "a regression in process start or exit fails when it puts the fastest of three over 1,000 ms: about 0.86 s on a median job (138 ms).",
+        "Apple M2 Pro (Virtual)": "a regression in process start or exit fails when it puts the fastest of three over 1,000 ms: about 0.92 s on a median job (76 ms). Provisional."
+      },
+      "note": "Native XCTest process start and exit, outside the tests: per run, the time from launching both XCTest processes to the slower one's exit, less that run's slower-process sum of test durations; the fastest of the three runs is judged. Apple M1 (Virtual), 192 jobs (155 of the 203 that set native_ui_test_sum_ms recorded whole-run times, and 37 more): 73 to 251 ms, median 138 ms; 0 over 500 ms; one run alone read at most 804 ms. Apple M2 Pro (Virtual), 27 jobs: 66 to 96 ms, median 76 ms; provisional. The per-process hang timeout is 30 s and is set in the runner, not derived from this limit."
     },
     "remote_view_test_ms": {
       "max": 90000,
