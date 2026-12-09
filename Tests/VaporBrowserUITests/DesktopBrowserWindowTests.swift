@@ -230,7 +230,6 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
     @MainActor
     func testExternalURLsMustHaveWebSchemeAndHostWithoutCredentials() throws {
-        Thread.sleep(forTimeInterval: 2) // Experiment: a deliberate two-second regression. Reverted before review.
         for value in ["https://example.com/path", "http://localhost:5555/", "https://[::1]/"] {
             XCTAssertTrue(DesktopBrowserWindowController.accepts(try XCTUnwrap(URL(string: value))), value)
         }
