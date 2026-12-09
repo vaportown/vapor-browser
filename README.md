@@ -256,10 +256,10 @@ VaporBrowser.app updates itself with Sparkle while the service runs. It download
 
 ```console
 $ vapor-browser check-updates
-vapor-browser v0.7.1 (build 15)
+vapor-browser v0.8.0 (build 16)
 Appcast feed: https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml
 Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon is idle.
-Running service: v0.7.1
+Running service: v0.8.0
 Service updates: auto
 ```
 

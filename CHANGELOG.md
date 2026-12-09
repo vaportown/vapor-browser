@@ -2,14 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## Unreleased
+## 0.8.0
 
 - **Anonymous usage reporting in official releases.** Vapor Browser sends subcommand names, feature use, update results, and scrubbed crash reports to `vapor.town`, after a one-time notice in the terminal or a notice in the desktop window that stays until you dismiss it. It never sends URLs, page content, selectors, profile names, or typed text. Run `vapor-browser telemetry disable`, or set `VAPOR_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`, to turn it off. The setting in `~/.config/vapor/telemetry.json` is shared with the `vapor` CLI. Source builds, forks, and debug builds never send.
 - **The service restarts into a newer installed copy.** A service that was running before `scripts/install.sh` or the parent app replaced the bundle used to keep the old version until `vapor-browser service install` or the next login. It now restarts into the copy on disk after a minute with no open tab and no request, and never mid-command. Sparkle installs follow the same rule.
 - **Update opt-outs.** `[update] mode = "off"` in `~/.config/vapor/config.toml` stops the service's Sparkle checks, and `mode = "notify"` checks without installing. `VAPOR_DISABLE_UPDATES=1`, `VAPOR_DISABLE_AUTOUPDATE=1`, and `CI` do the same for the process that has them. `vapor-browser check-updates` shows the mode and version the running service reports.
 - **`GET /v1/features`** reports the running version, update mode, a downloaded update waiting to install, and the open tab count, so Vapor.app can show version skew.
 - The handoff footer shows the agent's whole instruction, wrapping to more lines and growing as needed. In a narrow window the actions move below the text instead of cutting it off.
-- Choose **Open link** (`⌘L`) in the handoff footer to paste a link, such as a sign-in link from an email, and open it in the same tab and profile. A web link on the clipboard is filled in.
+- Choose **Open link** (`⌘L`) in the handoff footer to paste a link, such as a sign-in link from an email, and open it in the same tab and profile.
 - When a site asks for a passkey or security key, the notice appears under the agent's instruction instead of replacing it, and suggests a code or an emailed link.
 - Vapor Browser is now its own passkey provider. Sites that offer passkey sign-in can save a passkey in a profile after you choose **Save** on a sheet in the tab window, and agents using that profile then sign in with it without a click from the page that saved it. Another page of the same site, or a choice among several passkeys, asks in the window. Sign-ins report the user as verified: approval at saving plus an unlocked Mac stands in for a check at each sign-in. Saving needs a click or key press on the page, its **Save** button arms after half a second, and a cancel pauses saves from the tab for 10 seconds. Frames get no passkeys. Passkeys are device-bound P-256 keys in the login keychain (in the Secure Enclave when the Mac has one), scoped to one profile, and kept in memory only for ephemeral tabs. `vapor-browser passkeys <profile>` lists them and `vapor-browser passkeys delete <profile> <credentialId>` removes one. Passkeys in iCloud Keychain, phone QR codes, and hardware security keys do not work yet; the footer notice names those cases.
 
