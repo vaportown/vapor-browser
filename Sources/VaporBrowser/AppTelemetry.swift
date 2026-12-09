@@ -1,0 +1,256 @@
+import AppKit
+import Foundation
+import MetricKit
+import Security
+import VaporBrowserCore
+
+/// Telemetry wiring for this executable: build gates, the CLI notice, and the daemon's sender.
+enum AppTelemetry {
+    /// Developer ID team that signs vaportown releases.
+    static let releaseTeamIdentifier = "8AAP53VTW3"
+    /// Written into Info.plist by `scripts/bundle-app.sh` only inside the vaportown release workflow.
+    static let officialReleaseKey = "VaporOfficialRelease"
+
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    /// An official release: an optimized build from the vaportown release workflow, signed by the
+    /// vaportown Developer ID. Source builds, forks, and ad-hoc signed bundles never send.
+    static let isOfficialBuild: Bool = {
+        guard !isDebugBuild, Bundle.main.object(forInfoDictionaryKey: officialReleaseKey) as? Bool == true else {
+            return false
+        }
+        return signingTeamIdentifier(of: Bundle.main.bundleURL) == releaseTeamIdentifier
+    }()
+
+    static func signingTeamIdentifier(of url: URL) -> String? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dictionary = info as? [String: Any]
+        else {
+            return nil
+        }
+        return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    /// `defaults write town.vapor DisableTelemetry -bool true`, or the same key in a configuration profile.
+    static var managedDisable: Bool {
+        guard let value = CFPreferencesCopyAppValue("DisableTelemetry" as CFString, "town.vapor" as CFString) else {
+            return false
+        }
+        if let flag = value as? Bool { return flag }
+        if let number = value as? NSNumber { return number.boolValue }
+        if let string = value as? String { return TelemetryPolicy.isTruthy(string) }
+        return false
+    }
+
+    static var installMethod: TelemetryInstallMethod {
+        let bundleURL = Bundle.main.bundleURL
+        return TelemetryInstallMethod.detect(
+            bundlePath: bundleURL.path,
+            isAppBundle: bundleURL.pathExtension == "app",
+            isOfficialBuild: isOfficialBuild
+        )
+    }
+
+    static let recorder: TelemetryRecorder = {
+        let env = ProcessInfo.processInfo.environment
+        let environment = TelemetryEnvironment(
+            variables: env,
+            isOfficialBuild: isOfficialBuild,
+            isDebugBuild: isDebugBuild,
+            managedDisable: managedDisable
+        )
+        let context = TelemetryContext(
+            appVersion: VaporBrowserVersion.current,
+            build: VaporBrowserVersion.buildNumber,
+            channel: isOfficialBuild ? "stable" : "dev",
+            osVersion: TelemetryContext.osVersionString(ProcessInfo.processInfo.operatingSystemVersion),
+            arch: TelemetryContext.currentArch,
+            installMethod: installMethod
+        )
+        return TelemetryRecorder(
+            consentStore: TelemetryConsentStore(fileURL: TelemetryConsentStore.defaultFileURL(env: env)),
+            paths: .default(env: env),
+            environment: environment,
+            context: context,
+            debugSink: { line in
+                FileHandle.standardError.write(Data("[vapor-browser telemetry] \(line)\n".utf8))
+            }
+        )
+    }()
+
+    // MARK: CLI
+
+    /// Prints the one-time notice to stderr on the first run in a terminal.
+    static func showCLINoticeIfNeeded() {
+        let interactive = isatty(STDIN_FILENO) != 0 && isatty(STDERR_FILENO) != 0
+        recorder.showNoticeIfNeeded(interactive: interactive) {
+            let text = TelemetryPolicy.noticeLines.joined(separator: "\n")
+            FileHandle.standardError.write(Data("\n\(text)\n\n".utf8))
+        }
+    }
+
+    /// Records `command_run` (and `feature_used` when the command is one of the tracked features).
+    /// Only the subcommand name and flag names are inspected; argument values never are.
+    static func recordCommand(_ subcommand: String, arguments: [String], exitCode: Int32, started: Date) {
+        let (name, properties) = TelemetryEvents.commandRun(
+            command: subcommand, exitCode: exitCode, seconds: Date().timeIntervalSince(started)
+        )
+        recorder.record(name, properties)
+        if exitCode == 0, let feature = TelemetryFeature.forCommand(subcommand, arguments: arguments) {
+            let (featureName, featureProperties) = TelemetryEvents.featureUsed(feature)
+            recorder.record(featureName, featureProperties)
+        }
+    }
+
+    // MARK: Daemon
+
+    @MainActor private static var flushTimer: Timer?
+    @MainActor private static var crashCollector: AnyObject?
+
+    /// Starts the long-running process's part (the service or the desktop window): version
+    /// bookkeeping, crash collection, and a sender that runs shortly after start and then hourly.
+    @MainActor
+    static func startDaemon() {
+        recorder.noteRunningVersion(VaporBrowserVersion.current, fallbackMethod: installMethod)
+        recorder.recordDailyActive()
+        crashCollector = CrashCollector.start()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { flushSoon() }
+        flushTimer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
+            recorder.recordDailyActive()
+            flushSoon()
+        }
+    }
+
+    static func flushSoon() {
+        Task.detached(priority: .utility) {
+            let uploader = TelemetryUploader()
+            await uploader.refreshRemoteConfig(recorder)
+            await uploader.flush(recorder)
+        }
+    }
+
+    // MARK: Desktop app
+
+    /// The first time the desktop window is shown, the notice is shown in its status row.
+    @MainActor
+    static func showDesktopNoticeIfNeeded(display: (String) -> Void) {
+        let shown = recorder.showNoticeIfNeeded(interactive: true) { display(TelemetryPolicy.noticeShort) }
+        if shown || recorder.currentState().records {
+            let (name, properties) = TelemetryEvents.featureUsed(.desktopBrowser)
+            recorder.record(name, properties)
+        }
+    }
+}
+
+// MARK: - Crash reports from MetricKit
+
+/// MetricKit delivers the previous run's crash diagnostics after a later launch. Each crash is
+/// reduced to a scrubbed `$exception` (module names and offsets, no paths or symbols) and spooled.
+final class CrashCollector: NSObject, MXMetricManagerSubscriber {
+    static func start() -> AnyObject {
+        #if canImport(MetricKit, _version: 369)
+        if #available(macOS 27.0, *) {
+            let task = Task.detached(priority: .utility) {
+                let manager = MetricManager()
+                for await report in manager.diagnosticReports {
+                    if case .crash(let crash) = report.result {
+                        record(fromDiagnostic: crash, appVersion: report.environment.applicationVersion)
+                    }
+                }
+            }
+            return TaskHolder(task)
+        }
+        #endif
+        let collector = CrashCollector()
+        MXMetricManager.shared.add(collector)
+        return collector
+    }
+
+    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+        for payload in payloads {
+            for crash in payload.crashDiagnostics ?? [] {
+                Self.record(fromLegacy: crash)
+            }
+        }
+    }
+
+    static func record(_ input: CrashReportInput) {
+        AppTelemetry.recorder.record("$exception", CrashReportBuilder.exceptionProperties(input))
+    }
+
+    static func record(fromLegacy crash: MXCrashDiagnostic) {
+        var input = CrashReportInput(
+            appVersion: crash.applicationVersion,
+            exceptionType: crash.exceptionType?.intValue,
+            exceptionCode: crash.exceptionCode?.intValue,
+            signal: crash.signal?.intValue,
+            terminationReason: crash.terminationReason,
+            frames: legacyFrames(crash.callStackTree.jsonRepresentation())
+        )
+        if let reason = crash.exceptionReason {
+            input.objcExceptionName = reason.exceptionName
+            input.objcExceptionMessage = reason.composedMessage
+        }
+        record(input)
+    }
+
+    /// The attributed (crashed) thread's frames, innermost first, from MetricKit's JSON.
+    static func legacyFrames(_ json: Data) -> [CrashReportInput.Frame] {
+        guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+              let threads = root["callStackTree"].flatMap({ $0 as? [String: Any] })?["callStacks"] as? [[String: Any]]
+                ?? root["callStacks"] as? [[String: Any]]
+        else {
+            return []
+        }
+        let thread = threads.first { ($0["threadAttributed"] as? Bool) == true } ?? threads.first
+        var frames: [CrashReportInput.Frame] = []
+        var level = thread?["callStackRootFrames"] as? [[String: Any]] ?? []
+        while let frame = level.first, frames.count < CrashReportBuilder.maxFrames {
+            frames.append(CrashReportInput.Frame(
+                module: frame["binaryName"] as? String,
+                offset: (frame["offsetIntoBinaryTextSegment"] as? NSNumber)?.uint64Value
+            ))
+            level = frame["subFrames"] as? [[String: Any]] ?? []
+        }
+        return frames
+    }
+
+    #if canImport(MetricKit, _version: 369)
+    @available(macOS 27.0, *)
+    static func record(fromDiagnostic crash: CrashDiagnostic, appVersion: String) {
+        var frames: [CrashReportInput.Frame] = []
+        let tree = crash.callStackTree
+        let thread = tree.callStackThreads.first { $0.threadAttributed == true } ?? tree.callStackThreads.first
+        var level = thread?.rootFrames.first
+        while let frame = level, frames.count < CrashReportBuilder.maxFrames {
+            frames.append(CrashReportInput.Frame(module: frame.binaryName(from: tree), offset: frame.offsetIntoBinaryTextSegment))
+            level = frame.subFrames.first
+        }
+        record(CrashReportInput(
+            appVersion: appVersion,
+            exceptionType: crash.exceptionType,
+            exceptionCode: crash.exceptionCode.map { Int(truncatingIfNeeded: $0) },
+            signal: crash.signal,
+            terminationReason: crash.terminationReason?.rawValue,
+            objcExceptionName: crash.exceptionReason?.exceptionName,
+            objcExceptionMessage: crash.exceptionReason?.composedMessage,
+            frames: frames
+        ))
+    }
+    #endif
+}
+
+private final class TaskHolder {
+    let task: Task<Void, Never>
+    init(_ task: Task<Void, Never>) { self.task = task }
+    deinit { task.cancel() }
+}

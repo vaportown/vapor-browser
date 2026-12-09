@@ -498,6 +498,12 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         return button
     }
 
+    /// Shows a one-time message, such as the usage reporting notice, in the status row under the
+    /// address field. The next page status replaces it.
+    public func showNotice(_ text: String) {
+        setStatus(text)
+    }
+
     private func setStatus(_ status: String) {
         statusLabel.stringValue = status
         statusLabel.isHidden = status.isEmpty

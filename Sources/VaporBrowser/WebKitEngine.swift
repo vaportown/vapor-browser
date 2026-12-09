@@ -1253,6 +1253,12 @@ public final class WebKitEngine: BrowserEngine {
         UpdateInstallGate.canInstallNow(tabs: currentActivitySnapshots(), nowMs: Self.nowMs(), quietMs: quietMs)
     }
 
+    /// Open tabs, reported as `liveSessions` by `GET /v1/features`.
+    public var openTabCount: Int { tabs.count }
+
+    /// Every open tab's activity, for the idle-restart decision.
+    public func activitySnapshots() -> [TabActivitySnapshot] { currentActivitySnapshots() }
+
     /// A person chose Quit: hide every handoff window (cancelling open handoffs) and keep serving.
     public func hideAllWindowsForQuit() {
         for handle in tabs.values where handle.window.isVisible || handle.window.isMiniaturized || handle.hasActiveHandoff {

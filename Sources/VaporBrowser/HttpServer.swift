@@ -68,6 +68,7 @@ struct HTTPResponse: Sendable {
 
 /// Zero-dependency `Network.framework` HTTP/1.1 server hosting:
 /// - `GET /health`
+/// - `GET /v1/features` (version, protocol range, pending update, and open tabs)
 /// - `GET /profiles`
 /// - `POST /mcp` (Streamable HTTP JSON-RPC 2.0 MCP endpoint)
 /// - `POST /rpc` (Typed `DaemonCommand` -> `DaemonResult` endpoint for CLI & stdio bridge)
@@ -80,6 +81,7 @@ final class VaporHttpServer: @unchecked Sendable {
     let port: UInt16
     private let dispatcher: McpDispatcher
     private let profilesProvider: (@Sendable () async -> JSONValue)?
+    private let featuresProvider: (@Sendable () async -> DaemonFeatures)?
     private let admission: RequestAdmission
     private let queue = DispatchQueue(label: "vapor-browser.http-server", qos: .userInitiated)
     private var listener: NWListener?
@@ -94,14 +96,19 @@ final class VaporHttpServer: @unchecked Sendable {
         port: UInt16 = VaporHttpServer.defaultPort,
         dispatcher: McpDispatcher,
         profilesProvider: (@Sendable () async -> JSONValue)? = nil,
+        featuresProvider: (@Sendable () async -> DaemonFeatures)? = nil,
         admission: RequestAdmission? = nil
     ) {
         self.host = host
         self.port = port
         self.dispatcher = dispatcher
         self.profilesProvider = profilesProvider
+        self.featuresProvider = featuresProvider
         self.admission = admission ?? RequestAdmission(listenHost: host)
     }
+
+    /// Connections open now, including the one asking. Read from any thread except `queue`.
+    var openConnectionCount: Int { queue.sync { activeConnections } }
 
     func start() throws {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
@@ -450,6 +457,14 @@ final class VaporHttpServer: @unchecked Sendable {
         case ("GET", "/health"):
             let body = Data("{\"status\":\"ok\",\"version\":\"\(Self.version)\"}".utf8)
             return .json(body)
+
+        case ("GET", "/v1/features"):
+            let features = await featuresProvider?()
+                ?? DaemonFeatures(version: Self.version, updatePending: nil, liveSessions: 0)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let data = (try? encoder.encode(features)) ?? Data("{\"version\":\"\(Self.version)\"}".utf8)
+            return .json(data)
 
         case ("GET", "/profiles"):
             if let profilesProvider {

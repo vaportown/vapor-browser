@@ -38,6 +38,8 @@ private func printHelp() {
       setup-agents [--agent <claude|codex|antigravity|all>] [--dry-run] [--uninstall] [--json]
                                             Install/sync global Vapor Browser rules and SKILL.md for coding agents
       check-updates                         Show version and Sparkle automatic update feed status
+      telemetry <status|enable|disable|reset>
+                                            Show or change anonymous usage reporting (see README)
       mcp-config [--agent <name>] [--binary <path>] [--url <url>] [--json]
                                             Print ready-to-paste MCP config for coding agents
                                             Agents: claude, codex, antigravity, opencode, cursor,
@@ -191,7 +193,9 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
 
     private func showDesktop() {
         NSApp.setActivationPolicy(.regular)
-        desktop().show()
+        let browser = desktop()
+        browser.show()
+        AppTelemetry.showDesktopNoticeIfNeeded { browser.showNotice($0) }
     }
 
     private func desktop() -> DesktopBrowserWindowController {
@@ -239,6 +243,7 @@ private func runDesktopBrowser() {
     delegate.opensDesktopOnLaunch = true
     app.delegate = delegate
     installStandardMenus()
+    AppTelemetry.startDaemon()
     app.run()
     _ = delegate
 }
@@ -257,7 +262,32 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
     private var pendingInstall: (() -> Void)?
     private var pendingInstallVersion: String?
     private var retryTimer: Timer?
+    private var foundUpdateThisCycle = false
     static let retryInterval: TimeInterval = 60
+
+    /// The version Sparkle has downloaded and will install once idle, for `GET /v1/features`.
+    var pendingVersion: String? { pendingInstallVersion }
+
+    nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        MainActor.assumeIsolated { self.foundUpdateThisCycle = true }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        let code = (error as NSError?)?.code
+        MainActor.assumeIsolated {
+            let result: TelemetryUpdateResult
+            if foundUpdateThisCycle {
+                result = .available
+            } else if error == nil || code == 1001 { // SUNoUpdateError
+                result = .current
+            } else {
+                result = .error
+            }
+            foundUpdateThisCycle = false
+            let (name, properties) = TelemetryEvents.updateChecked(result)
+            AppTelemetry.recorder.record(name, properties)
+        }
+    }
 
     nonisolated func updater(
         _ updater: SPUUpdater,
@@ -292,6 +322,7 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
                 pendingInstallVersion = nil
             }
             logStderr("Installing the downloaded update and relaunching.")
+            AppTelemetry.recorder.notePendingUpdate(method: .sparkle)
             appDelegate?.allowTermination = true
             install()
             return
@@ -440,9 +471,11 @@ private func runServe(args: [String]) -> Int32 {
     let updaterDelegate = DaemonUpdaterDelegate()
     updaterDelegate.appDelegate = appDelegate
     let bundlePath = Bundle.main.bundleURL.path
-    if BundlePlacement.isEmbeddedInAnotherApp(bundlePath: bundlePath) {
-        // The containing app updates this copy; a self-update would break its code signature.
-        logStderr("Sparkle disabled: this copy is bundled inside another app, which updates it.")
+    let (updateMode, updateModeReason) = currentUpdateMode()
+    if updateMode != .auto {
+        // A copy bundled in another app is updated by that app; a self-update would break its
+        // code signature. The opt-out variables and CI skip every check.
+        logStderr("Sparkle disabled: \(updateModeReason ?? "updates are off").")
     } else if BundlePlacement.allowsSelfUpdate(bundlePath: bundlePath, hasBundleIdentifier: Bundle.main.bundleIdentifier != nil) {
         let controller = SPUStandardUpdaterController(
             startingUpdater: false,
@@ -450,7 +483,7 @@ private func runServe(args: [String]) -> Int32 {
             userDriverDelegate: nil
         )
         // A background daemon must not show update dialogs: download silently and install when
-        // the daemon next quits; launchd (KeepAlive) starts the new version.
+        // the daemon is idle; launchd (KeepAlive) starts the new version.
         controller.updater.automaticallyChecksForUpdates = true
         controller.updater.automaticallyDownloadsUpdates = true
         controller.startUpdater()
@@ -474,12 +507,27 @@ private func runServe(args: [String]) -> Int32 {
     engine.startMemoryPressureMonitor()
 
     let dispatcher = McpDispatcher(engine: engine, permitsLocalHistory: admission.isLoopbackOnly || admission.authToken != nil)
+    let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }
+    let installedVersionAtStart = installedBundleVersion()
+    #if canImport(Sparkle)
+    let sparklePendingVersion: @MainActor () -> String? = { [weak updaterDelegate] in updaterDelegate?.pendingVersion }
+    #else
+    let sparklePendingVersion: @MainActor () -> String? = { nil }
+    #endif
     let server = VaporHttpServer(
         host: parsed.host,
         port: parsed.port,
         dispatcher: dispatcher,
         profilesProvider: {
             await engine.profilesSummary()
+        },
+        featuresProvider: {
+            await MainActor.run {
+                let installed = installedVersionProvider()
+                let pending = sparklePendingVersion()
+                    ?? installed.flatMap { $0 == appVersion || $0 == installedVersionAtStart ? nil : $0 }
+                return DaemonFeatures(version: appVersion, updatePending: pending, liveSessions: engine.openTabCount)
+            }
         },
         admission: admission
     )
@@ -492,6 +540,30 @@ private func runServe(args: [String]) -> Int32 {
         return 1
     }
 
+    AppTelemetry.startDaemon()
+    let restartWatcher = ServiceRestartWatcher(
+        managedByLaunchd: ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary(),
+        decide: { [weak engine, weak appDelegate] in
+            ServiceRestartPolicy.decide(
+                runningVersion: appVersion,
+                installedVersion: installedVersionProvider(),
+                installedVersionAtStart: installedVersionAtStart,
+                managedByLaunchd: true,
+                hasVisibleDesktopWindow: appDelegate?.hasVisibleDesktopWindow == true,
+                inFlightRequests: server.openConnectionCount,
+                tabs: engine?.activitySnapshots() ?? [],
+                nowMs: UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+            )
+        },
+        restart: {
+            server.stop()
+            engine.stopBackgroundMonitors()
+            appDelegate.allowTermination = true
+            NSApp.terminate(nil)
+        }
+    )
+    restartWatcher.start()
+
     installShutdownSignals {
         logStderr("Shutting down vapor-browser daemon...")
         server.stop()
@@ -503,6 +575,7 @@ private func runServe(args: [String]) -> Int32 {
     }
 
     app.run()
+    _ = restartWatcher
     #if canImport(Sparkle)
     _ = sparkleUpdaterController
     _ = updaterDelegate
@@ -612,6 +685,54 @@ private func runMcpConfig(args: [String]) -> Int32 {
         print("# Note: \(out.notes)")
     }
     return 0
+}
+
+private func runTelemetry(args: [String]) -> Int32 {
+    let recorder = AppTelemetry.recorder
+    let store = recorder.consentStore
+    let action = args.first ?? "status"
+    do {
+        switch action {
+        case "status":
+            let consent = try store.loadOrCreate()
+            let state = recorder.currentState()
+            let summary: String
+            switch state {
+            case .on: summary = "on"
+            case .debugPrint: summary = "debug (events print to stderr; nothing is sent)"
+            case .awaitingNotice: summary = "on after the first-run notice (nothing sent yet)"
+            case .off(let reasons): summary = "off: " + reasons.map(\.rawValue).joined(separator: "; ")
+            }
+            print("Telemetry:  \(summary)")
+            print("Setting:    \(consent.enabled ? "enabled" : "disabled") in \(store.fileURL.path)")
+            print("Install ID: \(consent.installId)")
+            print("Notice:     \(consent.noticeShownAt.map { "shown \($0)" } ?? "not shown")")
+            print("Unsent:     \(recorder.spooledEvents().count) event(s)")
+            print("Endpoint:   \(TelemetryUploader.batchURL.absoluteString)")
+            return 0
+        case "disable":
+            try store.disable()
+            recorder.purgeSpool()
+            print("Telemetry disabled. Unsent events were deleted. Other Vapor tools on this Mac share this setting.")
+            return 0
+        case "enable":
+            let consent = try store.enable()
+            if consent.noticeShownAt == nil { try store.markNoticeShown() }
+            print("Telemetry enabled with a new install ID. Other Vapor tools on this Mac share this setting.")
+            return 0
+        case "reset":
+            try store.reset()
+            recorder.purgeSpool()
+            print("New install ID created; earlier events cannot be linked to later ones.")
+            return 0
+        default:
+            logStderr("Usage: vapor-browser telemetry <status|enable|disable|reset>")
+            return 2
+        }
+    } catch {
+        logStderr("Could not update \(store.fileURL.path): \(error.localizedDescription)")
+        return 1
+    }
 }
 
 private func runSetupAgents(args: [String]) -> Int32 {
@@ -1693,21 +1814,36 @@ if hasFlag(["-v", "--version"], in: [rawArgs[0]]) {
 
 let subcommand = rawArgs[0]
 let subArgs = Array(rawArgs.dropFirst())
+let commandStarted = Date()
+
+/// Records the command (name only) and exits. The daemon (`serve`) and maintainer commands report nothing.
+func finishCommand(_ code: Int32) -> Never {
+    if subcommand != "serve", subcommand != "render-marketing" {
+        AppTelemetry.recordCommand(subcommand, arguments: subArgs, exitCode: code, started: commandStarted)
+    }
+    exit(code)
+}
+
+// `mcp` speaks JSON-RPC on stdio and `serve` is started by launchd: neither is a person at a
+// terminal. `telemetry` shows its own state.
+if !["serve", "mcp", "telemetry", "render-marketing"].contains(subcommand) {
+    AppTelemetry.showCLINoticeIfNeeded()
+}
 
 switch subcommand {
 case "serve":
     exit(runServe(args: subArgs))
 
 case "service":
-    exit(runService(args: subArgs))
+    finishCommand(runService(args: subArgs))
 
 case "login":
-    exit(runLogin(args: subArgs))
+    finishCommand(runLogin(args: subArgs))
 
 case "mcp":
     if hasFlag(["--standalone"], in: subArgs) {
         McpStdio.runStandalone()
-        exit(0)
+        finishCommand(0)
     } else {
         let daemonURL = flagValue("--url", in: subArgs) ?? defaultDaemonURL
         let semaphore = DispatchSemaphore(value: 0)
@@ -1716,18 +1852,21 @@ case "mcp":
             semaphore.signal()
         }
         semaphore.wait()
-        exit(0)
+        finishCommand(0)
     }
 
 case "mcp-config":
-    exit(runMcpConfig(args: subArgs))
+    finishCommand(runMcpConfig(args: subArgs))
 
 case "skill":
     print(VaporSkillDocument.markdown)
-    exit(0)
+    finishCommand(0)
 
 case "setup-agents":
-    exit(runSetupAgents(args: subArgs))
+    finishCommand(runSetupAgents(args: subArgs))
+
+case "telemetry":
+    finishCommand(runTelemetry(args: subArgs))
 
 case "render-marketing":
     // Maintainer command: writes README and website screenshots from the real handoff UI.
@@ -1750,23 +1889,29 @@ case "check-updates":
         ?? "https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml"
     print("vapor-browser v\(appVersion) (build \(VaporBrowserVersion.buildNumber))")
     print("Appcast feed: \(feedURL)")
+    let (checkMode, checkModeReason) = currentUpdateMode()
     if BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path) {
         print("Automatic updates: handled by the app this copy is bundled in; Sparkle is disabled here.")
+    } else if checkMode != .auto {
+        print("Automatic updates: off (\(checkModeReason ?? "disabled")).")
     } else if Bundle.main.bundleURL.pathExtension == "app", Bundle.main.bundleIdentifier != nil {
-        print("Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon quits.")
+        print("Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon is idle.")
     } else {
         print("Automatic updates: install VaporBrowser.app to enable Sparkle 2 background updates in daemon mode (`vapor-browser serve`).")
     }
-    exit(0)
+    if let running = installedServiceHealthVersion() {
+        print("Running service: v\(running)\(running == appVersion ? "" : "; it restarts into v\(appVersion) once idle")")
+    }
+    finishCommand(0)
 
 case "help":
     printHelp()
-    exit(0)
+    finishCommand(0)
 
 case "version":
     print("vapor-browser \(appVersion)")
-    exit(0)
+    finishCommand(0)
 
 default:
-    exit(runDaemonCommandCLI(command: subcommand, args: subArgs))
+    finishCommand(runDaemonCommandCLI(command: subcommand, args: subArgs))
 }
