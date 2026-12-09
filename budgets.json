@@ -10,9 +10,13 @@
     },
     "native_ui_test_ms": {
       "max": 10000,
+      "maxByCpu": {
+        "Apple M1 (Virtual)": 10000,
+        "Apple M2 Pro (Virtual)": 5000
+      },
       "unit": "ms",
       "goal": 4000,
-      "note": "Required native AppKit/WebKit XCTest execution, including cold UI startup. All discovered UI cases must execute and pass, separately from the unchanged 6s core limit. Timed again only when over, up to three runs, judging the fastest: main read 4.9 to 11.4 s on identical code on the same runner image."
+      "note": "Required native AppKit/WebKit XCTest execution, including cold UI startup: from launching both XCTest processes to the slower one's exit. All discovered UI cases must execute and pass, separately from the unchanged 6s core limit. Judged against the limit for the runner's CPU model in maxByCpu; an unknown model gets the loosest one and a warning. Over its limit the group is timed again, up to three runs, and the fastest run is judged. Apple M1 (Virtual): one run read 4.9 to 13.7 s on identical code and the judged fastest runs read 6.0 to 9.3 s, so a regression fails only when it is about 1 to 4 s, about 3 s on a median job. Apple M2 Pro (Virtual), provisional: one reading of 2,783 ms, so a regression fails when it is about 2.2 s. Next step, once the file picker case is settled: always run three times, judge the slower process's sum of each test's fastest time, and lower the M1 limit to 9,000 ms."
     },
     "remote_view_test_ms": {
       "max": 90000,

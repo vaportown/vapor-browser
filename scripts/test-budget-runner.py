@@ -140,9 +140,12 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
-# Hosted runners differ in speed by about 2x on identical code. Time a group again only
-# when it is over budget and judge the fastest run. A test failure in any run still fails.
+# One M1 runner read the same native code from 4.9 to 13.7 s. Time the native group again
+# only when it is over budget and judge the fastest run. A test failure in any run still
+# fails. The other groups run once: the remote view group's results file describes one run,
+# and three of its 270 s timeouts would outlast the job.
 ATTEMPTS = 3
+RETIMED = {UI}
 
 def judge(runs, maximum):
     """runs: (verified, elapsedMs) per timed run. Every run must verify; the fastest must fit."""
@@ -157,14 +160,26 @@ def retime(run_once, maximum, attempts=ATTEMPTS):
             break
     return judge(runs, maximum), runs
 
-def runner_cpu(environ=os.environ):
+def cpu_model():
     try:
-        model = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True,
-                               text=True, check=False).stdout.strip()
+        return subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True,
+                              text=True, check=False).stdout.strip()
     except OSError:
-        model = ''
+        return ''
+
+def runner_cpu(model, environ=os.environ):
     image = ' '.join(filter(None, (environ.get('ImageOS'), environ.get('ImageVersion'))))
     return f"Runner CPU: {model or 'unknown'} ({os.cpu_count()} logical CPUs)" + (f', image {image}' if image else '')
+
+def limit_for(spec, model):
+    """(limit, known): a budget with maxByCpu is judged by the runner's CPU model. An unknown
+    model gets the loosest known limit, so a new runner type does not fail every check."""
+    by_cpu = spec.get('maxByCpu')
+    if not by_cpu:
+        return spec['max'], True
+    if model in by_cpu:
+        return by_cpu[model], True
+    return max(by_cpu.values()), False
 
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
@@ -175,12 +190,18 @@ def run(package, active, test_list):
         'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
         # The remote view's web-view cases run only with the workflow's own switch.
         'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
-    cpu = runner_cpu()
+    model = cpu_model()
+    cpu = runner_cpu(model)
     print(cpu)
-    rows, all_ok = [], True
+    rows, notes, all_ok = [], [], True
     for module, cases in groups.items():
         metric, runs, ok = GROUPS[module], [], False
-        maximum = budgets[metric]['max']
+        maximum, known = limit_for(budgets[metric], model)
+        if not known:
+            note = (f'`{metric}` has no limit for CPU model {model or "unknown"!r}: judged against the loosest '
+                    f'known limit, {maximum} ms. Add a measured limit for this model to budgets.json.')
+            print(f'::warning title=Unknown runner CPU::{note}')
+            notes.append(note)
         try:
             bundle = bundle_for(active, module, package)
             runtime = dict(env)
@@ -208,16 +229,16 @@ def run(package, active, test_list):
                 runs.append((verified, elapsed))
                 return runs[-1]
 
-            ok, _ = retime(run_once, maximum)
+            ok, _ = retime(run_once, maximum, ATTEMPTS if module in RETIMED else 1)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
         all_ok = all_ok and ok  # Always run every required group, including after a failure.
         fastest = f'{min(e for _, e in runs)} ms' if runs else 'none'
         readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
         rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
-    summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '',
-        'Each group is timed again, up to three runs, only when it is over its maximum; the fastest run is judged, '
-        'and a failed run fails the group.', '',
+    summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
+        'The native group is timed again, up to three runs, only when it is over its maximum for this CPU; the '
+        'fastest run is judged, and a failed run fails the group.', '',
         '| Metric | Fastest | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
