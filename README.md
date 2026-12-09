@@ -7,7 +7,7 @@
 <h1 align="center">Vapor Browser</h1>
 
 <p align="center">
-  Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). Sign in once, hand off 2FA in a native window, and skip personal Chrome.
+  Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). You sign in once in a native window, and each agent on that profile uses your sign-in.
   <br /><br />
   <a href="#install">Install</a>
   ·
