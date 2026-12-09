@@ -51,8 +51,11 @@ final class HandoffLayoutTests: XCTestCase {
         window.setContentSize(NSSize(width: 560, height: 388))
         footer.updateMessage("Complete verification, then choose Return to agent.")
         window.contentView?.layoutSubtreeIfNeeded()
-        XCTAssertEqual(footer.frame.height, 68, accuracy: 0.5)
-        XCTAssertEqual(page.frame.height, 320, accuracy: 0.5)
+        XCTAssertFalse(footer.actionsBesideText(forWidth: 560), "Narrow windows move the actions below the text")
+        XCTAssertEqual(footer.frame.height, footer.fittingHeight(forWidth: 560), accuracy: 0.5)
+        XCTAssertEqual(page.frame.height, 388 - footer.frame.height, accuracy: 0.5)
+        XCTAssertGreaterThan(page.frame.height, 388 * 0.65)
+        assertTextFullyVisible(footer)
         _ = try evaluate("document.querySelector('button').click()", page: page)
         let result = try evaluate("document.querySelector('#result').textContent", page: page) as? String
         XCTAssertEqual(result, "Verification complete")
@@ -115,13 +118,234 @@ final class HandoffLayoutTests: XCTestCase {
             window.setContentSize(size)
             let container = try XCTUnwrap(window.contentView)
             container.layoutSubtreeIfNeeded()
-            XCTAssertEqual(footer.frame.height, HandoffFooterView.height, accuracy: 0.5)
-            XCTAssertEqual(page.frame.height, size.height - HandoffFooterView.height, accuracy: 0.5)
+            XCTAssertEqual(footer.frame.height, footer.fittingHeight(forWidth: size.width), accuracy: 0.5)
+            XCTAssertEqual(page.frame.height, size.height - footer.frame.height, accuracy: 0.5)
             XCTAssertEqual(page.frame.minY, footer.frame.maxY, accuracy: 0.5)
             XCTAssertGreaterThan(page.frame.height, size.height * 0.8)
             XCTAssertFalse(container.hasAmbiguousLayout)
             XCTAssertFalse(page.hasAmbiguousLayout)
             XCTAssertFalse(footer.hasAmbiguousLayout)
+        }
+    }
+
+    @MainActor
+    func testLongInstructionWrapsInsteadOfTruncating() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 1280, height: 928),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let instruction = "Sign in to Claude as the account you use for this harness, then open Settings, choose Usage, "
+            + "and confirm the weekly limit shows before you choose Return to agent. Use a code if a passkey prompt appears."
+        let footer = installHandoffContentView(in: window, webView: page, profile: "fixture", initialMessage: instruction)
+
+        for size in [NSSize(width: 1280, height: 928), NSSize(width: 900, height: 650), NSSize(width: 560, height: 388)] {
+            window.setContentSize(size)
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertEqual(footer.messageLabel.stringValue, instruction)
+            assertTextFullyVisible(footer)
+            assertActionsInside(footer)
+            XCTAssertEqual(page.frame.height + footer.frame.height, size.height, accuracy: 0.5)
+            XCTAssertFalse(footer.hasAmbiguousLayout)
+            try captureFooter(footer, name: "footer-long-\(Int(size.width)).png")
+        }
+        window.setContentSize(NSSize(width: 1280, height: 928))
+        window.contentView?.layoutSubtreeIfNeeded()
+        let wide = footer.frame.height
+        window.setContentSize(NSSize(width: 560, height: 388))
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(footer.frame.height, wide, "Narrow windows grow the footer instead of cutting text")
+    }
+
+    @MainActor
+    func testVeryLongInstructionTakesTheArrangementThatShowsItWhole() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 650),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let sentence = "Sign in with the account named in the agent's request and confirm the code on your phone. "
+        let footer = installHandoffContentView(in: window, webView: page, profile: "fixture",
+                                               initialMessage: String(repeating: sentence, count: 5))
+        for width in stride(from: 700, through: 1000, by: 50) {
+            window.setContentSize(NSSize(width: CGFloat(width), height: 650))
+            window.contentView?.layoutSubtreeIfNeeded()
+            if !footer.actionsBesideText(forWidth: CGFloat(width)) { continue }
+            assertTextFullyVisible(footer)
+        }
+        window.setContentSize(NSSize(width: 800, height: 650))
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.actionsBesideText(forWidth: 800), "Beside would cut this instruction; below shows it")
+        assertTextFullyVisible(footer)
+    }
+
+    @MainActor
+    func testPasskeyNoticeKeepsTheAgentInstructionVisible() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 650),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let footer = installHandoffContentView(in: window, webView: page, profile: "fixture",
+                                               initialMessage: "Sign in, then choose Return to agent.")
+        window.contentView?.layoutSubtreeIfNeeded()
+        let before = footer.frame.height
+
+        footer.showWebAuthnBlockedNotice()
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.isWebAuthnBlocked)
+        XCTAssertEqual(footer.messageLabel.stringValue, "Sign in, then choose Return to agent.")
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        XCTAssertGreaterThan(footer.frame.height, before)
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        try captureFooter(footer, name: "footer-passkey-900.png")
+        window.setContentSize(NSSize(width: 560, height: 388))
+        window.contentView?.layoutSubtreeIfNeeded()
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        try captureFooter(footer, name: "footer-passkey-560.png")
+        // A passkey this profile lacks: the notice says why and keeps a way out.
+        footer.showWebAuthnBlockedNotice(.noSavedPasskey)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("isn't saved in this profile"))
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        try captureFooter(footer, name: "footer-passkey-missing-560.png")
+        footer.showWebAuthnBlockedNotice(.needsPerson)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        assertTextFullyVisible(footer)
+        // A frame asked: passkeys work on the main page only, and another browser may still help.
+        footer.showWebAuthnBlockedNotice(.frame)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("main page only"))
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        window.setContentSize(NSSize(width: 900, height: 650))
+        window.contentView?.layoutSubtreeIfNeeded()
+
+        footer.beginHandoff(message: "Review this page, then choose Return to agent.")
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        XCTAssertEqual(footer.frame.height, before, accuracy: 0.5)
+    }
+
+    @MainActor
+    func testOpenLinkLoadsAPastedSignInLinkInTheSameWindow() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let footer = installHandoffContentView(in: window, webView: page, profile: "fixture",
+                                               initialMessage: "Sign in, then choose Return to agent.",
+                                               initialURL: URL(string: "https://example.invalid/login"))
+        var opened: [URL] = []
+        footer.onOpenLink = { opened.append($0) }
+        window.contentView?.layoutSubtreeIfNeeded()
+        let closedHeight = footer.frame.height
+        XCTAssertFalse(footer.openLinkButton.isHidden)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}")
+
+        footer.showLinkEntry(prefill: "not a link")
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.isLinkEntryVisible)
+        XCTAssertEqual(footer.linkField.stringValue, "", "Only a web link is filled in")
+        // Synthetic windows cannot become key, so report the field's focus the way AppKit would.
+        footer.linkField.onFocusChange?(true)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "", "Esc closes the focused field, not the handoff")
+        footer.linkField.onFocusChange?(false)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}", "Esc cancels again once the page has focus")
+        footer.linkField.onFocusChange?(true)
+        XCTAssertGreaterThan(footer.frame.height, closedHeight)
+        assertActionsInside(footer)
+        for control in [footer.linkField, footer.linkOpenButton, footer.linkCloseButton] as [NSView] {
+            XCTAssertTrue(footer.bounds.contains(control.frame), "Link row stays inside the footer")
+        }
+
+        try captureFooter(footer, name: "footer-link-entry-560.png")
+        footer.linkField.stringValue = "someone@example.com"
+        XCTAssertFalse(footer.submitLink(), "An email address is not opened as a site")
+        footer.linkField.stringValue = "this is not a link"
+        XCTAssertFalse(footer.submitLink())
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.frame.height, footer.fittingHeight(forWidth: footer.frame.width), accuracy: 0.5,
+                       "A longer profile line re-measures the footer")
+        assertActionsInside(footer)
+        try captureFooter(footer, name: "footer-link-error-560.png")
+        XCTAssertTrue(footer.isLinkEntryVisible)
+        XCTAssertEqual(footer.subtitleLabel.stringValue, HandoffFooterView.invalidLinkMessage)
+        XCTAssertTrue(opened.isEmpty)
+
+        footer.linkField.stringValue = "  example.invalid/magic-link#one-time:code=  "
+        XCTAssertTrue(footer.submitLink())
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://example.invalid/magic-link#one-time:code="])
+        XCTAssertFalse(footer.isLinkEntryVisible)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}")
+        XCTAssertEqual(footer.subtitleLabel.stringValue, "profile: fixture · example.invalid")
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.frame.height, closedHeight, accuracy: 0.5)
+
+        footer.showLinkEntry(prefill: "https://example.invalid/verify?token=abc")
+        XCTAssertEqual(footer.linkField.stringValue, "https://example.invalid/verify?token=abc")
+        window.setContentSize(NSSize(width: 1100, height: 700))
+        window.contentView?.layoutSubtreeIfNeeded()
+        try captureFooter(footer, name: "footer-link-entry-1100.png")
+        footer.finishHandoff(status: "done")
+        XCTAssertFalse(footer.isLinkEntryVisible)
+        XCTAssertTrue(footer.openLinkButton.isHidden)
+    }
+
+    @MainActor
+    private func nonPersistentConfiguration() -> WKWebViewConfiguration {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        return config
+    }
+
+    /// Every label is as tall as its text needs at its width: nothing is truncated.
+    @MainActor
+    private func assertTextFullyVisible(_ footer: HandoffFooterView, file: StaticString = #filePath, line: UInt = #line) {
+        for label in [footer.messageLabel, footer.noticeLabel] where !label.isHidden {
+            let needed = label.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width,
+                                                                height: .greatestFiniteMagnitude)).height
+            XCTAssertGreaterThanOrEqual(label.frame.height + 0.5, needed, "\(label.stringValue.prefix(40)) is cut off",
+                                        file: file, line: line)
+            XCTAssertTrue(footer.bounds.contains(label.frame), "Text stays inside the footer", file: file, line: line)
+        }
+    }
+
+    @MainActor
+    private func assertActionsInside(_ footer: HandoffFooterView, file: StaticString = #filePath, line: UInt = #line) {
+        let visible = buttons(in: footer).filter { !$0.isHidden }
+        for button in visible {
+            XCTAssertTrue(footer.bounds.contains(button.frame), "\(button.title) fits inside the footer", file: file, line: line)
+            for label in [footer.messageLabel, footer.noticeLabel, footer.subtitleLabel] where !label.isHidden {
+                XCTAssertFalse(button.frame.intersects(label.frame), "\(button.title) overlaps text", file: file, line: line)
+            }
+        }
+        for (index, first) in visible.enumerated() {
+            for second in visible.dropFirst(index + 1) {
+                XCTAssertFalse(first.frame.intersects(second.frame), "\(first.title) overlaps \(second.title)", file: file, line: line)
+            }
         }
     }
 
@@ -146,6 +370,14 @@ final class HandoffLayoutTests: XCTestCase {
         let pagePixels = try XCTUnwrap(pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let bitmap = try NativeCheckpoint(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
         bitmap.context.draw(pagePixels, in: NSRect(x: 0, y: footer.frame.height, width: page.frame.width, height: page.frame.height))
+        try bitmap.draw(footer)
+        try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
+    }
+
+    @MainActor
+    private func captureFooter(_ footer: HandoffFooterView, name: String) throws {
+        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        let bitmap = try NativeCheckpoint(size: footer.frame.size)
         try bitmap.draw(footer)
         try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
     }

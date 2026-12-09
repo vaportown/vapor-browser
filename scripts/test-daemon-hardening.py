@@ -337,6 +337,33 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
             env=environment, capture_output=True, text=True, timeout=60,
         )
         assert cli.returncode == 0 and out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", (cli.returncode, cli.stderr)
+        # Vapor Browser answers WebAuthn itself. A hidden ephemeral tab (memory-only passkeys, no
+        # keychain) on http://localhost, a secure context: saving needs a person, so it fails
+        # at once with NotAllowedError, and a passkey the tab lacks is logged as webauthn_blocked.
+        local = rpc({"openTab": {"url": f"http://localhost:{fixture_port}/second.html", "ephemeral": True}})
+        assert local["ok"], local
+        local_tab = local["data"]["tabId"]
+        ceremony = """(() => { window.__passkeys = null; (async () => { const r = {};
+          r.locked = Object.getOwnPropertyDescriptor(CredentialsContainer.prototype, 'create').configurable === false;
+          try { await navigator.credentials.create({ publicKey: { rp: { name: 'x' }, user: { id: new Uint8Array([1]), name: 'a', displayName: 'a' },
+            challenge: new Uint8Array(16), pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } }); r.create = 'resolved'; } catch (e) { r.create = e.name; }
+          try { await navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16) } }); r.get = 'resolved'; } catch (e) { r.get = e.name; }
+          window.__passkeys = JSON.stringify(r); })(); return 'started'; })()"""
+        assert rpc({"eval": {"tabId": local_tab, "expression": ceremony}})["ok"]
+        deadline = time.monotonic() + 10
+        while True:
+            value = rpc({"eval": {"tabId": local_tab, "expression": "window.__passkeys"}})["data"]["value"]
+            if value:
+                break
+            assert time.monotonic() < deadline, "passkey calls never settled"
+            time.sleep(0.1)
+        assert json.loads(value) == {"locked": True, "create": "NotAllowedError", "get": "NotAllowedError"}, value
+        logged = rpc({"logs": {"tabId": local_tab, "clear": False}})["data"]
+        assert [entry["message"] for entry in logged if entry["kind"] == "webauthn_blocked"] == [
+            "Passkey request not served: needsPerson", "Passkey request not served: noSavedPasskey"], logged
+        rpc({"closeTab": {"tabId": local_tab}})
+        print("PASS: a hidden tab cannot save a passkey without a person, and a missing passkey is logged")
+
         # The stdio MCP bridge saves `path` on the agent's side.
         bridged = Path(home) / "bridge" / "shot.png"
         call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call",

@@ -49,6 +49,17 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
         assert [entry["profile"] for entry in profiles] == ["default"], profiles
         assert profiles[0]["openTabs"] == 0, profiles
 
+        # Passkey commands that are refused before any keychain lookup: this check never reads a keychain.
+        def cli(*args):
+            return subprocess.run([str(binary), *args, "--url", base], env=environment,
+                                  capture_output=True, text=True, timeout=30)
+        usage = cli("passkeys")
+        assert usage.returncode == 2 and "Usage" in usage.stderr, usage
+        ephemeral = cli("passkeys", "ephemeral:tab_1")
+        assert ephemeral.returncode == 1 and "Ephemeral tabs keep passkeys in memory" in ephemeral.stderr, ephemeral
+        invalid = cli("passkeys", "delete", "work", "not+base64url")
+        assert invalid.returncode == 1 and "credential ID" in invalid.stderr, invalid
+
         time.sleep(1)
         assert daemon.poll() is None, f"daemon crashed after /profiles ({daemon.returncode})"
         status, health = get("/health")

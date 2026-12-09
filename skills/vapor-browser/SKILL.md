@@ -80,6 +80,14 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 
 When a site requires a WebAuthn hardware security key and offers no one-time code, the WebKit view fails with `NotAllowedError`. Vapor Browser logs a `webauthn_blocked` diagnostic and shows an **Open in Browser** button in the footer. Report this limit to the person instead of retrying.
 
+The footer shows your whole message, wrapping to more lines in a narrow window. **Open link** (`⌘L`) lets the person paste a link, such as a sign-in link from an email, and opens it in the same tab and profile, so the sign-in is saved there.
+
+## Passkeys
+
+Vapor Browser is the page's passkey provider, one set of passkeys per profile. Signing in needs nobody when the profile holds one passkey for the site and the page that asks has the same origin as the page that saved it: click the site's passkey button and continue. Vapor Browser marks those sign-ins as user-verified on purpose: the person's approval when the passkey was saved, plus an unlocked Mac, stands in for a check at each sign-in. A different page of the same site, or a choice among several passkeys, needs the person at the visible window. Saving a new passkey needs the person, because it changes how the site signs in: open the window, for example `vapor-browser show <tabId> --message "Choose Save on the passkey sheet, then choose Return to agent" --wait`, and let the person approve it. With the window hidden, the site receives `NotAllowedError`, and after the person cancels, the tab refuses saves for 10 seconds. Frames get no passkeys, only the main page. List or delete a profile's passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+
+When a site asks for a hardware security key, a passkey on a phone, or a passkey this profile does not have (including passkeys in iCloud Keychain), the footer adds a notice under your message suggesting a code or an emailed link, and the tab's `logs` show `webauthn_blocked`. Report that limit instead of retrying.
+
 ## Session history and polling handoffs
 
 Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record session provenance. Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for the person's direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"`. Poll `handoff status <request-id>` for `needsYou`, `done`, `cancelled`, or `interrupted`. Continue consequential actions only after the person completes the requested step and you verify the resulting page state.

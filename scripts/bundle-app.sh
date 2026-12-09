@@ -152,6 +152,17 @@ if [[ "$has_frameworks_rpath" != "true" ]]; then
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/vapor-browser"
 fi
 
+# Usage reporting is compiled into every build but sends only from an official release: this key,
+# set only when the vaportown release workflow signs with the Developer ID, plus the signing team
+# checked at run time. Source builds, forks, and ad-hoc signed bundles never send.
+OFFICIAL_RELEASE="false"
+if [[ "${GITHUB_ACTIONS:-}" == "true" \
+      && "${GITHUB_REPOSITORY:-}" == "vaportown/vapor-browser" \
+      && "${GITHUB_WORKFLOW_REF:-}" == "vaportown/vapor-browser/.github/workflows/release.yml@refs/heads/main" \
+      && -n "${APPLE_DEVELOPER_ID:-}" ]]; then
+    OFFICIAL_RELEASE="true"
+fi
+
 cat > "$CONTENTS_DIR/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -207,6 +218,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <true/>
     <key>SUAutomaticallyUpdate</key>
     <true/>
+    <key>VaporOfficialRelease</key>
+    <${OFFICIAL_RELEASE}/>
 </dict>
 </plist>
 EOF

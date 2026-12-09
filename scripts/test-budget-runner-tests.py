@@ -66,7 +66,9 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.judge([], 10000))
 
     def test_run_judges_three_native_runs_by_each_tests_fastest_sum_and_by_startup(self):
-        ui = sorted(runner.INDEPENDENT_UI) + ['VaporBrowserUITests.HandoffLayoutTests/testA']
+        # The timings below assume four independent cases; pin the set so new ones keep them valid.
+        independent = sorted(runner.INDEPENDENT_UI)[:4]
+        ui = independent + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
@@ -90,6 +92,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner.subprocess, 'check_output', return_value='xctest'), \
                     patch.object(runner.time, 'monotonic_ns', side_effect=clock), \
                     patch.object(runner, 'cpu_model', return_value=model), \
+                    patch.object(runner, 'INDEPENDENT_UI', set(independent)), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
                     patch('builtins.print') as printed:
@@ -231,7 +234,7 @@ class BudgetRunnerTests(unittest.TestCase):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 4)
+        self.assertEqual(len(independent), 6)
         cases = [independent[0], original, unknown, *independent[1:]]
         self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
         self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])

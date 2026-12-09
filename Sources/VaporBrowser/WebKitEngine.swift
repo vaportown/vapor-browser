@@ -51,6 +51,8 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     var isLoading: Bool { loadTracker.isLoading }
     var onDiagnostic: ((DiagnosticEntry) -> Void)?
     var onDocumentLeaving: (() -> Void)?
+    /// Called when the main frame starts loading another document, or its process ends.
+    var onMainFrameNavigationStart: (() -> Void)?
     var onPageCommit: ((WKWebView) -> Void)?
     var onPageFinish: ((WKWebView) -> Void)?
     var onURLChange: ((URL?) -> Void)?
@@ -183,6 +185,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         filePicker.cancel()
+        onMainFrameNavigationStart?()
         onDocumentLeaving?()
         if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
             retainedNavigation = navigation
@@ -268,6 +271,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         filePicker.cancel()
+        onMainFrameNavigationStart?()
         onDocumentLeaving?()
         let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
         loadTracker.forceSettle(.failure(wrapped))
@@ -424,9 +428,12 @@ final class TabHandle {
     private var locationObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
+    let passkeyBridge: PasskeyBridge
+    /// Set for an ephemeral tab: its passkeys live in memory and go with the tab.
+    private let ephemeralPasskeys: InMemoryPasskeyStore?
 
     init(tabId: String, profile: String, dataStore: WKWebsiteDataStore, lastActiveAtMs: UInt64,
-         agentSessionID: String?, reason: String?) {
+         agentSessionID: String?, reason: String?, passkeyStore: any PasskeyStore) {
         historySession = dataStore.isPersistent ? HistorySession(
             id: UUID().uuidString, profile: profile, source: .agent, tabID: tabId,
             agentSessionID: agentSessionID, reason: reason
@@ -435,7 +442,7 @@ final class TabHandle {
         self.profile = profile
         self.lastActiveAtMs = lastActiveAtMs
 
-        let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.height))
+        let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.minimumHeight))
         let window = NSWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -456,6 +463,14 @@ final class TabHandle {
 
         let diagHandler = TabDiagnosticsMessageHandler()
         userContentController.add(diagHandler, name: TabDiagnosticsMessageHandler.handlerName)
+
+        // Vapor Browser is the page's passkey provider. Persistent profiles keep passkeys in the
+        // login keychain; an ephemeral tab keeps them in memory until it closes.
+        let ephemeralPasskeys = dataStore.isPersistent ? nil : InMemoryPasskeyStore()
+        let passkeyBridge = PasskeyBridge(
+            profile: profile, store: ephemeralPasskeys ?? passkeyStore, presence: WindowPasskeyPresence(window: window)
+        )
+        passkeyBridge.install(in: userContentController)
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
@@ -480,6 +495,8 @@ final class TabHandle {
         self.footerView = footerView
         self.delegate = delegate
         self.diagnosticsHandler = diagHandler
+        self.passkeyBridge = passkeyBridge
+        self.ephemeralPasskeys = ephemeralPasskeys
         self.handoffSession = HandoffSession(window: window, footer: footerView) { [weak webView] status in
             HandoffResult(status: status, tabId: tabId,
                           url: webView?.url?.absoluteString ?? "", title: webView?.title ?? "")
@@ -489,6 +506,16 @@ final class TabHandle {
         delegate.onDiagnostic = { [weak self] entry in
             self?.diagnostics.append(entry)
         }
+        passkeyBridge.onEvent = { event in logStderr("\(event.summary) [\(profile) \(tabId)]") }
+        passkeyBridge.onNotice = { [weak self] notice in
+            guard let self else { return }
+            self.diagnostics.append(DiagnosticEntry(
+                timestampMs: UInt64(Date().timeIntervalSince1970 * 1000), kind: .webauthnBlocked,
+                message: "Passkey request not served: \(notice.rawValue)", url: self.webView.url?.absoluteString
+            ))
+            self.footerView.showWebAuthnBlockedNotice(notice)
+        }
+        delegate.onMainFrameNavigationStart = { [weak passkeyBridge] in passkeyBridge?.cancelAll() }
         delegate.onURLChange = { [weak self] url in
             self?.footerView.updateLocation(url: url)
         }
@@ -530,8 +557,17 @@ final class TabHandle {
             }
             workspace.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
         }
+        // A person pasted a link, such as a sign-in link from an email, into the footer.
+        footerView.onOpenLink = { [weak self] url in
+            guard let self else { return }
+            self.lastActiveAtMs = UInt64(Date().timeIntervalSince1970 * 1000)
+            self.webView.load(URLRequest(url: url))
+            // Give the page the keyboard so the person can continue signing in.
+            self.window.makeFirstResponder(self.webView)
+        }
         handoffSession.onWindowHidden = { [weak self] in
             self?.delegate.filePicker.cancel()
+            self?.passkeyBridge.cancelAll()
             self?.cancelWorkflow()
             self?.handoffPresented = false
             self?.onWindowHidden?()
@@ -606,6 +642,9 @@ final class TabHandle {
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: TabDiagnosticsMessageHandler.handlerName
         )
+        passkeyBridge.uninstall(from: webView.configuration.userContentController)
+        ephemeralPasskeys?.removeAll()
+        delegate.onMainFrameNavigationStart = nil
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         delegate.onDiagnostic = nil
@@ -663,6 +702,8 @@ public final class WebKitEngine: BrowserEngine {
     let workflowLibrary = WorkflowLibrary()
     private let profileIndex: ProfileIndexStore
     private let monitors = EngineMonitorHolder()
+    /// Passkeys of persistent profiles, in the login keychain.
+    let passkeyStore: any PasskeyStore = KeychainPasskeyStore()
 
     public init(
         reaperPolicy: TabReaperPolicy = TabReaperPolicy(),
@@ -824,7 +865,8 @@ public final class WebKitEngine: BrowserEngine {
             tabId: record.tabId,
             profile: record.profile,
             dataStore: store,
-            lastActiveAtMs: now, agentSessionID: agentSessionID, reason: reason
+            lastActiveAtMs: now, agentSessionID: agentSessionID, reason: reason,
+            passkeyStore: passkeyStore
         )
         handle.onWindowHidden = { [weak self] in
             self?.updateActivationPolicyIfNoWindowsVisible()
@@ -1245,6 +1287,9 @@ public final class WebKitEngine: BrowserEngine {
         UpdateInstallGate.canInstallNow(tabs: currentActivitySnapshots(), nowMs: Self.nowMs(), quietMs: quietMs)
     }
 
+    /// Open tabs, reported as `liveSessions` by `GET /v1/features`.
+    public var openTabCount: Int { tabs.count }
+
     /// A person chose Quit: hide every handoff window (cancelling open handoffs) and keep serving.
     public func hideAllWindowsForQuit() {
         for handle in tabs.values where handle.window.isVisible || handle.window.isMiniaturized || handle.hasActiveHandoff {
@@ -1274,6 +1319,28 @@ public final class WebKitEngine: BrowserEngine {
             guard let id = handle.requestID else { throw BrowserHistoryError.invalidHandoff }
             return try await SessionHandoffs.shared.status(id)
         }
+    }
+
+    public func listPasskeys(profile: String) async throws -> [PasskeySummary] {
+        let name = try passkeyProfile(profile)
+        let store = passkeyStore
+        return try await Task.detached { try store.records(profile: name, rpID: nil).map(PasskeySummary.init) }.value
+    }
+
+    public func deletePasskey(profile: String, credentialId: String) async throws -> Bool {
+        let name = try passkeyProfile(profile)
+        guard let id = Base64URL.decode(credentialId) else { throw WorkflowProblem("Invalid credential ID.") }
+        let store = passkeyStore
+        let deleted = try await Task.detached { try store.delete(profile: name, credentialID: id) }.value
+        if deleted { logStderr("Deleted passkey \(credentialId.prefix(8))… from profile \(name)") }
+        return deleted
+    }
+
+    private func passkeyProfile(_ profile: String) throws -> String {
+        guard !StoreId.isEphemeralProfile(profile) else {
+            throw WorkflowProblem("Ephemeral tabs keep passkeys in memory and drop them when the tab closes.")
+        }
+        return try StoreId.normalizeProfile(profile)
     }
 
     public func handoffStatus(id: String) async throws -> HistoryHandoff {

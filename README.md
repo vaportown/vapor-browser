@@ -54,7 +54,7 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 
 Chrome 136 stopped honoring `--remote-debugging-port` on the default profile because malware abused it to steal cookies ([Chrome for Developers](https://developer.chrome.com/blog/remote-debugging-port)). Newer Chrome releases allow attaching to your everyday profile after an approval dialog, and Chrome DevTools MCP notes that an attached agent can access everything in that browser. Playwright MCP documents that a persistent profile locks to one browser process at a time and is not a security boundary.
 
-Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
+Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Passkeys work when they are saved in Vapor Browser; passkeys in iCloud Keychain, phone QR codes, and hardware security keys are unavailable. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
 
 ## Sign-in handoff flow
 
@@ -110,6 +110,23 @@ vapor-browser show tab_1 --wait --message "Enter the 6-digit code from your auth
 ```
 
 Local CLI commands auto-start the service if it is offline. Check status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
+
+## Passkeys
+
+Sites that offer passkey sign-in work in agent tabs. You approve saving a passkey once, and agents using that profile sign back in with it without a click. Vapor Browser answers the page's WebAuthn calls (`navigator.credentials.create()` and `.get()`) with its own authenticator, which keeps a device-bound P-256 key per profile in your login keychain, inside the Secure Enclave when the Mac has one.
+
+```sh
+vapor-browser login work https://example.com/settings/security --message "Add a passkey, choose Save, then choose Return to agent"
+vapor-browser passkeys work
+vapor-browser passkeys delete work <credentialId>
+```
+
+- **Saving needs you.** The site's request, which must follow a click or key press on the page, opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. **Save** works once the sheet has been on screen for half a second. With the window hidden, the site receives `NotAllowedError`. After you choose Cancel, the tab refuses further saves for 10 seconds without asking. Saving again for the same user adds a passkey and keeps the old one until you delete it.
+- **Signing in needs no click** when the profile holds one passkey for the site and the page asking has the same origin as the page that saved it. Another page of the same site, such as `uploads.example.com` for a passkey `login.example.com` saved, gets a sheet naming both; with several passkeys, the window asks which one to use. With the window hidden, those requests receive `NotAllowedError`.
+- **User verification is consent plus an unlocked Mac.** Vapor Browser reports the user as verified (the WebAuthn UV flag) on every sign-in without asking for Touch ID or a password each time. Your approval when the passkey was saved, together with a signed-in, unlocked Mac, stands in for per-use verification, so agents can sign back in on their own. Sites that need a fresh biometric check for each sign-in get the same answer, so keep passkeys for such sites out of agent profiles.
+- **Main page only.** Requests from frames are refused with a footer notice, and a frame reports no platform authenticator.
+- **Passkeys stay on this Mac and in their profile.** They never sync, another profile cannot use them, and an ephemeral tab keeps its passkeys in memory until the tab closes. Deleting one with `passkeys delete` removes it from this Mac only; the site keeps its copy of the public key until you remove it there.
+- **Unavailable for now:** passkeys in iCloud Keychain, passkeys on a phone (QR code), and hardware security keys. The footer says so under the agent's message and suggests a code or an emailed link.
 
 ## Browser history, cookies, and handoffs
 
@@ -180,6 +197,7 @@ Add `--json` for machine-readable output, or omit `--agent` to print all configu
 - `POST /mcp`: MCP over Streamable HTTP (JSON-RPC 2.0)
 - `POST /rpc`: JSON-RPC endpoint used by the CLI
 - `GET /health`: readiness probe
+- `GET /v1/features`: running version, protocol range, update mode, a downloaded update waiting to install, and the open tab count (`liveSessions`), for Vapor.app to show version skew
 - `GET /profiles`: list of persisted profile names
 
 The daemon caps open tabs at 16 (evicting least-recently-used hidden tabs first), closes hidden tabs idle past 30 minutes, and sheds idle hidden tabs under macOS memory pressure. Visible, minimized, and handoff tabs are never evicted. Configure limits with `--max-tabs`, `--idle-ttl`, and `--listen <host:port>` (or `VAPOR_BROWSER_URL`).
@@ -238,7 +256,61 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `capabilities` | `browser_capabilities` | List demonstrated workflows matching an open tab and their named string inputs. | `<tabId>` |
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |
 
-Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, and `mcp-config`.
+Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
+
+## Updates
+
+VaporBrowser.app updates itself with Sparkle while the service runs. It downloads a signed update in the background and installs it once the service has had no open tab, no request in flight, and no desktop window for a minute. Hidden tabs close after `--idle-ttl` (30 minutes by default), so an update waits at most that long after the last agent command. `launchd` then starts the new version.
+
+```console
+$ vapor-browser check-updates
+vapor-browser v0.8.0 (build 16)
+Appcast feed: https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml
+Automatic updates: enabled via Sparkle 2 in daemon mode (`vapor-browser serve`); downloaded silently and installed when the daemon is idle.
+Running service: v0.8.0
+Service updates: auto
+```
+
+When a newer copy lands on disk some other way, such as `scripts/install.sh` or an update to the app that bundles Vapor Browser, the running service restarts into it under the same rule. It never restarts while a tab is open or a command is running. `GET /v1/features` reports the waiting version as `updatePending` and the open tab count as `liveSessions`.
+
+Turn updates off with any of these:
+
+| Setting | Effect |
+| --- | --- |
+| `[update] mode = "off"` in `~/.config/vapor/config.toml` | No update checks or installs |
+| `[update] mode = "notify"` in the same file | Checks once a day and logs what is available; never downloads or installs |
+| `VAPOR_DISABLE_UPDATES=1` | No update checks or installs |
+| `VAPOR_DISABLE_AUTOUPDATE=1` | No background checks (the service makes no other kind) |
+| `CI` set | No background checks |
+
+Environment variables apply only to the process that has them. The background service is started by `launchd` and does not see variables set in your shell, so use `config.toml` to change the service, then restart it with `vapor-browser service install`. `vapor-browser check-updates` prints the mode the running service uses.
+
+A copy bundled inside another app, such as `Vapor.app/Contents/Helpers/VaporBrowser.app`, never updates itself: the parent app updates it, which keeps its code signature valid.
+
+## Telemetry
+
+Official releases send anonymous usage counts to `https://vapor.town/t/batch`, which strips IP addresses and forwards them to PostHog. They help decide what to fix next. The first time you run `vapor-browser` in a terminal it prints a notice; the app shows the notice under the address field until you dismiss it. Nothing is sent before you have seen it.
+
+What is sent, with an anonymous install ID:
+
+| Event | Properties |
+| --- | --- |
+| `install_first_run`, `app_daily_active` | None beyond the common ones |
+| `command_run` | Subcommand name from a fixed list (`open`, `snapshot`, `click`, and so on), exit class, and a duration bucket such as `1-10s` |
+| `feature_used` | One of `login_handoff`, `screenshot`, `snapshot`, `teach_workflow`, `run_workflow`, `history_search`, `mcp_bridge`, and `desktop_browser` |
+| `update_checked`, `update_applied` | Result (`current`, `available`, or `error`), versions, and install method |
+| `$exception` | Crash type, signal, the exception's constant format string, and module names with offsets, read from macOS crash diagnostics on the next launch |
+
+Every event also carries the app version, build, channel, macOS major and minor version, CPU architecture, and install method. Vapor Browser never sends URLs, page titles or content, selectors, element refs, profile names, typed text, file paths, or command arguments. Crash reports never include the composed exception message or termination reason; every URL and file path is replaced with `[url]` or `[path]`, email addresses, tokens, keys, and passwords are removed, and the text is cut to 1 KB.
+
+```bash
+vapor-browser telemetry status    # effective state and why
+vapor-browser telemetry disable   # stop sending and delete unsent events
+vapor-browser telemetry enable    # start again with a new install ID
+vapor-browser telemetry reset     # new install ID
+```
+
+The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `vapor` CLI and Vapor.app, so turning it off in one turns it off in all, including the background service. If that file cannot be read, telemetry stays off until `vapor-browser telemetry enable`. `VAPOR_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`, and `CI` turn it off for the process that has them, not for the service `launchd` runs; `telemetry disable` and the managed preference `defaults write town.vapor DisableTelemetry -bool true` cover every process. `VAPOR_TELEMETRY_DEBUG=1` prints each event to stderr and sends nothing. Builds from source, forks, and debug builds never send.
 
 ## Vapor suite
 
