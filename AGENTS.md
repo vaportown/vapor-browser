@@ -16,6 +16,25 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 - **Backstage vs. frontstage:** Explain user-facing capabilities such as demonstrated workflows (`teach`, `capabilities`, and `run`) and session history in concrete developer terms first, and keep internal TLA+ and state-machine identifiers (`BrowserSessionLedger`, `NoStaleRefAction`, `EngramExecution.tla`) inside `## Verification & architecture`.
 - **Canonical names and URLs:** Write `Vapor` and `Vapor Browser` in prose (`vapor-browser` for the CLI binary; `VaporBrowser.app` for the macOS bundle). Point every repository and raw asset URL to `vaportown/*` (never `hraness/*`).
 
+## Agent rules installed on a person's machine
+
+`vapor-browser setup-agents` writes global agent instructions and a copy of `SKILL.md` for each harness it detects. `scripts/install.sh` runs it by default; `--no-agent-rules` skips it, and `vapor-browser setup-agents --uninstall` removes everything it wrote. `--agent <claude|codex|antigravity|all>` limits the run to one harness or forces all three, and `--dry-run` reports changes without writing.
+
+| Harness | Detected by | Rules | Skill |
+| --- | --- | --- | --- |
+| Claude Code | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | Marked block in `CLAUDE.md` there | `skills/vapor-browser/SKILL.md` there |
+| Codex | `$CODEX_HOME`, else `~/.codex` | Marked block in `AGENTS.md` there | `skills/vapor-browser/SKILL.md` there |
+| Antigravity | `~/.gemini` | Dedicated file `~/.gemini/config/rules/vapor-browser.md` | `~/.gemini/config/skills/vapor-browser/SKILL.md` |
+
+- The marked block sits between `<!-- vapor-browser:start -->` and `<!-- vapor-browser:end -->`. Never edit text outside it in a person's file.
+- The Antigravity rule file starts with `---`, `trigger: always_on`, `---`. Antigravity discards a rule file whose trigger it does not recognize, so keep that exact spelling.
+- Every harness loads this text into every session on the machine of whoever installs Vapor Browser. Keep it generic: no details of one person's machine, sign-ins, profiles, paths, or workflow. Address "the person", never "the owner" or "the user".
+- Follow [`STYLE.md`](STYLE.md) in the rules and the skill: no em dashes, no banned words, and sentences of 28 words or fewer. Keep the rules block short.
+- Keep the rules block (`AgentRulesInstaller.managedBlock` in `Sources/VaporBrowserCore/AgentSetup.swift`) consistent with `skills/vapor-browser/SKILL.md`. `VaporSkillDocument.markdown` in `Snapshot.swift` must match `SKILL.md` byte for byte; `SnapshotTests` fails when they differ.
+- Protect the person's files. Never rewrite a file that could not be read as UTF-8 text: skip that harness and name the file in the outcome. Write through a symlink to its destination so the link survives, and never delete a symlinked file. Delete or overwrite a skill only when its frontmatter says `name: vapor-browser`, and delete only a rule file that carries the vapor-browser marker.
+- Changing an install path needs a migration. List the previous path in `legacyInstructionsFiles` or `legacySkillFiles`, remove only what Vapor Browser wrote there (the marked block, or a skill whose frontmatter says `name: vapor-browser`), and report it in the outcome's `migrations`. `--uninstall` cleans the previous paths too. The previous Antigravity paths were `~/AGENTS.md` and `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`.
+- Cover changes in `Tests/VaporBrowserCoreTests/AgentSetupTests.swift`. Tests use a temporary home through `AgentSetupEnvironment`; never run `setup-agents` or `scripts/install.sh` against a real home directory to test a change.
+
 ## Names and required behaviour (`vapor-spec`)
 
 - [`vaportown/vapor-spec`](https://github.com/vaportown/vapor-spec) defines the name of each Vapor concept and the behaviour each product must show. `.spec/` pins one commit of it. Use the glossary's words in new code, interface text, and documents: a harness is one AI subscription set up on a machine, and a session is one conversation with a harness.

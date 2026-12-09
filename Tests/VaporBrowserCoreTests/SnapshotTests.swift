@@ -168,4 +168,18 @@ final class SnapshotTests: XCTestCase {
         XCTAssertTrue(VaporSkillDocument.markdown.contains("snapshot"))
         XCTAssertTrue(VaporSkillDocument.markdown.contains("logs"))
     }
+
+    func testEmbeddedSkillDocumentMatchesRepositorySkillFile() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let skillFile = repoRoot.appendingPathComponent("skills/vapor-browser/SKILL.md")
+        let onDisk = try String(contentsOf: skillFile, encoding: .utf8)
+        XCTAssertEqual(
+            VaporSkillDocument.markdown + "\n",
+            onDisk,
+            "Keep VaporSkillDocument.markdown identical to skills/vapor-browser/SKILL.md"
+        )
+    }
 }

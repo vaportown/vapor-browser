@@ -36,7 +36,7 @@ private func printHelp() {
                                             Sign in through the persistent Browser host; Return to agent keeps the page open
       skill                                 Print concise agent skill instructions (SKILL.md)
       setup-agents [--agent <claude|codex|antigravity|all>] [--dry-run] [--uninstall] [--json]
-                                            Install/sync global Vapor Browser rules and SKILL.md for coding agents
+                                            Install global rules and SKILL.md for Claude Code, Codex, and Antigravity
       check-updates                         Show version and Sparkle automatic update feed status
       telemetry <status|enable|disable|reset>
                                             Show or change anonymous usage reporting (see README)
@@ -803,9 +803,11 @@ private func runSetupAgents(args: [String]) -> Int32 {
     }
 
     do {
+        // Resolves CLAUDE_CONFIG_DIR and CODEX_HOME once, from this process's environment.
+        let environment = AgentSetupEnvironment.current()
         let outcomes = uninstall
-            ? try AgentRulesInstaller.uninstall(explicitTargets: explicitTargets, dryRun: dryRun)
-            : try AgentRulesInstaller.install(explicitTargets: explicitTargets, dryRun: dryRun)
+            ? try AgentRulesInstaller.uninstall(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)
+            : try AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)
 
         if asJSON {
             let encoder = JSONEncoder()
@@ -820,6 +822,9 @@ private func runSetupAgents(args: [String]) -> Int32 {
             if outcome.status != "skipped" {
                 print("  rules: \(outcome.instructionsPath)")
                 print("  skill: \(outcome.skillPath)")
+            }
+            for migration in outcome.migrations {
+                print("  migrated: \(migration)")
             }
         }
         return 0
