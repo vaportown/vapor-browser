@@ -266,7 +266,11 @@ final class DesktopBrowserWindowTests: XCTestCase {
         while !ready() && Date() < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
-        if !ready() { throw DesktopFixtureError.timeout(operation()) }
+        if !ready() {
+            // XCTest can report an earlier Swift error it observed instead of this one.
+            XCTFail("timed out: \(operation())")
+            throw DesktopFixtureError.timeout(operation())
+        }
     }
 
     @MainActor

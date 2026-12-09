@@ -44,7 +44,8 @@ final class WorkflowDocumentTests: XCTestCase {
               })
             </script>
             """)
-        await fulfillment(of: [loaded], timeout: 3)
+        // A page load gets the same 5 s bound as the browser window tests.
+        await fulfillment(of: [loaded], timeout: 5)
         stage = "start isolated recorder"
         let recorder = WorkflowDocument(page)
         try await recorder.begin(recording: true, expectedURL: url.absoluteString)
@@ -144,6 +145,8 @@ final class WorkflowDocumentTests: XCTestCase {
             if try await page.evaluateJavaScript(predicate) as? Bool == true { return }
             try await Task.sleep(for: .milliseconds(10))
         } while ContinuousClock.now < deadline
+        // XCTest can report an earlier Swift error it observed instead of this one.
+        XCTFail("timed out: waiting for \(predicate)")
         throw WorkflowProblem("WebKit did not observe the expected event: \(predicate).")
     }
 

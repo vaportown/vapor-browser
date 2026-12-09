@@ -10,11 +10,12 @@ import subprocess
 import sys
 import time
 
-GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms',
+GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_sum_ms',
           'VaporBrowserRemoteViewTests': 'remote_view_test_ms'}
 IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
 CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
+DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
@@ -140,6 +141,116 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
+# One run of the same native code read 3.8 to 14.9 s on M1 runners, mostly because the whole
+# runner was slow. The native group always runs three times: each test's fastest time is
+# summed per process and the slower process's sum is judged against native_ui_test_sum_ms.
+# Process start and exit are judged apart, against native_ui_startup_ms: per run, the whole
+# run less that run's slower-process sum, and the fastest of the three. A test failure in
+# any run fails. The other groups run once: the remote view group's results file describes
+# one run, and three of its 270 s timeouts would outlast the job.
+ATTEMPTS = 3
+RETIMED = {UI}
+SUM_METRIC = 'native_ui_test_sum_ms'
+STARTUP_METRIC = 'native_ui_startup_ms'
+# A native XCTest process still running after this is ended as hung; the run then fails.
+NATIVE_HANG_TIMEOUT_S = 30
+
+def judge(runs, maximum):
+    """runs: (verified, elapsedMs) per timed run. Every run must verify; the fastest must fit."""
+    return bool(runs) and all(verified for verified, _ in runs) and qualifies(True, min(e for _, e in runs), maximum)
+
+def retime(run_once, maximum, attempts=ATTEMPTS, always=False):
+    """Run until a run fails or the attempts are spent; without `always`, also stop once
+    the fastest run fits."""
+    runs = []
+    while len(runs) < attempts:
+        runs.append(run_once())
+        if not runs[-1][0] or (not always and judge(runs, maximum)):
+            break
+    return judge(runs, maximum), runs
+
+def durations(output):
+    """Each passed case's own duration in seconds, as XCTest reports it."""
+    return {f'{cls}/{method}': float(seconds) for cls, method, seconds in DURATION.findall(output)}
+
+def per_test_fastest_sum(shards, runs):
+    """runs: per run, per shard, {case: seconds}. For each process, the sum of each of its
+    tests' fastest time across the runs; the slower process's sum, in ms."""
+    if not runs:
+        raise ValueError('No runs to judge')
+    sums = []
+    for index, shard in enumerate(shards):
+        total = 0.0
+        for case in shard:
+            times = [run[index].get(case) for run in runs]
+            if None in times:
+                raise ValueError(f'No duration for {case}')
+            total += min(times)
+        sums.append(total)
+    return round(max(sums) * 1000)
+
+def cpu_model():
+    try:
+        return subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True,
+                              text=True, check=False).stdout.strip()
+    except OSError:
+        return ''
+
+def runner_cpu(model, environ=os.environ):
+    image = ' '.join(filter(None, (environ.get('ImageOS'), environ.get('ImageVersion'))))
+    return f"Runner CPU: {model or 'unknown'} ({os.cpu_count()} logical CPUs)" + (f', image {image}' if image else '')
+
+def limit_for(spec, model):
+    """(limit, known): a budget with maxByCpu is judged by the runner's CPU model. `max` is the
+    ceiling: no model's limit may exceed it, and an unknown model is judged against it."""
+    by_cpu = spec.get('maxByCpu')
+    if not by_cpu:
+        return spec['max'], True
+    if any(limit > spec['max'] for limit in by_cpu.values()):
+        raise ValueError('a maxByCpu limit is above the budget\'s max')
+    if model in by_cpu:
+        return by_cpu[model], True
+    return spec['max'], False
+
+def main_push(environ):
+    return environ.get('GITHUB_EVENT_NAME') == 'push' and environ.get('GITHUB_REF') == 'refs/heads/main'
+
+def base_budgets(package, environ):
+    """(budgets.json on a pull request's base branch, problem): (None, None) off a pull
+    request, and (None, reason) when the base cannot be read."""
+    base = environ.get('GITHUB_BASE_REF')
+    if not base or environ.get('GITHUB_EVENT_NAME') != 'pull_request':
+        return None, None
+    try:
+        subprocess.run(['git', '-C', str(package), 'fetch', '--quiet', '--depth', '1', 'origin', base],
+                       check=True, capture_output=True, timeout=60)
+        text = subprocess.run(['git', '-C', str(package), 'show', 'FETCH_HEAD:budgets.json'],
+                              check=True, capture_output=True, text=True, timeout=60).stdout
+        return json.loads(text)['budgets'], None
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        return None, type(error).__name__
+
+def limits(spec):
+    """Every limit of a budget: max, then each model's."""
+    if spec is None:
+        return {}
+    return {'max': spec.get('max'), **spec.get('maxByCpu', {})}
+
+def limit_changes(head, base):
+    """One line per budget whose max or any model's limit differs from the base, naming
+    every limit as base -> head."""
+    if base is None:
+        return []
+    lines = []
+    for metric in [*head, *(m for m in base if m not in head)]:
+        before, after = limits(base.get(metric)), limits(head.get(metric))
+        if before == after:
+            continue
+        keys = [*after, *(k for k in before if k not in after)]
+        shown = ', '.join(f"{key} {before.get(key, 'none')} -> {after.get(key, 'none')}" for key in keys)
+        lines.append(f'`{metric}` limits: {shown} ms')
+    return lines
+
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
     budgets = json.loads((package/'budgets.json').read_text())['budgets']
@@ -149,10 +260,52 @@ def run(package, active, test_list):
         'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
         # The remote view's web-view cases run only with the workflow's own switch.
         'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
-    rows, all_ok = [], True
+    model = cpu_model()
+    cpu = runner_cpu(model)
+    print(cpu)
+    base, problem = base_budgets(package, os.environ)
+    rows, notes, all_ok = [], [], True
+    if problem:
+        note = f'The base branch budgets.json was not read ({problem}), so limit changes are not shown.'
+        print(f'::warning title=Budget limits::{note}')
+        notes.append(note)
+    for change in limit_changes(budgets, base):
+        print(f'::notice title=Budget limit changed::{change}')
+        notes.append(change + '.')
+
+    def resolve(metric):
+        """(limit, refused) for this runner's model, with its notes and annotations."""
+        refused = False
+        try:
+            maximum, known = limit_for(budgets[metric], model)
+        except ValueError as error:
+            maximum, known, refused = budgets[metric]['max'], True, True
+            print(f'::error title=Budget table::`{metric}`: {error}')
+            notes.append(f'`{metric}`: {error}.')
+        if not known:
+            add = f'Add "{model}" to maxByCpu for `{metric}` in budgets.json with a measured limit.'
+            if main_push(os.environ):
+                refused = True
+                note = f'`{metric}` has no limit for CPU model {model or "unknown"!r} on main. {add}'
+                print(f'::error title=Unknown runner CPU::{note}')
+            else:
+                note = (f'`{metric}` has no limit for CPU model {model or "unknown"!r}: judged against its '
+                        f'ceiling, {maximum} ms. {add}')
+                print(f'::warning title=Unknown runner CPU::{note}')
+            notes.append(note)
+        catches = budgets[metric].get('catchesByCpu', {}).get(model)
+        if catches:
+            notes.append(f'`{metric}` on {model}: {catches}')
+        return maximum, refused
+
     for module, cases in groups.items():
-        metric, elapsed, ok = GROUPS[module], 0, False
-        maximum = budgets[metric]['max']
+        metric, runs, per_test, ok = GROUPS[module], [], [], False
+        maximum, refused = resolve(metric)
+        summed = module in RETIMED
+        if summed:
+            startup_limit, startup_refused = resolve(STARTUP_METRIC)
+            refused = refused or startup_refused
+        sum_ms = startup_ms = None
         try:
             bundle = bundle_for(active, module, package)
             runtime = dict(env)
@@ -163,23 +316,68 @@ def run(package, active, test_list):
                     print(VIEW_SKIP_REASON)
                 cases = required_view_cases(cases, os.environ)
             shards = partition(module, cases)
-            started = time.monotonic_ns()
             # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
-            results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
-            duration = time.monotonic_ns() - started
-            elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
-            for output, _ in results:
-                print(output, end='')
-            verified = verified_shards(cases, shards, results)
-            ok = qualifies(verified, elapsed, maximum)
-            print(json.dumps({'module': module, 'expectedCases': len(cases), 'shards': shards,
-                'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum, 'ok': ok}, sort_keys=True))
+            hang = NATIVE_HANG_TIMEOUT_S if summed else max(30, 3 * maximum / 1000)
+
+            def run_once():
+                # The span is the XCTest processes alone: build and discovery finished above.
+                started = time.monotonic_ns()
+                results = execute_shards(shards, xctest, bundle, runtime, timeout=hang)
+                duration = time.monotonic_ns() - started
+                elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
+                for output, _ in results:
+                    print(output, end='')
+                verified = verified_shards(cases, shards, results)
+                record = {'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
+                          'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed}
+                if summed:
+                    per_test.append([durations(output) for output, _ in results])
+                    if verified:
+                        record['startupMs'] = elapsed - per_test_fastest_sum(shards, per_test[-1:])
+                else:
+                    record.update(maximumMs=maximum, ok=qualifies(verified, elapsed, maximum))
+                print(json.dumps(record, sort_keys=True))
+                runs.append((verified, elapsed))
+                return runs[-1]
+
+            if summed:
+                retime(run_once, maximum, ATTEMPTS, always=True)
+                # Judged only on three verified runs.
+                if len(runs) == ATTEMPTS and all(verified for verified, _ in runs):
+                    sum_ms = per_test_fastest_sum(shards, per_test)
+                    startup_ms = min(elapsed - per_test_fastest_sum(shards, [run])
+                                     for (_, elapsed), run in zip(runs, per_test))
+                    print(json.dumps({'module': module, SUM_METRIC: sum_ms, STARTUP_METRIC: startup_ms,
+                                      'limits': {SUM_METRIC: maximum, STARTUP_METRIC: startup_limit}},
+                                     sort_keys=True))
+                ok = sum_ms is not None and sum_ms <= maximum and startup_ms <= startup_limit
+            else:
+                ok, _ = retime(run_once, maximum, 1)
+            ok = ok and not refused
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
-        all_ok = all_ok and ok  # Always run both required groups, including after a failure.
-        rows.append(f"| `{metric}` | {elapsed} ms | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
-    summary = '\n'.join(['### Required XCTest execution budgets', '',
-        '| Metric | Actual | Maximum | Status |', '| :--- | ---: | ---: | :---: |', *rows, ''])
+        all_ok = all_ok and ok  # Always run every required group, including after a failure.
+        # A failed run's time is never shown as judged: it is never the judged one.
+        clean = bool(runs) and all(v for v, _ in runs)
+        readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
+        status = lambda passed: 'PASS' if passed else 'FAIL'
+        if summed:
+            sum_ok = clean and sum_ms is not None and sum_ms <= maximum and not refused
+            startup_ok = clean and startup_ms is not None and startup_ms <= startup_limit and not refused
+            judged_sum = f'{sum_ms} ms' if sum_ms is not None else 'none'
+            judged_startup = f'{startup_ms} ms' if startup_ms is not None else 'none'
+            rows.append(f"| `{metric}` (slower process, each test's fastest) | {judged_sum} | "
+                        f"whole runs {readings} | {maximum} ms | {status(sum_ok)} |")
+            rows.append(f"| `{STARTUP_METRIC}` (fastest of: whole run less its test sum) | {judged_startup} | "
+                        f"| {startup_limit} ms | {status(startup_ok)} |")
+        else:
+            fastest = f'{min(e for _, e in runs)} ms' if clean else 'none'
+            rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {status(ok)} |")
+    summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
+        'The native group runs three times. The slower process\'s sum of each test\'s fastest time is judged '
+        f'against `{SUM_METRIC}`, and process start and exit (the fastest of: whole run less that run\'s test '
+        f'sum) against `{STARTUP_METRIC}`; a failed run fails the group.', '',
+        '| Metric | Judged | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
