@@ -143,12 +143,18 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         let began = Box<Date?>(nil), ended = Box<Date?>(nil)
         // Main-thread timers in common modes keep firing while the menu tracks. The count is
         // read when the menu begins and ends tracking, so it covers exactly the time it is open.
+        // The menu under test is the first one to begin tracking after the click; another
+        // menu opening or closing never changes the counts.
         let ticks = Box(0), ticksAtOpen = Box(0), ticksAtClose = Box(0)
-        let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in
+        let menu = Box<ObjectIdentifier?>(nil)
+        let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            guard menu.value == nil, let object = note.object as? NSMenu else { return }
+            menu.value = ObjectIdentifier(object)
             began.value = Date()
             ticksAtOpen.value = ticks.value
         }
-        let end = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in
+        let end = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { note in
+            guard let object = note.object as? NSMenu, menu.value == ObjectIdentifier(object), ended.value == nil else { return }
             ended.value = Date()
             ticksAtClose.value = ticks.value
         }
@@ -163,7 +169,9 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         let servedInTime = await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
             DispatchQueue.global().async { waiter.resume(returning: served.wait(timeout: .now() + 1) == .success) }
         }
-        XCTAssertTrue(servedInTime, "a request off the main thread was not served while the menu was open")
+        let openWhenServed = ended.value == nil
+        XCTAssertTrue(servedInTime, "a request off the main thread was not served within 1 s")
+        XCTAssertTrue(openWhenServed, "the menu closed before the request off the main thread was served")
         let closed = await tab.until(4) { ended.value != nil }
         timer.invalidate()
         NotificationCenter.default.removeObserver(start)
