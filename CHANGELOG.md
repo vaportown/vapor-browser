@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## Unreleased
+
+- The handoff footer shows the agent's whole instruction, wrapping to more lines and growing as needed. In a narrow window the actions move below the text instead of cutting it off.
+- Choose **Open link** (`⌘L`) in the handoff footer to paste a link, such as a sign-in link from an email, and open it in the same tab and profile. A web link on the clipboard is filled in.
+- When a site asks for a passkey or security key, the notice appears under the agent's instruction instead of replacing it, and suggests a code or an emailed link.
+
 ## 0.7.1
 
 - Websites can open the macOS file picker in the desktop browser and in visible agent handoffs. The picker names the requesting site and shares the files you choose.

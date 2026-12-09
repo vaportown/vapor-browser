@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import VaporBrowserCore
 import WebKit
 
 /// Minimal custom dark-surface action button for the native handoff footer.
@@ -140,176 +141,75 @@ final class HandoffActionButton: NSButton {
     }
 }
 
-/// High-legibility matte Rex charcoal (`#1e1f22`) handoff action footer pinned below a `WKWebView`.
+
+/// Vertically centered, inset text cell for the footer's link field.
+final class HandoffLinkFieldCell: NSTextFieldCell {
+    private static let inset: CGFloat = 9
+
+    private func centered(_ rect: NSRect) -> NSRect {
+        let font = self.font ?? NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let inner = rect.insetBy(dx: Self.inset, dy: 0)
+        return NSRect(x: inner.minX, y: inner.minY + max(0, (inner.height - lineHeight) / 2),
+                      width: inner.width, height: lineHeight)
+    }
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        centered(super.drawingRect(forBounds: rect))
+    }
+
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                       delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: centered(rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                         delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: centered(rect), in: controlView, editor: textObj, delegate: delegate,
+                     start: selStart, length: selLength)
+    }
+}
+
+/// Matte single-line field where a person pastes a link to open in this profile.
 @MainActor
-public final class HandoffFooterView: NSView {
-    public static let height: CGFloat = 68
+final class HandoffLinkField: NSTextField {
+    override class var cellClass: AnyClass? {
+        get { HandoffLinkFieldCell.self }
+        set { _ = newValue }
+    }
 
-    private let profile: String
-    private let messageLabel: NSTextField
-    private let subtitleLabel: NSTextField
-    private let openExternalButton: HandoffActionButton
-    private let cancelButton: HandoffActionButton
-    private let doneButton: HandoffActionButton
-    private let statusDot = NSView()
+    private let idleBorder = NSColor(white: 1.0, alpha: 0.16)
+    private let focusBorder = NSColor(srgbRed: 0xE8 / 255.0, green: 0x5D / 255.0, blue: 0x2A / 255.0, alpha: 0.85)
+    private let errorBorder = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.9)
 
-    public private(set) var isHandoffActive = true
-    public private(set) var isWebAuthnBlocked = false
+    var isInvalid = false { didSet { updateBorder() } }
+    private var isEditingNow = false { didSet { updateBorder() } }
 
-    public var onDone: (() -> Void)?
-    public var onCancel: (() -> Void)?
-    public var onHide: (() -> Void)?
-    public var onOpenExternal: (() -> Void)?
-
-    public init(profile: String, initialMessage: String, initialURL: URL? = nil) {
-        self.profile = profile
-
-        let primaryFont = NSFont.monospacedSystemFont(ofSize: 13.5, weight: .semibold)
-        let secondaryFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
-        let primaryColor = NSColor(srgbRed: 0xF0 / 255.0, green: 0xF0 / 255.0, blue: 0xF2 / 255.0, alpha: 1.0)
-        let mutedColor = NSColor(srgbRed: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x98 / 255.0, alpha: 1.0)
-        let terracotta = NSColor(srgbRed: 0xE8 / 255.0, green: 0x5D / 255.0, blue: 0x2A / 255.0, alpha: 1.0)
-        let terracottaHover = NSColor(srgbRed: 0xF0 / 255.0, green: 0x6B / 255.0, blue: 0x39 / 255.0, alpha: 1.0)
-        let terracottaPressed = NSColor(srgbRed: 0xCC / 255.0, green: 0x4E / 255.0, blue: 0x20 / 255.0, alpha: 1.0)
-
-        self.messageLabel = NSTextField(wrappingLabelWithString: initialMessage)
-        messageLabel.font = primaryFont
-        messageLabel.textColor = primaryColor
-        messageLabel.maximumNumberOfLines = 2
-        messageLabel.lineBreakMode = .byTruncatingTail
-        messageLabel.usesSingleLineMode = false
-        messageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        messageLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        messageLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        self.subtitleLabel = NSTextField(labelWithString: Self.formatSubtitle(profile: profile, url: initialURL))
-        subtitleLabel.font = secondaryFont
-        subtitleLabel.textColor = mutedColor
-        subtitleLabel.maximumNumberOfLines = 1
-        subtitleLabel.lineBreakMode = .byTruncatingTail
-        subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        self.openExternalButton = HandoffActionButton(
-            title: "Open in Browser",
-            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium),
-            textColor: NSColor(srgbRed: 0xF0 / 255.0, green: 0xC6 / 255.0, blue: 0x74 / 255.0, alpha: 1.0),
-            backgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.14),
-            hoverBackgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.22),
-            highlightedBackgroundColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.30),
-            borderColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.35),
-            hoverBorderColor: NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 0.55),
-            horizontalPadding: 14,
-            minHeight: 34
+    init(font: NSFont, textColor: NSColor, placeholderColor: NSColor) {
+        super.init(frame: .zero)
+        isBezeled = false
+        isBordered = false
+        drawsBackground = false
+        isEditable = true
+        isSelectable = true
+        usesSingleLineMode = true
+        lineBreakMode = .byTruncatingMiddle
+        cell?.isScrollable = true
+        cell?.wraps = false
+        focusRingType = .none
+        self.font = font
+        self.textColor = textColor
+        placeholderAttributedString = NSAttributedString(
+            string: "Paste a link from your email",
+            attributes: [.font: font, .foregroundColor: placeholderColor]
         )
-        openExternalButton.toolTip = "Open this page in your default browser to complete security-key or passkey authentication"
-        openExternalButton.isHidden = true
-
-        self.cancelButton = HandoffActionButton(
-            title: "Cancel",
-            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium),
-            textColor: NSColor(srgbRed: 0xD2 / 255.0, green: 0xD4 / 255.0, blue: 0xDA / 255.0, alpha: 1.0),
-            backgroundColor: NSColor(white: 1.0, alpha: 0.08),
-            hoverBackgroundColor: NSColor(white: 1.0, alpha: 0.12),
-            highlightedBackgroundColor: NSColor(white: 1.0, alpha: 0.16),
-            borderColor: NSColor(white: 1.0, alpha: 0.14),
-            hoverBorderColor: NSColor(white: 1.0, alpha: 0.22),
-            horizontalPadding: 14,
-            minHeight: 34
-        )
-        cancelButton.keyEquivalent = "\u{1b}" // Esc
-        cancelButton.keyEquivalentModifierMask = []
-        cancelButton.toolTip = "Cancel handoff and hide this window (Esc)"
-
-        self.doneButton = HandoffActionButton(
-            title: "Return to agent",
-            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .semibold),
-            textColor: NSColor.white,
-            backgroundColor: terracotta,
-            hoverBackgroundColor: terracottaHover,
-            highlightedBackgroundColor: terracottaPressed,
-            borderColor: nil,
-            horizontalPadding: 18,
-            minHeight: 34
-        )
-        doneButton.keyEquivalent = "\r"
-        doneButton.keyEquivalentModifierMask = [.command] // Cmd+Return
-        doneButton.toolTip = "Return control to the agent and keep this page open (⌘↩)"
-
-        super.init(frame: NSRect(x: 0, y: 0, width: 1280, height: Self.height))
-
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
-        layer?.backgroundColor = NSColor(
-            srgbRed: 0x1E / 255.0,
-            green: 0x1F / 255.0,
-            blue: 0x22 / 255.0,
-            alpha: 1.0
-        ).cgColor
-        translatesAutoresizingMaskIntoConstraints = false
-
-        openExternalButton.target = self
-        openExternalButton.action = #selector(handleOpenExternalClick)
-        cancelButton.target = self
-        cancelButton.action = #selector(handleCancelClick)
-        doneButton.target = self
-        doneButton.action = #selector(handleDoneClick)
-
-        // 1pt top hairline (#ffffff @ 12%)
-        let hairline = NSView()
-        hairline.wantsLayer = true
-        hairline.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.12).cgColor
-        hairline.translatesAutoresizingMaskIntoConstraints = false
-
-        // 8pt warm terracotta status dot
-        statusDot.wantsLayer = true
-        statusDot.layer?.backgroundColor = terracotta.cgColor
-        statusDot.layer?.cornerRadius = 4
-        statusDot.translatesAutoresizingMaskIntoConstraints = false
-
-        let textStack = NSStackView(views: [messageLabel, subtitleLabel])
-        textStack.orientation = .vertical
-        textStack.alignment = .leading
-        textStack.spacing = 2
-        textStack.translatesAutoresizingMaskIntoConstraints = false
-
-        let buttonStack = NSStackView(views: [openExternalButton, cancelButton, doneButton])
-        buttonStack.orientation = .horizontal
-        buttonStack.alignment = .centerY
-        buttonStack.spacing = 10
-        buttonStack.setContentHuggingPriority(.required, for: .horizontal)
-        buttonStack.setContentCompressionResistancePriority(.required, for: .horizontal)
-        buttonStack.translatesAutoresizingMaskIntoConstraints = false
-
-        addSubview(hairline)
-        addSubview(statusDot)
-        addSubview(textStack)
-        addSubview(buttonStack)
-
-        NSLayoutConstraint.activate([
-            // WKWebView has no intrinsic height. A minimum alone lets this footer
-            // consume the entire content view and collapse the page to zero.
-            heightAnchor.constraint(equalToConstant: Self.height),
-
-            hairline.topAnchor.constraint(equalTo: topAnchor),
-            hairline.leadingAnchor.constraint(equalTo: leadingAnchor),
-            hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
-            hairline.heightAnchor.constraint(equalToConstant: 1),
-
-            statusDot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            statusDot.centerYAnchor.constraint(equalTo: centerYAnchor),
-            statusDot.widthAnchor.constraint(equalToConstant: 8),
-            statusDot.heightAnchor.constraint(equalToConstant: 8),
-
-            textStack.leadingAnchor.constraint(equalTo: statusDot.trailingAnchor, constant: 12),
-            textStack.trailingAnchor.constraint(lessThanOrEqualTo: buttonStack.leadingAnchor, constant: -16),
-            textStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 10),
-            textStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -10),
-            textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-
-            buttonStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
-            buttonStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+        layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.06).cgColor
+        layer?.cornerRadius = 6
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        updateBorder()
     }
 
     @available(*, unavailable)
@@ -317,53 +217,534 @@ public final class HandoffFooterView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public func updateMessage(_ message: String) {
-        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            messageLabel.stringValue = trimmed
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { isEditingNow = true }
+        return accepted
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        super.textDidEndEditing(notification)
+        isEditingNow = false
+    }
+
+    private func updateBorder() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.borderColor = (isInvalid ? errorBorder : (isEditingNow ? focusBorder : idleBorder)).cgColor
+        CATransaction.commit()
+    }
+}
+
+/// Matte Rex charcoal (`#1e1f22`) handoff footer pinned below a `WKWebView`.
+///
+/// The agent's instruction wraps to as many lines as it needs (up to `maxMessageLines`) and the
+/// footer grows to fit, so nothing the agent asked the person to read is cut off. When the window
+/// is too narrow for the text and the actions side by side, the actions move below the text.
+@MainActor
+public final class HandoffFooterView: NSView, NSTextFieldDelegate {
+    /// The shortest the footer gets: one line of instruction beside the actions.
+    public static let minimumHeight: CGFloat = 56
+
+    static let maxMessageLines = 6
+    static let maxNoticeLines = 4
+
+    private enum Metrics {
+        static let horizontalPadding: CGFloat = 16
+        static let verticalPadding: CGFloat = 12
+        static let dotSize: CGFloat = 8
+        static let dotGap: CGFloat = 10
+        static let lineGap: CGFloat = 3
+        static let columnGap: CGFloat = 16
+        static let buttonSpacing: CGFloat = 8
+        static let buttonHeight: CGFloat = 32
+        static let linkRowHeight: CGFloat = 30
+        static let linkRowGap: CGFloat = 8
+        static let stackGap: CGFloat = 10
+        static let minimumTextWidthBesideActions: CGFloat = 300
+    }
+
+    private static let primaryColor = NSColor(srgbRed: 0xF0 / 255.0, green: 0xF0 / 255.0, blue: 0xF2 / 255.0, alpha: 1.0)
+    private static let mutedColor = NSColor(srgbRed: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x98 / 255.0, alpha: 1.0)
+    private static let terracotta = NSColor(srgbRed: 0xE8 / 255.0, green: 0x5D / 255.0, blue: 0x2A / 255.0, alpha: 1.0)
+    private static let amber = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 1.0)
+    private static let amberText = NSColor(srgbRed: 0xF0 / 255.0, green: 0xC6 / 255.0, blue: 0x74 / 255.0, alpha: 1.0)
+
+    static let webAuthnNotice = "This page asked for a passkey or security key, which Vapor Browser can't use yet. "
+        + "Pick another way to sign in, such as a code or an emailed link. "
+        + "To use an emailed link, choose Open link and paste it."
+    static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https://"
+
+    private let profile: String
+    private var location: URL?
+    let messageLabel: NSTextField
+    let noticeLabel: NSTextField
+    let subtitleLabel: NSTextField
+    let linkField: HandoffLinkField
+    let linkOpenButton: HandoffActionButton
+    let linkCloseButton: HandoffActionButton
+    let openExternalButton: HandoffActionButton
+    let openLinkButton: HandoffActionButton
+    let cancelButton: HandoffActionButton
+    let doneButton: HandoffActionButton
+    private let statusDot = NSView()
+    private let hairline = NSView()
+
+    public private(set) var isHandoffActive = true
+    public private(set) var isWebAuthnBlocked = false
+    public private(set) var isLinkEntryVisible = false
+    private var isShowingLinkError = false
+
+    public var onDone: (() -> Void)?
+    public var onCancel: (() -> Void)?
+    public var onHide: (() -> Void)?
+    public var onOpenExternal: (() -> Void)?
+    /// Called with the link a person pasted; the owner loads it in this tab's profile.
+    public var onOpenLink: ((URL) -> Void)?
+
+    public init(profile: String, initialMessage: String, initialURL: URL? = nil) {
+        self.profile = profile
+        self.location = initialURL
+
+        let primaryFont = NSFont.monospacedSystemFont(ofSize: 13, weight: .semibold)
+        let noticeFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let secondaryFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        let buttonFont = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium)
+
+        func wrappingLabel(_ text: String, font: NSFont, color: NSColor, lines: Int) -> NSTextField {
+            let label = NSTextField(wrappingLabelWithString: text)
+            label.font = font
+            label.textColor = color
+            label.maximumNumberOfLines = lines
+            label.lineBreakMode = .byWordWrapping
+            label.cell?.truncatesLastVisibleLine = true
+            label.isSelectable = true
+            return label
+        }
+
+        func secondaryButton(_ title: String) -> HandoffActionButton {
+            HandoffActionButton(
+                title: title,
+                font: buttonFont,
+                textColor: NSColor(srgbRed: 0xD2 / 255.0, green: 0xD4 / 255.0, blue: 0xDA / 255.0, alpha: 1.0),
+                backgroundColor: NSColor(white: 1.0, alpha: 0.08),
+                hoverBackgroundColor: NSColor(white: 1.0, alpha: 0.12),
+                highlightedBackgroundColor: NSColor(white: 1.0, alpha: 0.16),
+                borderColor: NSColor(white: 1.0, alpha: 0.14),
+                hoverBorderColor: NSColor(white: 1.0, alpha: 0.22),
+                horizontalPadding: 12,
+                minHeight: Metrics.buttonHeight
+            )
+        }
+
+        messageLabel = wrappingLabel(initialMessage, font: primaryFont, color: Self.primaryColor, lines: Self.maxMessageLines)
+        noticeLabel = wrappingLabel(Self.webAuthnNotice, font: noticeFont, color: Self.amberText, lines: Self.maxNoticeLines)
+        noticeLabel.isHidden = true
+
+        subtitleLabel = NSTextField(labelWithString: Self.formatSubtitle(profile: profile, url: initialURL))
+        subtitleLabel.font = secondaryFont
+        subtitleLabel.textColor = Self.mutedColor
+        subtitleLabel.maximumNumberOfLines = 1
+        subtitleLabel.lineBreakMode = .byTruncatingMiddle
+
+        linkField = HandoffLinkField(font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular),
+                                     textColor: Self.primaryColor, placeholderColor: Self.mutedColor)
+        linkField.isHidden = true
+
+        linkOpenButton = HandoffActionButton(
+            title: "Open",
+            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .semibold),
+            textColor: .white,
+            backgroundColor: Self.terracotta,
+            hoverBackgroundColor: NSColor(srgbRed: 0xF0 / 255.0, green: 0x6B / 255.0, blue: 0x39 / 255.0, alpha: 1.0),
+            highlightedBackgroundColor: NSColor(srgbRed: 0xCC / 255.0, green: 0x4E / 255.0, blue: 0x20 / 255.0, alpha: 1.0),
+            horizontalPadding: 12,
+            minHeight: Metrics.linkRowHeight
+        )
+        linkOpenButton.toolTip = "Open the link in this window (Return)"
+        linkOpenButton.isHidden = true
+        linkCloseButton = secondaryButton("Close")
+        linkCloseButton.toolTip = "Close the link field (Esc)"
+        linkCloseButton.isHidden = true
+
+        openExternalButton = HandoffActionButton(
+            title: "Open in browser",
+            font: buttonFont,
+            textColor: Self.amberText,
+            backgroundColor: Self.amber.withAlphaComponent(0.14),
+            hoverBackgroundColor: Self.amber.withAlphaComponent(0.22),
+            highlightedBackgroundColor: Self.amber.withAlphaComponent(0.30),
+            borderColor: Self.amber.withAlphaComponent(0.35),
+            hoverBorderColor: Self.amber.withAlphaComponent(0.55),
+            horizontalPadding: 12,
+            minHeight: Metrics.buttonHeight
+        )
+        openExternalButton.toolTip = "Open this page in your default browser. A sign-in there is not saved to this profile."
+        openExternalButton.isHidden = true
+
+        openLinkButton = secondaryButton("Open link")
+        openLinkButton.keyEquivalent = "l"
+        openLinkButton.keyEquivalentModifierMask = [.command]
+        openLinkButton.toolTip = "Open a link in this window, such as a sign-in link from an email (⌘L)"
+
+        cancelButton = secondaryButton("Cancel")
+        cancelButton.keyEquivalent = "\u{1b}"
+        cancelButton.keyEquivalentModifierMask = []
+        cancelButton.toolTip = "Cancel handoff and hide this window (Esc)"
+
+        doneButton = HandoffActionButton(
+            title: "Return to agent",
+            font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .semibold),
+            textColor: .white,
+            backgroundColor: Self.terracotta,
+            hoverBackgroundColor: NSColor(srgbRed: 0xF0 / 255.0, green: 0x6B / 255.0, blue: 0x39 / 255.0, alpha: 1.0),
+            highlightedBackgroundColor: NSColor(srgbRed: 0xCC / 255.0, green: 0x4E / 255.0, blue: 0x20 / 255.0, alpha: 1.0),
+            horizontalPadding: 16,
+            minHeight: Metrics.buttonHeight
+        )
+        doneButton.keyEquivalent = "\r"
+        doneButton.keyEquivalentModifierMask = [.command]
+        doneButton.toolTip = "Return control to the agent and keep this page open (⌘↩)"
+
+        super.init(frame: NSRect(x: 0, y: 0, width: 1280, height: Self.minimumHeight))
+
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        layer?.backgroundColor = NSColor(srgbRed: 0x1E / 255.0, green: 0x1F / 255.0, blue: 0x22 / 255.0, alpha: 1.0).cgColor
+        translatesAutoresizingMaskIntoConstraints = false
+        setContentHuggingPriority(.required, for: .vertical)
+        setContentCompressionResistancePriority(.required, for: .vertical)
+
+        hairline.wantsLayer = true
+        hairline.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.12).cgColor
+        statusDot.wantsLayer = true
+        statusDot.layer?.backgroundColor = Self.terracotta.cgColor
+        statusDot.layer?.cornerRadius = Metrics.dotSize / 2
+
+        for (button, action) in [
+            (openExternalButton, #selector(handleOpenExternalClick)),
+            (openLinkButton, #selector(handleOpenLinkClick)),
+            (cancelButton, #selector(handleCancelClick)),
+            (doneButton, #selector(handleDoneClick)),
+            (linkOpenButton, #selector(handleLinkOpenClick)),
+            (linkCloseButton, #selector(handleLinkCloseClick)),
+        ] {
+            button.target = self
+            button.action = action
+        }
+        linkField.delegate = self
+
+        // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
+        for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkOpenButton,
+                     linkCloseButton, openExternalButton, openLinkButton, cancelButton, doneButton] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = true
+            addSubview(view)
         }
     }
 
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override var isFlipped: Bool { true }
+
+    // MARK: Layout
+
+    private struct Plan {
+        var height: CGFloat
+        var actionsBesideText: Bool
+        var subtitleInActionRow: Bool
+        var textWidth: CGFloat
+        var messageHeight: CGFloat
+        var noticeHeight: CGFloat
+        var subtitleHeight: CGFloat
+        var textBlockHeight: CGFloat
+    }
+
+    private var visibleActions: [HandoffActionButton] {
+        [openExternalButton, openLinkButton, cancelButton, doneButton].filter { !$0.isHidden }
+    }
+
+    private static func height(of label: NSTextField, width: CGFloat, maxLines: Int) -> CGFloat {
+        guard !label.isHidden, width > 0, let cell = label.cell, let font = label.font else { return 0 }
+        let measured = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        let cap = ceil(lineHeight * CGFloat(maxLines)) + 4
+        return ceil(min(measured, cap))
+    }
+
+    private var actionsWidth: CGFloat {
+        let actions = visibleActions
+        return actions.reduce(0) { $0 + $1.intrinsicContentSize.width }
+            + CGFloat(max(0, actions.count - 1)) * Metrics.buttonSpacing
+    }
+
+    /// Lays the text out beside the actions or above them. The footer takes whichever
+    /// arrangement is shorter, so a long instruction or notice gets the full width it needs.
+    private func plan(forWidth width: CGFloat) -> Plan {
+        let textX = Metrics.horizontalPadding + Metrics.dotSize + Metrics.dotGap
+        let below = candidate(width: width, besideActions: false,
+                              textWidth: max(80, width - textX - Metrics.horizontalPadding))
+        let besideWidth = width - textX - Metrics.horizontalPadding - actionsWidth - Metrics.columnGap
+        guard besideWidth >= Metrics.minimumTextWidthBesideActions else { return below }
+        let beside = candidate(width: width, besideActions: true, textWidth: besideWidth)
+        return beside.height <= below.height ? beside : below
+    }
+
+    private func candidate(width: CGFloat, besideActions: Bool, textWidth: CGFloat) -> Plan {
+        let actions = actionsWidth
+        let message = Self.height(of: messageLabel, width: textWidth, maxLines: Self.maxMessageLines)
+        let notice = Self.height(of: noticeLabel, width: textWidth, maxLines: Self.maxNoticeLines)
+        let subtitleSize = subtitleLabel.intrinsicContentSize
+        let subtitle = ceil(subtitleSize.height)
+        // Below the text, the profile line shares the actions' row when it fits there whole.
+        let rowRoom = width - Metrics.horizontalPadding * 2 - actions - Metrics.columnGap
+        let subtitleInRow = !besideActions && subtitleSize.width <= rowRoom
+        var block = message
+        if notice > 0 { block += Metrics.lineGap + notice }
+        if !subtitleInRow { block += Metrics.lineGap + subtitle }
+        let linkRow = isLinkEntryVisible ? Metrics.linkRowGap + Metrics.linkRowHeight : 0
+        let height = besideActions
+            ? Metrics.verticalPadding * 2 + max(block, Metrics.buttonHeight) + linkRow
+            : Metrics.verticalPadding * 2 + block + linkRow + Metrics.stackGap + Metrics.buttonHeight
+        return Plan(height: ceil(max(Self.minimumHeight, height)), actionsBesideText: besideActions,
+                    subtitleInActionRow: subtitleInRow, textWidth: textWidth, messageHeight: message,
+                    noticeHeight: notice, subtitleHeight: subtitle, textBlockHeight: block)
+    }
+
+    /// The height this footer needs at `width` so every line of the instruction, notice, and
+    /// actions is visible.
+    public func fittingHeight(forWidth width: CGFloat) -> CGFloat {
+        plan(forWidth: width).height
+    }
+
+    /// Whether the actions sit beside the text (wide windows) or below it (narrow windows).
+    public func actionsBesideText(forWidth width: CGFloat) -> Bool {
+        plan(forWidth: width).actionsBesideText
+    }
+
+    public override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: fittingHeight(forWidth: bounds.width > 0 ? bounds.width : 900))
+    }
+
+    public override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = abs(newSize.width - frame.width) > 0.5
+        super.setFrameSize(newSize)
+        if widthChanged {
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
+
+    private func contentChanged() {
+        invalidateIntrinsicContentSize()
+        needsLayout = true
+    }
+
+    public override func layout() {
+        super.layout()
+        let width = bounds.width
+        let plan = plan(forWidth: width)
+        let pad = Metrics.horizontalPadding
+        let textX = pad + Metrics.dotSize + Metrics.dotGap
+
+        hairline.frame = NSRect(x: 0, y: 0, width: width, height: 1)
+
+        let topRegion = plan.actionsBesideText ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
+        var y = Metrics.verticalPadding + (plan.actionsBesideText ? (topRegion - plan.textBlockHeight) / 2 : 0)
+        let firstLine = messageLabel.font.map { NSLayoutManager().defaultLineHeight(for: $0) } ?? 16
+        statusDot.frame = NSRect(x: pad, y: y + (firstLine - Metrics.dotSize) / 2,
+                                 width: Metrics.dotSize, height: Metrics.dotSize)
+        messageLabel.preferredMaxLayoutWidth = plan.textWidth
+        messageLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.messageHeight)
+        y += plan.messageHeight + Metrics.lineGap
+        if plan.noticeHeight > 0 {
+            noticeLabel.preferredMaxLayoutWidth = plan.textWidth
+            noticeLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.noticeHeight)
+            y += plan.noticeHeight + Metrics.lineGap
+        }
+        if !plan.subtitleInActionRow {
+            subtitleLabel.frame = NSRect(x: textX, y: y, width: plan.textWidth, height: plan.subtitleHeight)
+        }
+
+        var below = Metrics.verticalPadding + topRegion
+        if isLinkEntryVisible {
+            below += Metrics.linkRowGap
+            let openWidth = linkOpenButton.intrinsicContentSize.width
+            let closeWidth = linkCloseButton.intrinsicContentSize.width
+            let fieldWidth = max(120, plan.textWidth - openWidth - closeWidth - Metrics.buttonSpacing * 2)
+            linkField.frame = NSRect(x: textX, y: below, width: fieldWidth, height: Metrics.linkRowHeight)
+            linkOpenButton.frame = NSRect(x: linkField.frame.maxX + Metrics.buttonSpacing, y: below,
+                                          width: openWidth, height: Metrics.linkRowHeight)
+            linkCloseButton.frame = NSRect(x: linkOpenButton.frame.maxX + Metrics.buttonSpacing, y: below,
+                                           width: closeWidth, height: Metrics.linkRowHeight)
+            below += Metrics.linkRowHeight
+        }
+
+        let actionsY = plan.actionsBesideText
+            ? Metrics.verticalPadding + (topRegion - Metrics.buttonHeight) / 2
+            : below + Metrics.stackGap
+        var x = width - pad
+        for button in visibleActions.reversed() {
+            let buttonWidth = button.intrinsicContentSize.width
+            x -= buttonWidth
+            button.frame = NSRect(x: x, y: actionsY, width: buttonWidth, height: Metrics.buttonHeight)
+            x -= Metrics.buttonSpacing
+        }
+        if plan.subtitleInActionRow {
+            let subtitleWidth = max(0, x + Metrics.buttonSpacing - Metrics.columnGap - pad)
+            subtitleLabel.frame = NSRect(x: pad, y: actionsY + (Metrics.buttonHeight - plan.subtitleHeight) / 2,
+                                         width: subtitleWidth, height: plan.subtitleHeight)
+        }
+    }
+
+    // MARK: State
+
+    public func updateMessage(_ message: String) {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != messageLabel.stringValue else { return }
+        messageLabel.stringValue = trimmed
+        messageLabel.toolTip = trimmed
+        contentChanged()
+    }
+
     public func updateLocation(url: URL?) {
-        subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: url)
+        location = url
+        if !isShowingLinkError {
+            subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: url)
+        }
     }
 
     public func beginHandoff(message: String) {
         isHandoffActive = true
-        isWebAuthnBlocked = false
-        openExternalButton.isHidden = true
+        setWebAuthnNotice(visible: false)
         updateMessage(message)
         doneButton.setLabel("Return to agent")
         doneButton.isEnabled = true
         cancelButton.setLabel("Cancel")
         cancelButton.toolTip = "Cancel handoff and hide this window (Esc)"
-        statusDot.layer?.backgroundColor = NSColor(srgbRed: 0xE8 / 255.0, green: 0x5D / 255.0, blue: 0x2A / 255.0, alpha: 1).cgColor
+        openLinkButton.isHidden = false
+        statusDot.layer?.backgroundColor = Self.terracotta.cgColor
+        contentChanged()
     }
 
     public func finishHandoff(status: String) {
         isHandoffActive = false
-        isWebAuthnBlocked = false
-        openExternalButton.isHidden = true
+        setWebAuthnNotice(visible: false)
+        hideLinkEntry()
         let returned = status == "done"
         updateMessage(returned ? "Control returned. Page stays open." : "Handoff cancelled. Agent has control.")
         doneButton.setLabel(returned ? "Returned" : "Cancelled")
         doneButton.isEnabled = false
         cancelButton.setLabel("Hide")
         cancelButton.toolTip = "Hide this window (Esc)"
-        statusDot.layer?.backgroundColor = NSColor(srgbRed: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x98 / 255.0, alpha: 1).cgColor
+        openLinkButton.isHidden = true
+        statusDot.layer?.backgroundColor = Self.mutedColor.cgColor
+        contentChanged()
     }
 
-    /// Surfaces a clear notice and an "Open in Browser" escape hatch when macOS WKWebView
-    /// rejects a WebAuthn passkey or hardware security-key ceremony (`NotAllowedError`).
+    /// Shows why a passkey or security-key prompt failed, below the agent's instruction so the
+    /// instruction stays visible, and points to sign-in methods that work here.
     public func showWebAuthnBlockedNotice() {
-        isWebAuthnBlocked = true
-        openExternalButton.isHidden = false
-        updateMessage("Security keys / passkeys aren't supported in WKWebView yet. Use OTP fallback or Open in Browser.")
-        statusDot.layer?.backgroundColor = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 1).cgColor
+        setWebAuthnNotice(visible: true)
+        statusDot.layer?.backgroundColor = Self.amber.cgColor
+        contentChanged()
     }
+
+    private func setWebAuthnNotice(visible: Bool) {
+        isWebAuthnBlocked = visible
+        noticeLabel.isHidden = !visible
+        openExternalButton.isHidden = !visible
+    }
+
+    // MARK: Open link
+
+    /// Shows the link field. A web link on the clipboard is filled in, ready to open.
+    public func showLinkEntry(prefill: String? = nil) {
+        let clipboard = prefill ?? NSPasteboard.general.string(forType: .string)
+        if !isLinkEntryVisible {
+            isLinkEntryVisible = true
+            linkField.stringValue = clipboard.flatMap { HandoffLink.parse($0) != nil ? $0.trimmingCharacters(in: .whitespacesAndNewlines) : nil } ?? ""
+            for view in [linkField, linkOpenButton, linkCloseButton] as [NSView] { view.isHidden = false }
+            // Esc closes the field while it is open, not the whole handoff.
+            cancelButton.keyEquivalent = ""
+            contentChanged()
+            layoutSubtreeIfNeeded()
+        }
+        window?.makeFirstResponder(linkField)
+        linkField.currentEditor()?.selectAll(nil)
+    }
+
+    public func hideLinkEntry() {
+        guard isLinkEntryVisible else { return }
+        if window?.firstResponder === linkField.currentEditor() { window?.makeFirstResponder(nil) }
+        isLinkEntryVisible = false
+        for view in [linkField, linkOpenButton, linkCloseButton] as [NSView] { view.isHidden = true }
+        linkField.stringValue = ""
+        clearLinkError()
+        cancelButton.keyEquivalent = "\u{1b}"
+        cancelButton.keyEquivalentModifierMask = []
+        contentChanged()
+    }
+
+    /// Opens the typed link in this window. Returns `false` and explains when it is not a web link.
+    @discardableResult
+    public func submitLink() -> Bool {
+        guard let url = HandoffLink.parse(linkField.stringValue) else {
+            isShowingLinkError = true
+            linkField.isInvalid = true
+            subtitleLabel.stringValue = Self.invalidLinkMessage
+            subtitleLabel.textColor = Self.amberText
+            return false
+        }
+        hideLinkEntry()
+        onOpenLink?(url)
+        return true
+    }
+
+    private func clearLinkError() {
+        guard isShowingLinkError else { return }
+        isShowingLinkError = false
+        linkField.isInvalid = false
+        subtitleLabel.textColor = Self.mutedColor
+        subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: location)
+    }
+
+    public func controlTextDidChange(_ obj: Notification) {
+        clearLinkError()
+    }
+
+    public func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        switch commandSelector {
+        case #selector(NSResponder.insertNewline(_:)):
+            submitLink()
+            return true
+        case #selector(NSResponder.cancelOperation(_:)):
+            hideLinkEntry()
+            return true
+        default:
+            return false
+        }
+    }
+
+    // MARK: Actions
 
     @objc private func handleOpenExternalClick() {
         onOpenExternal?()
+    }
+
+    @objc private func handleOpenLinkClick() {
+        guard isHandoffActive else { return }
+        if isLinkEntryVisible { hideLinkEntry() } else { showLinkEntry() }
+    }
+
+    @objc private func handleLinkOpenClick() {
+        submitLink()
+    }
+
+    @objc private func handleLinkCloseClick() {
+        hideLinkEntry()
     }
 
     @objc private func handleDoneClick() {
@@ -372,8 +753,7 @@ public final class HandoffFooterView: NSView {
     }
 
     @objc private func handleCancelClick() {
-        if isHandoffActive { onCancel?() }
-        else { onHide?() }
+        if isHandoffActive { onCancel?() } else { onHide?() }
     }
 
     static func formatSubtitle(profile: String, url: URL?) -> String {
@@ -412,6 +792,8 @@ public func installHandoffContentView(
     container.addSubview(webView)
     container.addSubview(footer)
 
+    // The footer's height comes from its intrinsic size, which follows the text it shows.
+    // WKWebView has no intrinsic height, so it takes the rest of the window.
     NSLayoutConstraint.activate([
         webView.topAnchor.constraint(equalTo: container.topAnchor),
         webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),

@@ -696,7 +696,7 @@ public enum VaporSkillDocument {
     vapor-browser show <tabId> --hide   # conceal without closing the tab
     ```
     `login` and `show --wait` display a high-legibility action footer (`Return to agent` / `Cancel`) below the page and return structured JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Return to agent completes the wait and leaves the page open with inactive Returned and Hide controls. Cancel or closing an active handoff hides it and returns cancelled. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
-    If a site triggers a WebAuthn passkey or hardware security-key prompt that macOS `WKWebView` rejects (`NotAllowedError`), Vapor Browser logs a `webauthn_blocked` diagnostic and displays an **Open in Browser** fallback button in the footer.
+    If a site triggers a WebAuthn passkey or hardware security-key prompt that macOS `WKWebView` rejects (`NotAllowedError`), Vapor Browser logs a `webauthn_blocked` diagnostic and adds a notice under the instruction that suggests a code or an emailed link. **Open link** (`⌘L`) in the footer opens a pasted link, such as a sign-in link from an email, in the same tab and profile.
 
     ## Daemon & Packaging
     - Installed via `./scripts/install.sh` as `~/Applications/VaporBrowser.app` (`town.vapor.browser`) with `~/.local/bin/vapor-browser` symlinked to its executable (keeps `WKWebsiteDataStore` and AutoFill stable).
