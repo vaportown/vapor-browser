@@ -42,7 +42,7 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
           DIFF="$(git diff --name-only "$BASE" "$HEAD")"
-          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|Package\.(swift|resolved)|scripts/|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
+          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
           echo "$DIFF" | grep -Eq '^(specs/|Sources/|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
 
   macos:
@@ -65,7 +65,21 @@ jobs:
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
           RA_WALK_DIR: ${{ runner.temp }}/handoff-preview
+          VAPOR_VIEW_RESULTS: ${{ runner.temp }}/remote-view-qualification.json
+          # The remote view's web-view cases run only with this switch, under GitHub Actions.
+          VAPOR_VIEW_HOST_TESTS: "1"
         run: bash scripts/check-budgets.sh
+      - name: Show remote view functional results
+        if: always()
+        run: cat "${{ runner.temp }}/remote-view-qualification.json" || true
+      - name: Save remote view functional results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: remote-view-functional
+          path: ${{ runner.temp }}/remote-view-qualification.json
+          if-no-files-found: warn
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
       - name: Verify CLI login transport and missing-daemon recovery
         run: python3 scripts/test-login-handoff.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify a fresh daemon lists profiles without crashing
@@ -103,6 +117,10 @@ jobs:
         run: |
           swift --version
           swift build -c release
+      - name: Verify release builds hold no remote view code
+        run: |
+          BIN="$(swift build -c release --show-bin-path)"
+          python3 scripts/check-remote-view-fence.py --binary "$BIN/vapor-browser" --binary "$BIN/vapor-engram-worker"
 
   formal-tla:
     name: Formal (TLA+ model check & trace validation)

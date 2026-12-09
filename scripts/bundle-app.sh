@@ -89,6 +89,11 @@ if [[ ! -x "$BINARY_PATH" ]]; then
     exit 1
 fi
 
+# Remote view frame sources, input injection, and encoding never ship before their
+# access boundary does. Refuse to bundle a binary that carries any of it; the check's
+# lists of names, capabilities, and selectors live in one place.
+python3 "$REPO_ROOT/scripts/check-remote-view-fence.py" --root "$REPO_ROOT" --binary "$BINARY_PATH" --binary "$WORKER_PATH"
+
 SPARKLE_SRC="$REPO_ROOT/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 if [[ ! -d "$SPARKLE_SRC" ]]; then
     SPARKLE_SRC="$(find "$REPO_ROOT/.build/artifacts" -path "*/macos-*/Sparkle.framework" -type d 2>/dev/null | head -n 1 || true)"

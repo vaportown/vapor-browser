@@ -11,6 +11,8 @@ spec = importlib.util.spec_from_file_location('runner', Path(__file__).with_name
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 CORE, UI = 'VaporBrowserCoreTests.Suite/testCore', 'VaporBrowserUITests.Suite/testUI'
+VIEW = 'VaporBrowserRemoteViewTests.Suite/testView'
+ALL = CORE+'\n'+UI+'\n'+VIEW
 
 def log(case, state='passed', count=1):
     cls, method = case.split('/')
@@ -18,8 +20,9 @@ def log(case, state='passed', count=1):
 
 class BudgetRunnerTests(unittest.TestCase):
     def test_requires_complete_known_unique_discovery(self):
-        self.assertEqual(runner.discover(CORE+'\n'+UI)['VaporBrowserCoreTests'], [CORE])
-        for text in [CORE, UI, CORE+'\n'+CORE+'\n'+UI, CORE+'\n'+UI+'\nOther.Tests/testX', CORE+'\n'+UI+'()']:
+        self.assertEqual(runner.discover(ALL)['VaporBrowserCoreTests'], [CORE])
+        self.assertEqual(runner.discover(ALL)['VaporBrowserRemoteViewTests'], [VIEW])
+        for text in [CORE, UI, CORE+'\n'+UI, ALL+'\n'+CORE, ALL+'\nOther.Tests/testX', ALL+'()']:
             with self.assertRaises(ValueError): runner.discover(text)
 
     def test_exact_started_and_passed_identities_are_required(self):
@@ -34,6 +37,20 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertTrue(runner.qualifies(passed, 6000, 6000))
         self.assertFalse(runner.qualifies(passed, 6001, 6000))
         self.assertFalse(runner.qualifies(failed, 1, 6000))
+
+    def test_remote_view_web_view_cases_need_the_workflow_switch(self):
+        pure = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        web = 'VaporBrowserRemoteViewTests.RemoteViewInputTests/testB'
+        measure = 'VaporBrowserRemoteViewTests.RemoteViewMeasurementTests/testC'
+        child = 'VaporBrowserRemoteViewTests.RemoteViewSecureInputChild/testD'
+        cases = [pure, web, measure, child]
+        ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
+        self.assertEqual(runner.required_view_cases(cases, ci), [pure, web])
+        missing_one = [{k: v for k, v in ci.items() if k != key} for key in ci]
+        for environ in ({}, {'CI': 'true'}, dict(ci, RUNNER_ENVIRONMENT='self-hosted'), *missing_one):
+            self.assertEqual(runner.required_view_cases(cases, environ), [pure], environ)
+        with self.assertRaises(ValueError):
+            runner.required_view_cases([measure, web], {})
 
     def test_only_explicit_independent_cases_leave_original_native_process(self):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'

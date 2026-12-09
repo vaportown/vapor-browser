@@ -10,7 +10,8 @@ import subprocess
 import sys
 import time
 
-GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms'}
+GROUPS = {'VaporBrowserCoreTests': 'swift_test_ms', 'VaporBrowserUITests': 'native_ui_test_ms',
+          'VaporBrowserRemoteViewTests': 'remote_view_test_ms'}
 IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
 CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
@@ -23,6 +24,28 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
 }
+
+VIEW = 'VaporBrowserRemoteViewTests'
+# Remote view classes that open no web view: they run everywhere.
+VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests'}
+# Measurements and the second process they start: never in the required group.
+VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
+VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
+                    'password fields, and inject input, so they run only in this repository\'s CI '
+                    '(VAPOR_VIEW_HOST_TESTS=1 set by the workflow, GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted)')
+
+def view_host_tests(environ):
+    return (environ.get('VAPOR_VIEW_HOST_TESTS') == '1' and environ.get('GITHUB_ACTIONS') == 'true'
+            and environ.get('RUNNER_ENVIRONMENT') == 'github-hosted')
+
+def required_view_cases(cases, environ):
+    """The remote view cases the required group runs: never the measurements; outside CI, only pure ones."""
+    kept = [case for case in cases if case.split('.', 1)[1].split('/', 1)[0] not in VIEW_MEASURE]
+    if not view_host_tests(environ):
+        kept = [case for case in kept if case.split('.', 1)[1].split('/', 1)[0] in VIEW_PURE]
+    if not kept:
+        raise ValueError('No remote view cases left to run')
+    return kept
 
 def discover(text):
     groups = {name: [] for name in GROUPS}
@@ -123,7 +146,9 @@ def run(package, active, test_list):
     xctest = subprocess.check_output(['xcrun', '--find', 'xctest'], text=True).strip()
     # XCTest prints its environment on launch errors: only forward runtime paths.
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'TMPDIR', 'DEVELOPER_DIR', 'SDKROOT',
-        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR') if key in os.environ}
+        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'RA_WALK_DIR',
+        # The remote view's web-view cases run only with the workflow's own switch.
+        'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
     rows, all_ok = [], True
     for module, cases in groups.items():
         metric, elapsed, ok = GROUPS[module], 0, False
@@ -133,12 +158,16 @@ def run(package, active, test_list):
             runtime = dict(env)
             for key in ('DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH'):
                 runtime[key] = str(bundle.parent) + (':'+runtime[key] if runtime.get(key) else '')
+            if module == VIEW:
+                if not view_host_tests(os.environ):
+                    print(VIEW_SKIP_REASON)
+                cases = required_view_cases(cases, os.environ)
             shards = partition(module, cases)
             started = time.monotonic_ns()
             # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
             results = execute_shards(shards, xctest, bundle, runtime, timeout=max(30, 3 * maximum / 1000))
             duration = time.monotonic_ns() - started
-            elapsed = (duration + (999_999 if module == UI else 0)) // 1_000_000
+            elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
             for output, _ in results:
                 print(output, end='')
             verified = verified_shards(cases, shards, results)

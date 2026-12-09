@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>View probe</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #111; font: 14px/1.4 -apple-system, sans-serif; }
+  body { padding: 16px 12px 3000px; }
+  #marker { position: fixed; left: 0; top: 0; width: 128px; height: 8px; display: flex; z-index: 10; }
+  #marker i { width: 8px; height: 8px; background: #fff; }
+  #marker i.on { background: #000; }
+  section { margin: 8px 0; }
+  .swatch { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; }
+  #hover { display: inline-block; width: 80px; height: 30px; background: rgb(200, 200, 200); }
+  #hover:hover { background: rgb(0, 160, 0); }
+  #spinner { width: 20px; height: 20px; background: #333; animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  input, select, textarea, button { font: inherit; margin: 2px 4px 2px 0; }
+  #text { width: 220px; }
+</style>
+</head>
+<body>
+<div id="marker"></div>
+<section id="panel">
+  <h1>View probe</h1>
+  <p>The quick brown fox jumps over the lazy dog. 0123456789. Text panel for quality checks.</p>
+</section>
+<section>
+  <input id="text" autocomplete="off" placeholder="text">
+  <input id="password" type="password" autocomplete="current-password" placeholder="password">
+  <input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="one-time code">
+  <input id="cc" autocomplete="cc-number" placeholder="card number">
+  <input id="ccexp" autocomplete="cc-exp" placeholder="MM/YY">
+  <textarea id="area" rows="2" cols="20"></textarea>
+</section>
+<section>
+  <select id="select"><option value="us">United States +1</option><option value="gb">United Kingdom +44</option><option value="jp">Japan +81</option></select>
+  <input id="date" type="date">
+  <input id="color" type="color" value="#336699">
+  <span id="ctx">Context menu target</span>
+  <span id="hover"></span>
+  <span id="spinner"></span>
+</section>
+<section>
+  <button id="alert">alert</button>
+  <button id="confirm">confirm</button>
+  <button id="prompt">prompt</button>
+  <button id="camera">camera</button>
+  <button id="clipboard">copy with navigator.clipboard</button>
+  <input id="file" type="file">
+</section>
+<section>
+  <canvas id="webgl" class="swatch" width="120" height="80"></canvas>
+  <canvas id="canvas2d" class="swatch" width="512" height="256" style="width:120px;height:80px"></canvas>
+  <canvas id="canvassw" class="swatch" width="120" height="80"></canvas>
+  <video id="video" class="swatch" width="120" height="80" muted autoplay playsinline></video>
+  <iframe id="frame" class="swatch" width="120" height="80" style="border:0"></iframe>
+</section>
+<script src="probe.js"></script>
+</body>
+</html>
