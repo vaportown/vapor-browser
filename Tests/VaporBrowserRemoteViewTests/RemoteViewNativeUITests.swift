@@ -141,19 +141,29 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         defer { tab.close(); servers.stop() }
         let watchdog = RemoteViewMenuWatchdog(limit: 2)
         let began = Box<Date?>(nil), ended = Box<Date?>(nil)
-        let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in began.value = Date() }
-        let end = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in ended.value = Date() }
-        // Main-thread timers in common modes keep firing while the menu tracks.
-        let ticks = Box(0)
+        // Main-thread timers in common modes keep firing while the menu tracks. The count is
+        // read when the menu begins and ends tracking, so it covers exactly the time it is open.
+        let ticks = Box(0), ticksAtOpen = Box(0), ticksAtClose = Box(0)
+        let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { _ in
+            began.value = Date()
+            ticksAtOpen.value = ticks.value
+        }
+        let end = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in
+            ended.value = Date()
+            ticksAtClose.value = ticks.value
+        }
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in ticks.value += 1 }
         RunLoop.main.add(timer, forMode: .common)
-        // A request served off the main thread, as the daemon's HTTP server is.
+        // A request served off the main thread, as the daemon's HTTP server is. The test waits
+        // for it off the main thread too, so the wait itself never stops the timer.
         let served = DispatchSemaphore(value: 0)
         try await tab.click("select")
         let menuOpened = await tab.until(3) { began.value != nil }
-        let ticksAtOpen = ticks.value
         DispatchQueue.global().async { served.signal() }
-        XCTAssertEqual(served.wait(timeout: .now() + 1), .success)
+        let servedInTime = await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
+            DispatchQueue.global().async { waiter.resume(returning: served.wait(timeout: .now() + 1) == .success) }
+        }
+        XCTAssertTrue(servedInTime, "a request off the main thread was not served while the menu was open")
         let closed = await tab.until(4) { ended.value != nil }
         timer.invalidate()
         NotificationCenter.default.removeObserver(start)
@@ -161,12 +171,12 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         watchdog.stop()
         let open = began.value.flatMap { start in ended.value.map { $0.timeIntervalSince(start) } } ?? -1
         QualificationRecord.set("native_ui_watchdog", ["menu_opened": menuOpened, "closed": closed,
-                                                       "open_seconds": (open * 100).rounded() / 100, "main_ticks_while_open": ticks.value - ticksAtOpen])
+                                                       "open_seconds": (open * 100).rounded() / 100, "main_ticks_while_open": ticksAtClose.value - ticksAtOpen.value])
         XCTAssertTrue(menuOpened, "the select opened no menu, so the watchdog was not exercised")
         XCTAssertTrue(closed)
         XCTAssertLessThan(open, 2.6)
         XCTAssertEqual(watchdog.cancelled, 1)
-        XCTAssertGreaterThan(ticks.value - ticksAtOpen, 10)
+        XCTAssertGreaterThan(ticksAtClose.value - ticksAtOpen.value, 10)
     }
 }
 #endif
