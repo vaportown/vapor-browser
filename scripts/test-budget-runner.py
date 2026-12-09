@@ -140,11 +140,6 @@ def execute_shards(shards, xctest, bundle, runtime, timeout):
 def qualifies(verified, elapsed, maximum):
     return verified and elapsed <= maximum
 
-# The first WebKit launch on a fresh runner loads the system's WebKit services from disk and
-# took 2 to 3 s longer than the same case one run later. The native group runs once untimed
-# first, so each timed run measures the cold start of its own processes, not the machine's.
-WARM_UP = {UI}
-
 # Hosted runners differ in speed by about 2x on identical code. Time a group again only
 # when it is over budget and judge the fastest run. A test failure in any run still fails.
 ATTEMPTS = 3
@@ -184,7 +179,7 @@ def run(package, active, test_list):
     print(cpu)
     rows, all_ok = [], True
     for module, cases in groups.items():
-        metric, runs, warm, ok = GROUPS[module], [], None, False
+        metric, runs, ok = GROUPS[module], [], False
         maximum = budgets[metric]['max']
         try:
             bundle = bundle_for(active, module, package)
@@ -197,7 +192,7 @@ def run(package, active, test_list):
                 cases = required_view_cases(cases, os.environ)
             shards = partition(module, cases)
 
-            def run_once(attempt=None):
+            def run_once():
                 # The span is the XCTest processes alone: build and discovery finished above.
                 started = time.monotonic_ns()
                 # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
@@ -207,30 +202,22 @@ def run(package, active, test_list):
                 for output, _ in results:
                     print(output, end='')
                 verified = verified_shards(cases, shards, results)
-                print(json.dumps({'module': module, 'attempt': attempt or len(runs) + 1, 'expectedCases': len(cases),
+                print(json.dumps({'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
                     'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed, 'maximumMs': maximum,
                     'ok': qualifies(verified, elapsed, maximum)}, sort_keys=True))
-                if attempt is None:
-                    runs.append((verified, elapsed))
-                return verified, elapsed
+                runs.append((verified, elapsed))
+                return runs[-1]
 
-            if module in WARM_UP:
-                warm = run_once('warm-up, untimed')
-            if warm is None or warm[0]:
-                ok, _ = retime(run_once, maximum)
-            else:
-                print(f'{module}: the untimed warm-up run failed')
+            ok, _ = retime(run_once, maximum)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f'{module}: execution failed: {error}')
         all_ok = all_ok and ok  # Always run every required group, including after a failure.
         fastest = f'{min(e for _, e in runs)} ms' if runs else 'none'
         readings = ', '.join(f"{e}{'' if v else ' (failed)'}" for v, e in runs) or 'none'
-        if warm is not None:
-            readings = f"warm-up {warm[1]}{'' if warm[0] else ' (failed)'}; {readings}"
         rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {'PASS' if ok else 'FAIL'} |")
     summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '',
-        'The native group runs once untimed first. Each group is timed again, up to three runs, only when it is '
-        'over its maximum; the fastest run is judged, and a failed run, the warm-up included, fails the group.', '',
+        'Each group is timed again, up to three runs, only when it is over its maximum; the fastest run is judged, '
+        'and a failed run fails the group.', '',
         '| Metric | Fastest | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
