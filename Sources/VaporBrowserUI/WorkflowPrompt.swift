@@ -147,6 +147,7 @@ public final class WorkflowPrompt: NSObject {
         body.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
         body.textColor = NSColor(white: 0.88, alpha: 1)
         for label in [heading, body] {
+            label.alignment = accessory == nil ? .left : .center
             label.preferredMaxLayoutWidth = labelWidth
             label.lineBreakMode = .byCharWrapping
             label.maximumNumberOfLines = 0
@@ -192,7 +193,7 @@ public final class WorkflowPrompt: NSObject {
         rows.append(actions)
         let column = NSStackView(views: rows)
         column.orientation = .vertical
-        column.alignment = .leading
+        column.alignment = accessory == nil ? .leading : .centerX
         column.spacing = 12
         column.setCustomSpacing(18, after: body)
         column.translatesAutoresizingMaskIntoConstraints = false

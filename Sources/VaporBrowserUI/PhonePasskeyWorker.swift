@@ -11,10 +11,10 @@ package enum PhonePasskeyReply: Sendable {
 
 @MainActor
 enum PhonePasskeyWorker {
-    private enum Stage { case awaitingCode, awaitingConnection, awaitingResult }
+    private enum Stage { case awaitingCode, awaitingConnection, awaitingApproval, awaitingResult }
 
     private struct Frame: Decodable {
-        enum Kind: String, Decodable { case qr, connected, registration, assertion, error }
+        enum Kind: String, Decodable { case qr, connected, awaitingApproval, registration, assertion, error }
         let event: Kind
         let url: String?
         let id: String?
@@ -94,6 +94,10 @@ enum PhonePasskeyWorker {
                 case .connected:
                     guard stage == .awaitingConnection else { throw unavailable }
                     try status(.connected)
+                    stage = .awaitingApproval
+                case .awaitingApproval:
+                    guard stage == .awaitingApproval else { throw unavailable }
+                    try status(.awaitingApproval)
                     stage = .awaitingResult
                 case .registration:
                     guard stage == .awaitingResult, request.operation == .create,
@@ -126,6 +130,14 @@ enum PhonePasskeyWorker {
             return .invalidState("This phone already has a passkey for this account.")
         case "noCredential":
             return .notAllowed("The phone has no passkey that matches this request.", notice: .phoneUnavailable)
+        case "relayFailed":
+            return .notAllowed("Vapor Browser could not connect to the phone. Check the network on both devices and try again.", notice: .phoneUnavailable)
+        case "phoneDisconnected":
+            return .notAllowed("The connection closed before the phone responded. Try again with the phone nearby.", notice: .phoneUnavailable)
+        case "phoneRejected":
+            return .notAllowed("The phone could not complete the passkey request. Try again from the site.", notice: .phoneUnavailable)
+        case "invalidResponse":
+            return .notAllowed("The phone returned an invalid passkey response.", notice: .phoneUnavailable)
         case "timedOut":
             return .notAllowed("The phone passkey request timed out. Try again from the site.", notice: .phoneUnavailable)
         default:

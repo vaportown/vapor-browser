@@ -60,6 +60,7 @@ enum Event {
         url: String,
     },
     Connected,
+    AwaitingApproval,
     Registration {
         authenticator_data: String,
         public_key: String,
@@ -82,6 +83,10 @@ enum Failure {
     BluetoothUnavailable,
     CredentialExcluded,
     NoCredential,
+    RelayFailed,
+    PhoneDisconnected,
+    PhoneRejected,
+    InvalidResponse,
     TimedOut,
     Unavailable,
 }
@@ -178,7 +183,14 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
         Ceremony::Create { .. } => CableRequestType::DiscoverableMakeCredential,
         Ceremony::Get { .. } => CableRequestType::GetAssertion,
     };
-    let mut transport = connect_cable_transport(kind, &Browser).await?;
+    let (mut transport, built_in_uv) =
+        connect_cable_transport(kind, &Browser)
+            .await
+            .map_err(|error| match Failure::from(error) {
+                Failure::Unavailable => Failure::RelayFailed,
+                reason => reason,
+            })?;
+    send(Event::AwaitingApproval).map_err(|_| Failure::Unavailable)?;
 
     // The phone authenticates the person as part of the hybrid ceremony. The browser checks
     // the resulting UP and UV flags. Sending a CTAP PIN or UV negotiation would use up the
@@ -200,16 +212,19 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
                     alg: ES256,
                 }],
                 exclude_list: exclude_credentials,
-                options: Some(BTreeMap::from([("rk".into(), true)])),
+                options: command_options(true, built_in_uv),
                 pin_uv_auth_param: None,
                 pin_uv_auth_proto: None,
                 enterprise_attest: None,
             };
-            let response = transport.transmit(command, &Browser).await?;
+            let response = transport
+                .transmit(command, &Browser)
+                .await
+                .map_err(phone_response_error)?;
             let Some(Value::Bytes(auth_data)) = response.auth_data else {
-                return Err(Failure::Unavailable);
+                return Err(Failure::InvalidResponse);
             };
-            let public_key = registration_public_key(&auth_data).ok_or(Failure::Unavailable)?;
+            let public_key = registration_public_key(&auth_data).ok_or(Failure::InvalidResponse)?;
             Ok(Event::Registration {
                 authenticator_data: URL_SAFE_NO_PAD.encode(auth_data),
                 public_key: URL_SAFE_NO_PAD.encode(public_key),
@@ -220,14 +235,39 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
                 rp_id,
                 client_data_hash,
                 allow_list: allow_credentials,
-                options: None,
+                options: command_options(false, built_in_uv),
                 pin_uv_auth_param: None,
                 pin_uv_auth_proto: None,
             };
             let encoded = command.cbor().map_err(|_| Failure::Unavailable)?;
-            let response = transport.transmit_raw(&encoded, &Browser).await?;
-            assertion(&response, &command.allow_list).ok_or(Failure::Unavailable)
+            let response = transport
+                .transmit_raw(&encoded, &Browser)
+                .await
+                .map_err(phone_response_error)?;
+            assertion(&response, &command.allow_list).ok_or(Failure::InvalidResponse)
         }
+    }
+}
+
+fn command_options(discoverable: bool, built_in_uv: bool) -> Option<BTreeMap<String, bool>> {
+    let mut options = BTreeMap::new();
+    if discoverable {
+        options.insert("rk".into(), true);
+    }
+    if built_in_uv {
+        options.insert("uv".into(), true);
+    }
+    (!options.is_empty()).then_some(options)
+}
+
+fn phone_response_error(error: WebauthnCError) -> Failure {
+    match error {
+        WebauthnCError::Closed | WebauthnCError::WebsocketError(_) => Failure::PhoneDisconnected,
+        WebauthnCError::Cbor | WebauthnCError::MessageTooShort => Failure::InvalidResponse,
+        WebauthnCError::Ctap(CtapError::Ctap2CredentialExcluded) => Failure::CredentialExcluded,
+        WebauthnCError::Ctap(CtapError::Ctap2NoCredentials) => Failure::NoCredential,
+        WebauthnCError::Ctap(_) | WebauthnCError::Cancelled => Failure::PhoneRejected,
+        error => error.into(),
     }
 }
 
@@ -311,6 +351,20 @@ fn assertion(response: &[u8], allowed: &[AllowCredentials]) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hybrid_commands_request_built_in_verification_when_the_phone_advertises_it() {
+        let registration = command_options(true, true).unwrap();
+        assert_eq!(registration.get("rk"), Some(&true));
+        assert_eq!(registration.get("uv"), Some(&true));
+        let sign_in = command_options(false, true).unwrap();
+        assert_eq!(sign_in, BTreeMap::from([("uv".into(), true)]));
+        assert_eq!(
+            command_options(true, false),
+            Some(BTreeMap::from([("rk".into(), true)]))
+        );
+        assert_eq!(command_options(false, false), None);
+    }
 
     #[test]
     fn discoverable_assertion_preserves_the_user_handle_and_credential_id() {

@@ -32,7 +32,7 @@ package protocol PhonePasskeySession: AnyObject {
 /// remains with the phone. Only WebAuthn response bytes leave the sheet for the page.
 @MainActor
 package final class WindowPhonePasskeys: PhonePasskeySession {
-    enum Status: Sendable { case qr(String), connected }
+    enum Status: Sendable { case qr(String), connected, awaitingApproval }
 
     private final class Ceremony {
         let id: UUID
@@ -211,6 +211,8 @@ private final class PhonePasskeyQRView: NSView {
         case .connected:
             image.image = nil
             image.isHidden = true
+            status.stringValue = "Connecting to your phone…"
+        case .awaitingApproval:
             status.stringValue = "Continue on your phone."
         }
     }

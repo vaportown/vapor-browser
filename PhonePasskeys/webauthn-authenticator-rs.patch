@@ -1,6 +1,6 @@
 --- a/src/cable/mod.rs
 +++ b/src/cable/mod.rs
-@@ -409,9 +409,27 @@
+@@ -409,9 +409,30 @@
      ui_callback: &'a U,
      connect_uri: Option<Builder>,
  ) -> Result<CtapAuthenticator<'a, Tunnel, U>, WebauthnCError> {
@@ -16,11 +16,14 @@
 +
 +/// Establishes a hybrid tunnel for a single CTAP command. The browser supplies the
 +/// command and consumes the authenticator's original response, including its user handle.
++/// The boolean reports whether the authenticator advertises built-in user verification.
 +pub async fn connect_cable_transport(
 +    request_type: CableRequestType,
 +    ui_callback: &impl UiCallback,
-+) -> Result<impl Token, WebauthnCError> {
-+    connect_cable_transport_impl(request_type, ui_callback, None).await
++) -> Result<(impl Token, bool), WebauthnCError> {
++    let tunnel = connect_cable_transport_impl(request_type, ui_callback, None).await?;
++    let built_in_uv = tunnel.supports_built_in_uv();
++    Ok((tunnel, built_in_uv))
 +}
 +
 +async fn connect_cable_transport_impl(
@@ -31,7 +34,7 @@
      trace!("Creating discovery QR code...");
      let disco = Discovery::new(request_type)?;
      let handshake = disco.make_handshake()?;
-@@ -443,18 +461,13 @@
+@@ -443,18 +464,13 @@
          WebauthnCError::NotSupported
      })?;
 
@@ -63,7 +66,18 @@
      tungstenite::{client::IntoClientRequest, http::HeaderValue, Message},
  };
  use tokio_tungstenite::{tungstenite::http::Uri, MaybeTlsStream, WebSocketStream};
-@@ -150,7 +150,10 @@
+@@ -134,6 +134,10 @@
+ }
+
+ impl Tunnel {
++    pub(super) fn supports_built_in_uv(&self) -> bool {
++        self.info.get_option("uv").unwrap_or(false)
++    }
++
+     pub(super) async fn connect(
+         uri: &Uri,
+     ) -> Result<(WebSocketStream<MaybeTlsStream<TcpStream>>, Option<Vec<u8>>), WebauthnCError> {
+@@ -150,7 +154,10 @@
          );
 
          trace!(?request);
@@ -75,7 +89,7 @@
              error!("websocket error: {uri}: {e:?}");
              WebauthnCError::Internal
          })?;
-@@ -345,16 +348,14 @@
+@@ -345,16 +352,14 @@
      }
 
      pub(super) async fn recv(&mut self) -> Result<Option<CableFrame>, WebauthnCError> {
@@ -100,7 +114,7 @@
          };
 
          trace!("<!< {}", hex::encode(&resp));
-@@ -393,7 +394,7 @@
+@@ -393,7 +398,7 @@
          };
          self.send(f).await?;
          ui.cable_status_update(CableState::WaitingForAuthenticatorResponse);
@@ -109,7 +123,7 @@
              let resp = match self.recv().await? {
                  Some(r) => r,
                  None => {
-@@ -413,11 +414,12 @@
+@@ -413,11 +418,12 @@
          self.close().await?;
          ui.cable_status_update(CableState::Processing);
 

@@ -406,10 +406,17 @@ final class PasskeyBridgeTests: XCTestCase {
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let (workerEvents, events) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(2))
+        let (connection, connect) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let phone = WindowPhonePasskeys(window: window, enabled: { true }) { _, status in
             try status(.qr("FIDO:/12345678901234567890123456"))
             events.yield("started")
             defer { events.yield("finished"); events.finish() }
+            var signal = connection.makeAsyncIterator()
+            if await signal.next() == true {
+                try status(.connected)
+                try status(.awaitingApproval)
+                events.yield("connected")
+            }
             try await Task.sleep(for: .seconds(30))
             throw PasskeyError.abort
         }
@@ -422,7 +429,24 @@ final class PasskeyBridgeTests: XCTestCase {
         var worker = workerEvents.makeAsyncIterator()
         let started = await worker.next()
         XCTAssertEqual(started, "started")
-        XCTAssertTrue(labels(in: sheet).contains("Scan with your phone’s camera."))
+        let content = try XCTUnwrap(sheet.contentView)
+        let views = descendants(content)
+        let scanStatus = try XCTUnwrap(views.compactMap { $0 as? NSTextField }.first {
+            $0.stringValue == "Scan with your phone’s camera."
+        })
+        let image = try XCTUnwrap(views.compactMap { $0 as? NSImageView }.first { $0.image != nil })
+        content.layoutSubtreeIfNeeded()
+        for view in [scanStatus, image, try button("Cancel", in: sheet)] {
+            XCTAssertEqual(view.convert(view.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
+        }
+
+        connect.yield(true)
+        connect.finish()
+        let connected = await worker.next()
+        XCTAssertEqual(connected, "connected")
+        XCTAssertEqual(scanStatus.stringValue, "Continue on your phone.")
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(scanStatus.convert(scanStatus.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         ceremony.cancel()
         do {
             _ = try await ceremony.value
