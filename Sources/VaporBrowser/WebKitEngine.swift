@@ -473,6 +473,7 @@ final class TabHandle {
         let passkeyBridge = PasskeyBridge(
             profile: profile, store: ephemeralPasskeys ?? passkeyStore, presence: WindowPasskeyPresence(window: window)
         )
+        passkeyBridge.phonePasskeys = WindowPhonePasskeys(window: window)
         passkeyBridge.install(in: userContentController)
 
         let config = WKWebViewConfiguration()

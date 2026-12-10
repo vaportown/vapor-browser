@@ -237,7 +237,7 @@ class BudgetRunnerTests(unittest.TestCase):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 6)
+        self.assertEqual(len(independent), 7)
         cases = [independent[0], original, unknown, *independent[1:]]
         self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
         self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])

@@ -135,6 +135,10 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
                 }
             }
         case .list:
+            if !isolated, PhonePasskeyPreference.isAvailable {
+                let enabled = PhonePasskeyPreference.isEnabled
+                headerButton(enabled ? "Disable phone passkeys" : "Enable phone passkeys", #selector(togglePhonePasskeys))
+            }
             let storeButton = headerButton(inventory.scope.title + (isolated ? "" : " ▾"), #selector(chooseStore))
             storeButton.isEnabled = !isolated && !busy
             storeButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -230,6 +234,11 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
         let row = BrowserListRow(icon: icon, title: title, subtitle: subtitle, trailing: trailing, activate: action)
         list.addArrangedSubview(row)
         row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
+    }
+
+    @objc private func togglePhonePasskeys() {
+        PhonePasskeyPreference.isEnabled.toggle()
+        render()
     }
 
     @discardableResult

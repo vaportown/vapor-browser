@@ -1,0 +1,267 @@
+--- a/src/cable/mod.rs
++++ b/src/cable/mod.rs
+@@ -409,9 +409,30 @@
+     ui_callback: &'a U,
+     connect_uri: Option<Builder>,
+ ) -> Result<CtapAuthenticator<'a, Tunnel, U>, WebauthnCError> {
+-    // TODO: it may be better to return a caBLE-specific authenticator object,
+-    // rather than CtapAuthenticator, because the device will close the
+-    // Websocket connection as soon as we've sent a single command.
++    let tun = connect_cable_transport_impl(request_type, ui_callback, connect_uri).await?;
++    tun.get_authenticator(ui_callback).ok_or_else(|| {
++        error!("no supported protocol versions!");
++        WebauthnCError::NotSupported
++    })
++}
++
++/// Establishes a hybrid tunnel for a single CTAP command. The browser supplies the
++/// command and consumes the authenticator's original response, including its user handle.
++/// The boolean reports whether the authenticator advertises built-in user verification.
++pub async fn connect_cable_transport(
++    request_type: CableRequestType,
++    ui_callback: &impl UiCallback,
++) -> Result<(impl Token, bool), WebauthnCError> {
++    let tunnel = connect_cable_transport_impl(request_type, ui_callback, None).await?;
++    let built_in_uv = tunnel.supports_built_in_uv();
++    Ok((tunnel, built_in_uv))
++}
++
++async fn connect_cable_transport_impl(
++    request_type: CableRequestType,
++    ui_callback: &impl UiCallback,
++    connect_uri: Option<Builder>,
++) -> Result<Tunnel, WebauthnCError> {
+     trace!("Creating discovery QR code...");
+     let disco = Discovery::new(request_type)?;
+     let handshake = disco.make_handshake()?;
+@@ -443,18 +464,13 @@
+         WebauthnCError::NotSupported
+     })?;
+
+-    let tun = Tunnel::connect_initiator(
++    Tunnel::connect_initiator(
+         &connect_uri,
+         psk,
+         disco.local_identity.as_ref(),
+         ui_callback,
+     )
+-    .await?;
+-
+-    tun.get_authenticator(ui_callback).ok_or_else(|| {
+-        error!("no supported protocol versions!");
+-        WebauthnCError::NotSupported
+-    })
++    .await
+ }
+
+ /// Options for [sharing an authenticator over caBLE][0].
+--- a/src/cable/tunnel.rs
++++ b/src/cable/tunnel.rs
+@@ -4,6 +4,7 @@
+
+ use std::collections::BTreeMap;
+ use std::fmt::Debug;
++use std::time::Duration;
+
+ use async_trait::async_trait;
+ use futures::{SinkExt, StreamExt};
+@@ -13,11 +14,12 @@
+ };
+ use serde::Serialize;
+ use serde_cbor_2::{ser::to_vec_packed, Value};
++use tokio::io::{AsyncRead, AsyncWrite};
+ use tokio::net::TcpStream;
+ #[cfg(feature = "cable")]
+ use tokio_tungstenite::{
+-    connect_async,
+-    tungstenite::{client::IntoClientRequest, http::HeaderValue, Message},
++    connect_async_with_config,
++    tungstenite::{client::IntoClientRequest, http::HeaderValue, Bytes, Message},
+ };
+ use tokio_tungstenite::{tungstenite::http::Uri, MaybeTlsStream, WebSocketStream};
+ use webauthn_rs_proto::AuthenticatorTransport;
+@@ -134,6 +136,10 @@
+ }
+
+ impl Tunnel {
++    pub(super) fn supports_built_in_uv(&self) -> bool {
++        self.info.get_option("uv").unwrap_or(false)
++    }
++
+     pub(super) async fn connect(
+         uri: &Uri,
+     ) -> Result<(WebSocketStream<MaybeTlsStream<TcpStream>>, Option<Vec<u8>>), WebauthnCError> {
+@@ -150,7 +156,10 @@
+         );
+
+         trace!(?request);
+-        let (stream, response) = connect_async(request).await.map_err(|e| {
++        let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
++            .max_message_size(Some(64 * 1024))
++            .max_frame_size(Some(64 * 1024));
++        let (stream, response) = connect_async_with_config(request, Some(config), false).await.map_err(|e| {
+             error!("websocket error: {uri}: {e:?}");
+             WebauthnCError::Internal
+         })?;
+@@ -189,30 +198,15 @@
+         // Handshake sent, get response
+         ui.cable_status_update(CableState::WaitingForAuthenticatorResponse);
+         trace!("Waiting for handshake response...");
+-        let resp = stream.next().await.ok_or(WebauthnCError::Closed)??;
+-
++        let response = receive_binary(&mut stream).await?.ok_or(WebauthnCError::Closed)?;
+         ui.cable_status_update(CableState::Handshaking);
+-        let mut crypter = if let Message::Binary(v) = resp {
+-            trace!("<!< {}", hex::encode(&v));
+-            noise.process_response(&v)?
+-        } else {
+-            error!("Unexpected websocket response type");
+-            return Err(WebauthnCError::Unknown);
+-        };
+-
+-        // Waiting for post-handshake message
++        trace!("Received the handshake response");
++        let mut crypter = noise.process_response(&response)?;
++
+         ui.cable_status_update(CableState::WaitingForAuthenticatorResponse);
+         trace!("Waiting for post-handshake message...");
+-        let resp = stream.next().await.ok_or(WebauthnCError::Closed)??;
++        let v = receive_binary(&mut stream).await?.ok_or(WebauthnCError::Closed)?;
+         ui.cable_status_update(CableState::Handshaking);
+-
+-        let v = if let Message::Binary(v) = resp {
+-            trace!("<!< {}", hex::encode(&v));
+-            v
+-        } else {
+-            error!("Unexpected websocket response type");
+-            return Err(WebauthnCError::Unknown);
+-        };
+
+         let decrypted = crypter.decrypt(&v)?;
+         trace!("<<< {}", hex::encode(&decrypted));
+@@ -345,23 +339,42 @@
+     }
+
+     pub(super) async fn recv(&mut self) -> Result<Option<CableFrame>, WebauthnCError> {
+-        let resp = match self.stream.next().await {
+-            None => return Ok(None),
+-            Some(r) => r?,
+-        };
+-
+-        let resp = if let Message::Binary(v) = resp {
+-            v
+-        } else {
+-            error!("Incorrect message type");
+-            return Err(WebauthnCError::Unknown);
+-        };
+-
++        let Some(resp) = receive_binary(&mut self.stream).await? else {
++            return Ok(None);
++        };
+         trace!("<!< {}", hex::encode(&resp));
+         let decrypted = self.crypter.decrypt(&resp)?;
+         trace!("<<< {}", hex::encode(&decrypted));
++        if decrypted.is_empty() {
++            return Err(WebauthnCError::MessageTooShort);
++        }
+         // TODO: protocol version
+         Ok(Some(CableFrame::from_bytes(1, &decrypted)))
++    }
++}
++
++async fn receive_binary<S: AsyncRead + AsyncWrite + Unpin>(
++    stream: &mut WebSocketStream<S>,
++) -> Result<Option<Bytes>, WebauthnCError> {
++    loop {
++        match stream.next().await.transpose()? {
++            Some(Message::Binary(bytes)) => return Ok(Some(bytes)),
++            Some(Message::Ping(_)) => stream.flush().await?,
++            Some(Message::Pong(_)) => {}
++            Some(Message::Close(_)) | None => return Ok(None),
++            Some(_) => return Err(WebauthnCError::Unknown),
++        }
++    }
++}
++
++fn ctap_payload(frame: CableFrame) -> Result<Option<Vec<u8>>, WebauthnCError> {
++    match frame.message_type {
++        CableFrameType::Ctap => Ok(Some(frame.data)),
++        CableFrameType::Shutdown => Err(WebauthnCError::Closed),
++        message_type => {
++            warn!("Ignoring caBLE message type {message_type:?}");
++            Ok(None)
++        }
+     }
+ }
+
+@@ -393,31 +406,23 @@
+         };
+         self.send(f).await?;
+         ui.cable_status_update(CableState::WaitingForAuthenticatorResponse);
+-        let mut data = loop {
+-            let resp = match self.recv().await? {
+-                Some(r) => r,
+-                None => {
+-                    // end of stream
+-                    self.close().await?;
+-                    return Err(WebauthnCError::Closed);
+-                }
+-            };
+-
+-            if resp.message_type == CableFrameType::Ctap {
+-                break resp.data;
+-            } else {
+-                // TODO: handle these.
+-                warn!("unhandled message type: {:?}", resp);
++        let data = loop {
++            let frame = self.recv().await?.ok_or(WebauthnCError::Closed)?;
++            if let Some(data) = ctap_payload(frame)? {
++                break data;
+             }
+         };
+-        self.close().await?;
++        // The authenticated response is complete. A relay that stops reading cannot hold it
++        // back while the initiator attempts to send the shutdown message.
++        let _ = tokio::time::timeout(Duration::from_millis(250), self.close()).await;
+         ui.cable_status_update(CableState::Processing);
+
+-        let err = CtapError::from(data.remove(0));
++        let (&status, payload) = data.split_first().ok_or(WebauthnCError::MessageTooShort)?;
++        let err = CtapError::from(status);
+         if !err.is_ok() {
+             return Err(err.into());
+         }
+-        Ok(data)
++        Ok(payload.to_vec())
+     }
+
+     async fn cancel(&mut self) -> Result<(), WebauthnCError> {
+@@ -490,6 +495,28 @@
+     use std::collections::BTreeSet;
+
+     use super::*;
++
++    #[test]
++    fn phone_shutdown_is_terminal() {
++        assert_eq!(ctap_payload(SHUTDOWN_COMMAND), Err(WebauthnCError::Closed));
++    }
++
++    #[tokio::test]
++    async fn receive_binary_answers_ping_before_reading_the_payload() {
++        use tokio_tungstenite::tungstenite::protocol::Role;
++        let (client, peer) = tokio::io::duplex(1024);
++        let mut client = WebSocketStream::from_raw_socket(client, Role::Client, None).await;
++        let mut peer = WebSocketStream::from_raw_socket(peer, Role::Server, None).await;
++
++        peer.send(Message::Ping(Bytes::from_static(b"ping"))).await.unwrap();
++        peer.send(Message::Binary(Bytes::from_static(b"response"))).await.unwrap();
++
++        assert_eq!(receive_binary(&mut client).await.unwrap(), Some(Bytes::from_static(b"response")));
++        assert_eq!(
++            peer.next().await.unwrap().unwrap(),
++            Message::Pong(Bytes::from_static(b"ping"))
++        );
++    }
+
+     #[test]
+     fn check_known_tunnel_server_domains() {

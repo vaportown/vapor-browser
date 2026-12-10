@@ -117,11 +117,22 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 FRAMEWORKS_DIR="$CONTENTS_DIR/Frameworks"
 SPARKLE_DST="$FRAMEWORKS_DIR/Sparkle.framework"
 
+PHONE_PASSKEY_BUILD="$REPO_ROOT/.build/phone-passkeys"
+PHONE_PASSKEY_BINARY="$PHONE_PASSKEY_BUILD/vapor-phone-passkey"
+"$SCRIPT_DIR/build-phone-passkeys.sh" --bundle "$BINARY_PATH" "$PHONE_PASSKEY_BINARY"
+
 echo "==> Assembling $APP_PATH (v$VERSION, build $BUILD_NUMBER)..."
 rm -rf "$APP_PATH"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$FRAMEWORKS_DIR"
 install -m 755 "$BINARY_PATH" "$MACOS_DIR/vapor-browser"
 install -m 755 "$WORKER_PATH" "$MACOS_DIR/vapor-engram-worker"
+install -m 755 "$PHONE_PASSKEY_BINARY" "$MACOS_DIR/vapor-phone-passkey"
+PHONE_PASSKEY_RES="$RESOURCES_DIR/PhonePasskeys"
+mkdir -p "$PHONE_PASSKEY_RES"
+install -m 644 "$REPO_ROOT/PhonePasskeys/README.md" "$PHONE_PASSKEY_RES/SOURCE.md"
+install -m 644 "$REPO_ROOT/PhonePasskeys/webauthn-authenticator-rs.patch" "$PHONE_PASSKEY_RES/"
+install -m 644 "$PHONE_PASSKEY_BUILD"/webauthn-authenticator-rs-*.crate "$PHONE_PASSKEY_RES/"
+install -m 644 "$PHONE_PASSKEY_BUILD/third-party-licenses.txt" "$PHONE_PASSKEY_RES/"
 {
     cat "$REPO_ROOT/Sources/CQuickJS/LICENSE"
     # Several upstream files carry additional MIT copyright notices.
@@ -205,6 +216,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <true/>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Vapor Browser uses Bluetooth to verify that your phone is nearby when you use a passkey.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
@@ -262,6 +275,7 @@ if [[ -d "$SPARKLE_V/Updater.app" ]]; then
     sign_item "$SPARKLE_V/Updater.app"
 fi
 sign_item "$SPARKLE_DST"
+sign_item "$MACOS_DIR/vapor-phone-passkey"
 sign_item "$MACOS_DIR/vapor-engram-worker"
 sign_item "$MACOS_DIR/vapor-browser"
 sign_item "$APP_PATH"

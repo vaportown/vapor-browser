@@ -35,13 +35,21 @@ public final class WorkflowPrompt: NSObject {
         return await present(in: window, title: title, detail: detail, options: options, armAfter: armAfter)
     }
 
+    /// Holds a sheet with a cancel button while the caller runs a task.
+    func wait(in window: NSWindow, title: String, detail: String, accessory: NSView, didShow: () -> Void) async {
+        _ = await present(in: window, title: title, detail: detail, options: [], armAfter: nil, accessory: accessory, didShow: didShow)
+    }
+
     /// Whether the open sheet's approval buttons accept clicks yet.
     public var isArmed: Bool { pending?.armed ?? false }
 
-    private func present(in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?) async -> Int? {
+    private func present(
+        in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?,
+        accessory: NSView? = nil, didShow: () -> Void = {}
+    ) async -> Int? {
         guard pending == nil, window.attachedSheet == nil, window.isVisible, !window.isMiniaturized,
               Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
-              let sheet = makeSheet(in: window, title: title, detail: detail, options: options)
+              let sheet = makeSheet(in: window, title: title, detail: detail, options: options, accessory: accessory)
         else { return nil }
 
         let id = UUID()
@@ -57,6 +65,7 @@ public final class WorkflowPrompt: NSObject {
                 window.beginSheet(sheet) { [weak self] _ in
                     self?.finish(id: id, choice: nil)
                 }
+                didShow()
                 if let armAfter { arm(id: id, after: armAfter) }
             }
         } onCancel: {
@@ -125,7 +134,7 @@ public final class WorkflowPrompt: NSObject {
         }
     }
 
-    private func makeSheet(in parent: NSWindow, title: String, detail: String, options: [String]) -> NSPanel? {
+    private func makeSheet(in parent: NSWindow, title: String, detail: String, options: [String], accessory: NSView?) -> NSPanel? {
         let width = min(520, parent.frame.width - 32)
         let inset: CGFloat = 22
         let labelWidth = width - 2 * inset
@@ -138,6 +147,7 @@ public final class WorkflowPrompt: NSObject {
         body.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
         body.textColor = NSColor(white: 0.88, alpha: 1)
         for label in [heading, body] {
+            label.alignment = accessory == nil ? .left : .center
             label.preferredMaxLayoutWidth = labelWidth
             label.lineBreakMode = .byCharWrapping
             label.maximumNumberOfLines = 0
@@ -167,7 +177,8 @@ public final class WorkflowPrompt: NSObject {
 
         let actions: NSStackView
         var rows: [NSView] = [heading, body]
-        if approveButtons.count == 1 {
+        if let accessory { rows.append(accessory) }
+        if approveButtons.count <= 1 {
             actions = NSStackView(views: [cancelButton] + approveButtons)
         } else {
             // One row per option, then Cancel on its own row.
@@ -182,7 +193,7 @@ public final class WorkflowPrompt: NSObject {
         rows.append(actions)
         let column = NSStackView(views: rows)
         column.orientation = .vertical
-        column.alignment = .leading
+        column.alignment = accessory == nil ? .leading : .centerX
         column.spacing = 12
         column.setCustomSpacing(18, after: body)
         column.translatesAutoresizingMaskIntoConstraints = false

@@ -280,11 +280,10 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private static let amber = NSColor(srgbRed: 0xE5 / 255.0, green: 0xA0 / 255.0, blue: 0x33 / 255.0, alpha: 1.0)
     private static let amberText = NSColor(srgbRed: 0xF0 / 255.0, green: 0xC6 / 255.0, blue: 0x74 / 255.0, alpha: 1.0)
 
-    static let webAuthnNotice = "This page asked for a security key or a passkey on another device, which Vapor Browser can't use yet. "
+    static let webAuthnNotice = "Vapor Browser could not use the security key or passkey this page asked for. "
         + "Pick another way to sign in, such as a code or an emailed link. "
         + "To use an emailed link, choose Open link and paste it."
     static let missingPasskeyNotice = "This page asked for a passkey that isn't saved in this profile. "
-        + "Passkeys in iCloud Keychain or on a phone don't work here yet. "
         + "Pick another way to sign in, such as a code or an emailed link."
     static let needsPersonNotice = "This page asked for a passkey while the window was hidden. "
         + "Saving one, or using one another page saved, needs your approval: start it again from the page."
@@ -298,6 +297,10 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         case .noSavedPasskey: return missingPasskeyNotice
         case .needsPerson: return needsPersonNotice
         case .frame: return framePasskeyNotice
+        case .phoneBluetooth:
+            return "Turn on Bluetooth on both devices and allow Vapor Browser under Privacy & Security → Bluetooth. Then try again from the site."
+        case .phoneUnavailable:
+            return "The phone passkey request did not finish. Try again with your phone nearby, or pick another way to sign in."
         }
     }
     static let invalidLinkMessage = "That isn't a web link. Paste a link that starts with https:// or http://."

@@ -35,6 +35,21 @@ public struct PasskeyAuthenticator: Sendable {
     public func register(
         _ options: PasskeyCreationOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence
     ) async throws -> (result: PasskeyRegistrationResult, record: PasskeyRecord) {
+        guard case .local(let result, let record) = try await registration(options, origin: origin, profile: profile,
+                                                                              presence: presence, offersPhone: false)
+        else { throw PasskeyError.notAllowed("This request needs a phone.") }
+        return (result, record)
+    }
+
+    package enum Registration: Sendable {
+        case local(PasskeyRegistrationResult, PasskeyRecord)
+        case phone(approved: Bool)
+    }
+
+    package func registration(
+        _ options: PasskeyCreationOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence,
+        offersPhone: Bool
+    ) async throws -> Registration {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
         }
@@ -48,6 +63,7 @@ public struct PasskeyAuthenticator: Sendable {
             throw PasskeyError.notSupported("Vapor Browser creates ES256 passkeys only, and this site does not accept ES256.")
         }
         if options.authenticatorSelection?.authenticatorAttachment == "cross-platform" {
+            if offersPhone { return .phone(approved: false) }
             throw PasskeyError.notAllowed("This site asked for a security key or another device.", notice: .otherDevice)
         }
 
@@ -64,14 +80,18 @@ public struct PasskeyAuthenticator: Sendable {
             rpID: rpID, userName: options.user.name, userDisplayName: options.user.displayName, profile: profile,
             hasExisting: existing.contains { $0.userName == options.user.name }, alreadyRegistered: alreadyRegistered
         )
+        let canOfferPhone = offersPhone && options.authenticatorSelection?.authenticatorAttachment != "platform"
         let answer = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
-            await presence.confirmCreation(request)
+            await presence.chooseCreation(request, offersPhone: canOfferPhone)
         }
         if Task.isCancelled { throw PasskeyError.abort }
         switch answer {
         case .none: throw PasskeyError.notAllowed("The request timed out before the passkey was saved.")
-        case .some(false): throw PasskeyError.notAllowed("Saving the passkey was cancelled.")
-        case .some(true): break
+        case .some(.cancel): throw PasskeyError.notAllowed("Saving the passkey was cancelled.")
+        case .some(.phone):
+            guard canOfferPhone else { throw PasskeyError.notAllowed("This request cannot use a phone.") }
+            return .phone(approved: true)
+        case .some(.mac): break
         }
         if alreadyRegistered {
             throw PasskeyError.invalidState("A passkey for this site is already saved in this profile.")
@@ -112,7 +132,7 @@ public struct PasskeyAuthenticator: Sendable {
             transports: ["internal"],
             credProps: options.credProps == true
         )
-        return (result, record)
+        return .local(result, record)
     }
 
     // MARK: Authentication
@@ -219,7 +239,7 @@ public struct PasskeyAuthenticator: Sendable {
         }
     }
 
-    func clampedTimeout(_ requested: Double?) -> Double {
+    package func clampedTimeout(_ requested: Double?) -> Double {
         guard let requested, requested.isFinite, requested > 0 else {
             return min(max(Self.defaultTimeoutMs, timeoutRangeMs.lowerBound), timeoutRangeMs.upperBound)
         }
@@ -233,7 +253,7 @@ public struct PasskeyAuthenticator: Sendable {
 
     /// Runs `body`, or gives up after `ms`: returns nil on timeout and cancels `body`, which
     /// must then finish promptly (a sheet closes itself when its task is cancelled).
-    static func withTimeout<T: Sendable>(ms: Double, _ body: @escaping @Sendable () async -> T) async -> T? {
+    package static func withTimeout<T: Sendable>(ms: Double, _ body: @escaping @Sendable () async -> T) async -> T? {
         await withTaskGroup(of: Race<T>.self) { group in
             group.addTask { .answered(await body()) }
             group.addTask {
