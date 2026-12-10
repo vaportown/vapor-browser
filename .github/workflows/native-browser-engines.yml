@@ -14,20 +14,34 @@ permissions:
   contents: read
 jobs:
   webkitgtk:
-    name: Local HTML in WebKitGTK 6
-    runs-on: ubuntu-24.04
+    name: WebKitGTK ${{ matrix.api }} (${{ matrix.proof }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            api: webkitgtk-6.0
+            package: libwebkitgtk-6.0-dev
+            proof: compile
+          - runner: ubuntu-22.04
+            api: webkit2gtk-4.1
+            package: libwebkit2gtk-4.1-dev
+            proof: runtime
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
       - name: Install the distribution WebKitGTK development package
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libwebkitgtk-6.0-dev xvfb xauth
-      - name: Run the shared page in an ephemeral native view
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ${{ matrix.package }} xvfb xauth
+      - name: Build the native embedding probe
         working-directory: qualification/native-engines
-        run: |
-          cc -Wall -Wextra -Werror linux.c -o "$RUNNER_TEMP/engine-probe" $(pkg-config --cflags --libs webkitgtk-6.0)
-          xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/engine-probe" page.html
+        run: cc -Wall -Wextra -Werror linux.c -o "$RUNNER_TEMP/engine-probe" $(pkg-config --cflags --libs ${{ matrix.api }})
+      - name: Run the shared page with the process sandbox enabled
+        if: matrix.proof == 'runtime'
+        working-directory: qualification/native-engines
+        run: xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/engine-probe" page.html
   webview2:
     name: Local HTML in Microsoft Edge WebView2
     runs-on: windows-2025
