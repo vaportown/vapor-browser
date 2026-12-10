@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Loading</title>
+<button id="action">Continue</button>
+<output id="result"></output>
+<script>
+  const button = document.getElementById("action");
+  button.addEventListener("click", () => {
+    document.getElementById("result").textContent = button.textContent + " complete";
+    document.title = document.getElementById("result").textContent;
+  });
+  button.click();
+</script>
