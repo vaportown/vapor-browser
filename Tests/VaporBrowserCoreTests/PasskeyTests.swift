@@ -540,4 +540,27 @@ final class PasskeyTests: XCTestCase {
         XCTAssertFalse(passkeyUserScriptJS.contains("console.log"))
         XCTAssertTrue(passkeyUserScriptJS.contains("if (!hasActivation())"), "create() needs a click or key press")
     }
+
+    func testPasskeyRecordPersistsExplicitCOSEAlgorithmAndDecodesLegacyRecords() throws {
+        let record = PasskeyRecord(
+            credentialID: Data([1, 2, 3, 4]),
+            rpID: "vapor.town",
+            origin: "https://vapor.town",
+            userName: "ada",
+            userDisplayName: "Ada",
+            createdAt: Date(timeIntervalSince1970: 1_765_000_000),
+            profile: "work",
+            keyStorage: "memory"
+        )
+        XCTAssertEqual(record.algorithm, -7)
+        let encoded = try JSONEncoder().encode(record)
+        let json = try XCTUnwrap(String(data: encoded, encoding: .utf8))
+        XCTAssertTrue(json.contains("\"algorithm\":-7"))
+        XCTAssertEqual(try JSONDecoder().decode(PasskeyRecord.self, from: encoded), record)
+
+        // Legacy saved JSON without `algorithm` decodes cleanly as ES256 (-7).
+        let legacyJSON = #"{"credentialID":"AQIDBA==","rpID":"vapor.town","origin":"https://vapor.town","userName":"ada","userDisplayName":"Ada","createdAt":786668800,"profile":"work","keyStorage":"memory"}"#
+        let decodedLegacy = try JSONDecoder().decode(PasskeyRecord.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decodedLegacy.algorithm, -7)
+    }
 }
