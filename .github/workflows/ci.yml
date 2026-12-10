@@ -127,7 +127,7 @@ jobs:
           APP="$RUNNER_TEMP/PhonePasskeyTest.app"
           bash scripts/bundle-app.sh --binary "$(swift build -c release --show-bin-path)/vapor-browser" --out "$APP"
           WORKER="$APP/Contents/MacOS/vapor-phone-passkey"
-          lipo -verify_arch "$(uname -m)" "$WORKER"
+          lipo "$WORKER" -verify_arch "$(uname -m)"
           printf '{}\n' | "$WORKER" | grep -Fx '{"event":"error","code":"unavailable"}'
 
   formal-tla:
