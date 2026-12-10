@@ -367,6 +367,35 @@ mod tests {
     }
 
     #[test]
+    fn sign_in_uses_ctap_get_assertion_with_the_site_credential_and_uv() {
+        let command = GetAssertionRequest {
+            rp_id: "webauthn.io".into(),
+            client_data_hash: vec![0; 32],
+            allow_list: vec![AllowCredentials {
+                type_: "public-key".into(),
+                id: vec![0x12, 0x34].into(),
+                transports: None,
+            }],
+            options: command_options(false, true),
+            pin_uv_auth_param: None,
+            pin_uv_auth_proto: None,
+        };
+        let expected = [
+            &[0x02, 0xa4, 0x01, 0x6b][..],
+            b"webauthn.io",
+            &[0x02, 0x58, 0x20],
+            &[0; 32],
+            &[0x03, 0x81, 0xa2, 0x62, b'i', b'd', 0x42, 0x12, 0x34, 0x64],
+            b"type",
+            &[0x6a],
+            b"public-key",
+            &[0x05, 0xa1, 0x62, b'u', b'v', 0xf5],
+        ]
+        .concat();
+        assert_eq!(command.cbor().unwrap(), expected);
+    }
+
+    #[test]
     fn discoverable_assertion_preserves_the_user_handle_and_credential_id() {
         let entity = |pairs| Value::Map(BTreeMap::from(pairs));
         let response = BTreeMap::from([
