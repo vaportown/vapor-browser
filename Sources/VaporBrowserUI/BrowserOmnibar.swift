@@ -6,9 +6,9 @@ import VaporBrowserCore
 
 enum BrowserOmnibar {
     enum Destination: Equatable {
-        case page(URL)
-        case history(String)
         case web(String)
+        case history(String)
+        case page(URL)
         case invalid
     }
     struct Suggestion {

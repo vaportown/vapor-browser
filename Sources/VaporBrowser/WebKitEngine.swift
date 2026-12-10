@@ -10,12 +10,12 @@ import WebKit
 /// Errors raised by the live macOS `WKWebView` engine.
 public enum WebKitEngineError: Error, LocalizedError, Sendable {
     case invalidURL(String)
-    case navigationFailed(String)
     case navigationTimedOut(String)
+    case screenshotEncodingFailed
     case invalidSnapshotPayload(String)
     case jsActionFailed(String)
-    case screenshotEncodingFailed
     case noOpenTabs
+    case navigationFailed(String)
     case tabCapReached(maxTabs: Int)
 
     public var errorDescription: String? {

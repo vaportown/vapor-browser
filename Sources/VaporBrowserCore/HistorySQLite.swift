@@ -8,10 +8,10 @@ import SQLite3
 /// Owned by BrowserHistoryStore's actor. Each process has its own connection.
 final class HistorySQLite {
     enum Value {
-        case text(String)
-        case int(Int64)
         case blob(Data)
+        case int(Int64)
         case null
+        case text(String)
         static func optional(_ value: String?) -> Self { value.map(Self.text) ?? .null }
     }
 
