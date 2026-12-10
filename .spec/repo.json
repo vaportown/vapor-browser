@@ -4,6 +4,7 @@
     "exclude": ["STYLE.md", "WRITING.md", "Sources/CQuickJS/**"]
   },
   "exceptions": [
+    {"name": "task", "path": "qualification/native-engines/windows/Program.cs", "reason": "System.Threading.Tasks, Task and TaskCompletionSource are .NET asynchronous control types in the Windows host fixture"},
     {"name": "account", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "account", "path": "Tests/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "task", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
