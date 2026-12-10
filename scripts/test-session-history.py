@@ -22,6 +22,9 @@ import uuid
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         body = b'<title>Garden notebooks</title><meta property="og:description" content="Planning a rose garden">'
+        if self.path == "/invoices":
+            body = (b"<table><thead><tr><th>Invoice</th><th>Month</th><th>Cents</th></tr></thead>"
+                    b"<tbody><tr><td>INV-1</td><td>October</td><td>70</td></tr></tbody></table>")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -82,6 +85,31 @@ def daemon(env):
         process.wait(timeout=15)
 
 
+def check_table_read(cli, origin):
+    opened = cli("open", origin + "/invoices", "--profile", profile)
+    request = {"function":"table.sum@1", "profile":profile, "origin":origin,
+               "pages":[{"session":opened["sessionId"], "path":"/invoices"}],
+               "columns":{"id":"Invoice", "filter":"Month", "amount":"Cents"}, "equals":"October"}
+    envelope = {"key":uuid.uuid4().hex + uuid.uuid4().hex, "request":request}
+    payload = json.dumps(envelope)
+    try:
+        first = cli("read", "--json", payload)
+        assert first["state"] == "ok" and first["result"] == {
+            "function":"table.sum@1", "pages":1, "rows":1, "matches":[{"id":"INV-1","amount":70}], "total":70}, first
+        cli("eval", opened["tabId"], """(() => {
+            const nodes = document.createDocumentFragment();
+            for (let i=0; i<16001; i++) nodes.append(document.createElement("span"));
+            document.querySelector("td").append(nodes); return true;
+        })()""")
+        envelope["key"] = uuid.uuid4().hex + uuid.uuid4().hex
+        oversized = cli("read", "--json", json.dumps(envelope))
+        assert oversized["state"] == "failed" and oversized["reason"] == "contract", oversized
+        assert cli("read", "--json", payload) == first
+        return payload, first
+    finally:
+        cli("close", opened["tabId"])
+
+
 with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, ThreadingHTTPServer(("127.0.0.1", 0), Page) as site:
     server = threading.Thread(target=site.serve_forever, daemon=True)
     server.start()
@@ -113,6 +141,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
             assert cli("history", "search", "notebooks", "--desktop") == []
+            read_payload, read_receipt = check_table_read(cli, f"http://127.0.0.1:{site.server_port}")
             if "--capture-only" in sys.argv[2:]:
                 print("PASS: headless capture and agent search")
                 sys.exit(0)
@@ -142,6 +171,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             second = cli("handoff", "request", tab, "--message", "Review the garden again")
             assert second["id"] != first["id"]
         with daemon(env) as cli:
+            assert cli("read", "--json", read_payload) == read_receipt
             interrupted = cli("handoff", "status", second["id"])
             assert interrupted["status"] == "interrupted" and interrupted["finishedAt"]
             assert cli("handoff", "status", first["id"])["status"] == "cancelled"

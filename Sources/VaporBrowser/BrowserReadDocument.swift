@@ -1,10 +1,10 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: FSL-1.1-MIT
 
-extension BrowserRead {
+extension WebKitEngine {
     // Fixed source in an isolated main-frame world. Inputs enter through WebKit's argument bridge.
     // Read bounded text nodes only. No calls into page scripts, network, controls, or storage.
-    public static let tableSumScript = """
+    static let tableSumScript = """
     if (location.href !== expected || document.readyState === "loading") return null;
     // Count every node, including non-text descendants, before using any live table collection.
     const tree = document.createTreeWalker(document, NodeFilter.SHOW_ALL);

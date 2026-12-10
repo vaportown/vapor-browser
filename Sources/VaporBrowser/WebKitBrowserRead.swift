@@ -21,7 +21,7 @@ extension WebKitEngine {
                     }
                     let value: Any?
                     do {
-                        value = try await tab.webView.callAsyncJavaScript(BrowserRead.tableSumScript, arguments: [
+                        value = try await tab.webView.callAsyncJavaScript(Self.tableSumScript, arguments: [
                             "expected": expected, "next": next, "names": [request.columns.id, request.columns.filter, request.columns.amount],
                             "wanted": request.equals,
                         ], in: nil, contentWorld: .world(name: "VaporBrowserTableRead"))

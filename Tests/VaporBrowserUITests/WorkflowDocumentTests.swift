@@ -168,36 +168,6 @@ final class WorkflowDocumentTests: XCTestCase {
         }
     }
 
-    func testTableReadBoundsNonTextNodesBeforeInspectingTheTable() async throws {
-        NativeTestApplication.start()
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let page = WKWebView(frame: .zero, configuration: config)
-        let url = URL(string: "https://billing.example/invoices")!
-        let loaded = expectation(description: "billing fixture loaded")
-        let delegate = PageLoad(loaded)
-        page.navigationDelegate = delegate
-        page.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
-            <table><thead><tr><th>Invoice</th><th>Month</th><th>Cents</th></tr></thead>
-            <tbody><tr><td>INV-1</td><td>October</td><td>70</td></tr></tbody></table>
-            """)
-        await fulfillment(of: [loaded], timeout: 5)
-        func read() async throws -> String? {
-            try await page.callAsyncJavaScript(BrowserRead.tableSumScript, arguments: [
-                "expected": url.absoluteString, "next": "", "names": ["Invoice", "Month", "Cents"], "wanted": "October"
-            ], in: nil, contentWorld: .world(name: "VaporBrowserTableRead")) as? String
-        }
-        let first = try await read()
-        XCTAssertNotNil(first)
-        _ = try await page.evaluateJavaScript("""
-            const nodes = document.createDocumentFragment();
-            for (let i = 0; i < 16001; i++) nodes.append(document.createElement("span"));
-            document.querySelector("td").append(nodes); true
-            """)
-        let oversized = try await read()
-        XCTAssertNil(oversized)
-    }
-
     private final class PageLoad: NSObject, WKNavigationDelegate {
         let loaded: XCTestExpectation
         init(_ loaded: XCTestExpectation) { self.loaded = loaded }
