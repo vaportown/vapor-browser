@@ -59,6 +59,10 @@ public enum PasskeyNotice: String, Equatable, Sendable {
 /// A stored passkey's details that are not secret: what a listing or a sheet shows. The private
 /// key and the user handle stay in the `PasskeyStore` as a `PasskeySecret`.
 public struct PasskeyRecord: Codable, Equatable, Sendable {
+    /// Default COSE algorithm identifier (`ES256`, `-7`) for records saved before explicit
+    /// algorithm tagging was persisted.
+    public static let defaultAlgorithm = -7
+
     public let credentialID: Data
     public let rpID: String
     /// The serialized origin of the page that saved the passkey. Nil for a record saved before
@@ -70,9 +74,11 @@ public struct PasskeyRecord: Codable, Equatable, Sendable {
     public let profile: String
     /// Where the private key lives: `secure-enclave`, `keychain`, or `memory`.
     public let keyStorage: String
+    /// Explicit COSE algorithm identifier (`-7` for ES256; future post-quantum COSE codes plug in here).
+    public let algorithm: Int
 
     public init(credentialID: Data, rpID: String, origin: String?, userName: String, userDisplayName: String,
-                createdAt: Date, profile: String, keyStorage: String) {
+                createdAt: Date, profile: String, keyStorage: String, algorithm: Int = Self.defaultAlgorithm) {
         self.credentialID = credentialID
         self.rpID = rpID
         self.origin = origin
@@ -81,6 +87,24 @@ public struct PasskeyRecord: Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.profile = profile
         self.keyStorage = keyStorage
+        self.algorithm = algorithm
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case credentialID, rpID, origin, userName, userDisplayName, createdAt, profile, keyStorage, algorithm
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.credentialID = try c.decode(Data.self, forKey: .credentialID)
+        self.rpID = try c.decode(String.self, forKey: .rpID)
+        self.origin = try c.decodeIfPresent(String.self, forKey: .origin)
+        self.userName = try c.decode(String.self, forKey: .userName)
+        self.userDisplayName = try c.decode(String.self, forKey: .userDisplayName)
+        self.createdAt = try c.decode(Date.self, forKey: .createdAt)
+        self.profile = try c.decode(String.self, forKey: .profile)
+        self.keyStorage = try c.decode(String.self, forKey: .keyStorage)
+        self.algorithm = try c.decodeIfPresent(Int.self, forKey: .algorithm) ?? Self.defaultAlgorithm
     }
 
     /// The credential ID as sites and the CLI show it.
