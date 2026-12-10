@@ -212,7 +212,7 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
                     alg: ES256,
                 }],
                 exclude_list: exclude_credentials,
-                options: command_options(true, built_in_uv),
+                options: Some(command_options(true, built_in_uv)),
                 pin_uv_auth_param: None,
                 pin_uv_auth_proto: None,
                 enterprise_attest: None,
@@ -235,7 +235,7 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
                 rp_id,
                 client_data_hash,
                 allow_list: allow_credentials,
-                options: command_options(false, built_in_uv),
+                options: Some(command_options(false, built_in_uv)),
                 pin_uv_auth_param: None,
                 pin_uv_auth_proto: None,
             };
@@ -249,15 +249,18 @@ async fn exchange(request: Request) -> Result<Event, Failure> {
     }
 }
 
-fn command_options(discoverable: bool, built_in_uv: bool) -> Option<BTreeMap<String, bool>> {
+fn command_options(creating: bool, built_in_uv: bool) -> BTreeMap<String, bool> {
     let mut options = BTreeMap::new();
-    if discoverable {
+    if creating {
         options.insert("rk".into(), true);
+    } else {
+        // WebKit explicitly requests user presence on an interactive getAssertion.
+        options.insert("up".into(), true);
     }
     if built_in_uv {
         options.insert("uv".into(), true);
     }
-    (!options.is_empty()).then_some(options)
+    options
 }
 
 fn phone_response_error(error: WebauthnCError) -> Failure {
@@ -354,20 +357,28 @@ mod tests {
 
     #[test]
     fn hybrid_commands_request_built_in_verification_when_the_phone_advertises_it() {
-        let registration = command_options(true, true).unwrap();
-        assert_eq!(registration.get("rk"), Some(&true));
-        assert_eq!(registration.get("uv"), Some(&true));
-        let sign_in = command_options(false, true).unwrap();
-        assert_eq!(sign_in, BTreeMap::from([("uv".into(), true)]));
+        let registration = command_options(true, true);
+        assert_eq!(
+            registration,
+            BTreeMap::from([("rk".into(), true), ("uv".into(), true)])
+        );
+        let sign_in = command_options(false, true);
+        assert_eq!(
+            sign_in,
+            BTreeMap::from([("up".into(), true), ("uv".into(), true)])
+        );
         assert_eq!(
             command_options(true, false),
-            Some(BTreeMap::from([("rk".into(), true)]))
+            BTreeMap::from([("rk".into(), true)])
         );
-        assert_eq!(command_options(false, false), None);
+        assert_eq!(
+            command_options(false, false),
+            BTreeMap::from([("up".into(), true)])
+        );
     }
 
     #[test]
-    fn sign_in_uses_ctap_get_assertion_with_the_site_credential_and_uv() {
+    fn sign_in_sends_webkits_explicit_user_presence_with_the_site_credential_and_uv() {
         let command = GetAssertionRequest {
             rp_id: "webauthn.io".into(),
             client_data_hash: vec![0; 32],
@@ -376,7 +387,7 @@ mod tests {
                 id: vec![0x12, 0x34].into(),
                 transports: None,
             }],
-            options: command_options(false, true),
+            options: Some(command_options(false, true)),
             pin_uv_auth_param: None,
             pin_uv_auth_proto: None,
         };
@@ -389,7 +400,7 @@ mod tests {
             b"type",
             &[0x6a],
             b"public-key",
-            &[0x05, 0xa1, 0x62, b'u', b'v', 0xf5],
+            &[0x05, 0xa2, 0x62, b'u', b'p', 0xf5, 0x62, b'u', b'v', 0xf5],
         ]
         .concat();
         assert_eq!(command.cbor().unwrap(), expected);
