@@ -54,6 +54,8 @@ public enum PasskeyNotice: String, Equatable, Sendable {
     case needsPerson
     /// A frame inside the page asked; passkeys are served to the main page only.
     case frame
+    case phoneBluetooth
+    case phoneUnavailable
 }
 
 /// A stored passkey's details that are not secret: what a listing or a sheet shows. The private
@@ -207,14 +209,16 @@ public struct PasskeyRequestOptions: Codable, Equatable, Sendable {
     public let rpId: String?
     public let allowCredentials: [PasskeyCredentialDescriptor]?
     public let userVerification: String?
+    public let hints: [String]?
 
     public init(challenge: String, timeout: Double? = nil, rpId: String? = nil,
-                allowCredentials: [PasskeyCredentialDescriptor]? = nil, userVerification: String? = nil) {
+                allowCredentials: [PasskeyCredentialDescriptor]? = nil, userVerification: String? = nil, hints: [String]? = nil) {
         self.challenge = challenge
         self.timeout = timeout
         self.rpId = rpId
         self.allowCredentials = allowCredentials
         self.userVerification = userVerification
+        self.hints = hints
     }
 }
 
@@ -228,6 +232,7 @@ public struct PasskeyRegistrationResult: Codable, Equatable, Sendable {
     public let publicKeyAlgorithm: Int
     public let transports: [String]
     public let credProps: Bool
+    public var authenticatorAttachment: String? = nil
 }
 
 /// An assertion, binary members base64url-encoded for the page script.
@@ -236,7 +241,8 @@ public struct PasskeyAssertionResult: Codable, Equatable, Sendable {
     public let clientDataJSON: String
     public let authenticatorData: String
     public let signature: String
-    public let userHandle: String
+    public let userHandle: String?
+    public var authenticatorAttachment: String? = nil
 }
 
 /// What the consent sheet shows before a passkey is saved.
@@ -282,8 +288,22 @@ public protocol PasskeyPresence: Sendable {
     func personCanRespond() async -> Bool
     /// Asks the person to approve saving a passkey. Must return false when cancelled.
     func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool
+    /// Offers the phone alongside the Mac when both can create the passkey.
+    func chooseCreation(_ request: PasskeyCreationRequest, offersPhone: Bool) async -> PasskeyCreationChoice
     /// Asks the person to approve signing in with a passkey a different page saved.
     func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool
     /// Asks the person which of several passkeys `origin` may sign in with; nil when they decline.
     func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int?
+}
+
+public enum PasskeyCreationChoice: Sendable {
+    case mac
+    case phone
+    case cancel
+}
+
+extension PasskeyPresence {
+    public func chooseCreation(_ request: PasskeyCreationRequest, offersPhone: Bool) async -> PasskeyCreationChoice {
+        await confirmCreation(request) ? .mac : .cancel
+    }
 }

@@ -10,6 +10,10 @@ All notable changes to Vapor Browser are documented in this file.
 - `setup-agents` leaves alone any instructions or skill file it cannot read as UTF-8 text, and reports that harness as skipped. It writes through symlinked files, so a `CLAUDE.md` or `AGENTS.md` kept in a dotfiles repository stays a link. It overwrites or removes a `SKILL.md` only when its frontmatter names `vapor-browser`, and installs the rules either way.
 - The installed rules and skill are rewritten for any person who installs Vapor Browser, and they say when Playwright or Chrome is the better tool.
 
+## 0.8.1
+
+- Added an opt-in phone passkey preview for agent tabs. Use your phone to create a passkey or sign in by scanning a QR code.
+
 ## 0.8.0
 
 - **Anonymous usage reporting in official releases.** Vapor Browser sends subcommand names, feature use, update results, and scrubbed crash reports to `vapor.town`, after a one-time notice in the terminal or a notice in the desktop window that stays until you dismiss it. It never sends URLs, page content, selectors, profile names, or typed text. Run `vapor-browser telemetry disable`, or set `VAPOR_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`, to turn it off. The setting in `~/.config/vapor/telemetry.json` is shared with the `vapor` CLI. Source builds, forks, and debug builds never send.

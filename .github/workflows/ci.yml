@@ -42,7 +42,7 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
           DIFF="$(git diff --name-only "$BASE" "$HEAD")"
-          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
+          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
           echo "$DIFF" | grep -Eq '^(specs/|Sources/|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
 
   macos:
@@ -121,6 +121,14 @@ jobs:
         run: |
           BIN="$(swift build -c release --show-bin-path)"
           python3 scripts/check-remote-view-fence.py --binary "$BIN/vapor-browser" --binary "$BIN/vapor-engram-worker"
+      - name: Test and package the phone passkey worker
+        run: |
+          bash scripts/build-phone-passkeys.sh --test
+          APP="$RUNNER_TEMP/PhonePasskeyTest.app"
+          bash scripts/bundle-app.sh --binary "$(swift build -c release --show-bin-path)/vapor-browser" --out "$APP"
+          WORKER="$APP/Contents/MacOS/vapor-phone-passkey"
+          lipo -verify_arch "$(uname -m)" "$WORKER"
+          printf '{}\n' | "$WORKER" | grep -Fx '{"event":"error","code":"unavailable"}'
 
   formal-tla:
     name: Formal (TLA+ model check & trace validation)

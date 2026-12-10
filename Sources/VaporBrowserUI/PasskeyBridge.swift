@@ -38,6 +38,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Called when a request fails for a reason the handoff footer explains.
     public var onNotice: ((PasskeyNotice) -> Void)?
     public var onEvent: ((PasskeyEvent) -> Void)?
+    package var phonePasskeys: (any PhonePasskeySession)?
     private var running: [String: Task<Void, Never>] = [:]
 
     public init(profile: String, store: any PasskeyStore, presence: any PasskeyPresence) {
@@ -70,7 +71,6 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Ends every running ceremony, closing any sheet it shows. Called when the page goes away.
     public func cancelAll() {
         for task in running.values { task.cancel() }
-        running.removeAll()
     }
 
     public func userContentController(
@@ -86,15 +86,19 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         let frame = message.frameInfo
         guard frame.isMainFrame else {
-            if op != "abort" {
+            if op != "abort", op != "hybrid-capability" {
                 report(PasskeyEvent(operation: op, rpID: nil, credentialPrefix: nil, error: "frame"))
                 onNotice?(.frame)
             }
             replyHandler(Self.failure(.notAllowed("Vapor Browser serves passkeys to the top-level page only, not to frames.")), nil)
             return
         }
+        if op == "hybrid-capability" {
+            replyHandler(["available": phonePasskeys?.isAvailable == true], nil)
+            return
+        }
         if op == "abort" {
-            running.removeValue(forKey: id)?.cancel()
+            running[id]?.cancel()
             replyHandler(["ok": true], nil)
             return
         }
@@ -120,41 +124,99 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        let authenticator = self.authenticator
-        let presence = self.presence
-        let profile = self.profile
+        let started = ContinuousClock.now
         running[id] = Task { [weak self] in
+            guard let self else { replyHandler(Self.failure(.abort), nil); return }
             let reply: [String: Any]
             do {
+                let credential: Any
                 if op == "create" {
                     let options = try Self.decode(PasskeyCreationOptions.self, payload)
-                    let (result, record) = try await authenticator.register(options, origin: origin, profile: profile, presence: presence)
-                    if Task.isCancelled {
-                        // The page aborted, navigated, or closed while the passkey was saved: it
-                        // will never receive the credential, so take the passkey out again.
-                        _ = try? authenticator.store.delete(profile: profile, credentialID: record.credentialID)
-                        throw PasskeyError.abort
-                    }
-                    self?.report(PasskeyEvent(operation: "saved", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
-                    reply = ["ok": true, "credential": try Self.object(result)]
+                    credential = try Self.object(await register(options, origin: origin, started: started))
                 } else {
                     let options = try Self.decode(PasskeyRequestOptions.self, payload)
-                    let (result, record) = try await authenticator.authenticate(options, origin: origin, profile: profile, presence: presence)
-                    self?.report(PasskeyEvent(operation: "used", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
-                    reply = ["ok": true, "credential": try Self.object(result)]
+                    credential = try Self.object(await authenticate(options, origin: origin, started: started))
                 }
+                reply = ["ok": true, "credential": credential]
             } catch let error as PasskeyError {
                 let failure = Task.isCancelled ? PasskeyError.abort : error
-                self?.report(PasskeyEvent(operation: op == "create" ? "creation" : "sign-in", rpID: origin.host,
-                                          credentialPrefix: nil, error: failure.domExceptionName))
-                if let notice = failure.notice { self?.onNotice?(notice) }
+                report(PasskeyEvent(operation: op == "create" ? "creation" : "sign-in", rpID: origin.host,
+                                    credentialPrefix: nil, error: failure.domExceptionName))
+                if let notice = failure.notice { onNotice?(notice) }
                 reply = Self.failure(failure)
             } catch {
-                reply = Self.failure(.notAllowed("Vapor Browser could not complete the passkey request."))
+                reply = Self.failure(Task.isCancelled ? .abort : .notAllowed("Vapor Browser could not complete the passkey request."))
             }
-            self?.running[id] = nil
+            running[id] = nil
             replyHandler(reply, nil)
         }
+    }
+
+    private func register(
+        _ options: PasskeyCreationOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant
+    ) async throws -> PasskeyRegistrationResult {
+        let route = try await authenticator.registration(
+            options, origin: origin, profile: profile, presence: presence, offersPhone: phonePasskeys?.isAvailable == true
+        )
+        switch route {
+        case .local(let result, let record):
+            if Task.isCancelled {
+                // The page has gone away and will never receive the newly saved credential.
+                _ = try? authenticator.store.delete(profile: profile, credentialID: record.credentialID)
+                throw PasskeyError.abort
+            }
+            report(PasskeyEvent(operation: "saved", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
+            return result
+        case .phone(let approved):
+            try Task.checkCancellation()
+            guard let phonePasskeys else { throw PasskeyError.abort }
+            let request = try PhonePasskeyRequest(options, origin: origin)
+            let deadline = started.advanced(by: .milliseconds(Int(authenticator.clampedTimeout(options.timeout))))
+            let response = try await phonePasskeys.perform(request, approved: approved, deadline: deadline)
+            try Task.checkCancellation()
+            guard case .registration(let data, let key) = response else { throw PasskeyError.abort }
+            let result = try request.registration(authenticatorData: data, publicKey: key)
+            report(PasskeyEvent(operation: "saved on phone", rpID: request.rpID, credentialPrefix: nil, error: nil))
+            return result
+        }
+    }
+
+    private func authenticate(
+        _ options: PasskeyRequestOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant
+    ) async throws -> PasskeyAssertionResult {
+        let phone = phonePasskeys?.isAvailable == true ? phonePasskeys : nil
+        let offerPhone = options.allowCredentials?.contains { descriptor in
+            guard descriptor.type == "public-key" else { return false }
+            guard let transports = descriptor.transports, !transports.isEmpty else { return true }
+            return transports.contains("hybrid") || transports.contains("internal")
+        } ?? true
+        var preferPhone = false
+        if options.hints?.first == "hybrid", phone != nil {
+            preferPhone = await presence.personCanRespond()
+        }
+        if !preferPhone {
+            do {
+                let (result, record) = try await authenticator.authenticate(options, origin: origin, profile: profile, presence: presence)
+                try Task.checkCancellation()
+                report(PasskeyEvent(operation: "used", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
+                return result
+            } catch let error as PasskeyError {
+                guard phone != nil, options.allowCredentials?.isEmpty != false || offerPhone,
+                      error.notice == .noSavedPasskey || error.notice == .otherDevice,
+                      await presence.personCanRespond() else { throw error }
+            }
+        }
+
+        try Task.checkCancellation()
+        guard let phone else { throw PasskeyError.abort }
+        let request = try PhonePasskeyRequest(options, origin: origin)
+        let deadline = started.advanced(by: .milliseconds(Int(authenticator.clampedTimeout(options.timeout))))
+        let response = try await phone.perform(request, approved: false, deadline: deadline)
+        try Task.checkCancellation()
+        guard case .assertion(let id, let data, let signature, let userHandle) = response else { throw PasskeyError.abort }
+        let result = try request.assertion(id: id, authenticatorData: data, signature: signature, userHandle: userHandle)
+        report(PasskeyEvent(operation: "used from phone", rpID: request.rpID, credentialPrefix: nil, error: nil))
+        return result
     }
 
     private func report(_ event: PasskeyEvent) {
@@ -209,14 +271,33 @@ public final class WindowPasskeyPresence: PasskeyPresence {
         return accepted
     }
 
+    public func chooseCreation(_ request: PasskeyCreationRequest, offersPhone: Bool) async -> PasskeyCreationChoice {
+        guard offersPhone else { return await confirmCreation(request) ? .mac : .cancel }
+        guard let window else { return .cancel }
+        if let until = refuseSavesUntil, now() < until { return .cancel }
+        let text = Self.consentText(request, choosingLocation: true)
+        let choice = await prompt.choose(
+            in: window, title: text.title, detail: text.detail,
+            options: ["Save on this Mac", "Use phone"], armAfter: armDelay
+        )
+        switch choice {
+        case 0: return .mac
+        case 1: return .phone
+        default:
+            if !Task.isCancelled { refuseSavesUntil = now().addingTimeInterval(cancelCooldown) }
+            return .cancel
+        }
+    }
+
     /// The consent sheet's copy. Page-supplied names are cleaned and shortened.
-    static func consentText(_ request: PasskeyCreationRequest) -> (title: String, detail: String) {
+    static func consentText(_ request: PasskeyCreationRequest, choosingLocation: Bool = false) -> (title: String, detail: String) {
         let site = display(request.rpID, limit: 120)
         let user = display(request.userName.isEmpty ? request.userDisplayName : request.userName, limit: 80)
         let profile = display(request.profile, limit: 80)
         let shortTitle = "Save a passkey for \(site)?"
         let title = shortTitle.utf8.count <= 96 ? shortTitle : "Save a passkey?"
-        var detail = "Agents using profile \(profile) can then sign in to \(site) as \(user.isEmpty ? "this user" : user). "
+        let introduction = choosingLocation ? "If you save on this Mac, agents" : "Agents"
+        var detail = "\(introduction) using profile \(profile) can then sign in to \(site) as \(user.isEmpty ? "this user" : user). "
             + "The passkey stays on this Mac."
         if request.alreadyRegistered {
             detail += " The site says this profile already has its passkey, so Vapor Browser tells it so and saves nothing."

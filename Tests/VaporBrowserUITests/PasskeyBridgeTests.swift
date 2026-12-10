@@ -310,6 +310,131 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertTrue(try store.records(profile: "fixture", rpID: nil).isEmpty)
     }
 
+    @MainActor
+    func testPhonePasskeyRoundTrip() async throws {
+        NativeTestApplication.start()
+        let controller = WKUserContentController()
+        let store = InMemoryPasskeyStore()
+        let bridge = PasskeyBridge(profile: "fixture", store: store, presence: ApprovingPresence())
+        @MainActor final class Phone: PhonePasskeySession {
+            var isAvailable = false
+            let answer: (PhonePasskeyRequest) throws -> PhonePasskeyReply
+
+            init(answer: @escaping (PhonePasskeyRequest) throws -> PhonePasskeyReply) { self.answer = answer }
+
+            func perform(_ request: PhonePasskeyRequest, approved: Bool, deadline: ContinuousClock.Instant) async throws -> PhonePasskeyReply {
+                try answer(request)
+            }
+        }
+        let key = P256.Signing.PrivateKey()
+        let credentialID = Data([6, 7, 8])
+        let userHandle = Data([9, 10, 11])
+        let phone = Phone { request in
+            let flags = WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified
+            if request.operation == .create {
+                var authData = WebAuthnEncoding.authenticatorData(
+                    rpID: request.rpID, flags: flags, signCount: 0, attestedCredential: (credentialID, key.publicKey)
+                )
+                authData[37] = 0xff
+                return .registration(authenticatorData: Base64URL.encode(authData),
+                                     publicKey: Base64URL.encode(key.publicKey.x963Representation))
+            }
+            let authData = WebAuthnEncoding.authenticatorData(rpID: request.rpID, flags: flags, signCount: 0)
+            let hash = try XCTUnwrap(Base64URL.decode(request.clientDataHash))
+            let signature = try key.signature(for: authData + hash)
+            return .assertion(id: Base64URL.encode(credentialID), authenticatorData: Base64URL.encode(authData),
+                              signature: Base64URL.encode(signature.derRepresentation), userHandle: Base64URL.encode(userHandle))
+        }
+        bridge.phonePasskeys = phone
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let webView = try await load(controller: controller)
+
+        let isAvailable = """
+            return { available: (await self.webkit.messageHandlers.vaporPasskey.postMessage({
+                op: 'hybrid-capability', id: 'hybrid-capability'
+            })).available };
+            """
+        let before = try await run(webView, isAvailable, arguments: [:])
+        XCTAssertEqual(before["available"] as? Bool, false)
+        phone.isAvailable = true
+        let after = try await run(webView, isAvailable, arguments: [:])
+        XCTAssertEqual(after["available"] as? Bool, true)
+
+        let created = try await run(webView, """
+            const cred = await navigator.credentials.create({ publicKey: {
+              rp: { id: 'example.test', name: 'Example' },
+              user: { id: new Uint8Array([9, 10, 11]), name: 'ada@example.test', displayName: 'Ada' },
+              challenge: new Uint8Array([1, 2, 3]),
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+              authenticatorSelection: { authenticatorAttachment: 'cross-platform', userVerification: 'required' }
+            } });
+            return { id: cred.id, attachment: cred.authenticatorAttachment,
+              transports: cred.response.getTransports(), authData: b64(cred.response.getAuthenticatorData()),
+              publicKey: b64(cred.response.getPublicKey()), clientData: b64(cred.response.clientDataJSON) };
+            """, arguments: [:])
+        XCTAssertEqual(created["attachment"] as? String, "cross-platform")
+        XCTAssertEqual(created["transports"] as? [String], ["hybrid"])
+        XCTAssertEqual(created["id"] as? String, Base64URL.encode(credentialID))
+        XCTAssertEqual(try decoded(created["authData"])[37..<53], WebAuthnEncoding.aaguid)
+        try assertClientData(decoded(created["clientData"]), type: "webauthn.create", challenge: Data([1, 2, 3]))
+        XCTAssertTrue(try store.records(profile: "fixture", rpID: nil).isEmpty)
+
+        let assertion = try await run(webView, """
+            const cred = await navigator.credentials.get({ publicKey: {
+              rpId: 'example.test', challenge: new Uint8Array([4, 5, 6]), userVerification: 'required'
+            } });
+            return { attachment: cred.toJSON().authenticatorAttachment, id: cred.id,
+              authData: b64(cred.response.authenticatorData), clientData: b64(cred.response.clientDataJSON),
+              signature: b64(cred.response.signature), userHandle: b64(cred.response.userHandle) };
+            """, arguments: [:])
+        XCTAssertEqual(assertion["attachment"] as? String, "cross-platform")
+        XCTAssertEqual(assertion["id"] as? String, Base64URL.encode(credentialID))
+        XCTAssertEqual(try decoded(assertion["userHandle"]), userHandle)
+        let clientData = try decoded(assertion["clientData"])
+        try assertClientData(clientData, type: "webauthn.get", challenge: Data([4, 5, 6]))
+        let publicKey = try P256.Signing.PublicKey(derRepresentation: decoded(created["publicKey"]))
+        let signature = try P256.Signing.ECDSASignature(derRepresentation: decoded(assertion["signature"]))
+        XCTAssertTrue(try publicKey.isValidSignature(signature, for: decoded(assertion["authData"]) + Data(SHA256.hash(data: clientData))))
+    }
+
+    @MainActor
+    func testCancellingPhonePasskeyClosesSheetAndCancelsWorker() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 720, height: 480),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let (workerEvents, events) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingOldest(2))
+        let phone = WindowPhonePasskeys(window: window, enabled: { true }) { _, status in
+            try status(.qr("FIDO:/12345678901234567890123456"))
+            events.yield("started")
+            defer { events.yield("finished"); events.finish() }
+            try await Task.sleep(for: .seconds(30))
+            throw PasskeyError.abort
+        }
+        let request = try PhonePasskeyRequest(
+            .init(challenge: "AQ"), origin: .init(scheme: "https", host: "example.test", port: nil)
+        )
+        window.showOffscreen()
+        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(5))) }
+        let sheet = try await attachedSheet(window)
+        var worker = workerEvents.makeAsyncIterator()
+        let started = await worker.next()
+        XCTAssertEqual(started, "started")
+        XCTAssertTrue(labels(in: sheet).contains("Scan with your phone’s camera."))
+        ceremony.cancel()
+        do {
+            _ = try await ceremony.value
+            XCTFail("A cancelled ceremony returned a credential.")
+        } catch let error as PasskeyError {
+            XCTAssertEqual(error, .abort)
+        }
+        XCTAssertNil(window.attachedSheet)
+        let finished = await worker.next()
+        XCTAssertEqual(finished, "finished")
+    }
+
     // MARK: Helpers
 
     /// Runs one create() in the page and returns its error name, or "resolved".

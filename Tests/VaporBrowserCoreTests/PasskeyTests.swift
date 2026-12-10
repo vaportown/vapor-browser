@@ -292,7 +292,7 @@ final class PasskeyTests: XCTestCase {
         let (assertion, used) = try await authenticator.authenticate(request(), origin: origin, profile: "claude:work", presence: presence)
         XCTAssertEqual(used, record)
         XCTAssertEqual(assertion.id, created.id)
-        XCTAssertEqual(Base64URL.decode(assertion.userHandle), Data([7, 7, 7]))
+        XCTAssertEqual(Base64URL.decode(try XCTUnwrap(assertion.userHandle)), Data([7, 7, 7]))
         let assertionData = try XCTUnwrap(Base64URL.decode(assertion.authenticatorData))
         let assertionClient = try XCTUnwrap(Base64URL.decode(assertion.clientDataJSON))
         XCTAssertEqual(assertionData.prefix(32), Data(SHA256.hash(data: Data("example.com".utf8))))

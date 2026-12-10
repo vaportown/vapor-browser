@@ -179,6 +179,7 @@ public let passkeyUserScriptJS = #"""
     rpId: optionalString(pk.rpId),
     allowCredentials: descriptors(pk.allowCredentials, 'allowCredentials'),
     userVerification: optionalString(pk.userVerification),
+    hints: strings(pk.hints),
   });
 
   const fail = (name, message) => name === 'TypeError' ? new TypeErrorC(message) : new DOMExceptionC(message, name);
@@ -203,17 +204,17 @@ public let passkeyUserScriptJS = #"""
   const AttestationC = ensureInterface('AuthenticatorAttestationResponse', ResponseC);
   const AssertionC = ensureInterface('AuthenticatorAssertionResponse', ResponseC);
 
-  const credential = (id, response, responseJSON, extensions) => {
+  const credential = (id, response, responseJSON, extensions, authenticatorAttachment) => {
     const rawId = decode(id);
     const cred = create(PKC.prototype);
     own(cred, 'id', id, true);
     own(cred, 'rawId', rawId, true);
     own(cred, 'type', 'public-key', true);
     own(cred, 'response', response, true);
-    own(cred, 'authenticatorAttachment', 'platform', true);
+    own(cred, 'authenticatorAttachment', authenticatorAttachment, true);
     own(cred, 'getClientExtensionResults', function getClientExtensionResults() { return extensions(); });
     own(cred, 'toJSON', function toJSON() {
-      return { id, rawId: id, type: 'public-key', authenticatorAttachment: 'platform', response: responseJSON(), clientExtensionResults: extensions() };
+      return { id, rawId: id, type: 'public-key', authenticatorAttachment, response: responseJSON(), clientExtensionResults: extensions() };
     });
     return cred;
   };
@@ -235,19 +236,19 @@ public let passkeyUserScriptJS = #"""
     });
     own(response, 'toJSON', function toJSON() { return json(); });
     const credProps = !!r.credProps;
-    return credential(StringC(r.id), response, json, () => credProps ? { credProps: { rk: true } } : {});
+    return credential(StringC(r.id), response, json, () => credProps ? { credProps: { rk: true } } : {}, r.authenticatorAttachment || 'platform');
   };
   const assertion = (r) => {
     const response = create(prototypeOf(AssertionC, O.prototype));
     own(response, 'clientDataJSON', decode(r.clientDataJSON), true);
     own(response, 'authenticatorData', decode(r.authenticatorData), true);
     own(response, 'signature', decode(r.signature), true);
-    own(response, 'userHandle', decode(r.userHandle), true);
+    own(response, 'userHandle', r.userHandle == null ? null : decode(r.userHandle), true);
     const json = () => ({
       clientDataJSON: r.clientDataJSON, authenticatorData: r.authenticatorData, signature: r.signature, userHandle: r.userHandle,
     });
     own(response, 'toJSON', function toJSON() { return json(); });
-    return credential(StringC(r.id), response, json, () => ({}));
+    return credential(StringC(r.id), response, json, () => ({}), r.authenticatorAttachment || 'platform');
   };
 
   const nonce = StringC(Math.random()).slice(2, 12);
@@ -329,12 +330,17 @@ public let passkeyUserScriptJS = #"""
   lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() { return resolved(false); });
   if (typeof PKC.getClientCapabilities === 'function') {
     lock(PKC, 'getClientCapabilities', function getClientCapabilities() {
-      return resolved({
-        conditionalCreate: false, conditionalGet: false, hybridTransport: false,
+      const capabilities = (hybridTransport) => ({
+        conditionalCreate: false, conditionalGet: false, hybridTransport,
         passkeyPlatformAuthenticator: !inFrame, userVerifyingPlatformAuthenticator: !inFrame,
         relatedOrigins: false, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
         signalUnknownCredential: false, 'extension:credProps': true,
       });
+      if (inFrame) return resolved(capabilities(false));
+      return apply(then, post({ op: 'hybrid-capability', id: 'hybrid-capability' }), [
+        (answer) => capabilities(!!(answer && answer.available === true)),
+        () => capabilities(false),
+      ]);
     });
   }
 })();
