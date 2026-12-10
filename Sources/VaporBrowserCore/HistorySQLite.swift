@@ -57,6 +57,11 @@ final class HistorySQLite {
             let version = try rows("PRAGMA user_version") { $0.number(0) }.first
             guard version == 0 || version == 1 else { throw BrowserHistoryError.unsupportedSchema }
             if version == 0 { try exec(Self.schema) }
+            try exec("""
+                CREATE TABLE IF NOT EXISTS browser_reads(key TEXT PRIMARY KEY, signature TEXT NOT NULL,
+                    state TEXT NOT NULL, result TEXT, reason TEXT, created INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS browser_reads_age ON browser_reads(created);
+                """)
         }
     }
 

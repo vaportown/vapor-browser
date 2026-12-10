@@ -795,7 +795,7 @@ public final class WebKitEngine: BrowserEngine {
                     profile: record.profile,
                     url: (liveURL?.isEmpty == false) ? liveURL! : record.url,
                     title: (liveTitle?.isEmpty == false) ? liveTitle! : record.title,
-                    epoch: record.epoch
+                    epoch: record.epoch, sessionId: handle.historySession?.id
                 )
             }
             return BrowserTabInfo(record: record)
@@ -918,7 +918,7 @@ public final class WebKitEngine: BrowserEngine {
                 url: finalURL.isEmpty ? record.url : finalURL,
                 title: finalTitle,
                 epoch: record.epoch,
-                warning: timeoutWarning
+                sessionId: handle.historySession?.id, warning: timeoutWarning
             )
         }
     }
@@ -948,7 +948,7 @@ public final class WebKitEngine: BrowserEngine {
                 profile: record.profile,
                 url: finalURL.isEmpty ? record.url : finalURL,
                 title: finalTitle,
-                epoch: record.epoch
+                epoch: record.epoch, sessionId: handle.historySession?.id
             )
         }
     }
@@ -1418,6 +1418,12 @@ public final class WebKitEngine: BrowserEngine {
             "profiles": .array(profileEntries),
             "persistedStoreCount": .int(Int64(persistedIdentifiers.count)),
         ])
+    }
+
+    func readTabID(session: String) throws -> String {
+        let id = UUID(uuidString: session)?.uuidString
+        guard let id, let tab = tabs.values.first(where: { $0.historySession?.id == id }) else { throw BrowserReadFailure.scope }
+        return tab.tabId
     }
 
     func workflowTab(_ id: String) throws -> TabHandle { try requireTabHandle(tabId: id) }

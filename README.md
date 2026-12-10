@@ -165,6 +165,10 @@ Select **Start teaching** in the native window and demonstrate up to 32 clicks a
 
 `teach` also writes an editable `transform.js` module that maps named string inputs to the demonstrated steps inside an isolated QuickJS worker. The worker enforces CPU, heap, and output caps with zero network or browser APIs. During `run`, you review and approve text fills in the native window and perform clicks on the visible control. If an invocation is interrupted, `run` returns `needsReview` so you can verify the page state before resuming at the first unverified step. All three commands are exposed over MCP as `browser_teach`, `browser_capabilities`, and `browser_run`.
 
+## Read tables from a Mission
+
+Collect matching IDs and integer amounts across up to eight linked, open tabs in a named profile. The `browser_read` MCP tool and `vapor-browser read --json` accept the same pinned `table.sum@1` request. A receipt key retrieves the original result after a restart. [Mission command and invoice example](https://github.com/vaportown/vapor/blob/main/docs/browser-missions.md)
+
 ## Connect an agent
 
 Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity) can call `vapor-browser` directly using [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md) (`vapor-browser skill`). Editors and MCP clients connect via `vapor-browser mcp-config`:
@@ -233,7 +237,7 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 21 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 22 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
@@ -253,6 +257,7 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `show` | `browser_show_window` | Show or hide the native window for blocking sign-in, 2FA handoff, or visual inspection. | `[tabId]`, `--wait`, `--message <text>`, `--hide` |
 | `handoff request` / `status` | `browser_request_handoff` / `browser_handoff_status` | Start a reconnectable persistent-profile handoff and poll its durable status. | `<tabId> --message <text>` / `<request-id>` |
 | `history search` | `browser_history_search` | Search local full-text and semantic browsing history for a profile or desktop store. | `<query>`, `--profile <name>`, `--desktop`, `--limit <N>`, `--offset <N>` |
+| `read` | `browser_read` | Return matching table rows, a total, and a keyed receipt. | `--json <object>` |
 | `teach` | `browser_teach` | Record a demonstrated UI workflow of clicks and text edits in an open tab. | `<tabId> --as <name>` |
 | `capabilities` | `browser_capabilities` | List demonstrated workflows matching an open tab and their named string inputs. | `<tabId>` |
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |

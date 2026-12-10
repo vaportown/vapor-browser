@@ -702,6 +702,10 @@ public enum VaporSkillDocument {
 
     To record a workflow, run `vapor-browser teach <tabId> --as <name>`. The person selects **Start teaching**, demonstrates the clicks and text fields, and chooses **Return to agent** to save. Typed values are omitted from the saved spec, and the command returns the path to the editable offline `transform.js` module.
 
+    ## Read tables
+
+    Use the `browser_read` MCP tool for linked tables with named columns. Pin `table.sum@1`, the profile, the origin, each tab’s `sessionId` and path, and the header names. Reuse the receipt key to recover a result. Use a new key for a new observation.
+
     ## Vision fallback (`<canvas>` and custom widgets)
 
     When DOM refs are absent on canvas or custom controls, capture an annotated screenshot and click by coordinates:
