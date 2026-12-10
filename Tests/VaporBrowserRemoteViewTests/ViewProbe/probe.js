@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 'use strict';
 // The view probe: a marker that encodes the count of inputs the page received, an input
 // log, and the content a software snapshot may leave out. Loaded from a loopback server

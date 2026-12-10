@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Fail if remote view code can reach a release build or a caller.
 
 The frame source, input injection, and encoder live in the VaporBrowserRemoteView target

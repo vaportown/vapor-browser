@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Run the remote view measurements several times and check them against budgets.json.
 
 The measurements are not part of the required group: one run on a hosted runner is too

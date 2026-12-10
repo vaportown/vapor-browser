@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import AppKit
 
 /// A host-controlled, single-use decision attached to the tab's native window. Only an action

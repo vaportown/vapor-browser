@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Open an HTTP URL in an isolated packaged app through LaunchServices."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

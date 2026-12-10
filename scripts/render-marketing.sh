@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 # Regenerate docs/images from the shipping handoff UI (offscreen AppKit + WKWebView, synthetic page).
 # Usage: bash scripts/render-marketing.sh [OUT_DIR]
 set -euo pipefail

@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 /* One request per process. The guest receives only its explicit JSON input. */
 #include <quickjs.h>
 #include <arpa/inet.h>

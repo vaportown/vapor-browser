@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Regenerates Sources/VaporBrowserCore/PublicSuffixListData.swift from the Public Suffix List.
 
 Usage: python3 scripts/update-public-suffix-list.py [path-to-public_suffix_list.dat]
