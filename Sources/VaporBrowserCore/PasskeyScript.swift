@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 /// Name of the `WKScriptMessageHandlerWithReply` the passkey page script posts to.
 public let passkeyMessageHandlerName = "vaporPasskey"
 

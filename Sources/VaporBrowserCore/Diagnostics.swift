@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import Foundation
 
 /// Category of passive diagnostic event captured from a browser tab.

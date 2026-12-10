@@ -1,3 +1,6 @@
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Regression tests for remote-view-measurements.py: how runs combine and which budgets fail."""
 import importlib.util
 from pathlib import Path

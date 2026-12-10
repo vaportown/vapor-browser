@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import Foundation
 
 /// A failed WebAuthn ceremony, named after the `DOMException` (or `TypeError`) the page sees.

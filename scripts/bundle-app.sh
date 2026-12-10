@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -204,6 +207,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 XTE Industries LLC. All rights reserved.</string>
     <!-- A general-purpose browser opens HTTP links in WebKit. Native URLSession traffic still uses ATS. -->
     <key>NSAppTransportSecurity</key>
     <dict>

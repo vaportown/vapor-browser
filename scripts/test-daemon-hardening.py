@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Hardening checks against a private daemon on a free port with a temporary HOME.
 
 Covers page-initiated navigation to non-http(s) URLs, leaked tabs after a failed open,

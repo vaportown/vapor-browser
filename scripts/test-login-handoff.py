@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
 """Real CLI login against owned HTTP fixtures; never touch an existing daemon."""
 import http.server
 import json

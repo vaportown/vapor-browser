@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import Foundation
 
 // MARK: - Event envelope (PostHog batch format, posted to vapor.town/t/batch)

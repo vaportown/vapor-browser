@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 'use strict';
 // The motion probe: an animated WebGL canvas, a large 2D canvas (the size at which WebKit
 // draws a canvas with the GPU; the page cannot confirm it), an H.264 video file, and a

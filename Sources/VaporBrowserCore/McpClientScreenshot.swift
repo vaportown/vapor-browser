@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import Foundation
 
 /// Client-side handling of `browser_screenshot`'s `path` for the `vapor-browser mcp` stdio bridge.

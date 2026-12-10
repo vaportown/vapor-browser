@@ -1,3 +1,6 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
 import Foundation
 
 /// The Public Suffix List algorithm (https://publicsuffix.org/list/) over the vendored rules in
