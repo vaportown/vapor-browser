@@ -104,7 +104,7 @@ public struct BrowserReadReceipt: Codable, Equatable, Sendable {
 /// The first claimant may read. A recovering host fences an interrupted
 /// read in the same database as publication. A delayed reader then gets that receipt.
 extension BrowserHistoryStore {
-    private func readReceipt(_ db: HistorySQLite, key: String, signature: String) throws -> BrowserReadReceipt? {
+    private static func readReceipt(_ db: HistorySQLite, key: String, signature: String) throws -> BrowserReadReceipt? {
         try db.rows("SELECT signature, state, result, reason FROM browser_reads WHERE key=?", [.text(key)]) { row in
             guard row.string(0) == signature else { throw BrowserHistoryError.conflictingRequest }
             return BrowserReadReceipt(key: key, state: row.string(1),
@@ -120,7 +120,7 @@ extension BrowserHistoryStore {
         let signature = try request.signature()
         let db = try db()
         return try db.transaction {
-            if let prior = try readReceipt(db, key: key, signature: signature) {
+            if let prior = try Self.readReceipt(db, key: key, signature: signature) {
                 guard recover && prior.state == "reading" else { return prior }
                 try db.run("UPDATE browser_reads SET state='failed', reason='interrupted' WHERE key=?", [.text(key)])
             } else {
@@ -136,7 +136,7 @@ extension BrowserHistoryStore {
                            [.text(key), .text(signature), .text("reading"), .null, .int(at)])
                 return nil
             }
-            guard let saved = try readReceipt(db, key: key, signature: signature) else { throw BrowserHistoryError.conflictingRequest }
+            guard let saved = try Self.readReceipt(db, key: key, signature: signature) else { throw BrowserHistoryError.conflictingRequest }
             return saved
         }
     }
@@ -158,7 +158,7 @@ extension BrowserHistoryStore {
         return try db.transaction {
             try db.run("UPDATE browser_reads SET state=?, result=?, reason=? WHERE key=? AND signature=? AND state='reading'",
                        [.text(reason == nil ? "ok" : "failed"), .optional(result), .optional(reason), .text(key), .text(signature)])
-            guard let saved = try readReceipt(db, key: key, signature: signature) else { throw BrowserHistoryError.conflictingRequest }
+            guard let saved = try Self.readReceipt(db, key: key, signature: signature) else { throw BrowserHistoryError.conflictingRequest }
             return saved
         }
     }
