@@ -5,12 +5,12 @@ import Foundation
 
 /// Category of passive diagnostic event captured from a browser tab.
 public enum DiagnosticKind: String, Codable, Equatable, Hashable, Sendable {
+    case dialog = "dialog"
+    case networkError = "network_error"
+    case webauthnBlocked = "webauthn_blocked"
     case consoleError = "console_error"
     case consoleWarn = "console_warn"
     case pageError = "page_error"
-    case networkError = "network_error"
-    case dialog = "dialog"
-    case webauthnBlocked = "webauthn_blocked"
 }
 
 /// A single diagnostic event recorded from a tab (console error/warning, uncaught error, failed network request, or JS dialog).

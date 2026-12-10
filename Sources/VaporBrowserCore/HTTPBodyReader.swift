@@ -62,12 +62,12 @@ public struct HTTPBodyReader: Sendable {
     }
 
     private enum State: Equatable {
+        case dataEnd
+        case failed
         case sizeLine
         case data(remaining: Int)
-        case dataEnd
-        case trailers
         case done
-        case failed
+        case trailers
     }
 
     private let framing: Framing

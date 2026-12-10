@@ -62,11 +62,11 @@ public enum SessionError: Error, Equatable, LocalizedError, Sendable {
 /// Structured trace event kinds matching `specs/BrowserSession.tla`.
 public enum TraceEventKind: String, Codable, Equatable, Sendable {
     case openTab = "open_tab"
-    case navigate = "navigate"
     case snapshot = "snapshot"
-    case actionOk = "action_ok"
-    case actionRejectedStale = "action_rejected_stale"
+    case navigate = "navigate"
     case closeTab = "close_tab"
+    case actionRejectedStale = "action_rejected_stale"
+    case actionOk = "action_ok"
 }
 
 /// Structured trace event emitted by `BrowserSessionLedger` for formal trace validation and DST.
