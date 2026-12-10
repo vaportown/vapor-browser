@@ -608,7 +608,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                 "additionalProperties": .bool(false),
             ])
         ),
-    ] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool)
+    ] + [BrowserReadCommand.tool] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool)
 }
 
 // MARK: - Daemon HTTP / RPC Protocol Types
@@ -620,6 +620,7 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case requestHandoff(tabId: String, message: String)
     case handoffStatus(id: String)
     case teachWorkflow(tabId: String, name: String)
+    case browserRead(key: String, request: BrowserRead, recover: Bool)
     case listWorkflows(tabId: String)
     case runWorkflow(tabId: String, name: String, inputs: [String: String])
     case listTabs(profile: String?)
@@ -698,15 +699,18 @@ public struct BrowserTabInfo: Codable, Equatable, Sendable {
     public let url: String
     public let title: String
     public let epoch: UInt64
+    /// Unique to this open tab in a persistent profile, including across daemon restarts.
+    public let sessionId: String?
     /// Set when the tab was kept despite a problem, e.g. a load that timed out after the page committed.
     public let warning: String?
 
-    public init(tabId: String, profile: String, url: String, title: String, epoch: UInt64, warning: String? = nil) {
+    public init(tabId: String, profile: String, url: String, title: String, epoch: UInt64, sessionId: String? = nil, warning: String? = nil) {
         self.tabId = tabId
         self.profile = profile
         self.url = url
         self.title = title
         self.epoch = epoch
+        self.sessionId = sessionId
         self.warning = warning
     }
 
@@ -716,6 +720,7 @@ public struct BrowserTabInfo: Codable, Equatable, Sendable {
         self.url = record.url
         self.title = record.title
         self.epoch = record.epoch
+        self.sessionId = nil
         self.warning = nil
     }
 }
@@ -804,6 +809,7 @@ public protocol BrowserEngine: Sendable {
     func handoffStatus(id: String) async throws -> HistoryHandoff
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit]
     func teachWorkflow(tabId: String, name: String) async throws -> JSONValue
+    func browserRead(key: String, request: BrowserRead, recover: Bool) async throws -> BrowserReadReceipt
     func listWorkflows(tabId: String) async throws -> JSONValue
     func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue
     func listTabs(profile: String?) async throws -> [BrowserTabInfo]
@@ -861,6 +867,9 @@ public extension BrowserEngine {
         throw BrowserEngineError.unsupported("teach")
     }
 
+    func browserRead(key: String, request: BrowserRead, recover: Bool) async throws -> BrowserReadReceipt {
+        throw WorkflowProblem("This engine does not support table.sum@1.")
+    }
     func listWorkflows(tabId: String) async throws -> JSONValue {
         throw BrowserEngineError.unsupported("capabilities")
     }
@@ -1062,6 +1071,9 @@ public struct McpDispatcher: Sendable {
                 return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))
             case .teachWorkflow(let tabId, let name):
                 return .success(try await engine.teachWorkflow(tabId: tabId, name: name))
+            case .browserRead(let key, let request, let recover):
+                guard permitsLocalHistory else { return .failure("Browser reads require a local or authenticated listener.") }
+                return .success(try await JSONValue.fromEncodable(engine.browserRead(key: key, request: request, recover: recover)))
             case .listWorkflows(let tabId):
                 return .success(try await engine.listWorkflows(tabId: tabId))
             case .runWorkflow(let tabId, let name, let inputs):
@@ -1173,7 +1185,9 @@ public struct McpDispatcher: Sendable {
 
     private func executeTool(name: String, args: [String: JSONValue]) async throws -> McpCallToolResult {
         let command: DaemonCommand?
-        if let workflow = WorkflowCommand.allCases.first(where: { $0.toolName == name }) {
+        if name == BrowserReadCommand.name {
+            command = try BrowserReadCommand.command(args)
+        } else if let workflow = WorkflowCommand.allCases.first(where: { $0.toolName == name }) {
             command = try workflow.command(arguments: args)
         } else if let session = SessionCommand.allCases.first(where: { $0.toolName == name }) {
             command = try session.command(args)

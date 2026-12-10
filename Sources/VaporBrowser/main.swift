@@ -58,6 +58,7 @@ private func printHelp() {
       handoff status <id>                    Check whether the person has finished
       open [url] [--profile <name> | --ephemeral] [--agent-session <id>] [--reason "..."]
                                             Open a new tab (default: about:blank, profile: default)
+      read --json <object>                  Read a table function and return its keyed receipt
       navigate <tabId> <url>                Navigate an open tab (increments snapshot epoch)
       snapshot <tabId> [--selector <css>] [--max-elements <N>] [--out <file>] [--json]
                                             Capture compact interactive element tree (@e1, @e2, ...)
@@ -1117,6 +1118,14 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
     }
     switch command {
+    case "read":
+        do {
+            guard let json = flagValue("--json", in: args), json.utf8.count <= 16_384 else {
+                throw WorkflowProblem("Usage: vapor-browser read --json <object>")
+            }
+            let fields = try JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8))
+            return executeRPC(daemonURL: base, command: try BrowserReadCommand.command(fields))
+        } catch { logStderr(error.localizedDescription); return 2 }
     case "history", "handoff":
         do { return try executeRPC(daemonURL: base, command: SessionCommand.parseCLI(group: command, args: args)) }
         catch { logStderr(error.localizedDescription); return 2 }
