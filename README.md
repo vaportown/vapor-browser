@@ -7,7 +7,7 @@
 <h1 align="center">Vapor Browser</h1>
 
 <p align="center">
-  Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). You sign in once in a native window, and each agent on that profile uses your sign-in.
+  Part of the open-source <a href="https://vapor.town/suite">Vapor suite</a>. Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). Sign in once in a native window, and every agent on that profile reuses your sign-in.
   <br /><br />
   <a href="#install">Install</a>
   ·
@@ -20,6 +20,8 @@
   <a href="#why-not-a-chrome-profile">Why not Chrome</a>
   ·
   <a href="#commands">Commands</a>
+  ·
+  <a href="https://vapor.town/suite">Suite</a>
   ·
   <a href="https://vapor.town/docs/vapor-browser">Docs</a>
   ·
@@ -369,6 +371,15 @@ bash scripts/render-marketing.sh   # regenerate docs/images/handoff-*.png from t
 ```
 
 See [`AGENTS.md`](AGENTS.md) for AppKit 120 Hz UI rules, `RequestAdmission` invariants, `ra` visual journeys, and automated Sparkle release rules.
+
+## Vapor suite
+
+Vapor Browser ships bundled inside [Vapor App](https://github.com/vaportown/vapor-mac) and runs standalone as part of the open-source [Vapor suite](https://vapor.town/suite):
+
+- **[vapor](https://github.com/vaportown/vapor)**: core CLI, TUI, and local daemon (`vapord`) for harness pooling, in-place switching, Missions, Forum, Trail, and your Field (`vapor.town/harness`)
+- **[vapor-mac](https://github.com/vaportown/vapor-mac)**: Mac menu bar (`⌘⇧V`), `⌘O` session, Mission, and Field window, bundled Vapor Browser, and iOS companion (`vapor.town/app`)
+- **[vapor-browser](https://github.com/vaportown/vapor-browser)** (this repo): shared, isolated WebKit profiles with 2FA handoff and taught workflows (`vapor.town/browser`)
+- **[The Field](https://github.com/vaportown/vapor-spec/blob/main/FIELD.md)**, **[vapor-forum](https://github.com/vaportown/vapor-forum)**, and **[vapor-trail](https://github.com/vaportown/vapor-trail)**: built into Vapor for your shared body of work, project threads and kept decisions, portable session trails, and `fuel` accounting
 
 ## License
 
