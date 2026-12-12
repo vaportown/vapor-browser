@@ -26,15 +26,21 @@ printf '%s  %s\n' "$CHECKSUM" "$ARCHIVE" | shasum -a 256 --check --status
 STAMP="$CHECKSUM $(shasum -a 256 < "$PATCH")"
 if [[ ! -f "$UPSTREAM/.vapor-patch" || "$(cat "$UPSTREAM/.vapor-patch")" != "$STAMP" ]]; then
     STAGING="$(mktemp -d "$BUILD/upstream.XXXXXX")"
-    tar -xzf "$ARCHIVE" --strip-components 1 -C "$STAGING"
+    tar -xzmf "$ARCHIVE" --strip-components 1 -C "$STAGING"
     patch -s -d "$STAGING" -p1 < "$PATCH"
     printf '%s\n' "$STAMP" > "$STAGING/.vapor-patch"
     rm -rf "$UPSTREAM"
     mv "$STAGING" "$UPSTREAM"
 fi
 
-cp "$SOURCE/Cargo.toml" "$BUILD/Cargo.toml"
-cp "$SOURCE/src/main.rs" "$BUILD/src/main.rs"
+copy_if_changed() {
+    if [[ ! -f "$2" ]] || ! cmp -s "$1" "$2"; then
+        cp "$1" "$2"
+    fi
+}
+
+copy_if_changed "$SOURCE/Cargo.toml" "$BUILD/Cargo.toml"
+copy_if_changed "$SOURCE/src/main.rs" "$BUILD/src/main.rs"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # The app bundle depends only on system libraries. In particular, it must work without Homebrew.
 export OPENSSL_NO_VENDOR=0
@@ -46,7 +52,7 @@ case "${1:-}" in
         cp "$BUILD/Cargo.lock" "$SOURCE/Cargo.lock"
         ;;
     --test)
-        cp "$SOURCE/Cargo.lock" "$BUILD/Cargo.lock"
+        copy_if_changed "$SOURCE/Cargo.lock" "$BUILD/Cargo.lock"
         cargo test --locked --manifest-path "$BUILD/Cargo.toml"
         cargo clippy --locked --manifest-path "$BUILD/Cargo.toml" --all-targets -- -D warnings
         ;;
@@ -54,7 +60,7 @@ case "${1:-}" in
         [[ $# -eq 3 ]] || exit 2
         BROWSER="$2"
         OUTPUT="$3"
-        cp "$SOURCE/Cargo.lock" "$BUILD/Cargo.lock"
+        copy_if_changed "$SOURCE/Cargo.lock" "$BUILD/Cargo.lock"
         BROWSER_ARCHS="$(lipo -archs "$BROWSER")"
         read -r -a ARCHS <<< "$BROWSER_ARCHS"
         BINARIES=()

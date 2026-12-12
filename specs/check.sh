@@ -42,7 +42,8 @@ JAR_PATH=""
 if JAR_PATH="$(find_tla2tools)"; then
     echo "==> Found tla2tools.jar at $JAR_PATH"
 elif [[ "${CI:-false}" == "true" ]]; then
-    JAR_PATH="/tmp/tla2tools.jar"
+    mkdir -p "$HOME/.local/share"
+    JAR_PATH="$HOME/.local/share/tla2tools.jar"
     echo "==> CI=true: downloading tla2tools.jar to $JAR_PATH..."
     curl -fsSL -o "$JAR_PATH" \
         "https://github.com/tlaplus/tlaplus/releases/latest/download/tla2tools.jar"

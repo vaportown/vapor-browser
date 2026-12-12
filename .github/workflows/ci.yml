@@ -49,19 +49,31 @@ jobs:
     name: macOS (Swift build & test)
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-latest
+    runs-on: macos-latest # cost-lint: native-surface
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      - name: Read active Swift and Rust toolchain identifiers
+        id: toolchain
+        run: |
+          set -euo pipefail
+          digest="$( { swift --version; rustc --version; } | shasum -a 256 | cut -c1-16 )"
+          test -n "$digest"
+          echo "id=$digest" >> "$GITHUB_OUTPUT"
+      - name: Restore SwiftPM and phone passkey build artifacts
+        id: build-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
-          path: .build
-          key: ${{ runner.os }}-swift-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          path: |
+            .build
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
           restore-keys: |
-            ${{ runner.os }}-swift-
+            ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
           RA_WALK_DIR: ${{ runner.temp }}/handoff-preview
@@ -79,17 +91,83 @@ jobs:
           name: remote-view-functional
           path: ${{ runner.temp }}/remote-view-qualification.json
           if-no-files-found: warn
-          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 7 }}
       - name: Verify CLI login transport and missing-daemon recovery
         run: python3 scripts/test-login-handoff.py "$(swift build --show-bin-path)/vapor-browser"
-      - name: Verify a fresh daemon lists profiles without crashing
-        run: python3 scripts/test-daemon-profiles.py "$(swift build --show-bin-path)/vapor-browser"
-      - name: Verify daemon hardening (navigation policy, tab cleanup, HTTP framing, connection cap)
-        run: python3 scripts/test-daemon-hardening.py "$(swift build --show-bin-path)/vapor-browser"
-      - name: Verify browser history and handoffs across a daemon restart
-        run: python3 scripts/test-session-history.py "$(swift build --show-bin-path)/vapor-browser"
+      - name: Verify isolated daemon profiles, hardening, and session history
+        run: |
+          set -euo pipefail
+          BIN="$(swift build --show-bin-path)/vapor-browser"
+          python3 - "$BIN" <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          import os
+          import signal
+          import subprocess
+          import sys
+
+          binary = sys.argv[1]
+          suites = [
+              (["python3", "-u", "scripts/test-daemon-profiles.py", binary], 120),
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary], 300),
+              (["python3", "-u", "scripts/test-session-history.py", binary], 240),
+          ]
+
+          def run_suite(entry):
+              cmd, limit = entry
+              env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+              proc = subprocess.Popen(
+                  cmd,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  start_new_session=True,
+                  env=env,
+              )
+              try:
+                  out, _ = proc.communicate(timeout=limit)
+                  return cmd, proc.returncode, out, False
+              except subprocess.TimeoutExpired:
+                  try:
+                      os.killpg(proc.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  out, _ = proc.communicate()
+                  return cmd, 124, out or "", True
+
+          with ThreadPoolExecutor(max_workers=len(suites)) as pool:
+              results = list(pool.map(run_suite, suites))
+
+          failed = []
+          for cmd, code, out, timed_out in results:
+              sys.stdout.write(f"==> {' '.join(cmd)}\n")
+              if out:
+                  sys.stdout.write(out)
+                  if not out.endswith("\n"):
+                      sys.stdout.write("\n")
+              if timed_out:
+                  sys.stderr.write(f"TIMED OUT: {' '.join(cmd)}\n")
+                  failed.append((cmd, code))
+              elif code != 0:
+                  sys.stderr.write(f"FAILED (exit {code}): {' '.join(cmd)}\n")
+                  failed.append((cmd, code))
+          sys.stdout.flush()
+          sys.stderr.flush()
+          if failed:
+              cmd, code = failed[0]
+              raise subprocess.CalledProcessError(code, cmd)
+          PY
       - name: Verify packaged desktop app receives HTTP links from LaunchServices
         run: python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"
+      - name: Save SwiftPM and phone passkey build artifacts
+        if: github.ref == 'refs/heads/main' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .build
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
       - name: Save synthetic native handoff checkpoints
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -103,7 +181,7 @@ jobs:
     name: Optimized build (Xcode 26.3)
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-15
+    runs-on: macos-15 # cost-lint: native-surface
     timeout-minutes: 15
     env:
       # The signed archive uses Swift 6.2.4 on this image. Keep that compiler covered
@@ -113,6 +191,25 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+      - name: Read active Swift and Rust toolchain identifiers
+        id: toolchain
+        run: |
+          set -euo pipefail
+          digest="$( { swift --version; rustc --version; } | shasum -a 256 | cut -c1-16 )"
+          test -n "$digest"
+          echo "id=$digest" >> "$GITHUB_OUTPUT"
+      - name: Restore SwiftPM release and phone passkey build artifacts
+        id: build-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .build
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-shipping-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-shipping-v2-${{ steps.toolchain.outputs.id }}-
       - name: Compile both shipping executables
         run: |
           swift --version
@@ -129,6 +226,19 @@ jobs:
           WORKER="$APP/Contents/MacOS/vapor-phone-passkey"
           lipo "$WORKER" -verify_arch "$(uname -m)"
           printf '{}\n' | "$WORKER" | grep -Fx '{"event":"error","code":"unavailable"}'
+      - name: Prune Cargo incremental scratch before cache save
+        if: github.ref == 'refs/heads/main' && steps.build-cache.outputs.cache-hit != 'true'
+        run: rm -rf .build/phone-passkeys/target/debug/incremental .build/phone-passkeys/target/*/debug/incremental
+      - name: Save SwiftPM release and phone passkey build artifacts
+        if: github.ref == 'refs/heads/main' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .build
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-shipping-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
 
   formal-tla:
     name: Formal (TLA+ model check & trace validation)
@@ -140,13 +250,20 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-      - name: Cache tla2tools.jar
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      - name: Restore cached tla2tools.jar
+        id: tla-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.local/share/tla2tools.jar
-          key: tla2tools-latest-v1
+          key: tla2tools-latest-v2
       - name: Run TLA+ and trace checks
         run: bash specs/check.sh
+      - name: Save cached tla2tools.jar
+        if: github.ref == 'refs/heads/main' && steps.tla-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.local/share/tla2tools.jar
+          key: tla2tools-latest-v2
 
   required:
     name: Required

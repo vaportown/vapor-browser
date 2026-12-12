@@ -10,6 +10,9 @@ on:
       - 'qualification/native-engines/**'
       - '.github/workflows/native-browser-engines.yml'
   workflow_dispatch:
+concurrency:
+  group: native-browser-engines-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -44,7 +47,7 @@ jobs:
         run: xvfb-run -a dbus-run-session -- "$RUNNER_TEMP/engine-probe" page.html
   webview2:
     name: Local HTML in Microsoft Edge WebView2
-    runs-on: windows-2025
+    runs-on: windows-2025 # cost-lint: native-surface
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
