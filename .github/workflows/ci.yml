@@ -100,31 +100,61 @@ jobs:
           BIN="$(swift build --show-bin-path)/vapor-browser"
           python3 - "$BIN" <<'PY'
           from concurrent.futures import ThreadPoolExecutor
+          import os
+          import signal
           import subprocess
           import sys
 
           binary = sys.argv[1]
           suites = [
-              (["python3", "scripts/test-daemon-profiles.py", binary], 120),
-              (["python3", "scripts/test-daemon-hardening.py", binary], 300),
-              (["python3", "scripts/test-session-history.py", binary], 240),
+              (["python3", "-u", "scripts/test-daemon-profiles.py", binary], 120),
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary], 300),
+              (["python3", "-u", "scripts/test-session-history.py", binary], 240),
           ]
 
           def run_suite(entry):
               cmd, limit = entry
-              proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=limit)
-              return cmd, proc.returncode, proc.stdout
+              env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+              proc = subprocess.Popen(
+                  cmd,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  start_new_session=True,
+                  env=env,
+              )
+              try:
+                  out, _ = proc.communicate(timeout=limit)
+                  return cmd, proc.returncode, out, False
+              except subprocess.TimeoutExpired:
+                  try:
+                      os.killpg(proc.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  out, _ = proc.communicate()
+                  return cmd, 124, out or "", True
 
           with ThreadPoolExecutor(max_workers=len(suites)) as pool:
               results = list(pool.map(run_suite, suites))
 
-          for cmd, code, out in results:
+          failed = []
+          for cmd, code, out, timed_out in results:
+              sys.stdout.write(f"==> {' '.join(cmd)}\n")
               if out:
                   sys.stdout.write(out)
                   if not out.endswith("\n"):
                       sys.stdout.write("\n")
-              if code != 0:
-                  raise subprocess.CalledProcessError(code, cmd)
+              if timed_out:
+                  sys.stderr.write(f"TIMED OUT: {' '.join(cmd)}\n")
+                  failed.append((cmd, code))
+              elif code != 0:
+                  sys.stderr.write(f"FAILED (exit {code}): {' '.join(cmd)}\n")
+                  failed.append((cmd, code))
+          sys.stdout.flush()
+          sys.stderr.flush()
+          if failed:
+              cmd, code = failed[0]
+              raise subprocess.CalledProcessError(code, cmd)
           PY
       - name: Verify packaged desktop app receives HTTP links from LaunchServices
         run: python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"

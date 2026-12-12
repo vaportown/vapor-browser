@@ -26,7 +26,7 @@ printf '%s  %s\n' "$CHECKSUM" "$ARCHIVE" | shasum -a 256 --check --status
 STAMP="$CHECKSUM $(shasum -a 256 < "$PATCH")"
 if [[ ! -f "$UPSTREAM/.vapor-patch" || "$(cat "$UPSTREAM/.vapor-patch")" != "$STAMP" ]]; then
     STAGING="$(mktemp -d "$BUILD/upstream.XXXXXX")"
-    tar -xzf "$ARCHIVE" --strip-components 1 -C "$STAGING"
+    tar -xzmf "$ARCHIVE" --strip-components 1 -C "$STAGING"
     patch -s -d "$STAGING" -p1 < "$PATCH"
     printf '%s\n' "$STAMP" > "$STAGING/.vapor-patch"
     rm -rf "$UPSTREAM"
