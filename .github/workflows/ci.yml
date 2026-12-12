@@ -86,7 +86,7 @@ jobs:
         run: cat "${{ runner.temp }}/remote-view-qualification.json" || true
       - name: Save remote view functional results
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: remote-view-functional
           path: ${{ runner.temp }}/remote-view-qualification.json
@@ -170,7 +170,7 @@ jobs:
           key: ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
       - name: Save synthetic native handoff checkpoints
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: handoff-preview
           path: ${{ runner.temp }}/handoff-preview/*.png
