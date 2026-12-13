@@ -38,6 +38,11 @@ final class HandoffLayoutTests: XCTestCase {
         main{margin:60px auto;padding:30px;max-width:420px}h1{font-size:28px}
         input,button{font:inherit;padding:12px;border:1px solid #999;border-radius:6px}
         button{background:#263943;color:white;cursor:pointer}p{line-height:1.6}
+        @media(max-height:400px) {
+            main{margin:0 auto;padding:12px 20px}
+            h1{font-size:22px;margin:8px 0}
+            p{margin:8px 0;line-height:1.35}
+        }
         </style><main><p>Vapor Browser · verification preview</p><h1>Verify your sign-in</h1>
         <p>The webpage stays visible above the handoff controls.</p>
         <form onsubmit="event.preventDefault();document.querySelector('#result').textContent='Verification complete'">
@@ -62,6 +67,13 @@ final class HandoffLayoutTests: XCTestCase {
         _ = try evaluate("document.querySelector('button').click()", page: page)
         let result = try evaluate("document.querySelector('#result').textContent", page: page) as? String
         XCTAssertEqual(result, "Verification complete")
+        let visible = try evaluate("""
+        (() => {
+          const result = document.querySelector('#result').getBoundingClientRect()
+          return result.top >= 0 && result.bottom <= window.innerHeight
+        })()
+        """, page: page)
+        XCTAssertEqual(visible as? Bool, true, "The compact preview must show the outcome above the footer")
         try capture(page: page, footer: footer, name: "02-small-window-verified.png")
 
         let done = try XCTUnwrap(buttons(in: footer).first { $0.title == "Return to agent" })
@@ -248,6 +260,7 @@ final class HandoffLayoutTests: XCTestCase {
         XCTAssertEqual(footer.frame.height, before, accuracy: 0.5)
     }
 
+    // spec[verify ui.action.primary] spec[verify ui.design.shared-language]
     @MainActor
     func testOpenLinkLoadsAPastedSignInLinkInTheSameWindow() throws {
         _ = NSApplication.shared
@@ -272,13 +285,16 @@ final class HandoffLayoutTests: XCTestCase {
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.isLinkEntryVisible)
         XCTAssertEqual(footer.linkField.stringValue, "", "Only a web link is filled in")
-        // Synthetic windows cannot become key, so report the field's focus the way AppKit would.
-        footer.linkField.onFocusChange?(true)
-        XCTAssertEqual(footer.cancelButton.keyEquivalent, "", "Esc closes the focused field, not the handoff")
-        footer.linkField.onFocusChange?(false)
-        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}", "Esc cancels again once the page has focus")
-        footer.linkField.onFocusChange?(true)
-        XCTAssertGreaterThan(footer.frame.height, closedHeight)
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "")
+        XCTAssertEqual(footer.linkCloseButton.keyEquivalent, "\u{1b}")
+        XCTAssertEqual(buttons(in: footer).filter { !$0.isHidden }.map(\.title).sorted(), ["Close", "Open link"])
+        XCTAssertEqual(footer.linkOpenButton.layer?.backgroundColor, BrowserSurface.ink.cgColor)
+        XCTAssertEqual(footer.linkCloseButton.layer?.backgroundColor, BrowserSurface.field.cgColor)
+        XCTAssertNotNil(footer.linkField.accessibilityLabel())
+        let hint = try XCTUnwrap(footer.linkField.placeholderAttributedString)
+        XCTAssertLessThanOrEqual(hint.size().width, footer.linkField.bounds.width - 18)
+        XCTAssertLessThan(footer.linkCloseButton.frame.maxX, footer.linkOpenButton.frame.minX)
+        XCTAssertLessThanOrEqual(footer.frame.height, closedHeight + 38, "The editor replaces the parent actions")
         assertActionsInside(footer)
         for control in [footer.linkField, footer.linkOpenButton, footer.linkCloseButton] as [NSView] {
             XCTAssertTrue(footer.bounds.contains(control.frame), "Link row stays inside the footer")
@@ -296,6 +312,7 @@ final class HandoffLayoutTests: XCTestCase {
         try captureFooter(footer, name: "footer-link-error-560.png")
         XCTAssertTrue(footer.isLinkEntryVisible)
         XCTAssertEqual(footer.subtitleLabel.stringValue, HandoffFooterView.invalidLinkMessage)
+        XCTAssertLessThanOrEqual(footer.subtitleLabel.intrinsicContentSize.width, footer.subtitleLabel.bounds.width)
         XCTAssertTrue(opened.isEmpty)
 
         footer.linkField.stringValue = "  example.invalid/magic-link#one-time:code=  "

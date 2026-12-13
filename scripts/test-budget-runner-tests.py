@@ -22,6 +22,26 @@ def log(case, state='passed', count=1):
     return f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\nExecuted {count} test, with 0 failures\n"
 
 class BudgetRunnerTests(unittest.TestCase):
+    def test_each_native_run_requires_fresh_checkpoints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output/'old.png').write_bytes(b'past walk')
+            (output/'stale.png').write_bytes(b'past walk')
+            before = runner.checkpoint_files(output)
+            (output/'new.png').write_bytes(b'fresh')
+            (output/'empty.png').touch()
+            (output/'extra.png').write_bytes(b'unmapped')
+            steps = [{'image': 'new.png'}, {'action': 'keyboard only'}, {'image': 'new.png'},
+                     {'image': 'stale.png'}, {'image': 'missing.png'}, {'image': 'empty.png'}]
+            expected = {'distinctImages': 4, 'imageReferences': 5, 'missing': ['empty.png', 'missing.png', 'stale.png'],
+                        'unmapped': ['extra.png']}
+            self.assertEqual(runner.checkpoints({'goal': {'steps': steps}}, output, before), expected)
+            for name in expected['missing']:
+                (output/name).write_bytes(b'new capture')
+            steps.append({'image': 'extra.png'})
+            self.assertEqual(runner.checkpoints({'goal': {'steps': steps}}, output, before),
+                             {'distinctImages': 5, 'imageReferences': 6, 'missing': [], 'unmapped': []})
+
     def test_requires_complete_known_unique_discovery(self):
         self.assertEqual(runner.discover(ALL)['VaporBrowserCoreTests'], [CORE])
         self.assertEqual(runner.discover(ALL)['VaporBrowserRemoteViewTests'], [VIEW])

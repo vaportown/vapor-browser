@@ -264,6 +264,14 @@ final class PasskeyBridgeTests: XCTestCase {
         try button("ada@example.com", in: chooser).performClick(nil)
         XCTAssertNotNil(window.attachedSheet)
         for _ in 0..<100 where !(try button("ada@example.com", in: chooser).isEnabled) { try await Task.sleep(for: .milliseconds(10)) }
+        let first = try button("grace@example.com", in: chooser)
+        let second = try button("ada@example.com", in: chooser)
+        XCTAssertEqual(first.layer?.backgroundColor, second.layer?.backgroundColor)
+        XCTAssertEqual(first.layer?.backgroundColor, try button("Cancel", in: chooser).layer?.backgroundColor)
+        XCTAssertEqual(first.frame.width, second.frame.width, accuracy: 0.5)
+        XCTAssertEqual(first.keyEquivalent, "")
+        XCTAssertEqual(second.keyEquivalent, "")
+        XCTAssertNil(chooser.defaultButtonCell)
         try saveCheckpoint(chooser, name: "passkey-chooser.png")
         try button("ada@example.com", in: chooser).performClick(nil)
         let chosen = await choose.value
@@ -440,12 +448,14 @@ final class PasskeyBridgeTests: XCTestCase {
             XCTAssertEqual(view.convert(view.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         }
 
+        try saveCheckpoint(sheet, name: "phone-passkey-ready.png")
         connect.yield(true)
         connect.finish()
         let connected = await worker.next()
         XCTAssertEqual(connected, "connected")
         XCTAssertEqual(scanStatus.stringValue, "Continue on your phone.")
         content.layoutSubtreeIfNeeded()
+        try saveCheckpoint(sheet, name: "phone-passkey-connected.png")
         XCTAssertEqual(scanStatus.convert(scanStatus.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         ceremony.cancel()
         do {

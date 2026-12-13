@@ -94,7 +94,13 @@ final class CookieSettingsTests: XCTestCase {
 
         var opened: String?
         var site: URL?
-        let view = CookieSettingsView(store: store, observations: observations, onOpenWebsite: { site = $0 }) { opened = $0 }
+        var phoneEnabled = false
+        let work = observations.inventory(scope: .profile("work"), store: other)
+        let stores = CookieSettingsView.Stores(scopes: { [.desktop, .profile("work")] },
+                                               open: { $0 == .desktop ? inventory : work })
+        let phone = CookieSettingsView.PhonePasskeys(enabled: { phoneEnabled }, setEnabled: { phoneEnabled = $0 })
+        let view = CookieSettingsView(inventory: inventory, stores: stores, phonePasskeys: phone,
+                                      onOpenWebsite: { site = $0 }) { opened = $0 }
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 740, height: 650),
                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -102,6 +108,44 @@ final class CookieSettingsTests: XCTestCase {
         window.showOffscreen()
         defer { window.close() }
         await seedOtherStore.value
+        await work.refresh()
+        window.setContentSize(NSSize(width: 420, height: 280))
+        try click("Enable phone passkeys", in: view)
+        XCTAssertTrue(phoneEnabled)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.bounds.width, 420, accuracy: 1)
+        let toggle = try XCTUnwrap(find("Disable phone passkeys", in: view))
+        XCTAssertGreaterThanOrEqual(toggle.bounds.width, toggle.intrinsicContentSize.width - 1)
+        try checkpoint(view, name: "settings-compact.png")
+        try click("Disable phone passkeys", in: view)
+        XCTAssertFalse(phoneEnabled)
+        try click("Personal browser", in: view)
+        try checkpoint(view, name: "cookies-choose-store.png")
+        try click("Agent · work", in: view)
+        XCTAssertNotNil(find("_ga,", in: view))
+        XCTAssertNil(find("sessionid,", in: view))
+        try click("Agent · work", in: view)
+        try click("Personal browser", in: view)
+        let filter = try XCTUnwrap(filterField(in: view))
+        filter.stringValue = "example"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: filter))
+        XCTAssertTrue(view.control(filter, textView: NSTextView(), doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+        XCTAssertEqual(filter.stringValue, "")
+        filter.stringValue = "session"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: filter))
+        XCTAssertNotNil(find("sessionid,", in: view))
+        XCTAssertNil(find("_ga,", in: view))
+        XCTAssertNil(find("Clear all", in: view), "A filtered list must not offer removal of cookies outside its scope")
+        XCTAssertTrue(shows("1 matching entry · 2 cookies in this store", in: view))
+        try checkpoint(view, name: "cookies-filtered.png")
+        filter.stringValue = "no-such-cookie"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: filter))
+        XCTAssertTrue(shows("No matching cookies. Change or reset the filter.", in: view))
+        try checkpoint(view, name: "cookies-no-results.png")
+        try click("Reset filter", in: view)
+        XCTAssertEqual(filter.stringValue, "")
+        XCTAssertNotNil(find("_ga,", in: view))
+        window.setContentSize(NSSize(width: 740, height: 650))
         try click("sessionid,", in: view)
         XCTAssertTrue(shows("First observed", in: view))
         try checkpoint(view, name: "01-cookie-details.png")
@@ -112,6 +156,11 @@ final class CookieSettingsTests: XCTestCase {
 
         try click("Remove cookie", in: view)
         let review = try await dialog(in: window)
+        XCTAssertNil(review.window?.defaultButtonCell)
+        let remove = try XCTUnwrap(find("Remove cookie", in: review) as? BrowserActionButton)
+        XCTAssertTrue(remove.variant == .destructive)
+        XCTAssertEqual(remove.keyEquivalent, "")
+        try checkpoint(review, name: "cookie-remove-review.png")
         try click("Cancel", in: review)
         await Task.yield()
         let afterCancel = await store.httpCookieStore.allCookies()
@@ -123,6 +172,8 @@ final class CookieSettingsTests: XCTestCase {
         XCTAssertEqual(inventory.items.first?.key.name, "_ga")
         try click("Clear all", in: view)
         let clear = try await dialog(in: window)
+        XCTAssertNil(clear.window?.defaultButtonCell)
+        try checkpoint(clear, name: "cookies-clear-review.png")
         try click("Clear all cookies", in: clear)
         try await waitUntil {
             inventory.items.isEmpty && self.shows("Cookies cleared from Personal browser.", in: view)
@@ -130,6 +181,11 @@ final class CookieSettingsTests: XCTestCase {
         try checkpoint(view, name: "02-empty-cookie-store.png")
         let untouched = await other.httpCookieStore.allCookies()
         XCTAssertEqual(untouched.map(\.name), ["_ga"])
+    }
+
+    private func filterField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField, field.isEditable { return field }
+        return view.subviews.lazy.compactMap { self.filterField(in: $0) }.first
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {

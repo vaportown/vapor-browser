@@ -35,6 +35,7 @@ final class BrowserHistoryView: NSView {
     var focusHandoff: (HistoryHandoff) -> Void = { _ in }
     var showSession: (String) -> Void = { _ in }
     var goHome: () -> Void = {}
+    var focusAddress: () -> Void = {}
 
     init(history: BrowserHistoryStore?) {
         self.history = history
@@ -118,7 +119,14 @@ final class BrowserHistoryView: NSView {
         generation += 1
         let revisionAtRequest = generation
         refreshTask?.cancel()
-        guard let history else { renderTimeline([], handoffs: pending([])); return }
+        guard let history else {
+            switch screen {
+            case .timeline: renderTimeline([], handoffs: pending([]))
+            case .results(let query): renderVisits([], query: query)
+            case .session: renderVisits([], query: nil)
+            }
+            return
+        }
         let screen = screen, offset = page * Self.pageSize, limit = Self.pageSize + 1
         refreshTask = Task { [weak self] in
             do {
@@ -204,6 +212,7 @@ final class BrowserHistoryView: NSView {
             .sorted { ($0.requestedAt, $0.id) < ($1.requestedAt, $1.id) }
     }
 
+    // spec[impl ui.empty.next-action]
     private func renderTimeline(_ sessions: [HistorySessionSummary], handoffs: [HistoryHandoff]) {
         reset()
         if !handoffs.isEmpty {
@@ -212,12 +221,20 @@ final class BrowserHistoryView: NSView {
             for handoff in handoffs {
                 actionRow(icon: "hand.raised", title: handoff.message,
                           subtitle: "\(handoff.profile) · Requested \(Self.timestamp(handoff.requestedAt))",
-                          trailing: "Open ↗", accent: true) { [weak self] in self?.focusHandoff(handoff) }
+                          trailing: "Open", accent: true) { [weak self] in self?.focusHandoff(handoff) }
             }
             divider()
         }
         heading("Browsing history")
-        if sessions.isEmpty { note("Pages you visit in Vapor Browser will appear here.") }
+        if sessions.isEmpty {
+            if page == 0, handoffs.isEmpty {
+                actionRow(icon: "globe", title: "Enter a web address", subtitle: "Return to history with ⌘Y.", trailing: "⌘L") { [weak self] in
+                    self?.focusAddress()
+                }
+            } else {
+                note(page == 0 ? "Pages you visit appear here." : "No more browsing sessions.")
+            }
+        }
         var lastDay: String?
         for summary in sessions.prefix(Self.pageSize) {
             let session = summary.session, visit = summary.lastVisit
@@ -240,14 +257,18 @@ final class BrowserHistoryView: NSView {
     private func renderVisits(_ visits: [HistoryVisit], query: String?) {
         reset()
         actionRow(icon: "chevron.left", title: "All sessions", compact: true) { [weak self] in self?.goHome() }
-        heading(query == nil ? "Session history" : "History results")
-        if let query { note("Results for “\(query)”") }
-        else if let first = visits.first {
+        if let query {
+            heading(visits.isEmpty ? "No matching pages" : "History results")
+            if !visits.isEmpty { note("Results for “\(query)”") }
+        } else {
+            heading("Session history")
+        }
+        if query == nil, let first = visits.first {
             let details = [Self.source(first.source, profile: first.profile), first.agentSessionID, first.reason].compactMap { $0 }
             note(details.joined(separator: " · "))
         }
         if visits.isEmpty {
-            note(query == nil ? "No recorded pages in this session." : "No matching pages. Try a site, page title, or task description.")
+            note(query == nil ? "No recorded pages in this session." : "Try a site, page title, or session description.")
             if let query, let url = BrowserOmnibar.webSearch(query) {
                 actionRow(icon: "magnifyingglass", title: "Search DuckDuckGo", subtitle: query) { [weak self] in self?.openURL(url) }
             }

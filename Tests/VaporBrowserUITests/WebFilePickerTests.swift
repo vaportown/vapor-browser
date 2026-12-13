@@ -86,7 +86,7 @@ final class WebFilePickerTests: XCTestCase {
             try await page.evaluateJavaScript("document.querySelector('input').files.length") as? Int
         }
         XCTAssertEqual(filesAfterCancel, 0)
-        try await step("capturing the cancelled page") { try await capture(page, name: "08-upload-cancelled.png") }
+        try await step("capturing the cancelled page") { try await NativeCheckpoint.write(page: page, name: "08-upload-cancelled.png") }
 
         _ = try await step("clicking the file field again") {
             try await page.evaluateJavaScript("document.querySelector('input').click(); true")
@@ -96,7 +96,7 @@ final class WebFilePickerTests: XCTestCase {
         try await waitUntil("reading the selected file from the form") {
             try await Self.status(of: page) == "note.txt: " + contents
         }
-        try await step("capturing the attached file") { try await capture(page, name: "09-upload-attached.png") }
+        try await step("capturing the attached file") { try await NativeCheckpoint.write(page: page, name: "09-upload-attached.png") }
 
         _ = try await step("clicking the multiple-file field") {
             try await page.evaluateJavaScript("document.querySelector('input').multiple = true; document.querySelector('input').click(); true")
@@ -149,18 +149,6 @@ final class WebFilePickerTests: XCTestCase {
     }
 
     @MainActor
-    private func capture(_ page: WKWebView, name: String) async throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
-        let configuration = WKSnapshotConfiguration()
-        configuration.afterScreenUpdates = false
-        let image = try await page.takeSnapshot(configuration: configuration)
-        let pixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: pixels).representation(using: .png, properties: [:]))
-        let directory = URL(fileURLWithPath: output, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try png.write(to: directory.appendingPathComponent(name))
-    }
-
     private static let fixturePage = """
         <!doctype html>
         <meta charset="utf-8">

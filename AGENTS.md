@@ -68,6 +68,24 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 - Mistakes fail closed. A missing or empty token, an invalid origin, or a non-loopback listener without a token stops the daemon from starting.
 - Cover any change to the rules in `Tests/VaporBrowserCoreTests/RequestAdmissionTests.swift` and `HTTPRequestHeadTests.swift`.
 
+## Browser actions and journey coverage
+
+Use the shared controls in `Sources/VaporBrowserUI/BrowserSurface.swift`. Start with the effect a person expects, then choose the treatment.
+
+| Intent | Control | Example |
+| --- | --- | --- |
+| Commit the one action in focus | Label with `.inverted` | Return to agent, replaced by Open link during editing |
+| Leave or change the current mode | Label with `.secondary` | Cancel, Hide, Close, Reset filter |
+| Choose between identities | Equal-width `.secondary` labels with no default | Two saved passkeys |
+| Remove data | `.destructive` label and a review naming the scope | Remove cookie, Clear all cookies |
+| Navigate using a familiar toolbar command | Symbol, tooltip, and accessibility label | Back, Forward, Reload, History, Settings |
+| Scan a list of destinations | Category symbol with title and context | A site, session, or handoff |
+
+- The first visit gives one way to start and the shortcut back. Keep web search opt-in when the address field searches local history. At 420 by 280 points, keep the usage notice readable and every suggestion reachable by scrolling and arrow keys.
+- At 560 by 388 points, keep the page result, handoff instruction, and active action visible together. Escape closes the link editor before it can cancel a handoff. A review never approves on Return.
+- `ra.journeys.json` groups offscreen tests by desktop window and handoff tab. Run `bash scripts/replay-desktop-browser.sh testAddressNavigationAndRecovery` or `bash scripts/replay-handoff.sh HandoffLayoutTests` for a focused edit. Omit the argument to capture the group.
+- Add each checkpoint to a step and test its outcome in XCTest. Include steps without images for cancellation, interruption, and other outcomes that a picture cannot demonstrate. The native budget runner compares each attempt’s fresh PNGs with the map when `RA_WALK_DIR` is set. A shared capture counts once.
+
 ## Handoff journey
 
 - Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
@@ -76,7 +94,7 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Standalone browser journey
 
-- Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect the four PNGs.
+- Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 
