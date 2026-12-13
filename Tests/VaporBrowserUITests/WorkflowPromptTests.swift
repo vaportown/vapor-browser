@@ -22,14 +22,16 @@ final class WorkflowPromptTests: XCTestCase {
                                 accept: "Allow once") }
     }
 
-    // A stuck native continuation should fail the case with a diagnostic before the shared
-    // UI-process budget expires.
-    private func watchdog(_ prompt: WorkflowPrompt) -> Task<Void, Never> {
-        Task {
+    // Bound each pending answer. Preparing a window or writing a PNG can take
+    // longer than this under load, while the prompt is waiting for our click.
+    private func resolution(_ prompt: WorkflowPrompt, _ answer: () async -> Bool) async -> Bool {
+        let timeout = Task {
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             XCTFail("The native workflow prompt did not resolve.")
             prompt.cancel()
         }
+        defer { timeout.cancel() }
+        return await answer()
     }
 
     private func sheet(in window: NSWindow) async throws -> NSWindow {
@@ -47,7 +49,7 @@ final class WorkflowPromptTests: XCTestCase {
     }
 
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
-        guard let dir = NativeCheckpoint.outputDirectory else { return }
+        guard let dir = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let view = try XCTUnwrap(sheet.contentView)
         let bitmap = try NativeCheckpoint(size: view.bounds.size)
         try bitmap.draw(view)
@@ -57,8 +59,7 @@ final class WorkflowPromptTests: XCTestCase {
     func testReviewThenAllowOneRequestAndCancelTheNext() async throws {
         let parent = window()
         let prompt = WorkflowPrompt()
-        let timeout = watchdog(prompt)
-        defer { timeout.cancel(); prompt.cancel(); parent.close() }
+        defer { prompt.cancel(); parent.close() }
         let first = ask(prompt, in: parent)
         let dialog = try await sheet(in: parent)
         XCTAssertTrue(dialog.sheetParent === parent)
@@ -74,16 +75,18 @@ final class WorkflowPromptTests: XCTestCase {
             XCTAssertTrue(view.bounds.contains(item.convert(item.bounds, to: view)), "Review content must be visible in full")
         }
         try saveCheckpoint(dialog, name: "05-workflow-confirmation.png")
-        let overlapping = await prompt.ask(in: parent, title: "Second request", detail: "Different operation", accept: "Allow")
+        let overlapping = await resolution(prompt) {
+            await prompt.ask(in: parent, title: "Second request", detail: "Different operation", accept: "Allow")
+        }
         XCTAssertFalse(overlapping)
         accept.performClick(nil)
-        let allowed = await first.value
+        let allowed = await resolution(prompt) { await first.value }
         XCTAssertTrue(allowed)
 
         let next = ask(prompt, in: parent)
         let retry = try await sheet(in: parent)
         try button("Cancel", in: retry).performClick(nil)
-        let declined = await next.value
+        let declined = await resolution(prompt) { await next.value }
         XCTAssertFalse(declined)
         XCTAssertTrue(parent.isVisible)
     }
@@ -91,32 +94,34 @@ final class WorkflowPromptTests: XCTestCase {
     func testTaskCancellationAndClosingParentResolveWithoutApproval() async throws {
         let parent = window()
         let prompt = WorkflowPrompt()
-        let timeout = watchdog(prompt)
-        defer { timeout.cancel(); prompt.cancel(); parent.close() }
+        defer { prompt.cancel(); parent.close() }
         let interrupted = ask(prompt, in: parent)
         _ = try await sheet(in: parent)
         interrupted.cancel()
-        let cancelled = await interrupted.value
+        let cancelled = await resolution(prompt) { await interrupted.value }
         XCTAssertFalse(cancelled)
         let retry = ask(prompt, in: parent)
         _ = try await sheet(in: parent)
         parent.close()
-        let closed = await retry.value
+        let closed = await resolution(prompt) { await retry.value }
         XCTAssertFalse(closed)
     }
 
     func testHiddenParentOrUnrenderableReviewIsDeclined() async {
         let parent = window()
         let prompt = WorkflowPrompt()
-        let timeout = watchdog(prompt)
-        defer { timeout.cancel(); prompt.cancel(); parent.close() }
+        defer { prompt.cancel(); parent.close() }
         for detail in [String(repeating: "line\n", count: 90), "scope\u{202e}reversed", "", "one\0two"] {
-            let result = await prompt.ask(in: parent, title: "Review", detail: detail, accept: "Allow")
+            let result = await resolution(prompt) {
+                await prompt.ask(in: parent, title: "Review", detail: detail, accept: "Allow")
+            }
             XCTAssertFalse(result)
             XCTAssertNil(parent.attachedSheet)
         }
         parent.orderOut(nil)
-        let result = await prompt.ask(in: parent, title: "Review", detail: "Click the button", accept: "Allow")
+        let result = await resolution(prompt) {
+            await prompt.ask(in: parent, title: "Review", detail: "Click the button", accept: "Allow")
+        }
         XCTAssertFalse(result)
     }
 }

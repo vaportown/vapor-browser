@@ -418,7 +418,10 @@ final class PasskeyBridgeTests: XCTestCase {
         let phone = WindowPhonePasskeys(window: window, enabled: { true }) { _, status in
             try status(.qr("FIDO:/12345678901234567890123456"))
             events.yield("started")
-            defer { events.yield("finished"); events.finish() }
+            defer {
+                events.yield(Task.isCancelled ? "cancelled" : "finished")
+                events.finish()
+            }
             var signal = connection.makeAsyncIterator()
             if await signal.next() == true {
                 try status(.connected)
@@ -432,7 +435,10 @@ final class PasskeyBridgeTests: XCTestCase {
             .init(challenge: "AQ"), origin: .init(scheme: "https", host: "example.test", port: nil)
         )
         window.showOffscreen()
-        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(5))) }
+        // The two offscreen PNG captures can outlast a short deadline under load.
+        // Observe explicit cancellation, with the deadline only bounding a stalled fixture.
+        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(30))) }
+        defer { ceremony.cancel() }
         let sheet = try await attachedSheet(window)
         var worker = workerEvents.makeAsyncIterator()
         let started = await worker.next()
@@ -466,7 +472,7 @@ final class PasskeyBridgeTests: XCTestCase {
         }
         XCTAssertNil(window.attachedSheet)
         let finished = await worker.next()
-        XCTAssertEqual(finished, "finished")
+        XCTAssertEqual(finished, "cancelled")
     }
 
     // MARK: Helpers
@@ -542,7 +548,7 @@ final class PasskeyBridgeTests: XCTestCase {
 
     @MainActor
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
-        guard let dir = NativeCheckpoint.outputDirectory, let view = sheet.contentView else { return }
+        guard let dir = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"], let view = sheet.contentView else { return }
         try NativeCheckpoint.write(view: view, to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
     }
 }

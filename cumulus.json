@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "documents": [
+    "README.md",
+    "AGENTS.md"
+  ],
+  "claims": {
+    "browser.platform": {
+      "maxAgeDays": 365,
+      "statement": "The Mac package and the app bundle require macOS 14 or later.",
+      "sources": [
+        {
+          "path": "Package.swift",
+          "line": ".macOS(.v14),"
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "line": "<string>14.0</string>"
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "WebKit profiles on macOS 14+"
+        },
+        {
+          "path": "README.md",
+          "quote": "Apple silicon, macOS 14+, no Xcode"
+        }
+      ],
+      "terms": [
+        "macOS 14",
+        "macOS 13"
+      ],
+      "review": "Compare the Swift package floor, the bundle minimum, and the platforms on the signed release. Check both installation paths."
+    },
+    "browser.setup": {
+      "maxAgeDays": 365,
+      "statement": "The installer sets up agent rules by default and accepts --no-agent-rules.",
+      "sources": [
+        {
+          "path": "scripts/install.sh",
+          "line": "INSTALL_AGENT_RULES=true"
+        },
+        {
+          "path": "scripts/install.sh",
+          "line": "--no-agent-rules)"
+        },
+        {
+          "path": "scripts/install.sh",
+          "line": "INSTALL_AGENT_RULES=false"
+        },
+        {
+          "path": "scripts/install.sh",
+          "line": "if [ \"$INSTALL_AGENT_RULES\" = \"true\" ]; then"
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "Pass `--no-agent-rules` to the installer"
+        }
+      ],
+      "mentions": [
+        "--no-agent-rules",
+        "setup-agents --dry-run",
+        "setup-agents --uninstall"
+      ],
+      "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone."
+    },
+    "browser.tools": {
+      "maxAgeDays": 365,
+      "statement": "The MCP catalog exposes 22 tools over stdio and Streamable HTTP.",
+      "sources": [
+        {
+          "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+          "line": "XCTAssertEqual(tools.count, 22)"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+          "range": {"start": "XCTAssertEqual(toolNames, [", "end": "let openResp = await callTool("}
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "22 MCP tools across"
+        },
+        {
+          "path": "README.md",
+          "quote": "22 MCP tools over both"
+        }
+      ],
+      "mentions": ["| MCP tool |"],
+      "terms": [
+        "MCP tools",
+        "tools/list"
+      ],
+      "review": "Run McpDispatcherTests and compare the canonical tools/list names and count with the README table and FAQ. Verify each transport with synthetic tabs."
+    },
+    "browser.journeys": {
+      "maxAgeDays": 180,
+      "statement": "The documented vlint journeys replay the browser tests with offscreen fixtures.",
+      "sources": [
+        {"path": "vlint.journeys.json", "pointer": "/journeys/inspect-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/complete-browser-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/confirm-workflow-step/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/browse-from-address/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/attach-a-file/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/browse-session-history/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/filter-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/review-usage-notice/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/navigate-compact-suggestions/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/read-long-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/open-handoff-link/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/recover-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/choose-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/use-phone-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/teach-workflow/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "scripts/test-budget-runner.py", "line": "journeys = json.loads((package/'vlint.journeys.json').read_text())['journeys']"}
+      ],
+      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
+      "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."
+    }
+  }
+}

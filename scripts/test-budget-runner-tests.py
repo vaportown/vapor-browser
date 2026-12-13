@@ -22,12 +22,18 @@ def log(case, state='passed', count=1):
     return f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\nExecuted {count} test, with 0 failures\n"
 
 class BudgetRunnerTests(unittest.TestCase):
-    def test_native_results_follow_vlint_with_a_legacy_fallback(self):
-        self.assertIsNone(runner.checkpoint_output({}))
-        self.assertIsNone(runner.checkpoint_output({'VLINT_WALK_DIR': '', 'RA_WALK_DIR': ''}))
-        for current, previous, expected in [('fresh', '', 'fresh'), ('fresh', 'old', 'fresh'), ('', 'old', 'old')]:
-            env = {'VLINT_WALK_DIR': current, 'RA_WALK_DIR': previous}
-            self.assertEqual(runner.checkpoint_output(env), Path(expected))
+    def test_every_journey_has_one_reviewed_command(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = 'vlint.journeys.json'
+        journeys = json.loads((root/manifest).read_text())['journeys']
+        registry = json.loads((root/'cumulus.json').read_text())
+        sources = registry['claims']['browser.journeys']['sources']
+        commands = [source['pointer'] for source in sources if source['path'] == manifest]
+        self.assertCountEqual(commands, [f'/journeys/{key}/run' for key in journeys])
+        # Cumulus checks the value at each pointer against the actual command.
+        for source in sources:
+            if source['path'] == manifest:
+                self.assertIn('equals', source)
 
     def test_each_native_run_requires_fresh_checkpoints(self):
         with tempfile.TemporaryDirectory() as directory:

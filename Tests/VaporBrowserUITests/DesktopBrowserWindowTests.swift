@@ -329,7 +329,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             XCTAssertTrue(active.visibleRect.contains(active.bounds))
             XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))))
         }
-        if let output = NativeCheckpoint.outputDirectory {
+        if let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] {
             try NativeCheckpoint.write(view: root, to: URL(fileURLWithPath: output).appendingPathComponent("compact-suggestions.png"))
         }
         XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
@@ -394,7 +394,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
     @MainActor
     private func capture(_ controller: DesktopBrowserWindowController, named name: String) async throws {
-        guard let output = NativeCheckpoint.outputDirectory else { return }
+        guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let content = try XCTUnwrap(controller.window.contentView)
         content.layoutSubtreeIfNeeded()
         let page = controller.webView

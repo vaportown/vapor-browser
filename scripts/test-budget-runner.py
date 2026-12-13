@@ -266,10 +266,6 @@ def checkpoint_files(output):
             files[path.relative_to(output).as_posix()] = (stat.st_mtime_ns, stat.st_ino, stat.st_size)
     return files
 
-def checkpoint_output(env):
-    output = env.get('VLINT_WALK_DIR') or env.get('RA_WALK_DIR')
-    return Path(output) if output else None
-
 def checkpoints(journeys, output, before):
     refs = [step['image'] for goal in journeys.values() for step in goal['steps'] if 'image' in step]
     declared = set(refs)
@@ -284,7 +280,7 @@ def run(package, active, test_list):
     xctest = subprocess.check_output(['xcrun', '--find', 'xctest'], text=True).strip()
     # XCTest prints its environment on launch errors: only forward runtime paths.
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'TMPDIR', 'DEVELOPER_DIR', 'SDKROOT',
-        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'VLINT_WALK_DIR', 'RA_WALK_DIR',
+        'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH', 'VLINT_WALK_DIR',
         # The remote view's web-view cases run only with the workflow's own switch.
         'VAPOR_VIEW_HOST_TESTS', 'GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'VAPOR_VIEW_RESULTS') if key in os.environ}
     model = cpu_model()
@@ -347,7 +343,7 @@ def run(package, active, test_list):
             hang = NATIVE_HANG_TIMEOUT_S if summed else max(30, 3 * maximum / 1000)
 
             def run_once():
-                capture = checkpoint_output(runtime) if module == UI else None
+                capture = Path(runtime['VLINT_WALK_DIR']) if module == UI and runtime.get('VLINT_WALK_DIR') else None
                 before = checkpoint_files(capture) if capture else {}
                 # The span is the XCTest processes alone: build and discovery finished above.
                 started = time.monotonic_ns()
