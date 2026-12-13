@@ -26,8 +26,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review. At 8085a14, all five LoginHandoffTests and the private login fixture passed. The README commands sent login to tab_37 and open to tab_94 in a loopback fixture. Both Bash and Zsh sent the selected ref and epoch to tab_94. The startup and LaunchAgent branches explain why service installation comes first.",
-    "fingerprint": "295016af129067ceb357ffa1979e38bed55f9a2821d14c9413e159b6411956d7"
+    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review. At 8085a14, all five LoginHandoffTests and the private login fixture passed. The README commands sent login to tab_37 and open to tab_94 in a loopback fixture. Both Bash and Zsh sent the selected ref and epoch to tab_94. The startup and LaunchAgent branches explain why service installation comes first. At c354de3, Bash and Zsh argument capture confirmed that click and show both use the tab ID from open. The CLI parses --epoch for click. The mock dispatcher passed the window handoff test.",
+    "fingerprint": "8045e62094791eda90dcb5336bbe288aaeb3f7ea8598e1bbd048f9dfef0067e7"
   },
   "browser.setup": {
     "assessment": "supported",

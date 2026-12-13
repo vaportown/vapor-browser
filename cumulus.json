@@ -85,6 +85,20 @@
           "range": {"start": "case \"open\":", "end": "case \"navigate\":"}
         },
         {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+            "end": "return executeRPC(daemonURL: base, command: .click(tabId: pos[0], ref: pos[1], epoch: epoch))"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "case \"show\":",
+            "end": "command: .showWindow(tabId: tabId, visible: !hide, message: message, wait: wait ? true : nil),"
+          }
+        },
+        {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
           "range": {
             "start": "case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout, let agentSessionID, let reason):",
@@ -188,7 +202,9 @@
         {"path": "README.md", "quote": "Open a second tab in", "context": "line"},
         {"path": "README.md", "quote": "vapor-browser snapshot", "context": "line"},
         {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
+        {"path": "README.md", "quote": "read -r", "context": "line"},
         {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser show", "context": "line"},
         {"path": "skills/vapor-browser/SKILL.md", "quote": "https://dash.cloudflare.com --message", "context": "line"},
         {"path": "README.md", "quote": "your coding agents shared", "context": "line"},
         {"path": "README.md", "quote": "Share a sign-in across tabs", "context": "line"},
@@ -205,7 +221,7 @@
         {"path": "skills/vapor-browser/SKILL.md", "quote": "vapor-browser open https://example.com --ephemeral", "context": "line"}
       ],
       "terms": ["--ephemeral", "WebKit profiles", "non-persistent store", "profile name maps"],
-      "review": "Run LoginHandoffTests and the private login fixture. Trace local startup and check the quickstart with distinct tab IDs and a fresh snapshot. Trace open and browser_open through the ledger to the WebKit configuration. Run StoreIdTests and the ephemeral ledger and dispatcher tests. Compare UUIDv5 results for work, padded work, and staging against the shared namespace. Check both diagrams and the skill with synthetic profiles."
+      "review": "Run LoginHandoffTests and the private login fixture. Trace local startup and check the quickstart with distinct tab IDs and a fresh snapshot. Verify that click uses the selected ref and epoch and that show receives the same tab ID. Trace open and browser_open through the ledger to the WebKit configuration. Run StoreIdTests and the ephemeral ledger and dispatcher tests. Compare UUIDv5 results for work, padded work, and staging against the shared namespace. Check both diagrams and the skill with synthetic profiles."
     },
     "browser.setup": {
       "maxAgeDays": 365,

@@ -235,6 +235,45 @@
         "browser.profiles"
       ]
     },
+    "profiles.click-epoch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.type-epoch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
+      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
+      "expect": []
+    },
+    "profiles.click-ref": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "command: .click(tabId: pos[0], ref: pos[1], epoch: epoch)",
+      "after": "command: .click(tabId: pos[1], ref: pos[0], epoch: epoch)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.show-tab": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "command: .showWindow(tabId: tabId, visible: !hide",
+      "after": "command: .showWindow(tabId: \"tab_1\", visible: !hide",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
     "profiles.rpc": {
       "path": "Sources/VaporBrowserCore/Protocol.swift",
       "before": "url: url, profile: profile, ephemeral: isEphemeral,",
@@ -841,6 +880,31 @@
       "path": "README.md",
       "before": "vapor-browser click \"$tab_id\" \"$ref\" --epoch \"$epoch\"",
       "after": "vapor-browser click tab_1 @e7 --epoch 1",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-read": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "read -r ref epoch",
+      "after": "read -r epoch ref",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-prompt": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "printf 'Control ref and epoch > '",
+      "after": "printf 'Control ref and epoch >> '",
+      "expect": []
+    },
+    "docs.profiles-show": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser show \"$tab_id\" --wait",
+      "after": "vapor-browser show tab_1 --wait",
       "expect": [
         "browser.profiles"
       ]
