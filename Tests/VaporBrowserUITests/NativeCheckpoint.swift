@@ -4,6 +4,7 @@
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
+import WebKit
 import XCTest
 
 /// Compose the real AppKit and WebKit surfaces at one pixel per logical point. Keeping
@@ -37,6 +38,15 @@ struct NativeCheckpoint {
 
     static func write(view: NSView, to url: URL) throws {
         try write(try capture(view), to: url)
+    }
+
+    static func write(page: WKWebView, name: String) async throws {
+        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        let configuration = WKSnapshotConfiguration()
+        configuration.afterScreenUpdates = false
+        let image = try await page.takeSnapshot(configuration: configuration)
+        let pixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        try write(pixels, to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
     }
 
     private static func capture(_ view: NSView) throws -> CGImage {

@@ -113,6 +113,43 @@ final class HandoffSessionTests: XCTestCase {
     }
 
     @MainActor
+    func testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts() throws {
+        let (window, footer, session) = fixture()
+        defer { session.tearDown(); window.close() }
+        let escape = try key("\u{1b}", code: 53, modifiers: [], window: window)
+        let done = try key("\r", code: 36, modifiers: [.command], window: window)
+        let open = try key("l", code: 37, modifiers: [.command], window: window)
+        XCTAssertTrue(footer.openLinkButton.performKeyEquivalent(with: open))
+        footer.linkField.stringValue = "https://example.invalid/sign-in"
+        session.begin(message: "Finish signing in.")
+        XCTAssertEqual(footer.linkField.stringValue, "https://example.invalid/sign-in")
+        footer.showWebAuthnBlockedNotice(.noSavedPasskey)
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        XCTAssertFalse(footer.doneButton.performKeyEquivalent(with: done))
+        XCTAssertFalse(footer.cancelButton.performKeyEquivalent(with: escape))
+        XCTAssertTrue(footer.linkCloseButton.performKeyEquivalent(with: escape))
+        XCTAssertTrue(session.isActive)
+        XCTAssertNil(session.result)
+        XCTAssertTrue(window.isVisible)
+        XCTAssertFalse(footer.isLinkEntryVisible)
+        XCTAssertEqual(footer.linkField.stringValue, "")
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertTrue(footer.doneButton.performKeyEquivalent(with: done))
+        XCTAssertEqual(session.result?.status, "done")
+        XCTAssertEqual(footer.cancelButton.accessibilityLabel(), "Hide")
+        XCTAssertEqual(footer.doneButton.accessibilityLabel(), "Returned")
+        footer.showLinkEntry(prefill: "https://example.invalid/stale")
+        footer.showWebAuthnBlockedNotice()
+        XCTAssertFalse(footer.isLinkEntryVisible)
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A late diagnostic cannot replace the completion message")
+        XCTAssertFalse(footer.submitLink())
+        XCTAssertFalse(footer.linkField.isInvalid)
+        XCTAssertTrue(footer.cancelButton.performKeyEquivalent(with: escape))
+        XCTAssertFalse(window.isVisible)
+    }
+
+    @MainActor
     func testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone() async throws {
         let (window, footer, session) = fixture()
         defer { session.tearDown(); window.close() }

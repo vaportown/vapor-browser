@@ -69,11 +69,10 @@ enum BrowserOmnibar {
         var seen = Set<URL>()
         if !input.isEmpty {
             let primary = destination(for: input, preferHistory: preferHistory)
+            guard primary != .invalid else { return [] }
             if case .page(let url) = primary { add(primary); seen.insert(url) }
-            if primary != .invalid {
-                if preferHistory { add(.history(input)); add(.web(input)) }
-                else { add(.web(input)); add(.history(input)) }
-            }
+            if preferHistory { add(.history(input)); add(.web(input)) }
+            else { add(.web(input)); add(.history(input)) }
         }
         for visit in visits {
             guard let url = URL(string: visit.url), accepts(url), seen.insert(url).inserted else { continue }
@@ -85,18 +84,37 @@ enum BrowserOmnibar {
 }
 
 @MainActor
-final class BrowserSuggestionView: NSStackView {
+final class BrowserSuggestionView: NSView {
+    private let scroll = BrowserSurface.scrollView()
+    private let list = NSStackView()
     private var rows: [BrowserListRow] = []
+    private var capacity = 7
+    private lazy var menuHeight = heightAnchor.constraint(equalToConstant: 8)
+    private var revealAfterLayout = false
     private(set) var options: [BrowserOmnibar.Suggestion] = []
     private(set) var activeIndex = 0
     var choose: (BrowserOmnibar.Destination) -> Void = { _ in }
 
     init() {
         super.init(frame: .zero)
-        orientation = .vertical
-        alignment = .leading
-        spacing = 1
-        edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        list.orientation = .vertical
+        list.alignment = .leading
+        list.spacing = 1
+        BrowserSurface.layer(list)
+        addSubview(scroll)
+        scroll.documentView = list
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        list.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+            list.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            list.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            list.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            menuHeight,
+        ])
         BrowserSurface.layer(self, color: BrowserSurface.raised, radius: 8)
         layer?.borderColor = BrowserSurface.rule.cgColor
         layer?.borderWidth = 1
@@ -106,28 +124,56 @@ final class BrowserSuggestionView: NSStackView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Keep complete rows in a short window and allow pointer and keyboard scrolling.
+    func fit(below field: NSView) {
+        guard let root = superview, root.bounds.height > 0 else { return }
+        let frame = field.convert(field.bounds, to: root)
+        let room = root.isFlipped ? root.bounds.maxY - frame.maxY : frame.minY - root.bounds.minY
+        let height = room - 16
+        let limit = max(1, Int((height + list.spacing) / (BrowserListRow.compactHeight + list.spacing)))
+        guard capacity != limit else { return }
+        capacity = limit
+        fitRows()
+    }
+
+    private func fitRows() {
+        let count = min(capacity, rows.count)
+        menuHeight.constant = 8 + CGFloat(count) * BrowserListRow.compactHeight + CGFloat(max(0, count - 1)) * list.spacing
+        revealAfterLayout = true
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard revealAfterLayout, rows.indices.contains(activeIndex) else { return }
+        revealAfterLayout = false
+        rows[activeIndex].scrollToVisible(rows[activeIndex].bounds)
+    }
+
     func update(_ newOptions: [BrowserOmnibar.Suggestion], preservingSelection: Bool = false) {
         let previous = preservingSelection && options.indices.contains(activeIndex) ? options[activeIndex].destination : nil
-        for row in rows { removeArrangedSubview(row); row.removeFromSuperview() }
+        for row in rows { list.removeArrangedSubview(row); row.removeFromSuperview() }
         rows = []
         options = newOptions
         activeIndex = newOptions.firstIndex(where: { $0.destination == previous }) ?? 0
         for (index, option) in options.enumerated() {
             let row = BrowserListRow(icon: option.icon, title: option.title, subtitle: option.detail, compact: true) { [weak self] in self?.choose(option.destination) }
-            addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: widthAnchor, constant: -8).isActive = true
+            list.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
             row.selected = index == activeIndex
             rows.append(row)
         }
+        fitRows()
         isHidden = options.isEmpty
     }
 
     func move(_ delta: Int) {
         guard !rows.isEmpty else { return }
         rows[activeIndex].selected = false
-        activeIndex = (activeIndex + delta + rows.count) % rows.count
+        activeIndex = (activeIndex + delta % rows.count + rows.count) % rows.count
         rows[activeIndex].selected = true
-        NSAccessibility.post(element: rows[activeIndex], notification: .selectedChildrenChanged)
+        rows[activeIndex].scrollToVisible(rows[activeIndex].bounds)
+        NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
     }
 
     var active: BrowserOmnibar.Destination? { isHidden || options.isEmpty ? nil : options[activeIndex].destination }

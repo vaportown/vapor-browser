@@ -23,9 +23,9 @@ public final class WorkflowPrompt: NSObject {
     ///
     /// With `armAfter`, the approval buttons stay disabled until the sheet has been on screen
     /// that long, so a click aimed at the page underneath cannot land on them.
-    public func ask(in window: NSWindow, title: String, detail: String, accept: String, armAfter: Duration? = nil) async -> Bool {
+    public func ask(in window: NSWindow, title: String, detail: String, accept: String, armAfter: Duration? = nil, destructive: Bool = false) async -> Bool {
         guard Self.isPlain(accept, maxBytes: 32) else { return false }
-        return await present(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter) == 0
+        return await present(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter, destructive: destructive) == 0
     }
 
     /// Offers up to six options, one button each, plus Cancel. Returns the chosen index, or nil
@@ -45,11 +45,11 @@ public final class WorkflowPrompt: NSObject {
 
     private func present(
         in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?,
-        accessory: NSView? = nil, didShow: () -> Void = {}
+        destructive: Bool = false, accessory: NSView? = nil, didShow: () -> Void = {}
     ) async -> Int? {
         guard pending == nil, window.attachedSheet == nil, window.isVisible, !window.isMiniaturized,
               Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
-              let sheet = makeSheet(in: window, title: title, detail: detail, options: options, accessory: accessory)
+              let sheet = makeSheet(in: window, title: title, detail: detail, options: options, destructive: destructive, accessory: accessory)
         else { return nil }
 
         let id = UUID()
@@ -134,7 +134,7 @@ public final class WorkflowPrompt: NSObject {
         }
     }
 
-    private func makeSheet(in parent: NSWindow, title: String, detail: String, options: [String], accessory: NSView?) -> NSPanel? {
+    private func makeSheet(in parent: NSWindow, title: String, detail: String, options: [String], destructive: Bool, accessory: NSView?) -> NSPanel? {
         let width = min(520, parent.frame.width - 32)
         let inset: CGFloat = 22
         let labelWidth = width - 2 * inset
@@ -142,33 +142,27 @@ public final class WorkflowPrompt: NSObject {
 
         let heading = NSTextField(wrappingLabelWithString: title)
         heading.font = .monospacedSystemFont(ofSize: 15, weight: .semibold)
-        heading.textColor = .white
+        heading.textColor = BrowserSurface.ink
         let body = NSTextField(wrappingLabelWithString: detail)
         body.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
-        body.textColor = NSColor(white: 0.88, alpha: 1)
+        body.textColor = BrowserSurface.ink
         for label in [heading, body] {
             label.alignment = accessory == nil ? .left : .center
             label.preferredMaxLayoutWidth = labelWidth
-            label.lineBreakMode = .byCharWrapping
+            label.lineBreakMode = .byWordWrapping
             label.maximumNumberOfLines = 0
             label.widthAnchor.constraint(equalToConstant: labelWidth).isActive = true
             label.setContentCompressionResistancePriority(.required, for: .vertical)
         }
 
-        let font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium)
-        let cancelButton = HandoffActionButton(title: "Cancel", font: font, textColor: .white,
-            backgroundColor: NSColor(white: 0.21, alpha: 1), hoverBackgroundColor: NSColor(white: 0.25, alpha: 1),
-            highlightedBackgroundColor: NSColor(white: 0.17, alpha: 1))
+        let cancelButton = BrowserActionButton(title: "Cancel")
         cancelButton.target = self
         cancelButton.action = #selector(cancelClicked)
         cancelButton.keyEquivalent = "\u{1b}"
         cancelButton.keyEquivalentModifierMask = []
 
         let approveButtons = options.enumerated().map { index, title in
-            let button = HandoffActionButton(title: title, font: font, textColor: .black,
-                backgroundColor: NSColor(srgbRed: 0.95, green: 0.47, blue: 0.27, alpha: 1),
-                hoverBackgroundColor: NSColor(srgbRed: 1, green: 0.54, blue: 0.33, alpha: 1),
-                highlightedBackgroundColor: NSColor(srgbRed: 0.89, green: 0.41, blue: 0.23, alpha: 1))
+            let button = BrowserActionButton(title: title, variant: options.count > 1 ? .secondary : destructive ? .destructive : .inverted)
             button.tag = index
             button.target = self
             button.action = #selector(acceptClicked)
@@ -181,7 +175,10 @@ public final class WorkflowPrompt: NSObject {
         if approveButtons.count <= 1 {
             actions = NSStackView(views: [cancelButton] + approveButtons)
         } else {
-            // One row per option, then Cancel on its own row.
+            // No passkey is a default. Give all choices the same weight and target size.
+            let widest = approveButtons.map { $0.intrinsicContentSize.width }.max() ?? 0
+            guard widest <= labelWidth else { return nil }
+            for button in approveButtons { button.widthAnchor.constraint(equalToConstant: widest).isActive = true }
             let choices = NSStackView(views: approveButtons)
             choices.orientation = .vertical
             choices.alignment = .leading
@@ -208,9 +205,7 @@ public final class WorkflowPrompt: NSObject {
         sheet.title = title
         sheet.setAccessibilityLabel(title)
         let surface = NSView(frame: NSRect(origin: .zero, size: size))
-        surface.wantsLayer = true
-        surface.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        surface.layer?.backgroundColor = NSColor(srgbRed: 30/255, green: 31/255, blue: 34/255, alpha: 1).cgColor
+        BrowserSurface.layer(surface, color: BrowserSurface.chrome)
         surface.addSubview(column)
         NSLayoutConstraint.activate([
             column.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: inset),

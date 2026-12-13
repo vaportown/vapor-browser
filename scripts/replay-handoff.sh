@@ -9,4 +9,8 @@ export RA_WALK_DIR="${RA_WALK_DIR:-$ROOT_DIR/.ra/handoff-preview}"
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-swift test --package-path "$ROOT_DIR" --disable-sandbox --filter "${1:-VaporBrowserUITests}"
+# Hand off, respond to a passkey request, or review a workflow in the same tab.
+# A test identifier remains available for a focused edit.
+filter='VaporBrowserUITests\.(HandoffLayout|HandoffSession|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'
+if [[ -n "${1:-}" ]]; then filter="$1"; fi
+swift test --package-path "$ROOT_DIR" --disable-sandbox -j 2 --filter "$filter"
