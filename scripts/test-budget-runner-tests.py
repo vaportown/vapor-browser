@@ -22,6 +22,19 @@ def log(case, state='passed', count=1):
     return f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\nExecuted {count} test, with 0 failures\n"
 
 class BudgetRunnerTests(unittest.TestCase):
+    def test_every_journey_has_one_reviewed_command(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = 'vlint.journeys.json'
+        journeys = json.loads((root/manifest).read_text())['journeys']
+        registry = json.loads((root/'cumulus.json').read_text())
+        sources = registry['claims']['browser.journeys']['sources']
+        commands = [source['pointer'] for source in sources if source['path'] == manifest]
+        self.assertCountEqual(commands, [f'/journeys/{key}/run' for key in journeys])
+        # Cumulus checks the value at each pointer against the actual command.
+        for source in sources:
+            if source['path'] == manifest:
+                self.assertIn('equals', source)
+
     def test_each_native_run_requires_fresh_checkpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)

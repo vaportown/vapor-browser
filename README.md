@@ -270,6 +270,8 @@ Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--messag
 
 VaporBrowser.app updates itself with Sparkle while the service runs. It downloads a signed update in the background and installs it once the service has had no open tab, no request in flight, and no desktop window for a minute. Hidden tabs close after `--idle-ttl` (30 minutes by default), so an update waits at most that long after the last agent command. `launchd` then starts the new version.
 
+This example shows the update status from Vapor Browser 0.8.0. Your versions depend on the installed app and the running service.
+
 ```console
 $ vapor-browser check-updates
 vapor-browser v0.8.0 (build 16)
@@ -395,7 +397,7 @@ bash specs/check.sh
 bash scripts/render-marketing.sh   # regenerate docs/images/handoff-*.png from the shipping window code
 ```
 
-See [`AGENTS.md`](AGENTS.md) for AppKit 120 Hz UI rules, `RequestAdmission` invariants, `ra` visual journeys, and automated Sparkle release rules.
+See [`AGENTS.md`](AGENTS.md) for AppKit 120 Hz UI rules, `RequestAdmission` invariants, `vlint` visual journeys, and automated Sparkle release rules.
 
 ## License
 

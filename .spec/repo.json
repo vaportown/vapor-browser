@@ -5,16 +5,16 @@
   },
   "evidence": {
     "ui.action.primary": [
-      {"kind": "journey", "file": "ra.journeys.json", "key": "open-handoff-link"},
-      {"kind": "journey", "file": "ra.journeys.json", "key": "choose-passkey"}
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "open-handoff-link"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "choose-passkey"}
     ],
     "ui.button.effect": [
-      {"kind": "journey", "file": "ra.journeys.json", "key": "browse-from-address"},
-      {"kind": "journey", "file": "ra.journeys.json", "key": "inspect-site-cookies"}
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "browse-from-address"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "inspect-site-cookies"}
     ],
     "ui.empty.next-action": [
-      {"kind": "journey", "file": "ra.journeys.json", "key": "browse-from-address"},
-      {"kind": "journey", "file": "ra.journeys.json", "key": "filter-site-cookies"}
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "browse-from-address"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "filter-site-cookies"}
     ]
   },
   "exceptions": [
