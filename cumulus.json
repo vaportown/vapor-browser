@@ -354,7 +354,7 @@
         },
         {
           "path": "AGENTS.md",
-          "quote": "cumulus references https://antigravity.google/docs/mcp/",
+          "quote": "finds the global and workspace paths",
           "context": "line"
         }
       ],
@@ -401,7 +401,7 @@
         },
         {
           "path": "AGENTS.md",
-          "quote": "cumulus references https://code.claude.com/docs/en/mcp",
+          "quote": "finds the registration scopes",
           "context": "line"
         }
       ],
@@ -447,7 +447,7 @@
         },
         {
           "path": "AGENTS.md",
-          "quote": "cumulus references https://code.claude.com/docs/en/mcp",
+          "quote": "finds the registration scopes",
           "context": "line"
         }
       ],
@@ -766,6 +766,13 @@
           "url": "https://github.com/vaportown/cumulus/releases"
         },
         {
+          "path": ".github/workflows/ci.yml",
+          "range": {
+            "start": "check_notice() {",
+            "end": "check_notice https://code.claude.com/docs/en/mcp browser.cli-mcp browser.claude-mcp"
+          }
+        },
+        {
           "path": "cumulus.tests.json",
           "pointer": "/cases/docs.skill-tools"
         },
@@ -774,7 +781,24 @@
           "pointer": "/cases/setup-files.skill-tools"
         }
       ],
-      "review": "Apply the docs.skill-tools text edit to a copy of the skill. Compare both affected lists with the source at the base commit. Run the required check, restore the skill, and remove one review in a disposable checkout. The required check should fail in both trials."
+      "targets": [
+        {
+          "path": "AGENTS.md",
+          "quote": "from this directory to test which edits",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "Look up a provider notice",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "Replay the desktop and handoff groups",
+          "context": "line"
+        }
+      ],
+      "review": "Apply the docs.skill-tools text edit to a copy of the skill. Compare both affected lists with the source at the base commit. Run the required check, restore the skill, and remove one review in a disposable checkout. The required check should fail in both trials. Compare both provider notices with the CI lookups. Test a redirected record in a separate file and verify the input remains intact."
     }
   }
 }

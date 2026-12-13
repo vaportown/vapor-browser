@@ -1869,6 +1869,168 @@
       "expect": [],
       "kind": "document"
     },
+    "review.minimum": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "0.9 or later",
+      "after": "0.6 or later",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.record-flag": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus record ID supported --evidence",
+      "after": "cumulus record ID supported --reason",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.record-path": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "> review.next.json",
+      "after": "> cumulus.reviews.json",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.replace-path": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "before replacing `cumulus.reviews.json`",
+      "after": "before replacing `cumulus.json`",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.explain": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus explain browser.tools",
+      "after": "cumulus explain browser.tool",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.uncovered": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus candidates --uncovered",
+      "after": "cumulus candidates --summary",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.cases": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "\ncumulus test\n",
+      "after": "\ncumulus test --summary\n",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.required": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus check --require-reviews --summary",
+      "after": "cumulus check --summary",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.notice-checkout": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Omit `--registry-only`",
+      "after": "Keep `--registry-only`",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.notice-age": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "every 30 days and after a notice",
+      "after": "every 180 days and after a notice",
+      "expect": [
+        "browser.review"
+      ]
+    },
+    "review.heading": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "## Review instructions with Cumulus",
+      "after": "## Check instructions with Cumulus",
+      "expect": []
+    },
+    "review.neighbor": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Copy path casing from",
+      "after": "Copy capitalization from",
+      "expect": []
+    },
+    "review.claude-url": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "https://code.claude.com/docs/en/mcp",
+      "after": "https://code.claude.com/docs/en/mcp/",
+      "expect": [
+        "browser.claude-mcp",
+        "browser.cli-mcp"
+      ]
+    },
+    "review.claude-flag": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus references https://code.claude.com/docs/en/mcp",
+      "after": "cumulus references --bad-option https://code.claude.com/docs/en/mcp",
+      "expect": [
+        "browser.claude-mcp",
+        "browser.cli-mcp"
+      ]
+    },
+    "review.claude-ci": {
+      "path": ".github/workflows/ci.yml",
+      "before": "https://code.claude.com/docs/en/mcp",
+      "after": "https://code.claude.com/docs/en/mcp/",
+      "expect": [
+        "browser.review"
+      ],
+      "expectBroken": [
+        "browser.review"
+      ]
+    },
+    "review.antigravity-url": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "https://antigravity.google/docs/mcp/",
+      "after": "https://antigravity.google/docs/mcp",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "review.antigravity-flag": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus references https://antigravity.google/docs/mcp/",
+      "after": "cumulus references --bad-option https://antigravity.google/docs/mcp/",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "review.antigravity-ci": {
+      "path": ".github/workflows/ci.yml",
+      "before": "https://antigravity.google/docs/mcp/",
+      "after": "https://antigravity.google/docs/mcp",
+      "expect": [
+        "browser.review"
+      ],
+      "expectBroken": []
+    },
     "review.filter": {
       "path": "AGENTS.md",
       "before": "cumulus affected --since origin/main --selectors",

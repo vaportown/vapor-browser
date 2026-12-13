@@ -2,20 +2,20 @@
   "browser.antigravity-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Google’s MCP guide places the global file at ~/.gemini/config/mcp_config.json and the workspace file at .agents/mcp_config.json under the workspace root. At e3d9845, mcp-config --agent antigravity agreed in text and JSON. AgentConfigTests verified the path and workspace note.",
-    "fingerprint": "a5156baa6182e7279137ec2ecd529ea1bcc7a8af471fc30c909306db9f08cf84"
+    "evidence": "Google’s MCP guide places the global file at ~/.gemini/config/mcp_config.json and the workspace file at .agents/mcp_config.json under the workspace root. At e3d9845, mcp-config --agent antigravity agreed in text and JSON. AgentConfigTests verified the path and workspace note. Cumulus 0.9.1 preserved the passage keys and text. The Google lookup matched CI. Editing the URL reopened this review.",
+    "fingerprint": "fc1d59853dc8929bfbc4acababd564760de12d994e26fe954c406ee6729d0801"
   },
   "browser.claude-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Claude Code 2.1.345 mcp add --help reports local as the default. Anthropic’s MCP guide limits that registration to the current user and project and puts shared project settings in .mcp.json. The new scope test failed on e3d9845 and passed with the updated note. Text and JSON both printed the unchanged command and a project snippet. No registration ran.",
-    "fingerprint": "14ae3063325d375814351d569492c8bba4085b7ab46fadfbdcd871a0f4860a63"
+    "evidence": "Claude Code 2.1.345 mcp add --help reports local as the default. Anthropic’s MCP guide limits that registration to the current user and project and puts shared project settings in .mcp.json. The new scope test failed on e3d9845 and passed with the updated note. Text and JSON both printed the unchanged command and a project snippet. No registration ran. Cumulus 0.9.1 preserved the passage keys and text. The Anthropic lookup matched CI. Editing the URL reopened this review.",
+    "fingerprint": "172d9f939893e31574fcd181da606755aab158d1e718c30f090899dfbda589a9"
   },
   "browser.cli-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At e3d9845, sendDaemonRPC and HttpServer.swift route CLI requests through /rpc. The private login fixture received eight requests and none at the default host. Claude Code’s MCP guide describes tool search and fallback to loading tools up front. The skill leaves the choice to the client and promises no fixed savings.",
-    "fingerprint": "b14a1c231f057558bcf9a1264cb24e30436b68d37018478c004f717514a0d1a8"
+    "evidence": "At e3d9845, sendDaemonRPC and HttpServer.swift route CLI requests through /rpc. The private login fixture received eight requests and none at the default host. Claude Code’s MCP guide describes tool search and fallback to loading tools up front. The skill leaves the choice to the client and promises no fixed savings. Cumulus 0.9.1 preserved the passage keys and text. The Anthropic lookup matched CI. Editing the URL reopened this review.",
+    "fingerprint": "aec00348380c7328ed4b209b8c375b0e025c02c4a382d84a3d83a865c3e9600b"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -56,8 +56,8 @@
   "browser.review": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "On Cumulus 0.9.1 the saved docs.skill-tools edit reopened browser.cli-mcp and browser.setup-files. The source filter reported only browser.setup-files. Both an edited passage and a removed review stopped the required check.",
-    "fingerprint": "3f6f817a883e31747fb73aa08c69876327cccf238198db19c15fff2c5d320a29"
+    "evidence": "Cumulus 0.9.0 and 0.9.1 found browser.cli-mcp and browser.setup-files for docs.skill-tools. Only browser.setup-files survived the source filter. The required check rejected the passage edit and a missing review. Both provider lookups matched CI. Cumulus 0.8.0 rejected --registry-only. Recording to review.next.json preserved the input.",
+    "fingerprint": "68407bb65c40e5499ac38f89857b3f94f9b187bfef1315cd4677e363a43332e1"
   },
   "browser.setup": {
     "assessment": "supported",
