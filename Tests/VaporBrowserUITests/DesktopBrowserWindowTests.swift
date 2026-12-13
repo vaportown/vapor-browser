@@ -293,7 +293,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
     @MainActor
     private func capture(_ controller: DesktopBrowserWindowController, named name: String) async throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let content = try XCTUnwrap(controller.window.contentView)
         content.layoutSubtreeIfNeeded()
         let page = controller.webView

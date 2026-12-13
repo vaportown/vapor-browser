@@ -150,7 +150,7 @@ final class WebFilePickerTests: XCTestCase {
 
     @MainActor
     private func capture(_ page: WKWebView, name: String) async throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let configuration = WKSnapshotConfiguration()
         configuration.afterScreenUpdates = false
         let image = try await page.takeSnapshot(configuration: configuration)

@@ -68,30 +68,43 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 - Mistakes fail closed. A missing or empty token, an invalid origin, or a non-loopback listener without a token stops the daemon from starting.
 - Cover any change to the rules in `Tests/VaporBrowserCoreTests/RequestAdmissionTests.swift` and `HTTPRequestHeadTests.swift`.
 
+## Review instructions with Cumulus
+
+From this repository, run [Cumulus](https://github.com/vaportown/cumulus) to find documentation affected by a change.
+
+```sh
+cumulus affected --since origin/main --summary
+cumulus explain browser.tools
+cumulus candidates
+cumulus check --require-reviews --since origin/main --summary
+```
+
+[The selectors](cumulus.json) link the README and this guide to platform requirements, installer choices, the MCP tool list, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote. Repeat all six journeys when their commands or instructions change and every 180 days. The other checks have a 365-day review interval. Give the source revision and observed result when you use `cumulus record`.
+
 ## Handoff journey
 
 - Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
-- Start with the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
+- Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
 - This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
 
 ## Standalone browser journey
 
-- Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect the four PNGs.
+- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect the four PNGs.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 
 ## File upload verification
 
-- Map and walk `attach-a-file` with the pinned `ra` command. The offscreen WebKit page uses a temporary file and scripted picker responses to verify cancellation, the selected bytes in the form, and dismissal on navigation. Inspect checkpoints 08 and 09.
+- Map and walk `attach-a-file` with the pinned `vlint` command. The offscreen WebKit page uses a temporary file and scripted picker responses to verify cancellation, the selected bytes in the form, and dismissal on navigation. Inspect checkpoints 08 and 09.
 
 ## Cookie settings and session history journeys
 
-- Map and walk `inspect-site-cookies` with the pinned `ra` command. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion, and store-scoped clear-all.
-- Map and walk `browse-session-history` with the same pinned `ra` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 07.
+- Map and walk `inspect-site-cookies` with the pinned `vlint` command. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion, and store-scoped clear-all.
+- Map and walk `browse-session-history` with the same pinned `vlint` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 07.
 
 ## Workflow confirmation journey
 
-- Map and walk `confirm-workflow-step` with the same pinned `ra` command as the handoff journey. It uses an offscreen native tab window to verify review details, one-time approval, explicit cancellation, and closing the tab. Inspect `05-workflow-confirmation.png` in the replay output.
+- Map and walk `confirm-workflow-step` with the same pinned `vlint` command as the handoff journey. It uses an offscreen native tab window to verify review details, one-time approval, explicit cancellation, and closing the tab. Inspect `05-workflow-confirmation.png` in the replay output.
 
 ## README and site images
 

@@ -1,0 +1,26 @@
+{
+  "browser.journeys": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "vlint v0.8.0 replayed all six journeys at manifest blob 037f3f73447537bd417ca67735489370668eb40b on macOS with Xcode 27.2. All 16 named PNGs showed the expected offscreen fixtures. The handoff test also verified the result in WebKit at the minimum window size.",
+    "fingerprint": "718525a7b4a7e7cb5c2874650f6dc31bfe6484809fc06c54ce982d0ca273fd0f"
+  },
+  "browser.platform": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "At ee8526b, Package.swift and the app builder specify macOS 14. The signed Vapor Browser 0.9.0 archive sets LSMinimumSystemVersion to 14.0 in the app Info.plist.",
+    "fingerprint": "a0f74662daa8c1d17ae97c313b03ed2761b4bf4b75311b8981df0b3644512940"
+  },
+  "browser.setup": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The installer at ee8526b sets INSTALL_AGENT_RULES by default and clears it for --no-agent-rules. AgentSetupTests passed, including automatic detection, idempotent setup, preservation of personal edits, and uninstall in temporary homes.",
+    "fingerprint": "7f074ff52d7a5b1986fc4739de04781774415e2ce1bd8b79c480f6fbf2c14acf"
+  },
+  "browser.tools": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The ee8526b daemon with temporary state returned the same 22 distinct names from tools/list over HTTP and stdio as the README table. The Swift dispatcher suite passed the round trip and the one-entry-per-tool comparison.",
+    "fingerprint": "b0208268296bdd87cd1cb878f116eb1f0c99adbe4c4fb454432171dfb7197ea0"
+  }
+}

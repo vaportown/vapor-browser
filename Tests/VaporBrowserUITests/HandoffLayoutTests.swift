@@ -361,7 +361,7 @@ final class HandoffLayoutTests: XCTestCase {
 
     @MainActor
     private func capture(page: WKWebView, footer: HandoffFooterView, name: String) throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         var snapshot: Result<NSImage, Error>?
         page.takeSnapshot(with: nil) { image, error in
             if let error { snapshot = .failure(error) }
@@ -379,7 +379,7 @@ final class HandoffLayoutTests: XCTestCase {
 
     @MainActor
     private func captureFooter(_ footer: HandoffFooterView, name: String) throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let bitmap = try NativeCheckpoint(size: footer.frame.size)
         try bitmap.draw(footer)
         try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))

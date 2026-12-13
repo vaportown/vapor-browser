@@ -32,6 +32,10 @@ jobs:
         run: bash scripts/verify-repo.sh
       - name: Check names and citations against the pinned spec
         uses: vaportown/vapor-spec@4545ec6b1b192fe811a389765d75593b23bbc619 # main 2026-12-08
+      - name: Install Cumulus
+        uses: vaportown/cumulus@b698067ba6b4e47f7c8be0d29ef7161b4a8dd7c2 # v0.2.0
+      - name: Check installation, MCP, and replay documentation
+        run: cumulus check --require-reviews --summary
       - id: filter
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
@@ -76,7 +80,7 @@ jobs:
             ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
-          RA_WALK_DIR: ${{ runner.temp }}/handoff-preview
+          VLINT_WALK_DIR: ${{ runner.temp }}/handoff-preview
           VAPOR_VIEW_RESULTS: ${{ runner.temp }}/remote-view-qualification.json
           # The remote view's web-view cases run only with this switch, under GitHub Actions.
           VAPOR_VIEW_HOST_TESTS: "1"

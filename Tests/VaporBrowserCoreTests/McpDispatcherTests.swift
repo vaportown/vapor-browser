@@ -340,6 +340,24 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(try WorkflowCommand.run.parseCLI(["t", "demo"]), .runWorkflow(tabId: "t", name: "demo", inputs: [:]))
     }
 
+    func testReadmeNamesEachMcpToolExactlyOnce() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let markdown = try String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8)
+        var names: [String] = []
+        for row in markdown.split(separator: "\n") where row.hasPrefix("|") {
+            let cells = row.split(separator: "|", omittingEmptySubsequences: false)
+            guard cells.count > 3, cells[2].contains("`browser_") else { continue }
+            // Some CLI rows group several tools. Preserve duplicates in the comparison.
+            for match in cells[2].matches(of: /`(browser_[a-z0-9_]+)`/) {
+                names.append(String(match.1))
+            }
+        }
+        XCTAssertEqual(names.sorted(), mcpToolDefinitions().map(\.name).sorted())
+    }
+
     func testFullMcpJsonRpcRoundTrip() async throws {
         let engine = MockBrowserEngine()
         let dispatcher = McpDispatcher(engine: engine)
