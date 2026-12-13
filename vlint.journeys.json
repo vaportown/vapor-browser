@@ -3,37 +3,48 @@
   "journeys": {
     "inspect-site-cookies": {
       "title": "Inspect a cookie and remove it from the selected store",
-      "start": "A real offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive and synthetic cookies. Requires full Xcode.",
+      "start": "An offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive, and synthetic cookies. Requires full Xcode.",
       "steps": [
         {
-          "action": "Open a site's cookie and follow its matching session.",
-          "expect": "The detail shows the site, purpose, scope and first observation. The session action identifies the synthetic visit.",
+          "action": "Open a cookie and follow the links to its session and website.",
+          "expect": "The details include the first observation. The links identify the synthetic visit and site.",
           "image": "01-cookie-details.png"
         },
         {
-          "action": "Cancel an individual removal, then confirm it. Clear the rest of this store.",
-          "expect": "Cancel keeps both cookies. Confirmation removes the selected cookie, then the remaining one. The other store keeps its cookie.",
+          "action": "Choose Remove cookie, then Cancel.",
+          "expect": "The review identifies one cookie. Cancel leaves both cookies in place.",
+          "image": "cookie-remove-review.png"
+        },
+        {
+          "action": "Confirm the individual removal and choose Clear all.",
+          "expect": "Only one cookie remains in this store. The second review names the store and explains the effect of clearing it.",
+          "image": "cookies-clear-review.png"
+        },
+        {
+          "action": "Confirm Clear all cookies.",
+          "expect": "The personal store confirms removal. The agent store keeps its cookie.",
           "image": "02-empty-cookie-store.png"
         }
       ],
       "run": [
         "bash",
-        "scripts/replay-handoff.sh",
-        "CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore"
+        "scripts/replay-desktop-browser.sh"
       ],
       "sources": [
         "Sources/VaporBrowserUI/CookieSettingsView.swift",
+        "Sources/VaporBrowserUI/CookieInventory.swift",
+        "Sources/VaporBrowserUI/WorkflowPrompt.swift",
         "Sources/VaporBrowserUI/CookieObservations.swift",
         "Tests/VaporBrowserUITests/CookieSettingsTests.swift"
       ]
     },
     "complete-browser-handoff": {
       "title": "Return control to the agent while keeping the authenticated page open",
-      "start": "Real offscreen AppKit windows and WKWebView with synthetic HTML and a nonpersistent profile. Requires full Xcode. Test windows cannot become key or main; no account is contacted.",
+      "start": "Offscreen AppKit windows and WebKit use synthetic HTML and a nonpersistent profile. Requires full Xcode.",
       "steps": [
         {
           "action": "Open a verification page in a normal window.",
-          "expect": "The page fills the area above the footer; the full instruction, Open link, Cancel, and Return to agent are visible.",
+          "expect": "The full instruction, Open link, Cancel, and Return to agent fit below the page.",
           "image": "01-verification-page.png"
         },
         {
@@ -43,12 +54,12 @@
         },
         {
           "action": "Choose Return to agent.",
-          "expect": "The waiter returns done, the same verified page/window stays open, and the footer shows inactive Returned and an explicit Hide action.",
+          "expect": "The verified page stays open. Returned indicates completion and Hide remains available.",
           "image": "03-returned-page-open.png"
         },
         {
           "action": "Hide, start another handoff, Cancel, then show the tab again.",
-          "expect": "Hide preserves the earlier done result; active Cancel returns cancelled and hides. Reopening preserves the page and starts a fresh active handoff.",
+          "expect": "Hide preserves completion. Cancel ends the next request and hides the window. Reopening preserves the page and starts a new handoff.",
           "image": "04-cancel-recovery.png"
         }
       ],
@@ -58,6 +69,7 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Sources/VaporBrowserUI/BrowserSurface.swift",
         "Sources/VaporBrowserUI/HandoffSession.swift",
         "Sources/VaporBrowser/WebKitEngine.swift",
         "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
@@ -69,7 +81,7 @@
       "start": "Open a workflow confirmation on a synthetic offscreen tab window. Requires full Xcode.",
       "steps": [
         {
-          "action": "Review the proposed action, profile and site in the native sheet.",
+          "action": "Review the proposed action, profile, and site in the sheet.",
           "expect": "The full description and both controls fit in the sheet. Return has no approval shortcut.",
           "image": "05-workflow-confirmation.png"
         },
@@ -84,8 +96,7 @@
       ],
       "run": [
         "bash",
-        "scripts/replay-handoff.sh",
-        "WorkflowPromptTests"
+        "scripts/replay-handoff.sh"
       ],
       "sources": [
         "Sources/VaporBrowserUI/WorkflowPrompt.swift",
@@ -94,12 +105,17 @@
     },
     "browse-from-address": {
       "title": "Open a page from the standalone browser and recover from an unsupported address",
-      "start": "Real, offscreen AppKit and WKWebView with a nonpersistent store and simulated WebKit HTTP(S) responses. Requires full Xcode.",
+      "start": "An offscreen desktop window with a nonpersistent WebKit store and simulated HTTP and HTTPS responses. Requires full Xcode.",
       "steps": [
         {
           "action": "Show the standalone browser window.",
-          "expect": "The address field is visible and editable before any page opens.",
+          "expect": "Enter a web address focuses the address field. Every toolbar icon has a name and tooltip.",
           "image": "01-address-on-launch.png"
+        },
+        {
+          "action": "Search empty history for a page title.",
+          "expect": "The local search offers another query or an explicit DuckDuckGo search. No web request leaves the browser.",
+          "image": "history-no-matches.png"
         },
         {
           "action": "Enter the fixture’s HTTP address.",
@@ -110,6 +126,11 @@
           "action": "At the minimum window size, enter a file URL.",
           "expect": "The window keeps the page and shows that HTTP or HTTPS is required.",
           "image": "03-unsupported-address.png"
+        },
+        {
+          "action": "Have the fixture decline the next navigation.",
+          "expect": "The previous document keeps its committed address. An error explains how to retry.",
+          "image": "navigation-declined.png"
         },
         {
           "action": "Open a valid HTTPS address.",
@@ -123,6 +144,9 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Sources/VaporBrowserUI/BrowserSurface.swift",
+        "Sources/VaporBrowserUI/BrowserHistoryView.swift",
+        "Sources/VaporBrowserUI/BrowserOmnibar.swift",
         "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
       ]
     },
@@ -147,8 +171,7 @@
       ],
       "run": [
         "bash",
-        "scripts/replay-handoff.sh",
-        "WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation"
+        "scripts/replay-desktop-browser.sh"
       ],
       "sources": [
         "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
@@ -178,14 +201,274 @@
       ],
       "run": [
         "bash",
-        "scripts/replay-desktop-browser.sh",
-        "testSessionsRequestsAndOmnibar"
+        "scripts/replay-desktop-browser.sh"
       ],
       "sources": [
         "Sources/VaporBrowserUI/BrowserHistoryView.swift",
         "Sources/VaporBrowserUI/BrowserOmnibar.swift",
+        "Sources/VaporBrowserUI/HistoryPageMetadata.swift",
         "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
         "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
+      ]
+    },
+    "filter-site-cookies": {
+      "title": "Choose a store and filter cookies",
+      "start": "An offscreen settings window with two temporary stores and an in-memory phone preference. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Enable phone passkeys at the minimum window size.",
+          "expect": "The action changes to Disable phone passkeys. The store and removal controls fit below Settings.",
+          "image": "settings-compact.png"
+        },
+        {
+          "action": "Turn phone passkeys off and switch to the agent store.",
+          "expect": "The chooser marks the current store. Switching stores shows only the agent’s cookies.",
+          "image": "cookies-choose-store.png"
+        },
+        {
+          "action": "Return to the personal store and filter by cookie name.",
+          "expect": "The result count changes. Reset filter replaces Clear all while entries are hidden.",
+          "image": "cookies-filtered.png"
+        },
+        {
+          "action": "Search for a missing cookie and reset the filter.",
+          "expect": "The empty state offers recovery. Reset filter or Escape brings back the full list.",
+          "image": "cookies-no-results.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/CookieSettingsView.swift",
+        "Sources/VaporBrowserUI/CookieInventory.swift",
+        "Sources/VaporBrowserUI/BrowserSurface.swift",
+        "Tests/VaporBrowserUITests/CookieSettingsTests.swift"
+      ]
+    },
+    "review-usage-notice": {
+      "title": "Read and dismiss the usage notice",
+      "start": "The minimum-size offscreen window displays the shipping notice with a local callback. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Read the usage notice after opening a page.",
+          "expect": "The full opt-out command and Dismiss fit at 420 by 280 points.",
+          "image": "usage-notice.png"
+        },
+        {
+          "action": "Enter an unsupported address and then dismiss the notice.",
+          "expect": "Page errors leave the notice intact. An offscreen timer cannot acknowledge it. Dismiss acknowledges it once."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Sources/VaporBrowserCore/TelemetryConsent.swift",
+        "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
+      ]
+    },
+    "navigate-compact-suggestions": {
+      "title": "Reach every address suggestion in a short window",
+      "start": "The minimum-size offscreen window has seven synthetic visits. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Scroll to the last suggestion, then move through all seven with the arrow keys.",
+          "expect": "The selected visit stays inside the window and exposes its selection to accessibility clients.",
+          "image": "compact-suggestions.png"
+        },
+        {
+          "action": "Press Escape, then provide an unsupported URL with matching visits.",
+          "expect": "Escape closes suggestions. The rejected URL cannot silently open the first visit."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/DesktopBrowserWindow.swift",
+        "Sources/VaporBrowserUI/BrowserOmnibar.swift",
+        "Sources/VaporBrowserUI/BrowserSurface.swift",
+        "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
+      ]
+    },
+    "read-long-handoff": {
+      "title": "Read a long instruction as the window shrinks",
+      "start": "An offscreen handoff includes a multi-line instruction. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Open a 1,280-point window.",
+          "expect": "The complete instruction and actions fit below the page.",
+          "image": "footer-long-1280.png"
+        },
+        {
+          "action": "Resize to 900 points.",
+          "expect": "The instruction wraps and the page fills the remaining space.",
+          "image": "footer-long-900.png"
+        },
+        {
+          "action": "Resize to 560 points.",
+          "expect": "The footer grows to keep the instruction and every action visible.",
+          "image": "footer-long-560.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
+      ]
+    },
+    "open-handoff-link": {
+      "title": "Open a sign-in link without returning control",
+      "start": "An offscreen handoff records the requested URL without sending a request. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Choose Open link in a narrow handoff.",
+          "expect": "The editor replaces the handoff actions. Close and Open link fit beside the field.",
+          "image": "footer-link-entry-560.png"
+        },
+        {
+          "action": "Submit invalid text.",
+          "expect": "The editor keeps the input, explains the accepted schemes, and opens nothing.",
+          "image": "footer-link-error-560.png"
+        },
+        {
+          "action": "Submit a valid link, reopen the editor, and widen the window.",
+          "expect": "The same window receives the link. A new link can be reviewed before opening.",
+          "image": "footer-link-entry-1100.png"
+        },
+        {
+          "action": "Use Command-Return and Escape while editing.",
+          "expect": "Command-Return cannot complete the handoff. Escape closes the editor and restores handoff shortcuts."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Sources/VaporBrowserUI/HandoffSession.swift",
+        "Sources/VaporBrowserUI/BrowserSurface.swift",
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
+        "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
+      ]
+    },
+    "recover-passkey": {
+      "title": "Recover when a passkey cannot open the page",
+      "start": "An offscreen handoff simulates a blocked passkey. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Report an unavailable passkey.",
+          "expect": "The browser offers a code or an emailed link beside the original instruction.",
+          "image": "footer-passkey-900.png"
+        },
+        {
+          "action": "Narrow the window to 560 points.",
+          "expect": "The notice and handoff actions remain visible.",
+          "image": "footer-passkey-560.png"
+        },
+        {
+          "action": "Ask for a passkey missing from this profile.",
+          "expect": "The notice identifies the missing passkey and suggests other ways to sign in.",
+          "image": "footer-passkey-missing-560.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
+      ]
+    },
+    "choose-passkey": {
+      "title": "Choose a saved passkey",
+      "start": "A native sheet offers two in-memory credentials in an offscreen test window. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Review the site and the available identities.",
+          "expect": "Neither choice has priority. A click before the sheet is ready does nothing.",
+          "image": "passkey-chooser.png"
+        },
+        {
+          "action": "Choose the older passkey.",
+          "expect": "The selection matches the chosen identity even when the display order differs from storage order."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/PasskeyBridge.swift",
+        "Sources/VaporBrowserUI/WorkflowPrompt.swift",
+        "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift"
+      ]
+    },
+    "use-phone-passkey": {
+      "title": "Review and cancel a phone passkey request",
+      "start": "A simulated phone worker sends a sample QR code and connection events. No phone or Bluetooth connection is used. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Start a phone request.",
+          "expect": "The sheet shows scanning instructions, a sample QR code, and Cancel.",
+          "image": "phone-passkey-ready.png"
+        },
+        {
+          "action": "Simulate a connection.",
+          "expect": "The instructions change to Continue on your phone.",
+          "image": "phone-passkey-connected.png"
+        },
+        {
+          "action": "Cancel the pending request.",
+          "expect": "The sheet closes, the worker stops, and no credential is returned."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/WindowPhonePasskeys.swift",
+        "Sources/VaporBrowserUI/PhonePasskeyWorker.swift",
+        "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift"
+      ]
+    },
+    "teach-workflow": {
+      "title": "Teach and replay a workflow in the same page",
+      "start": "A simulated catalog page records offscreen text input and a native click. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Type a sample query and click Add item.",
+          "expect": "The recording captures the two controls and excludes the typed text.",
+          "image": "workflow-taught.png"
+        },
+        {
+          "action": "Replay with another query.",
+          "expect": "The visible field contains the replacement query. A click from page script cannot confirm it.",
+          "image": "workflow-replayed.png"
+        },
+        {
+          "action": "Replace a reviewed control or change its label.",
+          "expect": "Playback refuses the changed control."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/WorkflowDocument.swift",
+        "Tests/VaporBrowserUITests/WorkflowDocumentTests.swift"
       ]
     }
   }

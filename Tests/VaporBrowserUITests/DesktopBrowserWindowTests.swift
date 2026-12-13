@@ -12,10 +12,19 @@ final class DesktopBrowserWindowTests: XCTestCase {
     // Both journeys use distinct synthetic origins and never write site data. Sharing the
     // ephemeral store lets WebKit reuse its network process while every window starts fresh.
     @MainActor private static let fixtureStore = WKWebsiteDataStore.nonPersistent()
+
+    @MainActor
+    private func controls(in view: NSView) -> [NSButton] {
+        if let button = view as? NSButton { return [button] }
+        return view.subviews.flatMap(controls)
+    }
+
+    // spec[verify ui.button.effect] spec[verify ui.empty.next-action]
     @MainActor
     func testAddressNavigationAndRecovery() async throws {
         NativeTestApplication.start()
         let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
+        let unavailable = try XCTUnwrap(URL(string: "https://offline.example.invalid/"))
         let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
         let pages = [
             start: page(title: "Fixture", heading: "Vapor Browser fixture"),
@@ -24,6 +33,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         var requests: [URL] = []
 
         let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true) { webView, request in
+            if request.url == unavailable { return nil }
             guard let url = request.url, let html = pages[url] else {
                 XCTFail("The journey requested an unexpected address.")
                 return nil
@@ -46,6 +56,27 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return controller.addressField.bounds.width > 0 && controller.toolbar.bounds.height > 0
         }
         try await capture(controller, named: "01-address-on-launch.png")
+        let toolbar = controls(in: controller.toolbar).filter { $0.image != nil }
+        XCTAssertEqual(toolbar.count, 5)
+        for button in toolbar {
+            XCTAssertEqual(button.imagePosition, .imageOnly)
+            XCTAssertEqual(button.title, "")
+            XCTAssertFalse(button.accessibilityLabel()?.isEmpty ?? true)
+            XCTAssertFalse(button.toolTip?.isEmpty ?? true)
+            XCTAssertEqual(button.frame.width, 32, accuracy: 0.5)
+        }
+        let startAction = try XCTUnwrap(controls(in: controller.home).first { $0.accessibilityLabel()?.contains("⌘L") == true })
+        XCTAssertTrue(startAction.sendAction(startAction.action, to: startAction.target))
+        XCTAssertTrue(controller.addressField.accessibilityLabel()?.contains("history") == true)
+        XCTAssertTrue(requests.isEmpty)
+
+        controller.addressField.stringValue = "night train"
+        controller.submitAddress()
+        XCTAssertEqual(controller.home.screen, .results("night train"))
+        XCTAssertTrue(controls(in: controller.home).contains { $0.accessibilityLabel()?.contains("Search DuckDuckGo") == true })
+        XCTAssertTrue(requests.isEmpty, "History search must not open the web search")
+        try await capture(controller, named: "history-no-matches.png")
+        controller.goBack()
 
         controller.addressField.stringValue = start.absoluteString
         controller.submitAddress()
@@ -53,6 +84,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(requests, [start])
         XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
+        XCTAssertTrue(controller.addressField.accessibilityLabel()?.contains("DuckDuckGo") == true)
         XCTAssertFalse(controller.webView.isHidden)
         try await capture(controller, named: "02-page-open.png")
 
@@ -73,6 +105,15 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.toolbar.hasAmbiguousLayout)
         try await capture(controller, named: "03-unsupported-address.png")
 
+        XCTAssertFalse(controller.open(unavailable))
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(controller.webView.isHidden, "A declined navigation must leave the committed page usable")
+        XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
+        XCTAssertFalse(controller.statusLabel.isHidden)
+        XCTAssertEqual(controller.webView.url, start)
+        XCTAssertEqual(controller.window.contentView?.bounds.width ?? 0, 420, accuracy: 1)
+        try await capture(controller, named: "navigation-declined.png")
+
         XCTAssertTrue(controller.open(restored))
         try await waitForPage("Recovered", controller: controller)
         XCTAssertEqual(requests, [start, restored])
@@ -84,8 +125,18 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
         // The usage notice stays until dismissed, and an offscreen window never counts as seen.
         var seen = 0
-        controller.showNotice("Usage notice") { seen += 1 }
+        controller.showNotice(TelemetryPolicy.noticeShort) { seen += 1 }
         XCTAssertFalse(controller.noticeRow.isHidden)
+        let root = try XCTUnwrap(controller.window.contentView)
+        root.layoutSubtreeIfNeeded()
+        let label = controller.noticeLabel
+        let required = (label.stringValue as NSString).boundingRect(
+            with: NSSize(width: label.bounds.width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: try XCTUnwrap(label.font)]
+        )
+        XCTAssertGreaterThanOrEqual(label.bounds.height + 1, ceil(required.height), "Keep the opt-out command visible at minimum width")
+        XCTAssertEqual(root.bounds.width, 420, accuracy: 1)
+        try await capture(controller, named: "usage-notice.png")
         controller.addressField.stringValue = "file:///private/unsupported"
         controller.submitAddress()
         XCTAssertFalse(controller.noticeRow.isHidden, "page status does not replace the notice")
@@ -234,6 +285,56 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let oldVisits = try await history.visits(sessionID: initial, profile: HistorySession.desktopProfile)
         XCTAssertEqual(oldVisits.count, 2)
         XCTAssertEqual(Set(oldVisits.compactMap { URL(string: $0.url)?.lastPathComponent }), ["timetable", "later-services"])
+    }
+
+    @MainActor
+    func testCompactSuggestionsKeepTheKeyboardSelectionVisible() throws {
+        NativeTestApplication.start()
+        let visits = (0..<7).map { index in
+            HistoryVisit(id: String(index), sessionID: "example", profile: HistorySession.desktopProfile,
+                         source: .human, reason: nil, agentSessionID: nil, url: "https://example.invalid/\(index)",
+                         title: "Page \(index)", metadata: [:], visitedAt: Date(timeIntervalSince1970: 0))
+        }
+        let invalid = BrowserOmnibar.options(text: "file:///tmp/example", preferHistory: true, visits: visits)
+        XCTAssertTrue(invalid.isEmpty, "An invalid address must not quietly select the first history match")
+        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true)
+        defer { controller.window.close() }
+        controller.show()
+        controller.window.setContentSize(NSSize(width: 420, height: 280))
+        let root = try XCTUnwrap(controller.window.contentView)
+        root.layoutSubtreeIfNeeded()
+        controller.updateSuggestions(input: "")
+        let suggestions = controller.suggestions
+        suggestions.update(BrowserOmnibar.options(text: "", preferHistory: true, visits: visits))
+        XCTAssertEqual(suggestions.options.count, visits.count)
+        root.layoutSubtreeIfNeeded()
+        let lastRow = try XCTUnwrap(controls(in: suggestions).compactMap { $0 as? BrowserListRow }.last)
+        let scroll = try XCTUnwrap(lastRow.enclosingScrollView, "A trackpad must reach rows below the visible area")
+        XCTAssertLessThan(scroll.documentVisibleRect.height, try XCTUnwrap(scroll.documentView).bounds.height)
+        lastRow.scrollToVisible(lastRow.bounds)
+        XCTAssertTrue(lastRow.visibleRect.contains(lastRow.bounds))
+        let editor = NSTextView()
+        suggestions.move(-1)
+        suggestions.move(1)
+        for index in 0..<8 {
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(root.bounds.width, 420, accuracy: 1)
+            XCTAssertTrue(root.bounds.contains(suggestions.frame))
+            XCTAssertGreaterThanOrEqual(suggestions.frame.width, 350, "The compact menu can use the room below the toolbar icons")
+            let visible = controls(in: suggestions).compactMap { $0 as? BrowserListRow }.filter { !$0.isHidden }
+            let active = try XCTUnwrap(visible.first { $0.selected })
+            XCTAssertTrue(active.isAccessibilitySelected())
+            XCTAssertTrue(active.accessibilityLabel()?.contains("Page \(index % 7)") == true)
+            XCTAssertTrue(root.bounds.contains(active.convert(active.bounds, to: root)))
+            XCTAssertTrue(active.visibleRect.contains(active.bounds))
+            XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))))
+        }
+        if let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] {
+            try NativeCheckpoint.write(view: root, to: URL(fileURLWithPath: output).appendingPathComponent("compact-suggestions.png"))
+        }
+        XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+        XCTAssertTrue(suggestions.isHidden)
+        XCTAssertEqual(controller.addressField.stringValue, "")
     }
 
     func testOmnibarClassifiesAddressesAndEncodesWebSearch() throws {

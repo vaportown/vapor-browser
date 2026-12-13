@@ -37,8 +37,15 @@ final class WorkflowDocumentTests: XCTestCase {
         page.navigationDelegate = navigation
         page.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
             <meta charset="utf-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+            <style>
+              body{margin:36px;color:#202225;background:#f6f4ee;font:16px -apple-system}
+              input,button{font:inherit;padding:10px;border:1px solid #777;border-radius:6px}
+              h1{font-size:24px} input{display:block;margin:8px 0 18px} #confirm{background:#263943;color:white}
+            </style>
+            <h1>Catalog</h1>
             <label for="query">Search catalog</label><input id="query" spellcheck="false" autocorrect="off" autocomplete="off">
-            <button id="unused">Script-only action</button>
+            <button id="unused">Preview</button>
             <button id="confirm">Add item</button>
             <script>
               document.addEventListener("input", e => { if (e.isTrusted) document.body.dataset.typed = "yes" })
@@ -72,6 +79,7 @@ final class WorkflowDocumentTests: XCTestCase {
         let metadata = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
         XCTAssertFalse(metadata.contains("sample demonstration"))
         XCTAssertFalse(record.module.contains("sample demonstration"))
+        try await NativeCheckpoint.write(page: page, name: "workflow-taught.png")
         await recorder.stop()
 
         stage = "compile demonstration with QuickJS"
@@ -90,6 +98,7 @@ final class WorkflowDocumentTests: XCTestCase {
         XCTAssertTrue(verified)
         let visible = try await page.evaluateJavaScript("document.querySelector('input').value") as? String
         XCTAssertEqual(visible, "new query")
+        try await NativeCheckpoint.write(page: page, name: "workflow-replayed.png")
 
         stage = "arm and observe guided click"
         let buttonLabel = try await player.prepare(steps[1])

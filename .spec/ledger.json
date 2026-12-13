@@ -1,7 +1,12 @@
 {
   "names": {
-    "account": 10,
+    "account": 9,
     "task": 5
   },
-  "verified": []
+  "verified": [
+    "ui.action.primary",
+    "ui.button.effect",
+    "ui.design.shared-language",
+    "ui.empty.next-action"
+  ]
 }

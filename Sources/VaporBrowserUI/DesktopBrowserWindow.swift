@@ -14,9 +14,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let statusLabel = NSTextField(labelWithString: "")
     let noticeRow = NSView()
     let noticeLabel = NSTextField(wrappingLabelWithString: "")
-    let noticeDismiss = HandoffActionButton(title: "Dismiss", font: .systemFont(ofSize: 12, weight: .medium),
-        textColor: BrowserSurface.ink, backgroundColor: BrowserSurface.panel, hoverBackgroundColor: BrowserSurface.hover,
-        highlightedBackgroundColor: BrowserSurface.selected, horizontalPadding: 9, minHeight: 27)
+    let noticeDismiss = BrowserActionButton(title: "Dismiss", compact: true)
     /// Seconds the notice must stay in front of the person before it counts as seen.
     static let noticeSeenSeconds = 10
     private var noticeSeen: (@MainActor () -> Void)?
@@ -27,6 +25,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     var filePicker = WebFilePicker()
     let home: BrowserHistoryView
     let suggestions = BrowserSuggestionView()
+    private var suggestionWidth: NSLayoutConstraint?
     let addressSurface = NSView()
     let content = NSView()
 
@@ -107,6 +106,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         suggestions.choose = { [weak self] in self?.navigate($0) }
         home.openURL = { [weak self] url in self?.open(url) }
         home.goHome = { [weak self] in self?.showHistory() }
+        home.focusAddress = { [weak self] in self?.focusAddress() }
         home.showSession = { [weak self] id in self?.showSession(id) }
         home.liveHandoffs = { [weak self] in await self?.liveHandoffs?() ?? [] }
         home.checkPendingHandoffs = { [weak self] in await self?.onCheckPendingHandoffs?() }
@@ -182,6 +182,10 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         restoring = false
         preparePage(url)
         navigation = loadRequest(webView, URLRequest(url: url))
+        guard navigation != nil else {
+            showLoadError(nil, error: URLError(.cannotLoadFromNetwork))
+            return false
+        }
         return true
     }
 
@@ -328,7 +332,12 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         updateSuggestions(input: addressField.stringValue)
     }
 
+    public func controlTextDidBeginEditing(_ notification: Notification) {
+        addressSurface.layer?.borderColor = BrowserSurface.tint.cgColor
+    }
+
     public func controlTextDidEndEditing(_ notification: Notification) {
+        addressSurface.layer?.borderColor = BrowserSurface.rule.cgColor
         dismissSuggestions()
         Task { @MainActor [weak self] in
             guard let self, navigation == nil, showingPage, !webView.isHidden else { return }
@@ -362,6 +371,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 
     func updateSuggestions(input: String) {
         searchTask?.cancel()
+        sizeSuggestions()
         let preferHistory = !showingPage
         suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: []))
         guard let history else { return }
@@ -383,6 +393,16 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private func dismissSuggestions() {
         searchTask?.cancel()
         suggestions.update([])
+    }
+
+    public func windowDidResize(_ notification: Notification) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        sizeSuggestions()
+    }
+
+    private func sizeSuggestions() {
+        suggestionWidth?.constant = max(360, addressSurface.bounds.width)
+        suggestions.fit(below: addressSurface)
     }
 
     private func handleShortcut(_ event: NSEvent) -> Bool {
@@ -417,9 +437,6 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         addressSurface.layer?.borderWidth = 1
         addressField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         addressField.textColor = BrowserSurface.ink
-        addressField.placeholderAttributedString = NSAttributedString(string: "Search history or enter an address",
-            attributes: [.foregroundColor: BrowserSurface.muted, .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)])
-        addressField.setAccessibilityLabel("Search history or enter an address")
         addressField.cell?.sendsActionOnEndEditing = false
         addressField.isBordered = false
         addressField.isBezeled = false
@@ -430,6 +447,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         statusLabel.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
         statusLabel.textColor = BrowserSurface.tint
         statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
         let row = NSView()
@@ -455,7 +473,8 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         ])
         noticeLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         noticeLabel.textColor = BrowserSurface.ink
-        noticeLabel.maximumNumberOfLines = 3
+        // At the smallest width the opt-out command wraps to a fourth line.
+        noticeLabel.maximumNumberOfLines = 0
         noticeDismiss.target = self
         noticeDismiss.action = #selector(dismissNotice)
         noticeDismiss.setAccessibilityLabel("Dismiss notice")
@@ -489,6 +508,10 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         mount(webView)
         mount(home)
         root.addSubview(suggestions)
+        // Keep the menu beside the field edges when there is room. At the minimum
+        // window width, use the space below the toolbar buttons for longer addresses.
+        let width = suggestions.widthAnchor.constraint(equalToConstant: 360)
+        suggestionWidth = width
         NSLayoutConstraint.activate([
             toolbar.topAnchor.constraint(equalTo: root.topAnchor), toolbar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -502,8 +525,8 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             addressField.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor, constant: 9),
             addressField.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: -9),
             addressField.centerYAnchor.constraint(equalTo: addressSurface.centerYAnchor),
-            suggestions.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor),
-            suggestions.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor),
+            width,
+            suggestions.centerXAnchor.constraint(equalTo: addressSurface.centerXAnchor),
             suggestions.topAnchor.constraint(equalTo: addressSurface.bottomAnchor, constant: 3),
             content.topAnchor.constraint(equalTo: toolbar.bottomAnchor), content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor), content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -520,17 +543,9 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         ])
     }
 
-    private static func navigationButton(symbol: String, label: String) -> HandoffActionButton {
-        let button = HandoffActionButton(title: "", font: .systemFont(ofSize: 13), textColor: BrowserSurface.ink,
-            backgroundColor: .clear, hoverBackgroundColor: BrowserSurface.hover,
-            highlightedBackgroundColor: BrowserSurface.selected, horizontalPadding: 0)
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        button.imagePosition = .imageOnly
-        button.contentTintColor = BrowserSurface.ink
-        button.setAccessibilityLabel(label)
-        button.toolTip = label
-        button.widthAnchor.constraint(equalToConstant: 32).isActive = true
-        return button
+    // spec[impl ui.button.effect]
+    private static func navigationButton(symbol: String, label: String) -> BrowserActionButton {
+        BrowserActionButton(title: label, symbol: symbol)
     }
 
     /// Shows a one-time message, such as the usage reporting notice, under the address field until
@@ -549,7 +564,8 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     func tickNotice() {
-        guard !offscreen, !noticeRow.isHidden, window.isVisible, window.isKeyWindow, !window.isMiniaturized else { return }
+        guard !offscreen, !noticeRow.isHidden, suggestions.isHidden, window.isVisible,
+              window.isKeyWindow, !window.isMiniaturized else { return }
         noticeKeySeconds += 1
         if noticeKeySeconds >= Self.noticeSeenSeconds { noticeWasSeen() }
     }
@@ -601,6 +617,14 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func updateControls() {
+        let hint = showingPage ? "Web or address" : "History or address"
+        if addressField.placeholderAttributedString?.string != hint {
+            let label = showingPage ? "Search DuckDuckGo or enter an address" : "Search history or enter an address"
+            addressField.placeholderAttributedString = NSAttributedString(string: hint,
+                attributes: [.foregroundColor: BrowserSurface.muted, .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)])
+            addressField.setAccessibilityLabel(label)
+            addressField.toolTip = label + " (⌘L)"
+        }
         backButton.isEnabled = current > 0
         forwardButton.isEnabled = current + 1 < trail.count
         reloadButton.isEnabled = showingPage
@@ -725,11 +749,26 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private func showLoadError(_ failedNavigation: WKNavigation?, error: Error) {
         guard navigation === failedNavigation else { return }
         navigation = nil
+        let recover = showingPage && webView.isHidden && !restoring
         restoring = false
         guard showingPage else { return }
+        if recover {
+            switch trail[current] {
+            case .history, .settings:
+                let attempted = addressField.stringValue
+                present(trail[current], remember: false)
+                addressField.stringValue = attempted
+            case .page(let url, _):
+                // Only reveal a previous page under its own committed address.
+                if url == committedURL, webView.url == url {
+                    addressField.stringValue = url.absoluteString
+                    webView.isHidden = false
+                }
+            }
+        }
         let failure = error as NSError
         if failure.domain != NSURLErrorDomain || failure.code != NSURLErrorCancelled || statusLabel.isHidden {
-            setStatus("Couldn’t open the page. Check the address and try again.")
+            setStatus("Couldn’t open the page. Check the address.")
         }
         focusAddress(showRecent: false)
         updateControls()

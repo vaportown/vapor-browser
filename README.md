@@ -397,7 +397,7 @@ bash specs/check.sh
 bash scripts/render-marketing.sh   # regenerate docs/images/handoff-*.png from the shipping window code
 ```
 
-See [`AGENTS.md`](AGENTS.md) for AppKit 120 Hz UI rules, `RequestAdmission` invariants, `ra` visual journeys, and automated Sparkle release rules.
+See [`AGENTS.md`](AGENTS.md) for AppKit 120 Hz UI rules, `RequestAdmission` invariants, `vlint` visual journeys, and automated Sparkle release rules.
 
 ## License
 

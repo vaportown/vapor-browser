@@ -3,6 +3,20 @@
   "scan": {
     "exclude": ["STYLE.md", "WRITING.md", "Sources/CQuickJS/**"]
   },
+  "evidence": {
+    "ui.action.primary": [
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "open-handoff-link"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "choose-passkey"}
+    ],
+    "ui.button.effect": [
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "browse-from-address"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "inspect-site-cookies"}
+    ],
+    "ui.empty.next-action": [
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "browse-from-address"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "filter-site-cookies"}
+    ]
+  },
   "exceptions": [
     {"name": "task", "path": "qualification/native-engines/windows/Program.cs", "reason": "System.Threading.Tasks, Task and TaskCompletionSource are .NET asynchronous control types in the Windows host fixture"},
     {"name": "account", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},

@@ -31,11 +31,13 @@ jobs:
       - name: Verify repo hygiene & workflow pinning
         run: bash scripts/verify-repo.sh
       - name: Check names and citations against the pinned spec
-        uses: vaportown/vapor-spec@4545ec6b1b192fe811a389765d75593b23bbc619 # main 2026-12-08
+        uses: vaportown/vapor-spec@d424214fab169c1a7406677bc1036a18333ed745 # main 2026-12-12
       - name: Install Cumulus
         uses: vaportown/cumulus@b698067ba6b4e47f7c8be0d29ef7161b4a8dd7c2 # v0.2.0
       - name: Check installation, MCP, and replay documentation
-        run: cumulus check --require-reviews --summary
+        run: |
+          cumulus check --require-reviews --summary
+          python3 scripts/test-budget-runner-tests.py BudgetRunnerTests.test_every_journey_has_one_reviewed_command
       - id: filter
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
@@ -46,7 +48,7 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
           DIFF="$(git diff --name-only "$BASE" "$HEAD")"
-          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
+          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|vlint\.journeys\.json$|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
           echo "$DIFF" | grep -Eq '^(specs/|Sources/|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
 
   macos:

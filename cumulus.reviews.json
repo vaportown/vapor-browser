@@ -2,25 +2,25 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "vlint v0.8.0 replayed all six journeys at manifest blob 037f3f73447537bd417ca67735489370668eb40b on macOS with Xcode 27.2. All 16 named PNGs showed the expected offscreen fixtures. The handoff test also verified the result in WebKit at the minimum window size.",
-    "fingerprint": "718525a7b4a7e7cb5c2874650f6dc31bfe6484809fc06c54ce982d0ca273fd0f"
+    "evidence": "vlint 0.8.0 replayed all 15 journeys at manifest blob 812ed874cc3ee2cc97a6388a9223da9bcea2873c on macOS with Xcode 27.2. The seven desktop and eight handoff runs covered 49 steps and produced all 40 named offscreen PNGs. Every command matched the registry, and the spec check passed.",
+    "fingerprint": "76833716b861a57bf35a2f17b740af2af5eca6e22dbb885cebb833523d194b3e"
   },
   "browser.platform": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ee8526b, Package.swift and the app builder specify macOS 14. The signed Vapor Browser 0.9.0 archive sets LSMinimumSystemVersion to 14.0 in the app Info.plist.",
+    "evidence": "At 903cde3, Package.swift and the app builder specify macOS 14. The signed Browser 0.9.1 archive declares LSMinimumSystemVersion 14.0 in the main app Info.plist.",
     "fingerprint": "a0f74662daa8c1d17ae97c313b03ed2761b4bf4b75311b8981df0b3644512940"
   },
   "browser.setup": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "The installer at ee8526b sets INSTALL_AGENT_RULES by default and clears it for --no-agent-rules. AgentSetupTests passed, including automatic detection, idempotent setup, preservation of personal edits, and uninstall in temporary homes.",
+    "evidence": "At 903cde3, the installer defaults INSTALL_AGENT_RULES to true and sets it to false with --no-agent-rules. AgentSetupTests passed detection, idempotence, preserving user edits, and removal in temporary homes.",
     "fingerprint": "7f074ff52d7a5b1986fc4739de04781774415e2ce1bd8b79c480f6fbf2c14acf"
   },
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "The ee8526b daemon with temporary state returned the same 22 distinct names from tools/list over HTTP and stdio as the README table. The Swift dispatcher suite passed the round trip and the one-entry-per-tool comparison.",
+    "evidence": "The daemon built from 903cde3 with temporary state returned the same 22 distinct names in tools/list over HTTP and stdio as the README table. The dispatcher suite passed the one-entry-per-tool and round-trip checks.",
     "fingerprint": "b0208268296bdd87cd1cb878f116eb1f0c99adbe4c4fb454432171dfb7197ea0"
   }
 }

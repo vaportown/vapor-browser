@@ -264,6 +264,14 @@ final class PasskeyBridgeTests: XCTestCase {
         try button("ada@example.com", in: chooser).performClick(nil)
         XCTAssertNotNil(window.attachedSheet)
         for _ in 0..<100 where !(try button("ada@example.com", in: chooser).isEnabled) { try await Task.sleep(for: .milliseconds(10)) }
+        let first = try button("grace@example.com", in: chooser)
+        let second = try button("ada@example.com", in: chooser)
+        XCTAssertEqual(first.layer?.backgroundColor, second.layer?.backgroundColor)
+        XCTAssertEqual(first.layer?.backgroundColor, try button("Cancel", in: chooser).layer?.backgroundColor)
+        XCTAssertEqual(first.frame.width, second.frame.width, accuracy: 0.5)
+        XCTAssertEqual(first.keyEquivalent, "")
+        XCTAssertEqual(second.keyEquivalent, "")
+        XCTAssertNil(chooser.defaultButtonCell)
         try saveCheckpoint(chooser, name: "passkey-chooser.png")
         try button("ada@example.com", in: chooser).performClick(nil)
         let chosen = await choose.value
@@ -410,7 +418,10 @@ final class PasskeyBridgeTests: XCTestCase {
         let phone = WindowPhonePasskeys(window: window, enabled: { true }) { _, status in
             try status(.qr("FIDO:/12345678901234567890123456"))
             events.yield("started")
-            defer { events.yield("finished"); events.finish() }
+            defer {
+                events.yield(Task.isCancelled ? "cancelled" : "finished")
+                events.finish()
+            }
             var signal = connection.makeAsyncIterator()
             if await signal.next() == true {
                 try status(.connected)
@@ -424,7 +435,10 @@ final class PasskeyBridgeTests: XCTestCase {
             .init(challenge: "AQ"), origin: .init(scheme: "https", host: "example.test", port: nil)
         )
         window.showOffscreen()
-        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(5))) }
+        // The two offscreen PNG captures can outlast a short deadline under load.
+        // Observe explicit cancellation, with the deadline only bounding a stalled fixture.
+        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(30))) }
+        defer { ceremony.cancel() }
         let sheet = try await attachedSheet(window)
         var worker = workerEvents.makeAsyncIterator()
         let started = await worker.next()
@@ -440,12 +454,14 @@ final class PasskeyBridgeTests: XCTestCase {
             XCTAssertEqual(view.convert(view.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         }
 
+        try saveCheckpoint(sheet, name: "phone-passkey-ready.png")
         connect.yield(true)
         connect.finish()
         let connected = await worker.next()
         XCTAssertEqual(connected, "connected")
         XCTAssertEqual(scanStatus.stringValue, "Continue on your phone.")
         content.layoutSubtreeIfNeeded()
+        try saveCheckpoint(sheet, name: "phone-passkey-connected.png")
         XCTAssertEqual(scanStatus.convert(scanStatus.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         ceremony.cancel()
         do {
@@ -456,7 +472,7 @@ final class PasskeyBridgeTests: XCTestCase {
         }
         XCTAssertNil(window.attachedSheet)
         let finished = await worker.next()
-        XCTAssertEqual(finished, "finished")
+        XCTAssertEqual(finished, "cancelled")
     }
 
     // MARK: Helpers

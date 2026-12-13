@@ -257,6 +257,23 @@ def limit_changes(head, base):
         lines.append(f'`{metric}` limits: {shown} ms')
     return lines
 
+def checkpoint_files(output):
+    """Each run must produce its own files, including on a reused walk directory."""
+    files = {}
+    for path in output.rglob('*.png'):
+        if path.is_file() and not path.is_symlink():
+            stat = path.stat()
+            files[path.relative_to(output).as_posix()] = (stat.st_mtime_ns, stat.st_ino, stat.st_size)
+    return files
+
+def checkpoints(journeys, output, before):
+    refs = [step['image'] for goal in journeys.values() for step in goal['steps'] if 'image' in step]
+    declared = set(refs)
+    fresh = {name: stamp for name, stamp in checkpoint_files(output).items() if before.get(name) != stamp}
+    captured = {name for name, stamp in fresh.items() if stamp[-1] > 0}
+    return {'distinctImages': len(declared), 'imageReferences': len(refs),
+            'missing': sorted(declared - captured), 'unmapped': sorted(set(fresh) - declared)}
+
 def run(package, active, test_list):
     groups = discover(test_list.read_text())
     budgets = json.loads((package/'budgets.json').read_text())['budgets']
@@ -326,6 +343,8 @@ def run(package, active, test_list):
             hang = NATIVE_HANG_TIMEOUT_S if summed else max(30, 3 * maximum / 1000)
 
             def run_once():
+                capture = Path(runtime['VLINT_WALK_DIR']) if module == UI and runtime.get('VLINT_WALK_DIR') else None
+                before = checkpoint_files(capture) if capture else {}
                 # The span is the XCTest processes alone: build and discovery finished above.
                 started = time.monotonic_ns()
                 results = execute_shards(shards, xctest, bundle, runtime, timeout=hang)
@@ -336,6 +355,13 @@ def run(package, active, test_list):
                 verified = verified_shards(cases, shards, results)
                 record = {'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
                           'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed}
+                if capture:
+                    journeys = json.loads((package/'vlint.journeys.json').read_text())['journeys']
+                    images = checkpoints(journeys, capture, before)
+                    record['checkpoints'] = images
+                    if images['missing'] or images['unmapped']:
+                        print(f"Native checkpoints disagree with vlint.journeys.json: {images}")
+                        verified = False
                 if summed:
                     per_test.append([durations(output) for output, _ in results])
                     if verified:

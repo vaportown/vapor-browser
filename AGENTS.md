@@ -79,7 +79,25 @@ cumulus candidates
 cumulus check --require-reviews --since origin/main --summary
 ```
 
-[The selectors](cumulus.json) link the README and this guide to platform requirements, installer choices, the MCP tool list, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote. Repeat all six journeys when their commands or instructions change and every 180 days. The other checks have a 365-day review interval. Give the source revision and observed result when you use `cumulus record`.
+[The selectors](cumulus.json) link the README and this guide to platform requirements, installer choices, the MCP tool list, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote. Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. The other checks have a 365-day review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
+
+## Browser actions and journey coverage
+
+Use the shared controls in `Sources/VaporBrowserUI/BrowserSurface.swift`. Start with the effect a person expects, then choose the treatment.
+
+| Intent | Control | Example |
+| --- | --- | --- |
+| Commit the one action in focus | Label with `.inverted` | Return to agent, replaced by Open link during editing |
+| Leave or change the current mode | Label with `.secondary` | Cancel, Hide, Close, Reset filter |
+| Choose between identities | Equal-width `.secondary` labels with no default | Two saved passkeys |
+| Remove data | `.destructive` label and a review naming the scope | Remove cookie, Clear all cookies |
+| Navigate using a familiar toolbar command | Symbol, tooltip, and accessibility label | Back, Forward, Reload, History, Settings |
+| Scan a list of destinations | Category symbol with title and context | A site, session, or handoff |
+
+- The first visit gives one way to start and the shortcut back. Keep web search opt-in when the address field searches local history. At 420 by 280 points, keep the usage notice readable and every suggestion reachable by scrolling and arrow keys.
+- At 560 by 388 points, keep the page result, handoff instruction, and active action visible together. Escape closes the link editor before it can cancel a handoff. A review never approves on Return.
+- `vlint.journeys.json` groups offscreen tests by desktop window and handoff tab. Run `bash scripts/replay-desktop-browser.sh testAddressNavigationAndRecovery` or `bash scripts/replay-handoff.sh HandoffLayoutTests` for a focused edit. Omit the argument to capture the group.
+- Add each checkpoint to a step and test its outcome in XCTest. Include steps without images for cancellation, interruption, and other outcomes that a picture cannot demonstrate. The native budget runner compares each attempt’s fresh PNGs with the map when `VLINT_WALK_DIR` is set. A shared capture counts once.
 
 ## Handoff journey
 
@@ -89,7 +107,7 @@ cumulus check --require-reviews --since origin/main --summary
 
 ## Standalone browser journey
 
-- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect the four PNGs.
+- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 
