@@ -210,21 +210,47 @@ public enum ToolOutputCap {
         let file = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard file >= 0 else { throw spillError() }
         let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        var created = stat()
+        guard fstat(file, &created) == 0 else { throw spillError() }
+
+        func stillOurs(in parent: Int32) -> Bool {
+            var current = stat()
+            return fstatat(parent, name, &current, AT_SYMLINK_NOFOLLOW) == 0
+                && current.st_dev == created.st_dev && current.st_ino == created.st_ino
+        }
+
         do {
-            var info = stat()
-            guard fstat(file, &info) == 0, info.st_uid == geteuid(), info.st_nlink == 1,
-                  info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o7777 == 0o600
+            guard created.st_uid == geteuid(), created.st_nlink == 1,
+                  created.st_mode & S_IFMT == S_IFREG, created.st_mode & 0o7777 == 0o600
             else { throw POSIXError(.EACCES) }
+            try requirePrivateAccess(file)
             try write(handle)
+            // Reopen the path without creating directories. A rename can leave a valid
+            // descriptor while the name we would give the caller points elsewhere.
+            let resolved = try openSpillDirectory(url.deletingLastPathComponent(), create: false)
+            defer { close(resolved) }
+            guard stillOurs(in: resolved) else { throw POSIXError(.EIO) }
             try handle.close()
         } catch {
+            // Never follow a replacement link or remove a different file after a failed write.
+            if stillOurs(in: directory) { unlinkat(directory, name, 0) }
             try? handle.close()
-            unlinkat(directory, name, 0)
             throw error
         }
     }
 
-    private static func openSpillDirectory(_ url: URL) throws -> Int32 {
+    private static func requirePrivateAccess(_ descriptor: Int32) throws {
+        #if canImport(Darwin)
+        // Inherited macOS ACLs can grant access beyond the POSIX owner bits.
+        if let permissions = acl_get_fd_np(descriptor, ACL_TYPE_EXTENDED) {
+            acl_free(UnsafeMutableRawPointer(permissions))
+            throw POSIXError(.EACCES)
+        }
+        guard errno == ENOENT else { throw spillError() }
+        #endif
+    }
+
+    private static func openSpillDirectory(_ url: URL, create: Bool = true) throws -> Int32 {
         var parts = url.pathComponents
         guard url.isFileURL, parts.count > 1, parts.first == "/" else { throw POSIXError(.EINVAL) }
         #if canImport(Darwin)
@@ -241,7 +267,7 @@ public enum ToolOutputCap {
                     throw POSIXError(.EINVAL)
                 }
                 var child = openat(directory, name, flags)
-                if child < 0, errno == ENOENT {
+                if create, child < 0, errno == ENOENT {
                     guard mkdirat(directory, name, 0o700) == 0 || errno == EEXIST else { throw spillError() }
                     child = openat(directory, name, flags)
                 }
@@ -251,6 +277,7 @@ public enum ToolOutputCap {
             }
             var info = stat()
             guard fstat(directory, &info) == 0, isPrivateSpillDirectory(info) else { throw POSIXError(.EACCES) }
+            try requirePrivateAccess(directory)
             return directory
         } catch {
             close(directory)

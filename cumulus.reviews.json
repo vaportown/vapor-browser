@@ -32,14 +32,14 @@
   "browser.output": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Vapor Browser 0.9.3 passed 14 output and private storage tests. At 262,144 bytes the CLI returned the inline payload. One more byte produced a preview and a file with the full contents. Both stdio paths call the same limiter. The storage tests verified mode 0600 in a 0700 directory and refused links and a directory with wider permissions.",
-    "fingerprint": "9a6ed382d34531cceca29ecee12c1a4ebbe6eda81ce9c000390221390b5c24f2"
+    "evidence": "Vapor Browser 0.9.3 passed 17 output and private storage tests. At 262,144 bytes the CLI returned the inline payload. One more byte produced a preview and a file with the full contents. Both stdio paths call the same limiter. The storage tests verified mode 0600 in a 0700 directory and refused links and a directory with wider permissions. An inherited macOS ACL prevented storage. Replacing a directory or a file prevented a success receipt. After an interrupted write, the replacement kept its contents.",
+    "fingerprint": "1c92c05a8dd06fcc07a72611011ffe54cd50777cf88dbda6e374cc6a347767fb"
   },
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "The 0.9.3 executable passed 18 loopback CLI calls. The inline JSON, escaped Unicode, receipt fields, file contents, and explicit path agreed with the fixture. The daemon takes the entries and clears them before replying. With a failed write after --clear the CLI returned status 1 and a JSON warning. The private daemon checks passed.",
-    "fingerprint": "8f9932e89056bdf1db8ec00c69209c50059c304b9216882903a2ca2d8536f9a3"
+    "evidence": "The 0.9.3 executable passed 20 loopback CLI calls and rejected five malformed output arguments before contacting the daemon. With a 300,000-byte title, the text receipt gave the path and byte count and the saved snapshot kept the title. The inline JSON, escaped Unicode, receipt fields, file contents, and explicit path agreed with the fixture. The daemon takes the entries and clears them before replying. With a failed write after --clear the CLI returned status 1 and a JSON warning. The private daemon checks passed.",
+    "fingerprint": "89e6f78769da49fc4a2a0cc72e7c24b53030fc43ccb3d2e7f2428524b171c4ec"
   },
   "browser.platform": {
     "assessment": "supported",

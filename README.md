@@ -283,7 +283,7 @@ For snapshots and logs over 256 KiB, the CLI and the two stdio tools (`browser_s
 `snapshot --json` and `logs` return the original object or array through 262,144 bytes of formatted JSON. Above that limit, look for `truncated: true`, `totalBytes`, `preview`, and `spillPath`. Read the file to parse the full result. If saving fails, the CLI exits with status 1 and returns `error` in place of `spillPath`.
 
 <!-- watch[browser.output-json] -->
-Use `--out` to choose a file for the entire snapshot. With `--json` the CLI prints its `path` and `totalBytes`. Read and save logs before using `--clear`. The daemon clears the buffer before the CLI writes the file.
+Use `--out` to choose a file for the entire snapshot. With `--json` the CLI prints its `path` and `totalBytes`. If the text summary would exceed the limit, the CLI prints the path and file size. Read and save logs before using `--clear`. The daemon clears the buffer before the CLI writes the file.
 
 <!-- watch[browser.output-json] -->
 ```bash

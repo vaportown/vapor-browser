@@ -680,11 +680,11 @@
         "16 KiB",
         "temporary file"
       ],
-      "review": "Run ToolOutputCapTests and PrivateSpillTests. Check the exact byte limit and the next byte. Verify both stdio handlers, a different tool, a linked directory, file permissions, Unicode, and an interrupted write. Use disposable data."
+      "review": "Run ToolOutputCapTests and PrivateSpillTests. Check the exact byte limit and the next byte. Verify both stdio handlers, a different tool, a linked directory, file permissions, Unicode, and an interrupted write. Use disposable data. Verify that a swapped file survives cleanup and that macOS access lists prevent saving."
     },
     "browser.output-json": {
       "maxAgeDays": 180,
-      "statement": "The CLI returns JSON for logs and snapshot --json, including a receipt for large replies or a file chosen with --out. The daemon clears logs before the client saves a reply to logs --clear.",
+      "statement": "The CLI returns JSON for logs and snapshot --json, including a receipt for large replies or a file chosen with --out. The daemon clears logs before the client saves a reply to logs --clear. A large text summary for snapshot --out gives the path and size.",
       "dependsOn": [
         "browser.output"
       ],
@@ -739,6 +739,11 @@
           "path": "README.md",
           "quote": "| `snapshot` | `browser_snapshot` |",
           "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "vapor-browser logs <tabId> [--clear]",
+          "context": "line"
         }
       ],
       "terms": [
@@ -746,7 +751,7 @@
         "--clear",
         "snapshot --json"
       ],
-      "review": "Build the CLI and run python3 scripts/test-cli-output.py \"$(swift build --show-bin-path)/vapor-browser\". Compare the file with the original JSON, test an unwritable path, and read the failure after clearing synthetic logs. Verify the order in WebKitEngine."
+      "review": "Build the CLI and run python3 scripts/test-cli-output.py \"$(swift build --show-bin-path)/vapor-browser\". Compare the file with the original JSON, test an unwritable path, and read the failure after clearing synthetic logs. Verify the order in WebKitEngine. Check a long title in the saved file, the size in the summary, and an omitted path."
     },
     "browser.review": {
       "statement": "Local triage includes unreviewed passages. Filtering to changed sources can miss the skill edit that affects the tool search advice. CI checks all review records.",

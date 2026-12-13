@@ -1915,6 +1915,101 @@
         "browser.output-json"
       ],
       "kind": "document"
+    },
+    "output.command": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser logs <tabId> [--clear]",
+      "after": "vapor-browser logs <tabId> [--clear] --json",
+      "expect": [
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.command-source": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser logs <tabId> [--clear]",
+      "after": "vapor-browser logs <tabId> [--clear] --json",
+      "expect": [
+        "browser.setup-files"
+      ],
+      "expectBroken": []
+    },
+    "output.summary-guide": {
+      "path": "README.md",
+      "before": "the CLI prints the path and file size",
+      "after": "the CLI prints the full title",
+      "expect": [
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.summary": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "summary.utf8.count < ToolOutputCap.defaultMaxBytes",
+      "after": "summary.count < ToolOutputCap.defaultMaxBytes",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.out-flag": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "guard outputs.count == 1, let outPath",
+      "after": "guard outputs.count <= 2, let outPath",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.acl": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "try requirePrivateAccess(file)",
+      "after": "_ = file",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.dir-acl": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "try requirePrivateAccess(directory)",
+      "after": "_ = directory",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.failure-cleanup": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "if stillOurs(in: directory)",
+      "after": "if true",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.replacement": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "guard stillOurs(in: resolved)",
+      "after": "guard true",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.identity": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "current.st_ino == created.st_ino",
+      "after": "true",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
     }
   }
 }

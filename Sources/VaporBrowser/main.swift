@@ -1272,6 +1272,15 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             maxElements = nil
         }
         let outPath = flagValue("--out", in: args)
+        let outputs = args.filter { $0 == "--out" || $0.hasPrefix("--out=") }
+        if !outputs.isEmpty {
+            guard outputs.count == 1, let outPath, !outPath.isEmpty,
+                  outputs[0] != "--out" || !outPath.hasPrefix("--")
+            else {
+                logStderr("Pass one file path to --out.")
+                return 2
+            }
+        }
         let wantJSON = hasFlag(["--json"], in: args)
 
         switch sendDaemonRPC(
@@ -1303,7 +1312,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                     return 1
                 }
 
-                print("Saved snapshot to \(outPath)")
+                let saved = "Saved snapshot to \(outPath)"
                 let title = snap.title.isEmpty ? "(untitled)" : snap.title
                 let countInfo: String
                 if let total = snap.totalElementCount, total > snap.elements.count {
@@ -1311,9 +1320,14 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                 } else {
                     countInfo = "\(snap.elements.count) elements"
                 }
-                print("[\(snap.tabId) | profile: \(snap.profile) | epoch: \(snap.epoch)] \(title) — \(snap.url) (\(countInfo))")
+                var summary = "\(saved)\n[\(snap.tabId) | profile: \(snap.profile) | epoch: \(snap.epoch)] \(title) — \(snap.url) (\(countInfo))"
                 if let diag = snap.diagnosticSummary, !diag.isEmpty {
-                    print(diag)
+                    summary += "\n\(diag)"
+                }
+                if summary.utf8.count < ToolOutputCap.defaultMaxBytes {
+                    print(summary)
+                } else {
+                    print("\(saved) (\(outputText.utf8.count) bytes)")
                 }
                 return 0
             }

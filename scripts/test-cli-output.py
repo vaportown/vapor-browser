@@ -108,6 +108,14 @@ os.execv(sys.argv[1], sys.argv[1:])
             preview = receipt["preview"].encode()
             assert 0 < len(preview) <= 16 * 1024 and saved.startswith(preview)
 
+    tree = home / "tree.txt"
+    summary = run(snapshot(""), "snapshot", "--out", tree)
+    assert summary.startswith(f"Saved snapshot to {tree}\n".encode()) and b"Fixture" in summary
+    title = "雪" * 100000
+    summary = run({**snapshot(""), "title": title}, "snapshot", "--out", tree)
+    assert title in tree.read_text()
+    assert summary == f"Saved snapshot to {tree} ({tree.stat().st_size} bytes)".encode()
+
     large = snapshot("雪" * 90000)
     out = home / 'quoted "path".json'
     receipt = json.loads(run(large, "snapshot", "--json", "--out", out))
@@ -123,6 +131,19 @@ os.execv(sys.argv[1], sys.argv[1:])
                 "url": "https://example.invalid/" + "家" * 460, "status": 500} for i in range(100)]
     receipt = json.loads(run(entries, "logs", "--clear"))
     assert len(read_spill(receipt, entries, "logs")) == receipt["totalBytes"] > CAP
+
+    for flags in (["--out", "--json"], ["--out"], ["--out="], ["--out", ""],
+                  ["--out", "first", "--out=second"]):
+        server.commands = []
+        proc = subprocess.run(
+            [binary, "snapshot", "tab_1", "--url", url, *flags],
+            env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+                 "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
+            cwd=home, capture_output=True, timeout=15,
+        )
+        assert not server.commands and proc.returncode == 2
+        assert not proc.stdout and b"--out" in proc.stderr
+        assert not any((home / name).exists() for name in ["--json", "first", "second"])
 
     assert json.loads(run([], "logs", "--clear", limit=True)) == []
     for data, args in [(large, ("snapshot", "--json")), (logs("x" * CAP), ("logs",)),

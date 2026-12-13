@@ -97,6 +97,57 @@ final class PrivateSpillTests: XCTestCase {
         }
     }
 
+    func testSwappedFileCannotBeReportedOrDeleted() throws {
+        try withDirectory { root in
+            for interrupt in [false, true] {
+                let url = root.appendingPathComponent("result-\(interrupt)")
+                let moved = root.appendingPathComponent("moved-\(interrupt)")
+                XCTAssertThrowsError(try ToolOutputCap.withSpillFile(at: url) { handle in
+                    try handle.write(contentsOf: Data("partial".utf8))
+                    try files.moveItem(at: url, to: moved)
+                    try Data("replacement".utf8).write(to: url)
+                    if interrupt { throw CocoaError(.fileWriteOutOfSpace) }
+                })
+                XCTAssertEqual(try Data(contentsOf: url), Data("replacement".utf8))
+                XCTAssertEqual(try Data(contentsOf: moved), Data("partial".utf8))
+            }
+        }
+    }
+
+    func testReplacedParentCannotSupplyASuccessfulPath() throws {
+        try withDirectory { root in
+            let directory = root.appendingPathComponent("spills", isDirectory: true)
+            let url = directory.appendingPathComponent("result")
+            XCTAssertThrowsError(try ToolOutputCap.withSpillFile(at: url) { handle in
+                try handle.write(contentsOf: Data("partial".utf8))
+                try files.moveItem(at: directory, to: root.appendingPathComponent("moved"))
+                try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                                          attributes: [.posixPermissions: 0o700])
+                try Data("replacement".utf8).write(to: url)
+            })
+            XCTAssertEqual(try Data(contentsOf: url), Data("replacement".utf8))
+        }
+    }
+
+    #if canImport(Darwin)
+    func testRefuseDirectoryWithInheritedACLBeforeSavingOutput() throws {
+        try withDirectory { root in
+            let directory = root.appendingPathComponent("spills", isDirectory: true)
+            try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                                      attributes: [.posixPermissions: 0o700])
+            let change = Process()
+            change.executableURL = URL(fileURLWithPath: "/bin/chmod")
+            change.arguments = ["+a", "everyone allow read,execute,readattr,file_inherit,directory_inherit", directory.path]
+            try change.run()
+            change.waitUntilExit()
+            XCTAssertEqual(change.terminationStatus, 0)
+            XCTAssertEqual(try attributes(directory).st_mode & 0o7777, 0o700)
+            expectPreview(directory)
+            XCTAssertEqual(try files.contentsOfDirectory(atPath: directory.path), [])
+        }
+    }
+    #endif
+
     func testCollisionAndInterruptedWriteLeaveOnlyTheOriginalFile() throws {
         try withDirectory { root in
             let existing = root.appendingPathComponent("existing.txt")
