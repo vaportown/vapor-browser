@@ -1044,8 +1044,10 @@ private func sendDaemonRPC(
 private func formatPrettyJSON(_ value: JSONValue) -> String? {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    guard let data = try? encoder.encode(value) else { return nil }
-    return String(decoding: data, as: UTF8.self)
+    if let data = try? encoder.encode(value) {
+        return String(decoding: data, as: UTF8.self)
+    }
+    return nil
 }
 
 private func printPrettyJSON(_ value: JSONValue) {
