@@ -153,7 +153,7 @@
         "a skill matching a shipped digest",
         "Edited skills stay in place"
       ],
-      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles."
+      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles. Hard-link an earlier skill to the current path and to an unrelated file. Compare both names, link counts, and contents after each operation."
     },
     "browser.tools": {
       "maxAgeDays": 365,

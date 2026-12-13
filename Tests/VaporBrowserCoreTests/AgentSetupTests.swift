@@ -596,6 +596,59 @@ final class AgentSetupTests: XCTestCase {
         }
     }
 
+    func testInstallKeepsHardLinksBetweenCurrentAndPreviousFilesWithTheSameRole() throws {
+        let block = "\(AgentRulesInstaller.startMarker)\nOld\n\(AgentRulesInstaller.endMarker)\n"
+        let skill = "skills/vapor-browser/SKILL.md"
+        for (agent, old, active, text) in [
+            (AgentRuleTarget.codex, "AGENTS.md", ".codex/AGENTS.md", block),
+            (.antigravity, ".gemini/antigravity-cli/\(skill)", ".gemini/config/\(skill)", AgentRulesInstaller.skillDocument),
+        ] {
+            let folder = UUID().uuidString
+            let e = AgentSetupEnvironment(homeDirectory: home.appendingPathComponent(folder))
+            let file = try write(text, to: "\(folder)/\(old)")
+            let link = e.homeDirectory.appendingPathComponent(active)
+            try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.linkItem(at: file, to: link)
+            for dry in [true, false] {
+                let result = try AgentRulesInstaller.install(
+                    environment: e, explicitTargets: AgentRuleTarget.allCases, dryRun: dry
+                )
+                XCTAssertEqual(outcome(result, agent)?.status, "skipped")
+                XCTAssertTrue(result.allSatisfy { $0.migrations.isEmpty })
+                for path in [file, link] {
+                    XCTAssertTrue(try read(path) == text)
+                    XCTAssertEqual(try fm.attributesOfItem(atPath: path.path)[.referenceCount] as? Int, 2)
+                }
+            }
+        }
+    }
+
+    func testSetupPreservesHardLinksToFilesOutsideSetupPaths() throws {
+        let block = "\(AgentRulesInstaller.startMarker)\nOld\n\(AgentRulesInstaller.endMarker)\n"
+        let rule = AgentRulesInstaller.antigravityRuleFrontmatter + "\n" + block
+        let skill = "skills/vapor-browser/SKILL.md"
+        for (agent, path, text) in [
+            (AgentRuleTarget.claude, ".claude/CLAUDE.md", block),
+            (.codex, ".codex/\(skill)", AgentRulesInstaller.skillDocument),
+            (.antigravity, ".gemini/config/rules/vapor-browser.md", rule),
+            (.antigravity, ".gemini/antigravity-cli/\(skill)", AgentRulesInstaller.skillDocument),
+            (.antigravity, "AGENTS.md", block),
+        ] {
+            let folder = UUID().uuidString
+            let e = AgentSetupEnvironment(homeDirectory: home.appendingPathComponent(folder))
+            let file = try write(text, to: "\(folder)/\(path)")
+            let outside = e.homeDirectory.appendingPathComponent("personal.md")
+            try fm.linkItem(at: file, to: outside)
+            try assertUninstallKeeps(file, in: e, for: [agent])
+            for dry in [true, false] {
+                let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [agent], dryRun: dry)
+                XCTAssertEqual(result.first?.migrations, [])
+                XCTAssertTrue(try read(file) == text)
+                XCTAssertEqual(try fm.attributesOfItem(atPath: outside.path)[.referenceCount] as? Int, 2)
+            }
+        }
+    }
+
     func testInstallSkipsInstructionsFileThatIsNotUTF8() throws {
         try mkdir(".claude")
         let claudeFile = home.appendingPathComponent(".claude/CLAUDE.md")

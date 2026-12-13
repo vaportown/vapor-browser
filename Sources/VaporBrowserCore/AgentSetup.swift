@@ -349,11 +349,9 @@ public enum AgentRulesInstaller {
             let instrRead = readText(at: instrURL, fileManager: fileManager)
             let skillRead = readText(at: skillURL, fileManager: fileManager)
             var reasons = [instrRead.unreadableReason(instrURL), skillRead.unreadableReason(skillURL)].compactMap { $0 }
-            if hasAlias(instrURL, in: environment, installing: .instructions(target.instructionsStyle)) {
-                reasons.append("\(instrURL.path) shares a file with a skill or another type of rule")
-            }
-            if hasAlias(skillURL, in: environment, installing: .skill) {
-                reasons.append("\(skillURL.path) also serves as an instructions file")
+            let files = [(instrURL, FileRole.instructions(target.instructionsStyle)), (skillURL, .skill)]
+            for (url, role) in files where hasAlias(url, in: environment, installing: role) {
+                reasons.append("\(url.path) has a hard link or a conflicting role in setup")
             }
             if target.instructionsStyle == .managedFile, let text = instrRead.text, !isManagedRule(text) {
                 reasons.append("\(instrURL.path) contains a custom rule")
@@ -456,7 +454,7 @@ public enum AgentRulesInstaller {
             var cleanedInstr: String?
             var instrChanged = false
             if hasAlias(instrURL, in: environment) {
-                notes.append("\(instrURL.path) is shared with another setup path; left unchanged")
+                notes.append("\(instrURL.path) is shared; left unchanged")
             } else if let existingInstr = instrRead.text {
                 switch target.instructionsStyle {
                 case .markedBlock:
@@ -653,15 +651,16 @@ public enum AgentRulesInstaller {
         case skill
     }
 
-    // Check every harness even for --agent <one>. stat follows symlinks, so comparing
-    // device and inode catches links in either direction, including hard links.
-    // Only installs may share files with the same role,
-    // for example when CODEX_HOME is ~ and both marked blocks live in ~/AGENTS.md.
+    // Check every harness even for --agent <one>. stat follows symlinks. During installation
+    // two paths can refer to the same marked block, as when CODEX_HOME points to ~.
     private static func hasAlias(
         _ url: URL, in environment: AgentSetupEnvironment, installing: FileRole? = nil
     ) -> Bool {
         var file = stat()
         guard stat(url.path, &file) == 0 else { return false }
+        // An atomic write would split a hard link. A second name can be outside every
+        // setup directory, or it can become eligible for removal during the same run.
+        if (file.st_mode & S_IFMT) == S_IFREG, file.st_nlink > 1 { return true }
         var matches = 0
         for target in AgentRuleTarget.allCases {
             var paths: [(URL, FileRole)] = [
