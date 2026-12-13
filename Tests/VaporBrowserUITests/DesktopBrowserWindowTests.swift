@@ -158,11 +158,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let agent = HistorySession(id: "agent-work", profile: "work", source: .agent, tabID: "demo-tab",
                                    agentSessionID: "fixture-run", reason: "Compare train routes")
         let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/timetable"))
-        try await history.recordVisit(session: agent, id: "outbound", url: url, title: "Night train timetable")
-        let storedRequest = try await history.beginHandoff(id: "request", session: agent, message: "Choose a departure time", ownerID: "fixture")
+        // The replay compares chronological order, including on a host that
+        // can commit the two visits within one millisecond.
+        let visit = Date(timeIntervalSince1970: 1_735_732_800)
+        try await history.recordVisit(session: agent, id: "outbound", url: url, title: "Night train timetable", at: visit)
+        let storedRequest = try await history.beginHandoff(id: "request", session: agent, message: "Choose a departure time",
+                                                           ownerID: "fixture", at: visit.addingTimeInterval(60))
         let user = HistorySession(id: "human", profile: HistorySession.desktopProfile, source: .human)
         let secondURL = try XCTUnwrap(URL(string: "https://atlas.example.invalid/stations"))
-        try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas")
+        try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas",
+                                      at: visit.addingTimeInterval(120))
         let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { webView, request in
             guard let target = request.url, target.host == url.host else {
                 XCTFail("Only the rail fixture may be opened")
@@ -186,7 +191,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         var opened: [String] = []
         controller.onFocusHandoff = { handoff in
             opened.append(handoff.id)
-            _ = try await history.finishHandoff(id: handoff.id, status: .done)
+            _ = try await history.finishHandoff(id: handoff.id, status: .done, at: visit.addingTimeInterval(180))
         }
         controller.show()
         func rows(_ view: NSView) -> [BrowserListRow] {
@@ -207,6 +212,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let actual = rows(controller.home).compactMap { $0.accessibilityLabel() }
         XCTAssertLessThan(try XCTUnwrap(actual.firstIndex(where: { $0.contains("Choose a departure time") })),
                           try XCTUnwrap(actual.firstIndex(where: { $0.contains("Compare train routes") })))
+        let human = try XCTUnwrap(actual.firstIndex { $0.contains("Station atlas") })
+        let agentVisit = try XCTUnwrap(actual.firstIndex { $0.contains("Compare train routes") })
+        XCTAssertLessThan(human, agentVisit)
         try await capture(controller, named: "05-needs-you-and-history.png")
         func activate(_ text: String) throws {
             let button = try XCTUnwrap(row(text))

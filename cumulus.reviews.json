@@ -14,8 +14,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "On the Browser sources and replay manifest at ae34a5e, the verified vlint 0.9.1 package mapped all 15 journeys. The desktop and handoff scripts passed 10 and 22 offscreen tests per run. Replaying each goal covered 49 steps and 40 distinct PNG checkpoints. Inspected recovery, upload, verification, phone passkey, settings, workflow, and cancellation states using synthetic pages.",
-    "fingerprint": "a9539e1428da0b50bd435bd24bab21cc438f051476c1d5b3e7e60da5526c968f"
+    "evidence": "Replayed the 15 mapped goals using the verified vlint 0.9.2 package. On the 0.9.2 Browser sources at e06b405, the desktop and handoff commands passed 10 and 22 tests, covering 49 steps and 40 PNGs. Inspected the cookie details and session history beside the preceding captures. Separate fixture dates preserve visit order. A second desktop run matched 20 of 21 PNGs, including all three history states. The cookie detail shows WebKit expiry and the time of the first observation.",
+    "fingerprint": "0053e08a5af74fc49bfdd4e222a18bd69fc369f1de3c6896c3b026644b2ba376"
   },
   "browser.platform": {
     "assessment": "supported",
