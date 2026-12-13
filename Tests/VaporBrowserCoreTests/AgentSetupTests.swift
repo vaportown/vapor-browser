@@ -488,16 +488,112 @@ final class AgentSetupTests: XCTestCase {
         }
     }
 
-    func testUninstallPreservesSymlinkedSkillDirectory() throws {
+    private func assertUninstallKeeps(
+        _ file: URL, in environment: AgentSetupEnvironment, for targets: [AgentRuleTarget]
+    ) throws {
+        let original = try Data(contentsOf: file)
+        for selection in targets.map({ [$0] }) + [AgentRuleTarget.allCases] {
+            for dry in [true, false] {
+                let results = try AgentRulesInstaller.uninstall(
+                    environment: environment, explicitTargets: selection, dryRun: dry
+                )
+                for result in results {
+                    XCTAssertEqual(result.status, "unchanged", "\(file.path): \(result.detail)")
+                    XCTAssertEqual(result.migrations, [])
+                }
+                XCTAssertTrue(try Data(contentsOf: file) == original, file.path)
+            }
+        }
+    }
+
+    func testUninstallPreservesSkillsSharedByDifferentHarnesses() throws {
+        let skills = [
+            (AgentRuleTarget.claude, ".claude/skills/vapor-browser/SKILL.md"),
+            (.codex, ".codex/skills/vapor-browser/SKILL.md"),
+            (.antigravity, ".gemini/config/skills/vapor-browser/SKILL.md"),
+            (.antigravity, ".gemini/antigravity-cli/skills/vapor-browser/SKILL.md"),
+        ]
+        for (owner, path) in skills {
+            for (other, alias) in skills where other != owner {
+                let folder = UUID().uuidString
+                let e = AgentSetupEnvironment(homeDirectory: home.appendingPathComponent(folder))
+                let file = try write(AgentRulesInstaller.skillDocument, to: "\(folder)/\(path)")
+                let link = e.homeDirectory.appendingPathComponent(alias)
+                try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.createSymbolicLink(at: link, withDestinationURL: file)
+                try assertUninstallKeeps(link, in: e, for: [owner, other])
+                XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), file.path)
+            }
+        }
+    }
+
+    func testUninstallPreservesLinkedDirectoriesThroughEachHarnessRoot() throws {
+        let skill = "skills/vapor-browser/SKILL.md"
+        for (agent, path, text) in [
+            (AgentRuleTarget.claude, ".claude/\(skill)", AgentRulesInstaller.skillDocument),
+            (.codex, "custom-codex/\(skill)", AgentRulesInstaller.skillDocument),
+            (.antigravity, ".gemini/config/\(skill)", AgentRulesInstaller.skillDocument),
+            (.antigravity, ".gemini/antigravity-cli/\(skill)", AgentRulesInstaller.skillDocument),
+            (.antigravity, ".gemini/config/rules/vapor-browser.md", AgentRulesInstaller.antigravityRuleDocument),
+        ] {
+            let parts = path.split(separator: "/")
+            for depth in 1..<parts.count {
+                let folder = UUID().uuidString
+                let root = home.appendingPathComponent(folder)
+                let e = AgentSetupEnvironment(
+                    homeDirectory: root, variables: ["CODEX_HOME": root.appendingPathComponent("custom-codex").path]
+                )
+                let link = e.homeDirectory.appendingPathComponent(parts.prefix(depth).joined(separator: "/"))
+                let target = e.homeDirectory.appendingPathComponent("dotfiles")
+                try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.createDirectory(at: target, withIntermediateDirectories: true)
+                try fm.createSymbolicLink(at: link, withDestinationURL: target)
+                let file = try write(text, to: "\(folder)/\(path)")
+                try assertUninstallKeeps(file, in: e, for: [agent])
+                XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+            }
+        }
+    }
+
+    func testMarkedInstructionsNeverRewriteAnotherSetupDestination() throws {
+        let edited = AgentRulesInstaller.skillDocument + "\nPersonal settings\n"
+        let rule = ".gemini/config/rules/vapor-browser.md"
+        for (agent, path, text) in [
+            (AgentRuleTarget.claude, ".claude/skills/vapor-browser/SKILL.md", edited),
+            (.codex, ".claude/skills/vapor-browser/SKILL.md", edited),
+            (.claude, ".gemini/antigravity-cli/skills/vapor-browser/SKILL.md", edited),
+            (.claude, rule, "Personal rule\n"),
+            (.claude, rule, AgentRulesInstaller.antigravityRuleDocument),
+        ] {
+            let folder = UUID().uuidString
+            let e = AgentSetupEnvironment(homeDirectory: home.appendingPathComponent(folder))
+            let file = try write(text, to: "\(folder)/\(path)")
+            let link = agent.instructionsFile(e)
+            try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: link, withDestinationURL: file)
+            try assertUninstallKeeps(link, in: e, for: [agent, .antigravity])
+            for dry in [true, false] {
+                let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [agent], dryRun: dry)
+                XCTAssertEqual(result.first?.status, "skipped")
+                XCTAssertTrue(result.first?.detail.contains(link.path) == true)
+                XCTAssertTrue(try read(file) == text)
+                XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), file.path)
+            }
+        }
+    }
+
+    func testLegacyBlockCleanupDoesNotRewriteAnEditedSkillOrHardLink() throws {
         let e = env()
-        let path = AgentRuleTarget.antigravity.skillFile(e)
-        let link = path.deletingLastPathComponent()
-        let target = try write(AgentRulesInstaller.skillDocument, to: "dotfiles/SKILL.md")
-        try mkdir(".gemini/config/skills")
-        try fm.createSymbolicLink(at: link, withDestinationURL: target.deletingLastPathComponent())
-        _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity])
-        XCTAssertTrue(try read(path) == AgentRulesInstaller.skillDocument)
-        XCTAssertTrue(AgentRulesInstaller.isSymbolicLink(link, fileManager: fm))
+        let edited = AgentRulesInstaller.skillDocument + "\n" + AgentRulesInstaller.managedBlock + "\n"
+        let file = try write(edited, to: ".claude/skills/vapor-browser/SKILL.md")
+        let legacy = home.appendingPathComponent("AGENTS.md")
+        try fm.linkItem(at: file, to: legacy)
+        try assertUninstallKeeps(legacy, in: e, for: [.antigravity])
+        for dry in [true, false] {
+            let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+            XCTAssertEqual(result.first?.migrations, [])
+            XCTAssertTrue(try read(legacy) == edited)
+        }
     }
 
     func testInstallSkipsInstructionsFileThatIsNotUTF8() throws {

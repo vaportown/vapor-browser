@@ -135,7 +135,10 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/AgentSetupTests.swift",
-          "line": "func testSetupKeepsModifiedVaporSkillsAtBothLocations() throws {"
+          "range": {
+            "start": "// MARK: - Data safety",
+            "end": "// MARK: - Wording"
+          }
         }
       ],
       "targets": [
@@ -146,10 +149,11 @@
       ],
       "mentions": [
         "shippedSkillDigests",
+        "Check every current and previous setup path",
         "a skill matching a shipped digest",
         "Edited skills stay in place"
       ],
-      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, links, and a blocked destination."
+      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles."
     },
     "browser.tools": {
       "maxAgeDays": 365,
