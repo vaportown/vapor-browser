@@ -2,20 +2,44 @@
   "browser.antigravity-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Google’s Antigravity MCP guide lists ~/.gemini/config/mcp_config.json for all projects and .agents/mcp_config.json for one workspace. Browser 0.9.2 printed both in text and JSON. The individual JSON entry matched the one in the nine-client output. The command wrote neither file.",
-    "fingerprint": "6c718ae999732e519cd91e0e6b356a46d0a64a12b5eb24644b879e26808ad1d9"
+    "evidence": "Google’s MCP guide places the global file at ~/.gemini/config/mcp_config.json and the workspace file at .agents/mcp_config.json under the workspace root. At e3d9845, mcp-config --agent antigravity agreed in text and JSON. AgentConfigTests verified the path and workspace note.",
+    "fingerprint": "a5156baa6182e7279137ec2ecd529ea1bcc7a8af471fc30c909306db9f08cf84"
+  },
+  "browser.claude-mcp": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Claude Code 2.1.345 mcp add --help reports local as the default. Anthropic’s MCP guide limits that registration to the current user and project and puts shared project settings in .mcp.json. The new scope test failed on e3d9845 and passed with the updated note. Text and JSON both printed the unchanged command and a project snippet. No registration ran.",
+    "fingerprint": "14ae3063325d375814351d569492c8bba4085b7ab46fadfbdcd871a0f4860a63"
   },
   "browser.cli-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, sendDaemonRPC posts to /rpc. HttpServer.swift decodes a DaemonCommand there. The isolated login fixture received all eight requests at /rpc. The December 13 review of Claude Code’s MCP guide confirmed deferred tool loading and model-specific fallbacks. The skill gives no fixed savings estimate.",
-    "fingerprint": "f41e9c7c506d826e7823158e71c06cca4024cd070489e200b1d3a26c874e0d80"
+    "evidence": "At e3d9845, sendDaemonRPC and HttpServer.swift route CLI requests through /rpc. The private login fixture received eight requests and none at the default host. Claude Code’s MCP guide describes tool search and fallback to loading tools up front. The skill leaves the choice to the client and promises no fixed savings.",
+    "fingerprint": "b14a1c231f057558bcf9a1264cb24e30436b68d37018478c004f717514a0d1a8"
   },
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
     "evidence": "Replayed the 15 mapped goals using the verified vlint 0.9.2 package. On the 0.9.2 Browser sources at e06b405, the desktop and handoff commands passed 10 and 22 tests, covering 49 steps and 40 PNGs. Inspected the cookie details and session history beside the preceding captures. Separate fixture dates preserve visit order. A second desktop run matched 20 of 21 PNGs, including all three history states. The cookie detail shows WebKit expiry and the time of the first observation.",
     "fingerprint": "0053e08a5af74fc49bfdd4e222a18bd69fc369f1de3c6896c3b026644b2ba376"
+  },
+  "browser.mcp-config": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "In the build from e3d9845 with the Claude note correction, all nine mcp-config --json entries matched their individual --agent objects. Claude Code and Antigravity printed the same snippets in text and JSON. A quoted custom binary path survived both formats. The temporary home gained no client configuration files. All five AgentConfigTests passed.",
+    "fingerprint": "2979c977ce948fcabab3952685d0af2e12509c56a803c68fa4bdc64b4d8465a6"
+  },
+  "browser.output": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Vapor Browser 0.9.3 passed 17 output and private storage tests. At 262,144 bytes the CLI returned the inline payload. One more byte produced a preview and a file with the full contents. Both stdio paths call the same limiter. The storage tests verified mode 0600 in a 0700 directory and refused links and a directory with wider permissions. An inherited macOS ACL prevented storage. Replacing a directory or a file prevented a success receipt. After an interrupted write, the replacement kept its contents.",
+    "fingerprint": "1c92c05a8dd06fcc07a72611011ffe54cd50777cf88dbda6e374cc6a347767fb"
+  },
+  "browser.output-json": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The 0.9.3 executable passed 20 loopback CLI calls and rejected five malformed output arguments before contacting the daemon. With a 300,000-byte title, the text receipt gave the path and byte count and the saved snapshot kept the title. The inline JSON, escaped Unicode, receipt fields, file contents, and explicit path agreed with the fixture. The daemon takes the entries and clears them before replying. With a failed write after --clear the CLI returned status 1 and a JSON warning. The private daemon checks passed.",
+    "fingerprint": "89e6f78769da49fc4a2a0cc72e7c24b53030fc43ccb3d2e7f2428524b171c4ec"
   },
   "browser.platform": {
     "assessment": "supported",
@@ -26,8 +50,14 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review. At 8085a14, all five LoginHandoffTests and the private login fixture passed. The README commands sent login to tab_37 and open to tab_94 in a loopback fixture. Both Bash and Zsh sent the selected ref and epoch to tab_94. The startup and LaunchAgent branches explain why service installation comes first. At c354de3, Bash and Zsh argument capture confirmed that click and show both use the tab ID from open. The CLI parses --epoch for click. The mock dispatcher passed the window handoff test.",
-    "fingerprint": "8045e62094791eda90dcb5336bbe288aaeb3f7ea8598e1bbd048f9dfef0067e7"
+    "evidence": "At e3d9845, open and browser_open reach the ledger and WebKitEngine. It caches named stores by profile and creates a nonpersistent store per temporary tab. Both diagram themes and the skill agree. Swift matched UUIDv5 for 262 synthetic names, including work, padded work, and staging. Eleven store, handoff, ledger, and dispatcher tests and the private login fixture passed. The default local address can start the daemon. Service installation configures a LaunchAgent. In Bash and Zsh, a loopback fixture received login for tab_37 and snapshot, click (@e7, epoch 3), and show for tab_94. After separating the large snapshot example, the 0.9.3 CLI repeated all six calls in each shell.",
+    "fingerprint": "53dc72576adb4a07cf884c72e93180ccd80770d4f971760223d02d4401fd5326"
+  },
+  "browser.review": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "On Cumulus 0.9.1 the saved docs.skill-tools edit reopened browser.cli-mcp and browser.setup-files. The source filter reported only browser.setup-files. Both an edited passage and a removed review stopped the required check.",
+    "fingerprint": "3f6f817a883e31747fb73aa08c69876327cccf238198db19c15fff2c5d320a29"
   },
   "browser.setup": {
     "assessment": "supported",
@@ -38,8 +68,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, 38 AgentSetupTests and nine SnapshotTests passed. The embedded skill matched SKILL.md. Tests covered custom rules, blocked writes, linked directories, and independent dotfiles. Across nine releases from 0.4.5 through 0.9.1, 144 setup and removal previews agreed with execution. Edited files stayed intact. Hard links to earlier paths, other harnesses, and unrelated files kept both names, contents, inodes, and link counts. At 8085a14, the CLI wrote each documented rule path and the shipped skill bytes in two disposable homes. The Antigravity rule started with trigger: always_on. Custom Claude Code and Codex paths matched their environment variables.",
-    "fingerprint": "d00468e377533c9e1a45d3275535cd23e09995390f9f4ed31f554ec095f8adbf"
+    "evidence": "The embedded skill matched the Markdown file and the installer retained its 0.9.2 digest. All 38 AgentSetupTests and nine SnapshotTests passed. Across three temporary homes and five file states per client, 75 setup, preview, repeat, and uninstall calls upgraded the unedited copy and left custom text intact. The linked file and migration tests passed.",
+    "fingerprint": "979167b975e1e6105d3cddfe74532dccb68e186cd3cc277060bb6716c1ed2499"
   },
   "browser.tools": {
     "assessment": "supported",

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
+"""Check snapshot and log output using one loopback daemon and disposable storage."""
+import http.server
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import uuid
+
+
+CAP = 256 * 1024
+binary = Path(sys.argv[1]).resolve(strict=True)
+if not __debug__:
+    raise RuntimeError("Enable Python assertions to verify temporary files before cleanup.")
+
+
+class Fixture(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def do_POST(self):
+        assert self.path == "/rpc"
+        command = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.commands.append(command)
+        payload = json.dumps({"ok": True, "data": self.server.data}, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+def exercise(server, home):
+    assert server.server_port != 7846
+    url = f"http://127.0.0.1:{server.server_port}"
+    marker = uuid.uuid4().hex
+
+    def run(data, command, *flags, fail=False, limit=False):
+        server.data = data
+        server.commands = []
+        argv = [binary, command, "tab_1", *flags, "--url", url]
+        if limit:
+            # Restrict file writes by this child alone. Never change a shared temp directory.
+            argv = [sys.executable, "-c", """
+import os, resource, signal, sys
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096))
+os.execv(sys.argv[1], sys.argv[1:])
+""", *argv]
+        proc = subprocess.run(
+            argv,
+            env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+                 "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
+            cwd=home, capture_output=True, timeout=15,
+        )
+        expected = {"tabId": "tab_1"}
+        if command == "logs":
+            expected["clear"] = "--clear" in flags
+        assert server.commands == [{command: expected}], server.commands
+        assert proc.returncode == int(fail), (proc.returncode, proc.stderr[:160])
+        assert proc.stdout.endswith(b"\n") and len(proc.stdout) - 1 <= CAP
+        return proc.stdout[:-1]
+
+    def read_spill(receipt, expected, label):
+        # Foundation can select the per-user temporary directory on macOS despite TMPDIR.
+        path = Path(receipt["spillPath"])
+        assert path.parent.name == "vapor-browser-output" and path.name.startswith(label + "-")
+        assert path.suffix == ".json" and not path.is_symlink() and not path.parent.is_symlink()
+        info = path.stat()
+        assert info.st_uid == path.parent.stat().st_uid == os.geteuid()
+        assert stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
+        assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+        saved = path.read_bytes()
+        assert marker.encode() in saved and json.loads(saved) == expected
+        assert path.lstat().st_ino == info.st_ino and info.st_nlink == 1
+        path.unlink()
+        return saved
+
+    def snapshot(text):
+        return {"tabId": "tab_1", "title": "Fixture", "url": "https://example.invalid/",
+                "profile": marker, "epoch": 5, "elements": [], "textPreview": text}
+
+    def logs(text):
+        return [{"kind": "networkError", "message": marker + text, "timestampMs": 1}]
+
+    for make, args in [(snapshot, ("snapshot", "--json")), (logs, ("logs",))]:
+        # Measure framing separately so the payload reaches the exact byte limit.
+        base = run(make(""), *args)
+        assert json.loads(base) == make("")
+        exact = make("x" * (CAP - len(base)))
+        inline = run(exact, *args)
+        assert len(inline) == CAP and json.loads(inline) == exact
+
+        for payload in (make("x" * (CAP + 1 - len(base))), make('雪"🚀\n' * 40000)):
+            response = run(payload, *args)
+            assert b"\n" not in response
+            receipt = json.loads(response)
+            assert receipt["truncated"] is True
+            saved = read_spill(receipt, payload, args[0])
+            assert len(saved) == receipt["totalBytes"] > CAP
+            preview = receipt["preview"].encode()
+            assert 0 < len(preview) <= 16 * 1024 and saved.startswith(preview)
+
+    tree = home / "tree.txt"
+    summary = run(snapshot(""), "snapshot", "--out", tree)
+    assert summary.startswith(f"Saved snapshot to {tree}\n".encode()) and b"Fixture" in summary
+    title = "雪" * 100000
+    summary = run({**snapshot(""), "title": title}, "snapshot", "--out", tree)
+    assert title in tree.read_text()
+    assert summary == f"Saved snapshot to {tree} ({tree.stat().st_size} bytes)".encode()
+
+    large = snapshot("雪" * 90000)
+    out = home / 'quoted "path".json'
+    receipt = json.loads(run(large, "snapshot", "--json", "--out", out))
+    assert receipt == {"path": str(out), "totalBytes": out.stat().st_size}
+    assert json.loads(out.read_bytes()) == large
+    failure = json.loads(run(large, "snapshot", "--json", "--out", home, fail=True))
+    assert failure["error"] and str(home) not in failure["error"]
+    fallback = {"tabId": "tab_1", "extra": marker + "x" * CAP}
+    read_spill(json.loads(run(fallback, "snapshot")), fallback, "snapshot")
+    assert b"Fixture" in run(snapshot(""), "snapshot")
+    assert json.loads(run(logs("ok"), "logs", "--clear")) == logs("ok")
+    entries = [{"kind": "networkError", "timestampMs": i, "message": marker + "家" * 460,
+                "url": "https://example.invalid/" + "家" * 460, "status": 500} for i in range(100)]
+    receipt = json.loads(run(entries, "logs", "--clear"))
+    assert len(read_spill(receipt, entries, "logs")) == receipt["totalBytes"] > CAP
+
+    for flags in (["--out", "--json"], ["--out"], ["--out="], ["--out", ""],
+                  ["--out", "first", "--out=second"]):
+        server.commands = []
+        proc = subprocess.run(
+            [binary, "snapshot", "tab_1", "--url", url, *flags],
+            env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+                 "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
+            cwd=home, capture_output=True, timeout=15,
+        )
+        assert not server.commands and proc.returncode == 2
+        assert not proc.stdout and b"--out" in proc.stderr
+        assert not any((home / name).exists() for name in ["--json", "first", "second"])
+
+    assert json.loads(run([], "logs", "--clear", limit=True)) == []
+    for data, args in [(large, ("snapshot", "--json")), (logs("x" * CAP), ("logs",)),
+                       (logs("x" * CAP), ("logs", "--clear"))]:
+        failure = json.loads(run(data, *args, fail=True, limit=True))
+        assert failure["truncated"] is True and failure["totalBytes"] > CAP
+        assert "spillPath" not in failure and str(home) not in failure["error"]
+        assert ("cleared" in failure["error"]) == ("--clear" in args)
+        assert 0 < len(failure["preview"].encode()) <= 16 * 1024
+
+
+with tempfile.TemporaryDirectory() as directory, http.server.HTTPServer(("127.0.0.1", 0), Fixture) as daemon:
+    thread = threading.Thread(target=daemon.serve_forever, kwargs={"poll_interval": 0.02})
+    thread.start()
+    try:
+        exercise(daemon, Path(directory).resolve())
+    finally:
+        daemon.shutdown()
+        thread.join()
+
+print("Snapshot and log JSON passed inline, file, and write failure checks.")

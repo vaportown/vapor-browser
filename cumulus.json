@@ -200,7 +200,7 @@
         {"path": "README.md", "quote": "Sign in to a site inside a named profile", "context": "line"},
         {"path": "README.md", "quote": "https://console.example.com --message", "context": "line"},
         {"path": "README.md", "quote": "Open a second tab in", "context": "line"},
-        {"path": "README.md", "quote": "vapor-browser snapshot", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser snapshot \"", "context": "line"},
         {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
         {"path": "README.md", "quote": "read -r", "context": "line"},
         {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
@@ -280,9 +280,54 @@
       "terms": ["setup-agents --uninstall"],
       "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone. Trace the CLI flags through both installer calls. In a disposable home, compare target detection, single-target selection, and --agent all. Compare files before and after each preview."
     },
+    "browser.mcp-config": {
+      "maxAgeDays": 365,
+      "statement": "vapor-browser mcp-config prints instructions without editing client files. With --json it prints one object for a named client or an array for all clients when --agent is omitted.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "case \"mcp-config\":",
+            "end": "finishCommand(runMcpConfig(args: subArgs))"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func runMcpConfig(args: [String]) -> Int32 {",
+            "end": "private func runTelemetry(args: [String]) -> Int32 {"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+          "range": {
+            "start": "public enum AgentTarget: String, CaseIterable, Codable, Equatable, Sendable {",
+            "end": "case generic"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+          "line": "AgentTarget.allCases.map { generate(for: $0, binaryPath: binaryPath, daemonURL: daemonURL) }"
+        },
+        {
+          "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+          "line": "public static let defaultBinaryPath = \"vapor-browser\""
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "`vapor-browser mcp-config` prints setup instructions"
+        }
+      ],
+      "review": "Run AgentConfigTests. In a temporary home, compare mcp-config --json with the individual --agent results. Compare snippet fields with text output and check that the command wrote no client configuration."
+    },
     "browser.antigravity-mcp": {
       "maxAgeDays": 30,
       "statement": "Antigravity reads MCP configuration from ~/.gemini/config/mcp_config.json for all projects or .agents/mcp_config.json for one workspace.",
+      "dependsOn": [
+        "browser.mcp-config"
+      ],
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/AgentConfig.swift",
@@ -295,12 +340,21 @@
         {
           "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
           "line": "XCTAssertEqual(output.configPath, \"~/.gemini/config/mcp_config.json\")"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
+          "line": "XCTAssertTrue(output.notes.contains(\".agents/mcp_config.json\"))"
         }
       ],
       "targets": [
         {
           "path": "README.md",
           "quote": "vapor-browser mcp-config --agent antigravity",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "cumulus references https://antigravity.google/docs/mcp/",
           "context": "line"
         }
       ],
@@ -311,6 +365,52 @@
         "antigravity/mcp_config.json"
       ],
       "review": "Compare the global and workspace locations in Google’s MCP guide with the README and vapor-browser mcp-config --agent antigravity. Repeat with --json and verify the configPath and notes fields."
+    },
+    "browser.claude-mcp": {
+      "maxAgeDays": 30,
+      "statement": "The printed claude mcp add command defaults to local scope, private to one user in the current project. The JSON snippet goes in .mcp.json for shared project scope.",
+      "dependsOn": [
+        "browser.mcp-config"
+      ],
+      "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+          "range": {
+            "start": "case .claude:",
+            "end": "case .codex:"
+          },
+          "url": "https://code.claude.com/docs/en/mcp"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
+          "range": {
+            "start": "func testClaudeCommandDefaultsToLocalScopeAndSnippetUsesProjectScope() {",
+            "end": "XCTAssertFalse(claude.notes.contains(\"globally\"))"
+          }
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "| `vapor-browser mcp-config --agent claude` |",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "run `vapor-browser mcp-config --agent claude` for MCP instructions"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "cumulus references https://code.claude.com/docs/en/mcp",
+          "context": "line"
+        }
+      ],
+      "terms": [
+        "mcp-config --agent claude",
+        ".mcp.json",
+        "claude mcp add"
+      ],
+      "review": "Compare claude mcp add --help and the Claude Code MCP guide with the README and vapor-browser mcp-config --agent claude. Check cliCommand, configPath, snippet, and notes with --json. Leave the registration command unexecuted."
     },
     "browser.cli-mcp": {
       "maxAgeDays": 30,
@@ -344,6 +444,11 @@
         {
           "path": "README.md",
           "quote": "can call `vapor-browser` directly"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "cumulus references https://code.claude.com/docs/en/mcp",
+          "context": "line"
         }
       ],
       "terms": [
@@ -525,6 +630,151 @@
       ],
       "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
       "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."
+    },
+    "browser.output": {
+      "maxAgeDays": 180,
+      "statement": "For inline snapshots and logs over 256 KiB, the CLI and the stdio tools show a preview of up to 16 KiB and save the full output to a private temporary file when possible.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+          "range": {
+            "start": "public static let defaultMaxBytes: Int = 256 * 1024",
+            "end": "private static func spillError() -> POSIXError {"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "line": "let toolName = ToolOutputCap.extractToolName(from: requestData)"
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "line": "writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))"
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "line": "let toolName = ToolOutputCap.extractToolName(from: original)"
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "line": "writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "print(ToolOutputCap.cap(outputText, label: \"snapshot\", fileExtension: \"txt\").text)"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/ToolOutputCapTests.swift"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/PrivateSpillTests.swift"
+        }
+      ],
+      "targets": [
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "For CLI snapshots and logs over 256 KiB"
+        }
+      ],
+      "terms": [
+        "256 KiB",
+        "16 KiB",
+        "temporary file"
+      ],
+      "review": "Run ToolOutputCapTests and PrivateSpillTests. Check the exact byte limit and the next byte. Verify both stdio handlers, a different tool, a linked directory, file permissions, Unicode, and an interrupted write. Use disposable data. Verify that a swapped file survives cleanup and that macOS access lists prevent saving."
+    },
+    "browser.output-json": {
+      "maxAgeDays": 180,
+      "statement": "The CLI returns JSON for logs and snapshot --json, including a receipt for large replies or a file chosen with --out. The daemon clears logs before the client saves a reply to logs --clear. A large text summary for snapshot --out gives the path and size.",
+      "dependsOn": [
+        "browser.output"
+      ],
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func printCappedJSON(",
+            "end": "private func parseXYCoordinates(in args: [String]) -> (x: Double, y: Double, filteredArgs: [String])? {"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "case \"snapshot\":",
+            "end": "case \"click\":"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "case \"logs\":",
+            "end": "case \"eval\":"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {
+            "start": "public func logs(tabId: String, clear: Bool) async throws -> [DiagnosticEntry] {",
+            "end": "private func closeTabSync(tabId: String) throws -> BrowserTabInfo {"
+          }
+        },
+        {
+          "path": "scripts/test-cli-output.py"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "line": "run: python3 scripts/test-cli-output.py \"$(swift build --show-bin-path)/vapor-browser\""
+        }
+      ],
+      "targets": [
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "before parsing the full result"
+        },
+        {
+          "path": "README.md",
+          "quote": "| `logs` | `browser_logs` |",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "| `snapshot` | `browser_snapshot` |",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "vapor-browser logs <tabId> [--clear]",
+          "context": "line"
+        }
+      ],
+      "terms": [
+        "spillPath",
+        "--clear",
+        "snapshot --json"
+      ],
+      "review": "Build the CLI and run python3 scripts/test-cli-output.py \"$(swift build --show-bin-path)/vapor-browser\". Compare the file with the original JSON, test an unwritable path, and read the failure after clearing synthetic logs. Verify the order in WebKitEngine. Check a long title in the saved file, the size in the summary, and an omitted path."
+    },
+    "browser.review": {
+      "statement": "Local triage includes unreviewed passages. Filtering to changed sources can miss the skill edit that affects the tool search advice. CI checks all review records.",
+      "maxAgeDays": 180,
+      "sources": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "range": {
+            "start": "- name: Install Cumulus",
+            "end": "cumulus check --require-reviews --summary"
+          },
+          "url": "https://github.com/vaportown/cumulus/releases"
+        },
+        {
+          "path": "cumulus.tests.json",
+          "pointer": "/cases/docs.skill-tools"
+        },
+        {
+          "path": "cumulus.tests.json",
+          "pointer": "/cases/setup-files.skill-tools"
+        }
+      ],
+      "review": "Apply the docs.skill-tools text edit to a copy of the skill. Compare both affected lists with the source at the base commit. Run the required check, restore the skill, and remove one review in a disposable checkout. The required check should fail in both trials."
     }
   }
 }

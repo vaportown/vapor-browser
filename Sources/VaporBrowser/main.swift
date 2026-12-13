@@ -1056,6 +1056,58 @@ private func printPrettyJSON(_ value: JSONValue) {
     }
 }
 
+private func printCappedJSON(
+    _ value: JSONValue,
+    label: String,
+    outPath: String? = nil,
+    logsCleared: Bool = false
+) -> Int32 {
+    func receipt(_ fields: [String: JSONValue]) -> Int32 {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(fields) else {
+            print(#"{"error":"Could not encode the output receipt."}"#)
+            return 1
+        }
+        print(String(decoding: data, as: UTF8.self))
+        return fields["error"] == nil ? 0 : 1
+    }
+
+    guard let text = formatPrettyJSON(value) else {
+        return receipt(["error": .string("Could not encode the daemon response.")])
+    }
+    if let outPath, !outPath.isEmpty {
+        do {
+            try writeFileAtomically(Data(text.utf8), toPath: outPath)
+        } catch {
+            return receipt(["error": .string("Could not save the snapshot. Choose a writable path for --out.")])
+        }
+        return receipt(["path": .string(outPath), "totalBytes": .int(Int64(text.utf8.count))])
+    }
+
+    // Keep the original JSON shape inline. A text preview with a footer breaks JSON parsers.
+    let output = ToolOutputCap.cap(text, label: label, fileExtension: "json", previewBytes: 0)
+    if output.totalBytes <= ToolOutputCap.defaultMaxBytes {
+        print(text)
+        return 0
+    }
+    let preview = ToolOutputCap.utf8SafePrefix(text, maxBytes: ToolOutputCap.defaultPreviewBytes)
+    var fields: [String: JSONValue] = [
+        "truncated": .bool(true),
+        "totalBytes": .int(Int64(output.totalBytes)),
+        "preview": .string(preview),
+    ]
+    if let path = output.spillPath {
+        fields["spillPath"] = .string(path)
+    } else {
+        // The daemon clears the log buffer before replying to a single --clear request.
+        fields["error"] = .string(logsCleared
+            ? "The daemon cleared the logs. The CLI could not save the full output. Only the preview is available."
+            : "Could not save the full output. Check temporary storage and retry.")
+    }
+    return receipt(fields)
+}
+
 private func parseXYCoordinates(in args: [String]) -> (x: Double, y: Double, filteredArgs: [String])? {
     for i in 0..<args.count {
         let arg = args[i]
@@ -1220,6 +1272,15 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             maxElements = nil
         }
         let outPath = flagValue("--out", in: args)
+        let outputs = args.filter { $0 == "--out" || $0.hasPrefix("--out=") }
+        if !outputs.isEmpty {
+            guard outputs.count == 1, let outPath, !outPath.isEmpty,
+                  outputs[0] != "--out" || !outPath.hasPrefix("--")
+            else {
+                logStderr("Pass one file path to --out.")
+                return 2
+            }
+        }
         let wantJSON = hasFlag(["--json"], in: args)
 
         switch sendDaemonRPC(
@@ -1235,25 +1296,15 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                 return 1
             }
 
-            let decodedSnap: PageSnapshot? = {
-                guard let encoded = try? JSONEncoder().encode(data) else { return nil }
-                return try? JSONDecoder().decode(PageSnapshot.self, from: encoded)
-            }()
+            guard !wantJSON,
+                  let encoded = try? JSONEncoder().encode(data),
+                  let snap = try? JSONDecoder().decode(PageSnapshot.self, from: encoded)
+            else {
+                return printCappedJSON(data, label: "snapshot", outPath: outPath)
+            }
 
+            let outputText = formatCompactTree(snap)
             if let outPath, !outPath.isEmpty {
-                let outputText: String
-                if wantJSON {
-                    let encoder = JSONEncoder()
-                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                    outputText = (try? encoder.encode(data)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-                } else if let snap = decodedSnap {
-                    outputText = formatCompactTree(snap)
-                } else {
-                    let encoder = JSONEncoder()
-                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                    outputText = (try? encoder.encode(data)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-                }
-
                 do {
                     try writeFileAtomically(Data(outputText.utf8), toPath: outPath)
                 } catch {
@@ -1261,43 +1312,27 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                     return 1
                 }
 
-                print("Saved snapshot to \(outPath)")
-                if let snap = decodedSnap {
-                    let title = snap.title.isEmpty ? "(untitled)" : snap.title
-                    let countInfo: String
-                    if let total = snap.totalElementCount, total > snap.elements.count {
-                        countInfo = "\(snap.elements.count)/\(total) elements"
-                    } else {
-                        countInfo = "\(snap.elements.count) elements"
-                    }
-                    print("[\(snap.tabId) | profile: \(snap.profile) | epoch: \(snap.epoch)] \(title) — \(snap.url) (\(countInfo))")
-                    if let diag = snap.diagnosticSummary, !diag.isEmpty {
-                        print(diag)
-                    }
+                let saved = "Saved snapshot to \(outPath)"
+                let title = snap.title.isEmpty ? "(untitled)" : snap.title
+                let countInfo: String
+                if let total = snap.totalElementCount, total > snap.elements.count {
+                    countInfo = "\(snap.elements.count)/\(total) elements"
+                } else {
+                    countInfo = "\(snap.elements.count) elements"
+                }
+                var summary = "\(saved)\n[\(snap.tabId) | profile: \(snap.profile) | epoch: \(snap.epoch)] \(title) — \(snap.url) (\(countInfo))"
+                if let diag = snap.diagnosticSummary, !diag.isEmpty {
+                    summary += "\n\(diag)"
+                }
+                if summary.utf8.count < ToolOutputCap.defaultMaxBytes {
+                    print(summary)
+                } else {
+                    print("\(saved) (\(outputText.utf8.count) bytes)")
                 }
                 return 0
             }
 
-            let outputText: String?
-            let fileExtension: String
-            if wantJSON {
-                outputText = formatPrettyJSON(data)
-                fileExtension = "json"
-            } else if let snap = decodedSnap {
-                outputText = formatCompactTree(snap)
-                fileExtension = "txt"
-            } else {
-                outputText = formatPrettyJSON(data)
-                fileExtension = "json"
-            }
-            if let outputText {
-                let capped = ToolOutputCap.cap(
-                    outputText,
-                    label: "snapshot",
-                    fileExtension: fileExtension
-                )
-                print(capped.text)
-            }
+            print(ToolOutputCap.cap(outputText, label: "snapshot", fileExtension: "txt").text)
             return 0
         }
 
@@ -1419,19 +1454,11 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             logStderr("RPC failed: \(error.localizedDescription)")
             return 1
         case .success(let result):
-            guard result.ok else {
+            guard result.ok, let data = result.data else {
                 logStderr("Error: \(result.error ?? "Unknown error")")
                 return 1
             }
-            if let data = result.data, let outputText = formatPrettyJSON(data) {
-                let capped = ToolOutputCap.cap(
-                    outputText,
-                    label: "logs",
-                    fileExtension: "json"
-                )
-                print(capped.text)
-            }
-            return 0
+            return printCappedJSON(data, label: "logs", logsCleared: clear)
         }
 
     case "eval":

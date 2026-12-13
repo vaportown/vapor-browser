@@ -44,6 +44,8 @@ Use Playwright or Chrome instead for Chrome-only sites, browser extensions, DevT
    vapor-browser close <tabId>
    ```
 
+For CLI snapshots and logs over 256 KiB, use the preview to decide which part of the temporary file to read. For `snapshot --json` and `logs`, check `truncated` and `spillPath` before parsing the full result. If storage fails, check `error`. Save logs before using `--clear`. Treat saved page data as private even after closing the tab.
+
 ## Safety rules
 
 - Never type passwords, card details, or bank details, and never bypass a CAPTCHA. Hand the step to the person instead.
