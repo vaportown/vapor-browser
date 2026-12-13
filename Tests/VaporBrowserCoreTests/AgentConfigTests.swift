@@ -69,6 +69,12 @@ final class AgentConfigTests: XCTestCase {
         }
     }
 
+    func testAntigravityMCPConfigPaths() {
+        let output = AgentConfigGenerator.generate(for: .antigravity)
+        XCTAssertEqual(output.configPath, "~/.gemini/config/mcp_config.json")
+        XCTAssertTrue(output.notes.contains(".agents/mcp_config.json"))
+    }
+
     func testCodexTOMLAndGooseYAMLConfigs() {
         let codex = AgentConfigGenerator.generate(for: .codex, binaryPath: "/usr/local/bin/vapor-browser")
         XCTAssertEqual(codex.format, "toml")

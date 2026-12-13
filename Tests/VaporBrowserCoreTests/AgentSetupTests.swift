@@ -208,11 +208,61 @@ final class AgentSetupTests: XCTestCase {
         XCTAssertTrue(rule.contains(AgentRulesInstaller.managedBlock))
         XCTAssertEqual(rule, AgentRulesInstaller.antigravityRuleDocument)
 
-        // The dedicated file is rewritten in full, even after hand edits.
-        try "---\ntrigger: manual\n---\nedited\n".write(to: ruleURL, atomically: true, encoding: .utf8)
+        let old = rule.replacingOccurrences(of: AgentRulesInstaller.managedBlock,
+            with: "\(AgentRulesInstaller.startMarker)\nPrevious instructions\n\(AgentRulesInstaller.endMarker)")
+        try old.write(to: ruleURL, atomically: true, encoding: .utf8)
         let outcomes = try AgentRulesInstaller.install(environment: e)
         XCTAssertEqual(outcome(outcomes, .antigravity)?.status, "updated")
         XCTAssertEqual(try read(ruleURL), AgentRulesInstaller.antigravityRuleDocument)
+    }
+
+    func testAntigravityPreservesCustomRulesAndPartialMarkers() throws {
+        let e = env()
+        let managed = AgentRulesInstaller.antigravityRuleDocument
+        for contents in [
+            "---\ntrigger: manual\n---\nedited\n",
+            managed.replacingOccurrences(of: AgentRulesInstaller.endMarker, with: ""),
+            "My rule\n" + managed,
+            managed + "My rule\n",
+            managed + managed,
+        ] {
+            let rule = try write(contents, to: ".gemini/config/rules/vapor-browser.md")
+            for dry in [true, false] {
+                let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+                XCTAssertEqual(result.first?.status, "skipped")
+                XCTAssertTrue(result.first?.detail.contains(rule.path) == true)
+                XCTAssertFalse(fm.fileExists(atPath: AgentRuleTarget.antigravity.skillFile(e).path))
+                _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+                XCTAssertTrue(try Data(contentsOf: rule) == Data(contents.utf8))
+            }
+        }
+    }
+
+    func testAntigravityPreservesSymlinkTargetsAndLinks() throws {
+        let e = env()
+        let path = AgentRuleTarget.antigravity.instructionsFile(e)
+        let skill = AgentRuleTarget.antigravity.skillFile(e)
+        let old = try XCTUnwrap(AgentRuleTarget.antigravity.legacySkillFiles(e).first)
+        let ruleTarget = try write("Custom rule\n", to: "dotfiles/rule.md")
+        let skillTarget = try write(AgentRulesInstaller.skillDocument, to: "dotfiles/skill.md")
+        let links = [(path, ruleTarget), (skill, skillTarget), (old, skillTarget)]
+        for (url, target) in links {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: url, withDestinationURL: target)
+        }
+        _ = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity])
+        XCTAssertTrue(try read(ruleTarget) == "Custom rule\n")
+        let rule = AgentRulesInstaller.antigravityRuleDocument
+        try rule.write(to: ruleTarget, atomically: true, encoding: .utf8)
+        for dry in [true, false] {
+            let result = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+            XCTAssertEqual(result.first?.status, "unchanged")
+            for (url, target) in links {
+                XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: url.path), target.path)
+            }
+            XCTAssertTrue(try read(ruleTarget) == rule)
+            XCTAssertTrue(try read(skillTarget) == AgentRulesInstaller.skillDocument)
+        }
     }
 
     func testAutoDetectSkipsAntigravityWhenOnlyHomeAgentsFileExists() throws {
@@ -226,6 +276,80 @@ final class AgentSetupTests: XCTestCase {
     }
 
     // MARK: - Migration from earlier versions
+
+    func testAmbiguousLegacyMarkersPreserveTheWholeFile() throws {
+        let start = AgentRulesInstaller.startMarker
+        let end = AgentRulesInstaller.endMarker
+        for text in [
+            "Example \(start) read this \(end)",
+            "\(start)\nPrivate\n\(AgentRulesInstaller.managedBlock)\n",
+            "\(end)\nPrivate\n\(AgentRulesInstaller.managedBlock)\n",
+            "\(start)\nUnfinished\n",
+        ] {
+            XCTAssertTrue(AgentRulesInstaller.upsertManagedBlock(in: text) == text)
+            let path = try write(text, to: "AGENTS.md")
+            _ = try AgentRulesInstaller.install(environment: env(), explicitTargets: [.antigravity])
+            _ = try AgentRulesInstaller.uninstall(environment: env(), explicitTargets: [.antigravity])
+            XCTAssertEqual(try read(path), text)
+        }
+    }
+
+    func testAntigravityDefersLegacyCleanupUntilBothWritesSucceed() throws {
+        let e = env()
+        let oldRules = try write(AgentRulesInstaller.managedBlock, to: "AGENTS.md")
+        let oldSkill = try write(AgentRulesInstaller.skillDocument, to: ".gemini/antigravity-cli/skills/vapor-browser/SKILL.md")
+        let path = try write("Custom\n", to: ".gemini/config/rules/vapor-browser.md")
+        try Data([0xFF]).write(to: path)
+        for dry in [true, false] {
+            let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+            XCTAssertEqual(result.first?.status, "skipped")
+            XCTAssertEqual(result.first?.migrations, [])
+            XCTAssertTrue(try read(oldRules) == AgentRulesInstaller.managedBlock)
+            XCTAssertTrue(try read(oldSkill) == AgentRulesInstaller.skillDocument)
+        }
+        try fm.removeItem(at: path)
+        let blocker = try write("Private\n", to: ".gemini/config/skills/vapor-browser")
+        XCTAssertThrowsError(try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity]))
+        XCTAssertEqual(try read(blocker), "Private\n")
+        XCTAssertTrue(try read(oldRules) == AgentRulesInstaller.managedBlock)
+        XCTAssertTrue(try read(oldSkill) == AgentRulesInstaller.skillDocument)
+        try fm.removeItem(at: blocker)
+        let foreign = try write("---\nname: mine\n---\n", to: ".gemini/config/skills/vapor-browser/SKILL.md")
+        _ = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity])
+        XCTAssertTrue(try read(oldSkill) == AgentRulesInstaller.skillDocument)
+        XCTAssertEqual(try read(foreign), "---\nname: mine\n---\n")
+    }
+
+    func testAntigravityPreservesLinkedLegacySkillInBothDirections() throws {
+        let e = env()
+        let old = try XCTUnwrap(AgentRuleTarget.antigravity.legacySkillFiles(e).first)
+        let path = AgentRuleTarget.antigravity.skillFile(e)
+        for url in [old, path] {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        for (link, target) in [(old, path), (path, old)] {
+            try AgentRulesInstaller.skillDocument.write(to: target, atomically: true, encoding: .utf8)
+            try fm.createSymbolicLink(at: link, withDestinationURL: target)
+            for dry in [true, false] {
+                let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+                XCTAssertEqual(result.first?.migrations, [])
+                _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+                XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+                XCTAssertTrue(try read(link) == AgentRulesInstaller.skillDocument)
+            }
+            try fm.removeItem(at: link)
+            try fm.removeItem(at: target)
+        }
+    }
+
+    func testAntigravityLeavesAnActiveCodexHomeBlockInPlace() throws {
+        let e = env(["CODEX_HOME": home.path])
+        try mkdir(".gemini")
+        _ = try AgentRulesInstaller.install(environment: e)
+        let shared = AgentRuleTarget.codex.instructionsFile(e)
+        _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity])
+        XCTAssertTrue(try read(shared).contains(AgentRulesInstaller.managedBlock))
+    }
 
     func testMigrationRemovesLegacyHomeBlockAndKeepsOtherContent() throws {
         try mkdir(".gemini")
@@ -332,14 +456,49 @@ final class AgentSetupTests: XCTestCase {
     }
 
     func testIsVaporSkillDocument() {
+        XCTAssertNil(
+            AgentRulesInstaller.skillConflict(AgentRulesInstaller.skillDocument),
+            "Add the SHA-256 of the embedded SKILL.md with a final newline to shippedSkillDigests."
+        )
         XCTAssertTrue(AgentRulesInstaller.isVaporSkillDocument(VaporSkillDocument.markdown))
         XCTAssertTrue(AgentRulesInstaller.isVaporSkillDocument("---\r\nname: \"vapor-browser\"\r\n---\r\n"))
         XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("---\nname: vapor-browser-extra\n---\n"))
         XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("---\ndescription: x\n---\nname: vapor-browser\n"))
+        XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("---\nname: vapor-browser\nunfinished"))
+        XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("---\nname: vapor-browser\nname: other\n---\n"))
+        XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("---\nmetadata:\n  name: vapor-browser\nname: other\n---\n"))
         XCTAssertFalse(AgentRulesInstaller.isVaporSkillDocument("# vapor-browser\n"))
     }
 
     // MARK: - Data safety
+
+    func testSetupKeepsModifiedVaporSkillsAtBothLocations() throws {
+        let e = env()
+        let custom = AgentRulesInstaller.skillDocument + "\nPersonal settings\n"
+        let active = try write(custom, to: ".gemini/config/skills/vapor-browser/SKILL.md")
+        let old = try write(custom, to: ".gemini/antigravity-cli/skills/vapor-browser/SKILL.md")
+        for dry in [true, false] {
+            let result = try AgentRulesInstaller.install(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+            XCTAssertTrue(result.first?.detail.contains(active.path) == true)
+            XCTAssertTrue(try read(active) == custom)
+            XCTAssertTrue(try read(old) == custom)
+            _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity], dryRun: dry)
+            XCTAssertTrue(try read(active) == custom)
+            XCTAssertTrue(try read(old) == custom)
+        }
+    }
+
+    func testUninstallPreservesSymlinkedSkillDirectory() throws {
+        let e = env()
+        let path = AgentRuleTarget.antigravity.skillFile(e)
+        let link = path.deletingLastPathComponent()
+        let target = try write(AgentRulesInstaller.skillDocument, to: "dotfiles/SKILL.md")
+        try mkdir(".gemini/config/skills")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target.deletingLastPathComponent())
+        _ = try AgentRulesInstaller.uninstall(environment: e, explicitTargets: [.antigravity])
+        XCTAssertTrue(try read(path) == AgentRulesInstaller.skillDocument)
+        XCTAssertTrue(AgentRulesInstaller.isSymbolicLink(link, fileManager: fm))
+    }
 
     func testInstallSkipsInstructionsFileThatIsNotUTF8() throws {
         try mkdir(".claude")

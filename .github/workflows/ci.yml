@@ -33,7 +33,7 @@ jobs:
       - name: Check names and citations against the pinned spec
         uses: vaportown/vapor-spec@d424214fab169c1a7406677bc1036a18333ed745 # main 2026-12-12
       - name: Install Cumulus
-        uses: vaportown/cumulus@b698067ba6b4e47f7c8be0d29ef7161b4a8dd7c2 # v0.2.0
+        uses: vaportown/cumulus@9831e3d2672552adc25ea79a2d0e05fa4b0888b6 # v0.4.1
       - name: Check installation, MCP, and replay documentation
         run: |
           cumulus check --require-reviews --summary

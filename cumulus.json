@@ -2,7 +2,8 @@
   "version": 1,
   "documents": [
     "README.md",
-    "AGENTS.md"
+    "AGENTS.md",
+    "skills/vapor-browser/SKILL.md"
   ],
   "claims": {
     "browser.platform": {
@@ -67,6 +68,88 @@
         "setup-agents --uninstall"
       ],
       "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone."
+    },
+    "browser.antigravity-mcp": {
+      "maxAgeDays": 30,
+      "statement": "Antigravity reads MCP configuration from ~/.gemini/config/mcp_config.json for all projects or .agents/mcp_config.json for one workspace.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+          "range": {
+            "start": "case .antigravity:",
+            "end": "case .opencode:"
+          },
+          "url": "https://antigravity.google/docs/mcp/"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
+          "line": "XCTAssertEqual(output.configPath, \"~/.gemini/config/mcp_config.json\")"
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "vapor-browser mcp-config --agent antigravity",
+          "context": "line"
+        }
+      ],
+      "terms": [
+        "mcp-config --agent antigravity",
+        ".gemini/config/mcp_config.json",
+        ".agents/mcp_config.json",
+        "antigravity/mcp_config.json"
+      ],
+      "review": "Compare the global and workspace locations in Google’s MCP guide with the README and vapor-browser mcp-config --agent antigravity. Repeat with --json and verify the configPath and notes fields."
+    },
+    "browser.cli-mcp": {
+      "maxAgeDays": 30,
+      "statement": "Terminal agents can run the CLI without MCP. An MCP client can defer tool definitions until it needs them.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "let endpoint = \"\\(base)/rpc\"",
+          "url": "https://code.claude.com/docs/en/mcp"
+        }
+      ],
+      "targets": [
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "The CLI runs without an MCP connection."
+        }
+      ],
+      "terms": [
+        "fewer tokens",
+        "tool schemas"
+      ],
+      "review": "Trace a CLI request through the daemon RPC path. Check MCP tool search in the Claude Code guide. Avoid a fixed token comparison without measurements of the client and tools used."
+    },
+    "browser.setup-files": {
+      "maxAgeDays": 365,
+      "statement": "Agent setup preserves edited skills and custom Antigravity rules. Uninstall leaves linked skill files and linked Antigravity rules in place.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/AgentSetup.swift"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md"
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/AgentSetupTests.swift",
+          "line": "func testSetupKeepsModifiedVaporSkillsAtBothLocations() throws {"
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "Keep personal instructions outside the Vapor Browser markers."
+        }
+      ],
+      "mentions": [
+        "shippedSkillDigests",
+        "a skill matching a shipped digest",
+        "Edited skills stay in place"
+      ],
+      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, links, and a blocked destination."
     },
     "browser.tools": {
       "maxAgeDays": 365,

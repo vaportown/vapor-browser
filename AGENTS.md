@@ -18,7 +18,7 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Agent rules installed on a person's machine
 
-`vapor-browser setup-agents` writes global agent instructions and a copy of `SKILL.md` for each harness it detects. `scripts/install.sh` runs it by default; `--no-agent-rules` skips it, and `vapor-browser setup-agents --uninstall` removes everything it wrote. `--agent <claude|codex|antigravity|all>` limits the run to one harness or forces all three, and `--dry-run` reports changes without writing.
+`vapor-browser setup-agents` writes global agent instructions and a copy of `SKILL.md` for each harness it detects. `scripts/install.sh` runs it by default. Pass `--no-agent-rules` to skip it. Use `vapor-browser setup-agents --uninstall` to remove managed rules and skills. Uninstall leaves edited skills, linked skill files, and linked Antigravity rule files in place. `--agent <claude|codex|antigravity|all>` limits the run to one harness or forces all three, and `--dry-run` reports changes without writing.
 
 | Harness | Detected by | Rules | Skill |
 | --- | --- | --- | --- |
@@ -31,8 +31,8 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 - Every harness loads this text into every session on the machine of whoever installs Vapor Browser. Keep it generic: no details of one person's machine, sign-ins, profiles, paths, or workflow. Address "the person", never "the owner" or "the user".
 - Follow [`STYLE.md`](STYLE.md) in the rules and the skill: no em dashes, no banned words, and sentences of 28 words or fewer. Keep the rules block short.
 - Keep the rules block (`AgentRulesInstaller.managedBlock` in `Sources/VaporBrowserCore/AgentSetup.swift`) consistent with `skills/vapor-browser/SKILL.md`. `VaporSkillDocument.markdown` in `Snapshot.swift` must match `SKILL.md` byte for byte; `SnapshotTests` fails when they differ.
-- Protect the person's files. Never rewrite a file that could not be read as UTF-8 text: skip that harness and name the file in the outcome. Write through a symlink to its destination so the link survives, and never delete a symlinked file. Delete or overwrite a skill only when its frontmatter says `name: vapor-browser`, and delete only a rule file that carries the vapor-browser marker.
-- Changing an install path needs a migration. List the previous path in `legacyInstructionsFiles` or `legacySkillFiles`, remove only what Vapor Browser wrote there (the marked block, or a skill whose frontmatter says `name: vapor-browser`), and report it in the outcome's `migrations`. `--uninstall` cleans the previous paths too. The previous Antigravity paths were `~/AGENTS.md` and `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`.
+- Protect the person's files. Never rewrite a file that could not be read as UTF-8 text: skip that harness and name the file in the outcome. Write through a symlink to its destination so the link survives, and never delete a symlinked file. Replace or remove a skill only when its frontmatter says `name: vapor-browser` and its SHA-256 matches a shipped copy. When changing `SKILL.md`, append the new digest to `shippedSkillDigests` in `AgentSetup.swift`. Keep previous digests for upgrades. Delete the Antigravity rule only if its frontmatter and one marked block occupy the whole file.
+- Changing an install path needs a migration. List the previous path in `legacyInstructionsFiles` or `legacySkillFiles`, remove only what Vapor Browser wrote there (the marked block, or a skill matching a shipped digest), and report it in the outcome's `migrations`. `--uninstall` cleans the previous paths too. The previous Antigravity paths were `~/AGENTS.md` and `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`.
 - Cover changes in `Tests/VaporBrowserCoreTests/AgentSetupTests.swift`. Tests use a temporary home through `AgentSetupEnvironment`; never run `setup-agents` or `scripts/install.sh` against a real home directory to test a change.
 
 ## Names and required behaviour (`vapor-spec`)
@@ -70,7 +70,7 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Review instructions with Cumulus
 
-From this repository, run [Cumulus](https://github.com/vaportown/cumulus) to find documentation affected by a change.
+From this repository, run [Cumulus](https://github.com/vaportown/cumulus) to find documentation affected by a change. Use Cumulus 0.3 or later for individual table rows.
 
 ```sh
 cumulus affected --since origin/main --summary
@@ -79,7 +79,9 @@ cumulus candidates
 cumulus check --require-reviews --since origin/main --summary
 ```
 
-[The selectors](cumulus.json) link the README and this guide to platform requirements, installer choices, the MCP tool list, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote. Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. The other checks have a 365-day review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
+[The selectors](cumulus.json) link the README, this guide, and the skill to platform requirements, installer choices, MCP behavior, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote.
+
+Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. Review [Antigravity MCP paths](https://antigravity.google/docs/mcp/) and [Claude Code tool search](https://code.claude.com/docs/en/mcp) every 30 days. The other checks have a 365-day review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
 
 ## Browser actions and journey coverage
 

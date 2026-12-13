@@ -2,13 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## Unreleased
+## 0.9.2
 
-- `vapor-browser setup-agents` installs Antigravity rules as a dedicated always-on rule file, `~/.gemini/config/rules/vapor-browser.md`, and the skill in `~/.gemini/config/skills/`, where both the Antigravity app and CLI load it. Earlier versions wrote the rules to `~/AGENTS.md`, which agents read only when working in your home folder.
-- Updating removes the Vapor Browser block from `~/AGENTS.md` (and the file, if nothing else is left) and the old `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`. The rest of `~/AGENTS.md` stays as it was. `--uninstall` cleans both the new and the old locations.
-- Claude Code rules and skills go to `$CLAUDE_CONFIG_DIR` and Codex rules and skills go to `$CODEX_HOME` when those variables are set.
-- `setup-agents` leaves alone any instructions or skill file it cannot read as UTF-8 text, and reports that harness as skipped. It writes through symlinked files, so a `CLAUDE.md` or `AGENTS.md` kept in a dotfiles repository stays a link. It overwrites or removes a `SKILL.md` only when its frontmatter names `vapor-browser`, and installs the rules either way.
-- The installed rules and skill are rewritten for any person who installs Vapor Browser, and they say when Playwright or Chrome is the better tool.
+- `vapor-browser mcp-config --agent antigravity` prints the global configuration path and the path for one workspace. The command prints a snippet and leaves both files untouched.
+- `vapor-browser setup-agents` preserves edited skills and custom Antigravity rules. It keeps the previous installation if either destination blocks an update.
+- `--uninstall` leaves linked skills, linked Antigravity rules, and ambiguous rule markers in place. Preview removal with `vapor-browser setup-agents --uninstall --dry-run`.
 
 ## 0.9.1
 
@@ -27,6 +25,11 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## 0.8.0
 
+- `vapor-browser setup-agents` installs Antigravity rules as a dedicated always-on rule file, `~/.gemini/config/rules/vapor-browser.md`, and the skill in `~/.gemini/config/skills/`, where both the Antigravity app and CLI load it. Earlier versions wrote the rules to `~/AGENTS.md`, which agents read only when working in your home folder.
+- Updating removes the Vapor Browser block from `~/AGENTS.md` (and the file, if nothing else is left) and the old `~/.gemini/antigravity-cli/skills/vapor-browser/SKILL.md`. The rest of `~/AGENTS.md` stays as it was. `--uninstall` cleans both the new and the old locations.
+- Claude Code rules and skills go to `$CLAUDE_CONFIG_DIR` and Codex rules and skills go to `$CODEX_HOME` when those variables are set.
+- `setup-agents` leaves alone any instructions or skill file it cannot read as UTF-8 text, and reports that harness as skipped. It writes through symlinked files, so a `CLAUDE.md` or `AGENTS.md` kept in a dotfiles repository stays a link. It overwrites or removes a `SKILL.md` only when its frontmatter names `vapor-browser`, and installs the rules either way.
+- The installed rules and skill are rewritten for any person who installs Vapor Browser, and they say when Playwright or Chrome is the better tool.
 - **Anonymous usage reporting in official releases.** Vapor Browser sends subcommand names, feature use, update results, and scrubbed crash reports to `vapor.town`, after a one-time notice in the terminal or a notice in the desktop window that stays until you dismiss it. It never sends URLs, page content, selectors, profile names, or typed text. Run `vapor-browser telemetry disable`, or set `VAPOR_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`, to turn it off. The setting in `~/.config/vapor/telemetry.json` is shared with the `vapor` CLI. Source builds, forks, and debug builds never send.
 - **The service restarts into a newer installed copy.** A service that was running before `scripts/install.sh` or the parent app replaced the bundle used to keep the old version until `vapor-browser service install` or the next login. It now restarts into the copy on disk after a minute with no open tab and no request, and never mid-command. Sparkle installs follow the same rule.
 - **Update opt-outs.** `[update] mode = "off"` in `~/.config/vapor/config.toml` stops the service's Sparkle checks, and `mode = "notify"` checks without installing. `VAPOR_DISABLE_UPDATES=1`, `VAPOR_DISABLE_AUTOUPDATE=1`, and `CI` do the same for the process that has them. `vapor-browser check-updates` shows the mode and version the running service reports.
