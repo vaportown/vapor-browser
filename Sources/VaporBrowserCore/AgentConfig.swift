@@ -114,11 +114,11 @@ public enum AgentConfigGenerator {
             return AgentConfigOutput(
                 agent: .antigravity,
                 displayName: "Google Antigravity",
-                configPath: "~/.gemini/antigravity/mcp_config.json",
+                configPath: "~/.gemini/config/mcp_config.json",
                 format: "json",
                 snippet: snippet,
                 cliCommand: nil,
-                notes: "Merge into mcp_config.json for Antigravity IDE or Antigravity CLI."
+                notes: "Merge the server into the global file above for all projects. For one workspace, use .agents/mcp_config.json in its root."
             )
 
         case .opencode:

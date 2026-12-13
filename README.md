@@ -179,7 +179,7 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 | --- | --- | --- |
 | Claude Code | `.mcp.json` | `vapor-browser mcp-config --agent claude` |
 | Codex CLI | `~/.codex/config.toml` | `vapor-browser mcp-config --agent codex` |
-| Antigravity | `~/.gemini/antigravity/mcp_config.json` | `vapor-browser mcp-config --agent antigravity` |
+| [Antigravity](https://antigravity.google/docs/mcp/) | `~/.gemini/config/mcp_config.json` for all projects or `.agents/mcp_config.json` at the root of one workspace | `vapor-browser mcp-config --agent antigravity` |
 | OpenCode | `opencode.json` | `vapor-browser mcp-config --agent opencode` |
 | Cursor | `.cursor/mcp.json` | `vapor-browser mcp-config --agent cursor` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | `vapor-browser mcp-config --agent windsurf` |
@@ -193,7 +193,9 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 - Codex: `AGENTS.md` and `skills/` in `$CODEX_HOME` (default `~/.codex`).
 - Antigravity: `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/`.
 
-Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`, and remove the rules with `vapor-browser setup-agents --uninstall`.
+Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`. Run `vapor-browser setup-agents --uninstall` to remove managed rules and skills.
+
+Keep personal instructions outside the Vapor Browser markers. Setup skips Antigravity if its dedicated rule file contains other instructions. It replaces or removes a skill only if its contents match a copy shipped by Vapor Browser. Uninstall leaves linked skill files and linked Antigravity rule files in place.
 
 Add `--json` for machine-readable output, or omit `--agent` to print all configurations. Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 

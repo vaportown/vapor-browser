@@ -1,6 +1,8 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: FSL-1.1-MIT
 
+import CryptoKit
+import Darwin
 import Foundation
 
 /// Locations `vapor-browser setup-agents` resolves before touching any file.
@@ -216,8 +218,33 @@ public enum AgentRulesInstaller {
         VaporSkillDocument.markdown.hasSuffix("\n") ? VaporSkillDocument.markdown : VaporSkillDocument.markdown + "\n"
     }
 
+    // Hash the bytes setup-agents wrote, including the final newline. Some early releases
+    // embedded a different text from the copy in Git. Keep each digest for upgrades.
+    private static let shippedSkillDigests: Set<String> = [
+        "18aa19b16b8fb51b66a86da692413b574a8e4d4ef01fbe3d92d0cb4226c8ed1e", // 0.4.5
+        "9c4e9138eac56bfe3b909feb7b77b11117d9b57d80c770408a5882d216eb9707", // 0.5.0, 0.6.0
+        "9595785317a0ae998e8bc2282865bc4849b5476186adee4f927f08a67b8e51e6", // 0.7.0, 0.7.1
+        "597c435d1f0bdc6043a46a4d53240dc6e049c42d0f0b22e487906bc8658e2b83", // 0.8.0, 0.8.1
+        "5eb2b5db5b9e517e8f0f6144ee0edde0acf3af778eb7c3b9ece8a9d16bc35ec4", // 0.9.0, 0.9.1
+        "22a903031ea7caf4eb94bdfd695eecd41961ab5835d0f19fff3519d91a98cd1b", // 0.9.2
+    ]
+
+    static func skillConflict(_ text: String) -> String? {
+        guard isVaporSkillDocument(text) else { return "is not the vapor-browser skill" }
+        let digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        return shippedSkillDigests.contains(digest) ? nil : "differs from the versions installed by Vapor Browser"
+    }
+
+    // Only one ordered pair of standalone markers can delimit a block we own.
+    private static func hasAmbiguousMarkers(_ text: String) -> Bool {
+        let markers = text.split(whereSeparator: \.isNewline)
+            .filter { $0.contains(startMarker) || $0.contains(endMarker) }
+        return !markers.isEmpty && markers != [Substring(startMarker), Substring(endMarker)]
+    }
+
     /// Idempotently inserts or replaces the managed `<!-- vapor-browser:start -->` block in `existing`.
     public static func upsertManagedBlock(in existing: String, block: String = managedBlock) -> String {
+        guard !hasAmbiguousMarkers(existing) else { return existing }
         if let startRange = existing.range(of: startMarker),
            let endRange = existing.range(of: endMarker, range: startRange.upperBound..<existing.endIndex)
         {
@@ -238,7 +265,8 @@ public enum AgentRulesInstaller {
 
     /// Removes the managed `<!-- vapor-browser:start -->` block from `existing` if present.
     public static func removeManagedBlock(from existing: String) -> String {
-        guard let startRange = existing.range(of: startMarker),
+        guard !hasAmbiguousMarkers(existing),
+              let startRange = existing.range(of: startMarker),
               let endRange = existing.range(of: endMarker, range: startRange.upperBound..<existing.endIndex)
         else {
             return existing
@@ -258,19 +286,26 @@ public enum AgentRulesInstaller {
         }
     }
 
-    /// True when `contents` is a skill document whose frontmatter declares `name: vapor-browser`.
+    // A marker in a custom rule does not confer ownership of the entire file.
+    private static func isManagedRule(_ text: String) -> Bool {
+        text.hasPrefix(antigravityRuleFrontmatter + "\n" + startMarker + "\n")
+            && text.hasSuffix("\n" + endMarker + "\n")
+            && !hasAmbiguousMarkers(text)
+    }
+
+    /// Accept one top-level name in a complete frontmatter block. A nested or duplicate name is ambiguous.
     public static func isVaporSkillDocument(_ contents: String) -> Bool {
-        let lines = contents.components(separatedBy: "\n").map {
-            $0.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
-        }
-        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---" else { return false }
+        let lines = contents.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        guard lines.first == "---" else { return false }
+        var named = false
         for line in lines.dropFirst() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed == "---" { return false }
-            if trimmed.hasPrefix("name:") {
-                let value = trimmed.dropFirst("name:".count)
-                    .trimmingCharacters(in: CharacterSet(charactersIn: " \t\"'"))
-                return value == "vapor-browser"
+            if line == "---" { return named }
+            if line.hasPrefix("name:") {
+                let value = line.dropFirst("name:".count).trimmingCharacters(in: .whitespaces)
+                guard !named, ["vapor-browser", "\"vapor-browser\"", "'vapor-browser'"].contains(value) else {
+                    return false
+                }
+                named = true
             }
         }
         return false
@@ -294,13 +329,10 @@ public enum AgentRulesInstaller {
             let instrURL = target.instructionsFile(environment)
             let skillURL = target.skillFile(environment)
 
-            // The person may have removed the harness since an earlier version wrote these files,
-            // so clean up our own legacy files whether or not the harness is detected.
-            let migrations = try removeLegacyFiles(
-                for: target, environment: environment, dryRun: dryRun, fileManager: fileManager
-            )
-
             if onlyIfDetected && !fileManager.fileExists(atPath: detectDir.path) {
+                let migrations = try removeLegacyFiles(
+                    for: target, environment: environment, dryRun: dryRun, fileManager: fileManager
+                )
                 outcomes.append(AgentSetupOutcome(
                     agent: target,
                     displayName: target.displayName,
@@ -316,16 +348,25 @@ public enum AgentRulesInstaller {
             // A file that exists but cannot be read is never rewritten: writing would lose its contents.
             let instrRead = readText(at: instrURL, fileManager: fileManager)
             let skillRead = readText(at: skillURL, fileManager: fileManager)
-            let unreadable = [instrRead.unreadableReason(instrURL), skillRead.unreadableReason(skillURL)].compactMap { $0 }
-            if !unreadable.isEmpty {
+            var reasons = [instrRead.unreadableReason(instrURL), skillRead.unreadableReason(skillURL)].compactMap { $0 }
+            let files = [(instrURL, FileRole.instructions(target.instructionsStyle)), (skillURL, .skill)]
+            for (url, role) in files where hasAlias(url, in: environment, installing: role) {
+                reasons.append("\(url.path) has a hard link or a conflicting role in setup")
+            }
+            if target.instructionsStyle == .managedFile, let text = instrRead.text, !isManagedRule(text) {
+                reasons.append("\(instrURL.path) contains a custom rule")
+            } else if let text = instrRead.text, hasAmbiguousMarkers(text) {
+                reasons.append("\(instrURL.path) contains ambiguous rule markers")
+            }
+            if !reasons.isEmpty {
                 outcomes.append(AgentSetupOutcome(
                     agent: target,
                     displayName: target.displayName,
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: "skipped",
-                    detail: unreadable.joined(separator: "; ") + "; left unchanged",
-                    migrations: migrations
+                    detail: reasons.joined(separator: "; ") + "; left unchanged",
+                    migrations: []
                 ))
                 continue
             }
@@ -340,14 +381,23 @@ public enum AgentRulesInstaller {
 
             // A different skill at our path belongs to someone else: install the rules, leave the skill.
             var skillNote: String?
-            if let existing = skillRead.text, !existing.isEmpty, !isVaporSkillDocument(existing) {
-                skillNote = "\(skillURL.path) is not the vapor-browser skill; "
+            if let existing = skillRead.text, let conflict = skillConflict(existing) {
+                skillNote = "\(skillURL.path) \(conflict); "
                     + (dryRun ? "would leave it unchanged" : "left unchanged")
             }
             let skillChanged = skillNote == nil && skillDocument != (skillRead.text ?? "")
             func detail(_ base: String) -> String {
                 [base, skillNote].compactMap { $0 }.joined(separator: "; ")
             }
+
+            // Keep the previous installation recoverable until both destinations are ready.
+            if !dryRun {
+                if instrChanged { try writeText(desiredInstr, to: instrURL, fileManager: fileManager) }
+                if skillChanged { try writeText(skillDocument, to: skillURL, fileManager: fileManager) }
+            }
+            let migrations = skillNote == nil ? try removeLegacyFiles(
+                for: target, environment: environment, dryRun: dryRun, fileManager: fileManager
+            ) : []
 
             if !instrChanged && !skillChanged {
                 let migrated = !migrations.isEmpty
@@ -363,32 +413,12 @@ public enum AgentRulesInstaller {
                 continue
             }
 
-            if dryRun {
-                outcomes.append(AgentSetupOutcome(
-                    agent: target,
-                    displayName: target.displayName,
-                    instructionsPath: instrURL.path,
-                    skillPath: skillURL.path,
-                    status: "would-update",
-                    detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillChanged)),
-                    migrations: migrations
-                ))
-                continue
-            }
-
-            if instrChanged {
-                try writeText(desiredInstr, to: instrURL, fileManager: fileManager)
-            }
-            if skillChanged {
-                try writeText(skillDocument, to: skillURL, fileManager: fileManager)
-            }
-
             outcomes.append(AgentSetupOutcome(
                 agent: target,
                 displayName: target.displayName,
                 instructionsPath: instrURL.path,
                 skillPath: skillURL.path,
-                status: "updated",
+                status: dryRun ? "would-update" : "updated",
                 detail: detail(describeChanges(instrChanged: instrChanged, skillChanged: skillChanged)),
                 migrations: migrations
             ))
@@ -412,6 +442,7 @@ public enum AgentRulesInstaller {
         for target in targets {
             let instrURL = target.instructionsFile(environment)
             let skillURL = target.skillFile(environment)
+            let root = target.detectionDirectory(environment)
             var notes: [String] = []
 
             let migrations = try removeLegacyFiles(
@@ -422,15 +453,22 @@ public enum AgentRulesInstaller {
             if let reason = instrRead.unreadableReason(instrURL) { notes.append(reason + "; left unchanged") }
             var cleanedInstr: String?
             var instrChanged = false
-            if let existingInstr = instrRead.text {
+            if hasAlias(instrURL, in: environment) {
+                notes.append("\(instrURL.path) is shared; left unchanged")
+            } else if let existingInstr = instrRead.text {
                 switch target.instructionsStyle {
                 case .markedBlock:
                     let cleaned = removeManagedBlock(from: existingInstr)
                     cleanedInstr = cleaned
                     instrChanged = cleaned != existingInstr
                 case .managedFile:
-                    // Delete the dedicated file only when it carries our marker.
-                    instrChanged = existingInstr.contains(startMarker)
+                    if !isManagedRule(existingInstr) {
+                        notes.append("\(instrURL.path) contains a custom rule; left unchanged")
+                    } else if hasLinkedComponent(instrURL, through: root, fileManager: fileManager) {
+                        notes.append("\(instrURL.path) is linked; left unchanged")
+                    } else {
+                        instrChanged = true
+                    }
                 }
             }
 
@@ -439,9 +477,13 @@ public enum AgentRulesInstaller {
             if let reason = skillRead.unreadableReason(skillURL) {
                 notes.append(reason + "; left unchanged")
             } else if let skill = skillRead.text {
-                skillOurs = isVaporSkillDocument(skill)
-                if !skillOurs {
-                    notes.append("\(skillURL.path) is not the vapor-browser skill; left unchanged")
+                if let conflict = skillConflict(skill) {
+                    notes.append("\(skillURL.path) \(conflict); left unchanged")
+                } else if hasAlias(skillURL, in: environment)
+                    || hasLinkedComponent(skillURL, through: root, fileManager: fileManager) {
+                    notes.append("\(skillURL.path) is linked; left unchanged")
+                } else {
+                    skillOurs = true
                 }
             }
 
@@ -457,7 +499,7 @@ public enum AgentRulesInstaller {
                     instructionsPath: instrURL.path,
                     skillPath: skillURL.path,
                     status: migrated ? (dryRun ? "would-remove" : "removed") : "unchanged",
-                    detail: detail(migrated ? "earlier install locations" : "No Vapor Browser rules or SKILL.md present"),
+                    detail: detail(migrated ? "earlier install locations" : "No files to remove"),
                     migrations: migrations
                 ))
                 continue
@@ -480,7 +522,6 @@ public enum AgentRulesInstaller {
                 if let cleanedInstr {
                     try writeText(cleanedInstr, to: instrURL, fileManager: fileManager)
                 } else {
-                    // Removes a symlink itself, never the file it points to.
                     try fileManager.removeItem(at: instrURL)
                 }
             }
@@ -515,13 +556,15 @@ public enum AgentRulesInstaller {
         var changes: [String] = []
 
         for url in target.legacyInstructionsFiles(environment) {
+            guard !hasAlias(url, in: environment) else { continue }
             guard let existing = readText(at: url, fileManager: fileManager).text else { continue }
             let cleaned = removeManagedBlock(from: existing)
             guard cleaned != existing else { continue }
             let onlyOurBlock = cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             // A symlinked file (for example one kept in a dotfiles repository) is never deleted;
             // its target is rewritten without the block.
-            let deleteFile = onlyOurBlock && !isSymbolicLink(url, fileManager: fileManager)
+            let deleteFile = onlyOurBlock
+                && !hasLinkedComponent(url, through: environment.homeDirectory, fileManager: fileManager)
             if deleteFile {
                 changes.append("\(verb) \(url.path) (it held only the Vapor Browser block)")
             } else {
@@ -535,9 +578,12 @@ public enum AgentRulesInstaller {
             }
         }
 
+        let root = target.detectionDirectory(environment)
         for url in target.legacySkillFiles(environment) {
-            guard let existing = readText(at: url, fileManager: fileManager).text,
-                  isVaporSkillDocument(existing)
+            guard !hasAlias(url, in: environment),
+                  !hasLinkedComponent(url, through: root, fileManager: fileManager),
+                  let existing = readText(at: url, fileManager: fileManager).text,
+                  skillConflict(existing) == nil
             else { continue }
             changes.append("\(verb) \(url.path)")
             if dryRun { continue }
@@ -598,6 +644,55 @@ public enum AgentRulesInstaller {
     static func isSymbolicLink(_ url: URL, fileManager: FileManager) -> Bool {
         let type = (try? fileManager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
         return type == .typeSymbolicLink
+    }
+
+    private enum FileRole: Equatable {
+        case instructions(AgentRuleTarget.InstructionsStyle)
+        case skill
+    }
+
+    // Check every harness even for --agent <one>. stat follows symlinks. During installation
+    // two paths can refer to the same marked block, as when CODEX_HOME points to ~.
+    private static func hasAlias(
+        _ url: URL, in environment: AgentSetupEnvironment, installing: FileRole? = nil
+    ) -> Bool {
+        var file = stat()
+        guard stat(url.path, &file) == 0 else { return false }
+        // An atomic write would split a hard link. A second name can be outside every
+        // setup directory, or it can become eligible for removal during the same run.
+        if (file.st_mode & S_IFMT) == S_IFREG, file.st_nlink > 1 { return true }
+        var matches = 0
+        for target in AgentRuleTarget.allCases {
+            var paths: [(URL, FileRole)] = [
+                (target.instructionsFile(environment), .instructions(target.instructionsStyle)),
+                (target.skillFile(environment), .skill),
+            ]
+            paths += target.legacyInstructionsFiles(environment).map { ($0, .instructions(.markedBlock)) }
+            paths += target.legacySkillFiles(environment).map { ($0, .skill) }
+            for (path, role) in paths {
+                var other = stat()
+                guard stat(path.path, &other) == 0,
+                      other.st_dev == file.st_dev, other.st_ino == file.st_ino else { continue }
+                matches += 1
+                if let installing {
+                    if role != installing { return true }
+                } else if matches > 1 {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private static func hasLinkedComponent(_ url: URL, through root: URL, fileManager: FileManager) -> Bool {
+        var component = url
+        while true {
+            if isSymbolicLink(component, fileManager: fileManager) { return true }
+            if component.path == root.path { return false }
+            let parent = component.deletingLastPathComponent()
+            guard parent.path != component.path else { return true }
+            component = parent
+        }
     }
 
     private static func removeDirectoryIfEmpty(_ directory: URL, fileManager: FileManager) {

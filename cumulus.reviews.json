@@ -1,4 +1,16 @@
 {
+  "browser.antigravity-mcp": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Google’s Antigravity MCP guide lists ~/.gemini/config/mcp_config.json for all projects and .agents/mcp_config.json for one workspace. Browser 0.9.2 printed both in text and JSON. The individual JSON entry matched the one in the nine-client output. The command wrote neither file.",
+    "fingerprint": "6c718ae999732e519cd91e0e6b356a46d0a64a12b5eb24644b879e26808ad1d9"
+  },
+  "browser.cli-mcp": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Browser 0.9.2 sends daemon requests through /rpc in main.swift. The login fixture received all eight calls at /rpc. Claude Code’s MCP guide describes deferred tool loading and model-specific fallbacks. The skill makes no fixed savings estimate.",
+    "fingerprint": "fceffa13b58350e2c8675d1053a016a53d59c3c2c6b1d759d326936e4f01cbcb"
+  },
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
@@ -14,8 +26,14 @@
   "browser.setup": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At 903cde3, the installer defaults INSTALL_AGENT_RULES to true and sets it to false with --no-agent-rules. AgentSetupTests passed detection, idempotence, preserving user edits, and removal in temporary homes.",
-    "fingerprint": "7f074ff52d7a5b1986fc4739de04781774415e2ce1bd8b79c480f6fbf2c14acf"
+    "evidence": "At Browser 0.9.2, scripts/install.sh defaults INSTALL_AGENT_RULES to true. The option parser and installer help agree on --no-agent-rules. AgentSetupTests passed in temporary homes, including repeat installation, overrides, and removal.",
+    "fingerprint": "fa9d80ba08e117d358d8c59d0f492ca4e870d111b14ef0922da743c2c0b492cb"
+  },
+  "browser.setup-files": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Browser 0.9.2 preserved edited skills, custom rules, and previous copies after a blocked write. The embedded skill matched SKILL.md. In temporary homes, preview and execution agreed in 40 hard-link cases and 91 symlink cases. Both hard-linked names, link counts, inodes, and contents survived each operation. Another 72 cases covered original and edited skills from nine releases, 0.4.5 through 0.9.1. AgentSetupTests verified writes through symlinks to independent dotfiles.",
+    "fingerprint": "63bad41c0a0c7ac4c1a52a60b542de4c2b5873ce2ee21aba5824b9218419caeb"
   },
   "browser.tools": {
     "assessment": "supported",

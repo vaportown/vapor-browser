@@ -650,7 +650,7 @@ public enum VaporSkillDocument {
 
     # vapor-browser (CLI-first)
 
-    Prefer the `vapor-browser` CLI over browser MCP servers and ad hoc Playwright scripts in terminal coding agents (Claude Code, Codex, OpenCode, and Antigravity). It uses 4× to 10× fewer tokens and adds no tool schemas to the context. The daemon starts on `127.0.0.1:7846` when needed (set `VAPOR_BROWSER_URL` for a remote daemon over `rex forward` or Tailscale).
+    Prefer the `vapor-browser` CLI when Claude Code, Codex, OpenCode, or Antigravity has shell access. The CLI runs without an MCP connection. If you use MCP, your client chooses which tool definitions to load. The daemon starts on `127.0.0.1:7846` when needed. Set `VAPOR_BROWSER_URL` for a remote daemon over `rex forward` or Tailscale.
 
     ## When to use another browser
 
@@ -744,7 +744,7 @@ public enum VaporSkillDocument {
     ## Daemon and packaging
 
     - `./scripts/install.sh` installs `~/Applications/VaporBrowser.app` (`town.vapor.browser`) and links `~/.local/bin/vapor-browser` to its executable. One bundle identity keeps `WKWebsiteDataStore`, Passkeys, and AutoFill stable.
-    - `vapor-browser setup-agents` installs these rules and this skill for Claude Code, Codex, and Antigravity. Remove them with `vapor-browser setup-agents --uninstall`.
+    - `vapor-browser setup-agents` installs these rules and this skill for Claude Code, Codex, and Antigravity. Preview removal with `vapor-browser setup-agents --uninstall --dry-run`. Omit `--dry-run` to remove managed copies. Edited skills stay in place.
     - Manage the background macOS `LaunchAgent`: `vapor-browser service install | status | uninstall`.
     - Tune tab lifecycle manually: `vapor-browser serve --max-tabs 16 --idle-ttl 30m` (idle reaper, LRU tab cap, and macOS memory-pressure eviction).
 
