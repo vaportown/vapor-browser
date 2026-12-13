@@ -2,8 +2,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "vlint 0.8.0 replayed all 15 journeys at manifest blob 812ed874cc3ee2cc97a6388a9223da9bcea2873c on macOS with Xcode 27.2. The seven desktop and eight handoff runs covered 49 steps and produced all 40 named offscreen PNGs. Every command matched the registry, and the spec check passed.",
-    "fingerprint": "76833716b861a57bf35a2f17b740af2af5eca6e22dbb885cebb833523d194b3e"
+    "evidence": "Using full Xcode and the published vlint 0.9.0 package, map --summary resolved 15 journeys at manifest 812ed874cc3ee2cc97a6388a9223da9bcea2873c. The two groups in walk --all covered 49 steps and produced 21 desktop and 19 handoff PNGs with distinct hashes. The test runner verified every command against its selector.",
+    "fingerprint": "be801bd710ab97322ab73dbcbb11445cbb318f5e540fd21bd80f7301b2b16952"
   },
   "browser.platform": {
     "assessment": "supported",

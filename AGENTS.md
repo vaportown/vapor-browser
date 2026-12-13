@@ -99,15 +99,25 @@ Use the shared controls in `Sources/VaporBrowserUI/BrowserSurface.swift`. Start 
 - `vlint.journeys.json` groups offscreen tests by desktop window and handoff tab. Run `bash scripts/replay-desktop-browser.sh testAddressNavigationAndRecovery` or `bash scripts/replay-handoff.sh HandoffLayoutTests` for a focused edit. Omit the argument to capture the group.
 - Add each checkpoint to a step and test its outcome in XCTest. Include steps without images for cancellation, interruption, and other outcomes that a picture cannot demonstrate. The native budget runner compares each attempt’s fresh PNGs with the map when `VLINT_WALK_DIR` is set. A shared capture counts once.
 
+## Replay all Browser journeys
+
+Use Bun and full Xcode. The map groups the journeys by command. The walk runs the desktop and handoff groups once each, with a separate folder under `.vlint/walks` for each command.
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map --summary
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint walk --all
+```
+
 ## Handoff journey
 
 - Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
-- Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
+- Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
 - This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
 
 ## Standalone browser journey
 
-- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.8.0/vaportown-vlint-0.8.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
+- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 
@@ -126,7 +136,7 @@ Use the shared controls in `Sources/VaporBrowserUI/BrowserSurface.swift`. Start 
 
 ## README and site images
 
-- `docs/images/handoff-*.png` are rendered by the shipping window code, not drawn by hand. `vapor-browser render-marketing <dir>` (`Sources/VaporBrowser/MarketingRenderer.swift`) builds the handoff window offscreen with a nonpersistent website store and a synthetic sign-in page, and writes `2080×1400` PNGs. No network, no frontmost window, and no live account.
+- `docs/images/handoff-*.png` are rendered by the shipping window code, not drawn by hand. `vapor-browser render-marketing <dir>` (`Sources/VaporBrowser/MarketingRenderer.swift`) builds the handoff window offscreen with a nonpersistent website store and a synthetic sign-in page, and writes `2080×1400` PNGs. The fixture stays offline and offscreen and uses a synthetic profile.
 - After changing the handoff footer or window chrome, regenerate them: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash scripts/render-marketing.sh`, inspect each image, and commit them with the change. `vapor.town` serves copies of the same files from `apps/web/public/product/` in `vaportown/vaportown`; update those too.
 - Keep README claims to what ships. It is WebKit, macOS only, and Google sign-in may be refused; state these limits where the README compares it with Chrome.
 
