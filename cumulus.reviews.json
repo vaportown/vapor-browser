@@ -8,37 +8,43 @@
   "browser.cli-mcp": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Browser 0.9.2 sends daemon requests through /rpc in main.swift. The login fixture received all eight calls at /rpc. Claude Code’s MCP guide describes deferred tool loading and model-specific fallbacks. The skill makes no fixed savings estimate.",
-    "fingerprint": "fceffa13b58350e2c8675d1053a016a53d59c3c2c6b1d759d326936e4f01cbcb"
+    "evidence": "At ae34a5e, sendDaemonRPC posts to /rpc. HttpServer.swift decodes a DaemonCommand there. The isolated login fixture received all eight requests at /rpc. The December 13 review of Claude Code’s MCP guide confirmed deferred tool loading and model-specific fallbacks. The skill gives no fixed savings estimate.",
+    "fingerprint": "f41e9c7c506d826e7823158e71c06cca4024cd070489e200b1d3a26c874e0d80"
   },
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Using full Xcode and the published vlint 0.9.0 package, map --summary resolved 15 journeys at manifest 812ed874cc3ee2cc97a6388a9223da9bcea2873c. The two groups in walk --all covered 49 steps and produced 21 desktop and 19 handoff PNGs with distinct hashes. The test runner verified every command against its selector.",
-    "fingerprint": "be801bd710ab97322ab73dbcbb11445cbb318f5e540fd21bd80f7301b2b16952"
+    "evidence": "On the Browser sources and replay manifest at ae34a5e, the verified vlint 0.9.1 package mapped all 15 journeys. The desktop and handoff scripts passed 10 and 22 offscreen tests per run. Replaying each goal covered 49 steps and 40 distinct PNG checkpoints. Inspected recovery, upload, verification, phone passkey, settings, workflow, and cancellation states using synthetic pages.",
+    "fingerprint": "a9539e1428da0b50bd435bd24bab21cc438f051476c1d5b3e7e60da5526c968f"
   },
   "browser.platform": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At 903cde3, Package.swift and the app builder specify macOS 14. The signed Browser 0.9.1 archive declares LSMinimumSystemVersion 14.0 in the main app Info.plist.",
-    "fingerprint": "a0f74662daa8c1d17ae97c313b03ed2761b4bf4b75311b8981df0b3644512940"
+    "evidence": "At ae34a5e, swift package dump-package, the debug executable, and the bundle template specify macOS 14.0. The signed 0.9.2 app passed codesign verification. Its Info.plist and the appcast both require 14.0.",
+    "fingerprint": "05f9ac5eaa8f21028c875cc528774d9d6bf91efbe233793511cc026915da6ae2"
+  },
+  "browser.profiles": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review. At 8085a14, all five LoginHandoffTests and the private login fixture passed. The README commands sent login to tab_37 and open to tab_94 in a loopback fixture. Both Bash and Zsh sent the selected ref and epoch to tab_94. The startup and LaunchAgent branches explain why service installation comes first. At c354de3, Bash and Zsh argument capture confirmed that click and show both use the tab ID from open. The CLI parses --epoch for click. The mock dispatcher passed the window handoff test.",
+    "fingerprint": "8045e62094791eda90dcb5336bbe288aaeb3f7ea8598e1bbd048f9dfef0067e7"
   },
   "browser.setup": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At Browser 0.9.2, scripts/install.sh defaults INSTALL_AGENT_RULES to true. The option parser and installer help agree on --no-agent-rules. AgentSetupTests passed in temporary homes, including repeat installation, overrides, and removal.",
-    "fingerprint": "fa9d80ba08e117d358d8c59d0f492ca4e870d111b14ef0922da743c2c0b492cb"
+    "evidence": "At ae34a5e, scripts/install.sh --help listed --no-agent-rules. In four disposable homes, the installer called a stub with setup-agents once by default and skipped it with the flag, with and without --vapor-plugin. All 38 AgentSetupTests passed. At 8085a14, the CLI detected a single target in a disposable home. With default and custom directories, each named target and --agent all previewed installation and removal without changing files. Execution matched those previews.",
+    "fingerprint": "94fe7eb4aa29a5f83a8bb875ea0bf4bc94fbe59c5bea6650b4f86bca3c084c61"
   },
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Browser 0.9.2 preserved edited skills, custom rules, and previous copies after a blocked write. The embedded skill matched SKILL.md. In temporary homes, preview and execution agreed in 40 hard-link cases and 91 symlink cases. Both hard-linked names, link counts, inodes, and contents survived each operation. Another 72 cases covered original and edited skills from nine releases, 0.4.5 through 0.9.1. AgentSetupTests verified writes through symlinks to independent dotfiles.",
-    "fingerprint": "63bad41c0a0c7ac4c1a52a60b542de4c2b5873ce2ee21aba5824b9218419caeb"
+    "evidence": "At ae34a5e, 38 AgentSetupTests and nine SnapshotTests passed. The embedded skill matched SKILL.md. Tests covered custom rules, blocked writes, linked directories, and independent dotfiles. Across nine releases from 0.4.5 through 0.9.1, 144 setup and removal previews agreed with execution. Edited files stayed intact. Hard links to earlier paths, other harnesses, and unrelated files kept both names, contents, inodes, and link counts. At 8085a14, the CLI wrote each documented rule path and the shipped skill bytes in two disposable homes. The Antigravity rule started with trigger: always_on. Custom Claude Code and Codex paths matched their environment variables.",
+    "fingerprint": "d00468e377533c9e1a45d3275535cd23e09995390f9f4ed31f554ec095f8adbf"
   },
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "The daemon built from 903cde3 with temporary state returned the same 22 distinct names in tools/list over HTTP and stdio as the README table. The dispatcher suite passed the one-entry-per-tool and round-trip checks.",
-    "fingerprint": "b0208268296bdd87cd1cb878f116eb1f0c99adbe4c4fb454432171dfb7197ea0"
+    "evidence": "At ae34a5e, all nine McpDispatcherTests passed. The generated catalog matched 22 distinct names in the README table. The FAQ names both transports and a subset of the same tools. The stdio bridge forwards tools/list to POST /mcp. The catalog and transport sources match 903cde3, whose HTTP and stdio checks returned the same names.",
+    "fingerprint": "1da1d55edf179797dd41e0ee941d10f22be86abf41631a1e45e3aeeae46a1e30"
   }
 }

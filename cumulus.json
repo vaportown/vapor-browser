@@ -12,21 +12,22 @@
       "sources": [
         {
           "path": "Package.swift",
-          "line": ".macOS(.v14),"
+          "range": {"start": "platforms: [", "end": "products: packageProducts,"}
         },
         {
           "path": "scripts/bundle-app.sh",
-          "line": "<string>14.0</string>"
+          "range": {"start": "<key>LSMinimumSystemVersion</key>", "end": "<string>14.0</string>"}
         }
       ],
       "targets": [
         {
           "path": "README.md",
-          "quote": "WebKit profiles on macOS 14+"
+          "quote": "WebKit profiles on macOS",
+          "context": "line"
         },
         {
           "path": "README.md",
-          "quote": "Apple silicon, macOS 14+, no Xcode"
+          "quote": "Apple silicon, macOS"
         }
       ],
       "terms": [
@@ -35,39 +36,249 @@
       ],
       "review": "Compare the Swift package floor, the bundle minimum, and the platforms on the signed release. Check both installation paths."
     },
-    "browser.setup": {
+    "browser.profiles": {
       "maxAgeDays": 365,
-      "statement": "The installer sets up agent rules by default and accepts --no-agent-rules.",
+      "statement": "The login command opens a persistent tab in the requested profile. Other tabs in that profile share its WebKit store and can reuse the sign-in. Each normalized profile name maps to a UUIDv5. Each ephemeral tab gets a separate nonpersistent store.",
       "sources": [
         {
-          "path": "scripts/install.sh",
-          "line": "INSTALL_AGENT_RULES=true"
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"login\":", "end": "finishCommand(runLogin(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func runLogin(args: [String]) -> Int32 {",
+            "end": "profile = try StoreId.normalizeProfile(rawProfile)"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "switch LoginHandoff.run(profile: profile, url: targetURL.absoluteString, message: handoffMessage,",
+            "end": "sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeout)"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+          "line": "switch request(.openTab(url: url, profile: profile, ephemeral: false, keepOpenOnTimeout: true, agentSessionID: agentSessionID, reason: reason), 30) {"
+        },
+        {
+          "path": "scripts/test-login-handoff.py",
+          "line": "assert command[\"openTab\"][\"profile\"] == \"fixture-handoff\""
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "func ensureLocalDaemonRunning(daemonURL: String) {",
+            "end": "// Poll /health every 100ms up to 2.5s."
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "let healthBase = \"http://\\(normalizedListen)\"",
+            "end": "let plistXML = LaunchAgentConfig.renderPlistXML("
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"open\":", "end": "case \"navigate\":"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+            "end": "return executeRPC(daemonURL: base, command: .click(tabId: pos[0], ref: pos[1], epoch: epoch))"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "case \"show\":",
+            "end": "command: .showWindow(tabId: tabId, visible: !hide, message: message, wait: wait ? true : nil),"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Protocol.swift",
+          "range": {
+            "start": "case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout, let agentSessionID, let reason):",
+            "end": "case .navigate(let tabId, let url):"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Protocol.swift",
+          "range": {"start": "case \"browser_open\":", "end": "case \"browser_navigate\":"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "let resolvedProfile: String?", "end": "while tabs.count >= reaperPolicy.maxTabs {"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/SessionState.swift",
+          "range": {"start": "let preValidatedProfile: String?", "end": "let tabId: String"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/SessionState.swift",
+          "range": {"start": "knownRefs: Set<String> = []", "end": "self.knownRefs = knownRefs"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/SessionState.swift",
+          "range": {"start": "let profile = preValidatedProfile ?? \"ephemeral:\\(tabId)\"", "end": "tabProfiles[tabId] = profile"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "let store: WKWebsiteDataStore", "end": "dataStore: store,"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {
+            "start": "private func dataStore(for normalizedProfile: String) -> WKWebsiteDataStore {",
+            "end": "private func requireOpenRecord(tabId: String) throws -> TabRecord {"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {
+            "start": "let config = WKWebViewConfiguration()",
+            "end": "let webView = WKWebView(frame: rect, configuration: config)"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/StoreId.swift",
+          "line": "public static let namespace = UUID(uuidString: \"7B6E3A40-9C2D-4F18-B5A1-3E8D7C6B5A49\")!"
+        },
+        {
+          "path": "Sources/VaporBrowserCore/StoreId.swift",
+          "line": "public static let defaultProfile = \"default\""
+        },
+        {
+          "path": "Sources/VaporBrowserCore/StoreId.swift",
+          "range": {"start": "public static func isEphemeralProfile(_ profile: String) -> Bool {", "end": "return trimmed"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/StoreId.swift",
+          "range": {
+            "start": "public static func uuid(forProfile profile: String?) throws -> UUID {",
+            "end": "return UUID(uuid: bytes)"
+          }
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/StoreIdTests.swift",
+          "range": {"start": "func testRFC4122UUIDv5TestVector() {", "end": "func testProfileNormalizationAndRejection() throws {"}
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/LifecycleTests.swift",
+          "range": {
+            "start": "func testLedgerEphemeralTabIsolationAndMutualExclusivity() throws {",
+            "end": "XCTAssertTrue(StoreId.isEphemeralProfile(e1.profile))"
+          }
+        },
+        {
+          "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+          "range": {
+            "start": "func testEphemeralOpenAndBackwardCompatibleDaemonCommandDecoding() async throws {",
+            "end": "XCTAssertTrue(ephDispatch.data?[\"profile\"]?.stringValue?.hasPrefix(\"ephemeral:\") == true)"
+          }
+        },
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": "Tabs in a named profile share a data store."},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">One store per named profile<"},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">Persistent site data<"},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">Tabs share sign-ins<"},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">Separate from work<"},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">Nonpersistent store<"},
+        {"path": "docs/diagrams/architecture-dark.svg", "contains": ">UUIDv5 per profile name<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": "Tabs in a named profile share a data store."},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">One store per named profile<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">Persistent site data<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">Tabs share sign-ins<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">Separate from work<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">Nonpersistent store<"},
+        {"path": "docs/diagrams/architecture-light.svg", "contains": ">UUIDv5 per profile name<"}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "To start Vapor Browser each time", "context": "line"},
+        {"path": "README.md", "quote": "Sign in to a site inside a named profile", "context": "line"},
+        {"path": "README.md", "quote": "https://console.example.com --message", "context": "line"},
+        {"path": "README.md", "quote": "Open a second tab in", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser snapshot", "context": "line"},
+        {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
+        {"path": "README.md", "quote": "read -r", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser show", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "https://dash.cloudflare.com --message", "context": "line"},
+        {"path": "README.md", "quote": "your coding agents shared", "context": "line"},
+        {"path": "README.md", "quote": "Share a sign-in across tabs", "context": "line"},
+        {"path": "README.md", "quote": "| Which sign-ins a tab can use |", "context": "line"},
+        {"path": "README.md", "quote": "| Sign in again per agent |", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser open https://console.example.com", "context": "line"},
+        {"path": "README.md", "quote": "| `open` | `browser_open` |", "context": "line"},
+        {"path": "README.md", "quote": "<img alt=\"MCP clients", "context": "line"},
+        {"path": "README.md", "quote": "Claude Code then drives tabs"},
+        {"path": "README.md", "quote": "Vapor Browser keeps persistent"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "description: Browse signed-in sites", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "**Open or navigate**", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "vapor-browser open https://example.com --profile", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "vapor-browser open https://example.com --ephemeral", "context": "line"}
+      ],
+      "terms": ["--ephemeral", "WebKit profiles", "non-persistent store", "profile name maps"],
+      "review": "Run LoginHandoffTests and the private login fixture. Trace local startup and check the quickstart with distinct tab IDs and a fresh snapshot. Verify that click uses the selected ref and epoch and that show receives the same tab ID. Trace open and browser_open through the ledger to the WebKit configuration. Run StoreIdTests and the ephemeral ledger and dispatcher tests. Compare UUIDv5 results for work, padded work, and staging against the shared namespace. Check both diagrams and the skill with synthetic profiles."
+    },
+    "browser.setup": {
+      "maxAgeDays": 365,
+      "statement": "The installer sets up agent rules by default and accepts --no-agent-rules. The --agent flag selects one target or all three. The --dry-run flag previews both setup and removal without writing files.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"setup-agents\":", "end": "finishCommand(runSetupAgents(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func runSetupAgents(args: [String]) -> Int32 {",
+            "end": ": try AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)"
+          }
         },
         {
           "path": "scripts/install.sh",
-          "line": "--no-agent-rules)"
+          "range": {"start": "INSTALL_AGENT_RULES=true", "end": "FROM_RELEASE=false"}
         },
         {
           "path": "scripts/install.sh",
-          "line": "INSTALL_AGENT_RULES=false"
+          "line": "--no-agent-rules    Skip installing global agent rules and SKILL.md (Claude Code, Codex, and Antigravity)"
         },
         {
           "path": "scripts/install.sh",
-          "line": "if [ \"$INSTALL_AGENT_RULES\" = \"true\" ]; then"
+          "range": {"start": "--no-agent-rules)", "end": "--from-release)"}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {
+            "start": "if [ \"$INSTALL_AGENT_RULES\" = \"true\" ]; then",
+            "end": "if [ \"$INSTALL_VAPOR_PLUGIN\" = \"true\" ]; then"
+          }
         }
       ],
       "targets": [
         {
           "path": "README.md",
+          "quote": "also runs `vapor-browser setup-agents`"
+        },
+        {
+          "path": "README.md",
           "quote": "Pass `--no-agent-rules` to the installer"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "vapor-browser setup-agents --uninstall --dry-run",
+          "context": "line"
         }
       ],
       "mentions": [
         "--no-agent-rules",
-        "setup-agents --dry-run",
-        "setup-agents --uninstall"
+        "setup-agents --dry-run"
       ],
-      "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone."
+      "terms": ["setup-agents --uninstall"],
+      "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone. Trace the CLI flags through both installer calls. In a disposable home, compare target detection, single-target selection, and --agent all. Compare files before and after each preview."
     },
     "browser.antigravity-mcp": {
       "maxAgeDays": 30,
@@ -107,14 +318,32 @@
       "sources": [
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "line": "let endpoint = \"\\(base)/rpc\"",
+          "range": {
+            "start": "private func sendDaemonRPC(",
+            "end": "switch sendHTTPRequest(urlString: endpoint, method: \"POST\", body: payload, timeoutSeconds: timeoutSeconds) {"
+          },
           "url": "https://code.claude.com/docs/en/mcp"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "range": {
+            "start": "case (\"POST\", \"/rpc\"):",
+            "end": "let result = await dispatcher.dispatchDaemonCommand(command)"
+          }
+        },
+        {
+          "path": "scripts/test-login-handoff.py",
+          "line": "assert self.path == \"/rpc\""
         }
       ],
       "targets": [
         {
           "path": "skills/vapor-browser/SKILL.md",
           "quote": "The CLI runs without an MCP connection."
+        },
+        {
+          "path": "README.md",
+          "quote": "can call `vapor-browser` directly"
         }
       ],
       "terms": [
@@ -125,13 +354,20 @@
     },
     "browser.setup-files": {
       "maxAgeDays": 365,
-      "statement": "Agent setup preserves edited skills and custom Antigravity rules. Uninstall leaves linked skill files and linked Antigravity rules in place.",
+      "statement": "Setup uses marked blocks for Claude Code and Codex and a dedicated always_on rule for Antigravity. Agent setup preserves edited skills and custom Antigravity rules. Uninstall leaves linked skill files and linked Antigravity rules in place.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/AgentSetup.swift"
         },
         {
           "path": "skills/vapor-browser/SKILL.md"
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Snapshot.swift",
+          "range": {
+            "start": "public enum VaporSkillDocument {",
+            "end": "- Use `vapor-browser eval <tabId> \"<js>\"` for targeted read-only DOM queries when a full snapshot is unnecessary."
+          }
         },
         {
           "path": "Tests/VaporBrowserCoreTests/AgentSetupTests.swift",
@@ -142,23 +378,82 @@
         }
       ],
       "targets": [
+        {"path": "README.md", "quote": "- Claude Code uses", "context": "line"},
+        {"path": "README.md", "quote": "- Codex uses", "context": "line"},
+        {"path": "README.md", "quote": "- Antigravity uses", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Claude Code |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Codex |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Antigravity |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "The Antigravity rule file starts with", "context": "line"},
         {
           "path": "README.md",
           "quote": "Keep personal instructions outside the Vapor Browser markers."
-        }
+        },
+        {"path": "AGENTS.md", "quote": "Uninstall leaves edited skills"},
+        {"path": "AGENTS.md", "quote": "The marked block sits between", "context": "line"},
+        {"path": "AGENTS.md", "quote": "`VaporSkillDocument.markdown`", "context": "line"},
+        {"path": "AGENTS.md", "quote": "shippedSkillDigests", "context": "line"},
+        {"path": "AGENTS.md", "quote": "Check every current and previous setup path", "context": "line"},
+        {"path": "AGENTS.md", "quote": "a skill matching a shipped digest", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "Edited skills stay in place", "context": "line"}
       ],
-      "mentions": [
+      "terms": [
         "shippedSkillDigests",
         "Check every current and previous setup path",
         "a skill matching a shipped digest",
         "Edited skills stay in place"
       ],
-      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles. Hard-link an earlier skill to the current path and to an unrelated file. Compare both names, link counts, and contents after each operation."
+      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles. Hard-link an earlier skill to the current path and to an unrelated file. Compare both names, link counts, and contents after each operation. Verify each path with default and custom roots, and check the Antigravity trigger."
     },
     "browser.tools": {
       "maxAgeDays": 365,
       "statement": "The MCP catalog exposes 22 tools over stdio and Streamable HTTP.",
       "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/Protocol.swift",
+          "range": {
+            "start": "public func mcpToolDefinitions() -> [McpToolDefinition] {",
+            "end": "// MARK: - Daemon HTTP / RPC Protocol Types"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Protocol.swift",
+          "range": {"start": "case \"tools/list\":", "end": "case \"tools/call\":"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/SessionCommands.swift",
+          "range": {
+            "start": "public enum SessionCommand: String, CaseIterable, Sendable {",
+            "end": "var toolName: String { \"browser_\" + rawValue }"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/WorkflowCommands.swift",
+          "range": {
+            "start": "public enum WorkflowCommand: String, CaseIterable, Sendable {",
+            "end": "var toolName: String { \"browser_\\(rawValue)\" }"
+          }
+        },
+        {"path": "Sources/VaporBrowserCore/BrowserReadCommand.swift", "line": "static let name = \"browser_read\""},
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "range": {"start": "case (\"POST\", \"/mcp\"):", "end": "case (_, \"/mcp\"):"}
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "line": "let mcpEndpoint = baseURL.hasSuffix(\"/mcp\") ? baseURL : \"\\(baseURL)/mcp\""
+        },
+        {
+          "path": "Sources/VaporBrowser/McpStdio.swift",
+          "range": {
+            "start": "request.httpMethod = \"POST\"",
+            "end": "request.httpBody = localScreenshot?.forwarded ?? requestData"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"mcp\":", "end": "case \"mcp-config\":"}
+        },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
           "line": "XCTAssertEqual(tools.count, 22)"
@@ -169,13 +464,14 @@
         }
       ],
       "targets": [
+        {"path": "README.md", "quote": "MCP over Streamable HTTP", "context": "line"},
         {
           "path": "README.md",
-          "quote": "22 MCP tools across"
+          "quote": "MCP tools across"
         },
         {
           "path": "README.md",
-          "quote": "22 MCP tools over both"
+          "quote": "MCP tools over both"
         }
       ],
       "mentions": ["| MCP tool |"],
@@ -204,7 +500,28 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/choose-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/use-phone-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/teach-workflow/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
-        {"path": "scripts/test-budget-runner.py", "line": "journeys = json.loads((package/'vlint.journeys.json').read_text())['journeys']"}
+        {
+          "path": "scripts/test-budget-runner.py",
+          "range": {"start": "def checkpoint_files(output):", "end": "def run(package, active, test_list):"}
+        },
+        {
+          "path": "scripts/test-budget-runner.py",
+          "range": {"start": "if capture:", "end": "verified = False"}
+        },
+        {
+          "path": "scripts/replay-desktop-browser.sh",
+          "range": {
+            "start": "filter='VaporBrowserUITests\\.(DesktopBrowserWindow|CookieSettings|WebFilePicker)Tests/'",
+            "end": "swift test --package-path \"$ROOT_DIR\" --disable-sandbox -j 2 --filter \"$filter\""
+          }
+        },
+        {
+          "path": "scripts/replay-handoff.sh",
+          "range": {
+            "start": "filter='VaporBrowserUITests\\.(HandoffLayout|HandoffSession|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'",
+            "end": "swift test --package-path \"$ROOT_DIR\" --disable-sandbox -j 2 --filter \"$filter\""
+          }
+        }
       ],
       "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
       "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."

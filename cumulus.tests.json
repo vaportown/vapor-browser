@@ -1,0 +1,1449 @@
+{
+  "version": 1,
+  "cases": {
+    "antigravity.global": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "~/.gemini/config/mcp_config.json",
+      "after": "~/.gemini/mcp_config.json",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "antigravity.opencode": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "configPath: \"opencode.json\"",
+      "after": "configPath: \".opencode.json\"",
+      "expect": []
+    },
+    "antigravity.workspace": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": ".agents/mcp_config.json",
+      "after": ".workspace/mcp_config.json",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "cli.bypass-endpoint": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "sendHTTPRequest(urlString: endpoint, method: \"POST\"",
+      "after": "sendHTTPRequest(urlString: \"\\(base)/mcp\", method: \"POST\"",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "cli.daemon-route": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "case (\"POST\", \"/rpc\"):",
+      "after": "case (\"POST\", \"/mcp/command\"):",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "cli.json-format": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "encoder.outputFormatting = [.prettyPrinted, .sortedKeys]\n    if let data = try? encoder.encode(value)",
+      "after": "encoder.outputFormatting = [.sortedKeys]\n    if let data = try? encoder.encode(value)",
+      "expect": []
+    },
+    "cli.login-fixture": {
+      "path": "scripts/test-login-handoff.py",
+      "before": "assert self.path == \"/rpc\"",
+      "after": "assert self.path == \"/mcp\"",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "cli.rpc-endpoint": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let endpoint = \"\\(base)/rpc\"",
+      "after": "let endpoint = \"\\(base)/mcp\"",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "journeys.assertion": {
+      "path": "scripts/test-budget-runner.py",
+      "before": "if images['missing'] or images['unmapped']:",
+      "after": "if images['missing'] and images['unmapped']:",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "journeys.desktop-filter": {
+      "path": "scripts/replay-desktop-browser.sh",
+      "before": "DesktopBrowserWindow|CookieSettings|WebFilePicker",
+      "after": "DesktopBrowserWindow|WebFilePicker",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "journeys.handoff-filter": {
+      "path": "scripts/replay-handoff.sh",
+      "before": "HandoffLayout|HandoffSession",
+      "after": "HandoffSession",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "journeys.reused-checkpoint": {
+      "path": "scripts/test-budget-runner.py",
+      "before": "if before.get(name) != stamp",
+      "after": "if stamp",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "journeys.source-order": {
+      "path": "vlint.journeys.json",
+      "before": "\"Sources/VaporBrowserUI/WorkflowPrompt.swift\",\n        \"Sources/VaporBrowserUI/CookieObservations.swift\"",
+      "after": "\"Sources/VaporBrowserUI/CookieObservations.swift\",\n        \"Sources/VaporBrowserUI/WorkflowPrompt.swift\"",
+      "expect": [],
+      "expectBroken": []
+    },
+    "journeys.wrong-group": {
+      "path": "vlint.journeys.json",
+      "before": "\"02-empty-cookie-store.png\"\n        }\n      ],\n      \"run\": [\n        \"bash\",\n        \"scripts/replay-desktop-browser.sh\"",
+      "after": "\"02-empty-cookie-store.png\"\n        }\n      ],\n      \"run\": [\n        \"bash\",\n        \"scripts/replay-handoff.sh\"",
+      "expect": [
+        "browser.journeys"
+      ],
+      "expectBroken": ["browser.journeys"]
+    },
+    "platform.bundle-floor": {
+      "path": "scripts/bundle-app.sh",
+      "before": "<string>14.0</string>",
+      "after": "<string>15.0</string>",
+      "expect": [
+        "browser.platform"
+      ]
+    },
+    "platform.bundle-key": {
+      "path": "scripts/bundle-app.sh",
+      "before": "<key>LSMinimumSystemVersion</key>",
+      "after": "<key>LSMinimumSystemVersionByArchitecture</key>",
+      "expect": [
+        "browser.platform"
+      ]
+    },
+    "platform.swift-floor": {
+      "path": "Package.swift",
+      "before": ".macOS(.v14),",
+      "after": "/*\n        .macOS(.v14),\n        */\n        .macOS(.v15),",
+      "expect": [
+        "browser.platform"
+      ]
+    },
+    "platform.unrelated-icon": {
+      "path": "scripts/bundle-app.sh",
+      "before": "<string>AppIcon</string>",
+      "after": "<string>BrowserIcon</string>",
+      "expect": []
+    },
+    "profiles.login-dispatch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "finishCommand(runLogin(args: subArgs))",
+      "after": "finishCommand(0)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-normalize": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "profile = try StoreId.normalizeProfile(rawProfile)",
+      "after": "profile = StoreId.defaultProfile",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-route": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "switch LoginHandoff.run(profile: profile,",
+      "after": "switch LoginHandoff.run(profile: \"default\",",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-profile": {
+      "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+      "before": ".openTab(url: url, profile: profile, ephemeral: false,",
+      "after": ".openTab(url: url, profile: \"default\", ephemeral: false,",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-ephemeral": {
+      "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+      "before": "profile: profile, ephemeral: false, keepOpenOnTimeout: true",
+      "after": "profile: nil, ephemeral: true, keepOpenOnTimeout: true",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-fixture": {
+      "path": "scripts/test-login-handoff.py",
+      "before": "assert command[\"openTab\"][\"profile\"] == \"fixture-handoff\"",
+      "after": "assert command[\"openTab\"][\"profile\"] == \"default\"",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-neighbor": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "Choose Return to agent when sign-in is complete; the page will stay open.",
+      "after": "Choose Return to agent after sign-in. The page stays open.",
+      "expect": []
+    },
+    "profiles.login-service": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "process.arguments = [\"serve\", \"--listen\",",
+      "after": "process.arguments = [\"health\", \"--listen\",",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-service-check": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "if printRes.status != 0 && isDaemonHealthy(baseURL: healthBase",
+      "after": "if printRes.status == 0 && isDaemonHealthy(baseURL: healthBase",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.cli": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "ephemeral: isEphemeral ? true : nil",
+      "after": "ephemeral: nil",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.click-epoch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.type-epoch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
+      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
+      "expect": []
+    },
+    "profiles.click-ref": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "command: .click(tabId: pos[0], ref: pos[1], epoch: epoch)",
+      "after": "command: .click(tabId: pos[1], ref: pos[0], epoch: epoch)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.show-tab": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "command: .showWindow(tabId: tabId, visible: !hide",
+      "after": "command: .showWindow(tabId: \"tab_1\", visible: !hide",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.rpc": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": "url: url, profile: profile, ephemeral: isEphemeral,",
+      "after": "url: url, profile: nil, ephemeral: isEphemeral,",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.mcp": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": "let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral",
+      "after": "let tab = try await engine.openTab(url: url, profile: profile, ephemeral: false",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.resolved": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "resolvedProfile = try StoreId.normalizeProfile(profile)",
+      "after": "resolvedProfile = StoreId.defaultProfile",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.ledger": {
+      "path": "Sources/VaporBrowserCore/SessionState.swift",
+      "before": "preValidatedProfile = try StoreId.normalizeProfile(rawProfile)",
+      "after": "preValidatedProfile = StoreId.defaultProfile",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.record": {
+      "path": "Sources/VaporBrowserCore/SessionState.swift",
+      "before": "let record = TabRecord(\n            tabId: tabId,\n            profile: profile,",
+      "after": "let record = TabRecord(\n            tabId: tabId,\n            profile: \"work\",",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.ephemeral": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "store = WKWebsiteDataStore.nonPersistent()",
+      "after": "store = WKWebsiteDataStore.default()",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.named": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "store = dataStore(for: record.profile)",
+      "after": "store = dataStore(for: StoreId.defaultProfile)",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.cache": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "if let cached = dataStores[normalizedProfile]",
+      "after": "if let cached = dataStores.values.first",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.store-id": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "let storeId = StoreId.uuid(for: normalizedProfile)",
+      "after": "let storeId = UUID()",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.reopen": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "let store = WKWebsiteDataStore(forIdentifier: storeId)",
+      "after": "let store = WKWebsiteDataStore.nonPersistent()",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.tab": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "dataStore: store,",
+      "after": "dataStore: WKWebsiteDataStore.default(),",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.web-view": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "config.websiteDataStore = dataStore",
+      "after": "config.websiteDataStore = .default()",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.normalize": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)",
+      "after": "let trimmed = raw.lowercased()",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.namespace": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "namespace = UUID(uuidString: \"7B6E3A40-9C2D-4F18-B5A1-3E8D7C6B5A49\")",
+      "after": "namespace = UUID(uuidString: \"7B6E3A40-9C2D-4F18-B5A1-3E8D7C6B5A40\")",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.lookup": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": ".trimmingCharacters(in: .whitespacesAndNewlines)\n        return uuidV5(namespace: namespace, name: normalized)",
+      "after": ".trimmingCharacters(in: .whitespacesAndNewlines)\n        return uuidV5(namespace: namespace, name: defaultProfile)",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.namespace-bytes": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "hasher.update(bufferPointer: rawBuffer)",
+      "after": "hasher.update(data: Data())",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.name-bytes": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "hasher.update(data: nameData)",
+      "after": "hasher.update(data: Data())",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.version-bits": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "bytes.6 = (bytes.6 & 0x0F) | 0x50",
+      "after": "bytes.6 = (bytes.6 & 0x0F) | 0x40",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.variant-bits": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "bytes.8 = (bytes.8 & 0x3F) | 0x80",
+      "after": "bytes.8 = (bytes.8 & 0x3F) | 0xC0",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.fixture": {
+      "path": "Tests/VaporBrowserCoreTests/StoreIdTests.swift",
+      "before": "XCTAssertNotEqual(defaultId, workId)",
+      "after": "XCTAssertEqual(defaultId, workId)",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.binding": {
+      "path": "Sources/VaporBrowserCore/SessionState.swift",
+      "before": "self.profile = profile\n        self.url = url",
+      "after": "self.profile = \"default\"\n        self.url = url",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.ledger-fixture": {
+      "path": "Tests/VaporBrowserCoreTests/LifecycleTests.swift",
+      "before": "XCTAssertNotEqual(e1.profile, e2.profile)",
+      "after": "XCTAssertEqual(e1.profile, e2.profile)",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.dispatch-fixture": {
+      "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+      "before": "XCTAssertEqual(legacyDispatch.data?[\"profile\"]?.stringValue, \"work\")",
+      "after": "XCTAssertEqual(legacyDispatch.data?[\"profile\"]?.stringValue, \"default\")",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.diagram-aria": {
+      "path": "docs/diagrams/architecture-dark.svg",
+      "before": "Tabs in a named profile share a data store.",
+      "after": "Every tab has a separate data store.",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.tab-limit": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "reaperPolicy.selectEvictionCandidate(tabs: currentActivitySnapshots())",
+      "after": "reaperPolicy.selectEvictionCandidate(tabs: [])",
+      "expect": []
+    },
+    "profiles.message": {
+      "path": "Sources/VaporBrowserCore/StoreId.swift",
+      "before": "is reserved for ephemeral tabs",
+      "after": "is reserved for temporary tabs",
+      "expect": []
+    },
+    "profiles.tab-number": {
+      "path": "Sources/VaporBrowserCore/SessionState.swift",
+      "before": "tabId = candidate",
+      "after": "tabId = candidate.uppercased()",
+      "expect": []
+    },
+    "profiles.skill-digest": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "for a non-persistent tab",
+      "after": "for a persistent tab",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "profiles.diagram-dark": {
+      "path": "docs/diagrams/architecture-dark.svg",
+      "before": "UUIDv5 per profile name",
+      "after": "UUIDv4 per tab",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.diagram-light": {
+      "path": "docs/diagrams/architecture-light.svg",
+      "before": "Nonpersistent store",
+      "after": "Persistent store",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.diagram-icons": {
+      "path": "docs/diagrams/architecture-light.svg",
+      "before": "data-icon-mode=\"vector\"",
+      "after": "data-icon-mode=\"font\"",
+      "expect": []
+    },
+    "setup-files.rules-name": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "appendingPathComponent(\"CLAUDE.md\",",
+      "after": "appendingPathComponent(\"RULES.md\",",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.trigger": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "trigger: always_on",
+      "after": "trigger: manual",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-example": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser open https://example.com --ephemeral",
+      "after": "vapor-browser open https://example.com --ephemeral --profile work",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-skill-neighbor": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser navigate <tabId> https://example.com/dashboard",
+      "after": "vapor-browser navigate <tabId> https://example.com/report",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-login-skill": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser login work https://dash.cloudflare.com",
+      "after": "vapor-browser login staging https://dash.cloudflare.com",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.digest": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "shippedSkillDigests.contains(digest)",
+      "after": "digest.count == 64",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.link-count": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "file.st_nlink > 1",
+      "after": "file.st_nlink > 2",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.wording": {
+      "path": "Tests/VaporBrowserCoreTests/AgentSetupTests.swift",
+      "before": "func testInstalledTextFollowsStyleRules()",
+      "after": "func testInstalledTextFollowsWritingRules()",
+      "expect": []
+    },
+    "setup.dispatch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "finishCommand(runSetupAgents(args: subArgs))",
+      "after": "finishCommand(0)",
+      "expect": [
+        "browser.setup"
+      ],
+      "expectBroken": [
+        "browser.setup"
+      ]
+    },
+    "setup.preview-flag": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let dryRun = hasFlag([\"--dry-run\"], in: args)",
+      "after": "let dryRun = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-flag": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let uninstall = hasFlag([\"--uninstall\"], in: args)",
+      "after": "let uninstall = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-action": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let outcomes = uninstall",
+      "after": "let outcomes = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.all-targets": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "explicitTargets = [target]",
+      "after": "explicitTargets = AgentRuleTarget.allCases",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.detection": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "explicitTargets = nil",
+      "after": "explicitTargets = AgentRuleTarget.allCases",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.install-preview": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)",
+      "after": "AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: false)",
+      "expect": [
+        "browser.setup"
+      ],
+      "expectBroken": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-preview": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "AgentRulesInstaller.uninstall(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)",
+      "after": "AgentRulesInstaller.uninstall(environment: environment, explicitTargets: explicitTargets, dryRun: false)",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.output": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let data = try encoder.encode(outcomes)",
+      "after": "let data = try encoder.encode(outcomes.reversed())",
+      "expect": []
+    },
+    "setup.default": {
+      "path": "scripts/install.sh",
+      "before": "INSTALL_AGENT_RULES=true",
+      "after": "INSTALL_AGENT_RULES=false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.override": {
+      "path": "scripts/install.sh",
+      "before": "INSTALL_AGENT_RULES=false",
+      "after": "INSTALL_AGENT_RULES=false\n            INSTALL_AGENT_RULES=true",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.plugin-default": {
+      "path": "scripts/install.sh",
+      "before": "INSTALL_VAPOR_PLUGIN=false",
+      "after": "INSTALL_VAPOR_PLUGIN=true",
+      "expect": []
+    },
+    "setup.preview-only": {
+      "path": "scripts/install.sh",
+      "before": "\"${INSTALL_DIR}/vapor-browser\" setup-agents",
+      "after": "\"${INSTALL_DIR}/vapor-browser\" setup-agents --dry-run",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.reassigned-default": {
+      "path": "scripts/install.sh",
+      "before": "INSTALL_AGENT_RULES=true",
+      "after": "INSTALL_AGENT_RULES=true\nINSTALL_AGENT_RULES=false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "tools.catalog-assembly": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": " + [BrowserReadCommand.tool]",
+      "after": "",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.catalog-filter": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": "JSONValue.fromEncodable(mcpToolDefinitions())",
+      "after": "JSONValue.fromEncodable(mcpToolDefinitions().dropLast())",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.count": {
+      "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+      "before": "XCTAssertEqual(tools.count, 22)",
+      "after": "XCTAssertEqual(tools.count, 23)",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.http": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "case (\"POST\", \"/mcp\"):",
+      "after": "case (\"POST\", \"/v2/mcp\"):",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.inline": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": "name: \"browser_tabs\",",
+      "after": "name: \"browser_list_tabs\",",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.mock-tab": {
+      "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
+      "before": "https://example.com/login",
+      "after": "https://example.invalid/login",
+      "expect": []
+    },
+    "tools.ping": {
+      "path": "Sources/VaporBrowserCore/Protocol.swift",
+      "before": "case \"ping\":",
+      "after": "case \"ping\", \"health\":",
+      "expect": []
+    },
+    "tools.proxy": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "await McpStdio.runDaemonProxy(daemonURL: daemonURL)",
+      "after": "await McpStdio.runDaemonProxy(daemonURL: defaultDaemonURL)",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.read": {
+      "path": "Sources/VaporBrowserCore/BrowserReadCommand.swift",
+      "before": "static let name = \"browser_read\"",
+      "after": "static let name = \"browser_read_page\"",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.session": {
+      "path": "Sources/VaporBrowserCore/SessionCommands.swift",
+      "before": "case search = \"history_search\"",
+      "after": "case search = \"search_history\"",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.stdio": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "request.httpMethod = \"POST\"",
+      "after": "request.httpMethod = \"PUT\"",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.stdio-payload": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "localScreenshot?.forwarded ?? requestData",
+      "after": "localScreenshot?.forwarded ?? Data()",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "tools.stdio-timeout": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "config.timeoutIntervalForRequest = 3600",
+      "after": "config.timeoutIntervalForRequest = 1800",
+      "expect": []
+    },
+    "tools.workflow": {
+      "path": "Sources/VaporBrowserCore/WorkflowCommands.swift",
+      "before": "case teach, capabilities, run",
+      "after": "case teach, capabilities, run, list",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.macos-intro": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "profiles on macOS 14+",
+      "after": "profiles on macOS 13+",
+      "expect": [
+        "browser.platform",
+        "browser.profiles"
+      ]
+    },
+    "docs.macos-install": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "macOS 14+, no Xcode",
+      "after": "macOS 15+, no Xcode",
+      "expect": [
+        "browser.platform"
+      ]
+    },
+    "docs.profiles-service": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "before your first `login`",
+      "after": "after your first `login`",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-tab": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "leaves the sign-in tab open",
+      "after": "closes the sign-in tab",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-command": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser login work https://console.example.com",
+      "after": "vapor-browser login staging https://console.example.com",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-open": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser open https://console.example.com --profile work",
+      "after": "vapor-browser open https://console.example.com --profile staging",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-tab-id": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser snapshot \"$tab_id\"",
+      "after": "vapor-browser snapshot tab_1",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-click": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser click \"$tab_id\" \"$ref\" --epoch \"$epoch\"",
+      "after": "vapor-browser click tab_1 @e7 --epoch 1",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-read": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "read -r ref epoch",
+      "after": "read -r epoch ref",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-prompt": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "printf 'Control ref and epoch > '",
+      "after": "printf 'Control ref and epoch >> '",
+      "expect": []
+    },
+    "docs.profiles-show": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser show \"$tab_id\" --wait",
+      "after": "vapor-browser show tab_1 --wait",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-skill": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser login work https://dash.cloudflare.com",
+      "after": "vapor-browser login staging https://dash.cloudflare.com",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-tabs": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "share cookies and site data across agents",
+      "after": "keep cookies and site data separate across agents",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-command": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "a persistent profile or a non-persistent store",
+      "after": "a persistent profile or a shared store",
+      "expect": [
+        "browser.profiles",
+        "browser.tools"
+      ]
+    },
+    "docs.profiles-alt": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "work and staging separate persistent stores",
+      "after": "work and staging the same persistent store",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-sign-in": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Those in the tab’s named WebKit profile",
+      "after": "Those in all WebKit profiles",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-faq": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Your personal Safari and Chrome cookies stay separate.",
+      "after": "Your personal Safari and Chrome cookies are shared.",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-neighbor": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "renders both themes of the diagram below",
+      "after": "renders the light and dark diagram below",
+      "expect": []
+    },
+    "docs.profiles-skill": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "for a non-persistent tab",
+      "after": "for a persistent tab",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-example": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser open https://example.com --ephemeral",
+      "after": "vapor-browser open https://example.com --ephemeral --profile work",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-skill-neighbor": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser navigate <tabId> https://example.com/dashboard",
+      "after": "vapor-browser navigate <tabId> https://example.com/report",
+      "expect": []
+    },
+    "docs.navigation": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "href=\"#quickstart\">Quickstart",
+      "after": "href=\"#quickstart\">Start here",
+      "expect": []
+    },
+    "docs.unrelated-build": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "from source (Swift 6",
+      "after": "from source (Swift 7",
+      "expect": []
+    },
+    "docs.setup-default": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "each harness it finds",
+      "after": "only the first harness it finds",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "docs.setup-skip": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "to skip this step",
+      "after": "to enable this step",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "docs.setup-claude": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`CLAUDE.md` and `skills/vapor-browser/SKILL.md`",
+      "after": "`RULES.md` and `skills/vapor-browser/SKILL.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.setup-codex": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`AGENTS.md` and `skills/vapor-browser/SKILL.md`",
+      "after": "`RULES.md` and `skills/vapor-browser/SKILL.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.setup-antigravity": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`~/.gemini/config/rules/vapor-browser.md`",
+      "after": "`~/.gemini/config/rules/RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.setup-guards": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "only if its contents match",
+      "after": "even if its contents differ from",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-removal": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "linked Antigravity rule files in place",
+      "after": "only unlinked Antigravity rule files in place",
+      "expect": [
+        "browser.setup",
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-claude": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Marked block in `CLAUDE.md`",
+      "after": "Marked block in `RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-codex": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Marked block in `AGENTS.md`",
+      "after": "Marked block in `RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-antigravity": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Dedicated file `~/.gemini/config/rules/vapor-browser.md`",
+      "after": "Dedicated file `~/.gemini/config/rules/RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-trigger": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "trigger: always_on",
+      "after": "trigger: manual",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-digest": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "and its SHA-256 matches",
+      "after": "or its SHA-256 matches",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-previous": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "only what Vapor Browser wrote there",
+      "after": "every file there",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-links": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Never rewrite or remove a hard-linked file",
+      "after": "Rewrite a hard-linked file",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-markers": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Never edit text outside it",
+      "after": "Replace text outside it",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-mirror": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "must match `SKILL.md` byte for byte",
+      "after": "may differ from `SKILL.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-style": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "sentences of 28 words",
+      "after": "sentences of 24 words",
+      "expect": []
+    },
+    "docs.skill-preview": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "Omit `--dry-run`",
+      "after": "Keep `--dry-run`",
+      "expect": [
+        "browser.setup",
+        "browser.setup-files"
+      ]
+    },
+    "docs.skill-neighbor": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "--idle-ttl 30m",
+      "after": "--idle-ttl 45m",
+      "expect": []
+    },
+    "docs.antigravity-folder": {
+      "kind": "document",
+      "path": "README.md",
+      "before": ".agents/mcp_config.json",
+      "after": ".agent/mcp_config.json",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "docs.antigravity-scope": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "for all projects or",
+      "after": "for one project or",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "docs.other-client": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`opencode.json`",
+      "after": "`.opencode.json`",
+      "expect": []
+    },
+    "docs.shell": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Terminal agents with shell access",
+      "after": "Terminal agents without shell access",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "docs.skill-tools": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "chooses which tool definitions to load",
+      "after": "loads every tool definition",
+      "expect": [
+        "browser.cli-mcp"
+      ]
+    },
+    "docs.skill-browser": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "for Chrome-only sites",
+      "after": "for sites that require Chrome",
+      "expect": []
+    },
+    "docs.catalog-command-count": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "22 MCP tools across",
+      "after": "23 MCP tools across",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-faq-count": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "22 MCP tools over both",
+      "after": "21 MCP tools over both",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-endpoint": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`POST /mcp`: MCP over",
+      "after": "`POST /tools`: MCP over",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-neighbor": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`GET /health`",
+      "after": "`GET /ready`",
+      "expect": []
+    },
+    "docs.catalog": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "stdio and `POST /mcp`",
+      "after": "stdio and `GET /mcp`",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-first": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`browser_tabs`",
+      "after": "`browser_list_tabs`",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-last": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`browser_run` | Replay",
+      "after": "`browser_replay` | Replay",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.catalog-faq": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "POST http://127.0.0.1:7846/mcp",
+      "after": "POST http://127.0.0.1:7846/rpc",
+      "expect": [
+        "browser.tools"
+      ]
+    },
+    "docs.local-utility": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "telemetry status|enable|disable|reset",
+      "after": "telemetry status|enable|disable",
+      "expect": []
+    },
+    "docs.journey-guide": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`vlint` visual journeys",
+      "after": "`vlint` maps",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-source": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "A shared capture counts once",
+      "after": "A shared capture counts twice",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-groups": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "vlint walk --all",
+      "after": "vlint walk complete-browser-handoff",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-handoff": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "inspect all four PNG checkpoints",
+      "after": "inspect two PNG checkpoints",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-address": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "rejects an unsupported scheme",
+      "after": "opens an unsupported scheme",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-picker": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Inspect checkpoints 08 and 09",
+      "after": "Inspect checkpoints 06 and 07",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-history": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Inspect checkpoints 05 through 07",
+      "after": "Inspect checkpoints 02 through 04",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-workflow": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "05-workflow-confirmation.png",
+      "after": "07-workflow-confirmation.png",
+      "expect": [
+        "browser.journeys"
+      ]
+    },
+    "docs.journey-neighbor": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "2080×1400",
+      "after": "1040×700",
+      "expect": []
+    },
+    "setup.usage": {
+      "path": "scripts/install.sh",
+      "before": "Skip installing global agent rules",
+      "after": "Install global agent rules",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.unrelated-usage": {
+      "path": "scripts/install.sh",
+      "before": "Install a specific release version",
+      "after": "Install a selected release version",
+      "expect": []
+    },
+    "setup-files.embedded": {
+      "path": "Sources/VaporBrowserCore/Snapshot.swift",
+      "before": "Edited skills stay in place.",
+      "after": "Edited skills are removed.",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.snapshot": {
+      "path": "Sources/VaporBrowserCore/Snapshot.swift",
+      "before": "Compact stable ref for this snapshot",
+      "after": "Compact ref for this snapshot",
+      "expect": []
+    },
+    "setup-files.skill-preview": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "Omit `--dry-run`",
+      "after": "Keep `--dry-run`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.skill-neighbor": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "--idle-ttl 30m",
+      "after": "--idle-ttl 45m",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.skill-tools": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "chooses which tool definitions to load",
+      "after": "loads every tool definition",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.skill-browser": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "for Chrome-only sites",
+      "after": "for sites that require Chrome",
+      "expect": [
+        "browser.setup-files"
+      ]
+    }
+  }
+}

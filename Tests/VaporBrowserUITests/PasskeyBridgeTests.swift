@@ -449,10 +449,23 @@ final class PasskeyBridgeTests: XCTestCase {
             $0.stringValue == "Scan with your phone’s camera."
         })
         let image = try XCTUnwrap(views.compactMap { $0 as? NSImageView }.first { $0.image != nil })
-        content.layoutSubtreeIfNeeded()
-        for view in [scanStatus, image, try button("Cancel", in: sheet)] {
-            XCTAssertEqual(view.convert(view.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
+        // The worker reports the QR code before AppKit has necessarily
+        // laid out the sheet. Flush the window's constraints before measuring.
+        func checkCenters(_ controls: [NSView], line: UInt = #line) {
+            sheet.updateConstraintsIfNeeded()
+            sheet.layoutIfNeeded()
+            content.layoutSubtreeIfNeeded()
+            for control in controls {
+                let name = String(describing: type(of: control))
+                XCTAssertTrue(control.window === sheet, name, line: line)
+                XCTAssertFalse(control.isHiddenOrHasHiddenAncestor, name, line: line)
+                XCTAssertGreaterThan(control.bounds.width, 0, name, line: line)
+                let frame = control.convert(control.bounds, to: content)
+                XCTAssertEqual(frame.midX, content.bounds.midX, accuracy: 0.5, "\(name) at \(frame)", line: line)
+            }
         }
+        let cancel = try button("Cancel", in: sheet)
+        checkCenters([scanStatus, image, cancel])
 
         try saveCheckpoint(sheet, name: "phone-passkey-ready.png")
         connect.yield(true)
@@ -460,9 +473,9 @@ final class PasskeyBridgeTests: XCTestCase {
         let connected = await worker.next()
         XCTAssertEqual(connected, "connected")
         XCTAssertEqual(scanStatus.stringValue, "Continue on your phone.")
-        content.layoutSubtreeIfNeeded()
+        XCTAssertTrue(image.isHidden)
+        checkCenters([scanStatus, cancel])
         try saveCheckpoint(sheet, name: "phone-passkey-connected.png")
-        XCTAssertEqual(scanStatus.convert(scanStatus.bounds, to: content).midX, content.bounds.midX, accuracy: 0.5)
         ceremony.cancel()
         do {
             _ = try await ceremony.value

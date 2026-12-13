@@ -71,16 +71,21 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Review instructions with Cumulus
 
-From this repository, run [Cumulus](https://github.com/vaportown/cumulus) to find documentation affected by a change. Use Cumulus 0.3 or later for individual table rows.
+Run [Cumulus](https://github.com/vaportown/cumulus) 0.7 or later from this directory to test which edits reopen a review.
 
 ```sh
-cumulus affected --since origin/main --summary
+cumulus test
+cumulus affected --since origin/main --changes-only --selectors
 cumulus explain browser.tools
-cumulus candidates
-cumulus check --require-reviews --since origin/main --summary
+cumulus candidates --uncovered
+cumulus check --require-reviews --summary
 ```
 
-[The selectors](cumulus.json) link the README, this guide, and the skill to platform requirements, installer choices, MCP behavior, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote.
+Copy path casing from `git ls-files`. Pair a breaking edit with an unrelated edit nearby in [the test cases](cumulus.tests.json). Keep each `before` match unique and list every affected claim in `expect`. Adding `--dry-run` to the installer call must reopen `browser.setup`. Changing the plugin default should match nothing.
+
+Use `"kind": "document"` to test a passage. Change a qualifier beside a quote and leave the quote intact. Test the skill as both a document and a source. Changing its MCP advice affects `browser.cli-mcp`. Setup checks the digest of the entire skill before replacing it. A source case for the same edit should flag `browser.setup-files`. A saved edit triggers both reviews. A different command in a journey should break `browser.journeys`. Include the claim in `expectBroken` so the test also catches removal of the command check.
+
+[The selectors](cumulus.json) link the README, this guide, and the skill to platform requirements, installer choices, MCP behavior, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. For `browser.profiles`, compare two tabs in one profile, a second profile, and a temporary tab. Follow the profile name through the store lookup and UUID calculation, then compare both diagram themes with the README. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote.
 
 Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. Review [Antigravity MCP paths](https://antigravity.google/docs/mcp/) and [Claude Code tool search](https://code.claude.com/docs/en/mcp) every 30 days. The other checks have a 365-day review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
 
@@ -108,19 +113,19 @@ Use Bun and full Xcode. The map groups the journeys by command. The walk runs th
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map --summary
-bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint walk --all
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.1/vaportown-vlint-0.9.1.tgz vlint map --summary
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.1/vaportown-vlint-0.9.1.tgz vlint walk --all
 ```
 
 ## Handoff journey
 
 - Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
-- Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
+- Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.1/vaportown-vlint-0.9.1.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
 - This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
 
 ## Standalone browser journey
 
-- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
+- Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.1/vaportown-vlint-0.9.1.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 

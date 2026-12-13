@@ -36,7 +36,7 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 
 ## How it works
 
-- **One sign-in per site, shared across agents.** Sign-ins live in isolated named profiles such as `work` or `staging`. Claude Code, Codex, Antigravity, and any MCP client operate their own tabs in the same profile concurrently.
+- **Share a sign-in across tabs.** Tabs you open with `--profile work` share cookies and site data across agents. Use `--profile staging` for a separate login. Each tab you open with `--ephemeral` gets its own temporary WebKit store.
 - **Sign-ins survive subscription switches.** Profiles belong to your Mac rather than an AI vendor account. When [Vapor](https://github.com/vaportown/vapor) rotates a session to another Claude or Codex subscription at a quota limit, your browser profiles remain signed in.
 - **Interactive and reconnectable handoffs.** On a password, 2FA code, or CAPTCHA, the agent opens the window (`show --wait`) or queues a polling handoff (`handoff request`). Control returns when you click **Return to agent**.
 - **Demonstrated workflows with step review.** Record up to 32 clicks and edits (`vapor-browser teach`). Replay them with fresh inputs (`vapor-browser run`) while approving fills and clicks on the visible page.
@@ -47,7 +47,7 @@ Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and avail
 
 | Capability | Your personal Chrome | A separate Chrome profile | Vapor Browser |
 | --- | --- | --- | --- |
-| What the agent can reach | Every personal account signed in | Only accounts signed in to that profile | Only accounts signed in to the named profile |
+| Which sign-ins a tab can use | Those in your personal profile | Those in that Chrome profile | Those in the tab’s named WebKit profile |
 | Sign in again per agent | No | Usually: many tools spawn one profile per tool or repo | No, once per named profile |
 | Concurrent agents | Share your active tabs | Only if all agents attach to one running Chrome instance | Yes, each agent in its own tab |
 | Survives AI subscription rotation | Vendor extensions bind to one vendor | If all agents share the profile | Yes |
@@ -91,27 +91,31 @@ cd vapor-browser
 
 ## Quickstart
 
-1. Sign in to a site inside a named profile, then click **Return to agent**.
-2. Start the background browser service so tabs stay ready across agent runs.
-3. Print the CLI skill instructions for your agents.
+To start Vapor Browser each time you log in to your Mac, run `vapor-browser service install` before your first `login`. This step is optional. If you already run a daemon manually, stop it before installing the service.
+
+Sign in to a site inside a named profile, then choose **Return to agent**. Replace `https://console.example.com` with your site in both examples. On the default local address, `login` starts the daemon if needed and leaves the sign-in tab open.
 
 ```bash
-vapor-browser login work https://console.example.com
-vapor-browser service install
+vapor-browser login work https://console.example.com --message "Sign in, then choose Return to agent"
 vapor-browser skill
 ```
 
-Agents then inspect and click elements using snapshot-versioned refs:
+Open a second tab in `work` to reuse the sign-in. The macOS `plutil` command reads the new tab’s ID from the JSON that `open` prints.
 
 ```bash
-vapor-browser open https://console.example.com --profile work
-vapor-browser snapshot tab_1
-vapor-browser click tab_1 @e7 --epoch 1
-vapor-browser wait tab_1 --text "Deployed"
-vapor-browser show tab_1 --wait --message "Enter the 6-digit code from your authenticator"
+tab_id=$(vapor-browser open https://console.example.com --profile work | plutil -extract tabId raw -o - -)
+vapor-browser snapshot "$tab_id"
 ```
 
-Local CLI commands auto-start the service if it is offline. Check status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
+Choose a control in that snapshot. At the prompt, enter its ref and the snapshot epoch separated by a space, such as `@e7 3`. If the page changes, take another snapshot first.
+
+```bash
+printf 'Control ref and epoch > '
+read -r ref epoch
+vapor-browser click "$tab_id" "$ref" --epoch "$epoch"
+```
+
+For a verification step, use `vapor-browser show "$tab_id" --wait --message "Complete verification, then choose Return to agent"`. Check service status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
 
 ## Passkeys
 
@@ -189,9 +193,9 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 
 `scripts/install.sh` also runs `vapor-browser setup-agents`, which adds Vapor Browser rules and `SKILL.md` to each harness it finds:
 
-- Claude Code: `CLAUDE.md` and `skills/` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
-- Codex: `AGENTS.md` and `skills/` in `$CODEX_HOME` (default `~/.codex`).
-- Antigravity: `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/`.
+- Claude Code uses `CLAUDE.md` and `skills/vapor-browser/SKILL.md` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
+- Codex uses `AGENTS.md` and `skills/vapor-browser/SKILL.md` in `$CODEX_HOME` (default `~/.codex`).
+- Antigravity uses `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/vapor-browser/SKILL.md`.
 
 Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`. Run `vapor-browser setup-agents --uninstall` to remove managed rules and skills.
 
@@ -326,14 +330,14 @@ The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `va
 
 ## Vapor suite
 
-- **[vapor.town](https://vapor.town)**: product overview, documentation, and Cloud Relay
-- **[vapor](https://github.com/vaportown/vapor)**: pools your coding subscriptions and rotates sessions in place at a quota limit
-- **[vapor-mac](https://github.com/vaportown/vapor-mac)**: menu bar app (`⌘⇧V`), desktop session window (`⌘O`), and iOS companion
-- **[vapor-trail](https://github.com/vaportown/vapor-trail)**: prices local coding transcripts in cents (`fuel`) and forecasts quota runway
-- **[Reset claiming](https://vapor.town/docs/reset-claiming)**: automated Codex reset redemption and isolated macOS Claude reset claiming
-- **[vapor-diagrams](https://github.com/vaportown/vapor-diagrams)**: renders matching light and dark architecture SVGs from JSON specs
-- **[vapor-music](https://github.com/vaportown/vapor-music)**: text music scores that fit in a shareable URL, with a pure-JavaScript synthesizer and composer
-- **[vapor-forum](https://github.com/vaportown/vapor-forum)**: architecture blueprints for shared project threads, task claims, and saved decisions
+- **[vapor.town](https://vapor.town)** lists the apps and their documentation.
+- **[Vapor](https://github.com/vaportown/vapor)** switches subscriptions when a session reaches a quota limit.
+- **[Vapor for Mac](https://github.com/vaportown/vapor-mac)** opens your sessions from the menu bar (`⌘⇧V`) or the session window (`⌘O`).
+- **[Vapor Trail](https://github.com/vaportown/vapor-trail)** prices local coding transcripts in cents and forecasts when you’ll reach your quota.
+- **[Reset claiming](https://vapor.town/docs/reset-claiming)** covers Codex and Claude reset offers.
+- **[Vapor Diagrams](https://github.com/vaportown/vapor-diagrams)** renders both themes of the diagram below from the [Vapor Browser entry in the catalog](https://github.com/vaportown/vapor-diagrams/blob/main/src/catalog.ts).
+- **[Vapor Music](https://github.com/vaportown/vapor-music)** plays a score encoded in a URL.
+- **[Vapor Forum](https://github.com/vaportown/vapor-forum)** keeps project threads, questions, and decisions together.
 
 <a id="verification--architecture"></a>
 ## Verification & architecture
@@ -342,7 +346,7 @@ The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `va
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/diagrams/architecture-light.svg" />
-    <img alt="Vapor Browser architecture showing CLI and MCP clients, isolated WebKit profiles, snapshots, handoff windows, and workflows." src="docs/diagrams/architecture-dark.svg" width="100%" />
+    <img alt="MCP clients use standard I/O or HTTP for snapshots and sign-in handoffs. WebKit gives work and staging separate persistent stores and each ephemeral tab a temporary store." src="docs/diagrams/architecture-dark.svg" width="100%" />
   </picture>
 </p>
 
