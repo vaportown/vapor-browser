@@ -26,20 +26,20 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review.",
-    "fingerprint": "45b228591a5cea112549815f60bf370c4bd456347aed594b78ae1ea90bdaf13a"
+    "evidence": "At ae34a5e, WebKitEngine passes the cached named store or a fresh nonpersistent store to each tab. Swift and an independent UUIDv5 calculation agreed on 265 synthetic inputs. Padded work reused the work ID, and staging had a different ID. All three StoreIdTests and the ephemeral ledger and MCP dispatcher tests passed. The skill, README, and both SVGs describe the same separation. The comparison row describes the sign-ins a tab can use. Redirecting a named profile to the default ID reopens this review. At 8085a14, all five LoginHandoffTests and the private login fixture passed. The README commands sent login to tab_37 and open to tab_94 in a loopback fixture. Both Bash and Zsh sent the selected ref and epoch to tab_94. The startup and LaunchAgent branches explain why service installation comes first.",
+    "fingerprint": "295016af129067ceb357ffa1979e38bed55f9a2821d14c9413e159b6411956d7"
   },
   "browser.setup": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, scripts/install.sh --help listed --no-agent-rules. In four disposable homes, the installer called a stub with setup-agents once by default and skipped it with the flag, with and without --vapor-plugin. All 38 AgentSetupTests passed.",
-    "fingerprint": "6134b38fed6358d48628b28ba9ac25c2319f8e0f3d5c94bbff40202a00fe2008"
+    "evidence": "At ae34a5e, scripts/install.sh --help listed --no-agent-rules. In four disposable homes, the installer called a stub with setup-agents once by default and skipped it with the flag, with and without --vapor-plugin. All 38 AgentSetupTests passed. At 8085a14, the CLI detected a single target in a disposable home. With default and custom directories, each named target and --agent all previewed installation and removal without changing files. Execution matched those previews.",
+    "fingerprint": "94fe7eb4aa29a5f83a8bb875ea0bf4bc94fbe59c5bea6650b4f86bca3c084c61"
   },
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At ae34a5e, 38 AgentSetupTests and nine SnapshotTests passed. The embedded skill matched SKILL.md. Tests covered custom rules, blocked writes, linked directories, and independent dotfiles. Across nine releases from 0.4.5 through 0.9.1, 144 setup and removal previews agreed with execution. Edited files stayed intact. Hard links to earlier paths, other harnesses, and unrelated files kept both names, contents, inodes, and link counts.",
-    "fingerprint": "a83e81df1098a3f541df6308c264fa7e753382409bfc600bdf42de456e3fab26"
+    "evidence": "At ae34a5e, 38 AgentSetupTests and nine SnapshotTests passed. The embedded skill matched SKILL.md. Tests covered custom rules, blocked writes, linked directories, and independent dotfiles. Across nine releases from 0.4.5 through 0.9.1, 144 setup and removal previews agreed with execution. Edited files stayed intact. Hard links to earlier paths, other harnesses, and unrelated files kept both names, contents, inodes, and link counts. At 8085a14, the CLI wrote each documented rule path and the shipped skill bytes in two disposable homes. The Antigravity rule started with trigger: always_on. Custom Claude Code and Codex paths matched their environment variables.",
+    "fingerprint": "d00468e377533c9e1a45d3275535cd23e09995390f9f4ed31f554ec095f8adbf"
   },
   "browser.tools": {
     "assessment": "supported",

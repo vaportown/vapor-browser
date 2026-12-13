@@ -91,27 +91,31 @@ cd vapor-browser
 
 ## Quickstart
 
-1. Sign in to a site inside a named profile, then click **Return to agent**.
-2. Start the background browser service so tabs stay ready across agent runs.
-3. Print the CLI skill instructions for your agents.
+To start Vapor Browser each time you log in to your Mac, run `vapor-browser service install` before your first `login`. This step is optional. If you already run a daemon manually, stop it before installing the service.
+
+Sign in to a site inside a named profile, then choose **Return to agent**. Replace `https://console.example.com` with your site in both examples. On the default local address, `login` starts the daemon if needed and leaves the sign-in tab open.
 
 ```bash
-vapor-browser login work https://console.example.com
-vapor-browser service install
+vapor-browser login work https://console.example.com --message "Sign in, then choose Return to agent"
 vapor-browser skill
 ```
 
-Agents then inspect and click elements using snapshot-versioned refs:
+Open a second tab in `work` to reuse the sign-in. The macOS `plutil` command reads the new tab’s ID from the JSON that `open` prints.
 
 ```bash
-vapor-browser open https://console.example.com --profile work
-vapor-browser snapshot tab_1
-vapor-browser click tab_1 @e7 --epoch 1
-vapor-browser wait tab_1 --text "Deployed"
-vapor-browser show tab_1 --wait --message "Enter the 6-digit code from your authenticator"
+tab_id=$(vapor-browser open https://console.example.com --profile work | plutil -extract tabId raw -o - -)
+vapor-browser snapshot "$tab_id"
 ```
 
-Local CLI commands auto-start the service if it is offline. Check status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
+Choose a control in that snapshot. At the prompt, enter its ref and the snapshot epoch separated by a space, such as `@e7 3`. If the page changes, take another snapshot first.
+
+```bash
+printf 'Control ref and epoch > '
+read -r ref epoch
+vapor-browser click "$tab_id" "$ref" --epoch "$epoch"
+```
+
+For a verification step, use `vapor-browser show "$tab_id" --wait --message "Complete verification, then choose Return to agent"`. Check service status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
 
 ## Passkeys
 
@@ -189,9 +193,9 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 
 `scripts/install.sh` also runs `vapor-browser setup-agents`, which adds Vapor Browser rules and `SKILL.md` to each harness it finds:
 
-- Claude Code: `CLAUDE.md` and `skills/` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
-- Codex: `AGENTS.md` and `skills/` in `$CODEX_HOME` (default `~/.codex`).
-- Antigravity: `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/`.
+- Claude Code uses `CLAUDE.md` and `skills/vapor-browser/SKILL.md` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
+- Codex uses `AGENTS.md` and `skills/vapor-browser/SKILL.md` in `$CODEX_HOME` (default `~/.codex`).
+- Antigravity uses `~/.gemini/config/rules/vapor-browser.md` and `~/.gemini/config/skills/vapor-browser/SKILL.md`.
 
 Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`. Run `vapor-browser setup-agents --uninstall` to remove managed rules and skills.
 

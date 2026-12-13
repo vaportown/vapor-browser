@@ -139,6 +139,94 @@
       "after": "<string>BrowserIcon</string>",
       "expect": []
     },
+    "profiles.login-dispatch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "finishCommand(runLogin(args: subArgs))",
+      "after": "finishCommand(0)",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-normalize": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "profile = try StoreId.normalizeProfile(rawProfile)",
+      "after": "profile = StoreId.defaultProfile",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-route": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "switch LoginHandoff.run(profile: profile,",
+      "after": "switch LoginHandoff.run(profile: \"default\",",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-profile": {
+      "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+      "before": ".openTab(url: url, profile: profile, ephemeral: false,",
+      "after": ".openTab(url: url, profile: \"default\", ephemeral: false,",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-ephemeral": {
+      "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+      "before": "profile: profile, ephemeral: false, keepOpenOnTimeout: true",
+      "after": "profile: nil, ephemeral: true, keepOpenOnTimeout: true",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-fixture": {
+      "path": "scripts/test-login-handoff.py",
+      "before": "assert command[\"openTab\"][\"profile\"] == \"fixture-handoff\"",
+      "after": "assert command[\"openTab\"][\"profile\"] == \"default\"",
+      "expect": [
+        "browser.profiles"
+      ],
+      "expectBroken": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-neighbor": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "Choose Return to agent when sign-in is complete; the page will stay open.",
+      "after": "Choose Return to agent after sign-in. The page stays open.",
+      "expect": []
+    },
+    "profiles.login-service": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "process.arguments = [\"serve\", \"--listen\",",
+      "after": "process.arguments = [\"health\", \"--listen\",",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "profiles.login-service-check": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "if printRes.status != 0 && isDaemonHealthy(baseURL: healthBase",
+      "after": "if printRes.status == 0 && isDaemonHealthy(baseURL: healthBase",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
     "profiles.cli": {
       "path": "Sources/VaporBrowser/main.swift",
       "before": "ephemeral: isEphemeral ? true : nil",
@@ -402,6 +490,46 @@
       "after": "data-icon-mode=\"font\"",
       "expect": []
     },
+    "setup-files.rules-name": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "appendingPathComponent(\"CLAUDE.md\",",
+      "after": "appendingPathComponent(\"RULES.md\",",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.trigger": {
+      "path": "Sources/VaporBrowserCore/AgentSetup.swift",
+      "before": "trigger: always_on",
+      "after": "trigger: manual",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-example": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser open https://example.com --ephemeral",
+      "after": "vapor-browser open https://example.com --ephemeral --profile work",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-skill-neighbor": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser navigate <tabId> https://example.com/dashboard",
+      "after": "vapor-browser navigate <tabId> https://example.com/report",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "setup-files.profiles-login-skill": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser login work https://dash.cloudflare.com",
+      "after": "vapor-browser login staging https://dash.cloudflare.com",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
     "setup-files.digest": {
       "path": "Sources/VaporBrowserCore/AgentSetup.swift",
       "before": "shippedSkillDigests.contains(digest)",
@@ -422,6 +550,82 @@
       "path": "Tests/VaporBrowserCoreTests/AgentSetupTests.swift",
       "before": "func testInstalledTextFollowsStyleRules()",
       "after": "func testInstalledTextFollowsWritingRules()",
+      "expect": []
+    },
+    "setup.dispatch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "finishCommand(runSetupAgents(args: subArgs))",
+      "after": "finishCommand(0)",
+      "expect": [
+        "browser.setup"
+      ],
+      "expectBroken": [
+        "browser.setup"
+      ]
+    },
+    "setup.preview-flag": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let dryRun = hasFlag([\"--dry-run\"], in: args)",
+      "after": "let dryRun = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-flag": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let uninstall = hasFlag([\"--uninstall\"], in: args)",
+      "after": "let uninstall = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-action": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let outcomes = uninstall",
+      "after": "let outcomes = false",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.all-targets": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "explicitTargets = [target]",
+      "after": "explicitTargets = AgentRuleTarget.allCases",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.detection": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "explicitTargets = nil",
+      "after": "explicitTargets = AgentRuleTarget.allCases",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.install-preview": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)",
+      "after": "AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: false)",
+      "expect": [
+        "browser.setup"
+      ],
+      "expectBroken": [
+        "browser.setup"
+      ]
+    },
+    "setup.uninstall-preview": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "AgentRulesInstaller.uninstall(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)",
+      "after": "AgentRulesInstaller.uninstall(environment: environment, explicitTargets: explicitTargets, dryRun: false)",
+      "expect": [
+        "browser.setup"
+      ]
+    },
+    "setup.output": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let data = try encoder.encode(outcomes)",
+      "after": "let data = try encoder.encode(outcomes.reversed())",
       "expect": []
     },
     "setup.default": {
@@ -587,6 +791,69 @@
         "browser.platform"
       ]
     },
+    "docs.profiles-service": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "before your first `login`",
+      "after": "after your first `login`",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-tab": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "leaves the sign-in tab open",
+      "after": "closes the sign-in tab",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-command": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser login work https://console.example.com",
+      "after": "vapor-browser login staging https://console.example.com",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-open": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser open https://console.example.com --profile work",
+      "after": "vapor-browser open https://console.example.com --profile staging",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-tab-id": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser snapshot \"$tab_id\"",
+      "after": "vapor-browser snapshot tab_1",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-click": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "vapor-browser click \"$tab_id\" \"$ref\" --epoch \"$epoch\"",
+      "after": "vapor-browser click tab_1 @e7 --epoch 1",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
+    "docs.profiles-login-skill": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "vapor-browser login work https://dash.cloudflare.com",
+      "after": "vapor-browser login staging https://dash.cloudflare.com",
+      "expect": [
+        "browser.profiles"
+      ]
+    },
     "docs.profiles-tabs": {
       "kind": "document",
       "path": "README.md",
@@ -697,6 +964,33 @@
         "browser.setup"
       ]
     },
+    "docs.setup-claude": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`CLAUDE.md` and `skills/vapor-browser/SKILL.md`",
+      "after": "`RULES.md` and `skills/vapor-browser/SKILL.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.setup-codex": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`AGENTS.md` and `skills/vapor-browser/SKILL.md`",
+      "after": "`RULES.md` and `skills/vapor-browser/SKILL.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.setup-antigravity": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`~/.gemini/config/rules/vapor-browser.md`",
+      "after": "`~/.gemini/config/rules/RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
     "docs.setup-guards": {
       "kind": "document",
       "path": "README.md",
@@ -713,6 +1007,42 @@
       "after": "only unlinked Antigravity rule files in place",
       "expect": [
         "browser.setup",
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-claude": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Marked block in `CLAUDE.md`",
+      "after": "Marked block in `RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-codex": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Marked block in `AGENTS.md`",
+      "after": "Marked block in `RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-antigravity": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Dedicated file `~/.gemini/config/rules/vapor-browser.md`",
+      "after": "Dedicated file `~/.gemini/config/rules/RULES.md`",
+      "expect": [
+        "browser.setup-files"
+      ]
+    },
+    "docs.agent-trigger": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "trigger: always_on",
+      "after": "trigger: manual",
+      "expect": [
         "browser.setup-files"
       ]
     },

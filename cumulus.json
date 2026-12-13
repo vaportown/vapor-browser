@@ -38,8 +38,48 @@
     },
     "browser.profiles": {
       "maxAgeDays": 365,
-      "statement": "Tabs in the same named profile share a persistent WebKit store. Each normalized profile name maps to a UUIDv5. Each ephemeral tab gets a separate nonpersistent store.",
+      "statement": "The login command opens a persistent tab in the requested profile. Other tabs in that profile share its WebKit store and can reuse the sign-in. Each normalized profile name maps to a UUIDv5. Each ephemeral tab gets a separate nonpersistent store.",
       "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"login\":", "end": "finishCommand(runLogin(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func runLogin(args: [String]) -> Int32 {",
+            "end": "profile = try StoreId.normalizeProfile(rawProfile)"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "switch LoginHandoff.run(profile: profile, url: targetURL.absoluteString, message: handoffMessage,",
+            "end": "sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeout)"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/LoginHandoff.swift",
+          "line": "switch request(.openTab(url: url, profile: profile, ephemeral: false, keepOpenOnTimeout: true, agentSessionID: agentSessionID, reason: reason), 30) {"
+        },
+        {
+          "path": "scripts/test-login-handoff.py",
+          "line": "assert command[\"openTab\"][\"profile\"] == \"fixture-handoff\""
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "func ensureLocalDaemonRunning(daemonURL: String) {",
+            "end": "// Poll /health every 100ms up to 2.5s."
+          }
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "let healthBase = \"http://\\(normalizedListen)\"",
+            "end": "let plistXML = LaunchAgentConfig.renderPlistXML("
+          }
+        },
         {
           "path": "Sources/VaporBrowser/main.swift",
           "range": {"start": "case \"open\":", "end": "case \"navigate\":"}
@@ -142,6 +182,14 @@
         {"path": "docs/diagrams/architecture-light.svg", "contains": ">UUIDv5 per profile name<"}
       ],
       "targets": [
+        {"path": "README.md", "quote": "To start Vapor Browser each time", "context": "line"},
+        {"path": "README.md", "quote": "Sign in to a site inside a named profile", "context": "line"},
+        {"path": "README.md", "quote": "https://console.example.com --message", "context": "line"},
+        {"path": "README.md", "quote": "Open a second tab in", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser snapshot", "context": "line"},
+        {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
+        {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "https://dash.cloudflare.com --message", "context": "line"},
         {"path": "README.md", "quote": "your coding agents shared", "context": "line"},
         {"path": "README.md", "quote": "Share a sign-in across tabs", "context": "line"},
         {"path": "README.md", "quote": "| Which sign-ins a tab can use |", "context": "line"},
@@ -157,12 +205,23 @@
         {"path": "skills/vapor-browser/SKILL.md", "quote": "vapor-browser open https://example.com --ephemeral", "context": "line"}
       ],
       "terms": ["--ephemeral", "WebKit profiles", "non-persistent store", "profile name maps"],
-      "review": "Trace open and browser_open through the ledger to the WebKit configuration. Run StoreIdTests and the ephemeral ledger and dispatcher tests. Compare UUIDv5 results for work, padded work, and staging against the shared namespace. Check both diagrams and the skill with synthetic profiles."
+      "review": "Run LoginHandoffTests and the private login fixture. Trace local startup and check the quickstart with distinct tab IDs and a fresh snapshot. Trace open and browser_open through the ledger to the WebKit configuration. Run StoreIdTests and the ephemeral ledger and dispatcher tests. Compare UUIDv5 results for work, padded work, and staging against the shared namespace. Check both diagrams and the skill with synthetic profiles."
     },
     "browser.setup": {
       "maxAgeDays": 365,
-      "statement": "The installer sets up agent rules by default and accepts --no-agent-rules.",
+      "statement": "The installer sets up agent rules by default and accepts --no-agent-rules. The --agent flag selects one target or all three. The --dry-run flag previews both setup and removal without writing files.",
       "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"setup-agents\":", "end": "finishCommand(runSetupAgents(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {
+            "start": "private func runSetupAgents(args: [String]) -> Int32 {",
+            "end": ": try AgentRulesInstaller.install(environment: environment, explicitTargets: explicitTargets, dryRun: dryRun)"
+          }
+        },
         {
           "path": "scripts/install.sh",
           "range": {"start": "INSTALL_AGENT_RULES=true", "end": "FROM_RELEASE=false"}
@@ -203,7 +262,7 @@
         "setup-agents --dry-run"
       ],
       "terms": ["setup-agents --uninstall"],
-      "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone."
+      "review": "Run AgentSetupTests in a temporary home and inspect the installer branch and command help. Leave installed rules and profiles alone. Trace the CLI flags through both installer calls. In a disposable home, compare target detection, single-target selection, and --agent all. Compare files before and after each preview."
     },
     "browser.antigravity-mcp": {
       "maxAgeDays": 30,
@@ -279,7 +338,7 @@
     },
     "browser.setup-files": {
       "maxAgeDays": 365,
-      "statement": "Agent setup preserves edited skills and custom Antigravity rules. Uninstall leaves linked skill files and linked Antigravity rules in place.",
+      "statement": "Setup uses marked blocks for Claude Code and Codex and a dedicated always_on rule for Antigravity. Agent setup preserves edited skills and custom Antigravity rules. Uninstall leaves linked skill files and linked Antigravity rules in place.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/AgentSetup.swift"
@@ -303,6 +362,13 @@
         }
       ],
       "targets": [
+        {"path": "README.md", "quote": "- Claude Code uses", "context": "line"},
+        {"path": "README.md", "quote": "- Codex uses", "context": "line"},
+        {"path": "README.md", "quote": "- Antigravity uses", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Claude Code |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Codex |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "| Antigravity |", "context": "line"},
+        {"path": "AGENTS.md", "quote": "The Antigravity rule file starts with", "context": "line"},
         {
           "path": "README.md",
           "quote": "Keep personal instructions outside the Vapor Browser markers."
@@ -321,7 +387,7 @@
         "a skill matching a shipped digest",
         "Edited skills stay in place"
       ],
-      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles. Hard-link an earlier skill to the current path and to an unrelated file. Compare both names, link counts, and contents after each operation."
+      "review": "Run AgentSetupTests and SnapshotTests. Compare the embedded skill with SKILL.md. In disposable homes, preview installation and removal, then verify both operations with prior releases, edited files, and a blocked destination. Try links between harnesses, linked directories, and independent dotfiles. Hard-link an earlier skill to the current path and to an unrelated file. Compare both names, link counts, and contents after each operation. Verify each path with default and custom roots, and check the Antigravity trigger."
     },
     "browser.tools": {
       "maxAgeDays": 365,
