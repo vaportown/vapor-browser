@@ -89,8 +89,15 @@ final class AgentConfigTests: XCTestCase {
         XCTAssertTrue(goose.snippet.contains("vapor-browser:"))
         XCTAssertTrue(goose.snippet.contains("type: stdio"))
         XCTAssertTrue(goose.snippet.contains("cmd: \"/usr/local/bin/vapor-browser\""))
+    }
 
+    func testClaudeCommandDefaultsToLocalScopeAndSnippetUsesProjectScope() {
         let claude = AgentConfigGenerator.generate(for: .claude, binaryPath: "/usr/local/bin/vapor-browser")
         XCTAssertEqual(claude.cliCommand, "claude mcp add vapor-browser -- /usr/local/bin/vapor-browser mcp")
+        XCTAssertEqual(claude.configPath, ".mcp.json")
+        XCTAssertTrue(claude.notes.contains("local scope"))
+        XCTAssertTrue(claude.notes.contains("snippet"))
+        XCTAssertTrue(claude.notes.contains(claude.configPath))
+        XCTAssertFalse(claude.notes.contains("globally"))
     }
 }

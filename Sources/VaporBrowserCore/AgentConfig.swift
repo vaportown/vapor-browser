@@ -81,7 +81,7 @@ public enum AgentConfigGenerator {
                 format: "json",
                 snippet: snippet,
                 cliCommand: "claude mcp add vapor-browser -- \(shellQuote(binaryPath)) mcp",
-                notes: "Run the CLI command to register globally, or place the JSON snippet in your project's .mcp.json."
+                notes: "The command uses local scope, so the server is available only to you in this project. To share it, merge the JSON snippet into the project's .mcp.json."
             )
 
         case .codex:

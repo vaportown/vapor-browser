@@ -1,6 +1,176 @@
 {
   "version": 1,
   "cases": {
+    "mcp-config.dispatch": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "finishCommand(runMcpConfig(args: subArgs))",
+      "after": "finishCommand(runMcpConfig(args: []))",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ],
+      "expectBroken": [
+        "browser.mcp-config"
+      ]
+    },
+    "mcp-config.default": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "flagValue(\"--agent\", in: args) ?? \"all\"",
+      "after": "flagValue(\"--agent\", in: args) ?? \"codex\"",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ]
+    },
+    "mcp-config.envelope": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "let data = outputs.count == 1",
+      "after": "let data = outputs.isEmpty",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ]
+    },
+    "mcp-config.clients": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "AgentTarget.allCases.map { generate",
+      "after": "AgentTarget.allCases.dropFirst().map { generate",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ],
+      "expectBroken": [
+        "browser.mcp-config"
+      ]
+    },
+    "mcp-config.codex": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "configPath: \"~/.codex/config.toml\"",
+      "after": "configPath: \"./config.toml\"",
+      "expect": []
+    },
+    "claude.scope": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "claude mcp add vapor-browser",
+      "after": "claude mcp add --scope user vapor-browser",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "claude.notes": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "The command uses local scope",
+      "after": "The command registers the server globally",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "claude.project": {
+      "path": "Sources/VaporBrowserCore/AgentConfig.swift",
+      "before": "configPath: \".mcp.json\"",
+      "after": "configPath: \"~/.claude.json\"",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "claude.scope-test": {
+      "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
+      "before": "claude.notes.contains(\"local scope\")",
+      "after": "claude.notes.contains(\"scope\")",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "antigravity.workspace-test": {
+      "path": "Tests/VaporBrowserCoreTests/AgentConfigTests.swift",
+      "before": "output.notes.contains(\".agents/mcp_config.json\")",
+      "after": "output.notes.contains(\".agent/mcp_config.json\")",
+      "expect": [
+        "browser.antigravity-mcp"
+      ],
+      "expectBroken": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "docs.mcp-config-print": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "without editing your configuration",
+      "after": "and edits your configuration",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ]
+    },
+    "docs.mcp-config-all": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "to print all configurations",
+      "after": "to print one configuration",
+      "expect": [
+        "browser.antigravity-mcp",
+        "browser.claude-mcp",
+        "browser.mcp-config"
+      ]
+    },
+    "docs.claude-scope": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "only you in this project",
+      "after": "you in every project",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "docs.claude-path": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "merge the JSON snippet into `.mcp.json`",
+      "after": "merge the JSON snippet into `~/.claude.json`",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "docs.claude-faq": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "for your own use in this project",
+      "after": "for all users in every project",
+      "expect": [
+        "browser.claude-mcp"
+      ]
+    },
+    "docs.claude-notice": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Do not run the printed registration command.",
+      "after": "Run the printed registration command.",
+      "expect": [
+        "browser.claude-mcp",
+        "browser.cli-mcp"
+      ]
+    },
+    "docs.antigravity-notice": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Keep the trailing slash.",
+      "after": "Remove the trailing slash.",
+      "expect": [
+        "browser.antigravity-mcp"
+      ]
+    },
+    "docs.mcp-config-neighbor": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "| OpenCode | `opencode.json`",
+      "after": "| OpenCode | `.opencode.json`",
+      "expect": []
+    },
     "antigravity.global": {
       "path": "Sources/VaporBrowserCore/AgentConfig.swift",
       "before": "~/.gemini/config/mcp_config.json",
@@ -870,7 +1040,7 @@
       "kind": "document",
       "path": "README.md",
       "before": "vapor-browser snapshot \"$tab_id\"",
-      "after": "vapor-browser snapshot tab_1",
+      "after": "vapor-browser snapshot \"tab_1\"",
       "expect": [
         "browser.profiles"
       ]
@@ -1444,6 +1614,307 @@
       "expect": [
         "browser.setup-files"
       ]
+    },
+    "output.limit": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "public static let defaultMaxBytes: Int = 256 * 1024",
+      "after": "public static let defaultMaxBytes: Int = 128 * 1024",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": [
+        "browser.output"
+      ]
+    },
+    "output.preview": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "defaultPreviewBytes: Int = 16 * 1024",
+      "after": "defaultPreviewBytes: Int = 32 * 1024",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.exact": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "if totalBytes <= effectiveMaxBytes {",
+      "after": "if totalBytes < effectiveMaxBytes {",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.size": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "let totalBytes = text.utf8.count",
+      "after": "let totalBytes = text.count",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.owner": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "info.st_uid == geteuid() && info.st_mode",
+      "after": "true && info.st_mode",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.file": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600",
+      "after": "O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o640",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.links": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC",
+      "after": "O_DIRECTORY | O_CLOEXEC",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.handler": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "text.utf8.count > effectiveMaxBytes",
+      "after": "text.utf8.count >= effectiveMaxBytes",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.bypass": {
+      "path": "Sources/VaporBrowserCore/ToolOutputCap.swift",
+      "before": "\"browser_logs\",",
+      "after": "\"browser_other\",",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.proxy": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))",
+      "after": "writeStdoutLine(data)",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": [
+        "browser.output"
+      ]
+    },
+    "output.standalone": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))",
+      "after": "writeStdoutLine(reply)",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": [
+        "browser.output"
+      ]
+    },
+    "output.short": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "print(ToolOutputCap.cap(outputText, label: \"snapshot\", fileExtension: \"txt\").text)",
+      "after": "print(outputText)",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "expectBroken": [
+        "browser.output"
+      ]
+    },
+    "output.json-limit": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "if output.totalBytes <= ToolOutputCap.defaultMaxBytes {",
+      "after": "if output.totalBytes < ToolOutputCap.defaultMaxBytes {",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.path": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "fields[\"spillPath\"] = .string(path)",
+      "after": "fields[\"file\"] = .string(path)",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.failure": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "return fields[\"error\"] == nil ? 0 : 1",
+      "after": "return 0",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.json-out": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "return printCappedJSON(data, label: \"snapshot\", outPath: outPath)",
+      "after": "return printCappedJSON(data, label: \"snapshot\")",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.logs": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "return printCappedJSON(data, label: \"logs\", logsCleared: clear)",
+      "after": "return printCappedJSON(data, label: \"logs\")",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.clear": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "if clear {\n                handle.diagnostics.clear()",
+      "after": "if false {\n                handle.diagnostics.clear()",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": []
+    },
+    "output.test": {
+      "path": ".github/workflows/ci.yml",
+      "before": "scripts/test-cli-output.py",
+      "after": "scripts/test-compact-output.py",
+      "expect": [
+        "browser.output-json"
+      ],
+      "expectBroken": [
+        "browser.output-json"
+      ]
+    },
+    "output.test-control": {
+      "path": ".github/workflows/ci.yml",
+      "before": "Verify isolated daemon profiles, hardening, and session history",
+      "after": "Verify temporary daemon profiles",
+      "expect": [],
+      "expectBroken": []
+    },
+    "output.guide": {
+      "path": "README.md",
+      "before": "a preview of up to 16 KiB",
+      "after": "a preview of up to 16 characters",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.receipt": {
+      "path": "README.md",
+      "before": "through 262,144 bytes",
+      "after": "below 262,144 bytes",
+      "expect": [
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.order": {
+      "path": "README.md",
+      "before": "clears the buffer before the CLI writes",
+      "after": "clears the buffer after the CLI writes",
+      "expect": [
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.skill": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "Save logs before using `--clear`",
+      "after": "Save logs after using `--clear`",
+      "expect": [
+        "browser.output",
+        "browser.output-json"
+      ],
+      "kind": "document"
+    },
+    "output.skill-source": {
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "Save logs before using `--clear`",
+      "after": "Save logs after using `--clear`",
+      "expect": [
+        "browser.setup-files"
+      ],
+      "expectBroken": []
+    },
+    "output.note": {
+      "path": "README.md",
+      "before": "This example shows the update status",
+      "after": "This example shows a past update status",
+      "expect": [],
+      "kind": "document"
+    },
+    "review.filter": {
+      "path": "AGENTS.md",
+      "before": "cumulus affected --since origin/main --selectors",
+      "after": "cumulus affected --since origin/main --changes-only --selectors",
+      "expect": [
+        "browser.review"
+      ],
+      "kind": "document"
+    },
+    "review.only": {
+      "path": "AGENTS.md",
+      "before": "a source comparison shows",
+      "after": "a source comparison hides",
+      "expect": [
+        "browser.review"
+      ],
+      "kind": "document"
+    },
+    "review.complete": {
+      "path": ".github/workflows/ci.yml",
+      "before": "cumulus check --require-reviews --summary",
+      "after": "cumulus check --summary",
+      "expect": [
+        "browser.review"
+      ],
+      "expectBroken": [
+        "browser.review"
+      ]
+    },
+    "review.install": {
+      "path": ".github/workflows/ci.yml",
+      "before": "vaportown/cumulus@8cf92c4c5ba889a9c49f4d587b6ced7ecfff852c",
+      "after": "vaportown/cumulus@dev",
+      "expect": [
+        "browser.review"
+      ],
+      "expectBroken": []
+    },
+    "output.example": {
+      "path": "README.md",
+      "before": "tab_1 --json --out snapshot.json",
+      "after": "tab_1 --out snapshot.json",
+      "expect": [
+        "browser.output-json"
+      ],
+      "kind": "document"
     }
   }
 }

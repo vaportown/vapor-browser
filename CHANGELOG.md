@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.3
+
+- Read a preview when a CLI snapshot or log exceeds 256 KiB. The CLI and the stdio tools save the full output in a private temporary file. JSON replies include the file path or a write error.
+- `vapor-browser mcp-config --agent claude` explains who can use each setup. The printed command registers the server for you in this project. The JSON snippet shares it with the project through `.mcp.json`.
+
 ## 0.9.2
 
 - `vapor-browser mcp-config --agent antigravity` prints the global configuration path and the path for one workspace. The command prints a snippet and leaves both files untouched.

@@ -81,15 +81,19 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Review instructions with Cumulus
 
-Run [Cumulus](https://github.com/vaportown/cumulus) 0.7 or later from this directory to test which edits reopen a review.
+Run [Cumulus](https://github.com/vaportown/cumulus) 0.9 or later from this directory to test which edits reopen a review.
 
+<!-- claim[browser.review] -->
 ```sh
+cumulus affected --since origin/main --selectors
 cumulus test
-cumulus affected --since origin/main --changes-only --selectors
 cumulus explain browser.tools
 cumulus candidates --uncovered
 cumulus check --require-reviews --summary
 ```
+
+<!-- watch[browser.review] -->
+Keep the full list for local review. Reserve `--changes-only` for comparing source revisions. On the saved edit from `docs.skill-tools`, a source comparison shows `browser.setup-files` and misses the changed passage in `browser.cli-mcp`.
 
 Copy path casing from `git ls-files`. Pair a breaking edit with an unrelated edit nearby in [the test cases](cumulus.tests.json). Keep each `before` match unique and list every affected claim in `expect`. Adding `--dry-run` to the installer call must reopen `browser.setup`. Changing the plugin default should match nothing.
 
@@ -97,7 +101,12 @@ Use `"kind": "document"` to test a passage. Change a qualifier beside a quote an
 
 [The selectors](cumulus.json) link the README, this guide, and the skill to platform requirements, installer choices, MCP behavior, and [vlint replays](vlint.journeys.json). Verify the observed count and the command examples against the tests. Use a temporary home and synthetic profiles. For `browser.profiles`, compare two tabs in one profile, a second profile, and a temporary tab. Follow the profile name through the store lookup and UUID calculation, then compare both diagram themes with the README. Inspect affected passages before updating a selector or recording evidence. CI requires evidence for every claim, including the text surrounding each quote.
 
-Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. Review [Antigravity MCP paths](https://antigravity.google/docs/mcp/) and [Claude Code tool search](https://code.claude.com/docs/en/mcp) every 30 days. The other checks have a 365-day review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
+Look up a provider notice in the registry. Omit `--registry-only` in a checkout to see the passages. Cumulus reads local files. Open both official guides every 30 days and after a notice. Compare the README examples with the output of each `mcp-config` command with and without `--json`.
+
+- `cumulus references https://antigravity.google/docs/mcp/ --registry-only` finds the global and workspace paths. Keep the trailing slash.
+- `cumulus references https://code.claude.com/docs/en/mcp --registry-only` finds the registration scopes and the skill's tool search advice. Check the default with `claude mcp add --help`. Do not run the printed registration command.
+
+Replay the desktop and handoff groups when the mapped commands or instructions change and every 180 days. Compare the fresh checkpoints with the complete map. Test output limits with `python3 scripts/test-cli-output.py "$(swift build --show-bin-path)/vapor-browser"`. See `maxAgeDays` in each claim for its review interval. Use `cumulus record ID supported --evidence "Revision and observed result" > review.next.json`. Inspect the result before replacing `cumulus.reviews.json`.
 
 ## Browser actions and journey coverage
 

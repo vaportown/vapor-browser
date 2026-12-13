@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
 
 /// Outcome of applying `ToolOutputCap` to a text payload.
 public struct ToolOutputCapResult: Equatable, Sendable {
@@ -194,27 +199,71 @@ public enum ToolOutputCap {
     }
 
     private static func writePrivateFile(_ data: Data, to fileURL: URL) throws {
-        let fm = FileManager.default
-        let dir = fileURL.deletingLastPathComponent()
-        try fm.createDirectory(
-            at: dir,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        try withSpillFile(at: fileURL) { try $0.write(contentsOf: data) }
+    }
 
-        let created = fm.createFile(
-            atPath: fileURL.path,
-            contents: data,
-            attributes: [.posixPermissions: 0o600]
-        )
-        guard created else {
-            throw NSError(
-                domain: NSPOSIXErrorDomain,
-                code: Int(EIO),
-                userInfo: [NSLocalizedDescriptionKey: "Failed to create spill file at \(fileURL.path)"]
-            )
+    static func withSpillFile(at url: URL, write: (FileHandle) throws -> Void) throws {
+        let directory = try openSpillDirectory(url.deletingLastPathComponent())
+        defer { close(directory) }
+        let name = url.lastPathComponent
+        guard !name.isEmpty, !name.contains("/"), !name.utf8.contains(0) else { throw POSIXError(.EINVAL) }
+        let file = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard file >= 0 else { throw spillError() }
+        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        do {
+            var info = stat()
+            guard fstat(file, &info) == 0, info.st_uid == geteuid(), info.st_nlink == 1,
+                  info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o7777 == 0o600
+            else { throw POSIXError(.EACCES) }
+            try write(handle)
+            try handle.close()
+        } catch {
+            try? handle.close()
+            unlinkat(directory, name, 0)
+            throw error
         }
+    }
+
+    private static func openSpillDirectory(_ url: URL) throws -> Int32 {
+        var parts = url.pathComponents
+        guard url.isFileURL, parts.count > 1, parts.first == "/" else { throw POSIXError(.EINVAL) }
+        #if canImport(Darwin)
+        // Darwin exposes its temporary roots through the system aliases /var and /tmp.
+        if parts[1] == "var" || parts[1] == "tmp" { parts.insert("private", at: 1) }
+        #endif
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        var directory = open("/", flags)
+        guard directory >= 0 else { throw spillError() }
+        do {
+            // Resolve each component against its open parent. Never change permissions on a directory we find.
+            for name in parts.dropFirst() {
+                guard name != ".", name != "..", !name.contains("/"), !name.utf8.contains(0) else {
+                    throw POSIXError(.EINVAL)
+                }
+                var child = openat(directory, name, flags)
+                if child < 0, errno == ENOENT {
+                    guard mkdirat(directory, name, 0o700) == 0 || errno == EEXIST else { throw spillError() }
+                    child = openat(directory, name, flags)
+                }
+                guard child >= 0 else { throw spillError() }
+                close(directory)
+                directory = child
+            }
+            var info = stat()
+            guard fstat(directory, &info) == 0, isPrivateSpillDirectory(info) else { throw POSIXError(.EACCES) }
+            return directory
+        } catch {
+            close(directory)
+            throw error
+        }
+    }
+
+    static func isPrivateSpillDirectory(_ info: stat) -> Bool {
+        info.st_uid == geteuid() && info.st_mode & S_IFMT == S_IFDIR && info.st_mode & 0o7777 == 0o700
+    }
+
+    private static func spillError() -> POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 
     private static func sanitizeToken(_ raw: String, fallback: String) -> String {

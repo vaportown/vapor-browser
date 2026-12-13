@@ -177,11 +177,13 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Connect an agent
 
-Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity) can call `vapor-browser` directly using [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md) (`vapor-browser skill`). Editors and MCP clients connect via `vapor-browser mcp-config`:
+Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity) can call `vapor-browser` directly using [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md) (`vapor-browser skill`).
+
+`vapor-browser mcp-config` prints setup instructions without editing your configuration. Omit `--agent` to print all configurations. With `--json`, you get one object with a `snippet` field for a named client or an array of objects for all clients.
 
 | Agent | Config file | Command |
 | --- | --- | --- |
-| Claude Code | `.mcp.json` | `vapor-browser mcp-config --agent claude` |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | Run the printed command for local scope (only you in this project) or merge the JSON snippet into `.mcp.json` to share it with the project | `vapor-browser mcp-config --agent claude` |
 | Codex CLI | `~/.codex/config.toml` | `vapor-browser mcp-config --agent codex` |
 | [Antigravity](https://antigravity.google/docs/mcp/) | `~/.gemini/config/mcp_config.json` for all projects or `.agents/mcp_config.json` at the root of one workspace | `vapor-browser mcp-config --agent antigravity` |
 | OpenCode | `opencode.json` | `vapor-browser mcp-config --agent opencode` |
@@ -190,6 +192,8 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 | Zed | `~/.config/zed/settings.json` | `vapor-browser mcp-config --agent zed` |
 | Goose | `~/.config/goose/config.yaml` | `vapor-browser mcp-config --agent goose` |
 | Generic HTTP | `mcp.json` | `vapor-browser mcp-config --agent generic --url http://127.0.0.1:7846` |
+
+Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
 `scripts/install.sh` also runs `vapor-browser setup-agents`, which adds Vapor Browser rules and `SKILL.md` to each harness it finds:
 
@@ -200,8 +204,6 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 Pass `--no-agent-rules` to the installer to skip this step. Preview changes with `vapor-browser setup-agents --dry-run`. Run `vapor-browser setup-agents --uninstall` to remove managed rules and skills.
 
 Keep personal instructions outside the Vapor Browser markers. Setup skips Antigravity if its dedicated rule file contains other instructions. It replaces or removes a skill only if its contents match a copy shipped by Vapor Browser. Uninstall leaves linked skill files and linked Antigravity rule files in place.
-
-Add `--json` for machine-readable output, or omit `--agent` to print all configurations. Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
 ## Local daemon endpoints and request checks
 
@@ -271,6 +273,23 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |
 
 Additional CLI utilities: `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
+
+## Large snapshots and logs
+
+<!-- claim[browser.output] -->
+For snapshots and logs over 256 KiB, the CLI and the two stdio tools (`browser_snapshot` and `browser_logs`) return a preview of up to 16 KiB. They save the complete output in a private temporary file when storage permits. These files can contain page text or console data and can outlive the tab.
+
+<!-- claim[browser.output-json] -->
+`snapshot --json` and `logs` return the original object or array through 262,144 bytes of formatted JSON. Above that limit, look for `truncated: true`, `totalBytes`, `preview`, and `spillPath`. Read the file to parse the full result. If saving fails, the CLI exits with status 1 and returns `error` in place of `spillPath`.
+
+<!-- watch[browser.output-json] -->
+Use `--out` to choose a file for the entire snapshot. With `--json` the CLI prints its `path` and `totalBytes`. Read and save logs before using `--clear`. The daemon clears the buffer before the CLI writes the file.
+
+<!-- watch[browser.output-json] -->
+```bash
+vapor-browser snapshot tab_1 --json --out snapshot.json
+vapor-browser logs tab_1
+```
 
 ## Updates
 
@@ -379,7 +398,9 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 
 ### How do I give Claude Code a browser without exposing my personal Chrome profile?
 
-Install Vapor Browser and sign in once inside a named profile (`vapor-browser login work https://your-site.example`). Claude Code then drives tabs in that isolated WebKit profile through the `vapor-browser` CLI skill or the `.mcp.json` entry generated by `vapor-browser mcp-config --agent claude`. Your personal Safari and Chrome cookies stay separate.
+Install Vapor Browser and sign in once inside a named profile (`vapor-browser login work https://your-site.example`). Claude Code then drives tabs in that isolated WebKit profile. Your personal Safari and Chrome cookies stay separate.
+
+Use the `vapor-browser` CLI skill or run `vapor-browser mcp-config --agent claude` for MCP instructions. Choose the printed command for your own use in this project or merge the snippet into `.mcp.json` to share the setup.
 
 ### What makes Vapor Browser different from a headless AI agent browser or Playwright MCP?
 

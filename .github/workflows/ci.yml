@@ -33,12 +33,26 @@ jobs:
       - name: Check names and citations against the pinned spec
         uses: vaportown/vapor-spec@d424214fab169c1a7406677bc1036a18333ed745 # main 2026-12-12
       - name: Install Cumulus
-        uses: vaportown/cumulus@b884d19e71ff6d456b3a3a2b00d5d14f363adf6c # v0.7.0
+        uses: vaportown/cumulus@8cf92c4c5ba889a9c49f4d587b6ced7ecfff852c # v0.9.1
       - name: Check installation, MCP, and replay documentation
         run: |
           cumulus test
           cumulus check --require-reviews --summary
           python3 scripts/test-budget-runner-tests.py BudgetRunnerTests.test_every_journey_has_one_reviewed_command
+      - name: Check MCP guide references
+        shell: bash
+        run: |
+          check_notice() {
+            local url="$1"
+            shift
+            cumulus references "$url" --summary --json |
+              jq -e --arg url "$url" --args '
+                $ARGS.positional - [.[] | select(.occurrenceCount > 0 and (.direct | length > 0)) | .id]
+                | if length == 0 then true else error("Missing passages for \($url) in \(.)") end
+              ' "$@"
+          }
+          check_notice https://antigravity.google/docs/mcp/ browser.antigravity-mcp
+          check_notice https://code.claude.com/docs/en/mcp browser.cli-mcp browser.claude-mcp
       - id: filter
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
@@ -101,6 +115,8 @@ jobs:
           retention-days: ${{ github.event_name == 'pull_request' && 1 || 7 }}
       - name: Verify CLI login transport and missing-daemon recovery
         run: python3 scripts/test-login-handoff.py "$(swift build --show-bin-path)/vapor-browser"
+      - name: Verify JSON replies at the snapshot and log byte limit
+        run: python3 scripts/test-cli-output.py "$(swift build --show-bin-path)/vapor-browser"
       - name: Verify isolated daemon profiles, hardening, and session history
         run: |
           set -euo pipefail
