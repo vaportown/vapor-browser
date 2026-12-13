@@ -1041,11 +1041,16 @@ private func sendDaemonRPC(
     }
 }
 
-private func printPrettyJSON(_ value: JSONValue) {
+private func formatPrettyJSON(_ value: JSONValue) -> String? {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    if let data = try? encoder.encode(value) {
-        print(String(decoding: data, as: UTF8.self))
+    guard let data = try? encoder.encode(value) else { return nil }
+    return String(decoding: data, as: UTF8.self)
+}
+
+private func printPrettyJSON(_ value: JSONValue) {
+    if let text = formatPrettyJSON(value) {
+        print(text)
     }
 }
 
@@ -1271,14 +1276,25 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                 return 0
             }
 
+            let outputText: String?
+            let fileExtension: String
             if wantJSON {
-                printPrettyJSON(data)
-                return 0
-            }
-            if let snap = decodedSnap {
-                print(formatCompactTree(snap))
+                outputText = formatPrettyJSON(data)
+                fileExtension = "json"
+            } else if let snap = decodedSnap {
+                outputText = formatCompactTree(snap)
+                fileExtension = "txt"
             } else {
-                printPrettyJSON(data)
+                outputText = formatPrettyJSON(data)
+                fileExtension = "json"
+            }
+            if let outputText {
+                let capped = ToolOutputCap.cap(
+                    outputText,
+                    label: "snapshot",
+                    fileExtension: fileExtension
+                )
+                print(capped.text)
             }
             return 0
         }
@@ -1396,7 +1412,25 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 2
         }
         let clear = hasFlag(["--clear"], in: args)
-        return executeRPC(daemonURL: base, command: .logs(tabId: tabId, clear: clear))
+        switch sendDaemonRPC(daemonURL: base, command: .logs(tabId: tabId, clear: clear)) {
+        case .failure(let error):
+            logStderr("RPC failed: \(error.localizedDescription)")
+            return 1
+        case .success(let result):
+            guard result.ok else {
+                logStderr("Error: \(result.error ?? "Unknown error")")
+                return 1
+            }
+            if let data = result.data, let outputText = formatPrettyJSON(data) {
+                let capped = ToolOutputCap.cap(
+                    outputText,
+                    label: "logs",
+                    fileExtension: "json"
+                )
+                print(capped.text)
+            }
+            return 0
+        }
 
     case "eval":
         let pos = positionalArgs(in: args, valueFlags: ["--url"])

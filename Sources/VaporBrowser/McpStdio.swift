@@ -40,6 +40,7 @@ enum McpStdio {
             }
 
             let requestData = Data(trimmed.utf8)
+            let toolName = ToolOutputCap.extractToolName(from: requestData)
             // A screenshot `path` is written here, on the agent's machine, never by the daemon.
             let localScreenshot = McpClientScreenshot.extractPath(from: requestData)
             var request = URLRequest(url: url)
@@ -71,7 +72,7 @@ enum McpStdio {
                 if let localScreenshot {
                     writeStdoutLine(McpClientScreenshot.saveImage(response: data, to: localScreenshot.path, write: writeLocalFile))
                 } else {
-                    writeStdoutLine(data)
+                    writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))
                 }
             } catch {
                 logStderr("Failed to forward MCP request to \(mcpEndpoint): \(error.localizedDescription)")
@@ -103,6 +104,7 @@ enum McpStdio {
                     continue
                 }
                 let original = Data(trimmed.utf8)
+                let toolName = ToolOutputCap.extractToolName(from: original)
                 let localScreenshot = McpClientScreenshot.extractPath(from: original)
                 let payload = localScreenshot?.forwarded ?? original
                 let semaphore = DispatchSemaphore(value: 0)
@@ -118,7 +120,7 @@ enum McpStdio {
                     if let localScreenshot {
                         writeStdoutLine(McpClientScreenshot.saveImage(response: reply, to: localScreenshot.path, write: writeLocalFile))
                     } else {
-                        writeStdoutLine(reply)
+                        writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))
                     }
                 }
             }
