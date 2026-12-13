@@ -33,9 +33,10 @@ jobs:
       - name: Check names and citations against the pinned spec
         uses: vaportown/vapor-spec@d424214fab169c1a7406677bc1036a18333ed745 # main 2026-12-12
       - name: Install Cumulus
-        uses: vaportown/cumulus@9831e3d2672552adc25ea79a2d0e05fa4b0888b6 # v0.4.1
+        uses: vaportown/cumulus@b884d19e71ff6d456b3a3a2b00d5d14f363adf6c # v0.7.0
       - name: Check installation, MCP, and replay documentation
         run: |
+          cumulus test
           cumulus check --require-reviews --summary
           python3 scripts/test-budget-runner-tests.py BudgetRunnerTests.test_every_journey_has_one_reviewed_command
       - id: filter
