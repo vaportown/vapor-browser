@@ -83,33 +83,31 @@ Use the shared controls in `Sources/VaporBrowserUI/BrowserSurface.swift`. Start 
 
 - The first visit gives one way to start and the shortcut back. Keep web search opt-in when the address field searches local history. At 420 by 280 points, keep the usage notice readable and every suggestion reachable by scrolling and arrow keys.
 - At 560 by 388 points, keep the page result, handoff instruction, and active action visible together. Escape closes the link editor before it can cancel a handoff. A review never approves on Return.
-- `ra.journeys.json` groups offscreen tests by desktop window and handoff tab. Run `bash scripts/replay-desktop-browser.sh testAddressNavigationAndRecovery` or `bash scripts/replay-handoff.sh HandoffLayoutTests` for a focused edit. Omit the argument to capture the group.
-- Add each checkpoint to a step and test its outcome in XCTest. Include steps without images for cancellation, interruption, and other outcomes that a picture cannot demonstrate. The native budget runner compares each attempt’s fresh PNGs with the map when `RA_WALK_DIR` is set. A shared capture counts once.
+- Map each checkpoint in [the journey map](vlint.journeys.json) and assert the outcome in XCTest. Keep a step without an image for cancellation, interruption, or other behavior a picture cannot demonstrate. Count a shared capture once.
 
-## Handoff journey
+## Replay the Browser journeys
 
-- Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
-- Start with the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
-- This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
+Use Bun, Node.js 22.18 or later, and full Xcode. Run the pinned vlint release from the repository root. The map reads the fixtures without starting a window. The walk runs each of the two offscreen groups once.
 
-## Standalone browser journey
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint map --summary
+bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.0/vaportown-vlint-0.9.0.tgz vlint walk --all
+```
 
-- Use the pinned `bunx --package https://github.com/vaportown/ra/releases/download/v0.4.1/hraness-ra-0.4.1.tgz ra map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
-- The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
-- CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
+For one goal, replace `walk --all` with `map complete-browser-handoff` to read its steps, then `walk complete-browser-handoff` to replay its group. Inspect the PNGs and `replay.log` in the reported directory under `.vlint/walks/`.
 
-## File upload verification
+| Group | Focused XCTest command | What to inspect |
+| --- | --- | --- |
+| Desktop window | `bash scripts/replay-desktop-browser.sh testAddressNavigationAndRecovery` | Launch, navigation, unsupported schemes, and recovery at minimum size |
+| Handoff tab | `bash scripts/replay-handoff.sh HandoffLayoutTests` | Verification, footer layout, Return to agent, Hide, and cancellation recovery |
 
-- Map and walk `attach-a-file` with the pinned `ra` command. The offscreen WebKit page uses a temporary file and scripted picker responses to verify cancellation, the selected bytes in the form, and dismissal on navigation. Inspect checkpoints 08 and 09.
+Omit the test filter to run the group. The scripts and native budget runner use `VLINT_WALK_DIR` for checkpoints and accept `RA_WALK_DIR` as a fallback. The required macOS CI job checks fresh PNGs against the map on every attempt and saves the `handoff-preview` artifact.
 
-## Cookie settings and session history journeys
-
-- Map and walk `inspect-site-cookies` with the pinned `ra` command. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion, and store-scoped clear-all.
-- Map and walk `browse-session-history` with the same pinned `ra` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 07.
-
-## Workflow confirmation journey
-
-- Map and walk `confirm-workflow-step` with the same pinned `ra` command as the handoff journey. It uses an offscreen native tab window to verify review details, one-time approval, explicit cancellation, and closing the tab. Inspect `05-workflow-confirmation.png` in the replay output.
+- Desktop tests cover history search and direct visits, compact suggestions, cookie review and deletion in the selected store, and file uploads with scripted picker responses.
+- Handoff tests cover sign-in links, long instructions, passkeys, and workflow teaching and replay. Inspect `05-workflow-confirmation.png` for the approval step and check the test results for cancellation and closing the tab.
+- Keep the synthetic AppKit windows offscreen. Use nonpersistent WebKit stores and simulated responses. Never move a fixture in front of someone’s active screen or use a live sign-in.
+- Only CI runs `scripts/test-desktop-launch.py`. It opens a window through LaunchServices with a loopback server and an isolated bundle identifier.
 
 ## README and site images
 

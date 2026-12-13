@@ -13,6 +13,13 @@ import XCTest
 struct NativeCheckpoint {
     let context: CGContext
 
+    // The native budget runner uses the same priority when it checks fresh captures.
+    static var outputDirectory: String? {
+        let environment = ProcessInfo.processInfo.environment
+        return [environment["VLINT_WALK_DIR"], environment["RA_WALK_DIR"]]
+            .compactMap { $0 }.first { !$0.isEmpty }
+    }
+
     init(size: CGSize) throws {
         context = try XCTUnwrap(CGContext(data: nil, width: Int(ceil(size.width)), height: Int(ceil(size.height)),
                                           bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -41,7 +48,7 @@ struct NativeCheckpoint {
     }
 
     static func write(page: WKWebView, name: String) async throws {
-        guard let output = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let output = outputDirectory else { return }
         let configuration = WKSnapshotConfiguration()
         configuration.afterScreenUpdates = false
         let image = try await page.takeSnapshot(configuration: configuration)

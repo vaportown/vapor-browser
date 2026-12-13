@@ -47,7 +47,7 @@ final class WorkflowPromptTests: XCTestCase {
     }
 
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
-        guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let dir = NativeCheckpoint.outputDirectory else { return }
         let view = try XCTUnwrap(sheet.contentView)
         let bitmap = try NativeCheckpoint(size: view.bounds.size)
         try bitmap.draw(view)

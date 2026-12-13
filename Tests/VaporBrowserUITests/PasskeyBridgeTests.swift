@@ -542,7 +542,7 @@ final class PasskeyBridgeTests: XCTestCase {
 
     @MainActor
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
-        guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"], let view = sheet.contentView else { return }
+        guard let dir = NativeCheckpoint.outputDirectory, let view = sheet.contentView else { return }
         try NativeCheckpoint.write(view: view, to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
     }
 }

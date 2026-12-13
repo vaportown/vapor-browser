@@ -217,7 +217,7 @@ final class CookieSettingsTests: XCTestCase {
     }
 
     private func checkpoint(_ view: NSView, name: String) throws {
-        guard let dir = ProcessInfo.processInfo.environment["RA_WALK_DIR"] else { return }
+        guard let dir = NativeCheckpoint.outputDirectory else { return }
         let url = URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name)
         try NativeCheckpoint.write(view: view, to: url)
     }

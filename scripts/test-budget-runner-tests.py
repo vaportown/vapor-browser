@@ -22,6 +22,13 @@ def log(case, state='passed', count=1):
     return f"Test Case '-[{cls} {method}]' started.\nTest Case '-[{cls} {method}]' {state}.\nExecuted {count} test, with 0 failures\n"
 
 class BudgetRunnerTests(unittest.TestCase):
+    def test_native_results_follow_vlint_with_a_legacy_fallback(self):
+        self.assertIsNone(runner.checkpoint_output({}))
+        self.assertIsNone(runner.checkpoint_output({'VLINT_WALK_DIR': '', 'RA_WALK_DIR': ''}))
+        for current, previous, expected in [('fresh', '', 'fresh'), ('fresh', 'old', 'fresh'), ('', 'old', 'old')]:
+            env = {'VLINT_WALK_DIR': current, 'RA_WALK_DIR': previous}
+            self.assertEqual(runner.checkpoint_output(env), Path(expected))
+
     def test_each_native_run_requires_fresh_checkpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
