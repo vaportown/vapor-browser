@@ -17,6 +17,12 @@
     "evidence": "At e3d9845, sendDaemonRPC and HttpServer.swift route CLI requests through /rpc. The private login fixture received eight requests and none at the default host. Claude Code’s MCP guide describes tool search and fallback to loading tools up front. The skill leaves the choice to the client and promises no fixed savings. Cumulus 0.9.1 preserved the passage keys and text. The Anthropic lookup matched CI. Editing the URL reopened this review.",
     "fingerprint": "aec00348380c7328ed4b209b8c375b0e025c02c4a382d84a3d83a865c3e9600b"
   },
+  "browser.install": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At b37bf5b the installer, bundle script, and release job match v0.9.3 (c044c1f). In an empty home the attested arm64 archive (SHA-256 a924afa184c3cc3e8ca3e8dccb15393c95e0d81712ac05cdc93d87f6622049b5) passed the installer checksum. The town.vapor.browser app passed strict signature and stapled ticket checks. The default link resolved to its executable. The isolated checksum step rejected altered bytes. The checkout path calls swift build -c release and bundles its output. The embedded skill matched the file.",
+    "fingerprint": "459fc150e70eb78a6f222ad4b19a9b0ea5673c161170f79da0ef5952f33ca82f"
+  },
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-13",
@@ -59,6 +65,12 @@
     "evidence": "Action 5433546 pins Cumulus 0.13.0. The skill edit reopened browser.cli-mcp and browser.setup-files. The source filter showed only browser.setup-files. The required check rejected the edit and a missing review. Both provider lookups matched CI. Nine edits to the guide reopened browser.review. Writing a separate review file preserved the input.",
     "fingerprint": "0d20f76b02e9f24284b699a3797f4e6383412c294dfcc4a0f3488c7efb73612c"
   },
+  "browser.service": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At b37bf5b main.swift routes service install through the manual daemon warning, plist write, and launchctl bootstrap. Status checks launchctl print. Uninstall requests bootout and removes the plist. LifecycleTests passed. A synthetic plist parsed in memory contained town.vapor.browser, the serve command, RunAtLoad, and KeepAlive. The embedded skill matched the file. No launchctl command ran.",
+    "fingerprint": "68f97bd175d8d5a087724b937961165c08ed65314dac9fc85a8502bfb1dcc865"
+  },
   "browser.setup": {
     "assessment": "supported",
     "date": "2026-12-13",
@@ -71,11 +83,29 @@
     "evidence": "The embedded skill matched the Markdown file and the installer retained its 0.9.2 digest. All 38 AgentSetupTests and nine SnapshotTests passed. Across three temporary homes and five file states per client, 75 setup, preview, repeat, and uninstall calls upgraded the unedited copy and left custom text intact. The linked file and migration tests passed.",
     "fingerprint": "979167b975e1e6105d3cddfe74532dccb68e186cd3cc277060bb6716c1ed2499"
   },
+  "browser.tab-limits": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At 9f7d1e7 serve and the synthetic LaunchAgent plist agreed on 127.0.0.1:7846, 16 tabs, and 30m. The skill matched its embedded copy. All 15 LifecycleTests passed. In 192 policy cases, warnings respected idle expiry and critical pressure could reclaim recent unprotected tabs. An isolated replay of the engine helpers preserved protection across 64 tab states and released a nested command after an error, refreshing its activity time.",
+    "fingerprint": "06acea80584fc3304a3c4b5663f17ed1c18e2c06eac3181384b8426db32ebce0"
+  },
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-13",
     "evidence": "At ae34a5e, all nine McpDispatcherTests passed. The generated catalog matched 22 distinct names in the README table. The FAQ names both transports and a subset of the same tools. The stdio bridge forwards tools/list to POST /mcp. The catalog and transport sources match 903cde3, whose HTTP and stdio checks returned the same names.",
     "fingerprint": "1da1d55edf179797dd41e0ee941d10f22be86abf41631a1e45e3aeeae46a1e30"
+  },
+  "browser.update-idle": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At 9f7d1e7 the Sparkle delegate and restart watcher require 60 seconds of idle samples. Seven UpdatePolicyTests and four bundle and relaunch tests passed. A simulation covered 2,655 tab, connection, and window intervals. The 15-second checks missed a tab present from second 48 to 54 and allowed a restart at 60. A tab present from second 44 to 54 reset the timer at 45. The launchd restart path reads the installed version and terminates the service. No service or update ran in these tests.",
+    "fingerprint": "3477f4e22657610b43293faceb15ff5d99fbda93c46dd7eb6f71a4e84fc29c7c"
+  },
+  "browser.update-status": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At 9f7d1e7 an in-memory replay of the features provider and GET route used the product JSON encoder. Twelve cases covered zero, one, and 16 tabs. liveSessions matched the tab count. A pending Sparkle version took precedence over a replacement on disk. A matching version or an unchanged startup mismatch returned null for updatePending. The handshake test verified the nested version, protocol minimum, and update mode. No network request ran.",
+    "fingerprint": "bd270253ebb447983c09c61b0d907d8c4af098a1a649f5edb1522392f49e89a2"
   },
   "spec.pin": {
     "assessment": "supported",

@@ -831,6 +831,583 @@
         }
       ],
       "review": "Apply the docs.skill-tools text edit to a copy of the skill. Compare both affected lists with the source at the base commit. Run the required check, restore the skill, and remove one review in a disposable checkout. The required check should fail in both trials. Compare both provider notices with the CI lookups. Test a redirected record in a separate file and verify the input remains intact."
+    },
+    "browser.install": {
+      "maxAgeDays": 365,
+      "statement": "The installer checks the release archive against SHA256SUMS or builds from a local checkout. By default it puts VaporBrowser.app in ~/Applications and links ~/.local/bin/vapor-browser to the executable in the town.vapor.browser bundle.",
+      "sources": [
+        {
+          "path": "scripts/install.sh",
+          "line": "set -eu"
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "REPO=\"${VAPOR_BROWSER_REPO:-vaportown/vapor-browser}\"", "end": "INSTALL_DIR=\"${INSTALL_DIR:-$HOME/.local/bin}\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "FROM_RELEASE=false", "end": "RELEASE_VERSION=\"\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "--app-dir)", "end": "INSTALL_DIR=\"$2\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "--version)", "end": "-h|--help)"}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "LOCAL_REPO_ROOT=\"\"", "end": "STAGE_DIR=\"$(mktemp -d)\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "if [ \"$FROM_RELEASE\" = \"true\" ]; then", "end": "APP_SRC=\"${STAGE_DIR}/extracted/VaporBrowser.app\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "swift build -c release", "end": "APP_SRC=\"${STAGE_DIR}/VaporBrowser.app\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "range": {"start": "APP_DIR=\"$(expand_tilde \"$APP_DIR\")\"", "end": "ln -sfn \"$APP_BIN\" \"${INSTALL_DIR}/vapor-browser\""}
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "range": {"start": "APP_PATH=\"${OUT_DIR%/}/VaporBrowser.app\"", "end": "MACOS_DIR=\"$CONTENTS_DIR/MacOS\""}
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "line": "install -m 755 \"$BINARY_PATH\" \"$MACOS_DIR/vapor-browser\""
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "range": {"start": "<key>CFBundleIdentifier</key>", "end": "<string>vapor-browser</string>"}
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "range": {"start": "sign_item() {", "end": "codesign --force --sign - \"$@\" \"$target\""}
+        },
+        {
+          "path": "scripts/bundle-app.sh",
+          "range": {"start": "sign_item \"$MACOS_DIR/vapor-browser\"", "end": "codesign --verify --deep --strict --verbose=2 \"$APP_PATH\""}
+        },
+        {
+          "path": ".github/workflows/release.yml",
+          "range": {"start": "uses: vaportown/.github/.github/workflows/macos-swiftpm-release.yml@663ac2727d14a67b649cc7c745a658ce632e0ef5 # main", "end": "bundle_script: scripts/bundle-app.sh"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Snapshot.swift",
+          "line": "- `./scripts/install.sh` installs `~/Applications/VaporBrowser.app` (`town.vapor.browser`) and links `~/.local/bin/vapor-browser` to its executable. One bundle identity keeps `WKWebsiteDataStore`, Passkeys, and AutoFill stable."
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "curl -fsSL https://raw.githubusercontent.com",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "This installs the signed and notarized",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "./scripts/install.sh",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "`./scripts/install.sh` installs",
+          "context": "line"
+        }
+      ],
+      "review": "Trace both install paths and the version and path overrides. In an empty temporary home, verify the pinned release digest, signature, notarization, bundle identifier, architecture, and executable link. Compare the skill with the embedded copy."
+    },
+    "browser.service": {
+      "maxAgeDays": 365,
+      "statement": "The optional service command installs a per-user LaunchAgent that runs at login. It warns when a daemon answers at the selected address without a loaded job. Status checks the job, and uninstall unloads it and removes the plist.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"service\":", "end": "finishCommand(runService(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func runLaunchctl(_ arguments: [String]) -> (status: Int32, stdout: String, stderr: String) {", "end": "process.arguments = arguments"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "\"/Applications/VaporBrowser.app/Contents/MacOS/vapor-browser\",", "end": "return resolveCurrentExecutableURL().path"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func runService(args: [String]) -> Int32 {", "end": "guard TabReaperPolicy.parseDurationMs(idleTTL) != nil else {"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let candidateBinary = resolveServiceBinaryPath(explicit: explicitBinary)", "end": "if bootstrapRes.status != 0 {"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"uninstall\":", "end": "let loaded = printRes.status == 0"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "print(\"Plist:       \\(plistExists ? \"installed\" : \"missing\") (\\(plistURL.path))\")", "end": "print(\"Health:      \\(healthStatus)\")"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "line": "public static let label = \"town.vapor.browser\""
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public static func defaultPlistURL(", "end": ".appendingPathComponent(\"\\(label).plist\", isDirectory: false)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public static func renderPlistXML(", "end": "] + extraArguments"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "<key>Label</key>", "end": "<key>StandardOutPath</key>"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Snapshot.swift",
+          "line": "- Manage the background macOS `LaunchAgent`: `vapor-browser service install | status | uninstall`."
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "run `vapor-browser service install`",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "Check service status with",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "Manage the background macOS",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "The LaunchAgent uses",
+          "context": "line"
+        }
+      ],
+      "review": "Follow the service subcommands through plist creation, the warning, launchctl, and plist removal. Render the plist in memory and check the label, serve arguments, RunAtLoad, and KeepAlive. Leave the running service alone."
+    },
+    "browser.tab-limits": {
+      "maxAgeDays": 365,
+      "statement": "The serve command defaults to 127.0.0.1:7846, 16 tabs, and a 30-minute idle timeout. It protects visible, minimized, busy, and handoff tabs. The tab limit evicts the least recently used unprotected tab. A memory warning honors the timeout. Critical pressure can reclaim recent unprotected tabs.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"serve\":", "end": "exit(runServe(args: subArgs))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func runServe(args: [String]) -> Int32 {", "end": "guard let idleTTLMs = TabReaperPolicy.parseDurationMs(rawIdleTTL) else {"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let reaperPolicy = TabReaperPolicy(maxTabs: maxTabs, idleTTLMs: idleTTLMs)", "end": "let engine = WebKitEngine(reaperPolicy: reaperPolicy)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "engine.startReaper()", "end": "engine.startMemoryPressureMonitor()"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let server = VaporHttpServer(", "end": "port: parsed.port,"}
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "range": {"start": "static let defaultHost = \"127.0.0.1\"", "end": "static let defaultPort: UInt16 = 7846"}
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "range": {"start": "func parseListenAddress(_ raw: String) -> (host: String, port: UInt16)? {", "end": "return (VaporHttpServer.defaultHost, port)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "lastActiveAtMs: UInt64,", "end": "self.isMiniaturized = isMiniaturized"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public var isProtected: Bool {", "end": "isVisible || isBusy || hasActiveHandoff || isMiniaturized"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public static let defaultMaxTabs = 16", "end": "self.idleTTLMs = idleTTLMs"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public static func parseDurationMs(_ raw: String) -> UInt64? {", "end": "return overflow ? nil : product"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public func selectIdleTabsToReap(tabs: [TabActivitySnapshot], nowMs: UInt64) -> [String] {", "end": ".tabId"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "public func selectMemoryPressureTabsToReap(", "end": "return lhs.tabId < rhs.tabId"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "var inFlightCount: Int = 0"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "var handoffPresented = false"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "self.lastActiveAtMs = lastActiveAtMs"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "self.lastActiveAtMs = UInt64(Date().timeIntervalSince1970 * 1000)"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "self?.handoffPresented = false"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "var hasActiveHandoff: Bool {", "end": "handoffPresented && handoffSession.isActive"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "var isMinimizedByPerson: Bool {", "end": "window.isVisible || isMinimizedByPerson || hasActiveHandoff"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "self.reaperPolicy = reaperPolicy"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "public func startReaper() {", "end": "monitors.memoryPressureSource = source"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "while tabs.count >= reaperPolicy.maxTabs {", "end": "_ = try closeTabSync(tabId: victimId)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "handle.lastActiveAtMs = now", "end": "return \"Hidden all browser windows\""}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "public func hideAllWindowsForQuit() {", "end": "handle.handoffPresented = false"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "handle.handoffPresented = true", "end": "handle.handoffSession.begin(message: instruction)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "private func withActiveTab<T>(", "end": "isMiniaturized: handle.isMinimizedByPerson"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {"start": "private static func nowMs() -> UInt64 {", "end": "UInt64(max(0, Date().timeIntervalSince1970 * 1000))"}
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+          "line": "public private(set) var isActive = true"
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+          "range": {"start": "if !isActive {", "end": "isActive = true"}
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+          "range": {"start": "private func complete(status: String) {", "end": "isActive = false"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Snapshot.swift",
+          "line": "- Tune tab lifecycle manually: `vapor-browser serve --max-tabs 16 --idle-ttl 30m` (idle reaper, LRU tab cap, and macOS memory-pressure eviction)."
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "`vapor-browser serve` listens",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "The daemon protects visible tabs",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "A macOS memory warning",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "Change the limits with",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "Tune tab lifecycle manually",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "A memory warning reclaims",
+          "context": "line"
+        }
+      ],
+      "review": "Compare serve arguments, defaults, and the embedded skill with the listener and engine. Trace handoff, minimized, and in-flight state through the activity snapshot. Run LifecycleTests. Check capacity, a failed command, idle expiry, and both pressure levels with a zero and a positive timeout."
+    },
+    "browser.update-idle": {
+      "maxAgeDays": 365,
+      "statement": "The standalone app can update with Sparkle. Installation waits for a minute of idle checks. A check that finds a tab, an open connection, or a visible desktop window resets the timer. A service managed by launchd uses the same rule for a replacement on disk.",
+      "sources": [
+        {
+          "path": "scripts/bundle-app.sh",
+          "range": {"start": "<key>SUFeedURL</key>", "end": "<key>VaporOfficialRelease</key>"}
+        },
+        {
+          "path": ".github/workflows/release.yml",
+          "line": "enable_sparkle: true"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "static let retryInterval: TimeInterval = 60"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "willInstallUpdateOnQuit item: SUAppcastItem,", "end": "self.installIfIdle()"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func installIfIdle() {", "end": "MainActor.assumeIsolated { self?.installIfIdle() }"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let (updateMode, updateModeReason) = currentUpdateMode()", "end": "logStderr(\"Sparkle automatic updater initialized (feed: \\(feedURL); installs silently when idle).\")"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "sparkleUpdaterController = controller"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }", "end": "let installedVersionAtStart = installedBundleVersion()"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let restartWatcher = ServiceRestartWatcher(", "end": "updaterDelegate.isIdle = { [weak restartWatcher] in"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "(restartWatcher?.idleForMs ?? 0) >= ServiceRestartPolicy.minimumIdleMs", "end": "restartWatcher.start()"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "var hasVisibleDesktopWindow: Bool { desktopBrowser?.isVisible == true }"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func installedServiceHealthVersion() -> String? {", "end": "return (try? JSONDecoder().decode([String: String].self, from: data))?[\"version\"]"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func isInstalledServiceBinary() -> Bool {", "end": "return URL(fileURLWithPath: binary).resolvingSymlinksInPath().standardizedFileURL.path == mine"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let action = NoArgumentLaunch.decide(", "end": "let result = runLaunchctl(arguments)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "public var openTabCount: Int { tabs.count }"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "line": "var openConnectionCount: Int { queue.sync { activeConnections } }"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "line": "activeConnections += 1"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "line": "self.activeConnections -= 1"
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "func currentUpdateMode() -> (UpdateMode, String?) {", "end": "embeddedInAnotherApp: BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "func installedBundleVersion() -> String? {", "end": "return dictionary[\"CFBundleShortVersionString\"] as? String"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "self.managedByLaunchd = managedByLaunchd", "end": "self.restart = restart"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "var idleForMs: UInt64 {", "end": "switch decide(idle) {"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "case .restart(let version):", "end": "restart()"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+          "range": {"start": "public static func isEmbeddedInAnotherApp(bundlePath: String) -> Bool {", "end": "return !isEmbeddedInAnotherApp(bundlePath: bundlePath)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+          "range": {"start": "public static func decide(", "end": "return launchAgentInstalled ? .kickstartService : .openDesktop"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+          "range": {"start": "public static func kickstartArguments(", "end": "return [\"kickstart\", serviceTarget]"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static func configuredMode(toml: String) -> UpdateMode? {", "end": "return UpdateMode(rawValue: value)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static func mode(env: [String: String], configTOML: String?, embeddedInAnotherApp: Bool) -> (UpdateMode, String?) {", "end": "case .auto, nil: return (.auto, nil)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static func isIdle(openTabs: Int, inFlightRequests: Int, hasVisibleDesktopWindow: Bool) -> Bool {", "end": "return nowMs - idleSinceMs"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static let checkInterval: TimeInterval = 15", "end": "public static let minimumIdleMs: UInt64 = 60_000"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "guard managedByLaunchd, let installedVersion, !installedVersion.isEmpty, installedVersion != runningVersion,", "end": "return idleForMs >= minimumIdleMs ? .restart(installedVersion: installedVersion) : .waitForIdle(installedVersion: installedVersion)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static func isLaunchdJob(env: [String: String], label: String = LaunchAgentConfig.label) -> Bool {", "end": "env[\"XPC_SERVICE_NAME\"] == label"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+          "range": {"start": "<key>KeepAlive</key>", "end": "<key>StandardOutPath</key>"}
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "Sparkle downloads a signed update",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "the running service restarts into it",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "A downloaded update installs",
+          "context": "line"
+        },
+        {
+          "path": "AGENTS.md",
+          "quote": "Sparkle never runs in a copy",
+          "context": "line"
+        }
+      ],
+      "review": "Compare the standalone and embedded bundle rules. Trace Sparkle and the service restart watcher from their version checks to the actual install and exit calls. Run UpdatePolicyTests and DaemonPolicyTests. Simulate activity spanning a check and activity entirely between checks. Compare the restart decisions."
+    },
+    "browser.update-status": {
+      "maxAgeDays": 365,
+      "statement": "GET /v1/features reports the running version, protocol range, update mode, and open tab count. A pending update carries a version from Sparkle or a replacement on disk. Otherwise updatePending is null.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "private let appVersion = VaporBrowserVersion.current"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "var pendingVersion: String? { pendingInstallVersion }"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "willInstallUpdateOnQuit item: SUAppcastItem,", "end": "self.pendingInstallVersion = version"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "if let version = pendingInstallVersion {", "end": "pendingInstallVersion = nil"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "line": "let (updateMode, updateModeReason) = currentUpdateMode()"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }", "end": "let sparklePendingVersion: @MainActor () -> String? = { nil }"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "featuresProvider: {", "end": "updateMode: updateMode, updateModeReason: updateModeReason)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "func installedBundleVersion() -> String? {", "end": "return dictionary[\"CFBundleShortVersionString\"] as? String"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "public var openTabCount: Int { tabs.count }"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "line": "self.featuresProvider = featuresProvider"
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "range": {"start": "case (\"GET\", \"/v1/features\"):", "end": "let data = (try? encoder.encode(features)) ?? Data(\"{\\\"version\\\":\\\"\\(Self.version)\\\"}\".utf8)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/HttpServer.swift",
+          "contains": "let data = (try? encoder.encode(features)) ?? Data(\"{\\\"version\\\":\\\"\\(Self.version)\\\"}\".utf8)\n            return .json(data)"
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public struct PendingUpdate: Codable, Equatable, Sendable {", "end": "try container.encode(reason, forKey: .reason)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "line": "public static let protocolRange = ProtocolRange(min: 1, max: 1)"
+        },
+        {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public var daemonProtocol: ProtocolRange", "end": "try container.encode(updates, forKey: .updates)"}
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "reports the running version, protocol range",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "reports the waiting version in",
+          "context": "line"
+        }
+      ],
+      "review": "Trace the GET route through the features provider and JSON encoder. Compare the startup version, a replacement on disk, and a pending Sparkle update. Test zero and multiple open tabs and the null response when no version is waiting."
     }
   }
 }
