@@ -409,6 +409,14 @@ final class PasskeyBridgeTests: XCTestCase {
     @MainActor
     func testCancellingPhonePasskeyClosesSheetAndCancelsWorker() async throws {
         NativeTestApplication.start()
+        try await cancelPhoneRequest(.taskCancelled)
+        try await cancelPhoneRequest(.cancelButton)
+    }
+
+    private enum Dismissal { case taskCancelled, cancelButton }
+
+    @MainActor
+    private func cancelPhoneRequest(_ dismissal: Dismissal) async throws {
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 720, height: 480),
                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -467,7 +475,7 @@ final class PasskeyBridgeTests: XCTestCase {
         let cancel = try button("Cancel", in: sheet)
         checkCenters([scanStatus, image, cancel])
 
-        try saveCheckpoint(sheet, name: "phone-passkey-ready.png")
+        if dismissal == .cancelButton { try saveCheckpoint(sheet, name: "phone-passkey-ready.png") }
         connect.yield(true)
         connect.finish()
         let connected = await worker.next()
@@ -475,13 +483,22 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(scanStatus.stringValue, "Continue on your phone.")
         XCTAssertTrue(image.isHidden)
         checkCenters([scanStatus, cancel])
-        try saveCheckpoint(sheet, name: "phone-passkey-connected.png")
-        ceremony.cancel()
+        if dismissal == .cancelButton { try saveCheckpoint(sheet, name: "phone-passkey-connected.png") }
+        let expected: PasskeyError
+        switch dismissal {
+        case .taskCancelled:
+            ceremony.cancel()
+            expected = .abort
+        case .cancelButton:
+            XCTAssertTrue(cancel.isEnabled)
+            cancel.performClick(nil)
+            expected = .notAllowed("The phone passkey request was cancelled.")
+        }
         do {
             _ = try await ceremony.value
             XCTFail("A cancelled ceremony returned a credential.")
         } catch let error as PasskeyError {
-            XCTAssertEqual(error, .abort)
+            XCTAssertEqual(error, expected)
         }
         XCTAssertNil(window.attachedSheet)
         let finished = await worker.next()
