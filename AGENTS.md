@@ -49,9 +49,30 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 ## Names and required behaviour (`vapor-spec`)
 
 - [`vaportown/vapor-spec`](https://github.com/vaportown/vapor-spec) defines the name of each Vapor concept and the behaviour each product must show. `.spec/` pins one commit of it. Use the glossary's words in new code, interface text, and documents: a harness is one AI subscription set up on a machine, and a session is one conversation with a harness.
-- CI runs the spec check in the `Detect changed scopes` job of every pull request. Merge waits on the `Required` job of the `CI` workflow, which reports on every pull request and fails when any CI job fails or is cancelled. It fails when a change adds a use of a name the glossary retired (the counts in `.spec/ledger.json` may only fall), cites a statement that does not exist, or edits the pinned copy. Run it before pushing, with a clone of vapor-spec beside this repository: `VAPOR_SPEC_DIR=../vapor-spec sh ../vapor-spec/tool/ci-check.sh origin/main`.
-- Cite the statement a change implements or tests with a marker comment. The vapor-spec README shows the form, and `python3 ../vapor-spec/tool/vapor_spec show <id>` prints a statement or a term.
+- The `Detect changed scopes` job checks each pull request. Merge requires `Required`, which fails if a CI job fails or is cancelled. The spec check rejects new uses of retired names, unknown statement IDs, and an index that differs from the locked commit.
+- Cite the statement a change implements or tests with a marker comment. The vapor-spec README shows the syntax.
 - Never edit `.spec/index.json` or `.spec/lock.json` by hand, and never raise a count in `.spec/ledger.json`. An exception in `.spec/repo.json` needs a reason a reviewer would accept.
+
+<!-- claim[spec.pin] -->
+Read the passkey algorithm rule at this product’s pinned revision with [Cumulus](https://github.com/vaportown/cumulus) 0.13. Run these commands from the repository root with a trusted vapor-spec clone beside it. The clone must contain the commit in `.spec/lock.json`.
+
+<!-- watch[spec.pin] -->
+```sh
+cumulus spec show crypto.passkey.alg-explicit
+cumulus spec check --verify-pin ../vapor-spec --diff-base origin/main
+VAPOR_SPEC_DIR=../vapor-spec sh ../vapor-spec/tool/ci-check.sh origin/main
+```
+
+<!-- watch[spec.pin] -->
+The native check compares `.spec/index.json` with the index at the locked commit. Run the last command before pushing. It uses the checker from that commit.
+
+<!-- watch[spec.pin] -->
+Try a conflicting rule in memory. Only `spec.pin` should reopen. A date edit in the lock file leaves the claim alone.
+
+<!-- watch[spec.pin] -->
+```sh
+cumulus probe .spec/index.json --pointer /statements/crypto.passkey.alg-explicit/text --value '"Store only the public key."' --json
+```
 
 ## Build and verification
 
@@ -81,7 +102,7 @@ All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.m
 
 ## Review instructions with Cumulus
 
-Run [Cumulus](https://github.com/vaportown/cumulus) 0.9 or later from this directory to test which edits reopen a review.
+Run [Cumulus](https://github.com/vaportown/cumulus) 0.13 or later from this directory to test which edits reopen a review.
 
 <!-- claim[browser.review] -->
 ```sh

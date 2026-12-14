@@ -1869,10 +1869,107 @@
       "expect": [],
       "kind": "document"
     },
+    "spec.commit": {
+      "path": ".spec/lock.json",
+      "pointer": "/commit",
+      "value": "1111111111111111111111111111111111111111",
+      "expect": ["spec.pin"],
+      "expectBroken": []
+    },
+    "spec.digest": {
+      "path": ".spec/lock.json",
+      "pointer": "/sha256",
+      "value": "2222222222222222222222222222222222222222222222222222222222222222",
+      "expect": ["spec.pin"],
+      "expectBroken": []
+    },
+    "spec.date": {
+      "path": ".spec/lock.json",
+      "pointer": "/date",
+      "value": "2000-01-01",
+      "expect": [],
+      "expectBroken": []
+    },
+    "spec.rule": {
+      "path": ".spec/index.json",
+      "pointer": "/statements/crypto.passkey.alg-explicit/text",
+      "value": "Store only the public key.",
+      "expect": ["spec.pin"],
+      "expectBroken": []
+    },
+    "spec.scope": {
+      "path": ".spec/index.json",
+      "pointer": "/statements/crypto.passkey.alg-explicit/applies",
+      "value": ["core"],
+      "expect": ["spec.pin"],
+      "expectBroken": []
+    },
+    "spec.line": {
+      "path": ".spec/index.json",
+      "pointer": "/statements/crypto.passkey.alg-explicit/line",
+      "value": 1,
+      "expect": [],
+      "expectBroken": []
+    },
+    "spec.action": {
+      "path": ".github/workflows/ci.yml",
+      "before": "uses: vaportown/vapor-spec@",
+      "after": "uses: vaportown/other@",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.version": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "pinned revision with [Cumulus](https://github.com/vaportown/cumulus) 0.13.",
+      "after": "pinned revision with [Cumulus](https://github.com/vaportown/cumulus) 0.12.",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.show": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "cumulus spec show crypto.passkey.alg-explicit",
+      "after": "cumulus spec show missing.rule",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.verify": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "--verify-pin ../vapor-spec",
+      "after": "",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.historical": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "sh ../vapor-spec/tool/ci-check.sh",
+      "after": "sh ./tool/ci-check.sh",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.probe": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "--pointer /statements/crypto.passkey.alg-explicit/text",
+      "after": "--pointer /statements/crypto.passkey.alg-explicit/line",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.result": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Only `spec.pin` should reopen.",
+      "after": "No review should reopen.",
+      "expect": ["spec.pin"]
+    },
+    "docs.spec.heading": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "## Names and required behaviour",
+      "after": "## Terminology and required behaviour",
+      "expect": []
+    },
     "review.minimum": {
       "kind": "document",
       "path": "AGENTS.md",
-      "before": "0.9 or later",
+      "before": "0.13 or later",
       "after": "0.6 or later",
       "expect": [
         "browser.review"
@@ -2062,10 +2159,11 @@
     },
     "review.install": {
       "path": ".github/workflows/ci.yml",
-      "before": "vaportown/cumulus@8cf92c4c5ba889a9c49f4d587b6ced7ecfff852c",
+      "before": "vaportown/cumulus@54335460ec7aa3dd6eb0f13f19bc8f874fbb2f8b",
       "after": "vaportown/cumulus@dev",
       "expect": [
-        "browser.review"
+        "browser.review",
+        "spec.pin"
       ],
       "expectBroken": []
     },
