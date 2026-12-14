@@ -753,6 +753,38 @@
       ],
       "review": "Build the CLI and run python3 scripts/test-cli-output.py \"$(swift build --show-bin-path)/vapor-browser\". Compare the file with the original JSON, test an unwritable path, and read the failure after clearing synthetic logs. Verify the order in WebKitEngine. Check a long title in the saved file, the size in the summary, and an omitted path."
     },
+    "spec.pin": {
+      "statement": "Cumulus reads the passkey algorithm rule from the local index and checks that index against the locked vapor-spec commit. The pre-push command runs the checker from that commit.",
+      "maxAgeDays": 365,
+      "sources": [
+        {
+          "path": ".spec/lock.json",
+          "pointer": "/commit",
+          "url": "https://github.com/vaportown/vapor-spec"
+        },
+        {
+          "path": ".spec/lock.json",
+          "pointer": "/sha256"
+        },
+        {
+          "path": ".spec/index.json",
+          "pointer": "/statements/crypto.passkey.alg-explicit/text"
+        },
+        {
+          "path": ".spec/index.json",
+          "pointer": "/statements/crypto.passkey.alg-explicit/applies"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "range": {
+            "start": "- name: Check names and citations against the pinned spec",
+            "end": "- name: Check installation, MCP, and replay documentation"
+          },
+          "url": "https://github.com/vaportown/cumulus/releases"
+        }
+      ],
+      "review": "Run the guide commands with the CI release and a trusted clone containing the locked commit. Compare the displayed rule with that commit. In a disposable copy, change the index and its local digest together. Both checks must reject it. Restore the files and compare the rule probe with a date edit."
+    },
     "browser.review": {
       "statement": "Local triage includes unreviewed passages. Filtering to changed sources can miss the skill edit that affects the tool search advice. CI checks all review records.",
       "maxAgeDays": 180,

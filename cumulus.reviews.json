@@ -55,9 +55,9 @@
   },
   "browser.review": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Cumulus 0.9.0 and 0.9.1 found browser.cli-mcp and browser.setup-files for docs.skill-tools. Only browser.setup-files survived the source filter. The required check rejected the passage edit and a missing review. Both provider lookups matched CI. Cumulus 0.8.0 rejected --registry-only. Recording to review.next.json preserved the input.",
-    "fingerprint": "68407bb65c40e5499ac38f89857b3f94f9b187bfef1315cd4677e363a43332e1"
+    "date": "2026-12-14",
+    "evidence": "Action 5433546 pins Cumulus 0.13.0. The skill edit reopened browser.cli-mcp and browser.setup-files. The source filter showed only browser.setup-files. The required check rejected the edit and a missing review. Both provider lookups matched CI. Nine edits to the guide reopened browser.review. Writing a separate review file preserved the input.",
+    "fingerprint": "0d20f76b02e9f24284b699a3797f4e6383412c294dfcc4a0f3488c7efb73612c"
   },
   "browser.setup": {
     "assessment": "supported",
@@ -76,5 +76,11 @@
     "date": "2026-12-13",
     "evidence": "At ae34a5e, all nine McpDispatcherTests passed. The generated catalog matched 22 distinct names in the README table. The FAQ names both transports and a subset of the same tools. The stdio bridge forwards tools/list to POST /mcp. The catalog and transport sources match 903cde3, whose HTTP and stdio checks returned the same names.",
     "fingerprint": "1da1d55edf179797dd41e0ee941d10f22be86abf41631a1e45e3aeeae46a1e30"
+  },
+  "spec.pin": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "Cumulus 0.13.0 showed the passkey algorithm rule from d424214 in a clone at 96dcc8c. A modified index and matching local digest passed the local check. Both --verify-pin and the historical checker rejected the copy and passed after restoration. A missing commit returned 2. The rule probe reached only spec.pin. Date and line edits reached no claims.",
+    "fingerprint": "7399ab208047ec2d885bda317fe07afae596aacadbefe8e677971ccdf18fdd04"
   }
 }
