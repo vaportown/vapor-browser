@@ -215,7 +215,11 @@ Keep personal instructions outside the Vapor Browser markers. Setup skips Antigr
 - `GET /v1/features`: running version, protocol range, update mode, a downloaded update waiting to install, and the open tab count (`liveSessions`), for Vapor.app to show version skew
 - `GET /profiles`: list of persisted profile names
 
-The daemon caps open tabs at 16 (evicting least-recently-used hidden tabs first), closes hidden tabs idle past 30 minutes, and sheds idle hidden tabs under macOS memory pressure. Visible, minimized, and handoff tabs are never evicted. Configure limits with `--max-tabs`, `--idle-ttl`, and `--listen <host:port>` (or `VAPOR_BROWSER_URL`).
+The daemon protects visible tabs, tabs you minimized, tabs in an active handoff, and tabs running a command. At the default limit of 16 tabs, opening another tab closes the least recently used unprotected tab. If every tab is protected, the new tab won’t open.
+
+Every minute, the daemon closes unprotected tabs idle for at least 30 minutes. A macOS memory warning uses the same timeout. Critical memory pressure can close any unprotected tab, even one you used moments ago.
+
+Change the limits with `--max-tabs` and `--idle-ttl`. Setting `--idle-ttl 0` disables timed cleanup and cleanup on memory warnings. The tab limit and critical memory pressure remain in effect. Set the address for `serve` with `--listen <host:port>` or `VAPOR_BROWSER_URL`.
 
 ### Local request checks
 
@@ -293,7 +297,7 @@ vapor-browser logs tab_1
 
 ## Updates
 
-VaporBrowser.app updates itself with Sparkle while the service runs. It downloads a signed update in the background and installs it once the service has had no open tab, no request in flight, and no desktop window for a minute. Hidden tabs close after `--idle-ttl` (30 minutes by default), so an update waits at most that long after the last agent command. `launchd` then starts the new version.
+With automatic updates enabled, Sparkle downloads a signed update for the standalone `VaporBrowser.app` in the background. The service checks every 15 seconds for open tabs, requests in flight, and visible desktop windows. Installation waits for a minute of idle checks. That minute starts after the last tab closes, so an open tab can delay an update indefinitely. After installation, `launchd` starts the new version.
 
 This example shows the update status from Vapor Browser 0.8.0. Your versions depend on the installed app and the running service.
 
