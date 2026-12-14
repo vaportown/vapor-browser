@@ -110,7 +110,7 @@
   "spec.pin": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "Cumulus 0.13.0 showed the passkey algorithm rule from d424214 in a clone at 96dcc8c. A modified index and matching local digest passed the local check. Both --verify-pin and the historical checker rejected the copy and passed after restoration. A missing commit returned 2. The rule probe reached only spec.pin. Date and line edits reached no claims.",
-    "fingerprint": "7399ab208047ec2d885bda317fe07afae596aacadbefe8e677971ccdf18fdd04"
+    "evidence": "Cumulus 0.13.0 and 0.15.0 showed the passkey algorithm rule from bafa013 in the sibling clone at bafa013. In a disposable copy, a modified index and matching local digest passed the local check without --verify-pin. Both --verify-pin and tool/ci-check.sh rejected the altered copy with exit 1 and passed after restoration. A missing commit returned 2. The rule probe reached only spec.pin, while date and line probes reached no claims.",
+    "fingerprint": "5242a8ed8353ce9806f67adb8c8c31d091cce16f6636217ba2c4c8985a1af38f"
   }
 }
