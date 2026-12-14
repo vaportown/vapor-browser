@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+# Copyright 2026 XTE Industries LLC
+# SPDX-License-Identifier: FSL-1.1-MIT
+
+"""End-to-end WebKit verification for offscreen scroll, passive NetworkTap, 4-rung bailout, and write fencing."""
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+binary = Path(sys.argv[1]).resolve()
+assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
+
+
+def pick_free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+site_port = pick_free_port()
+daemon_port = pick_free_port()
+site_origin = f"http://127.0.0.1:{site_port}"
+daemon_base = f"http://127.0.0.1:{daemon_port}"
+
+published_posts: list[str] = []
+force_indeterminate_readback = False
+
+
+class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, status: int, content_type: str, payload: bytes, extra_headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_GET(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        query = urllib.parse.parse_qs(parsed.query)
+
+        if parsed.path == "/feed":
+            drift = "1" if query.get("drift") == ["1"] else "0"
+            html = f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Loopback Feed</title></head>
+<body style="margin:0;padding:0">
+  <header><span id="viewer-handle">@builder_a</span></header>
+  <main id="feed-list"></main>
+  <div id="spacer" style="height:6400px"></div>
+  <script>
+    const list = document.getElementById('feed-list');
+    let mounted = 0;
+    function mountUpTo(target) {{
+      while (mounted < target && mounted < 40) {{
+        mounted += 1;
+        const row = document.createElement('article');
+        row.className = 'feed-row';
+        row.setAttribute('data-id', 'dom-' + mounted);
+        row.style.height = '110px';
+        row.textContent = 'DOM item ' + mounted;
+        list.appendChild(row);
+      }}
+    }}
+    mountUpTo(10);
+    window.addEventListener('scroll', () => {{
+      window.requestAnimationFrame(() => {{
+        const extra = Math.floor(window.scrollY / 300) * 8;
+        mountUpTo(10 + extra);
+      }});
+    }});
+    fetch('/api/feed.json?drift={drift}', {{ credentials: 'same-origin' }}).catch(() => null);
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/api/feed.json":
+            if query.get("drift") == ["1"]:
+                body = json.dumps({"schemaChanged": True, "unexpected": []}).encode("utf-8")
+            else:
+                items = [
+                    {"id": "net-1", "title": "First network item"},
+                    {"id": "net-2", "title": "Second network item"},
+                    {"id": "net-3", "title": "Third network item"},
+                ]
+                body = json.dumps({"feed": {"entries": items}}).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", body)
+            return
+
+        if parsed.path == "/compose":
+            posts_json = json.dumps(published_posts)
+            indeterminate_flag = "true" if force_indeterminate_readback else "false"
+            html = f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Loopback Compose</title></head>
+<body>
+  <span id="viewer-handle">@builder_a</span>
+  <textarea id="post-input" data-testid="postInput"></textarea>
+  <button id="publish-btn" data-testid="publishBtn" type="button">Publish</button>
+  <div id="publish-status" data-indeterminate="{indeterminate_flag}"></div>
+  <script>
+    const existing = {posts_json};
+    document.getElementById('publish-btn').addEventListener('click', async () => {{
+      const val = document.getElementById('post-input').value;
+      const resp = await fetch('/api/publish', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ text: val }})
+      }});
+      const out = await resp.json();
+      const statusEl = document.getElementById('publish-status');
+      if (statusEl.getAttribute('data-indeterminate') !== 'true') {{
+        statusEl.setAttribute('data-created-id', out.id || '');
+        statusEl.textContent = val;
+      }}
+    }});
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        if self.path == "/api/publish":
+            payload = json.loads(raw.decode("utf-8"))
+            published_posts.append(payload.get("text", ""))
+            out = json.dumps({"ok": True, "id": f"post-{len(published_posts)}"}).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", out)
+            return
+        self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", site_port), LoopbackSiteHandler)
+server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+server_thread.start()
+
+
+def make_key(seed: str) -> str:
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
+
+
+with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
+    environment = dict(os.environ, HOME=home, XDG_STATE_HOME=f"{home}/state")
+    environment.pop("VAPOR_BROWSER_URL", None)
+
+    # 1. Offline grading of all starter packages requires no running daemon.
+    offline_grade = subprocess.run(
+        [str(binary), "op", "test"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert offline_grade.returncode == 0, f"offline op test failed: {offline_grade.stderr}\n{offline_grade.stdout}"
+    reports = json.loads(offline_grade.stdout)
+    assert isinstance(reports, list) and len(reports) >= 6, reports
+    assert all(r["passed"] for r in reports), reports
+
+    daemon = subprocess.Popen(
+        [str(binary), "serve", "--listen", f"127.0.0.1:{daemon_port}"],
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while True:
+            assert daemon.poll() is None, f"daemon exited early: {daemon.stdout.read()}"
+            try:
+                with urllib.request.urlopen(f"{daemon_base}/health", timeout=3) as resp:
+                    if resp.status == 200:
+                        break
+            except OSError:
+                assert time.monotonic() < deadline, "daemon never answered /health"
+                time.sleep(0.2)
+
+        def cli(*args: str, expect_ok: bool = True):
+            proc = subprocess.run(
+                [str(binary), *args, "--url", daemon_base],
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if expect_ok:
+                assert proc.returncode == 0, f"command {args} failed ({proc.returncode}): {proc.stderr}\n{proc.stdout}"
+            return proc
+
+        # 2. Verify built-in capabilities listing.
+        listed = json.loads(cli("op", "list").stdout)
+        listed_ids = {item["id"] for item in listed}
+        for expected_id in [
+            "x.timeline.read@1",
+            "x.thread.read@1",
+            "x.bookmarks.read@1",
+            "x.post.create@1",
+            "ahrefs.keywords.overview@1",
+            "gsc.performance.queries@1",
+        ]:
+            assert expected_id in listed_ids, listed_ids
+
+        # 3. Verify offscreen WKWebView scroll pumps requestAnimationFrame for virtualized rows.
+        opened = json.loads(cli("open", f"{site_origin}/feed", "--profile", "ops").stdout)
+        tab_id = opened["tabId"]
+        scrolled = json.loads(
+            cli(
+                "scroll",
+                tab_id,
+                "--count",
+                "4",
+                "--pages",
+                "1.2",
+                "--settle-ms",
+                "120",
+                "--count-selector",
+                ".feed-row",
+            ).stdout
+        )
+        assert scrolled["scrollY"] > 0, scrolled
+        assert scrolled["mountedCount"] > 10, f"offscreen rAF virtualized rows did not mount: {scrolled}"
+
+        # 4. Install user-defined read and write capability packages from local package directories.
+        read_pkg_dir = Path(home) / "pkg-read"
+        read_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (read_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.feed.read@1",
+                    "summary": "Read feed items via passive JSON tap with DOM fallback.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/feed",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#viewer-handle",
+                    },
+                    "parameters": [],
+                    "rung1": {
+                        "tapUrlSubstrings": ["/api/feed.json"],
+                        "warmFetchEnabled": False,
+                        "tapScrollPages": 0,
+                    },
+                    "rung2Steps": [
+                        {
+                            "kind": "wait_for",
+                            "locator": {"cssSelector": ".feed-row"},
+                            "timeoutMs": 4000,
+                        }
+                    ],
+                    "rung2DomExtractorJS": """
+                        const rows = Array.from(document.querySelectorAll('.feed-row')).slice(0, 5);
+                        return {
+                          inspectedCount: rows.length,
+                          items: rows.map((el) => ({
+                            id: el.getAttribute('data-id') || '',
+                            title: (el.textContent || '').trim()
+                          }))
+                        };
+                    """,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (read_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'project_network') {
+                const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
+                for (let i = exchanges.length - 1; i >= 0; i -= 1) {
+                  const entries = exchanges[i] && exchanges[i].body && exchanges[i].body.feed && exchanges[i].body.feed.entries;
+                  if (Array.isArray(entries)) {
+                    return {
+                      ok: true,
+                      inspectedCount: entries.length,
+                      output: { items: entries.map((e) => ({ id: String(e.id), title: String(e.title) })) }
+                    };
+                  }
+                }
+                return { ok: false, reason: 'missing_feed_entries' };
+              }
+              if (envelope.mode === 'project_dom') {
+                const items = envelope.payload && Array.isArray(envelope.payload.items) ? envelope.payload.items : null;
+                if (!items) return { ok: false, reason: 'missing_dom_items' };
+                return {
+                  ok: true,
+                  inspectedCount: items.length,
+                  output: { items }
+                };
+              }
+              return { ok: false, reason: 'unsupported_mode' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (read_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "network_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [
+                            {
+                                "url": f"{site_origin}/api/feed.json",
+                                "method": "GET",
+                                "status": 200,
+                                "body": {"feed": {"entries": [{"id": "net-1", "title": "First network item"}]}},
+                            }
+                        ],
+                        "expectedInspectedCount": 1,
+                        "expectedOutput": {"items": [{"id": "net-1", "title": "First network item"}]},
+                    },
+                    {
+                        "name": "dom_ok",
+                        "mode": "project_dom",
+                        "params": {},
+                        "rawPayload": {"inspectedCount": 1, "items": [{"id": "dom-1", "title": "DOM item 1"}]},
+                        "expectedInspectedCount": 1,
+                        "expectedOutput": {"items": [{"id": "dom-1", "title": "DOM item 1"}]},
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        installed_read = json.loads(cli("op", "install", "--dir", str(read_pkg_dir)).stdout)
+        assert installed_read["id"] == "local.feed.read@1", installed_read
+
+        # 5. Rung 1a passive NetworkTap execution + idempotent receipt replay.
+        key_r1 = make_key("r1-feed")
+        receipt_r1 = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.feed.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                tab_id,
+                "--key",
+                key_r1,
+                "--subject",
+                "@builder_a",
+            ).stdout
+        )
+        assert receipt_r1["state"] == "ok", receipt_r1
+        assert receipt_r1["rungUsed"] == "network_tap", receipt_r1
+        assert receipt_r1["degradedFrom"] == [], receipt_r1
+        assert receipt_r1["output"]["items"][0]["id"] == "net-1", receipt_r1
+
+        recovered_r1 = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.feed.read@1",
+                "--profile",
+                "ops",
+                "--key",
+                key_r1,
+                "--recover",
+            ).stdout
+        )
+        assert recovered_r1 == receipt_r1, (recovered_r1, receipt_r1)
+
+        # 6. ViewerSubjectParity fails closed on subject mismatch.
+        mismatch = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.feed.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                tab_id,
+                "--key",
+                make_key("mismatch"),
+                "--subject",
+                "@different_person",
+            ).stdout
+        )
+        assert mismatch["state"] == "failed" and mismatch["reason"] == "subject_mismatch", mismatch
+
+        # 7. Monotonic ReadOnlyBailout degrades from Rung 1a to Rung 2 DOM slice on schema drift.
+        cli("close", tab_id)
+        drift_tab = json.loads(cli("open", f"{site_origin}/feed?drift=1", "--profile", "ops").stdout)["tabId"]
+        receipt_r2 = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.feed.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                drift_tab,
+                "--key",
+                make_key("r2-fallback"),
+            ).stdout
+        )
+        assert receipt_r2["state"] == "ok", receipt_r2
+        assert receipt_r2["rungUsed"] == "ui_macro", receipt_r2
+        assert "network_tap" in receipt_r2["degradedFrom"], receipt_r2
+        assert receipt_r2["output"]["items"][0]["id"] == "dom-1", receipt_r2
+        cli("close", drift_tab)
+
+        # 8. ConfirmedWriteSafety + AtMostOnceSubjectFence on write_confirmed capability.
+        write_pkg_dir = Path(home) / "pkg-write"
+        write_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (write_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.post.create@1",
+                    "summary": "Publish a short note after two-phase confirmation.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/compose",
+                    "safety": "write_confirmed",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#viewer-handle",
+                    },
+                    "parameters": [
+                        {"name": "text", "type": "string", "required": True, "summary": "Note body."}
+                    ],
+                    "rung2Steps": [
+                        {"kind": "wait_for", "locator": {"testId": "postInput"}, "timeoutMs": 4000},
+                        {"kind": "fill", "locator": {"testId": "postInput"}, "paramName": "text"},
+                        {"kind": "click", "locator": {"testId": "publishBtn"}},
+                    ],
+                    "writeReadbackDomJS": """
+                        await new Promise((r) => setTimeout(r, 120));
+                        const el = document.getElementById('publish-status');
+                        return {
+                          createdId: el ? (el.getAttribute('data-created-id') || '') : '',
+                          echoedText: el ? (el.textContent || '').trim() : ''
+                        };
+                    """,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (write_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'verify_readback') {
+                const dom = envelope.payload && envelope.payload.domReadback ? envelope.payload.domReadback : {};
+                if (dom.createdId && dom.echoedText === envelope.params.text) {
+                  return { status: 'applied', output: { id: dom.createdId, text: dom.echoedText } };
+                }
+                return { status: 'unknown', reason: 'readback_inconclusive' };
+              }
+              return { ok: false, reason: 'unsupported_mode' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (write_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "verify_ok",
+                        "mode": "verify_readback",
+                        "params": {"text": "Ship release"},
+                        "rawPayload": {
+                            "dispatchResponse": None,
+                            "domReadback": {"createdId": "post-1", "echoedText": "Ship release"},
+                        },
+                        "expectedOutput": {
+                            "status": "applied",
+                            "output": {"id": "post-1", "text": "Ship release"},
+                        },
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(write_pkg_dir))
+
+        compose_tab = json.loads(cli("open", f"{site_origin}/compose", "--profile", "ops").stdout)["tabId"]
+
+        # Calling `op run` on a write capability prepares a plan without dispatching any side effect.
+        prepared = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.post.create@1",
+                "--profile",
+                "ops",
+                "--tab",
+                compose_tab,
+                "--key",
+                make_key("write-1"),
+                "--params",
+                json.dumps({"text": "Hello from verified write"}),
+            ).stdout
+        )
+        assert prepared["state"] == "confirm_required" and prepared.get("planId"), prepared
+        assert published_posts == [], f"unconfirmed write must never dispatch: {published_posts}"
+
+        confirmed = json.loads(
+            cli(
+                "op",
+                "confirm",
+                prepared["planId"],
+                "--tab",
+                compose_tab,
+                "--no-prompt",
+            ).stdout
+        )
+        assert confirmed["state"] == "ok", confirmed
+        assert published_posts == ["Hello from verified write"], published_posts
+
+        # Force indeterminate readback and verify AtMostOnceSubjectFence blocks a second write until reconciled.
+        force_indeterminate_readback = True
+        cli("navigate", compose_tab, f"{site_origin}/compose")
+        plan_2 = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.post.create@1",
+                "--profile",
+                "ops",
+                "--tab",
+                compose_tab,
+                "--key",
+                make_key("write-2"),
+                "--params",
+                json.dumps({"text": "Indeterminate note"}),
+            ).stdout
+        )
+        assert plan_2["state"] == "confirm_required", plan_2
+        indeterminate = json.loads(
+            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--no-prompt").stdout
+        )
+        assert indeterminate["state"] == "unknown", indeterminate
+
+        plan_3 = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.post.create@1",
+                "--profile",
+                "ops",
+                "--tab",
+                compose_tab,
+                "--key",
+                make_key("write-3"),
+                "--params",
+                json.dumps({"text": "Blocked while fenced"}),
+            ).stdout
+        )
+        blocked = cli("op", "confirm", plan_3["planId"], "--tab", compose_tab, "--no-prompt", expect_ok=False)
+        assert blocked.returncode != 0, f"expected unsettled write fence to reject second dispatch: {blocked.stdout}"
+        assert len(published_posts) == 2, published_posts
+
+        reconciled = json.loads(
+            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
+        )
+        assert reconciled["state"] == "ok", reconciled
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a tap, Rung 2 bailout, and write fencing")
+    finally:
+        server.shutdown()
+        daemon.terminate()
+        try:
+            daemon.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            daemon.kill()
+            daemon.wait()

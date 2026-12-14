@@ -382,7 +382,7 @@ final class McpDispatcherTests: XCTestCase {
         // 4. tools/list verifies the canonical tools
         let listResp = await dispatcher.handle(McpRequest(id: .int(2), method: "tools/list"))
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 22)
+        XCTAssertEqual(tools.count, 27)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -407,6 +407,11 @@ final class McpDispatcherTests: XCTestCase {
             "browser_history_search",
             "browser_request_handoff",
             "browser_handoff_status",
+            "browser_scroll",
+            "browser_op_list",
+            "browser_op_run",
+            "browser_op_prepare",
+            "browser_op_test",
         ])
 
         // 5. browser_open

@@ -67,6 +67,10 @@ private func printHelp() {
       type <tabId> <ref> <text> --epoch <N> [--submit]
                                             Type text into an element ref at snapshot epoch N
       press <tabId> <key>                   Dispatch a keyboard key press (e.g. Enter, Escape, Tab)
+      scroll <tabId> [--direction down|up] [--pages <N>] [--count <N>] [--selector <css>] [--count-selector <css>]
+                                            Scroll a tab or container and pump animation frames for virtualized lists
+      op <list|inspect|test|install|run|prepare|confirm> [options]
+                                            Discover, grade, install, and execute 4-rung site capabilities
       wait <tabId> [--selector <css>] [--text <str>] [--timeout <secs>]
                                             Wait until a selector and/or text appears (default timeout: 10s)
       back <tabId>                          Navigate backward in tab history
@@ -1380,6 +1384,66 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
         return executeRPC(daemonURL: base, command: .press(tabId: pos[0], key: pos[1]))
 
+    case "scroll":
+        let pos = positionalArgs(
+            in: args,
+            valueFlags: ["--url", "--direction", "--pages", "--count", "--selector", "--count-selector", "--settle-ms"]
+        )
+        guard let tabId = pos.first else {
+            logStderr("Usage: vapor-browser scroll <tabId> [--direction down|up] [--pages <N>] [--count <N>] [--selector <css>] [--count-selector <css>] [--settle-ms <ms>]")
+            return 2
+        }
+        let direction = flagValue("--direction", in: args) ?? (hasFlag(["--up"], in: args) ? "up" : "down")
+        let pages: Double
+        if let rawPages = flagValue("--pages", in: args) {
+            guard let parsed = Double(rawPages), parsed.isFinite else {
+                logStderr("Invalid --pages value '\(rawPages)'.")
+                return 2
+            }
+            pages = parsed
+        } else {
+            pages = 1.0
+        }
+        let count: Int
+        if let rawCount = flagValue("--count", in: args) {
+            guard let parsed = Int(rawCount) else {
+                logStderr("Invalid --count value '\(rawCount)'.")
+                return 2
+            }
+            count = parsed
+        } else {
+            count = 1
+        }
+        let settleMs: Int
+        if let rawSettle = flagValue("--settle-ms", in: args) {
+            guard let parsed = Int(rawSettle) else {
+                logStderr("Invalid --settle-ms value '\(rawSettle)'.")
+                return 2
+            }
+            settleMs = parsed
+        } else {
+            settleMs = 250
+        }
+        do {
+            let req = try ScrollRequest(
+                tabId: tabId,
+                direction: direction,
+                pages: pages,
+                count: count,
+                selector: flagValue("--selector", in: args),
+                countSelector: flagValue("--count-selector", in: args),
+                settleMs: settleMs
+            ).validated()
+            let timeout = max(30.0, Double(req.count * max(req.settleMs, 50)) / 1000.0 + 15.0)
+            return executeRPC(daemonURL: base, command: .scroll(req), timeoutSeconds: timeout)
+        } catch {
+            logStderr(error.localizedDescription)
+            return 2
+        }
+
+    case "op":
+        return runSiteCapabilityCLI(args: args, daemonURL: base, hasExplicitDaemonURL: flagValue("--url", in: args) != nil)
+
     case "wait":
         let pos = positionalArgs(in: args, valueFlags: ["--url", "--selector", "--text", "--timeout"])
         guard let tabId = pos.first else {
@@ -1544,6 +1608,261 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
 
     default:
         logStderr("Unknown command '\(command)'. Run `vapor-browser --help` for usage.")
+        return 2
+    }
+}
+
+private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicitDaemonURL: Bool) -> Int32 {
+    guard let action = args.first else {
+        logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm> [options]")
+        return 2
+    }
+    let sub = Array(args.dropFirst())
+    do {
+        switch action {
+        case "list":
+            let domain = flagValue("--domain", in: sub)
+            if !hasExplicitDaemonURL {
+                let semaphore = DispatchSemaphore(value: 0)
+                nonisolated(unsafe) var outcome: Result<[CapabilitySummary], Error> = .success([])
+                Task.detached {
+                    do {
+                        outcome = .success(try await SiteCapabilityStore.shared.list(domain: domain))
+                    } catch {
+                        outcome = .failure(error)
+                    }
+                    semaphore.signal()
+                }
+                semaphore.wait()
+                let items = try outcome.get()
+                printPrettyJSON(try JSONValue.fromEncodable(items))
+                return 0
+            }
+            return executeRPC(daemonURL: daemonURL, command: .opList(domain: domain))
+
+        case "inspect":
+            let pos = positionalArgs(in: sub, valueFlags: ["--url"])
+            guard let rawId = pos.first else {
+                logStderr("Usage: vapor-browser op inspect <capability-id>")
+                return 2
+            }
+            let capId = try CapabilityId(validating: rawId)
+            if !hasExplicitDaemonURL {
+                let semaphore = DispatchSemaphore(value: 0)
+                nonisolated(unsafe) var outcome: Result<CapabilityPackage, Error>?
+                Task.detached {
+                    do {
+                        outcome = .success(try await SiteCapabilityStore.shared.inspect(id: capId))
+                    } catch {
+                        outcome = .failure(error)
+                    }
+                    semaphore.signal()
+                }
+                semaphore.wait()
+                let pkg = try outcome!.get()
+                printPrettyJSON(try JSONValue.fromEncodable(pkg))
+                return 0
+            }
+            return executeRPC(daemonURL: daemonURL, command: .opInspect(id: capId))
+
+        case "test":
+            let dirPath = flagValue("--dir", in: sub) ?? flagValue("--from", in: sub)
+            let pos = positionalArgs(in: sub, valueFlags: ["--url", "--dir", "--from"])
+            if let dirPath {
+                let pkg = try SiteCapabilityCommand.loadPackageDirectory(at: dirPath)
+                let report = try SiteCapabilityStore.grade(package: pkg)
+                printPrettyJSON(try JSONValue.fromEncodable(report))
+                return report.passed ? 0 : 1
+            }
+            if let rawId = pos.first {
+                let capId = try CapabilityId(validating: rawId)
+                if hasExplicitDaemonURL {
+                    switch sendDaemonRPC(daemonURL: daemonURL, command: .opTest(id: capId)) {
+                    case .failure(let err):
+                        logStderr("RPC failed: \(err.localizedDescription)")
+                        return 1
+                    case .success(let res):
+                        guard res.ok, let data = res.data else {
+                            logStderr("Error: \(res.error ?? "Unknown error")")
+                            return 1
+                        }
+                        printPrettyJSON(data)
+                        return data["passed"]?.boolValue == true ? 0 : 1
+                    }
+                }
+                let semaphore = DispatchSemaphore(value: 0)
+                nonisolated(unsafe) var outcome: Result<CapabilityGradeReport, Error>?
+                Task.detached {
+                    do {
+                        let pkg = try await SiteCapabilityStore.shared.inspect(id: capId)
+                        outcome = .success(try SiteCapabilityStore.grade(package: pkg))
+                    } catch {
+                        outcome = .failure(error)
+                    }
+                    semaphore.signal()
+                }
+                semaphore.wait()
+                let report = try outcome!.get()
+                printPrettyJSON(try JSONValue.fromEncodable(report))
+                return report.passed ? 0 : 1
+            }
+            // Grade every registered capability offline in-process.
+            let semaphore = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var allOutcome: Result<[CapabilityGradeReport], Error> = .success([])
+            Task.detached {
+                do {
+                    let summaries = try await SiteCapabilityStore.shared.list(domain: nil)
+                    var reports: [CapabilityGradeReport] = []
+                    for item in summaries {
+                        let pkg = try await SiteCapabilityStore.shared.inspect(id: item.id)
+                        reports.append(try SiteCapabilityStore.grade(package: pkg))
+                    }
+                    allOutcome = .success(reports)
+                } catch {
+                    allOutcome = .failure(error)
+                }
+                semaphore.signal()
+            }
+            semaphore.wait()
+            let reports = try allOutcome.get()
+            printPrettyJSON(try JSONValue.fromEncodable(reports))
+            return reports.allSatisfy(\.passed) ? 0 : 1
+
+        case "install":
+            guard let dirPath = flagValue("--dir", in: sub) ?? flagValue("--from", in: sub) else {
+                logStderr("Usage: vapor-browser op install --dir <package-dir>")
+                return 2
+            }
+            let pkg = try SiteCapabilityCommand.loadPackageDirectory(at: dirPath)
+            return executeRPC(daemonURL: daemonURL, command: .opInstall(package: pkg))
+
+        case "run":
+            let pos = positionalArgs(
+                in: sub,
+                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--max-rung"]
+            )
+            guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
+                logStderr("Usage: vapor-browser op run <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--max-rung <rung>] [--recover]")
+                return 2
+            }
+            let capId = try CapabilityId(validating: rawId)
+            let normalizedProfile = try StoreId.normalizeProfile(targetProfile)
+            let recover = hasFlag(["--recover"], in: sub)
+            let key: String
+            if let explicitKey = flagValue("--key", in: sub) {
+                guard SiteCapabilityCommand.isValidReceiptKey(explicitKey) else {
+                    logStderr("Error: --key must be a 64-character lowercase hex digest.")
+                    return 2
+                }
+                key = explicitKey
+            } else {
+                guard !recover else {
+                    logStderr("Error: --key is required with --recover.")
+                    return 2
+                }
+                key = SiteCapabilityCommand.freshReceiptKey()
+            }
+            let params: [String: JSONValue]
+            if let rawParams = flagValue("--params", in: sub) ?? flagValue("--json", in: sub) {
+                guard let decoded = try? JSONDecoder().decode(JSONValue.self, from: Data(rawParams.utf8)),
+                      let obj = decoded.objectValue
+                else {
+                    logStderr("Error: --params must be a JSON object.")
+                    return 2
+                }
+                params = obj
+            } else {
+                params = [:]
+            }
+            let maxRung: CapabilityRung?
+            if let rawMax = flagValue("--max-rung", in: sub) {
+                guard let parsed = CapabilityRung(rawValue: rawMax) else {
+                    logStderr("Error: Invalid --max-rung '\(rawMax)'.")
+                    return 2
+                }
+                maxRung = parsed
+            } else {
+                maxRung = nil
+            }
+            let req = CapabilityRunRequest(
+                key: key,
+                capability: capId,
+                profile: normalizedProfile,
+                tabId: flagValue("--tab", in: sub),
+                expectedSubject: flagValue("--subject", in: sub),
+                params: params,
+                maxRung: maxRung,
+                recover: recover
+            )
+            return executeRPC(daemonURL: daemonURL, command: .opRun(req), timeoutSeconds: 120)
+
+        case "prepare":
+            let pos = positionalArgs(
+                in: sub,
+                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json"]
+            )
+            guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
+                logStderr("Usage: vapor-browser op prepare <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>]")
+                return 2
+            }
+            let capId = try CapabilityId(validating: rawId)
+            let normalizedProfile = try StoreId.normalizeProfile(targetProfile)
+            let key: String
+            if let explicitKey = flagValue("--key", in: sub) {
+                guard SiteCapabilityCommand.isValidReceiptKey(explicitKey) else {
+                    logStderr("Error: --key must be a 64-character lowercase hex digest.")
+                    return 2
+                }
+                key = explicitKey
+            } else {
+                key = SiteCapabilityCommand.freshReceiptKey()
+            }
+            let params: [String: JSONValue]
+            if let rawParams = flagValue("--params", in: sub) ?? flagValue("--json", in: sub) {
+                guard let decoded = try? JSONDecoder().decode(JSONValue.self, from: Data(rawParams.utf8)),
+                      let obj = decoded.objectValue
+                else {
+                    logStderr("Error: --params must be a JSON object.")
+                    return 2
+                }
+                params = obj
+            } else {
+                params = [:]
+            }
+            let req = CapabilityPrepareRequest(
+                key: key,
+                capability: capId,
+                profile: normalizedProfile,
+                tabId: flagValue("--tab", in: sub),
+                expectedSubject: flagValue("--subject", in: sub),
+                params: params
+            )
+            return executeRPC(daemonURL: daemonURL, command: .opPrepare(req), timeoutSeconds: 60)
+
+        case "confirm":
+            let pos = positionalArgs(in: sub, valueFlags: ["--url", "--tab", "--reconcile"])
+            guard let planId = pos.first else {
+                logStderr("Usage: vapor-browser op confirm <plan-id> [--tab <tabId>] [--cancel] [--no-prompt] [--reconcile applied|absent]")
+                return 2
+            }
+            let cancel = hasFlag(["--cancel"], in: sub)
+            let noPrompt = hasFlag(["--no-prompt"], in: sub)
+            let reconcile = flagValue("--reconcile", in: sub)
+            let req = CapabilityConfirmRequest(
+                planId: planId,
+                tabId: flagValue("--tab", in: sub),
+                approve: !cancel,
+                promptInWindow: !noPrompt && !cancel && reconcile == nil,
+                reconcileReadback: reconcile
+            )
+            return executeRPC(daemonURL: daemonURL, command: .opConfirm(req), timeoutSeconds: 3600)
+
+        default:
+            logStderr("Unknown op subcommand '\(action)'. Expected: list, inspect, test, install, run, prepare, or confirm.")
+            return 2
+        }
+    } catch {
+        logStderr(error.localizedDescription)
         return 2
     }
 }

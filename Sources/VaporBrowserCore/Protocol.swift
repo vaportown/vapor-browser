@@ -608,7 +608,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                 "additionalProperties": .bool(false),
             ])
         ),
-    ] + [BrowserReadCommand.tool] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool)
+    ] + [BrowserReadCommand.tool] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool) + SiteCapabilityCommand.allCases.map(\.tool)
 }
 
 // MARK: - Daemon HTTP / RPC Protocol Types
@@ -646,6 +646,22 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case listPasskeys(profile: String)
     /// Deletes one of a persistent profile's passkeys from this Mac (CLI only).
     case deletePasskey(profile: String, credentialId: String)
+    /// Scrolls an open tab or scrollable container while pumping animation frames for offscreen feeds.
+    case scroll(ScrollRequest)
+    /// Lists built-in and user-installed site capabilities.
+    case opList(domain: String?)
+    /// Inspects a site capability package by identifier.
+    case opInspect(id: CapabilityId)
+    /// Grades a site capability package's offline fixtures in QuickJS.
+    case opTest(id: CapabilityId)
+    /// Installs a pre-loaded user capability package (CLI only; zero caller file paths in daemon).
+    case opInstall(package: CapabilityPackage)
+    /// Runs a site capability across the 4-rung escalation ladder.
+    case opRun(CapabilityRunRequest)
+    /// Prepares a two-phase confirmed write plan.
+    case opPrepare(CapabilityPrepareRequest)
+    /// Confirms, cancels, or reconciles a prepared write plan (CLI only).
+    case opConfirm(CapabilityConfirmRequest)
 }
 
 /// A saved passkey as `vapor-browser passkeys` lists it: no key material and no user handle.
@@ -836,6 +852,14 @@ public protocol BrowserEngine: Sendable {
     func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult
     func listPasskeys(profile: String) async throws -> [PasskeySummary]
     func deletePasskey(profile: String, credentialId: String) async throws -> Bool
+    func scroll(request: ScrollRequest) async throws -> ScrollResult
+    func opList(domain: String?) async throws -> [CapabilitySummary]
+    func opInspect(id: CapabilityId) async throws -> CapabilityPackage
+    func opTest(id: CapabilityId?, package: CapabilityPackage?) async throws -> CapabilityGradeReport
+    func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary
+    func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt
+    func opPrepare(request: CapabilityPrepareRequest) async throws -> CapabilityReceipt
+    func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt
 }
 
 public extension BrowserEngine {
@@ -857,6 +881,46 @@ public extension BrowserEngine {
 
     func deletePasskey(profile: String, credentialId: String) async throws -> Bool {
         throw BrowserEngineError.unsupported("passkeys delete")
+    }
+
+    func scroll(request: ScrollRequest) async throws -> ScrollResult {
+        throw BrowserEngineError.unsupported("scroll")
+    }
+
+    func opList(domain: String?) async throws -> [CapabilitySummary] {
+        try await SiteCapabilityStore.shared.list(domain: domain)
+    }
+
+    func opInspect(id: CapabilityId) async throws -> CapabilityPackage {
+        try await SiteCapabilityStore.shared.inspect(id: id)
+    }
+
+    func opTest(id: CapabilityId?, package: CapabilityPackage?) async throws -> CapabilityGradeReport {
+        let target: CapabilityPackage
+        if let package {
+            target = package
+        } else if let id {
+            target = try await SiteCapabilityStore.shared.inspect(id: id)
+        } else {
+            throw SiteCapabilityProblem("Provide a capability identifier to test.")
+        }
+        return try SiteCapabilityStore.grade(package: target)
+    }
+
+    func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary {
+        throw BrowserEngineError.unsupported("op install")
+    }
+
+    func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt {
+        throw BrowserEngineError.unsupported("op run")
+    }
+
+    func opPrepare(request: CapabilityPrepareRequest) async throws -> CapabilityReceipt {
+        throw BrowserEngineError.unsupported("op prepare")
+    }
+
+    func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt {
+        throw BrowserEngineError.unsupported("op confirm")
     }
 
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
@@ -1141,6 +1205,35 @@ public struct McpDispatcher: Sendable {
                 }
                 let msg = try await engine.showWindow(tabId: tabId, visible: visible, message: message)
                 return .success(.object(["message": .string(msg)]))
+            case .scroll(let request):
+                let res = try await engine.scroll(request: request)
+                return .success(try JSONValue.fromEncodable(res))
+            case .opList(let domain):
+                let items = try await engine.opList(domain: domain)
+                return .success(try JSONValue.fromEncodable(items))
+            case .opInspect(let id):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                let pkg = try await engine.opInspect(id: id)
+                return .success(try JSONValue.fromEncodable(pkg))
+            case .opTest(let id):
+                let report = try await engine.opTest(id: id, package: nil)
+                return .success(try JSONValue.fromEncodable(report))
+            case .opInstall(let package):
+                guard permitsLocalHistory else { return .failure("Installing capabilities requires a local or authenticated listener.") }
+                let summary = try await engine.opInstall(package: package)
+                return .success(try JSONValue.fromEncodable(summary))
+            case .opRun(let request):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                let receipt = try await engine.opRun(request: request)
+                return .success(try JSONValue.fromEncodable(receipt))
+            case .opPrepare(let request):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                let receipt = try await engine.opPrepare(request: request)
+                return .success(try JSONValue.fromEncodable(receipt))
+            case .opConfirm(let request):
+                guard permitsLocalHistory else { return .failure("Confirming writes requires a local or authenticated listener.") }
+                let receipt = try await engine.opConfirm(request: request)
+                return .success(try JSONValue.fromEncodable(receipt))
             }
         } catch {
             return .failure(error.localizedDescription)
@@ -1191,6 +1284,8 @@ public struct McpDispatcher: Sendable {
             command = try workflow.command(arguments: args)
         } else if let session = SessionCommand.allCases.first(where: { $0.toolName == name }) {
             command = try session.command(args)
+        } else if let siteCap = SiteCapabilityCommand.allCases.first(where: { $0.toolName == name }) {
+            command = try siteCap.command(args)
         } else {
             command = nil
         }

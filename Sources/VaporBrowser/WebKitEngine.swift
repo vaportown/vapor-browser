@@ -405,9 +405,17 @@ private final class TabDiagnosticsMessageHandler: NSObject, WKScriptMessageHandl
     }
 }
 
+/// Hook allowing `WebKitNetworkTap` to install its `.atDocumentStart` script and handler on every tab.
+@MainActor
+protocol TabNetworkTapAttachment: AnyObject {
+    func bind(owner: TabHandle)
+    func uninstall(from controller: WKUserContentController)
+}
+
 /// Live WebKit tab container pairing a `WKWebView` with an offscreen/hidden `NSWindow`.
 @MainActor
 final class TabHandle {
+    static var makeNetworkTap: (@MainActor (WKUserContentController) -> (any TabNetworkTapAttachment))?
     let tabId: String
     let profile: String
     let window: NSWindow
@@ -415,6 +423,9 @@ final class TabHandle {
     let footerView: HandoffFooterView
     let delegate: TabNavigationDelegate
     var diagnostics = TabDiagnosticBuffer(capacity: 100)
+    var networkTapExchanges: [NetworkTapExchange] = []
+    var networkTapNextSequence: UInt64 = 1
+    private var networkTapAttachment: (any TabNetworkTapAttachment)?
     var lastActiveAtMs: UInt64
     var inFlightCount: Int = 0
     var onWindowHidden: (() -> Void)?
@@ -466,6 +477,7 @@ final class TabHandle {
 
         let diagHandler = TabDiagnosticsMessageHandler()
         userContentController.add(diagHandler, name: TabDiagnosticsMessageHandler.handlerName)
+        let tapAttachment = Self.makeNetworkTap?(userContentController)
 
         // Vapor Browser is the page's passkey provider. Persistent profiles keep passkeys in the
         // login keychain; an ephemeral tab keeps them in memory until it closes.
@@ -507,6 +519,8 @@ final class TabHandle {
         }
 
         diagHandler.owner = self
+        self.networkTapAttachment = tapAttachment
+        tapAttachment?.bind(owner: self)
         delegate.onDiagnostic = { [weak self] entry in
             self?.diagnostics.append(entry)
         }
@@ -646,6 +660,9 @@ final class TabHandle {
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: TabDiagnosticsMessageHandler.handlerName
         )
+        networkTapAttachment?.uninstall(from: webView.configuration.userContentController)
+        networkTapAttachment = nil
+        networkTapExchanges.removeAll()
         passkeyBridge.uninstall(from: webView.configuration.userContentController)
         ephemeralPasskeys?.removeAll()
         delegate.onMainFrameNavigationStart = nil
@@ -715,6 +732,7 @@ public final class WebKitEngine: BrowserEngine {
     ) {
         self.reaperPolicy = reaperPolicy
         self.profileIndex = profileIndex
+        WebKitNetworkTap.installHook()
         // WebKit initializes its main RunLoop when the first API object is created.
         // `WKWebsiteDataStore.allDataStoreIdentifiers` resumes on that RunLoop, so with
         // zero tabs open, `profilesSummary()` would otherwise segfault the daemon.
@@ -1427,6 +1445,27 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     func workflowTab(_ id: String) throws -> TabHandle { try requireTabHandle(tabId: id) }
+
+    func openTabHandles(profile: String?) -> [TabHandle] {
+        tabOrder.compactMap { id in
+            guard let handle = tabs[id] else { return nil }
+            if let profile, handle.profile != profile { return nil }
+            return handle
+        }
+    }
+
+    func withBusyTab<T>(tabId: String, _ body: @MainActor (TabHandle) async throws -> T) async throws -> T {
+        let handle = try requireTabHandle(tabId: tabId)
+        return try await withActiveTab(handle) {
+            try await body(handle)
+        }
+    }
+
+    func bumpSnapshotEpochOnScroll(tabId: String) {
+        if let currentURL = tabs[tabId]?.webView.url?.absoluteString {
+            _ = try? ledger.navigate(tabId: tabId, url: currentURL)
+        }
+    }
 
     func invalidateWorkflowRefs(_ handle: TabHandle) throws {
         _ = try ledger.navigate(tabId: handle.tabId, url: handle.webView.url?.absoluteString ?? "")

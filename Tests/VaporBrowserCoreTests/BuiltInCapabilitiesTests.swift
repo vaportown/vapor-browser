@@ -1,0 +1,119 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import Foundation
+import VaporBrowserCore
+import XCTest
+
+final class BuiltInCapabilitiesTests: XCTestCase {
+    func testCatalogContainsSixValidatedStarterCapabilities() throws {
+        let packages = BuiltInCapabilities.all
+        XCTAssertEqual(packages.count, 6)
+
+        let expectedIds = [
+            "x.timeline.read@1",
+            "x.thread.read@1",
+            "x.bookmarks.read@1",
+            "x.post.create@1",
+            "ahrefs.keywords.overview@1",
+            "gsc.performance.queries@1",
+        ]
+        XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
+
+        for package in packages {
+            XCTAssertEqual(package.source, .builtIn)
+            XCTAssertNoThrow(try package.manifest.validate())
+            XCTAssertFalse(package.fixtures.isEmpty, "Expected offline fixtures for \(package.manifest.id)")
+            XCTAssertEqual(package.revisionDigest.utf8.count, 64)
+        }
+    }
+
+    func testEveryStarterPackagePassesOfflineFixtureGrading() throws {
+        for package in BuiltInCapabilities.all {
+            let report = try SiteCapabilityStore.grade(package: package)
+            XCTAssertTrue(
+                report.passed,
+                "Capability \(package.manifest.id) failed grading: \(report.results)"
+            )
+            XCTAssertGreaterThan(report.totalFixtures, 0)
+            XCTAssertEqual(report.passedFixtures, report.totalFixtures)
+            for fixtureResult in report.results {
+                XCTAssertTrue(
+                    fixtureResult.passed,
+                    "Fixture \(fixtureResult.name) on \(package.manifest.id) failed: \(fixtureResult.detail ?? "")"
+                )
+            }
+        }
+    }
+
+    func testSchemaDriftTriggersReadOnlyBailoutWhileValidEmptyTimelineSucceeds() throws {
+        let timeline = BuiltInCapabilities.xTimelineReadV1
+
+        let corruptedEnvelope: JSONValue = .object([
+            "mode": .string("project_network"),
+            "capability": .string(timeline.manifest.id.rawValue),
+            "params": .object(["maxItems": .int(10)]),
+            "payload": .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeTimeline"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "unexpected_container": .array([]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ])
+        let bailoutResult = try EngramSandbox.transform(module: timeline.moduleSource, input: corruptedEnvelope)
+        XCTAssertEqual(bailoutResult["ok"], .bool(false))
+        XCTAssertFalse((bailoutResult["reason"]?.stringValue ?? "").isEmpty)
+
+        let emptyValidEnvelope: JSONValue = .object([
+            "mode": .string("project_network"),
+            "capability": .string(timeline.manifest.id.rawValue),
+            "params": .object(["maxItems": .int(10)]),
+            "payload": .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeTimeline"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ])
+        let emptyResult = try EngramSandbox.transform(module: timeline.moduleSource, input: emptyValidEnvelope)
+        XCTAssertEqual(emptyResult["ok"], .bool(true))
+        XCTAssertEqual(emptyResult["inspectedCount"], .int(0))
+        XCTAssertEqual(emptyResult["output"], .object(["items": .array([])]))
+    }
+
+    func testPostCreateVerifyReadbackDistinguishesValidationRejectionFromUnknown() throws {
+        let postCreate = BuiltInCapabilities.xPostCreateV1
+
+        let absentEnvelope: JSONValue = .object([
+            "mode": .string("verify_readback"),
+            "capability": .string(postCreate.manifest.id.rawValue),
+            "params": .object(["text": .string("Duplicate status body")]),
+            "payload": .object([
+                "dispatchResponse": .null,
+                "domReadback": .object([
+                    "composerOpen": .bool(true),
+                    "composerError": .string("Duplicate status rejected by composer."),
+                ]),
+            ]),
+        ])
+        let absentResult = try EngramSandbox.transform(module: postCreate.moduleSource, input: absentEnvelope)
+        XCTAssertEqual(absentResult["status"], .string("absent"))
+        XCTAssertEqual(absentResult["output"], .null)
+    }
+}

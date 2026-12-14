@@ -1,0 +1,2795 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import CryptoKit
+import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
+
+/// Coordinates versioned site capability discovery, offline QuickJS fixture grading,
+/// monotonic four-rung read execution, and two-phase `EngramLedger` confirmed writes.
+public actor SiteCapabilityStore {
+    public static let shared = SiteCapabilityStore()
+
+    /// Write plan validity window in milliseconds (15 minutes).
+    static let writePlanTTLMs: UInt64 = 15 * 60 * 1000
+
+    private static let redactedPlaceholder = "[REDACTED]"
+    private static let sensitiveFieldNames: Set<String> = [
+        "authorization",
+        "cookie",
+        "set_cookie",
+        "access_token",
+        "refresh_token",
+        "auth_token",
+        "session_token",
+        "csrf_token",
+        "x_csrf_token",
+        "api_key",
+        "apikey",
+        "client_secret",
+        "password",
+        "secret",
+        "bearer",
+    ]
+
+    private let capabilitiesRootURL: URL
+    private let historyStore: BrowserHistoryStore
+    private let builtInPackagesById: [CapabilityId: CapabilityPackage]
+    private let transformEvaluator: @Sendable (String, JSONValue) throws -> JSONValue
+
+    public init(
+        capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
+        historyStore: BrowserHistoryStore = .shared,
+        builtInPackages: [CapabilityPackage]? = nil
+    ) {
+        self.init(
+            capabilitiesRootURL: capabilitiesRootURL,
+            historyStore: historyStore,
+            builtInPackages: builtInPackages,
+            transformEvaluator: { module, input in
+                try EngramSandbox.transform(module: module, input: input)
+            }
+        )
+    }
+
+    init(
+        capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
+        historyStore: BrowserHistoryStore = .shared,
+        builtInPackages: [CapabilityPackage]? = nil,
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) {
+        self.capabilitiesRootURL = capabilitiesRootURL
+        self.historyStore = historyStore
+        let defaults = builtInPackages ?? BuiltInCapabilities.all
+        var catalog: [CapabilityId: CapabilityPackage] = [:]
+        for package in defaults {
+            catalog[package.manifest.id] = package
+        }
+        self.builtInPackagesById = catalog
+        self.transformEvaluator = transformEvaluator
+    }
+
+    // MARK: - Nonisolated Utilities & Offline Grading
+
+    public nonisolated static func defaultCapabilitiesRootURL() -> URL {
+        let home: URL
+        if let configuredHome = ProcessInfo.processInfo.environment["HOME"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !configuredHome.isEmpty
+        {
+            home = URL(fileURLWithPath: configuredHome, isDirectory: true)
+        } else {
+            home = FileManager.default.homeDirectoryForCurrentUser
+        }
+        return home
+            .appendingPathComponent(".config", isDirectory: true)
+            .appendingPathComponent("vapor-browser", isDirectory: true)
+            .appendingPathComponent("capabilities", isDirectory: true)
+    }
+
+    public nonisolated static func currentTimeMs() -> UInt64 {
+        let rawMs = Date().timeIntervalSince1970 * 1000.0
+        guard rawMs.isFinite, rawMs > 0 else { return 0 }
+        return UInt64(rawMs.rounded())
+    }
+
+    public nonisolated static func scrubSecrets(_ value: JSONValue) -> JSONValue {
+        switch value {
+        case .object(let fields):
+            var scrubbed: [String: JSONValue] = [:]
+            scrubbed.reserveCapacity(fields.count)
+            for (key, child) in fields {
+                let normalizedKey = key
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .lowercased()
+                    .replacingOccurrences(of: "-", with: "_")
+                if sensitiveFieldNames.contains(normalizedKey) {
+                    scrubbed[key] = .string(redactedPlaceholder)
+                } else {
+                    scrubbed[key] = scrubSecrets(child)
+                }
+            }
+            return .object(scrubbed)
+        case .array(let items):
+            return .array(items.map(scrubSecrets))
+        case .string(let text):
+            let trimmedLeading = text.drop { $0 == " " || $0 == "\t" }
+            if trimmedLeading.lowercased().hasPrefix("bearer ") {
+                return .string(redactedPlaceholder)
+            }
+            return value
+        case .null, .bool, .int, .double:
+            return value
+        }
+    }
+
+    public nonisolated static func grade(package: CapabilityPackage) throws -> CapabilityGradeReport {
+        try grade(package: package) { module, input in
+            try EngramSandbox.transform(module: module, input: input)
+        }
+    }
+
+    nonisolated static func grade(
+        package: CapabilityPackage,
+        transformEvaluator: (String, JSONValue) throws -> JSONValue
+    ) throws -> CapabilityGradeReport {
+        try package.manifest.validate()
+        guard !package.fixtures.isEmpty else {
+            return CapabilityGradeReport(
+                id: package.manifest.id,
+                revisionDigest: package.revisionDigest,
+                passed: false,
+                totalFixtures: 0,
+                passedFixtures: 0,
+                results: []
+            )
+        }
+
+        let supportedModes: Set<String> = [
+            "project_network",
+            "project_dom",
+            "build_fetch",
+            "verify_readback",
+        ]
+
+        var results: [CapabilityFixtureResult] = []
+        results.reserveCapacity(package.fixtures.count)
+        var passedCount = 0
+
+        for fixture in package.fixtures {
+            guard supportedModes.contains(fixture.mode) else {
+                results.append(
+                    CapabilityFixtureResult(
+                        name: fixture.name,
+                        mode: fixture.mode,
+                        passed: false,
+                        detail: "Unsupported fixture mode '\(fixture.mode)'."
+                    )
+                )
+                continue
+            }
+
+            let mergedParams = mergedFixtureParameters(
+                manifest: package.manifest,
+                supplied: fixture.params
+            )
+            let envelope: JSONValue = .object([
+                "mode": .string(fixture.mode),
+                "capability": .string(package.manifest.id.rawValue),
+                "params": .object(mergedParams),
+                "payload": fixture.rawPayload,
+            ])
+
+            let evaluated: JSONValue
+            do {
+                evaluated = try transformEvaluator(package.moduleSource, envelope)
+            } catch let sandboxError as EngramSandboxError where sandboxError == .unavailable {
+                throw sandboxError
+            } catch {
+                results.append(
+                    CapabilityFixtureResult(
+                        name: fixture.name,
+                        mode: fixture.mode,
+                        passed: false,
+                        detail: error.localizedDescription
+                    )
+                )
+                continue
+            }
+
+            let check = verifyFixtureOutput(
+                mode: fixture.mode,
+                actual: evaluated,
+                expectedOutput: fixture.expectedOutput,
+                expectedInspectedCount: fixture.expectedInspectedCount
+            )
+            if check.passed {
+                passedCount += 1
+            }
+            results.append(
+                CapabilityFixtureResult(
+                    name: fixture.name,
+                    mode: fixture.mode,
+                    passed: check.passed,
+                    detail: check.detail
+                )
+            )
+        }
+
+        return CapabilityGradeReport(
+            id: package.manifest.id,
+            revisionDigest: package.revisionDigest,
+            passed: passedCount == package.fixtures.count,
+            totalFixtures: package.fixtures.count,
+            passedFixtures: passedCount,
+            results: results
+        )
+    }
+
+    // MARK: - Catalog Management (`list`, `inspect`, `install`)
+
+    public func list(domain: String? = nil) throws -> [CapabilitySummary] {
+        var merged = builtInPackagesById
+        for userPackage in try loadAllUserPackages() {
+            merged[userPackage.manifest.id] = userPackage
+        }
+
+        let normalizedFilter = domain?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let filtered = merged.values.filter { package in
+            guard let filter = normalizedFilter, !filter.isEmpty else {
+                return true
+            }
+            if package.manifest.id.domain == filter {
+                return true
+            }
+            return package.manifest.allowedOrigins.contains { origin in
+                Self.originMatchesDomain(origin, filter: filter)
+            }
+        }
+
+        return filtered
+            .sorted { $0.manifest.id < $1.manifest.id }
+            .map(\.summary)
+    }
+
+    public func inspect(id: CapabilityId) throws -> CapabilityPackage {
+        _ = try CapabilityId(validating: id.rawValue)
+        if let userPackage = try loadUserPackageIfPresent(id: id) {
+            return userPackage
+        }
+        if let builtIn = builtInPackagesById[id] {
+            return builtIn
+        }
+        throw SiteCapabilityProblem("Unknown site capability '\(id.rawValue)'.")
+    }
+
+    public func install(package: CapabilityPackage) throws -> CapabilitySummary {
+        let candidate = try CapabilityPackage(
+            manifest: package.manifest,
+            moduleSource: package.moduleSource,
+            fixtures: package.fixtures,
+            source: .userInstalled
+        )
+        let report = try Self.grade(package: candidate, transformEvaluator: transformEvaluator)
+        guard report.passed else {
+            let failing = report.results
+                .filter { !$0.passed }
+                .map { item in
+                    if let detail = item.detail, !detail.isEmpty {
+                        return "\(item.name): \(detail)"
+                    }
+                    return item.name
+                }
+            let suffix = failing.isEmpty
+                ? "Provide at least one passing offline fixture."
+                : failing.joined(separator: "; ")
+            throw SiteCapabilityProblem(
+                "Capability '\(candidate.manifest.id)' failed offline fixture grading (\(suffix))."
+            )
+        }
+
+        let directories = try resolvedPackageDirectories(for: candidate.manifest.id)
+        try Self.ensurePrivateDirectory(directories.root)
+        try Self.ensurePrivateDirectory(directories.domain)
+        try Self.ensurePrivateDirectory(directories.package)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let manifestBytes = try encoder.encode(candidate.manifest)
+        let moduleBytes = Data(candidate.moduleSource.utf8)
+        let fixtureBytes = try encoder.encode(candidate.fixtures)
+
+        try Self.writeAtomicPrivateFile(
+            manifestBytes,
+            named: "manifest.json",
+            in: directories.package
+        )
+        try Self.writeAtomicPrivateFile(
+            moduleBytes,
+            named: "project.js",
+            in: directories.package
+        )
+        try Self.writeAtomicPrivateFile(
+            fixtureBytes,
+            named: "fixtures.json",
+            in: directories.package
+        )
+
+        return candidate.summary
+    }
+
+    // MARK: - 4-Rung Read Execution & Write Delegation
+
+    public func run(
+        request: CapabilityRunRequest,
+        driver: any SiteCapabilityHostDriver,
+        nowMs: UInt64 = SiteCapabilityStore.currentTimeMs()
+    ) async throws -> CapabilityReceipt {
+        try Self.validateReceiptKey(request.key)
+        let package = try inspect(id: request.capability)
+        let manifest = package.manifest
+        let normalizedProfile = try Self.validateProfile(request.profile)
+        let resolvedParams = try Self.resolveParameters(manifest: manifest, supplied: request.params)
+        guard let primaryOrigin = manifest.allowedOrigins.first else {
+            throw SiteCapabilityProblem("Capability '\(manifest.id)' defines no allowed origins.")
+        }
+        let signature = try Self.requestSignature(
+            capability: manifest.id,
+            revisionDigest: package.revisionDigest,
+            profile: normalizedProfile,
+            params: resolvedParams
+        )
+
+        if manifest.safety == .writeConfirmed {
+            if request.recover {
+                if let existing = try await historyStore.lookupCapabilityReceipt(
+                    key: request.key,
+                    signature: signature
+                ) {
+                    return existing
+                }
+                return CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: primaryOrigin,
+                    state: .missing
+                )
+            }
+            return try await prepare(
+                request: CapabilityPrepareRequest(
+                    key: request.key,
+                    capability: request.capability,
+                    profile: normalizedProfile,
+                    tabId: request.tabId,
+                    expectedSubject: request.expectedSubject,
+                    params: resolvedParams
+                ),
+                driver: driver,
+                nowMs: nowMs
+            )
+        }
+
+        if let prior = try await historyStore.claimCapabilityRead(
+            key: request.key,
+            signature: signature,
+            capability: manifest.id,
+            revisionDigest: package.revisionDigest,
+            profile: normalizedProfile,
+            origin: primaryOrigin,
+            recover: request.recover,
+            nowMs: nowMs
+        ) {
+            return prior
+        }
+
+        let entryPath = try Self.interpolatePathTemplate(
+            manifest.entryPathTemplate,
+            params: resolvedParams
+        )
+
+        do {
+            return try await withAcquiredTab(
+                driver: driver,
+                profile: normalizedProfile,
+                explicitTabId: request.tabId,
+                origin: primaryOrigin,
+                entryPath: entryPath
+            ) { tabId in
+                let snapshot = try await driver.probeSubject(
+                    tabId: tabId,
+                    expectedOrigin: primaryOrigin,
+                    probe: manifest.subjectProbe
+                )
+                let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
+                guard manifest.allowedOrigins.contains(observedOrigin) else {
+                    let mismatch = CapabilityReceipt(
+                        key: request.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: normalizedProfile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject,
+                        handle: snapshot.handle,
+                        state: .failed,
+                        reason: "origin_mismatch"
+                    )
+                    return try await historyStore.finishCapabilityRead(
+                        key: request.key,
+                        signature: signature,
+                        receipt: mismatch
+                    )
+                }
+
+                if snapshot.signedOut {
+                    let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
+                    let handoffId = try await driver.requestHumanHandoff(
+                        tabId: tabId,
+                        message: message
+                    )
+                    let handoffReceipt = CapabilityReceipt(
+                        key: request.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: normalizedProfile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject,
+                        handle: snapshot.handle,
+                        state: .handoffRequired,
+                        rungUsed: .handoff,
+                        handoffId: handoffId,
+                        reason: "signed_out"
+                    )
+                    return try await historyStore.finishCapabilityRead(
+                        key: request.key,
+                        signature: signature,
+                        receipt: handoffReceipt
+                    )
+                }
+
+                if let expected = request.expectedSubject,
+                   !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+                {
+                    let subjectMismatch = CapabilityReceipt(
+                        key: request.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: normalizedProfile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject,
+                        handle: snapshot.handle,
+                        state: .failed,
+                        reason: "subject_mismatch"
+                    )
+                    return try await historyStore.finishCapabilityRead(
+                        key: request.key,
+                        signature: signature,
+                        receipt: subjectMismatch
+                    )
+                }
+
+                let ceiling = request.maxRung ?? .handoff
+                var degradedFrom: [CapabilityRung] = []
+
+                // Rung 0: WebMCP (`navigator.modelContext`)
+                if CapabilityRung.webMCP.rank <= ceiling.rank,
+                   let toolName = manifest.rung0ToolName,
+                   !toolName.isEmpty
+                {
+                    var webMcpOutput: JSONValue?
+                    do {
+                        webMcpOutput = try await driver.tryWebMCP(
+                            tabId: tabId,
+                            toolName: toolName,
+                            params: resolvedParams
+                        )
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        webMcpOutput = nil
+                    }
+
+                    if let rawOutput = webMcpOutput {
+                        let scrubbed = Self.scrubSecrets(rawOutput)
+                        let receipt = CapabilityReceipt(
+                            key: request.key,
+                            capability: manifest.id,
+                            revisionDigest: package.revisionDigest,
+                            profile: normalizedProfile,
+                            origin: observedOrigin,
+                            subject: snapshot.subject,
+                            handle: snapshot.handle,
+                            state: .ok,
+                            rungUsed: .webMCP,
+                            degradedFrom: degradedFrom,
+                            inspectedCount: Self.inferredInspectedCount(from: scrubbed),
+                            output: scrubbed
+                        )
+                        return try await historyStore.finishCapabilityRead(
+                            key: request.key,
+                            signature: signature,
+                            receipt: receipt
+                        )
+                    }
+                    degradedFrom.append(.webMCP)
+                }
+
+                // Rung 1a: Passive `NetworkTap` JSON projection
+                if CapabilityRung.networkTap.rank <= ceiling.rank,
+                   let rung1 = manifest.rung1,
+                   !rung1.tapUrlSubstrings.isEmpty
+                {
+                    var tapProjection: (inspectedCount: Int, output: JSONValue)?
+                    do {
+                        let exchanges = try await driver.readNetworkTap(
+                            tabId: tabId,
+                            urlSubstrings: rung1.tapUrlSubstrings,
+                            scrollPages: rung1.tapScrollPages
+                        )
+                        let parsedBodies: [JSONValue] = exchanges.compactMap { exchange in
+                            guard let data = exchange.responseBody.data(using: .utf8),
+                                  let json = try? JSONDecoder().decode(JSONValue.self, from: data)
+                            else {
+                                return nil
+                            }
+                            return .object([
+                                "url": .string(exchange.url),
+                                "method": .string(exchange.method),
+                                "status": .int(Int64(exchange.status)),
+                                "body": json,
+                            ])
+                        }
+                        if !parsedBodies.isEmpty {
+                            let transformed = try evaluateTransform(
+                                package: package,
+                                mode: "project_network",
+                                params: resolvedParams,
+                                payload: .array(parsedBodies)
+                            )
+                            tapProjection = Self.extractProjection(from: transformed)
+                        }
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        tapProjection = nil
+                    }
+
+                    if let projection = tapProjection {
+                        let scrubbed = Self.scrubSecrets(projection.output)
+                        let receipt = CapabilityReceipt(
+                            key: request.key,
+                            capability: manifest.id,
+                            revisionDigest: package.revisionDigest,
+                            profile: normalizedProfile,
+                            origin: observedOrigin,
+                            subject: snapshot.subject,
+                            handle: snapshot.handle,
+                            state: .ok,
+                            rungUsed: .networkTap,
+                            degradedFrom: degradedFrom,
+                            inspectedCount: projection.inspectedCount,
+                            output: scrubbed
+                        )
+                        return try await historyStore.finishCapabilityRead(
+                            key: request.key,
+                            signature: signature,
+                            receipt: receipt
+                        )
+                    }
+                    degradedFrom.append(.networkTap)
+                }
+
+                // Rung 1b: Active in-tab same-origin `warmFetch`
+                if CapabilityRung.warmFetch.rank <= ceiling.rank,
+                   let rung1 = manifest.rung1,
+                   rung1.warmFetchEnabled
+                {
+                    var warmProjection: (inspectedCount: Int, output: JSONValue)?
+                    do {
+                        let queryId = try await resolveGraphQLQueryId(
+                            rung1: rung1,
+                            tabId: tabId,
+                            driver: driver
+                        )
+                        let buildPayload: JSONValue = .object([
+                            "origin": .string(observedOrigin),
+                            "queryId": queryId.map(JSONValue.string) ?? .null,
+                            "operationName": rung1.graphqlOperationName.map(JSONValue.string) ?? .null,
+                            "subject": snapshot.subject.map(JSONValue.string) ?? .null,
+                            "handle": snapshot.handle.map(JSONValue.string) ?? .null,
+                        ])
+                        let built = try evaluateTransform(
+                            package: package,
+                            mode: "build_fetch",
+                            params: resolvedParams,
+                            payload: buildPayload
+                        )
+                        if let warmRequest = Self.parseWarmFetchDescriptor(
+                            built,
+                            defaultCookieMirrors: rung1.cookieMirrors
+                        ) {
+                            let response = try await driver.executeWarmFetch(
+                                tabId: tabId,
+                                request: warmRequest
+                            )
+                            if (200..<300).contains(response.status),
+                               let bodyData = response.body.data(using: .utf8),
+                               let bodyJSON = try? JSONDecoder().decode(JSONValue.self, from: bodyData)
+                            {
+                                let exchange: JSONValue = .object([
+                                    "url": .string(observedOrigin + warmRequest.path),
+                                    "method": .string(warmRequest.method),
+                                    "status": .int(Int64(response.status)),
+                                    "body": bodyJSON,
+                                ])
+                                let projected = try evaluateTransform(
+                                    package: package,
+                                    mode: "project_network",
+                                    params: resolvedParams,
+                                    payload: .array([exchange])
+                                )
+                                warmProjection = Self.extractProjection(from: projected)
+                            }
+                        }
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        warmProjection = nil
+                    }
+
+                    if let projection = warmProjection {
+                        let scrubbed = Self.scrubSecrets(projection.output)
+                        let receipt = CapabilityReceipt(
+                            key: request.key,
+                            capability: manifest.id,
+                            revisionDigest: package.revisionDigest,
+                            profile: normalizedProfile,
+                            origin: observedOrigin,
+                            subject: snapshot.subject,
+                            handle: snapshot.handle,
+                            state: .ok,
+                            rungUsed: .warmFetch,
+                            degradedFrom: degradedFrom,
+                            inspectedCount: projection.inspectedCount,
+                            output: scrubbed
+                        )
+                        return try await historyStore.finishCapabilityRead(
+                            key: request.key,
+                            signature: signature,
+                            receipt: receipt
+                        )
+                    }
+                    degradedFrom.append(.warmFetch)
+                }
+
+                // Rung 2: Bounded semantic UI macro + isolated-world DOM extraction
+                let hasRung2 = !manifest.rung2Steps.isEmpty
+                    || (manifest.rung2DomExtractorJS?.isEmpty == false)
+                if CapabilityRung.uiMacro.rank <= ceiling.rank, hasRung2 {
+                    var domProjection: (inspectedCount: Int, output: JSONValue)?
+                    do {
+                        let rawSlice = try await driver.executeUIMacro(
+                            tabId: tabId,
+                            origin: observedOrigin,
+                            steps: manifest.rung2Steps,
+                            params: resolvedParams,
+                            domExtractorJS: manifest.rung2DomExtractorJS
+                        )
+                        let projected = try evaluateTransform(
+                            package: package,
+                            mode: "project_dom",
+                            params: resolvedParams,
+                            payload: rawSlice
+                        )
+                        domProjection = Self.extractProjection(from: projected)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        domProjection = nil
+                    }
+
+                    if let projection = domProjection {
+                        let scrubbed = Self.scrubSecrets(projection.output)
+                        let receipt = CapabilityReceipt(
+                            key: request.key,
+                            capability: manifest.id,
+                            revisionDigest: package.revisionDigest,
+                            profile: normalizedProfile,
+                            origin: observedOrigin,
+                            subject: snapshot.subject,
+                            handle: snapshot.handle,
+                            state: .ok,
+                            rungUsed: .uiMacro,
+                            degradedFrom: degradedFrom,
+                            inspectedCount: projection.inspectedCount,
+                            output: scrubbed
+                        )
+                        return try await historyStore.finishCapabilityRead(
+                            key: request.key,
+                            signature: signature,
+                            receipt: receipt
+                        )
+                    }
+                    degradedFrom.append(.uiMacro)
+                }
+
+                let reason = degradedFrom.isEmpty
+                    ? "no_eligible_rung_within_ceiling"
+                    : "all_eligible_rungs_failed"
+                let failedReceipt = CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject,
+                    handle: snapshot.handle,
+                    state: .failed,
+                    degradedFrom: degradedFrom,
+                    reason: reason
+                )
+                return try await historyStore.finishCapabilityRead(
+                    key: request.key,
+                    signature: signature,
+                    receipt: failedReceipt
+                )
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let failedReceipt = CapabilityReceipt(
+                key: request.key,
+                capability: manifest.id,
+                revisionDigest: package.revisionDigest,
+                profile: normalizedProfile,
+                origin: primaryOrigin,
+                state: .failed,
+                reason: "driver_error: \(error.localizedDescription)"
+            )
+            return try await historyStore.finishCapabilityRead(
+                key: request.key,
+                signature: signature,
+                receipt: failedReceipt
+            )
+        }
+    }
+
+    // MARK: - Two-Phase `writeConfirmed` Execution (`prepare` & `confirm`)
+
+    public func prepare(
+        request: CapabilityPrepareRequest,
+        driver: any SiteCapabilityHostDriver,
+        nowMs: UInt64 = SiteCapabilityStore.currentTimeMs()
+    ) async throws -> CapabilityReceipt {
+        try Self.validateReceiptKey(request.key)
+        let package = try inspect(id: request.capability)
+        let manifest = package.manifest
+        guard manifest.safety == .writeConfirmed else {
+            throw SiteCapabilityProblem(
+                "Capability '\(manifest.id)' is read-only; run it directly instead of preparing a write."
+            )
+        }
+
+        let normalizedProfile = try Self.validateProfile(request.profile)
+        let resolvedParams = try Self.resolveParameters(manifest: manifest, supplied: request.params)
+        guard let primaryOrigin = manifest.allowedOrigins.first else {
+            throw SiteCapabilityProblem("Capability '\(manifest.id)' defines no allowed origins.")
+        }
+        let signature = try Self.requestSignature(
+            capability: manifest.id,
+            revisionDigest: package.revisionDigest,
+            profile: normalizedProfile,
+            params: resolvedParams
+        )
+
+        if let existing = try await historyStore.lookupCapabilityReceipt(
+            key: request.key,
+            signature: signature
+        ) {
+            return existing
+        }
+
+        let entryPath = try Self.interpolatePathTemplate(
+            manifest.entryPathTemplate,
+            params: resolvedParams
+        )
+
+        return try await withAcquiredTab(
+            driver: driver,
+            profile: normalizedProfile,
+            explicitTabId: request.tabId,
+            origin: primaryOrigin,
+            entryPath: entryPath
+        ) { tabId in
+            let snapshot = try await driver.probeSubject(
+                tabId: tabId,
+                expectedOrigin: primaryOrigin,
+                probe: manifest.subjectProbe
+            )
+            let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
+            guard manifest.allowedOrigins.contains(observedOrigin) else {
+                let receipt = CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject,
+                    handle: snapshot.handle,
+                    state: .failed,
+                    reason: "origin_mismatch"
+                )
+                return try await historyStore.saveStandaloneCapabilityReceipt(
+                    receipt,
+                    signature: signature,
+                    nowMs: nowMs
+                )
+            }
+
+            if snapshot.signedOut {
+                let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
+                let handoffId = try await driver.requestHumanHandoff(
+                    tabId: tabId,
+                    message: message
+                )
+                let receipt = CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject,
+                    handle: snapshot.handle,
+                    state: .handoffRequired,
+                    rungUsed: .handoff,
+                    handoffId: handoffId,
+                    reason: "signed_out"
+                )
+                return try await historyStore.saveStandaloneCapabilityReceipt(
+                    receipt,
+                    signature: signature,
+                    nowMs: nowMs
+                )
+            }
+
+            if let expected = request.expectedSubject,
+               !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+            {
+                let receipt = CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject,
+                    handle: snapshot.handle,
+                    state: .failed,
+                    reason: "subject_mismatch"
+                )
+                return try await historyStore.saveStandaloneCapabilityReceipt(
+                    receipt,
+                    signature: signature,
+                    nowMs: nowMs
+                )
+            }
+
+            guard let resolvedSubject = Self.resolveWriteSubject(from: snapshot) else {
+                throw SiteCapabilityProblem("Write capabilities require an observable signed-in subject.")
+            }
+
+            let createdMs = Self.clampedCreatedMs(nowMs)
+            let expiresAt = UInt64(createdMs) + Self.writePlanTTLMs
+            let scope: EngramWriteScope
+            do {
+                scope = try EngramWriteScope(
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: resolvedSubject,
+                    capability: manifest.id.rawValue,
+                    revision: package.revisionDigest
+                )
+            } catch {
+                throw SiteCapabilityProblem("Invalid write scope for capability '\(manifest.id)'.")
+            }
+
+            let plan = EngramWritePlan(
+                scope: scope,
+                requestDigest: signature,
+                expiresAt: expiresAt
+            )
+            let summary = Self.formatWriteSummary(
+                manifest: manifest,
+                profile: normalizedProfile,
+                origin: observedOrigin,
+                subjectDisplay: snapshot.handle ?? resolvedSubject,
+                params: resolvedParams
+            )
+            let preparedReceipt = CapabilityReceipt(
+                key: request.key,
+                capability: manifest.id,
+                revisionDigest: package.revisionDigest,
+                profile: normalizedProfile,
+                origin: observedOrigin,
+                subject: snapshot.subject ?? resolvedSubject,
+                handle: snapshot.handle,
+                state: .confirmRequired,
+                planId: plan.id.uuidString
+            )
+
+            return try await historyStore.prepareCapabilityWrite(
+                plan: plan,
+                receipt: preparedReceipt,
+                signature: signature,
+                params: resolvedParams,
+                summary: summary,
+                createdMs: createdMs,
+                nowMs: nowMs
+            )
+        }
+    }
+
+    public func confirm(
+        request: CapabilityConfirmRequest,
+        driver: any SiteCapabilityHostDriver,
+        nowMs: UInt64 = SiteCapabilityStore.currentTimeMs()
+    ) async throws -> CapabilityReceipt {
+        let trimmedPlanId = request.planId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let planUUID = UUID(uuidString: trimmedPlanId) else {
+            throw SiteCapabilityProblem("Invalid write plan identifier '\(request.planId)'.")
+        }
+
+        let stored = try await historyStore.loadCapabilityWrite(planId: planUUID)
+        let package = try inspect(id: stored.capabilityId)
+        let manifest = package.manifest
+        let entryPath = try Self.interpolatePathTemplate(
+            manifest.entryPathTemplate,
+            params: stored.params
+        )
+
+        // Branch 1: Explicit readback reconciliation of an indeterminate write fence.
+        if let rawReconcile = request.reconcileReadback {
+            let normalizedReconcile = rawReconcile
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            guard normalizedReconcile == "applied" || normalizedReconcile == "absent" else {
+                throw SiteCapabilityProblem("reconcileReadback must be 'applied' or 'absent'.")
+            }
+            let evidence: EngramReadback = (normalizedReconcile == "applied")
+                ? .applied
+                : .definitivelyAbsent
+
+            return try await withAcquiredTab(
+                driver: driver,
+                profile: stored.plan.scope.profile,
+                explicitTabId: request.tabId,
+                origin: stored.plan.scope.origin,
+                entryPath: entryPath
+            ) { tabId in
+                let snapshot = try await driver.probeSubject(
+                    tabId: tabId,
+                    expectedOrigin: stored.plan.scope.origin,
+                    probe: manifest.subjectProbe
+                )
+                guard !snapshot.signedOut else {
+                    throw SiteCapabilityProblem(
+                        "Cannot reconcile write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                    )
+                }
+                guard let liveSubject = Self.resolveWriteSubject(from: snapshot) else {
+                    throw SiteCapabilityProblem("Write reconciliation requires an observable signed-in subject.")
+                }
+                let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
+                let liveScope = try Self.makeLiveWriteScope(
+                    profile: stored.plan.scope.profile,
+                    origin: observedOrigin,
+                    subject: liveSubject,
+                    capability: manifest.id.rawValue,
+                    revision: package.revisionDigest
+                )
+                guard liveScope == stored.plan.scope else {
+                    throw SiteCapabilityProblem(
+                        "Live viewer scope does not match write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                    )
+                }
+
+                let targetState: CapabilityReceiptState = (evidence == .applied) ? .ok : .cancelled
+                let updatedReceipt = CapabilityReceipt(
+                    key: stored.receipt.key,
+                    capability: stored.receipt.capability,
+                    revisionDigest: stored.receipt.revisionDigest,
+                    profile: stored.receipt.profile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject ?? liveSubject,
+                    handle: snapshot.handle ?? stored.receipt.handle,
+                    state: targetState,
+                    rungUsed: stored.receipt.rungUsed,
+                    degradedFrom: [],
+                    inspectedCount: stored.receipt.inspectedCount,
+                    output: stored.receipt.output,
+                    planId: planUUID.uuidString,
+                    reason: nil
+                )
+                return try await historyStore.reconcileCapabilityWrite(
+                    plan: stored.plan,
+                    liveScope: liveScope,
+                    evidence: evidence,
+                    receipt: updatedReceipt,
+                    nowMs: nowMs
+                )
+            }
+        }
+
+        // Branch 2: Explicit rejection / cancellation before dispatch.
+        if !request.approve {
+            return try await historyStore.cancelCapabilityWrite(
+                planId: planUUID,
+                reason: "cancelled",
+                nowMs: nowMs
+            )
+        }
+
+        // Branch 3: Approved two-phase dispatch with pre-write WAL checkpoint and zero post-dispatch bailout.
+        guard stored.ledgerPhase == .prepared else {
+            throw SiteCapabilityProblem(
+                "Write plan '\(planUUID.uuidString)' cannot dispatch from phase '\(stored.ledgerPhase.rawValue)'."
+            )
+        }
+        guard nowMs < stored.plan.expiresAt else {
+            throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' has expired.")
+        }
+
+        return try await withAcquiredTab(
+            driver: driver,
+            profile: stored.plan.scope.profile,
+            explicitTabId: request.tabId,
+            origin: stored.plan.scope.origin,
+            entryPath: entryPath
+        ) { tabId in
+            let snapshot = try await driver.probeSubject(
+                tabId: tabId,
+                expectedOrigin: stored.plan.scope.origin,
+                probe: manifest.subjectProbe
+            )
+            guard !snapshot.signedOut else {
+                throw SiteCapabilityProblem(
+                    "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                )
+            }
+            guard let liveSubject = Self.resolveWriteSubject(from: snapshot) else {
+                throw SiteCapabilityProblem("Write confirmation requires an observable signed-in subject.")
+            }
+            let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
+            let liveScope = try Self.makeLiveWriteScope(
+                profile: stored.plan.scope.profile,
+                origin: observedOrigin,
+                subject: liveSubject,
+                capability: manifest.id.rawValue,
+                revision: package.revisionDigest
+            )
+            guard liveScope == stored.plan.scope else {
+                throw SiteCapabilityProblem(
+                    "Live viewer subject '\(liveScope.subject)' on '\(liveScope.origin)' does not match prepared write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                )
+            }
+
+            // Select the single write transport before approving or mutating ledger state.
+            let chosenTransport = try await selectSingleWriteTransport(
+                package: package,
+                tabId: tabId,
+                observedOrigin: observedOrigin,
+                snapshot: snapshot,
+                params: stored.params,
+                driver: driver
+            )
+
+            if request.promptInWindow {
+                let approvedInWindow = try await driver.promptWriteApproval(
+                    tabId: tabId,
+                    capability: manifest.id,
+                    summary: stored.summary
+                )
+                if !approvedInWindow {
+                    return try await historyStore.cancelCapabilityWrite(
+                        planId: planUUID,
+                        reason: "declined_in_window",
+                        nowMs: nowMs
+                    )
+                }
+            }
+
+            // Durably commit EngramLedger `dispatched` checkpoint and `.unknown` receipt
+            // to SQLite WAL BEFORE invoking any external write on the host driver.
+            let preDispatchReceipt = CapabilityReceipt(
+                key: stored.receipt.key,
+                capability: manifest.id,
+                revisionDigest: package.revisionDigest,
+                profile: stored.plan.scope.profile,
+                origin: observedOrigin,
+                subject: snapshot.subject ?? liveSubject,
+                handle: snapshot.handle ?? stored.receipt.handle,
+                state: .unknown,
+                rungUsed: chosenTransport.rung,
+                degradedFrom: [],
+                inspectedCount: 0,
+                output: nil,
+                planId: planUUID.uuidString,
+                reason: "indeterminate_readback"
+            )
+            try await historyStore.beginCapabilityWriteDispatch(
+                plan: stored.plan,
+                liveScope: liveScope,
+                preDispatchReceipt: preDispatchReceipt,
+                nowMs: nowMs
+            )
+
+            // Execute at most ONE rung (`writeBailoutForbidden`: never fall back after `beginDispatch`).
+            var fetchPayload: JSONValue?
+            var macroPayload: JSONValue?
+            var domReadbackPayload: JSONValue?
+
+            do {
+                switch chosenTransport {
+                case .warmFetch(let warmRequest):
+                    let response = try await driver.executeWarmFetch(
+                        tabId: tabId,
+                        request: warmRequest
+                    )
+                    let decodedBody = response.body.data(using: .utf8)
+                        .flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }
+                        ?? .string(response.body)
+                    fetchPayload = .object([
+                        "status": .int(Int64(response.status)),
+                        "mimeType": .string(response.mimeType),
+                        "body": decodedBody,
+                        "rawBody": .string(response.body),
+                    ])
+                case .uiMacro:
+                    macroPayload = try await driver.executeUIMacro(
+                        tabId: tabId,
+                        origin: observedOrigin,
+                        steps: manifest.rung2Steps,
+                        params: stored.params,
+                        domExtractorJS: manifest.rung2DomExtractorJS
+                    )
+                }
+
+                if let readbackScript = manifest.writeReadbackDomJS, !readbackScript.isEmpty {
+                    domReadbackPayload = try await driver.readbackWriteDom(
+                        tabId: tabId,
+                        script: readbackScript,
+                        params: stored.params
+                    )
+                }
+
+                let readbackInput = Self.buildReadbackPayload(
+                    rung: chosenTransport.rung,
+                    fetchPayload: fetchPayload,
+                    domPayload: domReadbackPayload,
+                    macroPayload: macroPayload
+                )
+                let verified = try evaluateTransform(
+                    package: package,
+                    mode: "verify_readback",
+                    params: stored.params,
+                    payload: readbackInput
+                )
+                let parsed = Self.parseReadbackVerification(verified)
+                let scrubbedOutput = parsed.output.map(Self.scrubSecrets)
+
+                switch parsed.evidence {
+                case .applied:
+                    let okReceipt = CapabilityReceipt(
+                        key: stored.receipt.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: stored.plan.scope.profile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject ?? liveSubject,
+                        handle: snapshot.handle ?? stored.receipt.handle,
+                        state: .ok,
+                        rungUsed: chosenTransport.rung,
+                        degradedFrom: [],
+                        inspectedCount: 1,
+                        output: scrubbedOutput,
+                        planId: planUUID.uuidString,
+                        reason: nil
+                    )
+                    return try await historyStore.reconcileCapabilityWrite(
+                        plan: stored.plan,
+                        liveScope: liveScope,
+                        evidence: .applied,
+                        receipt: okReceipt,
+                        nowMs: nowMs
+                    )
+
+                case .definitivelyAbsent:
+                    let absentReceipt = CapabilityReceipt(
+                        key: stored.receipt.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: stored.plan.scope.profile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject ?? liveSubject,
+                        handle: snapshot.handle ?? stored.receipt.handle,
+                        state: .failed,
+                        rungUsed: chosenTransport.rung,
+                        degradedFrom: [],
+                        inspectedCount: 1,
+                        output: scrubbedOutput,
+                        planId: planUUID.uuidString,
+                        reason: "readback_absent"
+                    )
+                    return try await historyStore.reconcileCapabilityWrite(
+                        plan: stored.plan,
+                        liveScope: liveScope,
+                        evidence: .definitivelyAbsent,
+                        receipt: absentReceipt,
+                        nowMs: nowMs
+                    )
+
+                case .unknown:
+                    let unknownReceipt = CapabilityReceipt(
+                        key: stored.receipt.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: stored.plan.scope.profile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject ?? liveSubject,
+                        handle: snapshot.handle ?? stored.receipt.handle,
+                        state: .unknown,
+                        rungUsed: chosenTransport.rung,
+                        degradedFrom: [],
+                        inspectedCount: 0,
+                        output: scrubbedOutput,
+                        planId: planUUID.uuidString,
+                        reason: "indeterminate_readback"
+                    )
+                    return try await historyStore.reconcileCapabilityWrite(
+                        plan: stored.plan,
+                        liveScope: liveScope,
+                        evidence: .unknown,
+                        receipt: unknownReceipt,
+                        nowMs: nowMs
+                    )
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                let indeterminateReceipt = CapabilityReceipt(
+                    key: stored.receipt.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: stored.plan.scope.profile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject ?? liveSubject,
+                    handle: snapshot.handle ?? stored.receipt.handle,
+                    state: .unknown,
+                    rungUsed: chosenTransport.rung,
+                    degradedFrom: [],
+                    inspectedCount: 0,
+                    output: nil,
+                    planId: planUUID.uuidString,
+                    reason: "indeterminate_readback"
+                )
+                return try await historyStore.reconcileCapabilityWrite(
+                    plan: stored.plan,
+                    liveScope: liveScope,
+                    evidence: .unknown,
+                    receipt: indeterminateReceipt,
+                    nowMs: nowMs
+                )
+            }
+        }
+    }
+
+    // MARK: - Private Execution Helpers
+
+    private enum ChosenWriteTransport: Sendable {
+        case warmFetch(WarmFetchRequest)
+        case uiMacro
+
+        var rung: CapabilityRung {
+            switch self {
+            case .warmFetch: return .warmFetch
+            case .uiMacro: return .uiMacro
+            }
+        }
+    }
+
+    private func selectSingleWriteTransport(
+        package: CapabilityPackage,
+        tabId: String,
+        observedOrigin: String,
+        snapshot: ViewerSubjectSnapshot,
+        params: [String: JSONValue],
+        driver: any SiteCapabilityHostDriver
+    ) async throws -> ChosenWriteTransport {
+        let manifest = package.manifest
+        if let rung1 = manifest.rung1, rung1.warmFetchEnabled {
+            let queryId = try await resolveGraphQLQueryId(
+                rung1: rung1,
+                tabId: tabId,
+                driver: driver
+            )
+            let buildPayload: JSONValue = .object([
+                "origin": .string(observedOrigin),
+                "queryId": queryId.map(JSONValue.string) ?? .null,
+                "operationName": rung1.graphqlOperationName.map(JSONValue.string) ?? .null,
+                "subject": snapshot.subject.map(JSONValue.string) ?? .null,
+                "handle": snapshot.handle.map(JSONValue.string) ?? .null,
+            ])
+            if let built = try? evaluateTransform(
+                package: package,
+                mode: "build_fetch",
+                params: params,
+                payload: buildPayload
+            ),
+               let warmRequest = Self.parseWarmFetchDescriptor(
+                   built,
+                   defaultCookieMirrors: rung1.cookieMirrors
+               )
+            {
+                return .warmFetch(warmRequest)
+            }
+        }
+
+        if !manifest.rung2Steps.isEmpty || (manifest.rung2DomExtractorJS?.isEmpty == false) {
+            return .uiMacro
+        }
+
+        throw SiteCapabilityProblem(
+            "Capability '\(manifest.id)' has no executable write transport."
+        )
+    }
+
+    private func resolveGraphQLQueryId(
+        rung1: Rung1Spec,
+        tabId: String,
+        driver: any SiteCapabilityHostDriver
+    ) async throws -> String? {
+        if let operationName = rung1.graphqlOperationName, !operationName.isEmpty {
+            do {
+                if let discovered = try await driver.discoverGraphQLQueryId(
+                    tabId: tabId,
+                    operationName: operationName
+                )?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !discovered.isEmpty
+                {
+                    return discovered
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Fall back to static queryId if live bundle inspection fails.
+            }
+        }
+        if let fallback = rung1.fallbackQueryId?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !fallback.isEmpty
+        {
+            return fallback
+        }
+        return nil
+    }
+
+    private func evaluateTransform(
+        package: CapabilityPackage,
+        mode: String,
+        params: [String: JSONValue],
+        payload: JSONValue
+    ) throws -> JSONValue {
+        let envelope: JSONValue = .object([
+            "mode": .string(mode),
+            "capability": .string(package.manifest.id.rawValue),
+            "params": .object(params),
+            "payload": payload,
+        ])
+        return try transformEvaluator(package.moduleSource, envelope)
+    }
+
+    private func withAcquiredTab<T>(
+        driver: any SiteCapabilityHostDriver,
+        profile: String,
+        explicitTabId: String?,
+        origin: String,
+        entryPath: String?,
+        operation: (String) async throws -> T
+    ) async throws -> T {
+        let acquired = try await driver.acquireTab(
+            profile: profile,
+            explicitTabId: explicitTabId,
+            origin: origin,
+            entryPath: entryPath
+        )
+        do {
+            let output = try await operation(acquired.tabId)
+            if acquired.openedTemporary {
+                await driver.releaseTemporaryTab(tabId: acquired.tabId)
+            }
+            return output
+        } catch {
+            if acquired.openedTemporary {
+                await driver.releaseTemporaryTab(tabId: acquired.tabId)
+            }
+            throw error
+        }
+    }
+
+    // MARK: - Filesystem Validation & Package Persistence
+
+    private struct PackageDirectories {
+        let root: URL
+        let domain: URL
+        let package: URL
+    }
+
+    private func resolvedPackageDirectories(for id: CapabilityId) throws -> PackageDirectories {
+        let validated = try CapabilityId(validating: id.rawValue)
+        let rootURL = capabilitiesRootURL.standardizedFileURL
+        let rootPrefix = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+        let domainURL = rootURL
+            .appendingPathComponent(validated.domain, isDirectory: true)
+            .standardizedFileURL
+        let packageURL = domainURL
+            .appendingPathComponent(validated.rawValue, isDirectory: true)
+            .standardizedFileURL
+
+        guard domainURL.path.hasPrefix(rootPrefix),
+              packageURL.path.hasPrefix(rootPrefix),
+              packageURL.deletingLastPathComponent().path == domainURL.path,
+              domainURL.deletingLastPathComponent().path == rootURL.path
+        else {
+            throw SiteCapabilityProblem(
+                "Capability '\(validated.rawValue)' resolves outside the capability directory."
+            )
+        }
+        return PackageDirectories(root: rootURL, domain: domainURL, package: packageURL)
+    }
+
+    private func loadUserPackageIfPresent(id: CapabilityId) throws -> CapabilityPackage? {
+        let directories = try resolvedPackageDirectories(for: id)
+        let fm = FileManager.default
+        let manifestURL = directories.package.appendingPathComponent("manifest.json", isDirectory: false)
+        let moduleURL = directories.package.appendingPathComponent("project.js", isDirectory: false)
+        let fixturesURL = directories.package.appendingPathComponent("fixtures.json", isDirectory: false)
+
+        guard fm.fileExists(atPath: manifestURL.path) else {
+            return nil
+        }
+        guard try !Self.isSymbolicLink(at: directories.package),
+              try !Self.isSymbolicLink(at: manifestURL),
+              try !Self.isSymbolicLink(at: moduleURL),
+              try !Self.isSymbolicLink(at: fixturesURL)
+        else {
+            throw SiteCapabilityProblem(
+                "Capability '\(id.rawValue)' must not contain symbolic links."
+            )
+        }
+
+        let manifestData = try Data(contentsOf: manifestURL)
+        let moduleData = try Data(contentsOf: moduleURL)
+        let fixturesData = try Data(contentsOf: fixturesURL)
+
+        let decoder = JSONDecoder()
+        let manifest = try decoder.decode(CapabilityManifest.self, from: manifestData)
+        guard manifest.id == id else {
+            throw SiteCapabilityProblem(
+                "Capability manifest identifier '\(manifest.id)' does not match directory '\(id)'."
+            )
+        }
+        guard let moduleSource = String(data: moduleData, encoding: .utf8) else {
+            throw SiteCapabilityProblem("Capability '\(id)' project.js is not valid UTF-8.")
+        }
+        let fixtures = try decoder.decode([CapabilityFixture].self, from: fixturesData)
+        return try CapabilityPackage(
+            manifest: manifest,
+            moduleSource: moduleSource,
+            fixtures: fixtures,
+            source: .userInstalled
+        )
+    }
+
+    private func loadAllUserPackages() throws -> [CapabilityPackage] {
+        let fm = FileManager.default
+        let rootURL = capabilitiesRootURL.standardizedFileURL
+        guard fm.fileExists(atPath: rootURL.path) else {
+            return []
+        }
+        guard try !Self.isSymbolicLink(at: rootURL) else {
+            throw SiteCapabilityProblem("Capabilities root directory must not be a symbolic link.")
+        }
+
+        let domainEntries = try fm.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        var loaded: [CapabilityPackage] = []
+        for domainURL in domainEntries {
+            if (try? Self.isSymbolicLink(at: domainURL)) == true { continue }
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: domainURL.path, isDirectory: &isDir), isDir.boolValue else {
+                continue
+            }
+            let domainName = domainURL.lastPathComponent
+            let packageEntries = (try? fm.contentsOfDirectory(
+                at: domainURL,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
+            for packageURL in packageEntries {
+                guard let id = try? CapabilityId(validating: packageURL.lastPathComponent),
+                      id.domain == domainName
+                else {
+                    continue
+                }
+                if let package = try loadUserPackageIfPresent(id: id) {
+                    loaded.append(package)
+                }
+            }
+        }
+        return loaded
+    }
+
+    private nonisolated static func isSymbolicLink(at url: URL) throws -> Bool {
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+        return values.isSymbolicLink == true
+    }
+
+    private nonisolated static func ensurePrivateDirectory(_ url: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(
+            at: url,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        if try isSymbolicLink(at: url) {
+            throw SiteCapabilityProblem("Refusing to use symbolic link directory '\(url.lastPathComponent)'.")
+        }
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+    }
+
+    private nonisolated static func writeAtomicPrivateFile(
+        _ data: Data,
+        named filename: String,
+        in directoryURL: URL
+    ) throws {
+        let tempName = ".\(filename).tmp-\(UUID().uuidString.lowercased())"
+        let tempURL = directoryURL.appendingPathComponent(tempName, isDirectory: false)
+        let destinationURL = directoryURL.appendingPathComponent(filename, isDirectory: false)
+
+        let fd = open(
+            tempURL.path,
+            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+            0o600
+        )
+        guard fd >= 0 else {
+            throw SiteCapabilityProblem("Cannot create temporary capability file '\(filename)'.")
+        }
+        defer {
+            unlink(tempURL.path)
+        }
+
+        do {
+            try data.withUnsafeBytes { rawBuffer in
+                guard let base = rawBuffer.baseAddress else { return }
+                var written = 0
+                while written < rawBuffer.count {
+                    let count = write(fd, base.advanced(by: written), rawBuffer.count - written)
+                    if count < 0 && errno == EINTR { continue }
+                    guard count > 0 else {
+                        throw SiteCapabilityProblem("Failed writing capability file '\(filename)'.")
+                    }
+                    written += count
+                }
+            }
+            guard fchmod(fd, 0o600) == 0, fsync(fd) == 0 else {
+                close(fd)
+                throw SiteCapabilityProblem("Failed syncing capability file '\(filename)'.")
+            }
+            close(fd)
+        } catch {
+            close(fd)
+            throw error
+        }
+
+        guard rename(tempURL.path, destinationURL.path) == 0 else {
+            throw SiteCapabilityProblem("Failed committing capability file '\(filename)'.")
+        }
+    }
+
+    // MARK: - Pure Validation & Parsing Helpers
+
+    private nonisolated static func validateReceiptKey(_ key: String) throws {
+        guard LearnedWorkflow.isDigest(key) else {
+            throw SiteCapabilityProblem("Receipt key must be a 64-character lowercase hex digest.")
+        }
+    }
+
+    private nonisolated static func validateProfile(_ rawProfile: String) throws -> String {
+        do {
+            return try StoreId.normalizeProfile(rawProfile)
+        } catch {
+            throw SiteCapabilityProblem(error.localizedDescription)
+        }
+    }
+
+    private nonisolated static func mergedFixtureParameters(
+        manifest: CapabilityManifest,
+        supplied: [String: JSONValue]
+    ) -> [String: JSONValue] {
+        var resolved = supplied
+        for spec in manifest.parameters where resolved[spec.name] == nil {
+            if let defaultValue = spec.defaultValue {
+                resolved[spec.name] = defaultValue
+            }
+        }
+        return resolved
+    }
+
+    private nonisolated static func resolveParameters(
+        manifest: CapabilityManifest,
+        supplied: [String: JSONValue]
+    ) throws -> [String: JSONValue] {
+        let specsByName = Dictionary(uniqueKeysWithValues: manifest.parameters.map { ($0.name, $0) })
+        for key in supplied.keys where specsByName[key] == nil {
+            throw SiteCapabilityProblem(
+                "Unknown parameter '\(key)' for capability '\(manifest.id)'."
+            )
+        }
+
+        var resolved: [String: JSONValue] = [:]
+        for spec in manifest.parameters {
+            let candidate: JSONValue?
+            if let value = supplied[spec.name], value != .null {
+                candidate = value
+            } else {
+                candidate = spec.defaultValue
+            }
+
+            guard let value = candidate, value != .null else {
+                if spec.required {
+                    throw SiteCapabilityProblem(
+                        "Missing required parameter '\(spec.name)' for capability '\(manifest.id)'."
+                    )
+                }
+                continue
+            }
+
+            resolved[spec.name] = try coerceParameter(
+                value,
+                spec: spec,
+                capability: manifest.id
+            )
+        }
+        return resolved
+    }
+
+    private nonisolated static func coerceParameter(
+        _ value: JSONValue,
+        spec: CapabilityParamSpec,
+        capability: CapabilityId
+    ) throws -> JSONValue {
+        switch spec.type {
+        case .string:
+            guard case .string = value else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects a string."
+                )
+            }
+            return value
+        case .integer:
+            switch value {
+            case .int:
+                return value
+            case .double(let number)
+                where number.isFinite
+                    && number.rounded() == number
+                    && number >= Double(Int64.min)
+                    && number < Double(Int64.max):
+                return .int(Int64(number))
+            default:
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects an integer."
+                )
+            }
+        case .number:
+            guard let number = value.doubleValue, number.isFinite else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects a finite number."
+                )
+            }
+            return value
+        case .boolean:
+            guard case .bool = value else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects a boolean."
+                )
+            }
+            return value
+        }
+    }
+
+    private struct RequestSignaturePayload: Encodable {
+        let capability: String
+        let revisionDigest: String
+        let profile: String
+        let params: [String: JSONValue]
+    }
+
+    nonisolated static func requestSignature(
+        capability: CapabilityId,
+        revisionDigest: String,
+        profile: String,
+        params: [String: JSONValue]
+    ) throws -> String {
+        let payload = RequestSignaturePayload(
+            capability: capability.rawValue,
+            revisionDigest: revisionDigest,
+            profile: profile,
+            params: params
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let bytes = try encoder.encode(payload)
+        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static let unreservedPathCharacters = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
+
+    private nonisolated static func interpolatePathTemplate(
+        _ template: String?,
+        params: [String: JSONValue]
+    ) throws -> String? {
+        guard let template, !template.isEmpty else { return nil }
+        var output = ""
+        var cursor = template.startIndex
+
+        while let openRange = template.range(of: "{{", range: cursor..<template.endIndex) {
+            output.append(contentsOf: template[cursor..<openRange.lowerBound])
+            guard let closeRange = template.range(
+                of: "}}",
+                range: openRange.upperBound..<template.endIndex
+            ) else {
+                throw SiteCapabilityProblem("Unclosed '{{' placeholder in entryPathTemplate.")
+            }
+            let paramName = String(template[openRange.upperBound..<closeRange.lowerBound])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let paramValue = params[paramName],
+                  let rawText = scalarString(from: paramValue),
+                  !rawText.isEmpty
+            else {
+                throw SiteCapabilityProblem(
+                    "Missing path template parameter '\(paramName)'."
+                )
+            }
+            output.append(encodePathSegment(rawText))
+            cursor = closeRange.upperBound
+        }
+        output.append(contentsOf: template[cursor..<template.endIndex])
+
+        guard Self.isSafeSameOriginRelativePath(output) else {
+            throw SiteCapabilityProblem("Interpolated entryPath '\(output)' is not a valid relative path.")
+        }
+        return output
+    }
+
+    private nonisolated static func scalarString(from value: JSONValue) -> String? {
+        switch value {
+        case .string(let s): return s
+        case .int(let i): return String(i)
+        case .double(let d) where d.isFinite: return String(d)
+        case .bool(let b): return b ? "true" : "false"
+        default: return nil
+        }
+    }
+
+    private nonisolated static func encodePathSegment(_ raw: String) -> String {
+        if raw == "." { return "%2E" }
+        if raw == ".." { return "%2E%2E" }
+        return raw.addingPercentEncoding(withAllowedCharacters: unreservedPathCharacters) ?? ""
+    }
+
+    private nonisolated static func isSafeSameOriginRelativePath(_ path: String) -> Bool {
+        guard path.hasPrefix("/"),
+              !path.hasPrefix("//"),
+              !path.hasPrefix("/\\"),
+              !path.contains("\r"),
+              !path.contains("\n"),
+              path.utf8.count <= 2048
+        else {
+            return false
+        }
+        let pathOnly = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path)
+        return !pathOnly.split(separator: "/").contains { $0 == "." || $0 == ".." }
+    }
+
+    private nonisolated static func normalizedOriginOrRaw(_ rawOrigin: String) -> String {
+        if let url = URL(string: rawOrigin),
+           let normalized = try? LearnedWorkflow.origin(of: url)
+        {
+            return normalized
+        }
+        return rawOrigin.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private nonisolated static func originMatchesDomain(_ origin: String, filter: String) -> Bool {
+        guard let host = URL(string: origin)?.host?.lowercased() else {
+            return false
+        }
+        return host == filter || host.hasSuffix("." + filter)
+    }
+
+    private nonisolated static func normalizeHandle(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("@") {
+            trimmed.removeFirst()
+        }
+        return trimmed.lowercased()
+    }
+
+    private nonisolated static func matchesExpectedSubject(
+        expected: String,
+        snapshot: ViewerSubjectSnapshot
+    ) -> Bool {
+        let trimmedExpected = expected.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedExpected.isEmpty else { return true }
+
+        if let subject = snapshot.subject?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !subject.isEmpty,
+           trimmedExpected == subject
+        {
+            return true
+        }
+        let normalizedExpected = normalizeHandle(trimmedExpected)
+        guard !normalizedExpected.isEmpty else { return false }
+
+        if let handle = snapshot.handle?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !handle.isEmpty,
+           normalizeHandle(handle) == normalizedExpected
+        {
+            return true
+        }
+        return false
+    }
+
+    private nonisolated static func resolveWriteSubject(from snapshot: ViewerSubjectSnapshot) -> String? {
+        if let subject = snapshot.subject?.trimmingCharacters(in: .whitespacesAndNewlines),
+           isValidEngramIdentifier(subject)
+        {
+            return subject
+        }
+        if let handle = snapshot.handle?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            let normalized = normalizeHandle(handle)
+            if isValidEngramIdentifier(normalized) {
+                return normalized
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func isValidEngramIdentifier(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= 255 && text.utf8.allSatisfy { (33...126).contains($0) }
+    }
+
+    private nonisolated static func makeLiveWriteScope(
+        profile: String,
+        origin: String,
+        subject: String,
+        capability: String,
+        revision: String
+    ) throws -> EngramWriteScope {
+        do {
+            return try EngramWriteScope(
+                profile: profile,
+                origin: origin,
+                subject: subject,
+                capability: capability,
+                revision: revision
+            )
+        } catch {
+            throw SiteCapabilityProblem("Observed live viewer scope is invalid.")
+        }
+    }
+
+    private nonisolated static func clampedCreatedMs(_ nowMs: UInt64) -> Int64 {
+        let ceiling = UInt64(Int64.max) - writePlanTTLMs
+        return Int64(min(nowMs, ceiling))
+    }
+
+    private nonisolated static func formatWriteSummary(
+        manifest: CapabilityManifest,
+        profile: String,
+        origin: String,
+        subjectDisplay: String,
+        params: [String: JSONValue]
+    ) -> String {
+        let scrubbedParams = scrubSecrets(.object(params))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let paramsText = (try? encoder.encode(scrubbedParams))
+            .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let clippedParams = ToolOutputCap.utf8SafePrefix(paramsText, maxBytes: 512)
+        return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams)"
+    }
+
+    private nonisolated static func verifyFixtureOutput(
+        mode: String,
+        actual: JSONValue,
+        expectedOutput: JSONValue,
+        expectedInspectedCount: Int?
+    ) -> (passed: Bool, detail: String?) {
+        if actual == expectedOutput {
+            if let expectedCount = expectedInspectedCount {
+                guard actual["inspectedCount"]?.intValue == Int64(expectedCount) else {
+                    let got = actual["inspectedCount"]?.intValue.map(String.init) ?? "nil"
+                    return (false, "Expected inspectedCount \(expectedCount), got \(got).")
+                }
+            }
+            return (true, nil)
+        }
+
+        switch mode {
+        case "project_network", "project_dom":
+            if expectedOutput["ok"]?.boolValue == false {
+                return (false, "Negative projection fixture output did not match expectedOutput.")
+            }
+            guard actual["ok"]?.boolValue == true else {
+                let reason = actual["reason"]?.stringValue ?? "ok != true"
+                return (false, "Transform returned non-ok result (\(reason)).")
+            }
+            if let expectedCount = expectedInspectedCount {
+                guard actual["inspectedCount"]?.intValue == Int64(expectedCount) else {
+                    let got = actual["inspectedCount"]?.intValue.map(String.init) ?? "nil"
+                    return (false, "Expected inspectedCount \(expectedCount), got \(got).")
+                }
+            } else if let countVal = actual["inspectedCount"] {
+                guard let count = countVal.intValue, count >= 0 else {
+                    return (false, "inspectedCount must be a non-negative integer.")
+                }
+            }
+            guard let outputField = actual["output"], outputField == expectedOutput else {
+                return (false, "Projected output did not match fixture expectedOutput.")
+            }
+            return (true, nil)
+
+        case "build_fetch", "verify_readback":
+            if actual["ok"]?.boolValue == true {
+                if let nestedOutput = actual["output"], nestedOutput == expectedOutput {
+                    return (true, nil)
+                }
+                if var withoutOk = actual.objectValue {
+                    withoutOk.removeValue(forKey: "ok")
+                    if .object(withoutOk) == expectedOutput {
+                        return (true, nil)
+                    }
+                }
+            }
+            return (false, "Transform result did not match fixture expectedOutput.")
+
+        default:
+            return (false, "Unsupported fixture mode '\(mode)'.")
+        }
+    }
+
+    private nonisolated static func extractProjection(
+        from value: JSONValue
+    ) -> (inspectedCount: Int, output: JSONValue)? {
+        guard let object = value.objectValue,
+              object["ok"]?.boolValue == true,
+              let output = object["output"]
+        else {
+            return nil
+        }
+        let inspected: Int
+        if let rawCount = object["inspectedCount"] {
+            guard let parsed = rawCount.intValue, parsed >= 0 else { return nil }
+            inspected = Int(parsed)
+        } else {
+            inspected = inferredInspectedCount(from: output)
+        }
+        return (inspected, output)
+    }
+
+    private nonisolated static func inferredInspectedCount(from value: JSONValue) -> Int {
+        if let explicit = value["inspectedCount"]?.intValue, explicit >= 0 {
+            return Int(explicit)
+        }
+        if let items = value.arrayValue {
+            return items.count
+        }
+        if let items = value["items"]?.arrayValue {
+            return items.count
+        }
+        return 1
+    }
+
+    private nonisolated static func parseWarmFetchDescriptor(
+        _ value: JSONValue,
+        defaultCookieMirrors: [Rung1CookieMirror]
+    ) -> WarmFetchRequest? {
+        guard let top = value.objectValue else { return nil }
+        if top["ok"]?.boolValue == false { return nil }
+        guard top["ok"]?.boolValue == true || top["path"]?.stringValue != nil else {
+            return nil
+        }
+
+        let container: [String: JSONValue]
+        if top["path"]?.stringValue != nil {
+            container = top
+        } else if let nested = top["output"]?.objectValue, nested["path"]?.stringValue != nil {
+            container = nested
+        } else if let nested = top["request"]?.objectValue, nested["path"]?.stringValue != nil {
+            container = nested
+        } else {
+            return nil
+        }
+
+        guard let path = container["path"]?.stringValue,
+              isSafeSameOriginRelativePath(path)
+        else {
+            return nil
+        }
+
+        let method = (container["method"]?.stringValue ?? "GET")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        guard !method.isEmpty else { return nil }
+
+        var headers: [String: String] = [:]
+        if let rawHeaders = container["headers"]?.objectValue {
+            for (key, headerValue) in rawHeaders {
+                if let text = headerValue.stringValue {
+                    headers[key] = text
+                }
+            }
+        }
+
+        let body: String?
+        if let rawBody = container["body"] {
+            switch rawBody {
+            case .null:
+                body = nil
+            case .string(let text):
+                body = text
+            default:
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                body = (try? encoder.encode(rawBody)).map { String(decoding: $0, as: UTF8.self) }
+            }
+        } else {
+            body = nil
+        }
+
+        var cookieMirrors = defaultCookieMirrors
+        if let rawMirrors = container["cookieMirrors"]?.arrayValue {
+            let parsedMirrors = rawMirrors.compactMap { entry -> Rung1CookieMirror? in
+                guard let obj = entry.objectValue,
+                      let cookieName = obj["cookieName"]?.stringValue,
+                      let headerName = obj["headerName"]?.stringValue
+                else {
+                    return nil
+                }
+                return Rung1CookieMirror(cookieName: cookieName, headerName: headerName)
+            }
+            if !parsedMirrors.isEmpty {
+                cookieMirrors = parsedMirrors
+            }
+        }
+
+        return WarmFetchRequest(
+            path: path,
+            method: method,
+            headers: headers,
+            cookieMirrors: cookieMirrors,
+            body: body
+        )
+    }
+
+    private nonisolated static func buildReadbackPayload(
+        rung: CapabilityRung,
+        fetchPayload: JSONValue?,
+        domPayload: JSONValue?,
+        macroPayload: JSONValue?
+    ) -> JSONValue {
+        var fields: [String: JSONValue] = [
+            "rung": .string(rung.rawValue),
+            "fetch": fetchPayload ?? .null,
+            "response": fetchPayload ?? .null,
+            "dispatchResponse": fetchPayload ?? macroPayload ?? .null,
+            "dom": domPayload ?? macroPayload ?? .null,
+            "domReadback": domPayload ?? macroPayload ?? .null,
+            "readbackDom": domPayload ?? .null,
+            "macro": macroPayload ?? .null,
+        ]
+        if let fetchObject = fetchPayload?.objectValue {
+            if let status = fetchObject["status"] {
+                fields["status"] = status
+            }
+            if let body = fetchObject["body"] {
+                fields["body"] = body
+            }
+        }
+        if let domObject = (domPayload ?? macroPayload)?.objectValue {
+            for (key, value) in domObject where fields[key] == nil {
+                fields[key] = value
+            }
+        }
+        return .object(fields)
+    }
+
+    private nonisolated static func parseReadbackVerification(
+        _ value: JSONValue
+    ) -> (evidence: EngramReadback, output: JSONValue?) {
+        let statusCandidate: String? = value.stringValue
+            ?? value["status"]?.stringValue
+            ?? value["evidence"]?.stringValue
+            ?? value["readback"]?.stringValue
+            ?? value["outcome"]?.stringValue
+            ?? value["output"]?["status"]?.stringValue
+            ?? value["output"]?["evidence"]?.stringValue
+            ?? value["output"]?["readback"]?.stringValue
+            ?? value["output"]?["outcome"]?.stringValue
+
+        let normalized = statusCandidate?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
+        let evidence: EngramReadback
+        switch normalized {
+        case "applied":
+            if value["ok"]?.boolValue == false {
+                evidence = .unknown
+            } else {
+                evidence = .applied
+            }
+        case "absent", "definitively_absent", "definitivelyabsent":
+            evidence = .definitivelyAbsent
+        default:
+            evidence = .unknown
+        }
+
+        let output: JSONValue? = value["output"] ?? (value.objectValue != nil ? value : nil)
+        return (evidence, output)
+    }
+}
+
+// MARK: - Durable SQLite WAL Receipt & EngramLedger Storage
+
+struct StoredCapabilityWriteRecord: Sendable {
+    let capabilityId: CapabilityId
+    let plan: EngramWritePlan
+    let ledgerPhase: EngramWritePhase
+    let params: [String: JSONValue]
+    let summary: String
+    let receipt: CapabilityReceipt
+}
+
+extension BrowserHistoryStore {
+    private static let ledgerCheckpointKey = "__engram_ledger_checkpoint__"
+    private static let receiptRetentionWindowMs: Int64 = 31 * 86_400_000
+    private static let maxStoredCapabilityReceipts: Int64 = 8192
+
+    private static func decodeCapabilityReceipt(_ json: String) throws -> CapabilityReceipt {
+        guard let data = json.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(CapabilityReceipt.self, from: data)
+        else {
+            throw SiteCapabilityProblem("Stored site capability receipt is unreadable.")
+        }
+        return decoded
+    }
+
+    private static func encodeCapabilityReceipt(_ receipt: CapabilityReceipt) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(receipt)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func loadReceiptRow(
+        _ db: HistorySQLite,
+        key: String,
+        expectedSignature: String
+    ) throws -> CapabilityReceipt? {
+        try db.rows(
+            "SELECT signature, receipt_json FROM site_capability_receipts WHERE key=?",
+            [.text(key)]
+        ) { row in
+            let storedSignature = row.string(0)
+            guard storedSignature == expectedSignature else {
+                throw SiteCapabilityProblem(
+                    "Receipt key is already bound to a different capability request."
+                )
+            }
+            return try decodeCapabilityReceipt(row.string(1))
+        }.first
+    }
+
+    private static func pruneExpiredCapabilityReceipts(_ db: HistorySQLite, nowMs: Int64) throws {
+        try db.run(
+            """
+            DELETE FROM site_capability_receipts
+            WHERE created < ?
+              AND key != ?
+              AND key NOT IN (
+                  SELECT receipt_key FROM site_capability_writes
+                  WHERE phase IN ('prepared', 'approved', 'dispatched', 'indeterminate')
+              )
+            """,
+            [.int(nowMs - receiptRetentionWindowMs), .text(ledgerCheckpointKey)]
+        )
+        let activeCount = try db.rows(
+            "SELECT count(*) FROM site_capability_receipts WHERE key != ?",
+            [.text(ledgerCheckpointKey)]
+        ) { $0.number(0) }.first ?? 0
+        guard activeCount < maxStoredCapabilityReceipts else {
+            throw SiteCapabilityProblem("Site capability receipt capacity reached.")
+        }
+    }
+
+    private static func loadEngramLedger(_ db: HistorySQLite) throws -> EngramLedger {
+        let rawCheckpoint = try db.rows(
+            "SELECT receipt_json FROM site_capability_receipts WHERE key=?",
+            [.text(ledgerCheckpointKey)]
+        ) { $0.string(0) }.first
+
+        guard let rawCheckpoint else {
+            return EngramLedger()
+        }
+        guard let checkpointData = Data(base64Encoded: rawCheckpoint) else {
+            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint is unreadable.")
+        }
+        do {
+            return try EngramLedger(restoring: checkpointData)
+        } catch {
+            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint failed verification.")
+        }
+    }
+
+    private static func saveEngramLedger(
+        _ ledger: EngramLedger,
+        nowMs: Int64,
+        in db: HistorySQLite
+    ) throws {
+        let base64 = try ledger.checkpoint().base64EncodedString()
+        try db.run(
+            """
+            INSERT INTO site_capability_receipts(
+                key, signature, capability, profile, origin, state, receipt_json, created
+            ) VALUES(?, '__checkpoint__', '__ledger__', 'default', 'internal://engram', 'checkpoint', ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                receipt_json = excluded.receipt_json,
+                created = excluded.created
+            """,
+            [.text(ledgerCheckpointKey), .text(base64), .int(nowMs)]
+        )
+    }
+
+    func lookupCapabilityReceipt(
+        key: String,
+        signature: String
+    ) throws -> CapabilityReceipt? {
+        let db = try db()
+        return try Self.loadReceiptRow(db, key: key, expectedSignature: signature)
+    }
+
+    func claimCapabilityRead(
+        key: String,
+        signature: String,
+        capability: CapabilityId,
+        revisionDigest: String,
+        profile: String,
+        origin: String,
+        recover: Bool,
+        nowMs: UInt64
+    ) throws -> CapabilityReceipt? {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        return try db.transaction {
+            if let existing = try Self.loadReceiptRow(db, key: key, expectedSignature: signature) {
+                guard recover && existing.state == .running else {
+                    return existing
+                }
+                let fenced = CapabilityReceipt(
+                    key: existing.key,
+                    capability: existing.capability,
+                    revisionDigest: existing.revisionDigest,
+                    profile: existing.profile,
+                    origin: existing.origin,
+                    subject: existing.subject,
+                    handle: existing.handle,
+                    state: .failed,
+                    rungUsed: existing.rungUsed,
+                    degradedFrom: existing.degradedFrom,
+                    inspectedCount: existing.inspectedCount,
+                    output: existing.output,
+                    planId: existing.planId,
+                    handoffId: existing.handoffId,
+                    reason: "interrupted"
+                )
+                let encodedFenced = try Self.encodeCapabilityReceipt(fenced)
+                try db.run(
+                    "UPDATE site_capability_receipts SET state=?, receipt_json=? WHERE key=? AND signature=?",
+                    [.text(CapabilityReceiptState.failed.rawValue), .text(encodedFenced), .text(key), .text(signature)]
+                )
+                return fenced
+            }
+
+            if recover {
+                return CapabilityReceipt(
+                    key: key,
+                    capability: capability,
+                    revisionDigest: revisionDigest,
+                    profile: profile,
+                    origin: origin,
+                    state: .missing
+                )
+            }
+
+            try Self.pruneExpiredCapabilityReceipts(db, nowMs: timestamp)
+            let running = CapabilityReceipt(
+                key: key,
+                capability: capability,
+                revisionDigest: revisionDigest,
+                profile: profile,
+                origin: origin,
+                state: .running
+            )
+            let encoded = try Self.encodeCapabilityReceipt(running)
+            try db.run(
+                """
+                INSERT INTO site_capability_receipts(
+                    key, signature, capability, profile, origin, state, receipt_json, created
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    .text(key),
+                    .text(signature),
+                    .text(capability.rawValue),
+                    .text(profile),
+                    .text(origin),
+                    .text(CapabilityReceiptState.running.rawValue),
+                    .text(encoded),
+                    .int(timestamp),
+                ]
+            )
+            return nil
+        }
+    }
+
+    func finishCapabilityRead(
+        key: String,
+        signature: String,
+        receipt: CapabilityReceipt
+    ) throws -> CapabilityReceipt {
+        let db = try db()
+        let encoded = try Self.encodeCapabilityReceipt(receipt)
+        return try db.transaction {
+            try db.run(
+                """
+                UPDATE site_capability_receipts
+                SET origin=?, state=?, receipt_json=?
+                WHERE key=? AND signature=? AND state=?
+                """,
+                [
+                    .text(receipt.origin),
+                    .text(receipt.state.rawValue),
+                    .text(encoded),
+                    .text(key),
+                    .text(signature),
+                    .text(CapabilityReceiptState.running.rawValue),
+                ]
+            )
+            guard let saved = try Self.loadReceiptRow(db, key: key, expectedSignature: signature) else {
+                throw SiteCapabilityProblem("Capability read receipt disappeared before completion.")
+            }
+            return saved
+        }
+    }
+
+    func saveStandaloneCapabilityReceipt(
+        _ receipt: CapabilityReceipt,
+        signature: String,
+        nowMs: UInt64
+    ) throws -> CapabilityReceipt {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        let encoded = try Self.encodeCapabilityReceipt(receipt)
+        return try db.transaction {
+            if let existing = try Self.loadReceiptRow(db, key: receipt.key, expectedSignature: signature) {
+                return existing
+            }
+            try Self.pruneExpiredCapabilityReceipts(db, nowMs: timestamp)
+            try db.run(
+                """
+                INSERT INTO site_capability_receipts(
+                    key, signature, capability, profile, origin, state, receipt_json, created
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    .text(receipt.key),
+                    .text(signature),
+                    .text(receipt.capability.rawValue),
+                    .text(receipt.profile),
+                    .text(receipt.origin),
+                    .text(receipt.state.rawValue),
+                    .text(encoded),
+                    .int(timestamp),
+                ]
+            )
+            return receipt
+        }
+    }
+
+    func prepareCapabilityWrite(
+        plan: EngramWritePlan,
+        receipt: CapabilityReceipt,
+        signature: String,
+        params: [String: JSONValue],
+        summary: String,
+        createdMs: Int64,
+        nowMs: UInt64
+    ) throws -> CapabilityReceipt {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let paramsJSON = String(decoding: try encoder.encode(params), as: UTF8.self)
+        let receiptJSON = try Self.encodeCapabilityReceipt(receipt)
+
+        return try db.transaction {
+            if let existing = try Self.loadReceiptRow(db, key: receipt.key, expectedSignature: signature) {
+                return existing
+            }
+            try Self.pruneExpiredCapabilityReceipts(db, nowMs: timestamp)
+            var ledger = try Self.loadEngramLedger(db)
+            do {
+                try ledger.prepare(plan, now: nowMs)
+            } catch {
+                throw Self.mapLedgerError(error, planId: plan.id, scope: plan.scope, db: db)
+            }
+            try Self.saveEngramLedger(ledger, nowMs: timestamp, in: db)
+
+            try db.run(
+                """
+                INSERT INTO site_capability_receipts(
+                    key, signature, capability, profile, origin, state, receipt_json, created
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    .text(receipt.key),
+                    .text(signature),
+                    .text(receipt.capability.rawValue),
+                    .text(receipt.profile),
+                    .text(receipt.origin),
+                    .text(receipt.state.rawValue),
+                    .text(receiptJSON),
+                    .int(createdMs),
+                ]
+            )
+            try db.run(
+                """
+                INSERT INTO site_capability_writes(
+                    plan_id, receipt_key, capability, revision_digest, profile, origin, subject,
+                    phase, params_json, summary, created, updated
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    .text(plan.id.uuidString),
+                    .text(receipt.key),
+                    .text(plan.scope.capability),
+                    .text(plan.scope.revision),
+                    .text(plan.scope.profile),
+                    .text(plan.scope.origin),
+                    .text(plan.scope.subject),
+                    .text(EngramWritePhase.prepared.rawValue),
+                    .text(paramsJSON),
+                    .text(summary),
+                    .int(createdMs),
+                    .int(timestamp),
+                ]
+            )
+            return receipt
+        }
+    }
+
+    func loadCapabilityWrite(planId: UUID) throws -> StoredCapabilityWriteRecord {
+        let db = try db()
+        return try db.transaction {
+            let row = try db.rows(
+                """
+                SELECT w.receipt_key, w.capability, w.revision_digest, w.profile, w.origin,
+                       w.subject, w.params_json, w.summary, w.created,
+                       r.signature, r.receipt_json
+                FROM site_capability_writes w
+                JOIN site_capability_receipts r ON r.key = w.receipt_key
+                WHERE w.plan_id = ?
+                """,
+                [.text(planId.uuidString)]
+            ) { r in
+                (
+                    receiptKey: r.string(0),
+                    capability: r.string(1),
+                    revisionDigest: r.string(2),
+                    profile: r.string(3),
+                    origin: r.string(4),
+                    subject: r.string(5),
+                    paramsJSON: r.string(6),
+                    summary: r.string(7),
+                    created: r.number(8),
+                    signature: r.string(9),
+                    receiptJSON: r.string(10)
+                )
+            }.first
+
+            guard let row else {
+                throw SiteCapabilityProblem("Unknown write plan '\(planId.uuidString)'.")
+            }
+
+            let capabilityId = try CapabilityId(validating: row.capability)
+            let scope: EngramWriteScope
+            do {
+                scope = try EngramWriteScope(
+                    profile: row.profile,
+                    origin: row.origin,
+                    subject: row.subject,
+                    capability: row.capability,
+                    revision: row.revisionDigest
+                )
+            } catch {
+                throw SiteCapabilityProblem("Stored write scope for '\(planId.uuidString)' is invalid.")
+            }
+
+            guard let paramsData = row.paramsJSON.data(using: .utf8),
+                  let params = try? JSONDecoder().decode([String: JSONValue].self, from: paramsData)
+            else {
+                throw SiteCapabilityProblem("Stored write parameters for '\(planId.uuidString)' are unreadable.")
+            }
+
+            let expiresAt = UInt64(max(0, row.created)) + SiteCapabilityStore.writePlanTTLMs
+            let plan = EngramWritePlan(
+                id: planId,
+                scope: scope,
+                requestDigest: row.signature,
+                expiresAt: expiresAt
+            )
+            let ledger = try Self.loadEngramLedger(db)
+            guard let ledgerPhase = ledger.phase(of: planId) else {
+                throw SiteCapabilityProblem(
+                    "Write plan '\(planId.uuidString)' is missing from the Engram write ledger."
+                )
+            }
+            let receipt = try Self.decodeCapabilityReceipt(row.receiptJSON)
+
+            return StoredCapabilityWriteRecord(
+                capabilityId: capabilityId,
+                plan: plan,
+                ledgerPhase: ledgerPhase,
+                params: params,
+                summary: row.summary,
+                receipt: receipt
+            )
+        }
+    }
+
+    func cancelCapabilityWrite(
+        planId: UUID,
+        reason: String,
+        nowMs: UInt64
+    ) throws -> CapabilityReceipt {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        return try db.transaction {
+            let existingRow = try db.rows(
+                """
+                SELECT w.receipt_key, w.origin, w.subject, w.capability, w.profile, w.revision_digest, r.receipt_json
+                FROM site_capability_writes w
+                JOIN site_capability_receipts r ON r.key = w.receipt_key
+                WHERE w.plan_id = ?
+                """,
+                [.text(planId.uuidString)]
+            ) { r in
+                (
+                    receiptKey: r.string(0),
+                    origin: r.string(1),
+                    subject: r.string(2),
+                    capability: r.string(3),
+                    profile: r.string(4),
+                    revision: r.string(5),
+                    receiptJSON: r.string(6)
+                )
+            }.first
+
+            guard let existingRow else {
+                throw SiteCapabilityProblem("Unknown write plan '\(planId.uuidString)'.")
+            }
+
+            var ledger = try Self.loadEngramLedger(db)
+            do {
+                try ledger.cancel(id: planId)
+            } catch {
+                let maybeScope = try? EngramWriteScope(
+                    profile: existingRow.profile,
+                    origin: existingRow.origin,
+                    subject: existingRow.subject,
+                    capability: existingRow.capability,
+                    revision: existingRow.revision
+                )
+                throw Self.mapLedgerError(error, planId: planId, scope: maybeScope, db: db)
+            }
+
+            try Self.saveEngramLedger(ledger, nowMs: timestamp, in: db)
+            let priorReceipt = try Self.decodeCapabilityReceipt(existingRow.receiptJSON)
+            let cancelledReceipt = CapabilityReceipt(
+                key: priorReceipt.key,
+                capability: priorReceipt.capability,
+                revisionDigest: priorReceipt.revisionDigest,
+                profile: priorReceipt.profile,
+                origin: priorReceipt.origin,
+                subject: priorReceipt.subject,
+                handle: priorReceipt.handle,
+                state: .cancelled,
+                rungUsed: nil,
+                degradedFrom: [],
+                inspectedCount: 0,
+                output: nil,
+                planId: planId.uuidString,
+                reason: reason
+            )
+            let encodedReceipt = try Self.encodeCapabilityReceipt(cancelledReceipt)
+
+            try db.run(
+                "UPDATE site_capability_writes SET phase=?, updated=? WHERE plan_id=?",
+                [.text(EngramWritePhase.cancelled.rawValue), .int(timestamp), .text(planId.uuidString)]
+            )
+            try db.run(
+                "UPDATE site_capability_receipts SET state=?, receipt_json=? WHERE key=?",
+                [
+                    .text(CapabilityReceiptState.cancelled.rawValue),
+                    .text(encodedReceipt),
+                    .text(existingRow.receiptKey),
+                ]
+            )
+            return cancelledReceipt
+        }
+    }
+
+    func beginCapabilityWriteDispatch(
+        plan: EngramWritePlan,
+        liveScope: EngramWriteScope,
+        preDispatchReceipt: CapabilityReceipt,
+        nowMs: UInt64
+    ) throws {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        let encodedReceipt = try Self.encodeCapabilityReceipt(preDispatchReceipt)
+
+        try db.transaction {
+            var ledger = try Self.loadEngramLedger(db)
+            do {
+                try ledger.approve(plan, now: nowMs)
+                try ledger.beginDispatch(
+                    id: plan.id,
+                    liveScope: liveScope,
+                    requestDigest: plan.requestDigest,
+                    now: nowMs
+                )
+            } catch {
+                throw Self.mapLedgerError(error, planId: plan.id, scope: liveScope, db: db)
+            }
+
+            try Self.saveEngramLedger(ledger, nowMs: timestamp, in: db)
+            try db.run(
+                "UPDATE site_capability_writes SET phase=?, updated=? WHERE plan_id=?",
+                [.text(EngramWritePhase.dispatched.rawValue), .int(timestamp), .text(plan.id.uuidString)]
+            )
+            try db.run(
+                "UPDATE site_capability_receipts SET origin=?, state=?, receipt_json=? WHERE key=?",
+                [
+                    .text(preDispatchReceipt.origin),
+                    .text(preDispatchReceipt.state.rawValue),
+                    .text(encodedReceipt),
+                    .text(preDispatchReceipt.key),
+                ]
+            )
+        }
+    }
+
+    func reconcileCapabilityWrite(
+        plan: EngramWritePlan,
+        liveScope: EngramWriteScope,
+        evidence: EngramReadback,
+        receipt: CapabilityReceipt,
+        nowMs: UInt64
+    ) throws -> CapabilityReceipt {
+        let db = try db()
+        let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
+        let encodedReceipt = try Self.encodeCapabilityReceipt(receipt)
+
+        return try db.transaction {
+            var ledger = try Self.loadEngramLedger(db)
+            do {
+                try ledger.reconcile(plan, liveScope: liveScope, evidence: evidence)
+            } catch {
+                throw Self.mapLedgerError(error, planId: plan.id, scope: liveScope, db: db)
+            }
+
+            let nextPhase = ledger.phase(of: plan.id) ?? .indeterminate
+            try Self.saveEngramLedger(ledger, nowMs: timestamp, in: db)
+            try db.run(
+                "UPDATE site_capability_writes SET phase=?, updated=? WHERE plan_id=?",
+                [.text(nextPhase.rawValue), .int(timestamp), .text(plan.id.uuidString)]
+            )
+            try db.run(
+                "UPDATE site_capability_receipts SET origin=?, state=?, receipt_json=? WHERE key=?",
+                [
+                    .text(receipt.origin),
+                    .text(receipt.state.rawValue),
+                    .text(encodedReceipt),
+                    .text(receipt.key),
+                ]
+            )
+            return receipt
+        }
+    }
+
+    private static func mapLedgerError(
+        _ error: any Error,
+        planId: UUID,
+        scope: EngramWriteScope?,
+        db: HistorySQLite
+    ) -> SiteCapabilityProblem {
+        guard let ledgerError = error as? EngramLedgerError else {
+            return SiteCapabilityProblem(error.localizedDescription)
+        }
+        switch ledgerError {
+        case .unresolvedWrite:
+            if let scope {
+                let blockingPlan = (try? db.rows(
+                    """
+                    SELECT plan_id FROM site_capability_writes
+                    WHERE origin=? AND subject=? AND capability=?
+                      AND phase IN ('dispatched', 'indeterminate')
+                    ORDER BY updated DESC LIMIT 1
+                    """,
+                    [.text(scope.origin), .text(scope.subject), .text(scope.capability)]
+                ) { $0.string(0) }.first) ?? nil
+                let suffix = blockingPlan.map { " Reconcile unsettled plan '\($0)' first." } ?? ""
+                return SiteCapabilityProblem(
+                    "Unsettled write fence active on (\(scope.origin), \(scope.subject), \(scope.capability)).\(suffix)"
+                )
+            }
+            return SiteCapabilityProblem("Another unsettled write fence blocks plan '\(planId.uuidString)'.")
+        case .expired:
+            return SiteCapabilityProblem("Write plan '\(planId.uuidString)' has expired.")
+        case .planMismatch:
+            return SiteCapabilityProblem(
+                "Live viewer scope or request digest does not match write plan '\(planId.uuidString)' (subject_mismatch)."
+            )
+        case .wrongPhase:
+            return SiteCapabilityProblem(
+                "Write plan '\(planId.uuidString)' is not in a valid phase for this transition."
+            )
+        case .unknownPlan:
+            return SiteCapabilityProblem("Unknown write plan '\(planId.uuidString)'.")
+        case .duplicatePlan:
+            return SiteCapabilityProblem("Duplicate write plan '\(planId.uuidString)'.")
+        case .invalidScope:
+            return SiteCapabilityProblem("Invalid write scope for plan '\(planId.uuidString)'.")
+        case .invalidRequestDigest:
+            return SiteCapabilityProblem("Invalid request digest for plan '\(planId.uuidString)'.")
+        case .invalidCheckpoint:
+            return SiteCapabilityProblem("Stored Engram write ledger checkpoint is invalid.")
+        }
+    }
+}

@@ -133,6 +133,7 @@ jobs:
               (["python3", "-u", "scripts/test-daemon-profiles.py", binary], 120),
               (["python3", "-u", "scripts/test-daemon-hardening.py", binary], 300),
               (["python3", "-u", "scripts/test-session-history.py", binary], 240),
+              (["python3", "-u", "scripts/test-site-capabilities.py", binary], 180),
           ]
 
           def run_suite(entry):
