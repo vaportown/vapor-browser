@@ -86,8 +86,8 @@
   "browser.tab-limits": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "At b37bf5b runServe and the in-memory LaunchAgent arguments agreed on 127.0.0.1:7846, 16 tabs, and 30m. The embedded skill matched the file. All 15 LifecycleTests passed. Across 192 synthetic combinations of protected states, elapsed times, and timeouts, warnings followed idle expiry. At zero timeout only critical pressure and the tab cap selected unprotected tabs. WebKitEngine checks idle tabs every minute.",
-    "fingerprint": "8ec9caf9a99f22c5a937b32529cf82a57c218c36bdc34a3c48cb24ee01623873"
+    "evidence": "At 9f7d1e7 serve and the synthetic LaunchAgent plist agreed on 127.0.0.1:7846, 16 tabs, and 30m. The skill matched its embedded copy. All 15 LifecycleTests passed. In 192 policy cases, warnings respected idle expiry and critical pressure could reclaim recent unprotected tabs. An isolated replay of the engine helpers preserved protection across 64 tab states and released a nested command after an error, refreshing its activity time.",
+    "fingerprint": "06acea80584fc3304a3c4b5663f17ed1c18e2c06eac3181384b8426db32ebce0"
   },
   "browser.tools": {
     "assessment": "supported",
@@ -98,8 +98,14 @@
   "browser.update-idle": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "At b37bf5b the Sparkle delegate and restart watcher use ServiceIdleTracker and the same 60-second threshold. Seven UpdatePolicyTests passed. With 15-second samples and a single idle tab, a simulated close at 1,800 seconds left zero idle time. The update became eligible at 1,860 seconds. The v0.9.3 standalone bundle enables automatic checks and downloads. No update ran.",
-    "fingerprint": "f7894fc308d174256acbdd706cc89c85a10045f3e71a5817d8cecf22c8c41290"
+    "evidence": "At 9f7d1e7 the Sparkle delegate and restart watcher require 60 seconds of idle samples. Seven UpdatePolicyTests and four bundle and relaunch tests passed. A simulation covered 2,655 tab, connection, and window intervals. The 15-second checks missed a tab present from second 48 to 54 and allowed a restart at 60. A tab present from second 44 to 54 reset the timer at 45. The launchd restart path reads the installed version and terminates the service. No service or update ran in these tests.",
+    "fingerprint": "3477f4e22657610b43293faceb15ff5d99fbda93c46dd7eb6f71a4e84fc29c7c"
+  },
+  "browser.update-status": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At 9f7d1e7 an in-memory replay of the features provider and GET route used the product JSON encoder. Twelve cases covered zero, one, and 16 tabs. liveSessions matched the tab count. A pending Sparkle version took precedence over a replacement on disk. A matching version or an unchanged startup mismatch returned null for updatePending. The handshake test verified the nested version, protocol minimum, and update mode. No network request ran.",
+    "fingerprint": "bd270253ebb447983c09c61b0d907d8c4af098a1a649f5edb1522392f49e89a2"
   },
   "spec.pin": {
     "assessment": "supported",

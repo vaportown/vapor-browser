@@ -212,7 +212,7 @@ Keep personal instructions outside the Vapor Browser markers. Setup skips Antigr
 - `POST /mcp`: MCP over Streamable HTTP (JSON-RPC 2.0)
 - `POST /rpc`: JSON-RPC endpoint used by the CLI
 - `GET /health`: readiness probe
-- `GET /v1/features`: running version, protocol range, update mode, a downloaded update waiting to install, and the open tab count (`liveSessions`), for Vapor.app to show version skew
+- `GET /v1/features` reports the running version, protocol range, update mode, pending update, and open tab count (`liveSessions`).
 - `GET /profiles`: list of persisted profile names
 
 The daemon protects visible tabs, tabs you minimized, tabs in an active handoff, and tabs running a command. At the default limit of 16 tabs, opening another tab closes the least recently used unprotected tab. If every tab is protected, the new tab won’t open.
@@ -297,7 +297,7 @@ vapor-browser logs tab_1
 
 ## Updates
 
-With automatic updates enabled, Sparkle downloads a signed update for the standalone `VaporBrowser.app` in the background. The service checks every 15 seconds for open tabs, requests in flight, and visible desktop windows. Installation waits for a minute of idle checks. That minute starts after the last tab closes, so an open tab can delay an update indefinitely. After installation, `launchd` starts the new version.
+With automatic updates enabled, Sparkle downloads a signed update for the standalone `VaporBrowser.app` in the background. The service checks every 15 seconds for open tabs, requests in flight, and visible desktop windows. Installation waits for a minute of idle checks. A check that finds activity resets the timer. A tab left open can delay installation indefinitely. After installation, `launchd` starts the new version.
 
 This example shows the update status from Vapor Browser 0.8.0. Your versions depend on the installed app and the running service.
 
@@ -310,7 +310,7 @@ Running service: v0.8.0
 Service updates: auto
 ```
 
-When a newer copy lands on disk some other way, such as `scripts/install.sh` or an update to the app that bundles Vapor Browser, the running service restarts into it under the same rule. It never restarts while a tab is open or a command is running. `GET /v1/features` reports the waiting version as `updatePending` and the open tab count as `liveSessions`.
+When an installer replaces the app on disk, the running service restarts into it under the same rule if `launchd` manages the service. It never restarts while a tab is open or a command is running. `GET /v1/features` reports the waiting version in `updatePending.version`. If no update is pending, `updatePending` is `null`. The `liveSessions` count tells you how many tabs are open.
 
 Turn updates off with any of these:
 

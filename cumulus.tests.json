@@ -2703,8 +2703,8 @@
     "docs.update-last-tab": {
       "kind": "document",
       "path": "README.md",
-      "before": "can delay an update indefinitely",
-      "after": "can delay an update for at most 30 minutes",
+      "before": "can delay installation indefinitely",
+      "after": "can delay installation for at most 30 minutes",
       "expect": [
         "browser.update-idle"
       ]
@@ -2715,7 +2715,8 @@
       "before": "It never restarts while a tab is open",
       "after": "It restarts while a tab is open",
       "expect": [
-        "browser.update-idle"
+        "browser.update-idle",
+        "browser.update-status"
       ]
     },
     "update-idle.interval": {
@@ -2807,6 +2808,386 @@
       "before": "logStderr(\"Sparkle in notify mode",
       "after": "logStderr(\"Sparkle in notification mode",
       "expect": []
+    },
+    "tab-limits.handoff": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "handoffPresented && handoffSession.isActive",
+      "after": "false",
+      "expect": [
+        "browser.tab-limits"
+      ],
+      "expectBroken": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.present": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "handle.handoffPresented = true",
+      "after": "handle.handoffPresented = false",
+      "expect": [
+        "browser.tab-limits"
+      ],
+      "expectBroken": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.handoff-complete": {
+      "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+      "before": "isActive = false",
+      "after": "isActive = true",
+      "expect": [
+        "browser.tab-limits"
+      ],
+      "expectBroken": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.handoff-label": {
+      "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+      "before": "footer.updateMessage(trimmed)",
+      "after": "footer.updateMessage(\"Next step\")",
+      "expect": []
+    },
+    "tab-limits.command": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "handle.inFlightCount += 1\n        defer {",
+      "after": "handle.inFlightCount += 0\n        defer {",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.command-end": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "handle.inFlightCount - 1)\n            handle.lastActiveAtMs = Self.nowMs()",
+      "after": "handle.inFlightCount - 1)\n            handle.lastActiveAtMs = 0",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.last-active": {
+      "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+      "before": "self.lastActiveAtMs = lastActiveAtMs",
+      "after": "self.lastActiveAtMs = 0",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.transfer-busy": {
+      "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+      "before": "self.isBusy = isBusy",
+      "after": "self.isBusy = false",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.transfer-visible": {
+      "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+      "before": "self.isVisible = isVisible",
+      "after": "self.isVisible = false",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.transfer-handoff": {
+      "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+      "before": "self.hasActiveHandoff = hasActiveHandoff",
+      "after": "self.hasActiveHandoff = false",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.transfer-minimized": {
+      "path": "Sources/VaporBrowserCore/Lifecycle.swift",
+      "before": "self.isMiniaturized = isMiniaturized",
+      "after": "self.isMiniaturized = false",
+      "expect": [
+        "browser.tab-limits"
+      ],
+      "expectBroken": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.reaper-interval": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "Task.sleep(for: .seconds(60))",
+      "after": "Task.sleep(for: .seconds(300))",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.critical-flag": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "source.data.contains(.critical)",
+      "after": "source.data.contains(.warning)",
+      "expect": [
+        "browser.tab-limits"
+      ]
+    },
+    "tab-limits.clock": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "private static func nowMs() -> UInt64 {\n        UInt64(max(0, Date().timeIntervalSince1970 * 1000))",
+      "after": "private static func nowMs() -> UInt64 {\n        0",
+      "expect": [
+        "browser.tab-limits"
+      ],
+      "expectBroken": [
+        "browser.tab-limits"
+      ]
+    },
+    "update-idle.termination": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "restart: {\n            server.stop()\n            engine.stopBackgroundMonitors()\n            appDelegate.allowTermination = true\n            NSApp.terminate(nil)",
+      "after": "restart: {\n            server.stop()\n            engine.stopBackgroundMonitors()\n            appDelegate.allowTermination = true\n            return",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.threshold-at-install": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "(restartWatcher?.idleForMs ?? 0) >= ServiceRestartPolicy.minimumIdleMs",
+      "after": "(restartWatcher?.idleForMs ?? 0) > ServiceRestartPolicy.minimumIdleMs",
+      "expect": [
+        "browser.update-idle"
+      ],
+      "expectBroken": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.observation-interval": {
+      "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+      "before": "Timer.scheduledTimer(withTimeInterval: ServiceRestartPolicy.checkInterval",
+      "after": "Timer.scheduledTimer(withTimeInterval: 75",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.sampler-input": {
+      "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+      "before": "self.isIdleNow = isIdleNow",
+      "after": "self.isIdleNow = { true }",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.installed-provider": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "String? = { installedBundleVersion() }",
+      "after": "String? = { nil }",
+      "expect": [
+        "browser.update-idle",
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-idle",
+        "browser.update-status"
+      ]
+    },
+    "update-idle.installed-key": {
+      "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+      "before": "dictionary[\"CFBundleShortVersionString\"]",
+      "after": "dictionary[\"CFBundleIdentifier\"]",
+      "expect": [
+        "browser.update-idle",
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-idle",
+        "browser.update-status"
+      ]
+    },
+    "update-idle.bundle": {
+      "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+      "before": "return !isEmbeddedInAnotherApp(bundlePath: bundlePath)",
+      "after": "return false",
+      "expect": [
+        "browser.update-idle"
+      ],
+      "expectBroken": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.embedded": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "if embeddedInAnotherApp { return (.off",
+      "after": "if embeddedInAnotherApp { return (.auto",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.default": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "case .auto, nil: return (.auto, nil)",
+      "after": "case .auto, nil: return (.off, nil)",
+      "expect": [
+        "browser.update-idle"
+      ],
+      "expectBroken": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.relaunch": {
+      "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+      "before": "return [\"kickstart\", \"-k\", serviceTarget]",
+      "after": "return [\"kickstart\", serviceTarget]",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "update-idle.unused-gate": {
+      "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+      "before": "defaultQuietMs: UInt64 = 5 * 60 * 1000",
+      "after": "defaultQuietMs: UInt64 = 3 * 60 * 1000",
+      "expect": []
+    },
+    "update-status.pending": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "updaterDelegate?.pendingVersion",
+      "after": "nil",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.replaced": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "$0 == installedVersionAtStart ? nil : $0",
+      "after": "$0 == installedVersionAtStart ? $0 : nil",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.open-count": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "liveSessions: engine.openTabCount",
+      "after": "liveSessions: 0",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.wiring": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "self.featuresProvider = featuresProvider",
+      "after": "self.featuresProvider = nil",
+      "expect": [
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.route": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "case (\"GET\", \"/v1/features\"):",
+      "after": "case (\"GET\", \"/v2/features\"):",
+      "expect": [
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.response": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "(try? encoder.encode(features))",
+      "after": "(try? encoder.encode(features.version))",
+      "expect": [
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.result": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "return .json(data)\n\n        case (\"GET\", \"/profiles\"):",
+      "after": "return .json(Data())\n\n        case (\"GET\", \"/profiles\"):",
+      "expect": [
+        "browser.update-status"
+      ],
+      "expectBroken": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.version": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "updatePending.map(PendingUpdate.init(version:))",
+      "after": "nil",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.count": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "try container.encode(liveSessions, forKey: .liveSessions)",
+      "after": "try container.encode(0, forKey: .liveSessions)",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.pending-key": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "try container.encode(updatePending, forKey: .updatePending)",
+      "after": "try container.encodeIfPresent(updatePending, forKey: .updatePending)",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.profiles": {
+      "path": "Sources/VaporBrowser/HttpServer.swift",
+      "before": "case (\"GET\", \"/profiles\"):",
+      "after": "case (\"GET\", \"/profile-list\"):",
+      "expect": []
+    },
+    "update-status.feature-name": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "\"idle-restart\", \"telemetry\"",
+      "after": "\"idle-restart\", \"metrics\"",
+      "expect": []
+    },
+    "docs.update-sample": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "A check that finds activity resets the timer",
+      "after": "Every command between checks resets the timer",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "docs.update-observation": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "Activity between checks can go unseen",
+      "after": "Every command resets the timer even between checks",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "docs.update-embedded": {
+      "kind": "document",
+      "path": "AGENTS.md",
+      "before": "the parent app updates it",
+      "after": "the bundled app updates itself",
+      "expect": [
+        "browser.update-idle"
+      ]
+    },
+    "docs.update-status": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "open tab count (`liveSessions`)",
+      "after": "open tab count (`sessions`)",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "docs.update-version": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "`updatePending.version`",
+      "after": "`updateReady`",
+      "expect": [
+        "browser.update-idle",
+        "browser.update-status"
+      ]
     }
   }
 }
