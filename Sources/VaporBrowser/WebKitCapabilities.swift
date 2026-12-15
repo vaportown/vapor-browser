@@ -289,7 +289,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 tabId: tabId,
                 origin: tabOrigin,
                 steps: preSteps,
-                params: params
+                params: params,
+                attachments: []
             )
         }
 
@@ -468,13 +469,15 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         origin: String,
         steps: [CapabilityUIStep],
         params: [String: JSONValue],
+        attachments: [CapabilityAttachment] = [],
         domExtractorJS: String?
     ) async throws -> JSONValue {
         let executedCount = try await executeSteps(
             tabId: tabId,
             origin: origin,
             steps: steps,
-            params: params
+            params: params,
+            attachments: attachments
         )
 
         if let domExtractorJS, !domExtractorJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -499,7 +502,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         tabId: String,
         origin: String,
         steps: [CapabilityUIStep],
-        params: [String: JSONValue]
+        params: [String: JSONValue],
+        attachments: [CapabilityAttachment]
     ) async throws -> Int {
         var executedCount = 0
         for step in steps {
@@ -528,9 +532,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 }
 
             case .waitFor:
-                guard let locator = step.locator, locator.isNonEmpty else {
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                     throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
                 }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
                 let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
                 let locatorJSON = try Self.encodeJSONString(locator)
                 let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
@@ -573,22 +578,24 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let count = Self.resolveScrollCount(step: step, params: params)
                 let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
                 let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
+                let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
                 _ = try await engine.scroll(
                     request: ScrollRequest(
                         tabId: tabId,
                         direction: direction,
                         pages: pages,
                         count: count,
-                        selector: step.locator?.cssSelector,
+                        selector: resolvedSelector,
                         countSelector: nil,
                         settleMs: settleMs
                     )
                 )
 
             case .click:
-                guard let locator = step.locator, locator.isNonEmpty else {
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                     throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
                 }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
                 try await performDOMStep(
                     tabId: tabId,
                     actionKind: "click",
@@ -598,9 +605,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 )
 
             case .fill:
-                guard let locator = step.locator, locator.isNonEmpty else {
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                     throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
                 }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
                 let fillValue = try Self.resolveFillText(step: step, params: params)
                 try await performDOMStep(
                     tabId: tabId,
@@ -611,13 +619,32 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 )
 
             case .press:
+                let resolvedLocator = try step.locator.map { try Self.resolveLocator($0, params: params) }
                 let keyName = Self.resolvePressKey(step: step, params: params)
                 try await performDOMStep(
                     tabId: tabId,
                     actionKind: "press",
-                    locator: step.locator,
+                    locator: resolvedLocator,
                     valueText: keyName,
                     settleMs: step.settleMs ?? 80
+                )
+
+            case .attachFiles:
+                guard !attachments.isEmpty else {
+                    continue
+                }
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI attach_files step requires a SemanticLocator.")
+                }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
+                try await performAttachFilesStep(
+                    tabId: tabId,
+                    origin: origin,
+                    locator: locator,
+                    attachments: attachments,
+                    readySelector: step.value,
+                    timeoutMs: step.timeoutMs ?? 20_000,
+                    settleMs: step.settleMs ?? 800
                 )
             }
 
@@ -742,6 +769,135 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         if clampedSettle > 0 {
             try await Task.sleep(for: .milliseconds(clampedSettle))
         }
+    }
+
+    private func performAttachFilesStep(
+        tabId: String,
+        origin: String,
+        locator: SemanticLocator,
+        attachments: [CapabilityAttachment],
+        readySelector: String?,
+        timeoutMs: Int,
+        settleMs: Int
+    ) async throws {
+        let locatorJSON = try Self.encodeJSONString(locator)
+        let filesPayload: [[String: String]] = attachments.map { item in
+            [
+                "filename": item.filename,
+                "mimeType": item.mimeType,
+                "dataBase64": item.dataBase64,
+            ]
+        }
+        let filesJSON = try Self.encodeJSONString(filesPayload)
+
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            let raw = try await tab.webView.callAsyncJavaScript(
+                Self.uiStepActionJS,
+                arguments: [
+                    "actionKind": "attach_files",
+                    "locatorJSON": locatorJSON,
+                    "valueText": filesJSON,
+                ],
+                in: nil,
+                contentWorld: .page
+            )
+            guard let jsonText = raw as? String,
+                  let envelope = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(jsonText.utf8))
+            else {
+                throw SiteCapabilityProblem("Unexpected JavaScript response during UI step 'attach_files'.")
+            }
+            if !envelope.ok {
+                throw SiteCapabilityProblem(envelope.error ?? "UI step 'attach_files' failed.")
+            }
+            self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
+        }
+
+        if let selector = readySelector?.trimmingCharacters(in: .whitespacesAndNewlines), !selector.isEmpty {
+            let clampedTimeout = min(max(timeoutMs, 200), 30_000)
+            let deadline = ContinuousClock.now + .milliseconds(clampedTimeout)
+            var ready = false
+            while true {
+                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                let done = try await engine.withBusyTab(tabId: tabId) { tab in
+                    let raw = try await tab.webView.callAsyncJavaScript(
+                        Self.waitAttachmentReadyJS,
+                        arguments: ["readySelector": selector],
+                        in: nil,
+                        contentWorld: .world(name: Self.isolatedWorldName)
+                    )
+                    guard let text = raw as? String,
+                          let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
+                    else {
+                        return false
+                    }
+                    return env.ok && (env.matched == true)
+                }
+                if done {
+                    ready = true
+                    break
+                }
+                if ContinuousClock.now >= deadline {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(120))
+            }
+            if !ready {
+                throw SiteCapabilityProblem(
+                    "Timed out after \(clampedTimeout)ms waiting for uploaded media preview to finish."
+                )
+            }
+        }
+
+        let clampedSettle = min(max(settleMs, 0), 5_000)
+        if clampedSettle > 0 {
+            try await Task.sleep(for: .milliseconds(clampedSettle))
+        }
+    }
+
+    private static func resolveLocator(
+        _ locator: SemanticLocator,
+        params: [String: JSONValue]
+    ) throws -> SemanticLocator {
+        guard let rawSelector = locator.cssSelector, rawSelector.contains("{{") else {
+            return locator
+        }
+        var expanded = ""
+        var cursor = rawSelector.startIndex
+        while cursor < rawSelector.endIndex {
+            if rawSelector[cursor...].hasPrefix("{{") {
+                let nameStart = rawSelector.index(cursor, offsetBy: 2)
+                guard let closeRange = rawSelector.range(of: "}}", range: nameStart..<rawSelector.endIndex) else {
+                    throw SiteCapabilityProblem("Unclosed placeholder in SemanticLocator cssSelector.")
+                }
+                let paramKey = String(rawSelector[nameStart..<closeRange.lowerBound])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let rawVal = params[paramKey],
+                      let scalar = scalarString(from: rawVal)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      (1...128).contains(scalar.utf8.count),
+                      scalar.utf8.allSatisfy({
+                          (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95 || $0 == 45
+                      })
+                else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(paramKey)' for CSS locator interpolation must be a safe alphanumeric identifier."
+                    )
+                }
+                expanded += scalar
+                cursor = closeRange.upperBound
+            } else {
+                expanded.append(rawSelector[cursor])
+                cursor = rawSelector.index(after: cursor)
+            }
+        }
+        return SemanticLocator(
+            testId: locator.testId,
+            elementId: locator.elementId,
+            role: locator.role,
+            name: locator.name,
+            ariaLabel: locator.ariaLabel,
+            placeholder: locator.placeholder,
+            cssSelector: expanded
+        )
     }
 
     private static func matchesEntryPath(_ handle: TabHandle, _ wantedPath: String?) -> Bool {
@@ -1506,7 +1662,81 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return JSON.stringify({ ok: true });
     }
 
+    if (actionKind === 'attach_files') {
+      let target = resolveSemanticLocator(locator);
+      if (!target) {
+        return JSON.stringify({ ok: false, error: 'No file input matched SemanticLocator for attach_files.' });
+      }
+      if (target.tagName.toLowerCase() !== 'input' || (target.type || '').toLowerCase() !== 'file') {
+        const nested = target.querySelector('input[type="file"]');
+        if (nested) {
+          target = nested;
+        } else {
+          return JSON.stringify({ ok: false, error: 'Matched element for attach_files is not a file input.' });
+        }
+      }
+      let filesSpec = [];
+      try {
+        filesSpec = JSON.parse(valueText || '[]');
+      } catch (_) {
+        return JSON.stringify({ ok: false, error: 'Invalid attachment payload JSON.' });
+      }
+      if (!Array.isArray(filesSpec) || filesSpec.length === 0) {
+        return JSON.stringify({ ok: true });
+      }
+      try {
+        const dt = new DataTransfer();
+        for (const spec of filesSpec) {
+          const raw = atob(String(spec.dataBase64 || ''));
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i += 1) {
+            bytes[i] = raw.charCodeAt(i);
+          }
+          const file = new File([bytes], String(spec.filename || 'upload.bin'), {
+            type: String(spec.mimeType || 'application/octet-stream'),
+            lastModified: Date.now()
+          });
+          dt.items.add(file);
+        }
+        const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'files');
+        if (desc && desc.set) {
+          desc.set.call(target, dt.files);
+        } else {
+          target.files = dt.files;
+        }
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+        return JSON.stringify({ ok: true });
+      } catch (err) {
+        return JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) });
+      }
+    }
+
     return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
+    """
+
+    private static let waitAttachmentReadyJS = """
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    let preview = null;
+    try {
+      preview = document.querySelector(readySelector);
+    } catch (_) {
+      return JSON.stringify({ ok: false, matched: false });
+    }
+    if (!preview) {
+      return JSON.stringify({ ok: true, matched: false });
+    }
+    const progressBars = Array.from(preview.querySelectorAll('[role="progressbar"]')).filter(isVisible);
+    if (progressBars.length > 0) {
+      return JSON.stringify({ ok: true, matched: false });
+    }
+    return JSON.stringify({ ok: true, matched: true });
     """
 }
 

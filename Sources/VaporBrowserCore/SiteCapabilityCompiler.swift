@@ -261,8 +261,9 @@ public enum SiteCapabilityCompiler {
                 isOkTuple = false
             }
 
+            let urlPenalty = boilerplatePenalty(for: exchange.url)
             if let bestArray = findBestObjectArrayPath(in: unwrapped, prefix: [], depth: 0) {
-                let score = 100 + min(bestArray.count, 50) * 5 + bestArray.fieldRichness * 3
+                let score = 100 + min(bestArray.count, 50) * 5 + bestArray.fieldRichness * 3 - urlPenalty
                 ranked.append(
                     RankedCandidate(
                         exchange: exchange,
@@ -274,7 +275,7 @@ public enum SiteCapabilityCompiler {
                     )
                 )
             } else if case .object(let dict) = unwrapped, dict.count >= 2 {
-                let score = 20 + min(dict.count, 20)
+                let score = 20 + min(dict.count, 20) - urlPenalty
                 ranked.append(
                     RankedCandidate(
                         exchange: exchange,
@@ -291,6 +292,25 @@ public enum SiteCapabilityCompiler {
             if lhs.score != rhs.score { return lhs.score > rhs.score }
             return lhs.exchange.sequence > rhs.exchange.sequence
         }
+    }
+
+    private static func boilerplatePenalty(for rawURL: String) -> Int {
+        let lower = rawURL.lowercased()
+        let noiseNeedles = [
+            "hashflags",
+            "fleetline",
+            "productsubscriptions",
+            "grokaccountjwt",
+            "datasavermode",
+            "creatorstudiotabbar",
+            "badge_count",
+            "client_event",
+            "/settings.json",
+        ]
+        if noiseNeedles.contains(where: { lower.contains($0) }) {
+            return 250
+        }
+        return 0
     }
 
     private struct ArrayMatch {

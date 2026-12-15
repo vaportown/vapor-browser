@@ -44,6 +44,7 @@ public actor SiteCapabilityStore {
     ]
 
     private let capabilitiesRootURL: URL
+    private let stagedAttachmentsRootURL: URL
     private let historyStore: BrowserHistoryStore
     private let builtInPackagesById: [CapabilityId: CapabilityPackage]
     private let transformEvaluator: @Sendable (String, JSONValue) throws -> JSONValue
@@ -77,6 +78,9 @@ public actor SiteCapabilityStore {
         clock: @escaping @Sendable () -> UInt64 = { SiteCapabilityStore.currentTimeMs() }
     ) {
         self.capabilitiesRootURL = capabilitiesRootURL
+        self.stagedAttachmentsRootURL = capabilitiesRootURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("staged-attachments", isDirectory: true)
         self.historyStore = historyStore
         let defaults = builtInPackages ?? BuiltInCapabilities.all
         var catalog: [CapabilityId: CapabilityPackage] = [:]
@@ -263,6 +267,7 @@ public actor SiteCapabilityStore {
             "project_network",
             "project_dom",
             "build_fetch",
+            "verify_preflight",
             "verify_readback",
         ]
 
@@ -449,12 +454,21 @@ public actor SiteCapabilityStore {
         guard let primaryOrigin = manifest.allowedOrigins.first else {
             throw SiteCapabilityProblem("Capability '\(manifest.id)' defines no allowed origins.")
         }
+        let validatedAttachments = try CapabilityAttachment.validateBatch(request.attachments)
+        let attachmentDigests = validatedAttachments.map(\.digest)
         let signature = try Self.requestSignature(
             capability: manifest.id,
             revisionDigest: package.revisionDigest,
             profile: normalizedProfile,
-            params: resolvedParams
+            params: resolvedParams,
+            attachments: attachmentDigests
         )
+
+        if manifest.safety == .read && !validatedAttachments.isEmpty {
+            throw SiteCapabilityProblem(
+                "Capability '\(manifest.id)' is read-only and does not accept file attachments."
+            )
+        }
 
         if manifest.safety == .writeConfirmed {
             if request.recover {
@@ -480,7 +494,8 @@ public actor SiteCapabilityStore {
                     profile: normalizedProfile,
                     tabId: request.tabId,
                     expectedSubject: request.expectedSubject,
-                    params: resolvedParams
+                    params: resolvedParams,
+                    attachments: validatedAttachments
                 ),
                 driver: driver,
                 nowMs: nowMs
@@ -835,6 +850,7 @@ public actor SiteCapabilityStore {
                             origin: observedOrigin,
                             steps: manifest.rung2Steps,
                             params: resolvedParams,
+                            attachments: [],
                             domExtractorJS: manifest.rung2DomExtractorJS
                         )
                         let projected = try evaluateTransform(
@@ -934,6 +950,13 @@ public actor SiteCapabilityStore {
 
         let normalizedProfile = try Self.validateProfile(request.profile)
         let resolvedParams = try Self.resolveParameters(manifest: manifest, supplied: request.params)
+        let validatedAttachments = try CapabilityAttachment.validateBatch(request.attachments)
+        if !validatedAttachments.isEmpty && !manifest.allowsAttachments {
+            throw SiteCapabilityProblem(
+                "Capability '\(manifest.id)' does not support media attachments."
+            )
+        }
+        let attachmentDigests = validatedAttachments.map(\.digest)
         guard let primaryOrigin = manifest.allowedOrigins.first else {
             throw SiteCapabilityProblem("Capability '\(manifest.id)' defines no allowed origins.")
         }
@@ -941,7 +964,8 @@ public actor SiteCapabilityStore {
             capability: manifest.id,
             revisionDigest: package.revisionDigest,
             profile: normalizedProfile,
-            params: resolvedParams
+            params: resolvedParams,
+            attachments: attachmentDigests
         )
 
         if let existing = try await historyStore.lookupCapabilityReceipt(
@@ -1042,6 +1066,16 @@ public actor SiteCapabilityStore {
                 throw SiteCapabilityProblem("Write capabilities require an observable signed-in subject.")
             }
 
+            try await runWritePreflight(
+                package: package,
+                tabId: tabId,
+                observedOrigin: observedOrigin,
+                snapshot: snapshot,
+                params: resolvedParams,
+                attachmentDigests: attachmentDigests,
+                driver: driver
+            )
+
             let createdMs = Self.clampedCreatedMs(nowMs)
             let expiresAt = UInt64(createdMs) + Self.writePlanTTLMs
             let scope: EngramWriteScope
@@ -1067,7 +1101,8 @@ public actor SiteCapabilityStore {
                 profile: normalizedProfile,
                 origin: observedOrigin,
                 subjectDisplay: snapshot.handle ?? resolvedSubject,
-                params: resolvedParams
+                params: resolvedParams,
+                attachments: attachmentDigests
             )
             let preparedReceipt = CapabilityReceipt(
                 key: request.key,
@@ -1078,18 +1113,34 @@ public actor SiteCapabilityStore {
                 subject: snapshot.subject ?? resolvedSubject,
                 handle: snapshot.handle,
                 state: .confirmRequired,
-                planId: plan.id.uuidString
+                planId: plan.id.uuidString,
+                attachments: attachmentDigests.isEmpty ? nil : attachmentDigests
             )
 
-            return try await historyStore.prepareCapabilityWrite(
-                plan: plan,
-                receipt: preparedReceipt,
-                signature: signature,
-                params: resolvedParams,
-                summary: summary,
-                createdMs: createdMs,
-                nowMs: nowMs
-            )
+            pruneExpiredStagedAttachments(nowMs: nowMs)
+            if !validatedAttachments.isEmpty {
+                try saveStagedAttachments(validatedAttachments, for: plan.id)
+            }
+
+            do {
+                let committed = try await historyStore.prepareCapabilityWrite(
+                    plan: plan,
+                    receipt: preparedReceipt,
+                    signature: signature,
+                    params: resolvedParams,
+                    attachmentDigests: attachmentDigests,
+                    summary: summary,
+                    createdMs: createdMs,
+                    nowMs: nowMs
+                )
+                if committed.planId != plan.id.uuidString {
+                    deleteStagedAttachments(for: plan.id)
+                }
+                return committed
+            } catch {
+                deleteStagedAttachments(for: plan.id)
+                throw error
+            }
         }
     }
 
@@ -1175,23 +1226,27 @@ public actor SiteCapabilityStore {
                     planId: planUUID.uuidString,
                     reason: nil
                 )
-                return try await historyStore.reconcileCapabilityWrite(
+                let reconciled = try await historyStore.reconcileCapabilityWrite(
                     plan: stored.plan,
                     liveScope: liveScope,
                     evidence: evidence,
                     receipt: updatedReceipt,
                     nowMs: nowMs ?? clock()
                 )
+                deleteStagedAttachments(for: planUUID)
+                return reconciled
             }
         }
 
         // Branch 2: Explicit rejection / cancellation before dispatch.
         if !request.approve {
-            return try await historyStore.cancelCapabilityWrite(
+            let cancelled = try await historyStore.cancelCapabilityWrite(
                 planId: planUUID,
                 reason: "cancelled",
                 nowMs: initialNowMs
             )
+            deleteStagedAttachments(for: planUUID)
+            return cancelled
         }
 
         // Branch 3: Approved two-phase dispatch with pre-write WAL checkpoint and zero post-dispatch bailout.
@@ -1238,6 +1293,22 @@ public actor SiteCapabilityStore {
                 )
             }
 
+            // Load and verify immutable staged media bytes before prompting or dispatching.
+            let stagedAttachments = try loadVerifiedStagedAttachments(
+                for: planUUID,
+                expectedDigests: stored.attachmentDigests
+            )
+
+            try await runWritePreflight(
+                package: package,
+                tabId: tabId,
+                observedOrigin: observedOrigin,
+                snapshot: snapshot,
+                params: stored.params,
+                attachmentDigests: stored.attachmentDigests,
+                driver: driver
+            )
+
             // Select the single write transport before approving or mutating ledger state.
             let chosenTransport = try await selectSingleWriteTransport(
                 package: package,
@@ -1259,6 +1330,7 @@ public actor SiteCapabilityStore {
                 )
                 let postPromptNowMs = nowMs ?? clock()
                 if !approvedInWindow {
+                    deleteStagedAttachments(for: planUUID)
                     return try await historyStore.cancelCapabilityWrite(
                         planId: planUUID,
                         reason: "declined_in_window",
@@ -1292,6 +1364,15 @@ public actor SiteCapabilityStore {
                         "Live viewer subject '\(postScope.subject)' on '\(postScope.origin)' changed during confirmation for write plan '\(planUUID.uuidString)' (subject_mismatch)."
                     )
                 }
+                try await runWritePreflight(
+                    package: package,
+                    tabId: tabId,
+                    observedOrigin: postOrigin,
+                    snapshot: postSnapshot,
+                    params: stored.params,
+                    attachmentDigests: stored.attachmentDigests,
+                    driver: driver
+                )
                 activeSnapshot = postSnapshot
                 activeOrigin = postOrigin
                 activeScope = postScope
@@ -1299,6 +1380,7 @@ public actor SiteCapabilityStore {
 
             let dispatchNowMs = nowMs ?? clock()
             guard dispatchNowMs < stored.plan.expiresAt else {
+                deleteStagedAttachments(for: planUUID)
                 throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' expired before dispatch.")
             }
 
@@ -1318,7 +1400,8 @@ public actor SiteCapabilityStore {
                 inspectedCount: 0,
                 output: nil,
                 planId: planUUID.uuidString,
-                reason: "indeterminate_readback"
+                reason: "indeterminate_readback",
+                attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
             )
             try await historyStore.beginCapabilityWriteDispatch(
                 plan: stored.plan,
@@ -1326,6 +1409,7 @@ public actor SiteCapabilityStore {
                 preDispatchReceipt: preDispatchReceipt,
                 nowMs: dispatchNowMs
             )
+            defer { deleteStagedAttachments(for: planUUID) }
 
             // Execute at most ONE rung (`writeBailoutForbidden`: never fall back after `beginDispatch`).
             var fetchPayload: JSONValue?
@@ -1360,6 +1444,7 @@ public actor SiteCapabilityStore {
                         origin: activeOrigin,
                         steps: manifest.rung2Steps,
                         params: stored.params,
+                        attachments: stagedAttachments,
                         domExtractorJS: manifest.rung2DomExtractorJS
                     )
                 }
@@ -1404,7 +1489,8 @@ public actor SiteCapabilityStore {
                         inspectedCount: 1,
                         output: scrubbedOutput,
                         planId: planUUID.uuidString,
-                        reason: nil
+                        reason: nil,
+                        attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
@@ -1496,6 +1582,142 @@ public actor SiteCapabilityStore {
     }
 
     // MARK: - Private Execution Helpers
+
+    private func runWritePreflight(
+        package: CapabilityPackage,
+        tabId: String,
+        observedOrigin: String,
+        snapshot: ViewerSubjectSnapshot,
+        params: [String: JSONValue],
+        attachmentDigests: [CapabilityAttachmentDigest],
+        driver: any SiteCapabilityHostDriver
+    ) async throws {
+        guard let preflightScript = package.manifest.writePreflightDomJS,
+              !preflightScript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            return
+        }
+        let domPayload = try await driver.readbackWriteDom(
+            tabId: tabId,
+            script: preflightScript,
+            params: params
+        )
+        let attachmentValues: [JSONValue] = attachmentDigests.map { digest in
+            .object([
+                "filename": .string(digest.filename),
+                "mimeType": .string(digest.mimeType),
+                "byteLength": .int(Int64(digest.byteLength)),
+                "sha256": .string(digest.sha256),
+            ])
+        }
+        let payload: JSONValue = .object([
+            "origin": .string(observedOrigin),
+            "viewerHandle": snapshot.handle.map(JSONValue.string) ?? .null,
+            "viewerSubject": snapshot.subject.map(JSONValue.string) ?? .null,
+            "dom": domPayload,
+            "attachmentCount": .int(Int64(attachmentDigests.count)),
+            "attachments": .array(attachmentValues),
+        ])
+        let result = try evaluateTransform(
+            package: package,
+            mode: "verify_preflight",
+            params: params,
+            payload: payload
+        )
+        guard result["ok"]?.boolValue == true else {
+            let reason = result["reason"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw SiteCapabilityProblem(
+                (reason?.isEmpty == false ? reason! : nil)
+                    ?? "Write preflight check failed for '\(package.manifest.id)'."
+            )
+        }
+    }
+
+    private func stagedAttachmentsFileURL(for planId: UUID) -> URL {
+        stagedAttachmentsRootURL.appendingPathComponent(
+            "\(planId.uuidString.lowercased()).json",
+            isDirectory: false
+        )
+    }
+
+    private func saveStagedAttachments(_ attachments: [CapabilityAttachment], for planId: UUID) throws {
+        try Self.ensurePrivateDirectory(stagedAttachmentsRootURL)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let encoded = try encoder.encode(attachments)
+        try Self.writeAtomicPrivateFile(
+            encoded,
+            named: "\(planId.uuidString.lowercased()).json",
+            in: stagedAttachmentsRootURL
+        )
+    }
+
+    private func loadVerifiedStagedAttachments(
+        for planId: UUID,
+        expectedDigests: [CapabilityAttachmentDigest]
+    ) throws -> [CapabilityAttachment] {
+        guard !expectedDigests.isEmpty else {
+            return []
+        }
+        let fileURL = stagedAttachmentsFileURL(for: planId)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            throw SiteCapabilityProblem(
+                "Staged media attachments for write plan '\(planId.uuidString)' are missing."
+            )
+        }
+        guard try !Self.isSymbolicLink(at: stagedAttachmentsRootURL),
+              try !Self.isSymbolicLink(at: fileURL)
+        else {
+            throw SiteCapabilityProblem(
+                "Refusing to read symbolic link attachment staging file for write plan '\(planId.uuidString)'."
+            )
+        }
+        let data = try Data(contentsOf: fileURL)
+        let decoded: [CapabilityAttachment]
+        do {
+            decoded = try JSONDecoder().decode([CapabilityAttachment].self, from: data)
+        } catch {
+            throw SiteCapabilityProblem(
+                "Staged media attachments for write plan '\(planId.uuidString)' are unreadable."
+            )
+        }
+        let validated = try CapabilityAttachment.validateBatch(decoded)
+        guard validated.map(\.digest) == expectedDigests else {
+            throw SiteCapabilityProblem(
+                "Staged media attachments for write plan '\(planId.uuidString)' do not match the prepared plan digests."
+            )
+        }
+        return validated
+    }
+
+    private func deleteStagedAttachments(for planId: UUID) {
+        let fileURL = stagedAttachmentsFileURL(for: planId)
+        unlink(fileURL.path)
+    }
+
+    private func pruneExpiredStagedAttachments(nowMs: UInt64) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: stagedAttachmentsRootURL.path),
+              (try? Self.isSymbolicLink(at: stagedAttachmentsRootURL)) != true,
+              let entries = try? fm.contentsOfDirectory(
+                  at: stagedAttachmentsRootURL,
+                  includingPropertiesForKeys: [.contentModificationDateKey, .isSymbolicLinkKey],
+                  options: [.skipsHiddenFiles]
+              )
+        else {
+            return
+        }
+        let cutoffSeconds = Double(nowMs) / 1000.0 - Double(Self.writePlanTTLMs * 2) / 1000.0
+        for entry in entries where entry.pathExtension == "json" {
+            if let values = try? entry.resourceValues(forKeys: [.contentModificationDateKey, .isSymbolicLinkKey]),
+               values.isSymbolicLink != true,
+               let modDate = values.contentModificationDate,
+               modDate.timeIntervalSince1970 < cutoffSeconds
+            {
+                unlink(entry.path)
+            }
+        }
+    }
 
     private enum ChosenWriteTransport: Sendable {
         case warmFetch(WarmFetchRequest)
@@ -1934,19 +2156,22 @@ public actor SiteCapabilityStore {
         let revisionDigest: String
         let profile: String
         let params: [String: JSONValue]
+        let attachments: [CapabilityAttachmentDigest]?
     }
 
     nonisolated static func requestSignature(
         capability: CapabilityId,
         revisionDigest: String,
         profile: String,
-        params: [String: JSONValue]
+        params: [String: JSONValue],
+        attachments: [CapabilityAttachmentDigest] = []
     ) throws -> String {
         let payload = RequestSignaturePayload(
             capability: capability.rawValue,
             revisionDigest: revisionDigest,
             profile: profile,
-            params: params
+            params: params,
+            attachments: attachments.isEmpty ? nil : attachments
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -1958,7 +2183,7 @@ public actor SiteCapabilityStore {
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
 
-    private nonisolated static func resolveEntryPath(
+    nonisolated static func resolveEntryPath(
         manifest: CapabilityManifest,
         params: [String: JSONValue]
     ) throws -> String? {
@@ -1967,6 +2192,11 @@ public actor SiteCapabilityStore {
                let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !scalar.isEmpty
             {
+                if let expected = rule.whenParamEquals {
+                    guard scalar.lowercased() == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+                        continue
+                    }
+                }
                 return try interpolatePathTemplate(rule.pathTemplate, params: params)
             }
         }
@@ -2167,7 +2397,8 @@ public actor SiteCapabilityStore {
         profile: String,
         origin: String,
         subjectDisplay: String,
-        params: [String: JSONValue]
+        params: [String: JSONValue],
+        attachments: [CapabilityAttachmentDigest] = []
     ) -> String {
         let scrubbedParams = scrubSecrets(.object(params))
         let encoder = JSONEncoder()
@@ -2175,7 +2406,14 @@ public actor SiteCapabilityStore {
         let paramsText = (try? encoder.encode(scrubbedParams))
             .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         let clippedParams = ToolOutputCap.utf8SafePrefix(paramsText, maxBytes: 512)
-        return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams)"
+        if attachments.isEmpty {
+            return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams)"
+        }
+        let attList = attachments.map { item in
+            let prefix = String(item.sha256.prefix(12))
+            return "\(item.filename) (\(item.mimeType), \(item.byteLength)B, sha256:\(prefix))"
+        }.joined(separator: ", ")
+        return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams) | attachments: [\(attList)]"
     }
 
     private nonisolated static func verifyFixtureOutput(
@@ -2218,7 +2456,7 @@ public actor SiteCapabilityStore {
             }
             return (true, nil)
 
-        case "build_fetch", "verify_readback":
+        case "build_fetch", "verify_preflight", "verify_readback":
             if actual["ok"]?.boolValue == true {
                 if let nestedOutput = actual["output"], nestedOutput == expectedOutput {
                     return (true, nil)
@@ -2452,6 +2690,7 @@ struct StoredCapabilityWriteRecord: Sendable {
     let plan: EngramWritePlan
     let ledgerPhase: EngramWritePhase
     let params: [String: JSONValue]
+    let attachmentDigests: [CapabilityAttachmentDigest]
     let summary: String
     let receipt: CapabilityReceipt
 }
@@ -2717,6 +2956,7 @@ extension BrowserHistoryStore {
         receipt: CapabilityReceipt,
         signature: String,
         params: [String: JSONValue],
+        attachmentDigests: [CapabilityAttachmentDigest] = [],
         summary: String,
         createdMs: Int64,
         nowMs: UInt64
@@ -2726,6 +2966,7 @@ extension BrowserHistoryStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let paramsJSON = String(decoding: try encoder.encode(params), as: UTF8.self)
+        let attachmentsJSON = String(decoding: try encoder.encode(attachmentDigests), as: UTF8.self)
         let receiptJSON = try Self.encodeCapabilityReceipt(receipt)
 
         return try db.transaction {
@@ -2762,8 +3003,8 @@ extension BrowserHistoryStore {
                 """
                 INSERT INTO site_capability_writes(
                     plan_id, receipt_key, capability, revision_digest, profile, origin, subject,
-                    phase, params_json, summary, created, updated
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    phase, params_json, attachments_json, summary, created, updated
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     .text(plan.id.uuidString),
@@ -2775,6 +3016,7 @@ extension BrowserHistoryStore {
                     .text(plan.scope.subject),
                     .text(EngramWritePhase.prepared.rawValue),
                     .text(paramsJSON),
+                    .text(attachmentsJSON),
                     .text(summary),
                     .int(createdMs),
                     .int(timestamp),
@@ -2790,7 +3032,7 @@ extension BrowserHistoryStore {
             let row = try db.rows(
                 """
                 SELECT w.receipt_key, w.capability, w.revision_digest, w.profile, w.origin,
-                       w.subject, w.params_json, w.summary, w.created,
+                       w.subject, w.params_json, w.attachments_json, w.summary, w.created,
                        r.signature, r.receipt_json
                 FROM site_capability_writes w
                 JOIN site_capability_receipts r ON r.key = w.receipt_key
@@ -2806,10 +3048,11 @@ extension BrowserHistoryStore {
                     origin: r.string(4),
                     subject: r.string(5),
                     paramsJSON: r.string(6),
-                    summary: r.string(7),
-                    created: r.number(8),
-                    signature: r.string(9),
-                    receiptJSON: r.string(10)
+                    attachmentsJSON: r.string(7),
+                    summary: r.string(8),
+                    created: r.number(9),
+                    signature: r.string(10),
+                    receiptJSON: r.string(11)
                 )
             }.first
 
@@ -2837,6 +3080,15 @@ extension BrowserHistoryStore {
                 throw SiteCapabilityProblem("Stored write parameters for '\(planId.uuidString)' are unreadable.")
             }
 
+            let attachmentDigests: [CapabilityAttachmentDigest]
+            if let attData = row.attachmentsJSON.data(using: .utf8),
+               let parsed = try? JSONDecoder().decode([CapabilityAttachmentDigest].self, from: attData)
+            {
+                attachmentDigests = parsed
+            } else {
+                throw SiteCapabilityProblem("Stored write attachments for '\(planId.uuidString)' are unreadable.")
+            }
+
             let expiresAt = UInt64(max(0, row.created)) + SiteCapabilityStore.writePlanTTLMs
             let plan = EngramWritePlan(
                 id: planId,
@@ -2857,6 +3109,7 @@ extension BrowserHistoryStore {
                 plan: plan,
                 ledgerPhase: ledgerPhase,
                 params: params,
+                attachmentDigests: attachmentDigests,
                 summary: row.summary,
                 receipt: receipt
             )

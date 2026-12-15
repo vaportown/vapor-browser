@@ -116,6 +116,24 @@ private func flagValue(_ name: String, in args: [String]) -> String? {
     return nil
 }
 
+private func flagValues(_ name: String, in args: [String]) -> [String] {
+    var out: [String] = []
+    var i = 0
+    while i < args.count {
+        if args[i] == name, i + 1 < args.count {
+            out.append(args[i + 1])
+            i += 2
+            continue
+        }
+        let prefix = "\(name)="
+        if args[i].hasPrefix(prefix) {
+            out.append(String(args[i].dropFirst(prefix.count)))
+        }
+        i += 1
+    }
+    return out
+}
+
 private func hasFlag(_ names: [String], in args: [String]) -> Bool {
     args.contains { arg in names.contains(arg) }
 }
@@ -1753,10 +1771,10 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
         case "run":
             let pos = positionalArgs(
                 in: sub,
-                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--max-rung"]
+                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--max-rung", "--attach"]
             )
             guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
-                logStderr("Usage: vapor-browser op run <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--max-rung <rung>] [--recover]")
+                logStderr("Usage: vapor-browser op run <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--attach <file>] [--max-rung <rung>] [--recover]")
                 return 2
             }
             let capId = try CapabilityId(validating: rawId)
@@ -1798,6 +1816,10 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             } else {
                 maxRung = nil
             }
+            let attachPaths = flagValues("--attach", in: sub)
+            let attachments = try CapabilityAttachment.validateBatch(
+                try attachPaths.map { try SiteCapabilityCommand.loadAttachment(at: $0) }
+            )
             let req = CapabilityRunRequest(
                 key: key,
                 capability: capId,
@@ -1806,17 +1828,18 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
                 expectedSubject: flagValue("--subject", in: sub),
                 params: params,
                 maxRung: maxRung,
-                recover: recover
+                recover: recover,
+                attachments: attachments
             )
             return executeRPC(daemonURL: daemonURL, command: .opRun(req), timeoutSeconds: 120)
 
         case "prepare":
             let pos = positionalArgs(
                 in: sub,
-                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json"]
+                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--attach"]
             )
             guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
-                logStderr("Usage: vapor-browser op prepare <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>]")
+                logStderr("Usage: vapor-browser op prepare <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--attach <file>]")
                 return 2
             }
             let capId = try CapabilityId(validating: rawId)
@@ -1843,13 +1866,18 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             } else {
                 params = [:]
             }
+            let attachPaths = flagValues("--attach", in: sub)
+            let attachments = try CapabilityAttachment.validateBatch(
+                try attachPaths.map { try SiteCapabilityCommand.loadAttachment(at: $0) }
+            )
             let req = CapabilityPrepareRequest(
                 key: key,
                 capability: capId,
                 profile: normalizedProfile,
                 tabId: flagValue("--tab", in: sub),
                 expectedSubject: flagValue("--subject", in: sub),
-                params: params
+                params: params,
+                attachments: attachments
             )
             return executeRPC(daemonURL: daemonURL, command: .opPrepare(req), timeoutSeconds: 60)
 

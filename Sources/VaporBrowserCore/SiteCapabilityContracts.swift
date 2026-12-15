@@ -393,6 +393,7 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         case click
         case fill
         case press
+        case attachFiles = "attach_files"
     }
 
     public let kind: Kind
@@ -439,14 +440,152 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     }
 }
 
-/// Conditional entry path selected when a specific optional parameter is supplied.
+/// Conditional entry path selected when a specific optional parameter is supplied
+/// (and optionally matches an expected value case-insensitively).
 public struct CapabilityEntryPathRule: Codable, Equatable, Sendable {
     public let whenParamPresent: String
+    public let whenParamEquals: String?
     public let pathTemplate: String
 
-    public init(whenParamPresent: String, pathTemplate: String) {
+    public init(
+        whenParamPresent: String,
+        whenParamEquals: String? = nil,
+        pathTemplate: String
+    ) {
         self.whenParamPresent = whenParamPresent
+        self.whenParamEquals = whenParamEquals
         self.pathTemplate = pathTemplate
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case whenParamPresent, whenParamEquals, pathTemplate
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.whenParamPresent = try c.decode(String.self, forKey: .whenParamPresent)
+        self.whenParamEquals = try c.decodeIfPresent(String.self, forKey: .whenParamEquals)
+        self.pathTemplate = try c.decode(String.self, forKey: .pathTemplate)
+    }
+}
+
+/// Cryptographic metadata for an immutable local media attachment committed into a write plan.
+public struct CapabilityAttachmentDigest: Codable, Equatable, Sendable {
+    public let filename: String
+    public let mimeType: String
+    public let byteLength: Int
+    public let sha256: String
+
+    public init(filename: String, mimeType: String, byteLength: Int, sha256: String) {
+        self.filename = filename
+        self.mimeType = mimeType
+        self.byteLength = byteLength
+        self.sha256 = sha256
+    }
+}
+
+/// Client-read local media attachment transported over RPC so the daemon never opens caller-supplied paths.
+public struct CapabilityAttachment: Codable, Equatable, Sendable {
+    public static let maxCount = 4
+    public static let maxTotalRawBytes = 15 * 1024 * 1024
+    public static let allowedMimeTypes: Set<String> = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "video/mp4",
+        "video/quicktime",
+    ]
+
+    public let filename: String
+    public let mimeType: String
+    public let byteLength: Int
+    public let sha256: String
+    public let dataBase64: String
+
+    public init(
+        filename: String,
+        mimeType: String,
+        byteLength: Int,
+        sha256: String,
+        dataBase64: String
+    ) {
+        self.filename = filename
+        self.mimeType = mimeType
+        self.byteLength = byteLength
+        self.sha256 = sha256
+        self.dataBase64 = dataBase64
+    }
+
+    public var digest: CapabilityAttachmentDigest {
+        CapabilityAttachmentDigest(
+            filename: filename,
+            mimeType: mimeType,
+            byteLength: byteLength,
+            sha256: sha256
+        )
+    }
+
+    public func validated() throws -> CapabilityAttachment {
+        let cleanName = filename.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...128).contains(cleanName.utf8.count),
+              !cleanName.contains("/"),
+              !cleanName.contains("\\"),
+              !cleanName.contains(".."),
+              cleanName != ".",
+              cleanName.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x7F })
+        else {
+            throw SiteCapabilityProblem("Attachment filename '\(filename)' is invalid.")
+        }
+        let cleanMime = mimeType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard Self.allowedMimeTypes.contains(cleanMime) else {
+            throw SiteCapabilityProblem(
+                "Unsupported attachment MIME type '\(mimeType)'. Allowed: image/jpeg, image/png, image/webp, image/gif, video/mp4, video/quicktime."
+            )
+        }
+        guard byteLength > 0, byteLength <= Self.maxTotalRawBytes else {
+            throw SiteCapabilityProblem(
+                "Attachment '\(cleanName)' size must be between 1 byte and \(Self.maxTotalRawBytes) bytes."
+            )
+        }
+        guard let decoded = Data(base64Encoded: dataBase64, options: [.ignoreUnknownCharacters]),
+              !decoded.isEmpty,
+              decoded.count == byteLength
+        else {
+            throw SiteCapabilityProblem("Attachment '\(cleanName)' base64 payload does not match byteLength.")
+        }
+        let actualSha = SHA256.hash(data: decoded).map { String(format: "%02x", $0) }.joined()
+        let expectedSha = sha256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard actualSha == expectedSha else {
+            throw SiteCapabilityProblem("Attachment '\(cleanName)' SHA-256 digest does not match payload bytes.")
+        }
+        return CapabilityAttachment(
+            filename: cleanName,
+            mimeType: cleanMime,
+            byteLength: decoded.count,
+            sha256: actualSha,
+            dataBase64: decoded.base64EncodedString()
+        )
+    }
+
+    public static func validateBatch(_ raw: [CapabilityAttachment]) throws -> [CapabilityAttachment] {
+        guard raw.count <= maxCount else {
+            throw SiteCapabilityProblem("At most \(maxCount) attachments are allowed per write request.")
+        }
+        var totalBytes = 0
+        var validated: [CapabilityAttachment] = []
+        validated.reserveCapacity(raw.count)
+        for item in raw {
+            let clean = try item.validated()
+            totalBytes += clean.byteLength
+            guard totalBytes <= maxTotalRawBytes else {
+                throw SiteCapabilityProblem(
+                    "Total attachment size exceeds the \(maxTotalRawBytes / (1024 * 1024)) MiB limit."
+                )
+            }
+            validated.append(clean)
+        }
+        return validated
     }
 }
 
@@ -471,8 +610,12 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     public let rung2Steps: [CapabilityUIStep]
     /// Isolated-world JavaScript body returning a JSON-serializable raw DOM slice for `project_dom`.
     public let rung2DomExtractorJS: String?
+    /// Optional isolated-world JavaScript body evaluated before preparing or dispatching a `writeConfirmed` write (`verify_preflight`).
+    public let writePreflightDomJS: String?
     /// Isolated-world JavaScript body returning readback evidence after a `writeConfirmed` dispatch.
     public let writeReadbackDomJS: String?
+    /// Whether this `writeConfirmed` capability accepts local media attachments (`--attach`).
+    public let allowsAttachments: Bool
 
     public init(
         schemaVersion: Int = CapabilityManifest.currentSchemaVersion,
@@ -488,7 +631,9 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         rung1: Rung1Spec? = nil,
         rung2Steps: [CapabilityUIStep] = [],
         rung2DomExtractorJS: String? = nil,
-        writeReadbackDomJS: String? = nil
+        writePreflightDomJS: String? = nil,
+        writeReadbackDomJS: String? = nil,
+        allowsAttachments: Bool = false
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -503,12 +648,15 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.rung1 = rung1
         self.rung2Steps = rung2Steps
         self.rung2DomExtractorJS = rung2DomExtractorJS
+        self.writePreflightDomJS = writePreflightDomJS
         self.writeReadbackDomJS = writeReadbackDomJS
+        self.allowsAttachments = allowsAttachments
     }
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, summary, allowedOrigins, entryPathTemplate, entryPathRules, safety, subjectProbe
-        case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS, writeReadbackDomJS
+        case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS
+        case writePreflightDomJS, writeReadbackDomJS, allowsAttachments
     }
 
     public init(from decoder: Decoder) throws {
@@ -526,7 +674,9 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.rung1 = try c.decodeIfPresent(Rung1Spec.self, forKey: .rung1)
         self.rung2Steps = try c.decodeIfPresent([CapabilityUIStep].self, forKey: .rung2Steps) ?? []
         self.rung2DomExtractorJS = try c.decodeIfPresent(String.self, forKey: .rung2DomExtractorJS)
+        self.writePreflightDomJS = try c.decodeIfPresent(String.self, forKey: .writePreflightDomJS)
         self.writeReadbackDomJS = try c.decodeIfPresent(String.self, forKey: .writeReadbackDomJS)
+        self.allowsAttachments = try c.decodeIfPresent(Bool.self, forKey: .allowsAttachments) ?? false
     }
 
     public var supportedRungs: [CapabilityRung] {
@@ -573,8 +723,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 throw SiteCapabilityProblem("entryPathTemplate on '\(id)' must be a safe relative path starting with '/'.")
             }
         }
-        guard entryPathRules.count <= 8 else {
-            throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-entry entryPathRules ceiling.")
+        guard entryPathRules.count <= 16 else {
+            throw SiteCapabilityProblem("Capability '\(id)' exceeds the 16-entry entryPathRules ceiling.")
         }
         for rule in entryPathRules {
             guard !rule.whenParamPresent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -664,7 +814,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
                 throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
             }
-        case .click, .fill, .waitFor:
+        case .click, .fill, .waitFor, .attachFiles:
             guard step.locator?.isNonEmpty == true else {
                 throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
             }
@@ -1005,6 +1155,7 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
     public let planId: String?
     public let handoffId: String?
     public let reason: String?
+    public let attachments: [CapabilityAttachmentDigest]?
 
     public init(
         key: String,
@@ -1021,7 +1172,8 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
         output: JSONValue? = nil,
         planId: String? = nil,
         handoffId: String? = nil,
-        reason: String? = nil
+        reason: String? = nil,
+        attachments: [CapabilityAttachmentDigest]? = nil
     ) {
         self.key = key
         self.capability = capability
@@ -1038,6 +1190,7 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
         self.planId = planId
         self.handoffId = handoffId
         self.reason = reason
+        self.attachments = attachments
     }
 }
 
@@ -1051,6 +1204,7 @@ public struct CapabilityRunRequest: Codable, Equatable, Sendable {
     public let params: [String: JSONValue]
     public let maxRung: CapabilityRung?
     public let recover: Bool
+    public let attachments: [CapabilityAttachment]
 
     public init(
         key: String,
@@ -1060,7 +1214,8 @@ public struct CapabilityRunRequest: Codable, Equatable, Sendable {
         expectedSubject: String? = nil,
         params: [String: JSONValue] = [:],
         maxRung: CapabilityRung? = nil,
-        recover: Bool = false
+        recover: Bool = false,
+        attachments: [CapabilityAttachment] = []
     ) {
         self.key = key
         self.capability = capability
@@ -1070,6 +1225,24 @@ public struct CapabilityRunRequest: Codable, Equatable, Sendable {
         self.params = params
         self.maxRung = maxRung
         self.recover = recover
+        self.attachments = attachments
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key, capability, profile, tabId, expectedSubject, params, maxRung, recover, attachments
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.key = try c.decode(String.self, forKey: .key)
+        self.capability = try c.decode(CapabilityId.self, forKey: .capability)
+        self.profile = try c.decode(String.self, forKey: .profile)
+        self.tabId = try c.decodeIfPresent(String.self, forKey: .tabId)
+        self.expectedSubject = try c.decodeIfPresent(String.self, forKey: .expectedSubject)
+        self.params = try c.decodeIfPresent([String: JSONValue].self, forKey: .params) ?? [:]
+        self.maxRung = try c.decodeIfPresent(CapabilityRung.self, forKey: .maxRung)
+        self.recover = try c.decodeIfPresent(Bool.self, forKey: .recover) ?? false
+        self.attachments = try c.decodeIfPresent([CapabilityAttachment].self, forKey: .attachments) ?? []
     }
 }
 
@@ -1081,6 +1254,7 @@ public struct CapabilityPrepareRequest: Codable, Equatable, Sendable {
     public let tabId: String?
     public let expectedSubject: String?
     public let params: [String: JSONValue]
+    public let attachments: [CapabilityAttachment]
 
     public init(
         key: String,
@@ -1088,7 +1262,8 @@ public struct CapabilityPrepareRequest: Codable, Equatable, Sendable {
         profile: String,
         tabId: String? = nil,
         expectedSubject: String? = nil,
-        params: [String: JSONValue] = [:]
+        params: [String: JSONValue] = [:],
+        attachments: [CapabilityAttachment] = []
     ) {
         self.key = key
         self.capability = capability
@@ -1096,6 +1271,22 @@ public struct CapabilityPrepareRequest: Codable, Equatable, Sendable {
         self.tabId = tabId
         self.expectedSubject = expectedSubject
         self.params = params
+        self.attachments = attachments
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key, capability, profile, tabId, expectedSubject, params, attachments
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.key = try c.decode(String.self, forKey: .key)
+        self.capability = try c.decode(CapabilityId.self, forKey: .capability)
+        self.profile = try c.decode(String.self, forKey: .profile)
+        self.tabId = try c.decodeIfPresent(String.self, forKey: .tabId)
+        self.expectedSubject = try c.decodeIfPresent(String.self, forKey: .expectedSubject)
+        self.params = try c.decodeIfPresent([String: JSONValue].self, forKey: .params) ?? [:]
+        self.attachments = try c.decodeIfPresent([CapabilityAttachment].self, forKey: .attachments) ?? []
     }
 }
 
@@ -1321,12 +1512,13 @@ public protocol SiteCapabilityHostDriver: Sendable {
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse
 
-    /// Executes Rung 2 UI steps and optional isolated-world DOM extraction JavaScript.
+    /// Executes Rung 2 UI steps (with optional verified media attachments) and optional isolated-world DOM extraction JavaScript.
     func executeUIMacro(
         tabId: String,
         origin: String,
         steps: [CapabilityUIStep],
         params: [String: JSONValue],
+        attachments: [CapabilityAttachment],
         domExtractorJS: String?
     ) async throws -> JSONValue
 
