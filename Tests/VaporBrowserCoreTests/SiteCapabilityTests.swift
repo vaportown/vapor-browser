@@ -3702,6 +3702,233 @@ final class SiteCapabilityTests: XCTestCase {
             XCTAssertEqual(results[idx]["ok"], .bool(false), "Collision case \(collisionCases[idx - 11]) must fail closed.")
         }
     }
+
+    func testLinkedInDmAndCompanyRoutingAndGuards() throws {
+        // 1. Verify entry path routing for personal vs company inbox and company admin pages.
+        let dmInbox = BuiltInCapabilities.linkedInDmInboxReadV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: dmInbox.manifest, params: [:]),
+            "/messaging/"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: dmInbox.manifest, params: ["companyId": .string("1000001")]),
+            "/company/1000001/admin/inbox/"
+        )
+
+        let dmThread = BuiltInCapabilities.linkedInDmThreadReadV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: dmThread.manifest, params: ["threadId": .string("2-abc")]),
+            "/messaging/thread/2-abc/"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: dmThread.manifest,
+                params: ["threadId": .string("2-abc"), "companyId": .string("1000001")]
+            ),
+            "/company/1000001/admin/inbox/thread/2-abc/"
+        )
+
+        let dmSend = BuiltInCapabilities.linkedInDmSendV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: dmSend.manifest,
+                params: ["threadId": .string("2-abc"), "companyId": .string("1000001"), "text": .string("Hello")]
+            ),
+            "/company/1000001/admin/inbox/thread/2-abc/"
+        )
+
+        let invitePkg = BuiltInCapabilities.linkedInCompanyInviteFollowersV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: invitePkg.manifest,
+                params: ["companyId": .string("1000001"), "profileIds": .string("ACoAA0000000002")]
+            ),
+            "/company/1000001/admin/analytics/followers/?invite=true"
+        )
+
+        let companyList = BuiltInCapabilities.linkedInCompanyListV1
+        let followersPkg = BuiltInCapabilities.linkedInCompanyFollowersReadV1
+        let invitablePkg = BuiltInCapabilities.linkedInCompanyInvitableReadV1
+        let companyPost = BuiltInCapabilities.linkedInCompanyPostCreateV1
+
+        let results = try runTransformsConcurrently([
+            // 0: personal inbox ignores company pageMailbox GraphQL exchanges
+            (
+                dmInbox.moduleSource,
+                .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(dmInbox.manifest.id.rawValue),
+                    "params": .object(["maxItems": .int(10)]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.abc&variables=(mailboxUrn:urn%3Ali%3Afsd_pageMailbox%3A9000001)"),
+                            "status": .int(200),
+                            "body": .object(["data": .object(["messengerConversationsBySyncToken": .object(["elements": .array([])])])]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 1: thread read rejects urn:li: prefix
+            (
+                dmThread.moduleSource,
+                .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(dmThread.manifest.id.rawValue),
+                    "params": .object(["threadId": .string("urn:li:messagingThread:2-abc")]),
+                    "payload": .array([]),
+                ])
+            ),
+            // 2: thread read rejects substring threadId collision in GraphQL URL
+            (
+                dmThread.moduleSource,
+                .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(dmThread.manifest.id.rawValue),
+                    "params": .object(["threadId": .string("2-abc")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerMessages.abc&variables=(conversationUrn:urn%3Ali%3Amsg_conversation%3A(urn%3Ali%3Afsd_profile%3AACoAA1%2C2-abcdef))"),
+                            "status": .int(200),
+                            "body": .object(["data": .object(["messengerMessagesBySyncToken": .object(["elements": .array([])])])]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 3: dm send preflight rejects personal tab when companyId is requested
+            (
+                dmSend.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(dmSend.manifest.id.rawValue),
+                    "params": .object([
+                        "threadId": .string("2-MTcwMDAwMDAwMDAwMA=="),
+                        "companyId": .string("1000001"),
+                        "text": .string("Reply"),
+                    ]),
+                    "payload": .object([
+                        "attachmentCount": .int(0),
+                        "dom": .object([
+                            "urlPathname": .string("/messaging/thread/2-MTcwMDAwMDAwMDAwMA==/"),
+                            "pageMatchesThread": .bool(true),
+                            "composerFound": .bool(true),
+                            "composerDisabled": .bool(false),
+                        ]),
+                    ]),
+                ])
+            ),
+            // 4: dm send readback stale bubble + errorAlert returns absent
+            (
+                dmSend.moduleSource,
+                .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string(dmSend.manifest.id.rawValue),
+                    "params": .object(["threadId": .string("2-MTcwMDAwMDAwMDAwMA=="), "text": .string("ok")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "messageFound": .bool(true),
+                            "composerPresent": .bool(true),
+                            "composerCleared": .bool(false),
+                            "errorAlert": .string("Message could not be sent"),
+                        ])
+                    ]),
+                ])
+            ),
+            // 5: company.list build_fetch with slug targets universalName endpoint
+            (
+                companyList.moduleSource,
+                .object([
+                    "mode": .string("build_fetch"),
+                    "capability": .string(companyList.manifest.id.rawValue),
+                    "params": .object(["slug": .string("example-labs")]),
+                    "payload": .null,
+                ])
+            ),
+            // 6: company.followers.read rejects non-numeric companyId
+            (
+                followersPkg.moduleSource,
+                .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string(followersPkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("example-labs")]),
+                    "payload": .object(["pageMatchesCompany": .bool(true), "analyticsContainerFound": .bool(true), "modalFound": .bool(true), "followers": .array([])]),
+                ])
+            ),
+            // 7: company.invitable.read rejects invalid filter enum
+            (
+                invitablePkg.moduleSource,
+                .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string(invitablePkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "filter": .string("all")]),
+                    "payload": .object(["pageMatchesCompany": .bool(true), "modalFound": .bool(true), "items": .array([])]),
+                ])
+            ),
+            // 8: company.invite_followers rejects >25 profileIds
+            (
+                invitePkg.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(invitePkg.manifest.id.rawValue),
+                    "params": .object([
+                        "companyId": .string("1000001"),
+                        "profileIds": .string((1...26).map { "ACoAA00000\($0)" }.joined(separator: ",")),
+                    ]),
+                    "payload": .object(["dom": .object(["pageMatchesCompany": .bool(true), "modalFound": .bool(true), "creditsAvailable": .int(250)])]),
+                ])
+            ),
+            // 9: company.invite_followers rejects unreadable creditsAvailable
+            (
+                invitePkg.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(invitePkg.manifest.id.rawValue),
+                    "params": .object([
+                        "companyId": .string("1000001"),
+                        "profileIds": .string("ACoAA0000000002"),
+                    ]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesCompany": .bool(true),
+                            "modalFound": .bool(true),
+                            "creditsAvailable": .null,
+                            "targets": .array([
+                                .object(["profileId": .string("ACoAA0000000002"), "found": .bool(true), "visible": .bool(true), "disabled": .bool(false), "checked": .bool(false)]),
+                            ]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 10: company.post.create readback conflicting alert + modalClosed returns unknown
+            (
+                companyPost.moduleSource,
+                .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string(companyPost.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "text": .string("Hello")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "modalClosed": .bool(true),
+                            "successToast": .bool(false),
+                            "errorAlert": .string("Temporary network error"),
+                        ])
+                    ]),
+                ])
+            ),
+        ])
+
+        XCTAssertEqual(results[0]["ok"], .bool(false))
+        XCTAssertEqual(results[1]["ok"], .bool(false))
+        XCTAssertEqual(results[2]["ok"], .bool(false))
+        XCTAssertEqual(results[3]["ok"], .bool(false))
+        XCTAssertEqual(results[4]["status"], .string("absent"))
+        XCTAssertEqual(results[5]["ok"], .bool(true))
+        XCTAssertEqual(results[5]["path"], .string("/voyager/api/organization/companies?q=universalName&universalName=example-labs"))
+        XCTAssertEqual(results[6]["ok"], .bool(false))
+        XCTAssertEqual(results[7]["ok"], .bool(false))
+        XCTAssertEqual(results[8]["ok"], .bool(false))
+        XCTAssertEqual(results[9]["ok"], .bool(false))
+        XCTAssertEqual(results[10]["status"], .string("unknown"))
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver

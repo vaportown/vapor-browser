@@ -322,7 +322,7 @@ enum WebKitNetworkTap {
                   ? (res.headers.get('content-type') || '')
                   : '';
                 const ct = String(rawCt).toLowerCase();
-                if (!ct.includes('json') && !ct.includes('javascript')) {
+                if (!ct.includes('json') && !ct.includes('javascript') && !ct.includes('graphql')) {
                   return;
                 }
                 const contentLength = (res.headers && typeof res.headers.get === 'function')

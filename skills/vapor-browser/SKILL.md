@@ -67,7 +67,7 @@ Use the `browser_read` MCP tool for linked tables with named columns. Pin `table
 
 Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, and `linkedin.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
+Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, and `linkedin.company.post.create@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list [--domain x | --domain linkedin]
@@ -84,6 +84,10 @@ vapor-browser op run x.dm.thread.read@1 --profile x --params '{"conversationId":
 vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
 vapor-browser op run linkedin.search.read@1 --profile linkedin --params '{"query":"rust engineer","tab":"people"}'
 vapor-browser op run linkedin.profile.read@1 --profile linkedin --params '{"handle":"ada-lovelace","tab":"posts"}'
+vapor-browser op run linkedin.dm.inbox.read@1 --profile linkedin --params '{"maxItems":20}'
+vapor-browser op run linkedin.company.list@1 --profile linkedin
+vapor-browser op run linkedin.company.followers.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":20}'
+vapor-browser op run linkedin.company.invitable.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":25}'
 vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
 vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png
@@ -91,6 +95,9 @@ vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"a
 vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Ship notes"}' --attach ./demo.png
 vapor-browser op prepare linkedin.comment.create@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","text":"Details below"}'
 vapor-browser op prepare linkedin.post.engage@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","action":"save"}'
+vapor-browser op prepare linkedin.dm.send@1 --profile linkedin --params '{"threadId":"2-MTcwMDAwMDAwMDAwMA==","text":"Hi there"}'
+vapor-browser op prepare linkedin.company.invite_followers@1 --profile linkedin --params '{"companyId":"1000001","profileIds":"ACoAA0000000002"}'
+vapor-browser op prepare linkedin.company.post.create@1 --profile linkedin --params '{"companyId":"1000001","text":"Release update"}' --attach ./demo.png
 vapor-browser op confirm <planId>
 ```
 
