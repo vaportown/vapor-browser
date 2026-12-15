@@ -62,6 +62,8 @@ extension BuiltInCapabilities {
                 mode: "project_dom",
                 params: ["maxItems": .int(10), "tab": .string("trusted"), "source": .string("auto")],
                 rawPayload: .object([
+                    "viewerUserId": .string("100000001"),
+                    "xchatIsRequests": .bool(false),
                     "xchatPinLocked": .bool(false),
                     "restStatus": .int(200),
                     "rest": .object([
@@ -204,6 +206,8 @@ extension BuiltInCapabilities {
                 mode: "project_dom",
                 params: ["tab": .string("requests"), "source": .string("auto")],
                 rawPayload: .object([
+                    "viewerUserId": .string("100000001"),
+                    "xchatIsRequests": .bool(false),
                     "xchatPinLocked": .bool(false),
                     "restStatus": .int(500),
                     "rest": .null,
@@ -376,6 +380,7 @@ extension BuiltInCapabilities {
                     "rest": .null,
                     "xchat": .object([
                         "containerFound": .bool(true),
+                        "pageMatchesConversation": .bool(true),
                         "headerName": .string("Systems Group"),
                         "headerHandle": .string(""),
                         "messages": .array([
@@ -418,6 +423,34 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "ok": .bool(false),
                     "reason": .string("xchat_pin_locked: Unlock your X Chat PIN in a visible Vapor Browser window first."),
+                ])
+            ),
+            CapabilityFixture(
+                name: "xchat_thread_fails_closed_on_page_mismatch",
+                mode: "project_dom",
+                params: ["conversationId": .string("g300000001"), "source": .string("xchat")],
+                rawPayload: .object([
+                    "conversationId": .string("g300000001"),
+                    "xchatPinLocked": .bool(false),
+                    "restStatus": .int(0),
+                    "rest": .null,
+                    "xchat": .object([
+                        "containerFound": .bool(true),
+                        "pageMatchesConversation": .bool(false),
+                        "headerName": .string("Different Group"),
+                        "headerHandle": .string(""),
+                        "messages": .array([
+                            .object([
+                                "id": .string("msg-wrong-1"),
+                                "text": .string("Should never be returned."),
+                                "timestampLabel": .string("10:15 AM"),
+                            ])
+                        ]),
+                    ]),
+                ]),
+                expectedOutput: .object([
+                    "ok": .bool(false),
+                    "reason": .string("Active X Chat tab does not match the requested conversationId."),
                 ])
             ),
         ]
@@ -493,7 +526,7 @@ extension BuiltInCapabilities {
                         testId: "dm-composer-file-input",
                         scopeSelector: "div[data-testid='xchatEmbedRoute']"
                     ),
-                    value: "div[data-testid='xchatEmbedRoute'] >>> img[src^='blob:'], div[data-testid='xchatEmbedRoute'] >>> video, div[data-testid='xchatEmbedRoute'] >>> [data-testid*='attachment-preview']",
+                    value: "div[data-testid='xchatEmbedRoute'] >>> [data-testid='dm-composer-container'] img[src^='blob:'], div[data-testid='xchatEmbedRoute'] >>> [data-testid='dm-composer-container'] video, div[data-testid='xchatEmbedRoute'] >>> [data-testid='dm-composer-container'] [data-testid*='attachment-preview']",
                     settleMs: 500,
                     timeoutMs: 25_000,
                     onlyWhenAttachmentsPresent: true
@@ -530,6 +563,7 @@ extension BuiltInCapabilities {
                 rawPayload: .object([
                     "dom": .object([
                         "xchatPinLocked": .bool(false),
+                        "xchatMounted": .bool(true),
                         "targetKind": .string("recipientHandle"),
                         "canDm": .bool(true),
                         "resolvedRecipientId": .string("200000002"),
@@ -555,6 +589,7 @@ extension BuiltInCapabilities {
                 rawPayload: .object([
                     "dom": .object([
                         "xchatPinLocked": .bool(false),
+                        "xchatMounted": .bool(true),
                         "targetKind": .string("recipientHandle"),
                         "canDm": .bool(false),
                         "resolvedRecipientId": .string("300000003"),
@@ -645,6 +680,27 @@ extension BuiltInCapabilities {
                     "reason": .string("X Chat reported an error while positive send signals were also observed: Transient network warning"),
                 ])
             ),
+            CapabilityFixture(
+                name: "readback_unknown_when_message_found_but_composer_not_cleared",
+                mode: "verify_readback",
+                params: ["conversationId": .string("100000001-200000002"), "text": .string("Hello")],
+                rawPayload: .object([
+                    "domReadback": .object([
+                        "url": .string("https://x.com/i/chat/100000001-200000002"),
+                        "conversationId": .string("100000001-200000002"),
+                        "messageFound": .bool(true),
+                        "lastMessageId": .string("msg-stale-1"),
+                        "composerPresent": .bool(true),
+                        "composerCleared": .bool(false),
+                        "errorAlert": .string(""),
+                    ])
+                ]),
+                expectedOutput: .object([
+                    "status": .string("unknown"),
+                    "output": .null,
+                    "reason": .string("Matching message text was seen in the thread, but the composer did not clear after sending."),
+                ])
+            ),
         ]
     )
 
@@ -656,7 +712,11 @@ extension BuiltInCapabilities {
     const readCookie = (name) => {
       const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
       if (!m || !m[1]) return '';
-      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+      let raw = m[1];
+      if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+        raw = raw.slice(1, -1);
+      }
+      try { return decodeURIComponent(raw); } catch (_) { return raw; }
     };
     const resolveXPublicClientHeader = async () => {
       try {
@@ -908,10 +968,7 @@ extension BuiltInCapabilities {
             row.querySelector('[data-testid*="unread"], [aria-label*="unread" i]')
             || String(row.getAttribute('aria-label') || '').toLowerCase().includes('unread')
           );
-          let fullUrl = 'https://x.com/i/chat/' + encodeURIComponent(conversationId);
-          if (href) {
-            try { fullUrl = new URL(href, window.location.origin).href; } catch (_) {}
-          }
+          const fullUrl = 'https://x.com/i/chat/' + encodeURIComponent(conversationId);
           xchatItems.push({
             conversationId,
             title,
@@ -924,8 +981,15 @@ extension BuiltInCapabilities {
       }
     }
 
+    const twidCookie = readCookie('twid');
+    const viewerMatch = twidCookie.match(/u=(\d+)/);
+    const viewerUserId = viewerMatch ? viewerMatch[1] : '';
+    const xchatIsRequests = String(location.pathname || '').toLowerCase().includes('/requests');
+
     return {
       url: location.href,
+      viewerUserId,
+      xchatIsRequests,
       xchatPinLocked,
       restStatus,
       rest,
@@ -1026,9 +1090,11 @@ extension BuiltInCapabilities {
           }
           const convType = String(c.type || (cid.startsWith('g') ? 'GROUP_DM' : 'ONE_TO_ONE'));
           const lastMessage = latestMsgByConv[cid] || null;
+          const viewerUserId = String(raw.viewerUserId || '').trim();
           let displayName = String(c.name || '').trim();
           if (!displayName && participants.length > 0) {
-            const other = participants.find((p) => lastMessage && p.id === lastMessage.senderId)
+            const other = (viewerUserId ? participants.find((p) => p.id !== viewerUserId) : null)
+              || participants.find((p) => lastMessage && p.id === lastMessage.senderId)
               || participants[participants.length - 1];
             displayName = (other && (other.name || (other.handle ? '@' + other.handle : ''))) || cid;
           }
@@ -1050,8 +1116,11 @@ extension BuiltInCapabilities {
 
       if (sourceParam !== 'rest' && raw.xchatContainerFound === true) {
         sawXChat = true;
+        const xchatTrusted = typeof raw.xchatIsRequests === 'boolean' ? !raw.xchatIsRequests : (tab !== 'requests');
         const xItems = Array.isArray(raw.xchatItems) ? raw.xchatItems : [];
         for (const item of xItems) {
+          if (tab === 'trusted' && !xchatTrusted) continue;
+          if (tab === 'requests' && xchatTrusted) continue;
           const cid = normalizeConvId(item && item.conversationId);
           if (!cid || byId.has(cid)) continue;
           const isGroup = cid.startsWith('g');
@@ -1060,7 +1129,7 @@ extension BuiltInCapabilities {
             type: isGroup ? 'GROUP_DM' : 'ONE_TO_ONE',
             name: String((item && item.title) || cid),
             participants: [],
-            trusted: tab !== 'requests',
+            trusted: xchatTrusted,
             readOnly: false,
             unread: Boolean(item && item.unread),
             lastActivityMs: null,
@@ -1072,14 +1141,14 @@ extension BuiltInCapabilities {
               timestampMs: null,
               timeLabel: String((item && item.timeLabel) || '')
             },
-            url: String((item && item.url) || ('https://x.com/i/chat/' + encodeURIComponent(cid))),
+            url: 'https://x.com/i/chat/' + encodeURIComponent(cid),
             source: 'xchat'
           });
         }
       }
 
       if (!sawRest && !sawXChat) {
-        if (xchatPinLocked) {
+        if (sourceParam !== 'rest' && xchatPinLocked) {
           return {
             ok: false,
             reason: 'xchat_pin_locked: Unlock your X Chat PIN in a visible Vapor Browser window first.'
@@ -1097,9 +1166,11 @@ extension BuiltInCapabilities {
           restItems.push(item);
         }
       }
-      const xchatQuota = Math.min(xchatOnlyItems.length, Math.max(1, Math.floor(maxItems / 3)));
-      const keptXChat = xchatOnlyItems.slice(0, xchatQuota);
-      const keptRest = restItems.slice(0, Math.max(0, maxItems - keptXChat.length));
+      const reservedXChat = (restItems.length === 0)
+        ? maxItems
+        : (maxItems >= 2 ? Math.min(xchatOnlyItems.length, Math.max(1, Math.floor(maxItems / 3))) : 0);
+      const keptRest = restItems.slice(0, Math.max(0, maxItems - reservedXChat));
+      const keptXChat = xchatOnlyItems.slice(0, Math.max(0, maxItems - keptRest.length));
       const items = keptRest.concat(keptXChat).slice(0, maxItems);
       return {
         ok: true,
@@ -1261,8 +1332,14 @@ extension BuiltInCapabilities {
             });
           }
         }
+        let currentPath = '';
+        try { currentPath = decodeURIComponent(location.pathname || ''); } catch (_) { currentPath = String(location.pathname || ''); }
+        const urlMatch = currentPath.match(/\/i\/chat\/([^/?#]+)/);
+        const urlCid = urlMatch ? normalizeConversationId(urlMatch[1]) : '';
+        const pageMatchesConversation = Boolean(conversationId && urlCid && urlCid === conversationId);
         xchat = {
           containerFound: Boolean(list || panel.querySelector('[data-testid="dm-composer-textarea"]')),
+          pageMatchesConversation,
           headerName,
           headerHandle,
           messages
@@ -1328,7 +1405,7 @@ extension BuiltInCapabilities {
           });
         }
         messages.sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
-        if (messages.length > 0 || sourceParam === 'rest' || !raw.xchat) {
+        if (messages.length > 0 || sourceParam === 'rest' || (!raw.xchat && !xchatPinLocked)) {
           const clipped = messages.slice(-maxItems);
           return {
             ok: true,
@@ -1352,6 +1429,12 @@ extension BuiltInCapabilities {
           };
         }
         if (raw.xchat && raw.xchat.containerFound === true) {
+          if (raw.xchat.pageMatchesConversation !== true) {
+            return {
+              ok: false,
+              reason: 'Active X Chat tab does not match the requested conversationId.'
+            };
+          }
           const rawMsgs = Array.isArray(raw.xchat.messages) ? raw.xchat.messages : [];
           const clipped = rawMsgs.slice(-maxItems).map((m) => ({
             id: String((m && m.id) || ''),
@@ -1404,6 +1487,7 @@ extension BuiltInCapabilities {
     const embed = document.querySelector('[data-testid="xchatEmbedRoute"]');
     const sr = embed && embed.shadowRoot;
     const composer = sr ? sr.querySelector('[data-testid="dm-composer-textarea"]') : null;
+    const xchatMounted = Boolean(sr && (sr.querySelector('[data-testid="dm-inbox-panel"]') || composer));
     const composerFound = Boolean(composer);
     const composerDisabled = Boolean(composer && (composer.disabled || composer.getAttribute('aria-disabled') === 'true'));
     const headerEl = sr ? (sr.querySelector('[data-testid="dm-conversation-username"]') || sr.querySelector('[data-testid="dm-conversation-header"]')) : null;
@@ -1514,6 +1598,7 @@ extension BuiltInCapabilities {
       return {
         url: location.href,
         xchatPinLocked: false,
+        xchatMounted,
         targetKind: 'recipientHandle',
         lookupStatus,
         canDm,
@@ -1551,10 +1636,37 @@ extension BuiltInCapabilities {
         }
       } catch (_) {}
     }
-    const urlHasRecipient = String(location.pathname || '').includes(cleanId);
+    let currentPath = '';
+    try { currentPath = decodeURIComponent(location.pathname || ''); } catch (_) { currentPath = String(location.pathname || ''); }
+    const twidCookie = readCookie('twid');
+    const myIdMatch = twidCookie.match(/u=(\d+)/);
+    const viewerUserId = myIdMatch ? myIdMatch[1] : '';
+    let urlHasRecipient = false;
+    const chatMatch = currentPath.match(/\/i\/chat\/([^/?#]+)/);
+    if (chatMatch && chatMatch[1]) {
+      const pair = chatMatch[1].replace(/:/g, '-');
+      if (/^[0-9]{1,32}-[0-9]{1,32}$/.test(pair)) {
+        const [a, b] = pair.split('-');
+        if (viewerUserId) {
+          urlHasRecipient = (cleanId === viewerUserId)
+            ? (a === viewerUserId && b === viewerUserId)
+            : ((a === viewerUserId && b === cleanId) || (b === viewerUserId && a === cleanId));
+        } else {
+          urlHasRecipient = (a === cleanId || b === cleanId);
+        }
+      }
+    } else if (/^\/messages\/compose\/?$/.test(currentPath)) {
+      try {
+        urlHasRecipient = new URLSearchParams(location.search || '').get('recipient_id') === cleanId;
+      } catch (_) {}
+    }
     return {
       url: location.href,
+      urlPathname: currentPath,
+      urlSearch: String(location.search || ''),
+      viewerUserId,
       xchatPinLocked: false,
+      xchatMounted,
       targetKind: 'recipientId',
       lookupStatus,
       canDm,
@@ -1587,6 +1699,9 @@ extension BuiltInCapabilities {
     let errorAlert = '';
 
     for (let attempt = 0; attempt < 8; attempt += 1) {
+      messageFound = false;
+      lastMessageId = '';
+      errorAlert = '';
       const ta = sr ? sr.querySelector('[data-testid="dm-composer-textarea"]') : null;
       composerPresent = Boolean(ta);
       composerCleared = Boolean(ta && String(ta.value || '').trim().length === 0);
@@ -1616,7 +1731,7 @@ extension BuiltInCapabilities {
         if (errorAlert) break;
       }
 
-      if (messageFound || errorAlert) break;
+      if (errorAlert || (messageFound && (!composerPresent || composerCleared))) break;
       await new Promise((r) => setTimeout(r, 250));
     }
 
@@ -1697,6 +1812,12 @@ extension BuiltInCapabilities {
           if (!cleanHandle) {
             return { ok: false, reason: 'Invalid recipientHandle format.' };
           }
+          if (dom.xchatMounted !== true) {
+            return {
+              ok: false,
+              reason: 'X Chat is not mounted on this tab. Open https://x.com/i/chat or omit --tab so Vapor Browser can verify X Chat PIN status.'
+            };
+          }
           const resolvedId = String(dom.resolvedRecipientId || '').trim();
           if (!/^[0-9]{1,32}$/.test(resolvedId)) {
             return { ok: false, reason: 'Could not resolve X user @' + cleanHandle + ' via DM permissions.' };
@@ -1721,10 +1842,48 @@ extension BuiltInCapabilities {
         if (!/^[0-9]{1,32}$/.test(idRaw)) {
           return { ok: false, reason: 'recipientId must be a numeric X user ID.' };
         }
-        if (dom.urlHasRecipient !== true) {
+        let recipientUrlMatches = dom.urlHasRecipient === true;
+        if (typeof dom.urlPathname === 'string') {
+          let decodedPath = dom.urlPathname;
+          try { decodedPath = decodeURIComponent(decodedPath); } catch (_) {}
+          const myId = String(dom.viewerUserId || '').trim();
+          recipientUrlMatches = false;
+          const chatMatch = decodedPath.match(/\/i\/chat\/([^/?#]+)/);
+          if (chatMatch && chatMatch[1]) {
+            const pair = chatMatch[1].replace(/:/g, '-');
+            if (/^[0-9]{1,32}-[0-9]{1,32}$/.test(pair)) {
+              const parts = pair.split('-');
+              const a = parts[0];
+              const b = parts[1];
+              if (myId) {
+                recipientUrlMatches = (idRaw === myId)
+                  ? (a === myId && b === myId)
+                  : ((a === myId && b === idRaw) || (b === myId && a === idRaw));
+              } else {
+                recipientUrlMatches = (a === idRaw || b === idRaw);
+              }
+            }
+          } else if (/^\/messages\/compose\/?$/.test(decodedPath)) {
+            const q = String(dom.urlSearch || '').replace(/^\?/, '');
+            for (const kv of q.split('&')) {
+              const idx = kv.indexOf('=');
+              const k = idx >= 0 ? kv.slice(0, idx) : kv;
+              const v = idx >= 0 ? kv.slice(idx + 1) : '';
+              let dk = k;
+              let dv = v;
+              try { dk = decodeURIComponent(k.replace(/\+/g, ' ')); } catch (_) {}
+              try { dv = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (_) {}
+              if (dk === 'recipient_id' && dv === idRaw) {
+                recipientUrlMatches = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!recipientUrlMatches) {
           return { ok: false, reason: 'Active X Chat tab does not match the requested recipientId.' };
         }
-        if (dom.canDm === false) {
+        if (dom.canDm !== true) {
           return { ok: false, reason: 'Recipient ' + idRaw + ' does not accept direct messages from this viewer.' };
         }
         if (dom.composerFound !== true || dom.composerDisabled === true) {
@@ -1749,8 +1908,10 @@ extension BuiltInCapabilities {
         const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
         const errorAlert = String(dom.errorAlert || '').trim();
         const messageFound = dom.messageFound === true;
-        const composerCleared = dom.composerPresent === true && dom.composerCleared === true;
-        const positive = messageFound || composerCleared;
+        const composerPresent = dom.composerPresent === true;
+        const composerCleared = composerPresent && dom.composerCleared === true;
+        const confirmedMessage = messageFound && (!composerPresent || composerCleared);
+        const positive = confirmedMessage || composerCleared;
 
         if (errorAlert) {
           if (positive) {
@@ -1766,7 +1927,7 @@ extension BuiltInCapabilities {
             reason: 'X Chat rejected the direct message: ' + errorAlert
           };
         }
-        if (messageFound) {
+        if (confirmedMessage) {
           return {
             status: 'applied',
             output: {
@@ -1775,6 +1936,13 @@ extension BuiltInCapabilities {
               messageId: String(dom.lastMessageId || ''),
               url: String(dom.url || '')
             }
+          };
+        }
+        if (messageFound && composerPresent && !composerCleared) {
+          return {
+            status: 'unknown',
+            output: null,
+            reason: 'Matching message text was seen in the thread, but the composer did not clear after sending.'
           };
         }
         return {

@@ -3186,6 +3186,7 @@ final class SiteCapabilityTests: XCTestCase {
             warmFetchStatus: 200,
             readbackDomValue: JSONValue.object([
                 "xchatPinLocked": .bool(false),
+                "xchatMounted": .bool(true),
                 "targetKind": .string("recipientHandle"),
                 "canDm": .bool(true),
                 "resolvedRecipientId": .string("200000002"),
@@ -3227,7 +3228,7 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertEqual(counters1.lastUIMacroParams["needsComposeNavigate"], .string("true"))
         XCTAssertEqual(counters1.uiMacroCalls, 1)
 
-        // TOCTOU guard: if preflight.resolved changes during the interactive confirmation prompt, fail closed before dispatch.
+        // TOCTOU guard 1: if preflight.resolved changes during the interactive confirmation prompt, fail closed before dispatch.
         let key2 = String(repeating: "b", count: 64)
         let prep2 = try await store.prepare(
             request: CapabilityPrepareRequest(
@@ -3246,6 +3247,7 @@ final class SiteCapabilityTests: XCTestCase {
                 warmFetchStatus: 200,
                 readbackDomValue: .object([
                     "xchatPinLocked": .bool(false),
+                    "xchatMounted": .bool(true),
                     "targetKind": .string("recipientHandle"),
                     "canDm": .bool(true),
                     "resolvedRecipientId": .string("999999999"),
@@ -3266,6 +3268,442 @@ final class SiteCapabilityTests: XCTestCase {
         }
         let counters2 = await driver.counters()
         XCTAssertEqual(counters2.uiMacroCalls, 1, "Must not dispatch UI macro when preflight target changes during confirmation.")
+
+        // TOCTOU guard 2: drift between prepare() and confirm() fails closed for both promptInWindow: true and false.
+        await driver.setPromptHook(nil)
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "xchatPinLocked": .bool(false),
+                "xchatMounted": .bool(true),
+                "targetKind": .string("recipientHandle"),
+                "canDm": .bool(true),
+                "resolvedRecipientId": .string("200000002"),
+                "recipientHandle": .string("grace_hopper"),
+                "recipientName": .string("Grace Hopper"),
+            ])
+        )
+        let key3 = String(repeating: "c", count: 64)
+        let prep3 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: key3,
+                capability: pkg.manifest.id,
+                profile: "x",
+                params: ["recipientHandle": .string("grace_hopper"), "text": .string("Third")]
+            ),
+            driver: driver,
+            nowMs: 1_020_000
+        )
+        let planId3 = try XCTUnwrap(prep3.planId)
+
+        // Mutate target between prepare() and confirm() before prompt opens.
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "xchatPinLocked": .bool(false),
+                "xchatMounted": .bool(true),
+                "targetKind": .string("recipientHandle"),
+                "canDm": .bool(true),
+                "resolvedRecipientId": .string("999999999"),
+                "recipientHandle": .string("grace_hopper"),
+                "recipientName": .string("Impostor"),
+            ])
+        )
+        let promptCallsBefore = (await driver.counters()).promptApprovalCalls
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: planId3, approve: true, promptInWindow: true),
+                driver: driver,
+                nowMs: 1_021_000
+            )
+            XCTFail("Expected prepare->confirm TOCTOU guard to fail closed with promptInWindow: true.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("changed since preparation"), error.localizedDescription)
+        }
+        let promptCallsAfter = (await driver.counters()).promptApprovalCalls
+        XCTAssertEqual(promptCallsAfter, promptCallsBefore, "Must fail before showing stale summary in prompt.")
+
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: planId3, approve: true, promptInWindow: false),
+                driver: driver,
+                nowMs: 1_022_000
+            )
+            XCTFail("Expected prepare->confirm TOCTOU guard to fail closed with promptInWindow: false.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("changed since preparation"), error.localizedDescription)
+        }
+
+        // TOCTOU guard 3: summaryDetail-only change (identical resolved dict) fails closed both pre-prompt and mid-prompt.
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "xchatPinLocked": .bool(false),
+                "targetKind": .string("conversationId"),
+                "pageMatchesConversation": .bool(true),
+                "readOnly": .bool(false),
+                "composerFound": .bool(true),
+                "composerDisabled": .bool(false),
+                "restParticipant": .string("@grace_hopper (Grace Hopper)"),
+            ])
+        )
+        let key4 = String(repeating: "d", count: 64)
+        let prep4 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: key4,
+                capability: pkg.manifest.id,
+                profile: "x",
+                params: ["conversationId": .string("100000001-200000002"), "text": .string("Fourth")]
+            ),
+            driver: driver,
+            nowMs: 1_030_000
+        )
+        let planId4 = try XCTUnwrap(prep4.planId)
+        await driver.setPromptHook {
+            await driver.configureWriteFaults(
+                throwOnWarmFetch: false,
+                warmFetchStatus: 200,
+                readbackDomValue: .object([
+                    "xchatPinLocked": .bool(false),
+                    "targetKind": .string("conversationId"),
+                    "pageMatchesConversation": .bool(true),
+                    "readOnly": .bool(false),
+                    "composerFound": .bool(true),
+                    "composerDisabled": .bool(false),
+                    "restParticipant": .string("@impostor (Impostor)"),
+                ])
+            )
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: planId4, approve: true, promptInWindow: true),
+                driver: driver,
+                nowMs: 1_031_000
+            )
+            XCTFail("Expected summaryDetail-only change during prompt to fail closed.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("changed during confirmation"), error.localizedDescription)
+        }
+        let countersFinal = await driver.counters()
+        XCTAssertEqual(countersFinal.uiMacroCalls, 1)
+    }
+
+    func testXDMReviewRegressions() throws {
+        // 1. x.dm.inbox.read@1 quota: source="xchat" returns all up to maxItems; auto with maxItems=1 keeps newest REST;
+        //    auto fills remaining REST slots with XChat; viewerUserId picks the other participant; source="rest" failure never says PIN locked.
+        let inboxPkg = BuiltInCapabilities.xDmInboxReadV1
+        let manyXChatItems: [JSONValue] = (1...8).map { i in
+            .object([
+                "conversationId": .string("g30000000\(i)"),
+                "title": .string("Group \(i)"),
+                "timeLabel": .string("\(i)h"),
+                "snippet": .string("Msg \(i)"),
+                "unread": .bool(false),
+            ])
+        }
+        let xchatOnlyOut = try EngramSandbox.transform(
+            module: inboxPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(inboxPkg.manifest.id.rawValue),
+                "params": .object(["source": .string("xchat"), "maxItems": .int(10)]),
+                "payload": .object([
+                    "xchatPinLocked": .bool(false),
+                    "xchatContainerFound": .bool(true),
+                    "xchatIsRequests": .bool(false),
+                    "xchatItems": .array(manyXChatItems),
+                ]),
+            ])
+        )
+        XCTAssertEqual(xchatOnlyOut["ok"], .bool(true))
+        XCTAssertEqual(xchatOnlyOut["output"]?["items"]?.arrayValue?.count, 8)
+
+        let twoRestState: JSONValue = .object([
+            "inbox_initial_state": .object([
+                "conversations": .object([
+                    "100000001-200000002": .object([
+                        "conversation_id": .string("100000001-200000002"),
+                        "type": .string("ONE_TO_ONE"),
+                        "sort_timestamp": .string("1700000200000"),
+                        "trusted": .bool(true),
+                        "participants": .array([
+                            .object(["user_id": .string("100000001")]),
+                            .object(["user_id": .string("200000002")]),
+                        ]),
+                    ]),
+                    "100000001-300000003": .object([
+                        "conversation_id": .string("100000001-300000003"),
+                        "type": .string("ONE_TO_ONE"),
+                        "sort_timestamp": .string("1700000100000"),
+                        "trusted": .bool(true),
+                        "participants": .array([
+                            .object(["user_id": .string("100000001")]),
+                            .object(["user_id": .string("300000003")]),
+                        ]),
+                    ]),
+                ]),
+                "users": .object([
+                    "100000001": .object(["id_str": .string("100000001"), "name": .string("Ada Lovelace"), "screen_name": .string("ada_lovelace")]),
+                    "200000002": .object(["id_str": .string("200000002"), "name": .string("Grace Hopper"), "screen_name": .string("grace_hopper")]),
+                    "300000003": .object(["id_str": .string("300000003"), "name": .string("Alan Turing"), "screen_name": .string("alan_turing")]),
+                ]),
+                "entries": .array([
+                    .object([
+                        "message": .object([
+                            "id": .string("9001"),
+                            "time": .string("1700000200000"),
+                            "conversation_id": .string("100000001-200000002"),
+                            "message_data": .object([
+                                "id": .string("9001"),
+                                "time": .string("1700000200000"),
+                                "sender_id": .string("100000001"),
+                                "recipient_id": .string("200000002"),
+                                "text": .string("Viewer sent the most recent message."),
+                            ]),
+                        ])
+                    ])
+                ]),
+            ])
+        ])
+        let autoMaxOne = try EngramSandbox.transform(
+            module: inboxPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(inboxPkg.manifest.id.rawValue),
+                "params": .object(["source": .string("auto"), "maxItems": .int(1)]),
+                "payload": .object([
+                    "viewerUserId": .string("100000001"),
+                    "xchatPinLocked": .bool(false),
+                    "rest": twoRestState,
+                    "xchatContainerFound": .bool(true),
+                    "xchatIsRequests": .bool(false),
+                    "xchatItems": .array(manyXChatItems),
+                ]),
+            ])
+        )
+        XCTAssertEqual(autoMaxOne["ok"], .bool(true))
+        let maxOneItems = try XCTUnwrap(autoMaxOne["output"]?["items"]?.arrayValue)
+        XCTAssertEqual(maxOneItems.count, 1)
+        XCTAssertEqual(maxOneItems.first?["source"], .string("rest"))
+        XCTAssertEqual(maxOneItems.first?["name"], .string("Grace Hopper"), "Must select the other participant even when viewer sent the last message.")
+
+        let autoFillUnused = try EngramSandbox.transform(
+            module: inboxPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(inboxPkg.manifest.id.rawValue),
+                "params": .object(["source": .string("auto"), "maxItems": .int(10)]),
+                "payload": .object([
+                    "viewerUserId": .string("100000001"),
+                    "xchatPinLocked": .bool(false),
+                    "rest": twoRestState,
+                    "xchatContainerFound": .bool(true),
+                    "xchatIsRequests": .bool(false),
+                    "xchatItems": .array(manyXChatItems),
+                ]),
+            ])
+        )
+        XCTAssertEqual(autoFillUnused["output"]?["items"]?.arrayValue?.count, 10)
+
+        let restFailedWhilePinLocked = try EngramSandbox.transform(
+            module: inboxPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(inboxPkg.manifest.id.rawValue),
+                "params": .object(["source": .string("rest")]),
+                "payload": .object([
+                    "xchatPinLocked": .bool(true),
+                    "rest": .null,
+                    "xchatContainerFound": .bool(false),
+                    "xchatItems": .array([]),
+                ]),
+            ])
+        )
+        XCTAssertEqual(restFailedWhilePinLocked["ok"], .bool(false))
+        XCTAssertEqual(restFailedWhilePinLocked["reason"], .string("x_dm_inbox_unavailable"))
+
+        // 2. x.dm.thread.read@1: empty REST + PIN-locked returns xchat_pin_locked under auto; missing pageMatchesConversation fails closed.
+        let threadPkg = BuiltInCapabilities.xDmThreadReadV1
+        let pinLockedEmptyRest = try EngramSandbox.transform(
+            module: threadPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(threadPkg.manifest.id.rawValue),
+                "params": .object(["conversationId": .string("100000001-200000002"), "source": .string("auto")]),
+                "payload": .object([
+                    "conversationId": .string("100000001-200000002"),
+                    "xchatPinLocked": .bool(true),
+                    "rest": .object([
+                        "conversation_timeline": .object([
+                            "status": .string("AT_END"),
+                            "users": .object([:]),
+                            "entries": .array([]),
+                        ])
+                    ]),
+                    "xchat": .null,
+                ]),
+            ])
+        )
+        XCTAssertEqual(pinLockedEmptyRest["ok"], .bool(false))
+        XCTAssertTrue((pinLockedEmptyRest["reason"]?.stringValue ?? "").contains("xchat_pin_locked"))
+
+        let omittedPageMatchThread = try EngramSandbox.transform(
+            module: threadPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(threadPkg.manifest.id.rawValue),
+                "params": .object(["conversationId": .string("g300000001"), "source": .string("xchat")]),
+                "payload": .object([
+                    "conversationId": .string("g300000001"),
+                    "xchatPinLocked": .bool(false),
+                    "rest": .null,
+                    "xchat": .object([
+                        "containerFound": .bool(true),
+                        "messages": .array([]),
+                    ]),
+                ]),
+            ])
+        )
+        XCTAssertEqual(omittedPageMatchThread["ok"], .bool(false))
+
+        // 3. x.dm.send@1: recipientId exact segment matching (substring, group ID, self-ID collisions, compose query, strict canDm),
+        //    recipientHandle requires xchatMounted, and stale-bubble + errorAlert readback returns absent.
+        let sendPkg = BuiltInCapabilities.xDmSendV1
+        let collisionCases: [(String, String, String)] = [
+            ("200", "/i/chat/100000001-200000002", ""),
+            ("200000002", "/i/chat/g200000002", ""),
+            ("100000001", "/i/chat/100000001-200000002", ""),
+            ("200000002", "/messages/compose", "?recipient_id=2000000029"),
+        ]
+        for (recipientId, path, search) in collisionCases {
+            let res = try EngramSandbox.transform(
+                module: sendPkg.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(sendPkg.manifest.id.rawValue),
+                    "params": .object(["recipientId": .string(recipientId), "text": .string("Hi")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "xchatPinLocked": .bool(false),
+                            "urlHasRecipient": .bool(true),
+                            "urlPathname": .string(path),
+                            "urlSearch": .string(search),
+                            "viewerUserId": .string("100000001"),
+                            "canDm": .bool(true),
+                            "composerFound": .bool(true),
+                            "composerDisabled": .bool(false),
+                        ])
+                    ]),
+                ])
+            )
+            XCTAssertEqual(res["ok"], .bool(false), "Collision case (\(recipientId), \(path)\(search)) must fail closed.")
+        }
+
+        let composeQueryOk = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object(["recipientId": .string("200000002"), "text": .string("Hi")]),
+                "payload": .object([
+                    "dom": .object([
+                        "xchatPinLocked": .bool(false),
+                        "urlHasRecipient": .bool(true),
+                        "urlPathname": .string("/messages/compose"),
+                        "urlSearch": .string("?recipient_id=200000002"),
+                        "viewerUserId": .string("100000001"),
+                        "canDm": .bool(true),
+                        "composerFound": .bool(true),
+                        "composerDisabled": .bool(false),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(composeQueryOk["ok"], .bool(true))
+
+        let selfDmOk = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object(["recipientId": .string("100000001"), "text": .string("Note to self")]),
+                "payload": .object([
+                    "dom": .object([
+                        "xchatPinLocked": .bool(false),
+                        "urlHasRecipient": .bool(true),
+                        "urlPathname": .string("/i/chat/100000001-100000001"),
+                        "urlSearch": .string(""),
+                        "viewerUserId": .string("100000001"),
+                        "canDm": .bool(true),
+                        "composerFound": .bool(true),
+                        "composerDisabled": .bool(false),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(selfDmOk["ok"], .bool(true))
+
+        let recipientIdNullCanDm = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object(["recipientId": .string("200000002"), "text": .string("Hi")]),
+                "payload": .object([
+                    "dom": .object([
+                        "xchatPinLocked": .bool(false),
+                        "urlHasRecipient": .bool(true),
+                        "urlPathname": .string("/i/chat/100000001-200000002"),
+                        "viewerUserId": .string("100000001"),
+                        "canDm": .null,
+                        "composerFound": .bool(true),
+                        "composerDisabled": .bool(false),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(recipientIdNullCanDm["ok"], .bool(false))
+
+        let handleUnmountedTab = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object(["recipientHandle": .string("grace_hopper"), "text": .string("Hi")]),
+                "payload": .object([
+                    "dom": .object([
+                        "xchatPinLocked": .bool(false),
+                        "xchatMounted": .bool(false),
+                        "canDm": .bool(true),
+                        "resolvedRecipientId": .string("200000002"),
+                        "recipientHandle": .string("grace_hopper"),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(handleUnmountedTab["ok"], .bool(false))
+        XCTAssertTrue((handleUnmountedTab["reason"]?.stringValue ?? "").contains("not mounted"))
+
+        let staleBubbleWithAlert = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object(["conversationId": .string("100000001-200000002"), "text": .string("ok")]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "messageFound": .bool(true),
+                        "composerPresent": .bool(true),
+                        "composerCleared": .bool(false),
+                        "errorAlert": .string("Message failed to send"),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(staleBubbleWithAlert["status"], .string("absent"))
     }
 }
 

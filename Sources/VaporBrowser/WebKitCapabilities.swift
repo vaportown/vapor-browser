@@ -515,20 +515,18 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
                     continue
                 }
-                if step.kind != .navigate {
+                let presentSel = step.whenSelectorPresent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let absentSel = step.whenSelectorAbsent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if step.kind != .navigate || !presentSel.isEmpty || !absentSel.isEmpty {
                     try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
                 }
-                if let presentSel = step.whenSelectorPresent?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !presentSel.isEmpty
-                {
+                if !presentSel.isEmpty {
                     let isPresent = try await hasVisibleSelector(tabId: tabId, selector: presentSel)
                     if !isPresent {
                         continue
                     }
                 }
-                if let absentSel = step.whenSelectorAbsent?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !absentSel.isEmpty
-                {
+                if !absentSel.isEmpty {
                     let isPresent = try await hasVisibleSelector(tabId: tabId, selector: absentSel)
                     if isPresent {
                         continue
@@ -712,9 +710,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             guard let text = raw as? String,
                   let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
             else {
-                return false
+                throw SiteCapabilityProblem("Unexpected JavaScript response evaluating selector guard '\(selector)'.")
             }
-            return env.ok && (env.matched == true)
+            guard env.ok else {
+                throw SiteCapabilityProblem(env.error ?? "Invalid selector guard '\(selector)'.")
+            }
+            return env.matched == true
         }
     }
 
@@ -1512,7 +1513,80 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
     """
 
-    private static let uiStepActionJS = #"""
+    private static let shadowSelectorHelpersJS = #"""
+    const splitTopLevel = (sel, token) => {
+      const out = [];
+      let cur = '';
+      let depth = 0;
+      let quote = '';
+      let escaped = false;
+      for (let i = 0; i < sel.length; i += 1) {
+        const ch = sel[i];
+        if (quote) {
+          cur += ch;
+          if (escaped) {
+            escaped = false;
+          } else if (ch === '\\') {
+            escaped = true;
+          } else if (ch === quote) {
+            quote = '';
+          }
+        } else if (ch === '"' || ch === "'") {
+          quote = ch;
+          cur += ch;
+        } else if (ch === '[' || ch === '(') {
+          depth += 1;
+          cur += ch;
+        } else if (ch === ']' || ch === ')') {
+          depth = Math.max(0, depth - 1);
+          cur += ch;
+        } else if (depth === 0 && sel.startsWith(token, i)) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+          i += token.length - 1;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    };
+
+    const queryAllPiercing = (selector, baseRoot) => {
+      const branches = splitTopLevel(String(selector || ''), ',');
+      const syntaxProbe = document.createDocumentFragment();
+      const seen = new Set();
+      const results = [];
+      for (const branch of branches) {
+        const parts = splitTopLevel(branch, '>>>');
+        if (parts.length === 0) continue;
+        for (const part of parts) {
+          syntaxProbe.querySelector(part);
+        }
+        let currentRoots = [baseRoot || document];
+        for (let i = 0; i < parts.length; i += 1) {
+          const nextMatches = [];
+          for (const r of currentRoots) {
+            if (!r || typeof r.querySelectorAll !== 'function') continue;
+            for (const h of r.querySelectorAll(parts[i])) nextMatches.push(h);
+          }
+          if (i < parts.length - 1) {
+            currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
+          } else {
+            for (const el of nextMatches) {
+              if (!seen.has(el)) {
+                seen.add(el);
+                results.push(el);
+              }
+            }
+          }
+        }
+      }
+      return results;
+    };
+    """#
+
+    private static let uiStepActionJS = shadowSelectorHelpersJS + #"""
     let locator = null;
     try {
       locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
@@ -1559,9 +1633,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
 
       if (typeof loc.elementId === 'string' && loc.elementId.length > 0) {
+        const ownerRoot = (typeof root.getRootNode === 'function' ? root.getRootNode() : null) || document;
         const byId = typeof root.getElementById === 'function'
           ? root.getElementById(loc.elementId)
-          : document.getElementById(loc.elementId);
+          : (typeof ownerRoot.getElementById === 'function'
+            ? ownerRoot.getElementById(loc.elementId)
+            : document.getElementById(loc.elementId));
         if (byId && (root === document || root.contains(byId))) return byId;
       }
 
@@ -1628,71 +1705,6 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
 
       return null;
-    };
-
-    const splitTopLevelCommas = (sel) => {
-      const out = [];
-      let cur = '';
-      let depth = 0;
-      let quote = '';
-      for (let i = 0; i < sel.length; i += 1) {
-        const ch = sel[i];
-        if (quote) {
-          cur += ch;
-          if (ch === quote && sel[i - 1] !== '\\') quote = '';
-        } else if (ch === '"' || ch === "'") {
-          quote = ch;
-          cur += ch;
-        } else if (ch === '[' || ch === '(') {
-          depth += 1;
-          cur += ch;
-        } else if (ch === ']' || ch === ')') {
-          depth = Math.max(0, depth - 1);
-          cur += ch;
-        } else if (ch === ',' && depth === 0) {
-          if (cur.trim()) out.push(cur.trim());
-          cur = '';
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur.trim()) out.push(cur.trim());
-      return out;
-    };
-
-    const queryAllPiercing = (selector, baseRoot) => {
-      const branches = splitTopLevelCommas(String(selector || ''));
-      const seen = new Set();
-      const results = [];
-      for (const branch of branches) {
-        const parts = branch.split('>>>').map((p) => p.trim()).filter(Boolean);
-        if (parts.length === 0) continue;
-        let currentRoots = [baseRoot || document];
-        for (let i = 0; i < parts.length; i += 1) {
-          const nextMatches = [];
-          for (const r of currentRoots) {
-            if (!r || typeof r.querySelectorAll !== 'function') continue;
-            let hits = [];
-            try {
-              hits = Array.from(r.querySelectorAll(parts[i]));
-            } catch (_) {
-              hits = [];
-            }
-            for (const h of hits) nextMatches.push(h);
-          }
-          if (i < parts.length - 1) {
-            currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
-          } else {
-            for (const el of nextMatches) {
-              if (!seen.has(el)) {
-                seen.add(el);
-                results.push(el);
-              }
-            }
-          }
-        }
-      }
-      return results;
     };
 
     const resolveSemanticLocator = (loc) => {
@@ -1908,6 +1920,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         target = (document.activeElement && document.activeElement !== document.body)
           ? document.activeElement
           : (document.body || document.documentElement);
+        while (target && target.shadowRoot && target.shadowRoot.activeElement) {
+          target = target.shadowRoot.activeElement;
+        }
       }
       if (!target) {
         return JSON.stringify({ ok: false, error: 'No target element available for key press.' });
@@ -1994,7 +2009,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
     """#
 
-    private static let hasVisibleSelectorJS = #"""
+    private static let hasVisibleSelectorJS = shadowSelectorHelpersJS + #"""
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const style = window.getComputedStyle(el);
@@ -2003,59 +2018,19 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       const rect = el.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     };
-    const splitTopLevelCommas = (sel) => {
-      const out = [];
-      let cur = '';
-      let depth = 0;
-      let quote = '';
-      for (let i = 0; i < sel.length; i += 1) {
-        const ch = sel[i];
-        if (quote) {
-          cur += ch;
-          if (ch === quote && sel[i - 1] !== '\\') quote = '';
-        } else if (ch === '"' || ch === "'") {
-          quote = ch;
-          cur += ch;
-        } else if (ch === '[' || ch === '(') {
-          depth += 1;
-          cur += ch;
-        } else if (ch === ']' || ch === ')') {
-          depth = Math.max(0, depth - 1);
-          cur += ch;
-        } else if (ch === ',' && depth === 0) {
-          if (cur.trim()) out.push(cur.trim());
-          cur = '';
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur.trim()) out.push(cur.trim());
-      return out;
-    };
-    const branches = splitTopLevelCommas(String(selector || ''));
-    for (const branch of branches) {
-      const parts = branch.split('>>>').map((p) => p.trim()).filter(Boolean);
-      if (parts.length === 0) continue;
-      let currentRoots = [document];
-      for (let i = 0; i < parts.length; i += 1) {
-        const nextMatches = [];
-        for (const r of currentRoots) {
-          if (!r || typeof r.querySelectorAll !== 'function') continue;
-          try {
-            for (const h of r.querySelectorAll(parts[i])) nextMatches.push(h);
-          } catch (_) {}
-        }
-        if (i < parts.length - 1) {
-          currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
-        } else if (nextMatches.some(isVisible)) {
-          return JSON.stringify({ ok: true, matched: true });
-        }
-      }
+    try {
+      const matches = queryAllPiercing(selector, document);
+      return JSON.stringify({ ok: true, matched: matches.some(isVisible) });
+    } catch (err) {
+      return JSON.stringify({
+        ok: false,
+        matched: false,
+        error: String(err && err.message ? err.message : err)
+      });
     }
-    return JSON.stringify({ ok: true, matched: false });
     """#
 
-    private static let waitAttachmentReadyJS = #"""
+    private static let waitAttachmentReadyJS = shadowSelectorHelpersJS + #"""
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const style = window.getComputedStyle(el);
@@ -2063,66 +2038,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       const rect = el.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     };
-    const splitTopLevelCommas = (sel) => {
-      const out = [];
-      let cur = '';
-      let depth = 0;
-      let quote = '';
-      for (let i = 0; i < sel.length; i += 1) {
-        const ch = sel[i];
-        if (quote) {
-          cur += ch;
-          if (ch === quote && sel[i - 1] !== '\\') quote = '';
-        } else if (ch === '"' || ch === "'") {
-          quote = ch;
-          cur += ch;
-        } else if (ch === '[' || ch === '(') {
-          depth += 1;
-          cur += ch;
-        } else if (ch === ']' || ch === ')') {
-          depth = Math.max(0, depth - 1);
-          cur += ch;
-        } else if (ch === ',' && depth === 0) {
-          if (cur.trim()) out.push(cur.trim());
-          cur = '';
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur.trim()) out.push(cur.trim());
-      return out;
-    };
-    const queryAllPiercing = (selector) => {
-      const branches = splitTopLevelCommas(String(selector || ''));
-      const seen = new Set();
-      const results = [];
-      for (const branch of branches) {
-        const parts = branch.split('>>>').map((p) => p.trim()).filter(Boolean);
-        if (parts.length === 0) continue;
-        let currentRoots = [document];
-        for (let i = 0; i < parts.length; i += 1) {
-          const nextMatches = [];
-          for (const r of currentRoots) {
-            if (!r || typeof r.querySelectorAll !== 'function') continue;
-            for (const h of r.querySelectorAll(parts[i])) nextMatches.push(h);
-          }
-          if (i < parts.length - 1) {
-            currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
-          } else {
-            for (const el of nextMatches) {
-              if (!seen.has(el)) {
-                seen.add(el);
-                results.push(el);
-              }
-            }
-          }
-        }
-      }
-      return results;
-    };
     let matches = [];
     try {
-      matches = queryAllPiercing(readySelector);
+      matches = queryAllPiercing(readySelector, document);
     } catch (_) {
       return JSON.stringify({ ok: false, matched: false });
     }
@@ -2137,8 +2055,11 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       || ((readySelector.includes('dialog') || readySelector.includes('role='))
         ? (visibleDialogs[visibleDialogs.length - 1] || null)
         : null);
-    const scopeRoot = dialogRoot || preview;
-    const progressBars = Array.from(scopeRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
+    const composerRoot = dialogRoot
+      || preview.closest('[data-testid*="composer"], form')
+      || preview.parentElement
+      || preview;
+    const progressBars = Array.from(composerRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
     if (progressBars.length > 0) {
       return JSON.stringify({ ok: true, matched: false });
     }
@@ -2147,13 +2068,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return JSON.stringify({ ok: true, matched: false });
     }
     const wantedCount = (typeof expectedCount === 'number' && expectedCount > 0) ? expectedCount : 1;
-    const removeButtons = Array.from(scopeRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
+    const removeButtons = Array.from(composerRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
     if (removeButtons.length > 0 && removeButtons.length < wantedCount) {
       return JSON.stringify({ ok: true, matched: false });
     }
-    if (removeButtons.length === 0 && wantedCount > 1 && dialogRoot) {
-      const mediaPreviews = Array.from(dialogRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
-      if (mediaPreviews.length < wantedCount) {
+    if (removeButtons.length === 0 && wantedCount > 1) {
+      const mediaPreviews = Array.from(composerRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
+      const observedCount = Math.max(mediaPreviews.length, visibleMatches.length);
+      if (observedCount < wantedCount) {
         return JSON.stringify({ ok: true, matched: false });
       }
     }

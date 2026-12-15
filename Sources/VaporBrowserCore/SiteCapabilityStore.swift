@@ -1130,6 +1130,7 @@ public actor SiteCapabilityStore {
                     signature: signature,
                     params: resolvedParams,
                     attachmentDigests: attachmentDigests,
+                    preflightOutcome: preflightOutcome,
                     summary: summary,
                     createdMs: createdMs,
                     nowMs: nowMs
@@ -1311,6 +1312,17 @@ public actor SiteCapabilityStore {
                 attachmentDigests: stored.attachmentDigests,
                 driver: driver
             )
+            if let preparedPreflight = stored.preflightOutcome {
+                if initialPreflight != preparedPreflight {
+                    throw SiteCapabilityProblem(
+                        "Write target state changed since preparation for write plan '\(planUUID.uuidString)'."
+                    )
+                }
+            } else if initialPreflight.resolved != nil || initialPreflight.summaryDetail != nil {
+                throw SiteCapabilityProblem(
+                    "Write target state changed since preparation for write plan '\(planUUID.uuidString)'."
+                )
+            }
 
             // Select the single write transport before approving or mutating ledger state.
             var chosenTransport = try await selectSingleWriteTransport(
@@ -1380,7 +1392,7 @@ public actor SiteCapabilityStore {
                     attachmentDigests: stored.attachmentDigests,
                     driver: driver
                 )
-                if initialPreflight.resolved != postPreflight.resolved {
+                if initialPreflight != postPreflight {
                     throw SiteCapabilityProblem(
                         "Write target state changed during confirmation for write plan '\(planUUID.uuidString)'."
                     )
@@ -1620,11 +1632,6 @@ public actor SiteCapabilityStore {
     }
 
     // MARK: - Private Execution Helpers
-
-    private struct WritePreflightOutcome: Equatable, Sendable {
-        let resolved: [String: JSONValue]?
-        let summaryDetail: String?
-    }
 
     private func runWritePreflight(
         package: CapabilityPackage,
@@ -2799,12 +2806,18 @@ public actor SiteCapabilityStore {
 
 // MARK: - Durable SQLite WAL Receipt & EngramLedger Storage
 
+struct WritePreflightOutcome: Codable, Equatable, Sendable {
+    let resolved: [String: JSONValue]?
+    let summaryDetail: String?
+}
+
 struct StoredCapabilityWriteRecord: Sendable {
     let capabilityId: CapabilityId
     let plan: EngramWritePlan
     let ledgerPhase: EngramWritePhase
     let params: [String: JSONValue]
     let attachmentDigests: [CapabilityAttachmentDigest]
+    let preflightOutcome: WritePreflightOutcome?
     let summary: String
     let receipt: CapabilityReceipt
 }
@@ -3071,6 +3084,7 @@ extension BrowserHistoryStore {
         signature: String,
         params: [String: JSONValue],
         attachmentDigests: [CapabilityAttachmentDigest] = [],
+        preflightOutcome: WritePreflightOutcome? = nil,
         summary: String,
         createdMs: Int64,
         nowMs: UInt64
@@ -3081,6 +3095,12 @@ extension BrowserHistoryStore {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let paramsJSON = String(decoding: try encoder.encode(params), as: UTF8.self)
         let attachmentsJSON = String(decoding: try encoder.encode(attachmentDigests), as: UTF8.self)
+        let preflightJSON: String
+        if let preflightOutcome {
+            preflightJSON = String(decoding: try encoder.encode(preflightOutcome), as: UTF8.self)
+        } else {
+            preflightJSON = ""
+        }
         let receiptJSON = try Self.encodeCapabilityReceipt(receipt)
 
         return try db.transaction {
@@ -3117,8 +3137,8 @@ extension BrowserHistoryStore {
                 """
                 INSERT INTO site_capability_writes(
                     plan_id, receipt_key, capability, revision_digest, profile, origin, subject,
-                    phase, params_json, attachments_json, summary, created, updated
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    phase, params_json, attachments_json, preflight_json, summary, created, updated
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     .text(plan.id.uuidString),
@@ -3131,6 +3151,7 @@ extension BrowserHistoryStore {
                     .text(EngramWritePhase.prepared.rawValue),
                     .text(paramsJSON),
                     .text(attachmentsJSON),
+                    .text(preflightJSON),
                     .text(summary),
                     .int(createdMs),
                     .int(timestamp),
@@ -3146,7 +3167,7 @@ extension BrowserHistoryStore {
             let row = try db.rows(
                 """
                 SELECT w.receipt_key, w.capability, w.revision_digest, w.profile, w.origin,
-                       w.subject, w.params_json, w.attachments_json, w.summary, w.created,
+                       w.subject, w.params_json, w.attachments_json, w.preflight_json, w.summary, w.created,
                        r.signature, r.receipt_json
                 FROM site_capability_writes w
                 JOIN site_capability_receipts r ON r.key = w.receipt_key
@@ -3163,10 +3184,11 @@ extension BrowserHistoryStore {
                     subject: r.string(5),
                     paramsJSON: r.string(6),
                     attachmentsJSON: r.string(7),
-                    summary: r.string(8),
-                    created: r.number(9),
-                    signature: r.string(10),
-                    receiptJSON: r.string(11)
+                    preflightJSON: r.string(8),
+                    summary: r.string(9),
+                    created: r.number(10),
+                    signature: r.string(11),
+                    receiptJSON: r.string(12)
                 )
             }.first
 
@@ -3203,6 +3225,17 @@ extension BrowserHistoryStore {
                 throw SiteCapabilityProblem("Stored write attachments for '\(planId.uuidString)' are unreadable.")
             }
 
+            let preflightOutcome: WritePreflightOutcome?
+            if row.preflightJSON.isEmpty {
+                preflightOutcome = nil
+            } else if let pfData = row.preflightJSON.data(using: .utf8),
+                      let parsed = try? JSONDecoder().decode(WritePreflightOutcome.self, from: pfData)
+            {
+                preflightOutcome = parsed
+            } else {
+                throw SiteCapabilityProblem("Stored write preflight state for '\(planId.uuidString)' is unreadable.")
+            }
+
             let expiresAt = UInt64(max(0, row.created)) + SiteCapabilityStore.writePlanTTLMs
             let plan = EngramWritePlan(
                 id: planId,
@@ -3224,6 +3257,7 @@ extension BrowserHistoryStore {
                 ledgerPhase: ledgerPhase,
                 params: params,
                 attachmentDigests: attachmentDigests,
+                preflightOutcome: preflightOutcome,
                 summary: row.summary,
                 receipt: receipt
             )
