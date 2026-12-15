@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.6
+
+- Add LinkedIn read capabilities (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1` for profile overview and recent activity posts, `linkedin.search.read@1` for posts and people, and `linkedin.notifications.read@1`) combining Rung 1b same-origin Voyager REST endpoints (with RFC 6265 quote-stripped `JSESSIONID` -> `csrf-token` mirroring) and Rung 2 Flagship Web DOM extraction, while excluding private member email and birth-date fields from profile output.
+- Add confirmed LinkedIn write capabilities (`linkedin.post.create@1` with `--attach` local image and video upload, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1` for like, unlike, repost, save, and unsave, and `linkedin.post.delete@1` with authoritative viewer-ownership and explicit-tab URN verification).
+- Extend `SiteCapabilityContracts` and `WebKitCapabilities` with `Rung1CookieMirror.stripQuotes`, `SemanticLocator.scopeSelector` (topmost visible modal scoping), `CapabilityUIStep.onlyWhenAttachmentsPresent`, `CapabilityUIStep.suppressFilePicker`, ProseMirror-compatible `contenteditable` filling via `insertText`, `/in/<handle>` viewer handle normalization, and LinkedIn Flagship boilerplate down-ranking in `SiteCapabilityCompiler`.
+
 ## 0.9.5
 
 - Expand X read capabilities with `x.search.read@1` (`top`, `latest`, `people`, and `media`), `x.profile.read@1` (`posts`, `replies`, `media`, and `likes`, supporting X's updated `core` and `profile_bio` GraphQL profile schema), and `x.notifications.read@1` (`all`, `verified`, and `mentions`).

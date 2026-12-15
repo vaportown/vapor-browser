@@ -224,6 +224,34 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "application/json; charset=utf-8", body)
             return
 
+        if parsed.path == "/quoted-csrf":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Quoted CSRF Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <main>Ready</main>
+</body>
+</html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html.encode("utf-8"))))
+            self.send_header("Set-Cookie", 'JSESSIONID="ajax:quoted_token_99"; Path=/')
+            self.send_header("Set-Cookie", "li_at=opaque_session_val; Path=/; HttpOnly")
+            self.end_headers()
+            self.wfile.write(html.encode("utf-8"))
+            return
+
+        if parsed.path == "/api/quoted-csrf-check":
+            csrf_hdr = self.headers.get("csrf-token", "")
+            if csrf_hdr == "ajax:quoted_token_99":
+                body = json.dumps({"items": [{"id": "csrf-ok", "header": csrf_hdr}]}).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", body)
+            else:
+                body = json.dumps({"error": "bad_csrf", "got": csrf_hdr}).encode("utf-8")
+                self._send(403, "application/json; charset=utf-8", body)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -235,6 +263,34 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             out = json.dumps({"ok": True, "id": f"post-{len(published_posts)}"}).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", out)
             return
+        if parsed.path == "/quoted-csrf":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Quoted CSRF Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <main>Ready</main>
+</body>
+</html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html.encode("utf-8"))))
+            self.send_header("Set-Cookie", 'JSESSIONID="ajax:quoted_token_99"; Path=/')
+            self.send_header("Set-Cookie", "li_at=opaque_session_val; Path=/; HttpOnly")
+            self.end_headers()
+            self.wfile.write(html.encode("utf-8"))
+            return
+
+        if parsed.path == "/api/quoted-csrf-check":
+            csrf_hdr = self.headers.get("csrf-token", "")
+            if csrf_hdr == "ajax:quoted_token_99":
+                body = json.dumps({"items": [{"id": "csrf-ok", "header": csrf_hdr}]}).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", body)
+            else:
+                body = json.dumps({"error": "bad_csrf", "got": csrf_hdr}).encode("utf-8")
+                self._send(403, "application/json; charset=utf-8", body)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
 
@@ -379,6 +435,16 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "x.post.quote@1",
             "x.post.engage@1",
             "x.post.delete@1",
+            "linkedin.feed.read@1",
+            "linkedin.post.read@1",
+            "linkedin.profile.read@1",
+            "linkedin.search.read@1",
+            "linkedin.notifications.read@1",
+            "linkedin.post.create@1",
+            "linkedin.comment.create@1",
+            "linkedin.post.repost@1",
+            "linkedin.post.engage@1",
+            "linkedin.post.delete@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -1184,7 +1250,83 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert media_confirm["output"]["files"][0]["name"] == "sample.png", media_confirm
         assert media_confirm["output"]["files"][0]["size"] == len(sample_png_bytes), media_confirm
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 13. Verify RFC 6265 quoted CSRF cookie mirror (stripQuotes) and /in/<slug> handle normalization.
+        csrf_pkg_dir = Path(home) / "pkg-quoted-csrf"
+        csrf_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (csrf_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.quoted.read@1",
+                    "summary": "Verify stripQuotes cookie mirroring and /in/ handle normalization.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/quoted-csrf",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "li_at",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [],
+                    "rung1": {
+                        "warmFetchEnabled": True,
+                        "cookieMirrors": [
+                            {"cookieName": "JSESSIONID", "headerName": "csrf-token", "stripQuotes": True}
+                        ],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (csrf_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'build_fetch') {
+                return { ok: true, path: '/api/quoted-csrf-check', method: 'GET', headers: {} };
+              }
+              if (envelope.mode === 'project_network') {
+                const ex = Array.isArray(envelope.payload) ? envelope.payload[0] : null;
+                const items = ex && ex.body && Array.isArray(ex.body.items) ? ex.body.items : [];
+                return { ok: items.length > 0, inspectedCount: items.length, output: { items } };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (csrf_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "quoted_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [{"url": f"{site_origin}/api/quoted-csrf-check", "status": 200, "body": {"items": [{"id": "csrf-ok"}]}}],
+                        "expectedInspectedCount": 1,
+                        "expectedOutput": {"items": [{"id": "csrf-ok"}]},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(csrf_pkg_dir))
+        quoted_receipt = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.quoted.read@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("quoted-csrf-1"),
+            ).stdout
+        )
+        assert quoted_receipt["state"] == "ok", quoted_receipt
+        assert quoted_receipt["rungUsed"] == "warm_fetch", quoted_receipt
+        assert quoted_receipt["handle"] == "@ada-lovelace", quoted_receipt
+        assert quoted_receipt["output"]["items"][0]["header"] == "ajax:quoted_token_99", quoted_receipt
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, quoted CSRF mirror, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()

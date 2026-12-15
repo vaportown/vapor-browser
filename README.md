@@ -196,19 +196,21 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, and `x.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, and `x.post.delete@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, and `linkedin.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list
 vapor-browser op test
 vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
 vapor-browser op run x.search.read@1 --profile x --params '{"query":"vapor browser","tab":"latest"}'
+vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Release notes"}' --attach ./demo.png
+vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Release notes"}' --attach ./demo.png
 vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
 
-Read capabilities try page-registered tools and passive same-site JSON responses (including allowlisted sibling API origins) first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) run preflight checks (including own-post ownership checks on `x.post.delete@1`), read `--attach` media files client-side with SHA-256 verification before staging, verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
+Read capabilities try page-registered tools, passive same-site JSON responses (including allowlisted sibling API origins), and same-origin authenticated JSON endpoints first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) run preflight checks (including own-post ownership checks on `x.post.delete@1` and `linkedin.post.delete@1`), read `--attach` media files client-side with SHA-256 verification before staging, verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
 
 ## Connect an agent
 

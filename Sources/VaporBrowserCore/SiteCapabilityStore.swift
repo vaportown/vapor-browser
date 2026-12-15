@@ -2639,7 +2639,11 @@ public actor SiteCapabilityStore {
                 else {
                     return nil
                 }
-                let mirror = Rung1CookieMirror(cookieName: cookieName, headerName: headerName)
+                let mirror = Rung1CookieMirror(
+                    cookieName: cookieName,
+                    headerName: headerName,
+                    stripQuotes: obj["stripQuotes"]?.boolValue ?? false
+                )
                 return allowedMirrors.contains(mirror) ? mirror : nil
             }
             if !parsedMirrors.isEmpty {

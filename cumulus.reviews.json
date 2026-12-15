@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "The embedded skill matched skills/vapor-browser/SKILL.md (SHA-256 4dbaa16523b73255ba1c85c0278c7a2d9bacd414e8a844a193509007fb026f4b) and retained all prior shipped digests through 0.9.4. All 38 AgentSetupTests, 9 SnapshotTests, and the 275-test VaporBrowserCoreTests suite passed in 2650 ms, and a disposable-home CLI run verified setup-agents --dry-run, install, byte-identical SKILL.md copy, and --uninstall.",
-    "fingerprint": "08bd76ce0143d1a362e384623c4b904a770bd896f879bcd87012116578c48f7b"
+    "evidence": "Ran AgentSetupTests and SnapshotTests via scripts/check-budgets.sh; verified skills/vapor-browser/SKILL.md matches VaporSkillDocument.markdown and appended v0.9.6 digest a45be1f477070edf1121027e650f762487b37e42ee7e5f84b533e5dc2897306f to shippedSkillDigests in AgentSetup.swift.",
+    "fingerprint": "607f14d86057de3ecfc58b421fd0653c5c9cd371f916e380424d011f3508471a"
   },
   "browser.tab-limits": {
     "assessment": "supported",

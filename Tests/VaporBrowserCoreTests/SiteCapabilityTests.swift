@@ -2695,6 +2695,143 @@ final class SiteCapabilityTests: XCTestCase {
         }
         XCTAssertTrue(pkg.manifest.rung1?.tapUrlSubstrings.first?.hasSuffix("/SearchTimeline") == true)
     }
+
+    func testCookieMirrorStripQuotesAndScopedUIStepCodableRoundTrip() throws {
+        let legacyJSON = #"{"cookieName":"ct0","headerName":"x-csrf-token"}"#
+        let decodedLegacy = try JSONDecoder().decode(Rung1CookieMirror.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decodedLegacy.cookieName, "ct0")
+        XCTAssertEqual(decodedLegacy.headerName, "x-csrf-token")
+        XCTAssertFalse(decodedLegacy.stripQuotes)
+
+        let quotedMirror = Rung1CookieMirror(cookieName: "JSESSIONID", headerName: "csrf-token", stripQuotes: true)
+        let encodedMirror = try JSONEncoder().encode(quotedMirror)
+        let decodedQuoted = try JSONDecoder().decode(Rung1CookieMirror.self, from: encodedMirror)
+        XCTAssertEqual(decodedQuoted, quotedMirror)
+        XCTAssertTrue(decodedQuoted.stripQuotes)
+
+        let step = CapabilityUIStep(
+            kind: .click,
+            locator: SemanticLocator(
+                role: "button",
+                name: "Upload from computer",
+                scopeSelector: "dialog[data-testid='dialog']"
+            ),
+            settleMs: 1200,
+            onlyWhenAttachmentsPresent: true,
+            suppressFilePicker: true
+        )
+        let encodedStep = try JSONEncoder().encode(step)
+        let decodedStep = try JSONDecoder().decode(CapabilityUIStep.self, from: encodedStep)
+        XCTAssertEqual(decodedStep, step)
+        XCTAssertEqual(decodedStep.locator?.scopeSelector, "dialog[data-testid='dialog']")
+        XCTAssertEqual(decodedStep.onlyWhenAttachmentsPresent, true)
+        XCTAssertEqual(decodedStep.suppressFilePicker, true)
+    }
+
+    func testLinkedInEntryPathRoutingAndDeletePreflightOwnershipGuards() throws {
+        let profileManifest = BuiltInCapabilities.linkedInProfileReadV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: profileManifest,
+                params: ["handle": .string("ada-lovelace"), "tab": .string("overview")]
+            ),
+            "/in/ada-lovelace/"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: profileManifest,
+                params: ["handle": .string("ada-lovelace"), "tab": .string("posts")]
+            ),
+            "/in/ada-lovelace/recent-activity/all/"
+        )
+
+        let searchManifest = BuiltInCapabilities.linkedInSearchReadV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("rust systems"), "tab": .string("posts")]
+            ),
+            "/search/results/content/?keywords=rust%20systems"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("rust engineer"), "tab": .string("people")]
+            ),
+            "/search/results/people/?keywords=rust%20engineer"
+        )
+
+        // Delete preflight must fail closed when pageMatchesUrn is false (explicit-tab mismatch).
+        let deletePkg = BuiltInCapabilities.linkedInPostDeleteV1
+        let mismatchResult = try EngramSandbox.transform(
+            module: deletePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(deletePkg.manifest.id.rawValue),
+                "params": .object(["postUrn": .string("urn:li:activity:7536227520174579712")]),
+                "payload": .object([
+                    "dom": .object([
+                        "pageMatchesUrn": .bool(false),
+                        "focalFound": .bool(true),
+                        "viewerHandle": .string("ada-lovelace"),
+                        "authorHandle": .string("ada-lovelace"),
+                        "hasYouMarker": .bool(true),
+                        "hasDeleteMenuItem": .bool(true),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(mismatchResult["ok"], .bool(false))
+        XCTAssertTrue((mismatchResult["reason"]?.stringValue ?? "").contains("postUrn"))
+    }
+
+    func testCompilerDownRanksLinkedInFlagshipBoilerplateEndpoints() throws {
+        let noiseExchange = NetworkTapExchange(
+            sequence: 1,
+            timestampMs: 1_000,
+            url: "https://www.linkedin.com/flagship-web/rsc-action/actions/app-config",
+            method: "GET",
+            status: 200,
+            mimeType: "application/json",
+            responseBody: #"{"items":[{"k":"a","v":1,"x":2,"y":3},{"k":"b","v":1,"x":2,"y":3},{"k":"c","v":1,"x":2,"y":3},{"k":"d","v":1,"x":2,"y":3}]}"#
+        )
+        let feedExchange = NetworkTapExchange(
+            sequence: 2,
+            timestampMs: 1_100,
+            url: "https://www.linkedin.com/voyager/api/feed/updates?q=feed&count=10",
+            method: "GET",
+            status: 200,
+            mimeType: "application/json",
+            responseBody: #"{"included":[{"id":"1","text":"hello"},{"id":"2","text":"world"}]}"#
+        )
+        let snapshot = CapabilityCaptureSnapshot(
+            capability: try CapabilityId(validating: "demo.linkedin.rank@1"),
+            profile: "linkedin",
+            origin: "https://www.linkedin.com",
+            path: "/feed/foryou/",
+            title: "Feed",
+            exchanges: [noiseExchange, feedExchange]
+        )
+        let (pkg, _) = try SiteCapabilityCompiler.compile(snapshot: snapshot) { _, envelope in
+            switch envelope["mode"]?.stringValue {
+            case "project_network":
+                let exchanges = envelope["payload"]?.arrayValue ?? []
+                if let body = exchanges.first?["body"],
+                   let items = body["included"]?.arrayValue
+                {
+                    return .object([
+                        "ok": .bool(true),
+                        "inspectedCount": .int(Int64(items.count)),
+                        "output": .object(["items": .array(items)]),
+                    ])
+                }
+                return .object(["ok": .bool(false), "reason": .string("missing_items")])
+            default:
+                return .object(["ok": .bool(false), "reason": .string("unsupported")])
+            }
+        }
+        XCTAssertTrue(pkg.manifest.rung1?.tapUrlSubstrings.first?.hasSuffix("/updates") == true)
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver
