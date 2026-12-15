@@ -196,17 +196,19 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run versioned site operations (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, and `x.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list
 vapor-browser op test
 vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
+vapor-browser op run x.search.read@1 --profile x --params '{"query":"vapor browser","tab":"latest"}'
+vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Release notes"}' --attach ./demo.png
 vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
 
-Read capabilities try page-registered tools and passive same-site JSON responses (including allowlisted sibling API origins) first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
+Read capabilities try page-registered tools and passive same-site JSON responses (including allowlisted sibling API origins) first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) run preflight checks (including own-post ownership checks on `x.post.delete@1`), read `--attach` media files client-side with SHA-256 verification before staging, verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
 
 ## Connect an agent
 
@@ -310,8 +312,8 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `capabilities` | `browser_capabilities` | List demonstrated workflows matching an open tab and their named string inputs. | `<tabId>` |
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |
 | `op list` | `browser_op_list` | List built-in and user-installed versioned site capabilities. | `--domain <prefix>` |
-| `op run` | `browser_op_run` | Execute a read capability across the 4-rung ladder with keyed SQLite receipt replay. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--max-rung`, `--recover` |
-| `op prepare` | `browser_op_prepare` | Prepare a two-phase confirmed write plan after checking viewer subject parity and write fences. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params` |
+| `op run` | `browser_op_run` | Execute a read capability across the 4-rung ladder with keyed SQLite receipt replay. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach`, `--max-rung`, `--recover` |
+| `op prepare` | `browser_op_prepare` | Prepare a two-phase confirmed write plan after checking preflight guards, viewer subject parity, and write fences. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach` |
 | `op test` | `browser_op_test` | Grade capability fixtures offline in the isolated QuickJS sandbox. | `[<id>]`, `--dir <path>` |
 
 Additional CLI utilities: `op inspect <id>`, `op capture <tabId> --as <id> --out <dir>`, `op install --dir <path>`, `op confirm <planId> [--cancel] [--no-prompt] [--reconcile applied|absent]`, `teach <tabId> --as <id> --capture-network --out <dir>`, `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.

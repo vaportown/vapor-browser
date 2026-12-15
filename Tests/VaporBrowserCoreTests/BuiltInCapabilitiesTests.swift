@@ -6,25 +6,43 @@ import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
-    func testCatalogContainsSixValidatedStarterCapabilities() throws {
+    func testCatalogContainsThirteenValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 6)
+        XCTAssertEqual(packages.count, 13)
 
         let expectedIds = [
             "x.timeline.read@1",
             "x.thread.read@1",
             "x.bookmarks.read@1",
+            "x.search.read@1",
+            "x.profile.read@1",
+            "x.notifications.read@1",
             "x.post.create@1",
+            "x.reply.create@1",
+            "x.post.quote@1",
+            "x.post.engage@1",
+            "x.post.delete@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]
         XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
+
+        let expectedAttachmentCaps: Set<String> = [
+            "x.post.create@1",
+            "x.reply.create@1",
+            "x.post.quote@1",
+        ]
 
         for package in packages {
             XCTAssertEqual(package.source, .builtIn)
             XCTAssertNoThrow(try package.manifest.validate())
             XCTAssertFalse(package.fixtures.isEmpty, "Expected offline fixtures for \(package.manifest.id)")
             XCTAssertEqual(package.revisionDigest.utf8.count, 64)
+            XCTAssertEqual(
+                package.manifest.allowsAttachments,
+                expectedAttachmentCaps.contains(package.manifest.id.rawValue),
+                "Unexpected allowsAttachments flag on \(package.manifest.id)"
+            )
         }
     }
 

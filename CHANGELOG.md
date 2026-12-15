@@ -2,6 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.5
+
+- Expand X read capabilities with `x.search.read@1` (`top`, `latest`, `people`, and `media`), `x.profile.read@1` (`posts`, `replies`, `media`, and `likes`, supporting X's updated `core` and `profile_bio` GraphQL profile schema), and `x.notifications.read@1` (`all`, `verified`, and `mentions`).
+- Enrich post extraction across all X read capabilities with `mediaKind`, `media` (URLs, alt text, and dimensions), `quotedPost`, `article` previews, `conversationId`, `inReplyToId`, and `inReplyToHandle`.
+- Add confirmed X write capabilities (`x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1` for like, unlike, repost, unrepost, bookmark, and unbookmark, and `x.post.delete@1` with preflight own-post ownership verification).
+- Support local image and video attachments (`--attach <file>`, up to 4 files / 15 MiB total) on `x.post.create@1`, `x.reply.create@1`, and `x.post.quote@1`. Files are validated and SHA-256 hashed on the CLI side, bound into the write plan digest and confirmation prompt, staged privately per plan, and injected into WebKit via `DataTransfer` without the daemon opening caller paths.
+- Add `whenParamEquals` entry path routing rules, `verify_preflight` write guards, safe `{{param}}` locator interpolation, and boilerplate endpoint down-ranking in `SiteCapabilityCompiler`.
+
 ## 0.9.4
 
 - Run versioned site capabilities (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) across passive same-site JSON responses, allowlisted sibling API origins, and isolated DOM slices, with keyed SQLite receipt replay and two-phase write fences (`vapor-browser op list|inspect|test|install|run|prepare|confirm`).

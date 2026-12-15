@@ -2282,6 +2282,419 @@ final class SiteCapabilityTests: XCTestCase {
         let counters = await driver.counters()
         XCTAssertEqual(counters.lastWarmFetchCookieMirrors, [manifestMirror])
     }
+
+    func testEntryPathRulesMatchWhenParamEqualsCaseInsensitively() throws {
+        let searchManifest = BuiltInCapabilities.xSearchReadV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("vapor browser"), "tab": .string("top")]
+            ),
+            "/search?q=vapor%20browser&src=typed_query"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("vapor browser"), "tab": .string("LATEST")]
+            ),
+            "/search?q=vapor%20browser&src=typed_query&f=live"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("vaportown"), "tab": .string("people")]
+            ),
+            "/search?q=vaportown&src=typed_query&f=user"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: searchManifest,
+                params: ["query": .string("demo"), "tab": .string("media")]
+            ),
+            "/search?q=demo&src=typed_query&f=media"
+        )
+
+        let profileManifest = BuiltInCapabilities.xProfileReadV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: profileManifest,
+                params: ["handle": .string("builder_a"), "tab": .string("posts")]
+            ),
+            "/builder_a"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: profileManifest,
+                params: ["handle": .string("builder_a"), "tab": .string("replies")]
+            ),
+            "/builder_a/with_replies"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: profileManifest,
+                params: ["handle": .string("builder_a"), "tab": .string("likes")]
+            ),
+            "/builder_a/likes"
+        )
+    }
+
+    func testAttachmentValidationAndCliLoaderEnforceMimeMagicHashAndLimits() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vb-att-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // Valid 1x1 PNG
+        let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        let pngData = try XCTUnwrap(Data(base64Encoded: pngBase64))
+        let pngURL = tempDir.appendingPathComponent("shot.png")
+        try pngData.write(to: pngURL)
+
+        let loaded = try SiteCapabilityCommand.loadAttachment(at: pngURL.path)
+        XCTAssertEqual(loaded.filename, "shot.png")
+        XCTAssertEqual(loaded.mimeType, "image/png")
+        XCTAssertEqual(loaded.byteLength, pngData.count)
+        XCTAssertEqual(loaded.sha256.count, 64)
+
+        // Mismatched magic bytes rejected
+        let fakePngURL = tempDir.appendingPathComponent("fake.png")
+        try Data("not a png".utf8).write(to: fakePngURL)
+        XCTAssertThrowsError(try SiteCapabilityCommand.loadAttachment(at: fakePngURL.path))
+
+        // Unsupported extension rejected
+        let txtURL = tempDir.appendingPathComponent("notes.txt")
+        try Data("hello".utf8).write(to: txtURL)
+        XCTAssertThrowsError(try SiteCapabilityCommand.loadAttachment(at: txtURL.path))
+
+        // Path traversal filename rejected
+        let badName = CapabilityAttachment(
+            filename: "../escape.png",
+            mimeType: "image/png",
+            byteLength: pngData.count,
+            sha256: loaded.sha256,
+            dataBase64: pngBase64
+        )
+        XCTAssertThrowsError(try badName.validated())
+
+        // SHA-256 mismatch rejected
+        let badHash = CapabilityAttachment(
+            filename: "shot.png",
+            mimeType: "image/png",
+            byteLength: pngData.count,
+            sha256: String(repeating: "0", count: 64),
+            dataBase64: pngBase64
+        )
+        XCTAssertThrowsError(try badHash.validated())
+
+        // Direct CapabilityAttachment.validated() (MCP/RPC path) rejects forged magic bytes
+        let fakeData = Data("<html>not a png</html>".utf8)
+        let fakeSha = SHA256.hash(data: fakeData).map { String(format: "%02x", $0) }.joined()
+        let forgedRpcAttachment = CapabilityAttachment(
+            filename: "forged.png",
+            mimeType: "image/png",
+            byteLength: fakeData.count,
+            sha256: fakeSha,
+            dataBase64: fakeData.base64EncodedString()
+        )
+        XCTAssertThrowsError(try forgedRpcAttachment.validated())
+
+        // Unicode BiDi override filename rejected
+        let bidiName = CapabilityAttachment(
+            filename: "chart\u{202E}gnp.png",
+            mimeType: "image/png",
+            byteLength: pngData.count,
+            sha256: loaded.sha256,
+            dataBase64: pngBase64
+        )
+        XCTAssertThrowsError(try bidiName.validated())
+
+        // MCP parser rejects unknown keys and non-string sha256 on attachments
+        XCTAssertThrowsError(
+            try SiteCapabilityCommand.opPrepare.command([
+                "capability": .string("x.post.create@1"),
+                "profile": .string("x"),
+                "attachments": .array([
+                    .object([
+                        "filename": .string("shot.png"),
+                        "mimeType": .string("image/png"),
+                        "dataBase64": .string(pngBase64),
+                        "unexpected": .string("nope"),
+                    ]),
+                ]),
+            ])
+        )
+        XCTAssertThrowsError(
+            try SiteCapabilityCommand.opPrepare.command([
+                "capability": .string("x.post.create@1"),
+                "profile": .string("x"),
+                "attachments": .array([
+                    .object([
+                        "filename": .string("shot.png"),
+                        "mimeType": .string("image/png"),
+                        "dataBase64": .string(pngBase64),
+                        "sha256": .int(123),
+                    ]),
+                ]),
+            ])
+        )
+
+        // Batch > 4 attachments rejected
+        XCTAssertThrowsError(
+            try CapabilityAttachment.validateBatch(Array(repeating: loaded, count: 5))
+        )
+    }
+
+    func testWriteWithStagedAttachmentsVerifiesDigestBindsSummaryAndCleansUp() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        let pngData = try XCTUnwrap(Data(base64Encoded: pngBase64))
+        let shaHex = SHA256.hash(data: pngData).map { String(format: "%02x", $0) }.joined()
+        let attachment = try CapabilityAttachment(
+            filename: "demo.png",
+            mimeType: "image/png",
+            byteLength: pngData.count,
+            sha256: shaHex,
+            dataBase64: pngBase64
+        ).validated()
+
+        let composePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: try CapabilityId(validating: "demo.media.post@1"),
+                summary: "Post with verified media attachments.",
+                allowedOrigins: ["https://app.example.com"],
+                entryPathTemplate: "/compose",
+                safety: .writeConfirmed,
+                subjectProbe: SubjectProbeSpec(cookieName: "sid"),
+                parameters: [
+                    CapabilityParamSpec(name: "text", type: .string, required: true, summary: "Body"),
+                ],
+                rung2Steps: [
+                    CapabilityUIStep(kind: .attachFiles, locator: SemanticLocator(testId: "fileInput")),
+                    CapabilityUIStep(kind: .click, locator: SemanticLocator(testId: "submit")),
+                ],
+                writeReadbackDomJS: "return { applied: true };",
+                allowsAttachments: true
+            ),
+            moduleSource: "export function transform() { return { status: 'applied', output: { ok: true } }; }",
+            fixtures: [
+                CapabilityFixture(
+                    name: "applied",
+                    mode: "verify_readback",
+                    rawPayload: .object(["applied": .bool(true)]),
+                    expectedOutput: .object(["status": .string("applied"), "output": .object(["ok": .bool(true)])])
+                ),
+            ]
+        )
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [composePkg],
+            transformEvaluator: { _, _ in
+                .object(["status": .string("applied"), "output": .object(["ok": .bool(true)])])
+            }
+        )
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://app.example.com",
+                url: "https://app.example.com/compose",
+                signedOut: false,
+                subject: "cookie_sha256:mediauser",
+                handle: "@builder_a"
+            )
+        )
+
+        let prepared = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("media-post-1"),
+                capability: composePkg.manifest.id,
+                profile: "work",
+                params: ["text": .string("Look at this chart")],
+                attachments: [attachment]
+            ),
+            driver: driver,
+            nowMs: 50_000
+        )
+        XCTAssertEqual(prepared.state, .confirmRequired)
+        XCTAssertEqual(prepared.attachments, [attachment.digest])
+        let planId = try XCTUnwrap(prepared.planId)
+
+        let stagedFile = workspace
+            .appendingPathComponent("staged-attachments")
+            .appendingPathComponent("\(planId.lowercased()).json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stagedFile.path))
+
+        let confirmed = try await store.confirm(
+            request: CapabilityConfirmRequest(planId: planId, approve: true, promptInWindow: true),
+            driver: driver,
+            nowMs: 51_000
+        )
+        XCTAssertEqual(confirmed.state, .ok)
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.lastAttachments, [attachment])
+        XCTAssertTrue(counters.lastPromptSummary?.contains("demo.png") == true)
+        XCTAssertTrue(counters.lastPromptSummary?.contains("image/png") == true)
+        XCTAssertTrue(counters.lastPromptSummary?.contains(String(shaHex.prefix(12))) == true)
+        // Staged file is cleaned up immediately after dispatch.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagedFile.path))
+
+        // Tampering with staged file fails closed BEFORE prompting or dispatching.
+        let prepared2 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("media-post-2"),
+                capability: composePkg.manifest.id,
+                profile: "work",
+                params: ["text": .string("Second post")],
+                attachments: [attachment]
+            ),
+            driver: driver,
+            nowMs: 52_000
+        )
+        let planId2 = try XCTUnwrap(prepared2.planId)
+        let stagedFile2 = workspace
+            .appendingPathComponent("staged-attachments")
+            .appendingPathComponent("\(planId2.lowercased()).json")
+        try Data("[]".utf8).write(to: stagedFile2)
+
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: planId2, approve: true, promptInWindow: true),
+                driver: driver,
+                nowMs: 53_000
+            )
+            XCTFail("Expected tampered staged attachment to fail closed.")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains("do not match"), problem.message)
+        }
+        let countersAfterTamper = await driver.counters()
+        XCTAssertEqual(countersAfterTamper.uiMacroCalls, 1)
+    }
+
+    func testDeletePreflightFailsClosedWhenPostBelongsToAnotherAuthor() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        let deletePkg = BuiltInCapabilities.xPostDeleteV1
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [deletePkg]
+        )
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/status/1900100200300400001",
+                signedOut: false,
+                subject: "cookie_sha256:viewer1",
+                handle: "@builder_a"
+            )
+        )
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "tweetFound": .bool(true),
+                "canonicalTweetId": .string("1900100200300400001"),
+                "authorHandle": .string("someone_else"),
+                "userNameHandle": .string("someone_else"),
+                "hasCaret": .bool(true),
+            ])
+        )
+
+        do {
+            _ = try await store.prepare(
+                request: CapabilityPrepareRequest(
+                    key: makeDigest("delete-other-author"),
+                    capability: deletePkg.manifest.id,
+                    profile: "x",
+                    params: ["tweetId": .string("1900100200300400001")]
+                ),
+                driver: driver,
+                nowMs: 60_000
+            )
+            XCTFail("Expected x.post.delete@1 preflight to refuse deleting another user's post.")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains("Refusing to delete"), problem.message)
+            XCTAssertTrue(problem.message.contains("@someone_else"), problem.message)
+        }
+
+        // Ancestor post authored by viewer whose canonical ID differs from requested tweetId also fails closed.
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "tweetFound": .bool(true),
+                "canonicalTweetId": .string("1900100200300400999"),
+                "authorHandle": .string("builder_a"),
+                "userNameHandle": .string("builder_a"),
+                "hasCaret": .bool(true),
+            ])
+        )
+        do {
+            _ = try await store.prepare(
+                request: CapabilityPrepareRequest(
+                    key: makeDigest("delete-wrong-canonical"),
+                    capability: deletePkg.manifest.id,
+                    profile: "x",
+                    params: ["tweetId": .string("1900100200300400001")]
+                ),
+                driver: driver,
+                nowMs: 61_000
+            )
+            XCTFail("Expected x.post.delete@1 preflight to refuse deleting an article whose canonical ID differs.")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains("Canonical status link"), problem.message)
+        }
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.uiMacroCalls, 0)
+        XCTAssertEqual(counters.promptApprovalCalls, 0)
+    }
+
+    func testCompilerDownRanksBoilerplateEndpointsBelowTimelineData() throws {
+        let noiseExchange = NetworkTapExchange(
+            sequence: 1,
+            timestampMs: 1_000,
+            url: "https://x.com/i/api/1.1/hashflags.json",
+            method: "GET",
+            status: 200,
+            mimeType: "application/json",
+            responseBody: #"{"items":[{"tag":"a","a":1,"b":2,"c":3,"d":4},{"tag":"b","a":1,"b":2,"c":3,"d":4},{"tag":"c","a":1,"b":2,"c":3,"d":4},{"tag":"d","a":1,"b":2,"c":3,"d":4},{"tag":"e","a":1,"b":2,"c":3,"d":4}]}"#
+        )
+        let timelineExchange = NetworkTapExchange(
+            sequence: 2,
+            timestampMs: 1_100,
+            url: "https://x.com/i/api/graphql/WcMk5GS1l9BTv_pVWxqS8A/SearchTimeline",
+            method: "GET",
+            status: 200,
+            mimeType: "application/json",
+            responseBody: #"{"data":{"items":[{"id":"1","text":"hello"},{"id":"2","text":"world"}]}}"#
+        )
+        let snapshot = CapabilityCaptureSnapshot(
+            capability: try CapabilityId(validating: "demo.rank.read@1"),
+            profile: "x",
+            origin: "https://x.com",
+            path: "/search",
+            title: "Search",
+            exchanges: [noiseExchange, timelineExchange]
+        )
+        let (pkg, _) = try SiteCapabilityCompiler.compile(snapshot: snapshot) { _, envelope in
+            switch envelope["mode"]?.stringValue {
+            case "project_network":
+                let exchanges = envelope["payload"]?.arrayValue ?? []
+                if let body = exchanges.first?["body"],
+                   let items = body["data"]?["items"]?.arrayValue
+                {
+                    return .object([
+                        "ok": .bool(true),
+                        "inspectedCount": .int(Int64(items.count)),
+                        "output": .object(["items": .array(items)]),
+                    ])
+                }
+                return .object(["ok": .bool(false), "reason": .string("missing_items")])
+            default:
+                return .object(["ok": .bool(false), "reason": .string("unsupported")])
+            }
+        }
+        XCTAssertTrue(pkg.manifest.rung1?.tapUrlSubstrings.first?.hasSuffix("/SearchTimeline") == true)
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver
@@ -2321,6 +2734,8 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         var lastWarmFetchCookieMirrors: [Rung1CookieMirror] = []
         var lastTapWaitMs = 0
         var lastTapScrollPages = 0
+        var lastAttachments: [CapabilityAttachment] = []
+        var lastPromptSummary: String?
 
         var totalRungExecutions: Int {
             webMcpCalls + networkTapCalls + warmFetchCalls + uiMacroCalls
@@ -2502,9 +2917,11 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         origin: String,
         steps: [CapabilityUIStep],
         params: [String: JSONValue],
+        attachments: [CapabilityAttachment],
         domExtractorJS: String?
     ) async throws -> JSONValue {
         stats.uiMacroCalls += 1
+        stats.lastAttachments = attachments
         return uiMacroSlice
     }
 
@@ -2514,6 +2931,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         summary: String
     ) async throws -> Bool {
         stats.promptApprovalCalls += 1
+        stats.lastPromptSummary = summary
         if let promptHook {
             await promptHook()
         }

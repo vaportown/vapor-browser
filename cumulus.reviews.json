@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "The embedded skill matched skills/vapor-browser/SKILL.md (SHA-256 b15968cce6ef9dd7afc9242edb43f44a2059ad3099083085e0506d094fcc5b34) and retained all prior shipped digests through 0.9.3 and the site-capabilities revision. All 38 AgentSetupTests, 9 SnapshotTests, and the full 269-test VaporBrowserCoreTests suite passed in 4477 ms, and a disposable-home CLI run verified setup-agents --dry-run, install, the Antigravity always_on trigger, edited-skill preservation, and --uninstall.",
-    "fingerprint": "5b09d181ff82e4c64a26372c9a08394100771c2c304d3e7f9614aaa4cee3157e"
+    "evidence": "The embedded skill matched skills/vapor-browser/SKILL.md (SHA-256 4dbaa16523b73255ba1c85c0278c7a2d9bacd414e8a844a193509007fb026f4b) and retained all prior shipped digests through 0.9.4. All 38 AgentSetupTests, 9 SnapshotTests, and the 275-test VaporBrowserCoreTests suite passed in 2650 ms, and a disposable-home CLI run verified setup-agents --dry-run, install, byte-identical SKILL.md copy, and --uninstall.",
+    "fingerprint": "08bd76ce0143d1a362e384623c4b904a770bd896f879bcd87012116578c48f7b"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -91,9 +91,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "All nine McpDispatcherTests passed with the 27-tool catalog including browser_scroll, browser_op_list, browser_op_run, browser_op_prepare, and browser_op_test. Both POST /mcp on an isolated loopback daemon and vapor-browser mcp stdio returned the exact 27 tool names listed once each in the README table and counted in the FAQ, and opened and closed a synthetic ephemeral tab.",
-    "fingerprint": "152943d171d41bf9ae07834f460b125542b3b401d296f216053f8912fb468a87"
+    "date": "2026-12-15",
+    "evidence": "All nine McpDispatcherTests passed with the 27-tool catalog including optional attachments on browser_op_run and browser_op_prepare. Isolated stdio vapor-browser mcp --standalone tools/list returned the exact 27 tool names matching the README table and verified strict attachment schema validation.",
+    "fingerprint": "e52b8114f833c169c4fbb32a7611ce3d208151d600629873b5eb6f8d0641fe0c"
   },
   "browser.update-idle": {
     "assessment": "supported",

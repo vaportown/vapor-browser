@@ -110,6 +110,22 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                             "type": .string("boolean"),
                             "description": .string("When true, look up an earlier receipt key without executing a new observation."),
                         ]),
+                        "attachments": .object([
+                            "type": .string("array"),
+                            "maxItems": .int(Int64(CapabilityAttachment.maxCount)),
+                            "description": .string("Optional media attachments ({filename, mimeType, dataBase64, sha256?}) for write_confirmed capabilities."),
+                            "items": .object([
+                                "type": .string("object"),
+                                "properties": .object([
+                                    "filename": nonEmptyString,
+                                    "mimeType": nonEmptyString,
+                                    "dataBase64": nonEmptyString,
+                                    "sha256": .object(["type": .string("string")]),
+                                ]),
+                                "required": .array([.string("filename"), .string("mimeType"), .string("dataBase64")]),
+                                "additionalProperties": .bool(false),
+                            ]),
+                        ]),
                     ]),
                     "required": .array([.string("capability"), .string("profile")]),
                     "additionalProperties": .bool(false),
@@ -140,6 +156,22 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                         "params": .object([
                             "type": .string("object"),
                             "description": .string("Typed capability input parameters."),
+                        ]),
+                        "attachments": .object([
+                            "type": .string("array"),
+                            "maxItems": .int(Int64(CapabilityAttachment.maxCount)),
+                            "description": .string("Optional media attachments ({filename, mimeType, dataBase64, sha256?}) for capabilities that support file uploads."),
+                            "items": .object([
+                                "type": .string("object"),
+                                "properties": .object([
+                                    "filename": nonEmptyString,
+                                    "mimeType": nonEmptyString,
+                                    "dataBase64": nonEmptyString,
+                                    "sha256": .object(["type": .string("string")]),
+                                ]),
+                                "required": .array([.string("filename"), .string("mimeType"), .string("dataBase64")]),
+                                "additionalProperties": .bool(false),
+                            ]),
                         ]),
                     ]),
                     "required": .array([.string("capability"), .string("profile")]),
@@ -265,6 +297,7 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             } else {
                 maxRung = nil
             }
+            let attachments = try Self.parseMCPAttachments(args["attachments"])
             return .opRun(
                 CapabilityRunRequest(
                     key: key,
@@ -274,7 +307,8 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                     expectedSubject: args["expectedSubject"]?.stringValue,
                     params: params,
                     maxRung: maxRung,
-                    recover: recover
+                    recover: recover,
+                    attachments: attachments
                 )
             )
 
@@ -299,6 +333,7 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             } else {
                 params = [:]
             }
+            let attachments = try Self.parseMCPAttachments(args["attachments"])
             return .opPrepare(
                 CapabilityPrepareRequest(
                     key: key,
@@ -306,7 +341,8 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                     profile: profile,
                     tabId: args["tabId"]?.stringValue,
                     expectedSubject: args["expectedSubject"]?.stringValue,
-                    params: params
+                    params: params,
+                    attachments: attachments
                 )
             )
 
@@ -314,6 +350,116 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             let capId = try CapabilityId(validating: requireNonEmpty("capability"))
             return .opTest(id: capId)
         }
+    }
+
+    /// Reads, validates, and encodes a local media file on the CLI side so the daemon never opens caller-supplied paths.
+    public static func loadAttachment(at rawPath: String) throws -> CapabilityAttachment {
+        let expanded = (rawPath as NSString).expandingTildeInPath
+        let originalURL = URL(fileURLWithPath: expanded, isDirectory: false)
+        let resolvedURL = originalURL.resolvingSymlinksInPath()
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: resolvedURL.path, isDirectory: &isDir) else {
+            throw SiteCapabilityProblem("Attachment file not found at '\(rawPath)'.")
+        }
+        guard !isDir.boolValue else {
+            throw SiteCapabilityProblem("Attachment path '\(rawPath)' is a directory, expected a media file.")
+        }
+        let values = try resolvedURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true else {
+            throw SiteCapabilityProblem("Attachment path '\(rawPath)' must be a regular file.")
+        }
+        if let fileSize = values.fileSize {
+            guard fileSize > 0, fileSize <= CapabilityAttachment.maxTotalRawBytes else {
+                throw SiteCapabilityProblem(
+                    "Attachment '\(originalURL.lastPathComponent)' size (\(fileSize) bytes) must be between 1 byte and \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB."
+                )
+            }
+        }
+        let mimeType: String
+        switch originalURL.pathExtension.lowercased() {
+        case "jpg", "jpeg": mimeType = "image/jpeg"
+        case "png": mimeType = "image/png"
+        case "webp": mimeType = "image/webp"
+        case "gif": mimeType = "image/gif"
+        case "mp4", "m4v": mimeType = "video/mp4"
+        case "mov": mimeType = "video/quicktime"
+        default:
+            throw SiteCapabilityProblem(
+                "Unsupported attachment extension '.\(originalURL.pathExtension)' on '\(originalURL.lastPathComponent)'. Supported: jpg, jpeg, png, webp, gif, mp4, mov."
+            )
+        }
+        let data: Data
+        do {
+            data = try Data(contentsOf: resolvedURL)
+        } catch {
+            throw SiteCapabilityProblem("Cannot read attachment '\(rawPath)': \(error.localizedDescription)")
+        }
+        guard !data.isEmpty, data.count <= CapabilityAttachment.maxTotalRawBytes else {
+            throw SiteCapabilityProblem(
+                "Attachment '\(originalURL.lastPathComponent)' exceeds the \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB limit."
+            )
+        }
+        let sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return try CapabilityAttachment(
+            filename: originalURL.lastPathComponent,
+            mimeType: mimeType,
+            byteLength: data.count,
+            sha256: sha256,
+            dataBase64: data.base64EncodedString()
+        ).validated()
+    }
+
+    private static func parseMCPAttachments(_ raw: JSONValue?) throws -> [CapabilityAttachment] {
+        guard let raw, raw != .null else { return [] }
+        guard let array = raw.arrayValue else {
+            throw WorkflowArgumentError(detail: "'attachments' must be an array of attachment objects.")
+        }
+        guard array.count <= CapabilityAttachment.maxCount else {
+            throw WorkflowArgumentError(detail: "At most \(CapabilityAttachment.maxCount) attachments are allowed.")
+        }
+        let allowedKeys: Set<String> = ["filename", "mimeType", "dataBase64", "sha256"]
+        var parsed: [CapabilityAttachment] = []
+        parsed.reserveCapacity(array.count)
+        for item in array {
+            guard let obj = item.objectValue else {
+                throw WorkflowArgumentError(detail: "Each attachment must be a JSON object.")
+            }
+            guard obj.keys.allSatisfy({ allowedKeys.contains($0) }) else {
+                throw WorkflowArgumentError(detail: "Unrecognized field on attachment object.")
+            }
+            guard let filename = obj["filename"]?.stringValue,
+                  let mimeType = obj["mimeType"]?.stringValue,
+                  let dataBase64 = obj["dataBase64"]?.stringValue
+            else {
+                throw WorkflowArgumentError(detail: "Each attachment requires string fields 'filename', 'mimeType', and 'dataBase64'.")
+            }
+            guard let decoded = Data(base64Encoded: dataBase64, options: [.ignoreUnknownCharacters]),
+                  !decoded.isEmpty
+            else {
+                throw WorkflowArgumentError(detail: "Attachment '\(filename)' contains invalid base64 data.")
+            }
+            let computedSha = SHA256.hash(data: decoded).map { String(format: "%02x", $0) }.joined()
+            let shaToUse: String
+            if let rawSha = obj["sha256"], rawSha != .null {
+                guard let shaStr = rawSha.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                      !shaStr.isEmpty
+                else {
+                    throw WorkflowArgumentError(detail: "Attachment 'sha256' must be a non-empty hex string when provided.")
+                }
+                shaToUse = shaStr
+            } else {
+                shaToUse = computedSha
+            }
+            let attachment = CapabilityAttachment(
+                filename: filename,
+                mimeType: mimeType,
+                byteLength: decoded.count,
+                sha256: shaToUse,
+                dataBase64: decoded.base64EncodedString()
+            )
+            parsed.append(try attachment.validated())
+        }
+        return try CapabilityAttachment.validateBatch(parsed)
     }
 
     /// Loads a user capability package directory (`manifest.json`, `project.js`, `fixtures.json`) on the CLI side

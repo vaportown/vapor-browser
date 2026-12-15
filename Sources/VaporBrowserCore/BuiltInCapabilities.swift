@@ -9,7 +9,14 @@ public enum BuiltInCapabilities {
         xTimelineReadV1,
         xThreadReadV1,
         xBookmarksReadV1,
+        xSearchReadV1,
+        xProfileReadV1,
+        xNotificationsReadV1,
         xPostCreateV1,
+        xReplyCreateV1,
+        xPostQuoteV1,
+        xPostEngageV1,
+        xPostDeleteV1,
         ahrefsKeywordsOverviewV1,
         gscPerformanceQueriesV1,
     ]
@@ -268,9 +275,9 @@ public enum BuiltInCapabilities {
     public static let xPostCreateV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("x.post.create@1"),
-            summary: "Compose and publish a post on X after human confirmation, then verify publication via readback.",
+            summary: "Compose and publish a post on X with text and optional local media attachments after human confirmation, then verify publication via readback.",
             allowedOrigins: ["https://x.com"],
-            entryPathTemplate: "/compose/post",
+            entryPathTemplate: "/home",
             safety: .writeConfirmed,
             subjectProbe: xSubjectProbe,
             parameters: [
@@ -278,39 +285,46 @@ public enum BuiltInCapabilities {
                     name: "text",
                     type: .string,
                     required: true,
-                    summary: "Post body up to 280 characters."
+                    summary: "Post body text (may be empty only when attaching local media)."
                 ),
             ],
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .fill,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
                     ),
                     paramName: "text",
-                    settleMs: 250
+                    settleMs: 250,
+                    whenParam: "text"
+                ),
+                CapabilityUIStep(
+                    kind: .attachFiles,
+                    locator: SemanticLocator(
+                        cssSelector: "[data-testid='primaryColumn'] input[type='file'][data-testid='fileInput'], [data-testid='primaryColumn'] input[type='file']"
+                    ),
+                    value: "[data-testid='primaryColumn'] [data-testid='attachments']",
+                    settleMs: 1000,
+                    timeoutMs: 25000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        testId: "tweetButton",
-                        cssSelector: "[data-testid='tweetButton'], [data-testid='tweetButtonInline']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetButtonInline'], [data-testid='tweetButton']"
                     ),
-                    settleMs: 1200
+                    settleMs: 1500
                 ),
             ],
-            writeReadbackDomJS: xPostWriteReadbackDomJS
+            writePreflightDomJS: xComposePreflightDomJS,
+            writeReadbackDomJS: xPostWriteReadbackDomJS,
+            allowsAttachments: true
         ),
         moduleSource: xPostCreateModuleJS,
         fixtures: xPostCreateFixtures
@@ -444,7 +458,7 @@ public enum BuiltInCapabilities {
 
     // MARK: - Shared Helpers & Probes
 
-    private static let xSubjectProbe = SubjectProbeSpec(
+    static let xSubjectProbe = SubjectProbeSpec(
         cookieName: "twid",
         handleSelector: "a[data-testid='AppTabBar_Profile_Link']",
         handleAttribute: "href",
@@ -452,7 +466,7 @@ public enum BuiltInCapabilities {
         signedOutOrigins: ["https://accounts.google.com"]
     )
 
-    private static func makeId(_ raw: String) -> CapabilityId {
+    static func makeId(_ raw: String) -> CapabilityId {
         do {
             return try CapabilityId(validating: raw)
         } catch {
@@ -460,7 +474,7 @@ public enum BuiltInCapabilities {
         }
     }
 
-    private static func makeBuiltIn(
+    static func makeBuiltIn(
         manifest: CapabilityManifest,
         moduleSource: String,
         fixtures: [CapabilityFixture]
@@ -479,7 +493,7 @@ public enum BuiltInCapabilities {
 
     // MARK: - Isolated-World DOM Extractors
 
-    private static let xTweetArticlesDomExtractorJS = #"""
+    static let xTweetArticlesDomExtractorJS = #"""
     const container = document.querySelector('[data-testid="primaryColumn"], main[role="main"], article[data-testid="tweet"]');
     const nodes = Array.from(document.querySelectorAll('article[data-testid="tweet"]')).slice(0, 200);
     function metricFromControl(root, selector) {
@@ -495,36 +509,111 @@ public enum BuiltInCapabilities {
       const badgeSpans = Array.from(article.querySelectorAll("span"));
       const isPromoted = Boolean(article.closest('[data-testid="placementTracking"]')) ||
         badgeSpans.some((sp) => (sp.textContent || "").trim() === "Ad");
-      const anchors = Array.from(article.querySelectorAll('a[href*="/status/"]'));
+      const quoteCard = Array.from(article.querySelectorAll('div[role="link"]')).find(
+        (box) => box.querySelector('[data-testid="User-Name"]') && box.querySelector('[data-testid="tweetText"]')
+      ) || null;
+      const inQuote = (el) => Boolean(quoteCard && quoteCard.contains(el));
+      const anchors = Array.from(article.querySelectorAll('a[href*="/status/"]')).filter((a) => !inQuote(a));
       let chosenHref = "";
       for (const a of anchors) {
         const href = a.getAttribute("href") || "";
-        if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+/.test(href)) {
+        if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+$/.test(href) && a.querySelector("time")) {
           chosenHref = href;
-          if (a.querySelector("time")) break;
+          break;
+        }
+      }
+      if (!chosenHref) {
+        for (const a of anchors) {
+          const href = a.getAttribute("href") || "";
+          if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+/.test(href)) {
+            chosenHref = href;
+            break;
+          }
         }
       }
       const match = chosenHref.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
       const authorHandle = match ? match[1] : "";
       const id = match ? match[2] : "";
-      const userNameBox = article.querySelector('[data-testid="User-Name"]');
+      const userNameBox = Array.from(article.querySelectorAll('[data-testid="User-Name"]')).find((el) => !inQuote(el)) || null;
       let authorName = authorHandle;
       if (userNameBox) {
         const nameSpan = userNameBox.querySelector("span");
         const candidate = nameSpan ? (nameSpan.textContent || "").trim() : "";
         if (candidate && !candidate.startsWith("@")) authorName = candidate;
       }
-      const timeEl = article.querySelector("time");
+      const timeEl = Array.from(article.querySelectorAll("time")).find((el) => !inQuote(el)) || null;
       const createdAt = timeEl ? (timeEl.getAttribute("datetime") || "") : "";
-      const textEl = article.querySelector('[data-testid="tweetText"]');
+      const textEl = Array.from(article.querySelectorAll('[data-testid="tweetText"]')).find((el) => !inQuote(el)) || null;
       const text = textEl ? (textEl.innerText || textEl.textContent || "").trim() : "";
       const externalUrls = [];
-      const linkScopes = Array.from(article.querySelectorAll('[data-testid="tweetText"] a[href], [data-testid="card.wrapper"] a[href]'));
+      const linkScopes = Array.from(article.querySelectorAll('[data-testid="tweetText"] a[href], [data-testid="card.wrapper"] a[href]')).filter((el) => !inQuote(el));
       for (const link of linkScopes) {
         const titleUrl = link.getAttribute("title") || "";
         const hrefUrl = link.href || link.getAttribute("href") || "";
         const picked = /^https?:\/\//i.test(titleUrl) ? titleUrl : hrefUrl;
         if (/^https?:\/\//i.test(picked)) externalUrls.push(picked);
+      }
+      const media = [];
+      const seenMedia = new Set();
+      const videoNodes = Array.from(article.querySelectorAll('[data-testid="videoPlayer"] video, video')).filter((el) => !inQuote(el));
+      for (const vid of videoNodes) {
+        const src = (vid.currentSrc || vid.getAttribute("src") || vid.getAttribute("poster") || "").trim();
+        const key = "video:" + src;
+        if (seenMedia.has(key)) continue;
+        seenMedia.add(key);
+        media.push({
+          type: vid.hasAttribute("loop") ? "animated_gif" : "video",
+          url: src,
+          altText: null,
+          width: vid.videoWidth || null,
+          height: vid.videoHeight || null
+        });
+      }
+      const photoImgs = Array.from(article.querySelectorAll('[data-testid="tweetPhoto"] img')).filter((el) => !inQuote(el));
+      for (const img of photoImgs) {
+        const src = (img.currentSrc || img.src || img.getAttribute("src") || "").trim();
+        if (!src || seenMedia.has("photo:" + src)) continue;
+        seenMedia.add("photo:" + src);
+        const alt = (img.getAttribute("alt") || "").trim();
+        media.push({
+          type: "photo",
+          url: src,
+          altText: alt && alt !== "Image" ? alt : null,
+          width: img.naturalWidth || null,
+          height: img.naturalHeight || null
+        });
+      }
+      let quotedPost = null;
+      if (quoteCard) {
+        const qTextEl = quoteCard.querySelector('[data-testid="tweetText"]');
+        const qText = qTextEl ? (qTextEl.innerText || qTextEl.textContent || "").trim() : "";
+        const qUserBox = quoteCard.querySelector('[data-testid="User-Name"]');
+        const qSpans = qUserBox ? Array.from(qUserBox.querySelectorAll("span")).map((s) => (s.textContent || "").trim()).filter(Boolean) : [];
+        const qHandleSpan = qSpans.find((s) => /^@[A-Za-z0-9_]{1,30}$/.test(s)) || "";
+        const qAuthorHandle = qHandleSpan.replace(/^@/, "");
+        const qAuthorName = qSpans.find((s) => !s.startsWith("@") && s !== "·") || qAuthorHandle;
+        const qAnchor = quoteCard.querySelector('a[href*="/status/"]');
+        const qHref = qAnchor ? (qAnchor.getAttribute("href") || "") : "";
+        const qMatch = qHref.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+        const qId = qMatch ? qMatch[2] : "";
+        const resolvedQHandle = qAuthorHandle || (qMatch ? qMatch[1] : "");
+        if (resolvedQHandle || qText) {
+          quotedPost = {
+            id: qId || null,
+            authorHandle: resolvedQHandle || null,
+            authorName: qAuthorName || resolvedQHandle || null,
+            text: qText,
+            permalink: resolvedQHandle && qId ? ("https://x.com/" + resolvedQHandle + "/status/" + qId) : null
+          };
+        }
+      }
+      let articlePreview = null;
+      const artNode = article.querySelector('[data-testid="twitterArticleReadView"], [data-testid="article-read-view"], a[href*="/i/articles/"]');
+      if (artNode) {
+        const artTitle = (artNode.innerText || artNode.textContent || "").trim().split("\n")[0] || "";
+        if (artTitle) {
+          articlePreview = { id: null, title: artTitle, previewText: null };
+        }
       }
       const permalink = authorHandle && id ? ("https://x.com/" + authorHandle + "/status/" + id) : "";
       articles.push({
@@ -535,9 +624,12 @@ public enum BuiltInCapabilities {
         text,
         permalink,
         externalUrls,
+        media,
+        quotedPost,
+        article: articlePreview,
         isPromoted,
         replyCount: metricFromControl(article, '[data-testid="reply"]'),
-        repostCount: metricFromControl(article, '[data-testid="retweet"]'),
+        repostCount: metricFromControl(article, '[data-testid="retweet"], [data-testid="unretweet"]'),
         likeCount: metricFromControl(article, '[data-testid="like"], [data-testid="unlike"]'),
         bookmarkCount: metricFromControl(article, '[data-testid="bookmark"], [data-testid="removeBookmark"]'),
         viewCount: metricFromControl(article, 'a[href$="/analytics"]')
@@ -549,7 +641,21 @@ public enum BuiltInCapabilities {
     };
     """#
 
-    private static let xPostWriteReadbackDomJS = #"""
+    static let xComposePreflightDomJS = #"""
+    const deadline = Date.now() + 4000;
+    while (Date.now() < deadline) {
+      if (document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]')) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const composer = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]');
+    const fileInput = document.querySelector('[data-testid="primaryColumn"] input[type="file"][data-testid="fileInput"], input[type="file"][data-testid="fileInput"], input[type="file"]');
+    return {
+      composerPresent: Boolean(composer),
+      fileInputPresent: Boolean(fileInput)
+    };
+    """#
+
+    static let xPostWriteReadbackDomJS = #"""
     await new Promise((resolve) => setTimeout(resolve, 250));
     const inputParams = (typeof params === "object" && params !== null) ? params : {};
     const wantedText = typeof inputParams.text === "string" ? inputParams.text.trim() : "";
@@ -592,14 +698,18 @@ public enum BuiltInCapabilities {
         }
       }
     }
-    const composerField = document.querySelector('[data-testid="tweetTextarea_0"]');
+    const primaryComposer = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]');
+    const composerStillFilled = Boolean(
+      primaryComposer && snippet.length > 0 && ((primaryComposer.innerText || primaryComposer.textContent || "").includes(snippet))
+    );
+    const hasPendingAttachments = Boolean(document.querySelector('[data-testid="primaryColumn"] [data-testid="attachments"]'));
     return {
       toastText,
       toastStatusUrl,
       matchingArticleId,
       matchingPermalink,
       matchingSnippet,
-      composerOpen: Boolean(composerField),
+      composerOpen: Boolean(composerStillFilled || hasPendingAttachments),
       composerError
     };
     """#
@@ -721,7 +831,7 @@ public enum BuiltInCapabilities {
 
     // MARK: - QuickJS Shared X Projection Helpers
 
-    private static let xSharedHelpersJS = #"""
+    static let xSharedHelpersJS = #"""
     function clampInt(value, fallback, minVal, maxVal) {
       if (typeof value === "number" && Number.isFinite(value)) {
         const n = Math.trunc(value);
@@ -843,7 +953,165 @@ public enum BuiltInCapabilities {
       return result;
     }
 
-    function unwrapGraphQLTweetNode(rawResult) {
+    function classifyMediaKind(media, text) {
+      const list = Array.isArray(media) ? media : [];
+      const hasVideo = list.some((m) => m && (m.type === "video" || m.type === "animated_gif"));
+      if (hasVideo) {
+        return /\b(demo|walkthrough|screencast)\b/i.test(String(text || "")) ? "demo" : "video";
+      }
+      const hasImage = list.some((m) => m && m.type === "photo");
+      if (hasImage) return "image";
+      return "text";
+    }
+
+    function normalizeMediaItems(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      const out = [];
+      for (const item of rawList) {
+        if (!item || typeof item !== "object") continue;
+        const rawType = String(item.type || "").trim().toLowerCase();
+        const type = rawType === "video" || rawType === "animated_gif" || rawType === "photo" ? rawType : "photo";
+        let url = "";
+        if ((type === "video" || type === "animated_gif") && item.video_info && Array.isArray(item.video_info.variants)) {
+          let bestBitrate = -1;
+          for (const v of item.video_info.variants) {
+            if (!v || typeof v !== "object" || typeof v.url !== "string") continue;
+            if (v.content_type && String(v.content_type).toLowerCase().includes("mp4")) {
+              const br = typeof v.bitrate === "number" ? v.bitrate : 0;
+              if (br >= bestBitrate) {
+                bestBitrate = br;
+                url = v.url.trim();
+              }
+            }
+          }
+        }
+        if (!url) {
+          url = String(item.url || item.media_url_https || item.media_url || "").trim();
+        }
+        if (!url) continue;
+        const rawAlt = item.altText != null ? item.altText : item.ext_alt_text;
+        const altText = typeof rawAlt === "string" && rawAlt.trim().length > 0 ? rawAlt.trim() : null;
+        const orig = item.original_info && typeof item.original_info === "object" ? item.original_info : null;
+        const large = item.sizes && item.sizes.large && typeof item.sizes.large === "object" ? item.sizes.large : null;
+        const rawW = item.width != null ? item.width : (orig && orig.width != null ? orig.width : (large ? large.w : null));
+        const rawH = item.height != null ? item.height : (orig && orig.height != null ? orig.height : (large ? large.h : null));
+        const width = typeof rawW === "number" && Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : null;
+        const height = typeof rawH === "number" && Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : null;
+        out.push({ type, url, altText, width, height });
+      }
+      return out;
+    }
+
+    function extractGraphQLArticle(node) {
+      if (!node || typeof node !== "object" || !node.article || typeof node.article !== "object") return null;
+      const art = (node.article.article_results && node.article.article_results.result && typeof node.article.article_results.result === "object")
+        ? node.article.article_results.result
+        : node.article;
+      const title = typeof art.title === "string" ? art.title.trim() : "";
+      if (!title) return null;
+      const id = String(art.rest_id || art.id || "").trim() || null;
+      const preview = String(art.preview_text || art.previewText || "").trim() || null;
+      return { id, title, previewText: preview };
+    }
+
+    function normalizeGraphQLUserNode(rawUser) {
+      let node = rawUser;
+      if (node && node.result && typeof node.result === "object") node = node.result;
+      if (!node || typeof node !== "object") return null;
+      if (node.__typename === "UserUnavailable") return null;
+      const core = node.core && typeof node.core === "object" ? node.core : {};
+      const legacy = node.legacy && typeof node.legacy === "object" ? node.legacy : {};
+      const handle = normalizeHandle(core.screen_name || legacy.screen_name || "");
+      if (!handle) return null;
+      const id = String(node.rest_id || legacy.id_str || "").trim() || null;
+      const name = String(core.name || legacy.name || handle).trim() || handle;
+      const createdAt = String(core.created_at || legacy.created_at || "");
+      const profileBio = node.profile_bio && typeof node.profile_bio === "object" ? node.profile_bio : {};
+      const bio = String(
+        typeof profileBio.description === "string"
+          ? profileBio.description
+          : (typeof legacy.description === "string" ? legacy.description : "")
+      ).trim();
+      const locObj = node.location && typeof node.location === "object" ? node.location : null;
+      const location = String(
+        (locObj && typeof locObj.location === "string" ? locObj.location : "") ||
+        (typeof node.location === "string" ? node.location : "") ||
+        (typeof legacy.location === "string" ? legacy.location : "")
+      ).trim() || null;
+
+      let website = null;
+      const bioUrlEntities = profileBio.entities && profileBio.entities.url && Array.isArray(profileBio.entities.url.urls)
+        ? profileBio.entities.url.urls : [];
+      const legacyUrlEntities = legacy.entities && legacy.entities.url && Array.isArray(legacy.entities.url.urls)
+        ? legacy.entities.url.urls : [];
+      for (const u of bioUrlEntities.concat(legacyUrlEntities)) {
+        if (u && typeof u === "object") {
+          const cand = String(u.expanded_url || u.url || "").trim();
+          if (/^https?:\/\//i.test(cand)) {
+            website = cand;
+            break;
+          }
+        }
+      }
+      if (!website && node.website && typeof node.website === "object" && typeof node.website.url === "string") {
+        const w = node.website.url.trim();
+        if (/^https?:\/\//i.test(w)) website = w;
+      }
+
+      const relCounts = node.relationship_counts && typeof node.relationship_counts === "object" ? node.relationship_counts : {};
+      const tweetCounts = node.tweet_counts && typeof node.tweet_counts === "object" ? node.tweet_counts : {};
+      const followersCount = parseCompactInt(
+        relCounts.followers != null ? relCounts.followers : legacy.followers_count
+      );
+      const followingCount = parseCompactInt(
+        relCounts.following != null ? relCounts.following : legacy.friends_count
+      );
+      const postCount = parseCompactInt(
+        tweetCounts.tweets != null ? tweetCounts.tweets : legacy.statuses_count
+      );
+      const mediaPostCount = parseCompactInt(
+        tweetCounts.media_tweets != null ? tweetCounts.media_tweets : legacy.media_count
+      );
+      const verified = Boolean(
+        (node.verification && node.verification.verified) || legacy.verified
+      );
+      const blueVerified = Boolean(node.is_blue_verified);
+      const pinnedIds = (node.pinned_items && Array.isArray(node.pinned_items.tweet_ids_str))
+        ? node.pinned_items.tweet_ids_str
+        : (Array.isArray(legacy.pinned_tweet_ids_str) ? legacy.pinned_tweet_ids_str : []);
+      const pinnedTweetId = pinnedIds.length > 0 && /^\d+$/.test(String(pinnedIds[0]))
+        ? String(pinnedIds[0])
+        : null;
+      const avatarUrl = String(
+        (node.avatar && node.avatar.image_url) || legacy.profile_image_url_https || ""
+      ).trim() || null;
+      const bannerUrl = String(
+        (node.banner && node.banner.image_url) || legacy.profile_banner_url || ""
+      ).trim() || null;
+
+      return {
+        id,
+        handle,
+        name,
+        bio,
+        location,
+        website,
+        createdAt,
+        followersCount,
+        followingCount,
+        postCount,
+        mediaPostCount,
+        verified,
+        blueVerified,
+        pinnedTweetId,
+        avatarUrl,
+        bannerUrl,
+        permalink: "https://x.com/" + handle
+      };
+    }
+
+    function unwrapGraphQLTweetNode(rawResult, quoteDepth) {
+      const qDepth = typeof quoteDepth === "number" ? quoteDepth : 0;
       let node = rawResult;
       for (let depth = 0; depth < 4; depth += 1) {
         if (!node || typeof node !== "object") return null;
@@ -877,7 +1145,7 @@ public enum BuiltInCapabilities {
       const noteText = noteResult && typeof noteResult.text === "string" ? noteResult.text : "";
       const text = noteText.length > 0
         ? noteText
-        : String(legacy.full_text !== undefined ? legacy.full_text : (legacy.text || ""));
+        : (typeof legacy.full_text === "string" ? legacy.full_text : (typeof legacy.text === "string" ? legacy.text : ""));
       const createdAt = String(legacy.created_at || "");
 
       const rawUrlCandidates = [];
@@ -892,6 +1160,31 @@ public enum BuiltInCapabilities {
         if (u && typeof u === "object") rawUrlCandidates.push(u.expanded_url || u.url || "");
       }
       const externalUrls = dedupeExternalUrls(rawUrlCandidates);
+
+      const rawMedia = (legacy.extended_entities && Array.isArray(legacy.extended_entities.media))
+        ? legacy.extended_entities.media
+        : (legacy.entities && Array.isArray(legacy.entities.media) ? legacy.entities.media : []);
+      const media = normalizeMediaItems(rawMedia);
+      const mediaKind = classifyMediaKind(media, text);
+
+      let quotedPost = null;
+      if (qDepth === 0 && node.quoted_status_result && node.quoted_status_result.result) {
+        const qUnwrapped = unwrapGraphQLTweetNode(node.quoted_status_result.result, 1);
+        if (qUnwrapped && qUnwrapped.post) {
+          quotedPost = {
+            id: qUnwrapped.post.id,
+            authorHandle: qUnwrapped.post.authorHandle,
+            authorName: qUnwrapped.post.authorName,
+            text: qUnwrapped.post.text,
+            permalink: qUnwrapped.post.permalink
+          };
+        }
+      }
+
+      const article = extractGraphQLArticle(node);
+      const conversationId = String(legacy.conversation_id_str || "").trim() || null;
+      const inReplyToIdStr = String(legacy.in_reply_to_status_id_str || "").trim();
+      const inReplyToHandleStr = normalizeHandle(legacy.in_reply_to_screen_name || "");
 
       const metrics = {
         replies: parseCompactInt(legacy.reply_count),
@@ -910,10 +1203,17 @@ public enum BuiltInCapabilities {
           text,
           permalink: "https://x.com/" + authorHandle + "/status/" + id,
           externalUrls,
+          mediaKind,
+          media,
+          quotedPost,
+          article,
+          conversationId,
+          inReplyToId: inReplyToIdStr || null,
+          inReplyToHandle: inReplyToHandleStr || null,
           metrics
         },
-        inReplyToId: String(legacy.in_reply_to_status_id_str || ""),
-        inReplyToHandle: normalizeHandle(legacy.in_reply_to_screen_name || "")
+        inReplyToId: inReplyToIdStr,
+        inReplyToHandle: inReplyToHandleStr
       };
     }
 
@@ -996,6 +1296,34 @@ public enum BuiltInCapabilities {
         const createdAt = String(raw.createdAt || "");
         const text = String(raw.text || "");
         const externalUrls = dedupeExternalUrls(Array.isArray(raw.externalUrls) ? raw.externalUrls : []);
+        const media = normalizeMediaItems(raw.media);
+        const mediaKind = classifyMediaKind(media, text);
+        let quotedPost = null;
+        if (raw.quotedPost && typeof raw.quotedPost === "object") {
+          const qHandle = normalizeHandle(raw.quotedPost.authorHandle || "");
+          const qId = String(raw.quotedPost.id || "").trim();
+          const qText = String(raw.quotedPost.text || "");
+          if (qHandle || qText) {
+            quotedPost = {
+              id: /^\d+$/.test(qId) ? qId : null,
+              authorHandle: qHandle || null,
+              authorName: String(raw.quotedPost.authorName || qHandle || "").trim() || null,
+              text: qText,
+              permalink: qHandle && /^\d+$/.test(qId) ? ("https://x.com/" + qHandle + "/status/" + qId) : null
+            };
+          }
+        }
+        let article = null;
+        if (raw.article && typeof raw.article === "object" && typeof raw.article.title === "string" && raw.article.title.trim()) {
+          article = {
+            id: typeof raw.article.id === "string" && raw.article.id.trim() ? raw.article.id.trim() : null,
+            title: raw.article.title.trim(),
+            previewText: typeof raw.article.previewText === "string" && raw.article.previewText.trim() ? raw.article.previewText.trim() : null
+          };
+        }
+        const conversationId = typeof raw.conversationId === "string" && /^\d+$/.test(raw.conversationId.trim()) ? raw.conversationId.trim() : null;
+        const inReplyToIdStr = typeof raw.inReplyToId === "string" && /^\d+$/.test(raw.inReplyToId.trim()) ? raw.inReplyToId.trim() : "";
+        const inReplyToHandleStr = normalizeHandle(raw.inReplyToHandle || "");
         const rawMetrics = raw.metrics && typeof raw.metrics === "object" ? raw.metrics : {};
         const metrics = {
           replies: parseCompactInt(raw.replyCount !== undefined ? raw.replyCount : rawMetrics.replies),
@@ -1013,10 +1341,17 @@ public enum BuiltInCapabilities {
             text,
             permalink: "https://x.com/" + authorHandle + "/status/" + id,
             externalUrls,
+            mediaKind,
+            media,
+            quotedPost,
+            article,
+            conversationId,
+            inReplyToId: inReplyToIdStr || null,
+            inReplyToHandle: inReplyToHandleStr || null,
             metrics
           },
-          inReplyToId: "",
-          inReplyToHandle: ""
+          inReplyToId: inReplyToIdStr,
+          inReplyToHandle: inReplyToHandleStr
         });
       }
       return {
@@ -1416,6 +1751,26 @@ public enum BuiltInCapabilities {
       const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
       const composedText = typeof params.text === "string" ? params.text : "";
 
+      if (envelope.mode === "verify_preflight") {
+        const raw = envelope.payload && typeof envelope.payload === "object" ? envelope.payload : {};
+        const dom = raw.dom && typeof raw.dom === "object" ? raw.dom : {};
+        const attachmentCount = typeof raw.attachmentCount === "number" ? raw.attachmentCount : 0;
+        const trimmed = composedText.trim();
+        if (trimmed.length === 0 && attachmentCount === 0) {
+          return { ok: false, reason: "Provide non-empty post text or at least one local media attachment." };
+        }
+        if (trimmed.length > 25000) {
+          return { ok: false, reason: "Post text exceeds the 25,000-character limit." };
+        }
+        if (dom.composerPresent === false) {
+          return { ok: false, reason: "X post composer is not mounted on the page." };
+        }
+        if (attachmentCount > 0 && dom.fileInputPresent === false) {
+          return { ok: false, reason: "X composer media file input is not available on the page." };
+        }
+        return { ok: true };
+      }
+
       if (envelope.mode === "verify_readback") {
         const raw = envelope.payload && typeof envelope.payload === "object" ? envelope.payload : {};
         const dispatchResponse =
@@ -1452,8 +1807,12 @@ public enum BuiltInCapabilities {
           wantedSnippet.length > 0 &&
           typeof dom.matchingSnippet === "string" &&
           dom.matchingSnippet.includes(wantedSnippet);
+        const sentToastMatched =
+          typeof dom.toastText === "string" &&
+          /your post was sent|post was sent/i.test(dom.toastText) &&
+          dom.composerOpen === false;
 
-        if (tweetId.length > 0 || snippetMatched) {
+        if (tweetId.length > 0 || snippetMatched || sentToastMatched) {
           return {
             status: "applied",
             output: {
@@ -2064,6 +2423,13 @@ public enum BuiltInCapabilities {
                 "externalUrls": .array([
                     .string("https://docs.example.com/webkit-isolation"),
                 ]),
+                "mediaKind": .string("text"),
+                "media": .array([]),
+                "quotedPost": .null,
+                "article": .null,
+                "conversationId": .null,
+                "inReplyToId": .null,
+                "inReplyToHandle": .null,
                 "metrics": .object([
                     "replies": .int(14),
                     "reposts": .int(28),
@@ -2082,6 +2448,13 @@ public enum BuiltInCapabilities {
                 "externalUrls": .array([
                     .string("https://example.com/scroll-benchmarks"),
                 ]),
+                "mediaKind": .string("text"),
+                "media": .array([]),
+                "quotedPost": .null,
+                "article": .null,
+                "conversationId": .null,
+                "inReplyToId": .null,
+                "inReplyToHandle": .null,
                 "metrics": .object([
                     "replies": .int(6),
                     "reposts": .int(11),
@@ -2462,6 +2835,13 @@ public enum BuiltInCapabilities {
                         "text": .string("Chronological post from Following."),
                         "permalink": .string("https://x.com/following_author/status/1900100200300400020"),
                         "externalUrls": .array([]),
+                        "mediaKind": .string("text"),
+                        "media": .array([]),
+                        "quotedPost": .null,
+                        "article": .null,
+                        "conversationId": .null,
+                        "inReplyToId": .null,
+                        "inReplyToHandle": .null,
                         "metrics": .object([
                             "replies": .int(0),
                             "reposts": .int(0),
@@ -2611,6 +2991,13 @@ public enum BuiltInCapabilities {
                         "text": .string("First For You item."),
                         "permalink": .string("https://x.com/fy_one/status/1900100200300400031"),
                         "externalUrls": .array([]),
+                        "mediaKind": .string("text"),
+                        "media": .array([]),
+                        "quotedPost": .null,
+                        "article": .null,
+                        "conversationId": .null,
+                        "inReplyToId": .null,
+                        "inReplyToHandle": .null,
                         "metrics": .object([
                             "replies": .int(0),
                             "reposts": .int(0),
@@ -2627,6 +3014,156 @@ public enum BuiltInCapabilities {
                         "text": .string("First Following item."),
                         "permalink": .string("https://x.com/fl_one/status/1900100200300400041"),
                         "externalUrls": .array([]),
+                        "mediaKind": .string("text"),
+                        "media": .array([]),
+                        "quotedPost": .null,
+                        "article": .null,
+                        "conversationId": .null,
+                        "inReplyToId": .null,
+                        "inReplyToHandle": .null,
+                        "metrics": .object([
+                            "replies": .int(0),
+                            "reposts": .int(0),
+                            "likes": .int(0),
+                            "bookmarks": .int(0),
+                            "views": .int(0),
+                        ]),
+                    ]),
+                ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "network_rich_media_quote_and_article",
+            mode: "project_network",
+            params: ["maxItems": .int(10)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/rich123/HomeTimeline"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400099"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400099"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "core": .object([
+                                                                                    "screen_name": .string("demo_builder"),
+                                                                                    "name": .string("Demo Builder"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "quoted_status_result": .object([
+                                                                        "result": .object([
+                                                                            "rest_id": .string("1900100200300400088"),
+                                                                            "core": .object([
+                                                                                "user_results": .object([
+                                                                                    "result": .object([
+                                                                                        "core": .object([
+                                                                                            "screen_name": .string("quoted_dev"),
+                                                                                            "name": .string("Quoted Dev"),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                            "legacy": .object([
+                                                                                "full_text": .string("Original release notes."),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "article": .object([
+                                                                        "article_results": .object([
+                                                                            "result": .object([
+                                                                                "rest_id": .string("art-42"),
+                                                                                "title": .string("Inside Site Capabilities"),
+                                                                                "preview_text": .string("Four rungs from WebMCP to human handoff."),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "created_at": .string("2026-12-15T12:00:00.000Z"),
+                                                                        "full_text": .string("Quick demo of local media attachment upload."),
+                                                                        "conversation_id_str": .string("1900100200300400099"),
+                                                                        "extended_entities": .object([
+                                                                            "media": .array([
+                                                                                .object([
+                                                                                    "type": .string("video"),
+                                                                                    "media_url_https": .string("https://pbs.twimg.com/ext_tw_video_thumb/thumb.jpg"),
+                                                                                    "ext_alt_text": .string("Upload demo video"),
+                                                                                    "original_info": .object(["width": .int(1280), "height": .int(720)]),
+                                                                                    "video_info": .object([
+                                                                                        "variants": .array([
+                                                                                            .object(["bitrate": .int(832000), "content_type": .string("video/mp4"), "url": .string("https://video.twimg.com/demo-hd.mp4")]),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 1,
+            expectedOutput: .object([
+                "items": .array([
+                    .object([
+                        "id": .string("1900100200300400099"),
+                        "authorHandle": .string("demo_builder"),
+                        "authorName": .string("Demo Builder"),
+                        "createdAt": .string("2026-12-15T12:00:00.000Z"),
+                        "text": .string("Quick demo of local media attachment upload."),
+                        "permalink": .string("https://x.com/demo_builder/status/1900100200300400099"),
+                        "externalUrls": .array([]),
+                        "mediaKind": .string("demo"),
+                        "media": .array([
+                            .object([
+                                "type": .string("video"),
+                                "url": .string("https://video.twimg.com/demo-hd.mp4"),
+                                "altText": .string("Upload demo video"),
+                                "width": .int(1280),
+                                "height": .int(720),
+                            ]),
+                        ]),
+                        "quotedPost": .object([
+                            "id": .string("1900100200300400088"),
+                            "authorHandle": .string("quoted_dev"),
+                            "authorName": .string("Quoted Dev"),
+                            "text": .string("Original release notes."),
+                            "permalink": .string("https://x.com/quoted_dev/status/1900100200300400088"),
+                        ]),
+                        "article": .object([
+                            "id": .string("art-42"),
+                            "title": .string("Inside Site Capabilities"),
+                            "previewText": .string("Four rungs from WebMCP to human handoff."),
+                        ]),
+                        "conversationId": .string("1900100200300400099"),
+                        "inReplyToId": .null,
+                        "inReplyToHandle": .null,
                         "metrics": .object([
                             "replies": .int(0),
                             "reposts": .int(0),
@@ -2649,6 +3186,13 @@ public enum BuiltInCapabilities {
             "text": .string("1/ Designing passive network taps for signed-in WebKit tabs."),
             "permalink": .string("https://x.com/builder_a/status/1900200000000000001"),
             "externalUrls": .array([.string("https://docs.example.com/network-tap")]),
+            "mediaKind": .string("text"),
+            "media": .array([]),
+            "quotedPost": .null,
+            "article": .null,
+            "conversationId": .null,
+            "inReplyToId": .null,
+            "inReplyToHandle": .null,
             "metrics": .object([
                 "replies": .int(8),
                 "reposts": .int(15),
@@ -2669,6 +3213,13 @@ public enum BuiltInCapabilities {
                     .string("https://docs.example.com/network-tap"),
                     .string("https://example.com/rung-bailout"),
                 ]),
+                "mediaKind": .string("text"),
+                "media": .array([]),
+                "quotedPost": .null,
+                "article": .null,
+                "conversationId": .null,
+                "inReplyToId": .string("1900200000000000001"),
+                "inReplyToHandle": .string("builder_a"),
                 "metrics": .object([
                     "replies": .int(3),
                     "reposts": .int(7),
@@ -2687,6 +3238,13 @@ public enum BuiltInCapabilities {
                 "text": .string("Keeping cookies inside WebKit avoids token exfiltration risks."),
                 "permalink": .string("https://x.com/ops_lead/status/1900200000000000003"),
                 "externalUrls": .array([]),
+                "mediaKind": .string("text"),
+                "media": .array([]),
+                "quotedPost": .null,
+                "article": .null,
+                "conversationId": .null,
+                "inReplyToId": .string("1900200000000000002"),
+                "inReplyToHandle": .string("builder_a"),
                 "metrics": .object([
                     "replies": .int(1),
                     "reposts": .int(2),
@@ -2892,6 +3450,8 @@ public enum BuiltInCapabilities {
                             .string("https://docs.example.com/network-tap"),
                             .string("https://example.com/rung-bailout"),
                         ]),
+                        "inReplyToId": .string("1900200000000000001"),
+                        "inReplyToHandle": .string("builder_a"),
                         "replyCount": .string("3"),
                         "repostCount": .string("7"),
                         "likeCount": .string("64"),
@@ -2906,6 +3466,8 @@ public enum BuiltInCapabilities {
                         "text": .string("Keeping cookies inside WebKit avoids token exfiltration risks."),
                         "permalink": .string("https://x.com/ops_lead/status/1900200000000000003"),
                         "externalUrls": .array([]),
+                        "inReplyToId": .string("1900200000000000002"),
+                        "inReplyToHandle": .string("builder_a"),
                         "replyCount": .string("1"),
                         "repostCount": .string("2"),
                         "likeCount": .string("22"),
@@ -2996,6 +3558,13 @@ public enum BuiltInCapabilities {
                         "text": .string("Zero-dependency QuickJS worker reference with bounded memory and CPU timers."),
                         "permalink": .string("https://x.com/compiler_dev/status/1900300000000000010"),
                         "externalUrls": .array([.string("https://example.com/quickjs-sandbox")]),
+                        "mediaKind": .string("text"),
+                        "media": .array([]),
+                        "quotedPost": .null,
+                        "article": .null,
+                        "conversationId": .null,
+                        "inReplyToId": .null,
+                        "inReplyToHandle": .null,
                         "metrics": .object([
                             "replies": .int(9),
                             "reposts": .int(31),
@@ -3021,6 +3590,35 @@ public enum BuiltInCapabilities {
     ]
 
     private static let xPostCreateFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "preflight_media_only_ok",
+            mode: "verify_preflight",
+            params: ["text": .string("")],
+            rawPayload: .object([
+                "dom": .object([
+                    "composerPresent": .bool(true),
+                    "fileInputPresent": .bool(true),
+                ]),
+                "attachmentCount": .int(1),
+            ]),
+            expectedOutput: .object(["ok": .bool(true)])
+        ),
+        CapabilityFixture(
+            name: "preflight_empty_post_rejected",
+            mode: "verify_preflight",
+            params: ["text": .string("   ")],
+            rawPayload: .object([
+                "dom": .object([
+                    "composerPresent": .bool(true),
+                    "fileInputPresent": .bool(true),
+                ]),
+                "attachmentCount": .int(0),
+            ]),
+            expectedOutput: .object([
+                "ok": .bool(false),
+                "reason": .string("Provide non-empty post text or at least one local media attachment."),
+            ])
+        ),
         CapabilityFixture(
             name: "readback_applied",
             mode: "verify_readback",

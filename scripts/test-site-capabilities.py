@@ -119,21 +119,37 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 <body>
   <span id="viewer-handle">@builder_a</span>
   <textarea id="post-input" data-testid="postInput"></textarea>
+  <input id="media-input" data-testid="fileInput" type="file" accept="image/png,image/jpeg" multiple />
+  <div id="media-preview-slot"></div>
   <button id="publish-btn" data-testid="publishBtn" type="button">Publish</button>
   <div id="publish-status" data-indeterminate="{indeterminate_flag}"></div>
   <script>
     const existing = {posts_json};
+    let uploadedFiles = [];
+    document.getElementById('media-input').addEventListener('change', (ev) => {{
+      const files = Array.from(ev.target.files || []);
+      uploadedFiles = files.map((f) => ({{ name: f.name, type: f.type, size: f.size }}));
+      const slot = document.getElementById('media-preview-slot');
+      slot.innerHTML = '';
+      if (uploadedFiles.length > 0) {{
+        const box = document.createElement('div');
+        box.setAttribute('data-testid', 'attachments');
+        box.textContent = uploadedFiles.map((f) => f.name + ':' + f.type + ':' + f.size).join(',');
+        slot.appendChild(box);
+      }}
+    }});
     document.getElementById('publish-btn').addEventListener('click', async () => {{
       const val = document.getElementById('post-input').value;
       const resp = await fetch('/api/publish', {{
         method: 'POST',
         headers: {{ 'Content-Type': 'application/json' }},
-        body: JSON.stringify({{ text: val }})
+        body: JSON.stringify({{ text: val, files: uploadedFiles }})
       }});
       const out = await resp.json();
       const statusEl = document.getElementById('publish-status');
       if (statusEl.getAttribute('data-indeterminate') !== 'true') {{
         statusEl.setAttribute('data-created-id', out.id || '');
+        statusEl.setAttribute('data-files', JSON.stringify(uploadedFiles));
         statusEl.textContent = val;
       }}
     }});
@@ -355,7 +371,14 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "x.timeline.read@1",
             "x.thread.read@1",
             "x.bookmarks.read@1",
+            "x.search.read@1",
+            "x.profile.read@1",
+            "x.notifications.read@1",
             "x.post.create@1",
+            "x.reply.create@1",
+            "x.post.quote@1",
+            "x.post.engage@1",
+            "x.post.delete@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -1029,7 +1052,139 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         )
         cli("close", capture_tab)
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, SSO handoff, capture compiler, Rung 2 bailout, and write fencing")
+        # 12. Local media attachment (--attach) on a write_confirmed capability attaches real File
+        # objects into WKWebView's <input type="file"> without the daemon opening caller paths.
+        force_indeterminate_readback = False
+        media_pkg_dir = Path(home) / "pkg-media-write"
+        media_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (media_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.media.create@1",
+                    "summary": "Compose with local PNG media attachment inside WebKit.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/compose",
+                    "safety": "write_confirmed",
+                    "allowsAttachments": True,
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#viewer-handle",
+                    },
+                    "parameters": [
+                        {"name": "text", "type": "string", "required": True, "summary": "Body text"},
+                    ],
+                    "rung2Steps": [
+                        {"kind": "wait_for", "locator": {"testId": "postInput"}, "timeoutMs": 4000},
+                        {"kind": "fill", "locator": {"testId": "postInput"}, "paramName": "text", "settleMs": 80},
+                        {
+                            "kind": "attach_files",
+                            "locator": {"testId": "fileInput"},
+                            "value": "[data-testid='attachments']",
+                            "timeoutMs": 5000,
+                            "settleMs": 120,
+                        },
+                        {"kind": "click", "locator": {"testId": "publishBtn"}, "settleMs": 300},
+                    ],
+                    "writeReadbackDomJS": """
+                        const el = document.getElementById('publish-status');
+                        const filesRaw = el ? (el.getAttribute('data-files') || '[]') : '[]';
+                        return {
+                          createdId: el ? (el.getAttribute('data-created-id') || '') : '',
+                          text: el ? (el.textContent || '') : '',
+                          files: JSON.parse(filesRaw)
+                        };
+                    """,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (media_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'verify_readback') {
+                const dom = (envelope.payload && envelope.payload.domReadback) || envelope.payload || {};
+                const files = Array.isArray(dom.files) ? dom.files : [];
+                if (dom.createdId && files.length === 1 && files[0].name === 'sample.png' && files[0].type === 'image/png') {
+                  return { status: 'applied', output: { id: dom.createdId, text: dom.text, files } };
+                }
+                return { status: 'unknown', output: null, reason: 'missing_media_readback' };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (media_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "media_applied",
+                        "mode": "verify_readback",
+                        "params": {"text": "With photo"},
+                        "rawPayload": {
+                            "domReadback": {
+                                "createdId": "post-9",
+                                "text": "With photo",
+                                "files": [{"name": "sample.png", "type": "image/png", "size": 68}],
+                            }
+                        },
+                        "expectedOutput": {
+                            "status": "applied",
+                            "output": {
+                                "id": "post-9",
+                                "text": "With photo",
+                                "files": [{"name": "sample.png", "type": "image/png", "size": 68}],
+                            },
+                        },
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(media_pkg_dir))
+
+        import base64
+        sample_png = Path(home) / "sample.png"
+        sample_png_bytes = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        )
+        sample_png.write_bytes(sample_png_bytes)
+
+        media_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.media.create@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("media-attach-1"),
+                "--params",
+                json.dumps({"text": "Hello with PNG"}),
+                "--attach",
+                str(sample_png),
+            ).stdout
+        )
+        assert media_prep["state"] == "confirm_required", media_prep
+        assert len(media_prep.get("attachments", [])) == 1, media_prep
+        assert media_prep["attachments"][0]["filename"] == "sample.png", media_prep
+        assert media_prep["attachments"][0]["mimeType"] == "image/png", media_prep
+        assert media_prep["attachments"][0]["byteLength"] == len(sample_png_bytes), media_prep
+
+        media_confirm = json.loads(
+            cli(
+                "op",
+                "confirm",
+                media_prep["planId"],
+                "--no-prompt",
+            ).stdout
+        )
+        assert media_confirm["state"] == "ok", media_confirm
+        assert media_confirm["output"]["files"][0]["name"] == "sample.png", media_confirm
+        assert media_confirm["output"]["files"][0]["size"] == len(sample_png_bytes), media_confirm
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()
