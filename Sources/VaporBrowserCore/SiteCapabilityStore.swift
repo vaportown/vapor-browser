@@ -52,7 +52,11 @@ public actor SiteCapabilityStore {
             historyStore: historyStore,
             builtInPackages: builtInPackages,
             transformEvaluator: { module, input in
-                try EngramSandbox.transform(module: module, input: input)
+                try EngramSandbox.transform(
+                    module: module,
+                    input: input,
+                    maxInputBytes: EngramSandbox.maxInputJSONBytes
+                )
             },
             clock: { SiteCapabilityStore.currentTimeMs() }
         )
@@ -101,6 +105,75 @@ public actor SiteCapabilityStore {
         return UInt64(rawMs.rounded())
     }
 
+    private static let sensitiveQueryParamKeys: Set<String> = [
+        "token",
+        "accesstoken",
+        "refreshtoken",
+        "authtoken",
+        "idtoken",
+        "sessiontoken",
+        "csrftoken",
+        "apikey",
+        "key",
+        "sig",
+        "signature",
+        "auth",
+        "secret",
+        "session",
+        "sessionid",
+        "ticket",
+        "code",
+        "password",
+        "passwd",
+        "cookie",
+    ]
+
+    public nonisolated static func scrubURL(_ raw: String) -> String {
+        guard var components = URLComponents(string: raw) else {
+            return raw
+        }
+        components.user = nil
+        components.password = nil
+        if let items = components.queryItems, !items.isEmpty {
+            components.queryItems = items.map { item in
+                let normalized = item.name
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .lowercased()
+                    .replacingOccurrences(of: "-", with: "")
+                    .replacingOccurrences(of: "_", with: "")
+                if sensitiveQueryParamKeys.contains(normalized) {
+                    return URLQueryItem(name: item.name, value: redactedPlaceholder)
+                }
+                if let val = item.value, looksLikeSecretToken(val) {
+                    return URLQueryItem(name: item.name, value: redactedPlaceholder)
+                }
+                return item
+            }
+        }
+        return components.string ?? raw
+    }
+
+    private nonisolated static func looksLikeSecretToken(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("bearer ") {
+            return true
+        }
+        // Detect standard 3-segment JWTs (`eyJ... . eyJ... . ...`)
+        if trimmed.hasPrefix("eyJ") {
+            let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+            if parts.count == 3, parts[0].count >= 10, parts[1].count >= 10, parts[2].count >= 10 {
+                let valid = parts.allSatisfy { segment in
+                    segment.utf8.allSatisfy { byte in
+                        (65...90).contains(byte) || (97...122).contains(byte)
+                            || (48...57).contains(byte) || byte == 45 || byte == 95
+                    }
+                }
+                if valid { return true }
+            }
+        }
+        return false
+    }
+
     public nonisolated static func scrubSecrets(_ value: JSONValue) -> JSONValue {
         switch value {
         case .object(let fields):
@@ -122,8 +195,7 @@ public actor SiteCapabilityStore {
         case .array(let items):
             return .array(items.map(scrubSecrets))
         case .string(let text):
-            let trimmedLeading = text.drop { $0 == " " || $0 == "\t" }
-            if trimmedLeading.lowercased().hasPrefix("bearer ") {
+            if looksLikeSecretToken(text) {
                 return .string(redactedPlaceholder)
             }
             return value
@@ -134,7 +206,11 @@ public actor SiteCapabilityStore {
 
     public nonisolated static func grade(package: CapabilityPackage) throws -> CapabilityGradeReport {
         try grade(package: package) { module, input in
-            try EngramSandbox.transform(module: module, input: input)
+            try EngramSandbox.transform(
+                module: module,
+                input: input,
+                maxInputBytes: EngramSandbox.maxInputJSONBytes
+            )
         }
     }
 
@@ -395,8 +471,8 @@ public actor SiteCapabilityStore {
             return prior
         }
 
-        let entryPath = try Self.interpolatePathTemplate(
-            manifest.entryPathTemplate,
+        let entryPath = try Self.resolveEntryPath(
+            manifest: manifest,
             params: resolvedParams
         )
 
@@ -414,26 +490,9 @@ public actor SiteCapabilityStore {
                     probe: manifest.subjectProbe
                 )
                 let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
-                guard manifest.allowedOrigins.contains(observedOrigin) else {
-                    let mismatch = CapabilityReceipt(
-                        key: request.key,
-                        capability: manifest.id,
-                        revisionDigest: package.revisionDigest,
-                        profile: normalizedProfile,
-                        origin: observedOrigin,
-                        subject: snapshot.subject,
-                        handle: snapshot.handle,
-                        state: .failed,
-                        reason: "origin_mismatch"
-                    )
-                    return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: mismatch
-                    )
-                }
-
-                if snapshot.signedOut {
+                let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
+                let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
+                if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
                     let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                     let handoffId = try await driver.requestHumanHandoff(
                         tabId: tabId,
@@ -456,6 +515,25 @@ public actor SiteCapabilityStore {
                         key: request.key,
                         signature: signature,
                         receipt: handoffReceipt
+                    )
+                }
+
+                guard isAllowedOrigin else {
+                    let mismatch = CapabilityReceipt(
+                        key: request.key,
+                        capability: manifest.id,
+                        revisionDigest: package.revisionDigest,
+                        profile: normalizedProfile,
+                        origin: observedOrigin,
+                        subject: snapshot.subject,
+                        handle: snapshot.handle,
+                        state: .failed,
+                        reason: "origin_mismatch"
+                    )
+                    return try await historyStore.finishCapabilityRead(
+                        key: request.key,
+                        signature: signature,
+                        receipt: mismatch
                     )
                 }
 
@@ -532,17 +610,48 @@ public actor SiteCapabilityStore {
                    let rung1 = manifest.rung1,
                    !rung1.tapUrlSubstrings.isEmpty
                 {
+                    let allowedRung1Origins = Self.allowedRung1Origins(
+                        observedOrigin: observedOrigin,
+                        rung1: rung1
+                    )
+                    let scrollPages = Self.resolvedTapScrollPages(rung1: rung1, params: resolvedParams)
                     var tapProjection: (inspectedCount: Int, output: JSONValue)?
                     do {
                         let exchanges = try await driver.readNetworkTap(
                             tabId: tabId,
+                            allowedOrigins: allowedRung1Origins,
                             urlSubstrings: rung1.tapUrlSubstrings,
-                            scrollPages: rung1.tapScrollPages
+                            scrollPages: scrollPages,
+                            waitMs: rung1.tapWaitMs,
+                            preSteps: rung1.tapPreSteps,
+                            params: resolvedParams
                         )
-                        let parsedBodies: [JSONValue] = exchanges.compactMap { exchange in
+                        let eligibleExchanges = exchanges.filter { exchange in
                             guard let exURL = URL(string: exchange.url),
-                                  (try? LearnedWorkflow.origin(of: exURL)) == observedOrigin,
-                                  let data = exchange.responseBody.data(using: .utf8),
+                                  let exOrigin = try? LearnedWorkflow.origin(of: exURL),
+                                  allowedRung1Origins.contains(exOrigin)
+                            else {
+                                return false
+                            }
+                            return true
+                        }
+                        // Bound cumulative network payload bytes to fit inside EngramSandbox.maxInputJSONBytes
+                        // while preserving chronological order and favoring the newest captured exchanges.
+                        let maxBatchBytes = 3_400_000
+                        var selectedReversed: [NetworkTapExchange] = []
+                        var runningBytes = 0
+                        for exchange in eligibleExchanges.reversed() {
+                            let bodyBytes = exchange.responseBody.utf8.count
+                            if !selectedReversed.isEmpty && runningBytes + bodyBytes > maxBatchBytes {
+                                break
+                            }
+                            if bodyBytes <= maxBatchBytes {
+                                selectedReversed.append(exchange)
+                                runningBytes += bodyBytes
+                            }
+                        }
+                        let parsedBodies: [JSONValue] = selectedReversed.reversed().compactMap { exchange in
+                            guard let data = exchange.responseBody.data(using: .utf8),
                                   let json = try? JSONDecoder().decode(JSONValue.self, from: data)
                             else {
                                 return nil
@@ -594,11 +703,15 @@ public actor SiteCapabilityStore {
                     degradedFrom.append(.networkTap)
                 }
 
-                // Rung 1b: Active in-tab same-origin `warmFetch`
+                // Rung 1b: Active in-tab `warmFetch` (same-origin or manifest-allowlisted API origin)
                 if CapabilityRung.warmFetch.rank <= ceiling.rank,
                    let rung1 = manifest.rung1,
                    rung1.warmFetchEnabled
                 {
+                    let allowedRung1Origins = Self.allowedRung1Origins(
+                        observedOrigin: observedOrigin,
+                        rung1: rung1
+                    )
                     var warmProjection: (inspectedCount: Int, output: JSONValue)?
                     do {
                         let queryId = try await resolveGraphQLQueryId(
@@ -608,6 +721,7 @@ public actor SiteCapabilityStore {
                         )
                         let buildPayload: JSONValue = .object([
                             "origin": .string(observedOrigin),
+                            "allowedApiOrigins": .array(rung1.allowedApiOrigins.map(JSONValue.string)),
                             "queryId": queryId.map(JSONValue.string) ?? .null,
                             "operationName": rung1.graphqlOperationName.map(JSONValue.string) ?? .null,
                             "subject": snapshot.subject.map(JSONValue.string) ?? .null,
@@ -621,19 +735,22 @@ public actor SiteCapabilityStore {
                         )
                         if let warmRequest = Self.parseWarmFetchDescriptor(
                             built,
-                            defaultCookieMirrors: rung1.cookieMirrors
+                            defaultCookieMirrors: rung1.cookieMirrors,
+                            allowedOrigins: allowedRung1Origins
                         ) {
                             let response = try await driver.executeWarmFetch(
                                 tabId: tabId,
                                 expectedOrigin: observedOrigin,
+                                allowedOrigins: allowedRung1Origins,
                                 request: warmRequest
                             )
                             if (200..<300).contains(response.status),
                                let bodyData = response.body.data(using: .utf8),
                                let bodyJSON = try? JSONDecoder().decode(JSONValue.self, from: bodyData)
                             {
+                                let targetOrigin = warmRequest.origin ?? observedOrigin
                                 let exchange: JSONValue = .object([
-                                    "url": .string(observedOrigin + warmRequest.path),
+                                    "url": .string(targetOrigin + warmRequest.path),
                                     "method": .string(warmRequest.method),
                                     "status": .int(Int64(response.status)),
                                     "body": bodyJSON,
@@ -805,8 +922,8 @@ public actor SiteCapabilityStore {
             return existing
         }
 
-        let entryPath = try Self.interpolatePathTemplate(
-            manifest.entryPathTemplate,
+        let entryPath = try Self.resolveEntryPath(
+            manifest: manifest,
             params: resolvedParams
         )
 
@@ -823,26 +940,9 @@ public actor SiteCapabilityStore {
                 probe: manifest.subjectProbe
             )
             let observedOrigin = Self.normalizedOriginOrRaw(snapshot.origin)
-            guard manifest.allowedOrigins.contains(observedOrigin) else {
-                let receipt = CapabilityReceipt(
-                    key: request.key,
-                    capability: manifest.id,
-                    revisionDigest: package.revisionDigest,
-                    profile: normalizedProfile,
-                    origin: observedOrigin,
-                    subject: snapshot.subject,
-                    handle: snapshot.handle,
-                    state: .failed,
-                    reason: "origin_mismatch"
-                )
-                return try await historyStore.saveStandaloneCapabilityReceipt(
-                    receipt,
-                    signature: signature,
-                    nowMs: nowMs
-                )
-            }
-
-            if snapshot.signedOut {
+            let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
+            let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
+            if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
                 let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                 let handoffId = try await driver.requestHumanHandoff(
                     tabId: tabId,
@@ -860,6 +960,25 @@ public actor SiteCapabilityStore {
                     rungUsed: .handoff,
                     handoffId: handoffId,
                     reason: "signed_out"
+                )
+                return try await historyStore.saveStandaloneCapabilityReceipt(
+                    receipt,
+                    signature: signature,
+                    nowMs: nowMs
+                )
+            }
+
+            guard isAllowedOrigin else {
+                let receipt = CapabilityReceipt(
+                    key: request.key,
+                    capability: manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    profile: normalizedProfile,
+                    origin: observedOrigin,
+                    subject: snapshot.subject,
+                    handle: snapshot.handle,
+                    state: .failed,
+                    reason: "origin_mismatch"
                 )
                 return try await historyStore.saveStandaloneCapabilityReceipt(
                     receipt,
@@ -959,8 +1078,8 @@ public actor SiteCapabilityStore {
         let stored = try await historyStore.loadCapabilityWrite(planId: planUUID)
         let package = try inspect(id: stored.capabilityId)
         let manifest = package.manifest
-        let entryPath = try Self.interpolatePathTemplate(
-            manifest.entryPathTemplate,
+        let entryPath = try Self.resolveEntryPath(
+            manifest: manifest,
             params: stored.params
         )
 
@@ -1187,9 +1306,14 @@ public actor SiteCapabilityStore {
             do {
                 switch chosenTransport {
                 case .warmFetch(let warmRequest):
+                    let allowedOrigins = Self.allowedRung1Origins(
+                        observedOrigin: activeOrigin,
+                        rung1: manifest.rung1
+                    )
                     let response = try await driver.executeWarmFetch(
                         tabId: tabId,
                         expectedOrigin: activeOrigin,
+                        allowedOrigins: allowedOrigins,
                         request: warmRequest
                     )
                     let decodedBody = response.body.data(using: .utf8)
@@ -1366,6 +1490,10 @@ public actor SiteCapabilityStore {
     ) async throws -> ChosenWriteTransport {
         let manifest = package.manifest
         if let rung1 = manifest.rung1, rung1.warmFetchEnabled {
+            let allowedOrigins = Self.allowedRung1Origins(
+                observedOrigin: observedOrigin,
+                rung1: rung1
+            )
             let queryId = try await resolveGraphQLQueryId(
                 rung1: rung1,
                 tabId: tabId,
@@ -1373,6 +1501,7 @@ public actor SiteCapabilityStore {
             )
             let buildPayload: JSONValue = .object([
                 "origin": .string(observedOrigin),
+                "allowedApiOrigins": .array(rung1.allowedApiOrigins.map(JSONValue.string)),
                 "queryId": queryId.map(JSONValue.string) ?? .null,
                 "operationName": rung1.graphqlOperationName.map(JSONValue.string) ?? .null,
                 "subject": snapshot.subject.map(JSONValue.string) ?? .null,
@@ -1386,7 +1515,8 @@ public actor SiteCapabilityStore {
             ),
                let warmRequest = Self.parseWarmFetchDescriptor(
                    built,
-                   defaultCookieMirrors: rung1.cookieMirrors
+                   defaultCookieMirrors: rung1.cookieMirrors,
+                   allowedOrigins: allowedOrigins
                )
             {
                 return .warmFetch(warmRequest)
@@ -1411,7 +1541,8 @@ public actor SiteCapabilityStore {
             do {
                 if let discovered = try await driver.discoverGraphQLQueryId(
                     tabId: tabId,
-                    operationName: operationName
+                    operationName: operationName,
+                    bundleGlobals: rung1.graphqlBundleGlobals
                 )?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !discovered.isEmpty
                 {
@@ -1798,6 +1929,49 @@ public actor SiteCapabilityStore {
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
 
+    private nonisolated static func resolveEntryPath(
+        manifest: CapabilityManifest,
+        params: [String: JSONValue]
+    ) throws -> String? {
+        for rule in manifest.entryPathRules {
+            if let val = params[rule.whenParamPresent],
+               let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !scalar.isEmpty
+            {
+                return try interpolatePathTemplate(rule.pathTemplate, params: params)
+            }
+        }
+        return try interpolatePathTemplate(manifest.entryPathTemplate, params: params)
+    }
+
+    private nonisolated static func allowedRung1Origins(
+        observedOrigin: String,
+        rung1: Rung1Spec?
+    ) -> Set<String> {
+        var origins: Set<String> = [observedOrigin]
+        if let rung1 {
+            for raw in rung1.allowedApiOrigins {
+                origins.insert(normalizedOriginOrRaw(raw))
+            }
+        }
+        return origins
+    }
+
+    private nonisolated static func resolvedTapScrollPages(
+        rung1: Rung1Spec,
+        params: [String: JSONValue]
+    ) -> Int {
+        if let paramName = rung1.tapScrollPagesParam, let val = params[paramName] {
+            if let intVal = val.intValue {
+                return min(max(Int(clamping: intVal), 0), 50)
+            }
+            if let strVal = val.stringValue, let parsed = Int(strVal) {
+                return min(max(parsed, 0), 50)
+            }
+        }
+        return min(max(rung1.tapScrollPages, 0), 50)
+    }
+
     private nonisolated static func interpolatePathTemplate(
         _ template: String?,
         params: [String: JSONValue]
@@ -2062,7 +2236,8 @@ public actor SiteCapabilityStore {
 
     private nonisolated static func parseWarmFetchDescriptor(
         _ value: JSONValue,
-        defaultCookieMirrors: [Rung1CookieMirror]
+        defaultCookieMirrors: [Rung1CookieMirror],
+        allowedOrigins: Set<String>
     ) -> WarmFetchRequest? {
         guard let top = value.objectValue else { return nil }
         if top["ok"]?.boolValue == false { return nil }
@@ -2085,6 +2260,19 @@ public actor SiteCapabilityStore {
               isSafeSameOriginRelativePath(path)
         else {
             return nil
+        }
+
+        var origin: String? = nil
+        if let rawOrigin = container["origin"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawOrigin.isEmpty
+        {
+            guard let parsedURL = URL(string: rawOrigin),
+                  let normalized = try? LearnedWorkflow.origin(of: parsedURL),
+                  allowedOrigins.contains(normalized)
+            else {
+                return nil
+            }
+            origin = normalized
         }
 
         let method = (container["method"]?.stringValue ?? "GET")
@@ -2134,6 +2322,7 @@ public actor SiteCapabilityStore {
         }
 
         return WarmFetchRequest(
+            origin: origin,
             path: path,
             method: method,
             headers: headers,

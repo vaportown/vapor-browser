@@ -171,17 +171,34 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
     public let handleAttribute: String?
     /// CSS selector whose presence indicates a signed-out page or login wall.
     public let signedOutSelector: String?
+    /// Optional SSO or authentication origins (for example `https://accounts.google.com`) that confirm signed-out state when redirected to.
+    public let signedOutOrigins: [String]
 
     public init(
         cookieName: String? = nil,
         handleSelector: String? = nil,
         handleAttribute: String? = nil,
-        signedOutSelector: String? = nil
+        signedOutSelector: String? = nil,
+        signedOutOrigins: [String] = []
     ) {
         self.cookieName = cookieName
         self.handleSelector = handleSelector
         self.handleAttribute = handleAttribute
         self.signedOutSelector = signedOutSelector
+        self.signedOutOrigins = signedOutOrigins
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cookieName, handleSelector, handleAttribute, signedOutSelector, signedOutOrigins
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.cookieName = try c.decodeIfPresent(String.self, forKey: .cookieName)
+        self.handleSelector = try c.decodeIfPresent(String.self, forKey: .handleSelector)
+        self.handleAttribute = try c.decodeIfPresent(String.self, forKey: .handleAttribute)
+        self.signedOutSelector = try c.decodeIfPresent(String.self, forKey: .signedOutSelector)
+        self.signedOutOrigins = try c.decodeIfPresent([String].self, forKey: .signedOutOrigins) ?? []
     }
 }
 
@@ -199,46 +216,72 @@ public struct Rung1CookieMirror: Codable, Equatable, Sendable {
 
 /// Rung 1a (`networkTap`) and Rung 1b (`warmFetch`) transport configuration.
 public struct Rung1Spec: Codable, Equatable, Sendable {
-    /// Substrings matching passive same-origin JSON responses in `NetworkTap`.
+    /// Substrings matching passive JSON responses in `NetworkTap`.
     public let tapUrlSubstrings: [String]
+    /// Optional additional API origins (for example `https://api.x.com` or `https://api.stripe.com`) permitted for Rung 1a tap reads and Rung 1b in-tab fetches.
+    public let allowedApiOrigins: [String]
     /// Optional GraphQL operation name for webpack bundle `queryId` discovery.
     public let graphqlOperationName: String?
     /// Optional fallback GraphQL `queryId` when bundle inspection does not report one.
     public let fallbackQueryId: String?
+    /// Optional `window` global names scanned for webpack GraphQL chunks (defaults to scanning `window.webpackChunk*`).
+    public let graphqlBundleGlobals: [String]
     /// Whether the QuickJS module supports `mode: "build_fetch"` for active in-tab `fetch()` (Rung 1b).
     public let warmFetchEnabled: Bool
-    /// Optional scroll steps to run before reading `NetworkTap` when the tap buffer has fewer items than requested.
+    /// Optional scroll steps to run before reading `NetworkTap` when collecting paginated JSON exchanges.
     public let tapScrollPages: Int
+    /// Optional parameter name overriding `tapScrollPages` dynamically (for example `scrollPages`).
+    public let tapScrollPagesParam: String?
+    /// Maximum milliseconds to wait for an initial matching `NetworkTap` exchange before scrolling or degrading (`0...15000`).
+    public let tapWaitMs: Int
+    /// Optional bounded UI steps executed before reading `NetworkTap` (for example switching timeline tabs).
+    public let tapPreSteps: [CapabilityUIStep]
     /// Same-origin CSRF cookie-to-header mirrors applied inside the page during `warmFetch`.
     public let cookieMirrors: [Rung1CookieMirror]
 
     public init(
         tapUrlSubstrings: [String] = [],
+        allowedApiOrigins: [String] = [],
         graphqlOperationName: String? = nil,
         fallbackQueryId: String? = nil,
+        graphqlBundleGlobals: [String] = [],
         warmFetchEnabled: Bool = false,
         tapScrollPages: Int = 0,
+        tapScrollPagesParam: String? = nil,
+        tapWaitMs: Int = 0,
+        tapPreSteps: [CapabilityUIStep] = [],
         cookieMirrors: [Rung1CookieMirror] = []
     ) {
         self.tapUrlSubstrings = tapUrlSubstrings
+        self.allowedApiOrigins = allowedApiOrigins
         self.graphqlOperationName = graphqlOperationName
         self.fallbackQueryId = fallbackQueryId
+        self.graphqlBundleGlobals = graphqlBundleGlobals
         self.warmFetchEnabled = warmFetchEnabled
         self.tapScrollPages = tapScrollPages
+        self.tapScrollPagesParam = tapScrollPagesParam
+        self.tapWaitMs = tapWaitMs
+        self.tapPreSteps = tapPreSteps
         self.cookieMirrors = cookieMirrors
     }
 
     private enum CodingKeys: String, CodingKey {
-        case tapUrlSubstrings, graphqlOperationName, fallbackQueryId, warmFetchEnabled, tapScrollPages, cookieMirrors
+        case tapUrlSubstrings, allowedApiOrigins, graphqlOperationName, fallbackQueryId, graphqlBundleGlobals
+        case warmFetchEnabled, tapScrollPages, tapScrollPagesParam, tapWaitMs, tapPreSteps, cookieMirrors
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.tapUrlSubstrings = try c.decodeIfPresent([String].self, forKey: .tapUrlSubstrings) ?? []
+        self.allowedApiOrigins = try c.decodeIfPresent([String].self, forKey: .allowedApiOrigins) ?? []
         self.graphqlOperationName = try c.decodeIfPresent(String.self, forKey: .graphqlOperationName)
         self.fallbackQueryId = try c.decodeIfPresent(String.self, forKey: .fallbackQueryId)
+        self.graphqlBundleGlobals = try c.decodeIfPresent([String].self, forKey: .graphqlBundleGlobals) ?? []
         self.warmFetchEnabled = try c.decodeIfPresent(Bool.self, forKey: .warmFetchEnabled) ?? false
         self.tapScrollPages = try c.decodeIfPresent(Int.self, forKey: .tapScrollPages) ?? 0
+        self.tapScrollPagesParam = try c.decodeIfPresent(String.self, forKey: .tapScrollPagesParam)
+        self.tapWaitMs = try c.decodeIfPresent(Int.self, forKey: .tapWaitMs) ?? 0
+        self.tapPreSteps = try c.decodeIfPresent([CapabilityUIStep].self, forKey: .tapPreSteps) ?? []
         self.cookieMirrors = try c.decodeIfPresent([Rung1CookieMirror].self, forKey: .cookieMirrors) ?? []
     }
 }
@@ -302,6 +345,10 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public let pages: Double?
     public let settleMs: Int?
     public let timeoutMs: Int?
+    /// Optional parameter name checked before executing this step.
+    public let whenParam: String?
+    /// Expected string value for `whenParam` (case-insensitive) required to run this step.
+    public let whenEquals: String?
 
     public init(
         kind: Kind,
@@ -312,7 +359,9 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         count: Int? = nil,
         pages: Double? = nil,
         settleMs: Int? = nil,
-        timeoutMs: Int? = nil
+        timeoutMs: Int? = nil,
+        whenParam: String? = nil,
+        whenEquals: String? = nil
     ) {
         self.kind = kind
         self.pathTemplate = pathTemplate
@@ -323,6 +372,19 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.pages = pages
         self.settleMs = settleMs
         self.timeoutMs = timeoutMs
+        self.whenParam = whenParam
+        self.whenEquals = whenEquals
+    }
+}
+
+/// Conditional entry path selected when a specific optional parameter is supplied.
+public struct CapabilityEntryPathRule: Codable, Equatable, Sendable {
+    public let whenParamPresent: String
+    public let pathTemplate: String
+
+    public init(whenParamPresent: String, pathTemplate: String) {
+        self.whenParamPresent = whenParamPresent
+        self.pathTemplate = pathTemplate
     }
 }
 
@@ -336,6 +398,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     public let allowedOrigins: [String]
     /// Default relative path template opened when acquiring or navigating a tab (for example `/home`).
     public let entryPathTemplate: String?
+    /// Optional parameter-driven entry path overrides evaluated before `entryPathTemplate`.
+    public let entryPathRules: [CapabilityEntryPathRule]
     public let safety: CapabilitySafety
     public let subjectProbe: SubjectProbeSpec?
     public let parameters: [CapabilityParamSpec]
@@ -354,6 +418,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         summary: String,
         allowedOrigins: [String],
         entryPathTemplate: String? = nil,
+        entryPathRules: [CapabilityEntryPathRule] = [],
         safety: CapabilitySafety,
         subjectProbe: SubjectProbeSpec? = nil,
         parameters: [CapabilityParamSpec] = [],
@@ -368,6 +433,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.summary = summary
         self.allowedOrigins = allowedOrigins
         self.entryPathTemplate = entryPathTemplate
+        self.entryPathRules = entryPathRules
         self.safety = safety
         self.subjectProbe = subjectProbe
         self.parameters = parameters
@@ -379,7 +445,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, summary, allowedOrigins, entryPathTemplate, safety, subjectProbe
+        case schemaVersion, id, summary, allowedOrigins, entryPathTemplate, entryPathRules, safety, subjectProbe
         case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS, writeReadbackDomJS
     }
 
@@ -390,6 +456,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.summary = try c.decode(String.self, forKey: .summary)
         self.allowedOrigins = try c.decode([String].self, forKey: .allowedOrigins)
         self.entryPathTemplate = try c.decodeIfPresent(String.self, forKey: .entryPathTemplate)
+        self.entryPathRules = try c.decodeIfPresent([CapabilityEntryPathRule].self, forKey: .entryPathRules) ?? []
         self.safety = try c.decode(CapabilitySafety.self, forKey: .safety)
         self.subjectProbe = try c.decodeIfPresent(SubjectProbeSpec.self, forKey: .subjectProbe)
         self.parameters = try c.decodeIfPresent([CapabilityParamSpec].self, forKey: .parameters) ?? []
@@ -444,6 +511,56 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 throw SiteCapabilityProblem("entryPathTemplate on '\(id)' must be a safe relative path starting with '/'.")
             }
         }
+        guard entryPathRules.count <= 8 else {
+            throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-entry entryPathRules ceiling.")
+        }
+        for rule in entryPathRules {
+            guard !rule.whenParamPresent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  Self.isSafeRelativePathTemplate(rule.pathTemplate),
+                  rule.pathTemplate.utf8.count <= 512
+            else {
+                throw SiteCapabilityProblem("entryPathRule on '\(id)' needs a parameter name and safe relative pathTemplate starting with '/'.")
+            }
+        }
+        if let subjectProbe {
+            guard subjectProbe.signedOutOrigins.count <= 8 else {
+                throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-origin signedOutOrigins ceiling.")
+            }
+            for rawOrigin in subjectProbe.signedOutOrigins {
+                guard let url = URL(string: rawOrigin),
+                      let normalized = try? LearnedWorkflow.origin(of: url),
+                      normalized == rawOrigin
+                else {
+                    throw SiteCapabilityProblem("Signed-out origin '\(rawOrigin)' on '\(id)' must be a normalized http(s)://host[:port] origin.")
+                }
+            }
+        }
+        if let rung1 {
+            guard rung1.allowedApiOrigins.count <= 8 else {
+                throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-origin allowedApiOrigins ceiling.")
+            }
+            let requiresHTTPS = allowedOrigins.allSatisfy { $0.hasPrefix("https://") }
+            for rawApiOrigin in rung1.allowedApiOrigins {
+                guard let url = URL(string: rawApiOrigin),
+                      let normalized = try? LearnedWorkflow.origin(of: url),
+                      normalized == rawApiOrigin
+                else {
+                    throw SiteCapabilityProblem("Allowed API origin '\(rawApiOrigin)' on '\(id)' must be a normalized http(s)://host[:port] origin.")
+                }
+                if requiresHTTPS, !normalized.hasPrefix("https://") {
+                    throw SiteCapabilityProblem("Allowed API origin '\(rawApiOrigin)' on '\(id)' cannot downgrade HTTPS to HTTP.")
+                }
+            }
+            guard (0...15_000).contains(rung1.tapWaitMs) else {
+                throw SiteCapabilityProblem("rung1.tapWaitMs on '\(id)' must be between 0 and 15000.")
+            }
+            guard rung1.tapPreSteps.count <= 16 else {
+                throw SiteCapabilityProblem("Capability '\(id)' exceeds the 16-step tapPreSteps ceiling.")
+            }
+            for step in rung1.tapPreSteps {
+                try Self.validateStep(step, capability: id)
+            }
+        }
         let paramNames = parameters.map(\.name)
         guard Set(paramNames).count == paramNames.count else {
             throw SiteCapabilityProblem("Capability '\(id)' has duplicate parameter names.")
@@ -466,18 +583,22 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             throw SiteCapabilityProblem("Capability '\(id)' exceeds the 32-step UI macro ceiling.")
         }
         for step in rung2Steps {
-            switch step.kind {
-            case .navigate:
-                guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
-                    throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
-                }
-            case .click, .fill, .waitFor:
-                guard step.locator?.isNonEmpty == true else {
-                    throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
-                }
-            case .scroll, .press:
-                break
+            try Self.validateStep(step, capability: id)
+        }
+    }
+
+    private static func validateStep(_ step: CapabilityUIStep, capability id: CapabilityId) throws {
+        switch step.kind {
+        case .navigate:
+            guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
+                throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
             }
+        case .click, .fill, .waitFor:
+            guard step.locator?.isNonEmpty == true else {
+                throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
+            }
+        case .scroll, .press:
+            break
         }
     }
 
@@ -663,9 +784,12 @@ public struct CapabilityGradeReport: Codable, Equatable, Sendable {
     }
 }
 
-/// Same-origin JSON response captured passively by `WebKitNetworkTap` (zero request headers or cookies stored).
+/// Same-origin or same-site API JSON response captured passively by `WebKitNetworkTap` (zero request headers or cookies stored).
 public struct NetworkTapExchange: Codable, Equatable, Sendable {
-    public static let maxBodyBytes = 524_288
+    /// Maximum per-response body size buffered by `WebKitNetworkTap` (2 MiB).
+    public static let maxBodyBytes = 2_097_152
+    /// Maximum cumulative response bytes buffered across one tab's ring buffer (8 MiB).
+    public static let maxTotalBufferBytes = 8_388_608
 
     public let sequence: UInt64
     public let timestampMs: UInt64
@@ -945,8 +1069,10 @@ public struct ViewerSubjectSnapshot: Codable, Equatable, Sendable {
     }
 }
 
-/// In-tab same-origin `fetch()` descriptor constructed by `project.js` (`mode: "build_fetch"`).
+/// In-tab `fetch()` descriptor constructed by `project.js` (`mode: "build_fetch"`).
 public struct WarmFetchRequest: Codable, Equatable, Sendable {
+    /// Optional API origin explicitly declared in `rung1.allowedApiOrigins`; nil targets the live page origin.
+    public let origin: String?
     public let path: String
     public let method: String
     public let headers: [String: String]
@@ -954,17 +1080,103 @@ public struct WarmFetchRequest: Codable, Equatable, Sendable {
     public let body: String?
 
     public init(
+        origin: String? = nil,
         path: String,
         method: String = "GET",
         headers: [String: String] = [:],
         cookieMirrors: [Rung1CookieMirror] = [],
         body: String? = nil
     ) {
+        self.origin = origin
         self.path = path
         self.method = method
         self.headers = headers
         self.cookieMirrors = cookieMirrors
         self.body = body
+    }
+}
+
+/// Request payload for `vapor-browser op capture` / `vapor-browser teach --capture-network`.
+public struct CapabilityCaptureRequest: Codable, Equatable, Sendable {
+    public let tabId: String
+    public let capability: CapabilityId
+    public let scrollPages: Int
+    public let waitMs: Int
+    public let interactive: Bool
+    public let message: String?
+
+    public init(
+        tabId: String,
+        capability: CapabilityId,
+        scrollPages: Int = 0,
+        waitMs: Int = 1500,
+        interactive: Bool = false,
+        message: String? = nil
+    ) {
+        self.tabId = tabId
+        self.capability = capability
+        self.scrollPages = scrollPages
+        self.waitMs = waitMs
+        self.interactive = interactive
+        self.message = message
+    }
+}
+
+/// Structural DOM hints observed during network-capture teaching so the compiler can emit Rung 2 fallbacks.
+public struct CapabilityCaptureDOMHint: Codable, Equatable, Sendable {
+    public let hasTables: Bool
+    public let tableHeaders: [String]
+    public let articleCount: Int
+    public let articleSelector: String?
+    public let webpackGlobals: [String]
+
+    public init(
+        hasTables: Bool = false,
+        tableHeaders: [String] = [],
+        articleCount: Int = 0,
+        articleSelector: String? = nil,
+        webpackGlobals: [String] = []
+    ) {
+        self.hasTables = hasTables
+        self.tableHeaders = tableHeaders
+        self.articleCount = articleCount
+        self.articleSelector = articleSelector
+        self.webpackGlobals = webpackGlobals
+    }
+}
+
+/// Secret-scrubbed network and DOM snapshot returned by the daemon for client-side package scaffolding.
+public struct CapabilityCaptureSnapshot: Codable, Equatable, Sendable {
+    public let status: String
+    public let capability: CapabilityId
+    public let profile: String
+    public let origin: String
+    public let path: String
+    public let title: String
+    public let allowedApiOrigins: [String]
+    public let exchanges: [NetworkTapExchange]
+    public let domHint: CapabilityCaptureDOMHint
+
+    public init(
+        status: String = "captured",
+        capability: CapabilityId,
+        profile: String,
+        origin: String,
+        path: String,
+        title: String,
+        allowedApiOrigins: [String] = [],
+        exchanges: [NetworkTapExchange] = [],
+        domHint: CapabilityCaptureDOMHint = CapabilityCaptureDOMHint()
+    ) {
+        self.status = status
+        self.capability = capability
+        self.profile = profile
+        self.origin = origin
+        self.path = path
+        self.title = title
+        self.allowedApiOrigins = allowedApiOrigins
+        self.exchanges = exchanges
+        self.domHint = domHint
     }
 }
 
@@ -1010,23 +1222,30 @@ public protocol SiteCapabilityHostDriver: Sendable {
         params: [String: JSONValue]
     ) async throws -> JSONValue?
 
-    /// Reads captured passive same-origin JSON responses matching `urlSubstrings`, optionally scrolling `scrollPages` first.
+    /// Reads captured passive JSON responses from `allowedOrigins` matching `urlSubstrings`,
+    /// running optional `preSteps`, waiting up to `waitMs`, and scrolling `scrollPages` as configured.
     func readNetworkTap(
         tabId: String,
+        allowedOrigins: Set<String>,
         urlSubstrings: [String],
-        scrollPages: Int
+        scrollPages: Int,
+        waitMs: Int,
+        preSteps: [CapabilityUIStep],
+        params: [String: JSONValue]
     ) async throws -> [NetworkTapExchange]
 
-    /// Queries webpack chunks in the live page for a current GraphQL `queryId` for `operationName`, if available.
+    /// Queries webpack chunks in the live page (or recent tap URLs) for a current GraphQL `queryId` for `operationName`.
     func discoverGraphQLQueryId(
         tabId: String,
-        operationName: String
+        operationName: String,
+        bundleGlobals: [String]
     ) async throws -> String?
 
-    /// Executes an in-tab same-origin `fetch()` (Rung 1b) without copying cookies out of WebKit.
+    /// Executes an in-tab `fetch()` (Rung 1b) within `allowedOrigins` without copying cookies out of WebKit.
     func executeWarmFetch(
         tabId: String,
         expectedOrigin: String,
+        allowedOrigins: Set<String>,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse
 

@@ -26,19 +26,25 @@ public enum EngramSandboxError: Error, LocalizedError, Equatable {
 public enum EngramSandbox {
     public static let maxModuleBytes = 64 * 1024
     public static let maxJSONBytes = 256 * 1024
+    public static let maxInputJSONBytes = 4 * 1024 * 1024
     private static let safeInteger: Int64 = 9_007_199_254_740_991
     private final class BundleMarker: NSObject {}
 
     /// Evaluates a local ES module in a fresh QuickJS process with a JSON-only boundary.
-    public static func transform(module: String, input: JSONValue) throws -> JSONValue {
+    public static func transform(
+        module: String,
+        input: JSONValue,
+        maxInputBytes: Int = EngramSandbox.maxJSONBytes
+    ) throws -> JSONValue {
         guard !module.isEmpty, module.utf8.count <= maxModuleBytes else { throw EngramSandboxError.invalidModule }
-        var remaining = 32_768
-        var stringBytes = maxJSONBytes
+        let effectiveInputLimit = max(1, min(maxInputBytes, maxInputJSONBytes))
+        var remaining = effectiveInputLimit > maxJSONBytes ? 262_144 : 32_768
+        var stringBytes = effectiveInputLimit
         try validate(input, depth: 0, remaining: &remaining, stringBytes: &stringBytes)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let json = try encoder.encode(input)
-        guard json.count <= maxJSONBytes else { throw EngramSandboxError.invalidInput }
+        guard json.count <= effectiveInputLimit else { throw EngramSandboxError.invalidInput }
 
         let source = Data(module.utf8)
         let header = [UInt32(source.count).bigEndian, UInt32(json.count).bigEndian]
@@ -107,9 +113,16 @@ public enum EngramSandbox {
         let sendFlags = Int32(MSG_NOSIGNAL)
         #endif
         guard socketpair(AF_UNIX, socketType, 0, &sockets) == 0 else { throw EngramSandboxError.unavailable }
+        _ = fcntl(sockets[0], F_SETFD, FD_CLOEXEC)
+        _ = fcntl(sockets[1], F_SETFD, FD_CLOEXEC)
         let writer = FileHandle(fileDescriptor: sockets[0], closeOnDealloc: true)
         let reader = FileHandle(fileDescriptor: sockets[1], closeOnDealloc: true)
-        defer { try? reader.close(); try? writer.close() }
+        var readerClosed = false
+        var writerClosed = false
+        defer {
+            if !readerClosed { try? reader.close() }
+            if !writerClosed { try? writer.close() }
+        }
         #if canImport(Darwin)
         var enabled: Int32 = 1
         guard setsockopt(sockets[0], SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout.size(ofValue: enabled))) == 0 else {
@@ -121,6 +134,7 @@ public enum EngramSandbox {
         process.terminationHandler = { _ in finished.signal() }
         do { try process.run() } catch { throw EngramSandboxError.unavailable }
         try? reader.close()
+        readerClosed = true
         let sent = request.withUnsafeBytes { buffer in
             var n = 0
             while n < buffer.count {
@@ -132,6 +146,9 @@ public enum EngramSandbox {
             return true
         }
         _ = shutdown(sockets[0], Int32(SHUT_WR))
+        // Close the writer end before draining stdout so Darwin AF_UNIX sockets always deliver EOF.
+        try? writer.close()
+        writerClosed = true
         let result = Result { try output.fileHandleForReading.readToEnd() ?? Data() }
         finished.wait()
         let data = try result.get()

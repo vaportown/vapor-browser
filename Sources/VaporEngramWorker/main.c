@@ -15,8 +15,9 @@
 #include <time.h>
 
 #define SOURCE_LIMIT (64 * 1024)
+#define INPUT_JSON_LIMIT (4 * 1024 * 1024)
 #define JSON_LIMIT (256 * 1024)
-#define VM_MILLIS 200
+#define VM_MILLIS 500
 
 enum { OK, BAD_MODULE, MISSING_TRANSFORM, BAD_RESULT, LIMIT, BAD_INPUT };
 
@@ -125,26 +126,27 @@ done:
 }
 
 int main(void) {
-    uint32_t header[2];
-    if (fread(header, sizeof(header), 1, stdin) != 1) return BAD_INPUT;
-    size_t source_len = ntohl(header[0]), json_len = ntohl(header[1]);
-    if (!source_len || source_len > SOURCE_LIMIT || !json_len || json_len > JSON_LIMIT) return BAD_INPUT;
-    char *source = calloc(1, source_len + 1), *json = calloc(1, json_len + 1);
-    if (!source || !json || fread(source, 1, source_len, stdin) != source_len ||
-        fread(json, 1, json_len, stdin) != json_len || fgetc(stdin) != EOF) return BAD_INPUT;
-
-    /* Native built-ins can take time between VM interrupts. A separate kernel
-     * wall timer ends this disposable worker even while it is inside one. */
+    /* Native built-ins and blocked stdin reads can outlast JS VM interrupts.
+     * Arm the kernel wall timer up front so a disposable worker always terminates. */
     struct rlimit no_core = {0, 0};
-    struct itimerval timer = {.it_value = {.tv_sec = 1}};
+    struct itimerval timer = {.it_value = {.tv_sec = 2}};
     sigset_t alarms;
     sigemptyset(&alarms);
     sigaddset(&alarms, SIGALRM);
     if (setrlimit(RLIMIT_CORE, &no_core) || signal(SIGALRM, SIG_DFL) == SIG_ERR ||
         sigprocmask(SIG_UNBLOCK, &alarms, NULL) || setitimer(ITIMER_REAL, &timer, NULL)) return LIMIT;
+
+    uint32_t header[2];
+    if (fread(header, sizeof(header), 1, stdin) != 1) return BAD_INPUT;
+    size_t source_len = ntohl(header[0]), json_len = ntohl(header[1]);
+    if (!source_len || source_len > SOURCE_LIMIT || !json_len || json_len > INPUT_JSON_LIMIT) return BAD_INPUT;
+    char *source = calloc(1, source_len + 1), *json = calloc(1, json_len + 1);
+    if (!source || !json || fread(source, 1, source_len, stdin) != source_len ||
+        fread(json, 1, json_len, stdin) != json_len || fgetc(stdin) != EOF) return BAD_INPUT;
+
     JSRuntime *rt = JS_NewRuntime();
     if (!rt) return LIMIT;
-    JS_SetMemoryLimit(rt, 16 * 1024 * 1024);
+    JS_SetMemoryLimit(rt, 32 * 1024 * 1024);
     JS_SetMaxStackSize(rt, 512 * 1024);
     JS_SetCanBlock(rt, false);
     uint64_t deadline = now_millis() + VM_MILLIS;

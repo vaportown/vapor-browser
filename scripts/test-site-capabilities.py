@@ -28,8 +28,12 @@ def pick_free_port() -> int:
 
 
 site_port = pick_free_port()
+api_port = pick_free_port()
+sso_port = pick_free_port()
 daemon_port = pick_free_port()
 site_origin = f"http://127.0.0.1:{site_port}"
+api_origin = f"http://127.0.0.1:{api_port}"
+sso_origin = f"http://127.0.0.1:{sso_port}"
 daemon_base = f"http://127.0.0.1:{daemon_port}"
 
 published_posts: list[str] = []
@@ -140,6 +144,70 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
+        if parsed.path == "/sibling-feed":
+            mode = query.get("mode", ["tap"])[0]
+            html = f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sibling API Feed</title></head>
+<body>
+  <span id="viewer-handle">@builder_a</span>
+  <main id="sibling-list"><div class="sibling-row">DOM fallback</div></main>
+  <script>
+    if ({json.dumps(mode)} === 'tap') {{
+      setTimeout(() => {{
+        fetch('{api_origin}/v2/items.json', {{ credentials: 'include' }}).catch(() => null);
+        fetch('{sso_origin}/unlisted.json', {{ credentials: 'omit' }}).catch(() => null);
+      }}, 250);
+    }}
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/protected":
+            self.send_response(302)
+            self.send_header("Location", f"{sso_origin}/signin")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        if parsed.path == "/capture-page":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Catalog Capture</title></head>
+<body>
+  <span id="viewer-handle">@builder_a</span>
+  <main id="catalog-list">
+    <article class="catalog-card">Widget Alpha</article>
+    <article class="catalog-card">Widget Beta</article>
+  </main>
+  <script>
+    fetch('/api/catalog.json?api_key=super_secret_query_val', { credentials: 'same-origin' }).catch(() => null);
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/api/catalog.json":
+            body = json.dumps(
+                {
+                    "data": {
+                        "access_token": "tok_must_be_scrubbed_12345",
+                        "authorization": "Bearer bearer_must_be_scrubbed_67890",
+                        "items": [
+                            {"id": "cat-1", "title": "Widget Alpha", "price": 19},
+                            {"id": "cat-2", "title": "Widget Beta", "price": 29},
+                        ],
+                    }
+                }
+            ).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", body)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -154,9 +222,78 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
 
+class SiblingApiHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def _cors_headers(self):
+        return {
+            "Access-Control-Allow-Origin": site_origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
+
+    def do_GET(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path in ("/v2/items.json", "/v2/warm.json"):
+            payload = json.dumps(
+                {
+                    "items": [
+                        {"id": "sib-1", "title": f"Sibling {parsed.path}"},
+                        {"id": "sib-2", "title": "Second sibling item"},
+                    ]
+                }
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            for k, v in self._cors_headers().items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        self.send_response(404)
+        self.end_headers()
+
+
+class SsoHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/signin":
+            payload = b"<!doctype html><html><head><title>SSO Sign In</title></head><body><h1>Sign in</h1></body></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if parsed.path == "/unlisted.json":
+            payload = b'{"items":[{"id":"unlisted-1","title":"Should be dropped"}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Access-Control-Allow-Origin", site_origin)
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        self.send_response(404)
+        self.end_headers()
+
+
 server = http.server.ThreadingHTTPServer(("127.0.0.1", site_port), LoopbackSiteHandler)
 server_thread = threading.Thread(target=server.serve_forever, daemon=True)
 server_thread.start()
+
+api_server = http.server.ThreadingHTTPServer(("127.0.0.1", api_port), SiblingApiHandler)
+api_thread = threading.Thread(target=api_server.serve_forever, daemon=True)
+api_thread.start()
+
+sso_server = http.server.ThreadingHTTPServer(("127.0.0.1", sso_port), SsoHandler)
+sso_thread = threading.Thread(target=sso_server.serve_forever, daemon=True)
+sso_thread.start()
 
 
 def make_key(seed: str) -> str:
@@ -582,10 +719,321 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
         )
         assert reconciled["state"] == "ok", reconciled
+        cli("close", compose_tab)
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a tap, Rung 2 bailout, and write fencing")
+        # 9. Cross-origin SSO redirect escalates to Rung 3 handoff when declared in signedOutOrigins,
+        # and fails closed with origin_mismatch when undeclared.
+        sso_pkg_dir = Path(home) / "pkg-sso"
+        sso_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (sso_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.sso.read@1",
+                    "summary": "Read protected route with SSO sign-in escalation.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/protected",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "signedOutOrigins": [sso_origin],
+                    },
+                    "parameters": [],
+                    "rung1": {"tapUrlSubstrings": ["/api/never.json"]},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (sso_pkg_dir / "project.js").write_text(
+            "export function transform() { return { ok: true, inspectedCount: 0, output: { items: [] } }; }",
+            encoding="utf-8",
+        )
+        (sso_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "empty_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [],
+                        "expectedInspectedCount": 0,
+                        "expectedOutput": {"items": []},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(sso_pkg_dir))
+
+        sso_handoff = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.sso.read@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("sso-handoff"),
+            ).stdout
+        )
+        assert sso_handoff["state"] == "handoff_required", sso_handoff
+        assert sso_handoff["rungUsed"] == "handoff", sso_handoff
+        assert sso_handoff["reason"] == "signed_out", sso_handoff
+
+        undeclared_sso_dir = Path(home) / "pkg-sso-undeclared"
+        undeclared_sso_dir.mkdir(parents=True, exist_ok=True)
+        (undeclared_sso_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.sso.undeclared@1",
+                    "summary": "Reject undeclared cross-origin redirect.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/protected",
+                    "safety": "read",
+                    "subjectProbe": {"cookieName": "viewer_sid"},
+                    "parameters": [],
+                    "rung1": {"tapUrlSubstrings": ["/api/never.json"]},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (undeclared_sso_dir / "project.js").write_text(
+            "export function transform() { return { ok: true, inspectedCount: 0, output: { items: [] } }; }",
+            encoding="utf-8",
+        )
+        (undeclared_sso_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "empty_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [],
+                        "expectedInspectedCount": 0,
+                        "expectedOutput": {"items": []},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(undeclared_sso_dir))
+
+        undeclared_res = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.sso.undeclared@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("sso-undeclared"),
+            ).stdout
+        )
+        assert undeclared_res["state"] == "failed", undeclared_res
+        assert undeclared_res["reason"] == "origin_mismatch", undeclared_res
+
+        # 10. Sibling loopback API origin works in Rung 1a network_tap and Rung 1b warm_fetch,
+        # while unallowlisted cross-origin responses are dropped.
+        sibling_pkg_dir = Path(home) / "pkg-sibling"
+        sibling_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (sibling_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.sibling.read@1",
+                    "summary": "Read sibling API origin across Rung 1a tap and Rung 1b warm fetch.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/sibling-feed",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#viewer-handle",
+                    },
+                    "parameters": [],
+                    "rung1": {
+                        "allowedApiOrigins": [api_origin],
+                        "tapUrlSubstrings": ["/v2/items.json", "/unlisted.json"],
+                        "tapWaitMs": 1000,
+                        "warmFetchEnabled": True,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (sibling_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'build_fetch') {
+                const origins = envelope.payload && Array.isArray(envelope.payload.allowedApiOrigins)
+                  ? envelope.payload.allowedApiOrigins
+                  : [];
+                return {
+                  origin: origins[0] || undefined,
+                  method: 'GET',
+                  path: '/v2/warm.json'
+                };
+              }
+              if (envelope.mode === 'project_network') {
+                const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
+                for (const ex of exchanges) {
+                  if (ex && ex.url && ex.url.includes('/unlisted.json')) {
+                    return { ok: false, reason: 'unallowlisted_origin_leaked' };
+                  }
+                }
+                for (let i = exchanges.length - 1; i >= 0; i -= 1) {
+                  const body = exchanges[i] && exchanges[i].body;
+                  if (body && Array.isArray(body.items) && body.items.length > 0) {
+                    return { ok: true, inspectedCount: body.items.length, output: { items: body.items } };
+                  }
+                }
+                return { ok: false, reason: 'missing_sibling_items' };
+              }
+              return { ok: false, reason: 'unsupported_mode' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (sibling_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "sibling_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [
+                            {
+                                "url": f"{api_origin}/v2/items.json",
+                                "method": "GET",
+                                "status": 200,
+                                "body": {"items": [{"id": "sib-1", "title": "Sibling /v2/items.json"}]},
+                            }
+                        ],
+                        "expectedInspectedCount": 1,
+                        "expectedOutput": {"items": [{"id": "sib-1", "title": "Sibling /v2/items.json"}]},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(sibling_pkg_dir))
+
+        sibling_tap_tab = json.loads(
+            cli("open", f"{site_origin}/sibling-feed?mode=tap", "--profile", "ops").stdout
+        )["tabId"]
+        sibling_r1a = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.sibling.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                sibling_tap_tab,
+                "--key",
+                make_key("sibling-r1a"),
+            ).stdout
+        )
+        assert sibling_r1a["state"] == "ok", sibling_r1a
+        assert sibling_r1a["rungUsed"] == "network_tap", sibling_r1a
+        assert sibling_r1a["output"]["items"][0]["id"] == "sib-1", sibling_r1a
+        cli("close", sibling_tap_tab)
+
+        sibling_warm_tab = json.loads(
+            cli("open", f"{site_origin}/sibling-feed?mode=warm", "--profile", "ops").stdout
+        )["tabId"]
+        sibling_r1b = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.sibling.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                sibling_warm_tab,
+                "--key",
+                make_key("sibling-r1b"),
+            ).stdout
+        )
+        assert sibling_r1b["state"] == "ok", sibling_r1b
+        assert sibling_r1b["rungUsed"] == "warm_fetch", sibling_r1b
+        assert sibling_r1b["output"]["items"][0]["title"] == "Sibling /v2/warm.json", sibling_r1b
+        cli("close", sibling_warm_tab)
+
+        # 11. Phase 3 network-capture compiler: op capture and teach --capture-network scaffold
+        # scrubbed, offline-graded packages that install and run at Rung 1a.
+        capture_tab = json.loads(
+            cli("open", f"{site_origin}/capture-page", "--profile", "ops").stdout
+        )["tabId"]
+        time.sleep(0.4)
+        captured_dir = Path(home) / "pkg-captured"
+        capture_out = json.loads(
+            cli(
+                "op",
+                "capture",
+                capture_tab,
+                "--as",
+                "local.catalog.read@1",
+                "--out",
+                str(captured_dir),
+            ).stdout
+        )
+        assert capture_out["status"] == "scaffolded", capture_out
+        assert capture_out["fixturesTotal"] >= 2, capture_out
+        assert capture_out["fixturesPassed"] == capture_out["fixturesTotal"], capture_out
+
+        combined_written = "\n".join(
+            (captured_dir / name).read_text(encoding="utf-8")
+            for name in ("manifest.json", "project.js", "fixtures.json")
+        )
+        for forbidden_secret in (
+            "super_secret_query_val",
+            "tok_must_be_scrubbed_12345",
+            "bearer_must_be_scrubbed_67890",
+        ):
+            assert forbidden_secret not in combined_written, f"secret leaked into scaffold: {forbidden_secret}"
+
+        graded_cap = json.loads(cli("op", "test", "--dir", str(captured_dir)).stdout)
+        assert graded_cap["passed"] is True, graded_cap
+
+        cli("op", "install", "--dir", str(captured_dir))
+        cap_run = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.catalog.read@1",
+                "--profile",
+                "ops",
+                "--tab",
+                capture_tab,
+                "--key",
+                make_key("captured-run"),
+            ).stdout
+        )
+        assert cap_run["state"] == "ok", cap_run
+        assert cap_run["rungUsed"] == "network_tap", cap_run
+        assert len(cap_run["output"]["items"]) == 2, cap_run
+
+        # Verify `teach --capture-network` routes through the capture CLI validator.
+        teach_usage = cli(
+            "teach",
+            capture_tab,
+            "--as",
+            "local.catalog.teach@1",
+            "--capture-network",
+            expect_ok=False,
+        )
+        assert teach_usage.returncode == 2 and "--capture-network --out" in teach_usage.stderr, (
+            teach_usage.returncode,
+            teach_usage.stderr,
+        )
+        cli("close", capture_tab)
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, SSO handoff, capture compiler, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
+        api_server.shutdown()
+        sso_server.shutdown()
         daemon.terminate()
         try:
             daemon.wait(timeout=10)

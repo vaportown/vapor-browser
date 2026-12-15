@@ -177,16 +177,17 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run versioned site operations (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Run versioned site operations (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list
 vapor-browser op test
-vapor-browser op run x.timeline.read@1 --profile x --params '{"maxItems":25}'
+vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
+vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
 
-Read capabilities try page-registered tools and passive same-origin JSON responses first. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields are scrubbed before writing SQLite receipts, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries.
+Read capabilities try page-registered tools and passive same-site JSON responses (including allowlisted sibling API origins) first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
 
 ## Connect an agent
 
@@ -294,7 +295,7 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `op prepare` | `browser_op_prepare` | Prepare a two-phase confirmed write plan after checking viewer subject parity and write fences. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params` |
 | `op test` | `browser_op_test` | Grade capability fixtures offline in the isolated QuickJS sandbox. | `[<id>]`, `--dir <path>` |
 
-Additional CLI utilities: `op inspect <id>`, `op install --dir <path>`, `op confirm <planId> [--cancel] [--no-prompt] [--reconcile applied|absent]`, `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
+Additional CLI utilities: `op inspect <id>`, `op capture <tabId> --as <id> --out <dir>`, `op install --dir <path>`, `op confirm <planId> [--cancel] [--no-prompt] [--reconcile applied|absent]`, `teach <tabId> --as <id> --capture-network --out <dir>`, `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
 
 ## Large snapshots and logs
 
@@ -412,6 +413,7 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 ## Documentation
 
 - [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md): agent CLI skill and workflow instructions for Claude Code, Codex, and Antigravity.
+- [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md): multi-site capability package scaling, network capture compiler, and cross-platform engine design for macOS, Linux, and Windows.
 - [`docs/remote-view-qualification.md`](docs/remote-view-qualification.md): WebKit snapshot capture measurements and H.264 frame budgets on GitHub hosted macOS runners.
 - [`docs/diagrams/README.md`](docs/diagrams/README.md): instructions to regenerate light and dark architecture SVGs via `vapor-diagrams`.
 - [vapor.town/docs/vapor-browser](https://vapor.town/docs/vapor-browser): full guide for profiles, passkeys, handoffs, and remote access.

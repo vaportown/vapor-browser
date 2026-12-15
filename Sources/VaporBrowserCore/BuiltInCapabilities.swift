@@ -39,18 +39,88 @@ public enum BuiltInCapabilities {
                     summary: "Scroll iterations to run when collecting timeline entries.",
                     defaultValue: .int(4)
                 ),
+                CapabilityParamSpec(
+                    name: "feed",
+                    type: .string,
+                    required: false,
+                    summary: "Timeline feed tab to read: active, for_you, following, or both.",
+                    defaultValue: .string("active")
+                ),
             ],
             rung1: Rung1Spec(
                 tapUrlSubstrings: ["/HomeTimeline", "/HomeLatestTimeline"],
+                allowedApiOrigins: ["https://api.x.com"],
                 graphqlOperationName: "HomeTimeline",
+                graphqlBundleGlobals: ["webpackChunk_twitter_responsive_web"],
                 warmFetchEnabled: false,
-                tapScrollPages: 3
+                tapScrollPages: 3,
+                tapScrollPagesParam: "scrollPages",
+                tapWaitMs: 6000,
+                tapPreSteps: [
+                    CapabilityUIStep(
+                        kind: .waitFor,
+                        locator: SemanticLocator(cssSelector: "[role='tab'], article[data-testid='tweet']"),
+                        timeoutMs: 8000
+                    ),
+                    CapabilityUIStep(
+                        kind: .click,
+                        locator: SemanticLocator(role: "tab", name: "For you"),
+                        settleMs: 1200,
+                        whenParam: "feed",
+                        whenEquals: "for_you"
+                    ),
+                    CapabilityUIStep(
+                        kind: .click,
+                        locator: SemanticLocator(role: "tab", name: "Following"),
+                        settleMs: 1200,
+                        whenParam: "feed",
+                        whenEquals: "following"
+                    ),
+                    CapabilityUIStep(
+                        kind: .click,
+                        locator: SemanticLocator(role: "tab", name: "For you"),
+                        settleMs: 1400,
+                        whenParam: "feed",
+                        whenEquals: "both"
+                    ),
+                    CapabilityUIStep(
+                        kind: .scroll,
+                        paramName: "scrollPages",
+                        value: "down",
+                        count: 2,
+                        pages: 1.4,
+                        settleMs: 350,
+                        whenParam: "feed",
+                        whenEquals: "both"
+                    ),
+                    CapabilityUIStep(
+                        kind: .click,
+                        locator: SemanticLocator(role: "tab", name: "Following"),
+                        settleMs: 1400,
+                        whenParam: "feed",
+                        whenEquals: "both"
+                    ),
+                ]
             ),
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(testId: "tweet", cssSelector: "article[data-testid='tweet']"),
                     timeoutMs: 8000
+                ),
+                CapabilityUIStep(
+                    kind: .click,
+                    locator: SemanticLocator(role: "tab", name: "For you"),
+                    settleMs: 1000,
+                    whenParam: "feed",
+                    whenEquals: "for_you"
+                ),
+                CapabilityUIStep(
+                    kind: .click,
+                    locator: SemanticLocator(role: "tab", name: "Following"),
+                    settleMs: 1000,
+                    whenParam: "feed",
+                    whenEquals: "following"
                 ),
                 CapabilityUIStep(
                     kind: .scroll,
@@ -91,12 +161,23 @@ public enum BuiltInCapabilities {
                     summary: "Maximum number of non-author replies to include.",
                     defaultValue: .int(20)
                 ),
+                CapabilityParamSpec(
+                    name: "scrollPages",
+                    type: .integer,
+                    required: false,
+                    summary: "Scroll iterations to run when loading thread replies.",
+                    defaultValue: .int(2)
+                ),
             ],
             rung1: Rung1Spec(
                 tapUrlSubstrings: ["/TweetDetail", "/TweetResultByRestId"],
+                allowedApiOrigins: ["https://api.x.com"],
                 graphqlOperationName: "TweetDetail",
+                graphqlBundleGlobals: ["webpackChunk_twitter_responsive_web"],
                 warmFetchEnabled: false,
-                tapScrollPages: 2
+                tapScrollPages: 2,
+                tapScrollPagesParam: "scrollPages",
+                tapWaitMs: 5000
             ),
             rung2Steps: [
                 CapabilityUIStep(
@@ -150,9 +231,13 @@ public enum BuiltInCapabilities {
             ],
             rung1: Rung1Spec(
                 tapUrlSubstrings: ["/Bookmarks"],
+                allowedApiOrigins: ["https://api.x.com"],
                 graphqlOperationName: "Bookmarks",
+                graphqlBundleGlobals: ["webpackChunk_twitter_responsive_web"],
                 warmFetchEnabled: false,
-                tapScrollPages: 2
+                tapScrollPages: 2,
+                tapScrollPagesParam: "scrollPages",
+                tapWaitMs: 5000
             ),
             rung2Steps: [
                 CapabilityUIStep(
@@ -238,11 +323,24 @@ public enum BuiltInCapabilities {
             summary: "Read keyword search volume, difficulty, CPC, click volume, and parent topic metrics from Ahrefs Keywords Explorer.",
             allowedOrigins: ["https://app.ahrefs.com"],
             entryPathTemplate: "/keywords-explorer",
+            entryPathRules: [
+                CapabilityEntryPathRule(
+                    whenParamPresent: "keyword",
+                    pathTemplate: "/keywords-explorer/google/{{country}}/overview?keyword={{keyword}}"
+                ),
+            ],
             safety: .read,
             subjectProbe: SubjectProbeSpec(
-                signedOutSelector: "input[type='password'], a[href*='user/login']"
+                signedOutSelector: "input[type='password'], a[href*='user/login']",
+                signedOutOrigins: ["https://auth.ahrefs.com"]
             ),
             parameters: [
+                CapabilityParamSpec(
+                    name: "keyword",
+                    type: .string,
+                    required: false,
+                    summary: "Seed keyword to open in Ahrefs Keywords Explorer overview."
+                ),
                 CapabilityParamSpec(
                     name: "country",
                     type: .string,
@@ -259,18 +357,30 @@ public enum BuiltInCapabilities {
                 ),
             ],
             rung1: Rung1Spec(
-                tapUrlSubstrings: ["keywords-explorer", "matching-terms", "overview"],
+                tapUrlSubstrings: [
+                    "/v4/keGetSearchVolumeGoogle",
+                    "/v4/keGetDifficulty",
+                    "/v4/keGetClicksGoogle",
+                    "/v4/keParentTopic",
+                    "/v4/keGetGlobalVolume",
+                    "/v4/keIdeasOverview",
+                    "/v4/keKeywordOverview",
+                    "keywords-explorer",
+                    "matching-terms",
+                    "overview",
+                ],
                 warmFetchEnabled: false,
-                tapScrollPages: 1
+                tapScrollPages: 0,
+                tapWaitMs: 7000
             ),
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .waitFor,
-                    locator: SemanticLocator(cssSelector: "table, [role='table'], [role='grid']"),
+                    locator: SemanticLocator(cssSelector: "h1, table, [role='table'], [role='grid']"),
                     timeoutMs: 8000
                 ),
             ],
-            rung2DomExtractorJS: tabularGridDomExtractorJS
+            rung2DomExtractorJS: ahrefsOverviewDomExtractorJS
         ),
         moduleSource: ahrefsKeywordsModuleJS,
         fixtures: ahrefsKeywordsFixtures
@@ -284,11 +394,26 @@ public enum BuiltInCapabilities {
             summary: "Read search query clicks, impressions, click-through rate, and average position from Google Search Console.",
             allowedOrigins: ["https://search.google.com"],
             entryPathTemplate: "/search-console/performance/search-analytics",
+            entryPathRules: [
+                CapabilityEntryPathRule(
+                    whenParamPresent: "site",
+                    pathTemplate: "/search-console/performance/search-analytics?resource_id={{site}}"
+                ),
+            ],
             safety: .read,
             subjectProbe: SubjectProbeSpec(
-                signedOutSelector: "input[type='email'], a[href*='ServiceLogin']"
+                handleSelector: "a[aria-label*='Google Account'], button[aria-label*='Google Account']",
+                handleAttribute: "aria-label",
+                signedOutSelector: "input[type='email'], a[href*='ServiceLogin']",
+                signedOutOrigins: ["https://accounts.google.com"]
             ),
             parameters: [
+                CapabilityParamSpec(
+                    name: "site",
+                    type: .string,
+                    required: false,
+                    summary: "Verified Search Console property (for example sc-domain:example.com or https://example.com/)."
+                ),
                 CapabilityParamSpec(
                     name: "maxRows",
                     type: .integer,
@@ -300,16 +425,17 @@ public enum BuiltInCapabilities {
             rung1: Rung1Spec(
                 tapUrlSubstrings: ["search-analytics", "SearchAnalytics", "performance"],
                 warmFetchEnabled: false,
-                tapScrollPages: 1
+                tapScrollPages: 0,
+                tapWaitMs: 2500
             ),
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .waitFor,
-                    locator: SemanticLocator(cssSelector: "table, [role='table'], [role='grid']"),
+                    locator: SemanticLocator(cssSelector: "table, [role='table'], [role='grid'], main"),
                     timeoutMs: 8000
                 ),
             ],
-            rung2DomExtractorJS: tabularGridDomExtractorJS
+            rung2DomExtractorJS: gscDomExtractorJS
         ),
         moduleSource: gscPerformanceQueriesModuleJS,
         fixtures: gscPerformanceQueriesFixtures
@@ -321,7 +447,8 @@ public enum BuiltInCapabilities {
         cookieName: "twid",
         handleSelector: "a[data-testid='AppTabBar_Profile_Link']",
         handleAttribute: "href",
-        signedOutSelector: "a[href='/login'], input[autocomplete='username']"
+        signedOutSelector: "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']",
+        signedOutOrigins: ["https://accounts.google.com"]
     )
 
     private static func makeId(_ raw: String) -> CapabilityId {
@@ -476,7 +603,93 @@ public enum BuiltInCapabilities {
     };
     """#
 
-    private static let tabularGridDomExtractorJS = #"""
+    private static let ahrefsOverviewDomExtractorJS = #"""
+    const grid = document.querySelector('table, [role="table"], [role="grid"]');
+    let headers = [];
+    let rows = [];
+    if (grid) {
+      let headerCells = Array.from(grid.querySelectorAll('thead th, [role="columnheader"]'));
+      if (headerCells.length === 0) {
+        const firstRow = grid.querySelector("tr");
+        if (firstRow) headerCells = Array.from(firstRow.querySelectorAll("th, td"));
+      }
+      headers = headerCells.slice(0, 32).map((cell) => (cell.innerText || cell.textContent || "").trim());
+      const rowNodes = Array.from(grid.querySelectorAll('tbody tr, [role="row"]')).slice(0, 300);
+      for (const row of rowNodes) {
+        if (row.querySelector('th, [role="columnheader"]')) continue;
+        const cells = Array.from(row.querySelectorAll('td, [role="gridcell"], [role="cell"]'))
+          .slice(0, 32)
+          .map((c) => (c.innerText || c.textContent || "").trim());
+        if (cells.length > 0 && cells.some((c) => c.length > 0)) {
+          rows.push(cells);
+        }
+      }
+    }
+
+    const lines = (document.body ? (document.body.innerText || "") : "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 200);
+    let overviewKeyword = "";
+    const h1 = document.querySelector("h1");
+    const h1Text = h1 ? (h1.innerText || h1.textContent || "").trim() : "";
+    const ovMatch = h1Text.match(/^Overview:\s*(.+)$/i);
+    if (ovMatch) {
+      overviewKeyword = ovMatch[1].trim();
+    } else {
+      const urlParams = new URLSearchParams(window.location.search || "");
+      overviewKeyword = (urlParams.get("keyword") || "").trim();
+    }
+    const lineAfter = (label) => {
+      const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());
+      return idx >= 0 && idx + 1 < lines.length ? lines[idx + 1] : null;
+    };
+    let cpcText = null;
+    let clicksText = null;
+    let parentTopicText = null;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!cpcText) {
+        const m = line.match(/^CPC\s+(\$?[\d.,]+)/i);
+        if (m) cpcText = m[1];
+      }
+      if (!clicksText) {
+        const m = line.match(/^Clicks\s*([\d.,]+\s*[KkMmBb]?)/i);
+        if (m) clicksText = m[1];
+      }
+      if (!parentTopicText && /Parent Topic$/i.test(line) && i + 1 < lines.length) {
+        parentTopicText = lines[i + 1];
+      }
+    }
+    const overview = overviewKeyword
+      ? {
+          keyword: overviewKeyword,
+          difficulty: lineAfter("Keyword Difficulty"),
+          volume: lineAfter("Search volume"),
+          cpc: cpcText,
+          clicks: clicksText,
+          parentTopic: parentTopicText
+        }
+      : null;
+
+    return {
+      containerFound: Boolean(grid || overview),
+      headers,
+      rows,
+      overview
+    };
+    """#
+
+    private static let gscDomExtractorJS = #"""
+    if (window.location && typeof window.location.pathname === "string" && window.location.pathname.includes("/not-verified")) {
+      return {
+        containerFound: false,
+        unverifiedProperty: true,
+        headers: [],
+        rows: []
+      };
+    }
     const grid = document.querySelector('table, [role="table"], [role="grid"]');
     if (!grid) {
       return { containerFound: false, headers: [], rows: [] };
@@ -1186,26 +1399,48 @@ public enum BuiltInCapabilities {
       return fallback;
     }
 
-    function unwrapNetworkBodies(payload) {
+    function unwrapNetworkEntries(payload) {
       if (payload === null || typeof payload !== "object") return [];
-      if (Array.isArray(payload)) {
-        const out = [];
-        for (const item of payload) {
-          if (!item || typeof item !== "object") continue;
-          if ("body" in item && ("url" in item || "status" in item || "sequence" in item)) {
-            if (item.body && typeof item.body === "object") out.push(item.body);
-          } else if (typeof item.responseBody === "string") {
-            try {
-              const parsed = JSON.parse(item.responseBody);
-              if (parsed && typeof parsed === "object") out.push(parsed);
-            } catch (_) {}
-          } else {
-            out.push(item);
+      const items = Array.isArray(payload) ? payload : [payload];
+      const out = [];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const url = typeof item.url === "string" ? item.url : "";
+        if ("body" in item && ("url" in item || "status" in item || "sequence" in item)) {
+          if (item.body !== null && item.body !== undefined && typeof item.body === "object") {
+            out.push({ url, body: item.body });
           }
+        } else if (typeof item.responseBody === "string") {
+          try {
+            const parsed = JSON.parse(item.responseBody);
+            if (parsed !== null && parsed !== undefined && typeof parsed === "object") {
+              out.push({ url, body: parsed });
+            }
+          } catch (_) {}
+        } else {
+          out.push({ url, body: item });
         }
-        return out;
       }
-      return [payload];
+      return out;
+    }
+
+    function unwrapOkTuple(body) {
+      if (Array.isArray(body) && body.length >= 2 && body[0] === "Ok") {
+        return body[1];
+      }
+      return null;
+    }
+
+    function decodeAhrefsInputParam(url) {
+      if (typeof url !== "string") return null;
+      const m = url.match(/[?&]input=([^&]+)/);
+      if (!m) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(m[1]));
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch (_) {
+        return null;
+      }
     }
 
     function parseMetricInt(raw) {
@@ -1270,43 +1505,165 @@ public enum BuiltInCapabilities {
       const maxRows = clampInt(params.maxRows, 25, 1, 500);
 
       if (envelope.mode === "project_network") {
-        const bodies = unwrapNetworkBodies(envelope.payload);
+        const entries = unwrapNetworkEntries(envelope.payload);
         let foundContainer = false;
         let resolvedCountry = defaultCountry;
         let inspectedCount = 0;
         const seen = new Set();
         const keywords = [];
 
-        for (const body of bodies) {
-          if (typeof body.country === "string" && body.country.trim().length > 0) {
-            resolvedCountry = body.country.trim().toLowerCase();
-          } else if (body.data && typeof body.data.country === "string" && body.data.country.trim().length > 0) {
-            resolvedCountry = body.data.country.trim().toLowerCase();
+        // Track live Ahrefs `/v4/ke*` tuple endpoints (`["Ok", {...}]`).
+        let primaryKeyword = typeof params.keyword === "string" ? params.keyword.trim() : "";
+        let primaryVolume = null;
+        let primaryDifficulty = null;
+        let primaryCpc = null;
+        let primaryClicks = null;
+        let primaryParentTopic = null;
+        let foundAhrefsV4 = false;
+        const v4Ideas = [];
+
+        for (const entry of entries) {
+          const url = entry.url || "";
+          const body = entry.body;
+
+          const inputObj = decodeAhrefsInputParam(url);
+          if (inputObj) {
+            if (!primaryKeyword && typeof inputObj.keyword === "string" && inputObj.keyword.trim().length > 0) {
+              primaryKeyword = inputObj.keyword.trim();
+            }
+            if (typeof inputObj.country === "string" && inputObj.country.trim().length > 0) {
+              resolvedCountry = inputObj.country.trim().toLowerCase();
+            }
           }
-          const rows = findKeywordRows(body);
-          if (!rows) continue;
+
+          const okPayload = unwrapOkTuple(body);
+          if (okPayload !== null && typeof okPayload === "object") {
+            if (url.includes("/v4/keKeywordOverview") && Array.isArray(okPayload) && okPayload[0] && typeof okPayload[0].keyword === "string") {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              if (!primaryKeyword) primaryKeyword = okPayload[0].keyword.trim();
+              continue;
+            }
+            if (url.includes("/v4/keGetSearchVolumeGoogle") || ("volume" in okPayload && "cpc_cents" in okPayload)) {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              if (okPayload.volume !== undefined) primaryVolume = parseMetricInt(okPayload.volume);
+              if (typeof okPayload.cpc_cents === "number" && Number.isFinite(okPayload.cpc_cents) && okPayload.cpc_cents >= 0) {
+                primaryCpc = Math.round(okPayload.cpc_cents) / 100;
+              }
+              continue;
+            }
+            if (url.includes("/v4/keGetDifficulty") || (okPayload.difficulty && typeof okPayload.difficulty === "object" && "difficulty" in okPayload.difficulty)) {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              const diffObj = okPayload.difficulty;
+              if (diffObj && typeof diffObj === "object" && diffObj.difficulty !== undefined) {
+                primaryDifficulty = parseMetricInt(diffObj.difficulty);
+              }
+              continue;
+            }
+            if (url.includes("/v4/keGetClicksGoogle") || ("clicks" in okPayload && "cps" in okPayload)) {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              if (okPayload.clicks !== undefined && okPayload.clicks !== null) {
+                primaryClicks = parseMetricInt(okPayload.clicks);
+              }
+              continue;
+            }
+            if (url.includes("/v4/keParentTopic") || (typeof okPayload.keyword === "string" && "link" in okPayload)) {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              primaryParentTopic = normalizeParentTopic(okPayload.keyword);
+              continue;
+            }
+            if (url.includes("/v4/keGetGlobalVolume") && Array.isArray(okPayload.volumePortionsByCountry)) {
+              foundAhrefsV4 = true;
+              inspectedCount += 1;
+              if (primaryVolume === null) {
+                const match = okPayload.volumePortionsByCountry.find(
+                  (c) => c && typeof c.country === "string" && c.country.toLowerCase() === resolvedCountry
+                );
+                if (match && match.volume !== undefined) {
+                  primaryVolume = parseMetricInt(match.volume);
+                }
+              }
+              continue;
+            }
+            if (url.includes("/v4/keIdeasOverview") && Array.isArray(okPayload.ideas)) {
+              foundAhrefsV4 = true;
+              for (const idea of okPayload.ideas) {
+                inspectedCount += 1;
+                if (!idea || typeof idea !== "object") continue;
+                const kw = String(idea.keyword || "").trim();
+                if (!kw) continue;
+                v4Ideas.push({
+                  keyword: kw,
+                  volume: parseMetricInt(idea.searches !== undefined ? idea.searches : idea.volume)
+                });
+              }
+              continue;
+            }
+          }
+
+          if (!Array.isArray(body)) {
+            if (typeof body.country === "string" && body.country.trim().length > 0) {
+              resolvedCountry = body.country.trim().toLowerCase();
+            } else if (body.data && typeof body.data.country === "string" && body.data.country.trim().length > 0) {
+              resolvedCountry = body.data.country.trim().toLowerCase();
+            }
+            const rows = findKeywordRows(body);
+            if (!rows) continue;
+            foundContainer = true;
+            for (const row of rows) {
+              inspectedCount += 1;
+              if (!row || typeof row !== "object") continue;
+              const kw = String(row.keyword || row.term || "").trim();
+              if (!kw) continue;
+              const key = kw.toLowerCase();
+              if (seen.has(key)) continue;
+              seen.add(key);
+              keywords.push({
+                keyword: kw,
+                volume: parseMetricInt(row.volume !== undefined ? row.volume : row.search_volume),
+                difficulty: parseMetricInt(
+                  row.difficulty !== undefined
+                    ? row.difficulty
+                    : (row.kd !== undefined ? row.kd : row.keyword_difficulty)
+                ),
+                cpc: parseCurrencyNumber(row.cpc),
+                clicks: parseMetricInt(row.clicks),
+                parentTopic: normalizeParentTopic(
+                  row.parentTopic !== undefined ? row.parentTopic : row.parent_topic
+                )
+              });
+            }
+          }
+        }
+
+        if (foundAhrefsV4 && !foundContainer) {
           foundContainer = true;
-          for (const row of rows) {
-            inspectedCount += 1;
-            if (!row || typeof row !== "object") continue;
-            const kw = String(row.keyword || row.term || "").trim();
-            if (!kw) continue;
-            const key = kw.toLowerCase();
+          if (primaryKeyword) {
+            seen.add(primaryKeyword.toLowerCase());
+            keywords.push({
+              keyword: primaryKeyword,
+              volume: primaryVolume,
+              difficulty: primaryDifficulty,
+              cpc: primaryCpc,
+              clicks: primaryClicks,
+              parentTopic: primaryParentTopic
+            });
+          }
+          for (const idea of v4Ideas) {
+            const key = idea.keyword.toLowerCase();
             if (seen.has(key)) continue;
             seen.add(key);
             keywords.push({
-              keyword: kw,
-              volume: parseMetricInt(row.volume !== undefined ? row.volume : row.search_volume),
-              difficulty: parseMetricInt(
-                row.difficulty !== undefined
-                  ? row.difficulty
-                  : (row.kd !== undefined ? row.kd : row.keyword_difficulty)
-              ),
-              cpc: parseCurrencyNumber(row.cpc),
-              clicks: parseMetricInt(row.clicks),
-              parentTopic: normalizeParentTopic(
-                row.parentTopic !== undefined ? row.parentTopic : row.parent_topic
-              )
+              keyword: idea.keyword,
+              volume: idea.volume,
+              difficulty: null,
+              cpc: null,
+              clicks: null,
+              parentTopic: null
             });
           }
         }
@@ -1327,51 +1684,73 @@ public enum BuiltInCapabilities {
 
       if (envelope.mode === "project_dom") {
         const dom = envelope.payload;
-        if (!dom || typeof dom !== "object" || dom.containerFound === false || !Array.isArray(dom.headers) || !Array.isArray(dom.rows)) {
-          return { ok: false, reason: "Missing Ahrefs keyword table in DOM payload." };
+        if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+          return { ok: false, reason: "Missing Ahrefs keyword table or overview card in DOM payload." };
         }
-        const headers = dom.headers.map((h) => String(h || "").trim().toLowerCase());
+        const headers = Array.isArray(dom.headers) ? dom.headers.map((h) => String(h || "").trim().toLowerCase()) : [];
         const idxKeyword = headers.findIndex((h) => h === "keyword" || h === "keywords" || h === "term");
-        if (idxKeyword === -1) {
-          return { ok: false, reason: "Keyword column header not found in Ahrefs DOM table." };
-        }
-        const idxVolume = headers.findIndex((h) => h === "volume" || h === "sv" || h === "search volume");
-        const idxDifficulty = headers.findIndex((h) => h === "kd" || h === "difficulty" || h === "keyword difficulty");
-        const idxCpc = headers.findIndex((h) => h === "cpc");
-        const idxClicks = headers.findIndex((h) => h === "clicks");
-        const idxParent = headers.findIndex((h) => h === "parent topic" || h === "parent");
-
-        const seen = new Set();
-        const keywords = [];
-        for (const cells of dom.rows) {
-          if (!Array.isArray(cells)) continue;
-          const kw = String(cells[idxKeyword] || "").trim();
-          if (!kw) continue;
-          const key = kw.toLowerCase();
-          if (seen.has(key)) continue;
-          seen.add(key);
-          keywords.push({
-            keyword: kw,
-            volume: idxVolume >= 0 ? parseMetricInt(cells[idxVolume]) : null,
-            difficulty: idxDifficulty >= 0 ? parseMetricInt(cells[idxDifficulty]) : null,
-            cpc: idxCpc >= 0 ? parseCurrencyNumber(cells[idxCpc]) : null,
-            clicks: idxClicks >= 0 ? parseMetricInt(cells[idxClicks]) : null,
-            parentTopic: idxParent >= 0 ? normalizeParentTopic(cells[idxParent]) : null
-          });
-        }
-
         const resolvedCountry = typeof dom.country === "string" && dom.country.trim().length > 0
           ? dom.country.trim().toLowerCase()
           : defaultCountry;
 
-        return {
-          ok: true,
-          inspectedCount: dom.rows.length,
-          output: {
-            country: resolvedCountry,
-            keywords: keywords.slice(0, maxRows)
+        if (idxKeyword >= 0 && Array.isArray(dom.rows)) {
+          const idxVolume = headers.findIndex((h) => h === "volume" || h === "sv" || h === "search volume");
+          const idxDifficulty = headers.findIndex((h) => h === "kd" || h === "difficulty" || h === "keyword difficulty");
+          const idxCpc = headers.findIndex((h) => h === "cpc");
+          const idxClicks = headers.findIndex((h) => h === "clicks");
+          const idxParent = headers.findIndex((h) => h === "parent topic" || h === "parent");
+
+          const seen = new Set();
+          const keywords = [];
+          for (const cells of dom.rows) {
+            if (!Array.isArray(cells)) continue;
+            const kw = String(cells[idxKeyword] || "").trim();
+            if (!kw) continue;
+            const key = kw.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            keywords.push({
+              keyword: kw,
+              volume: idxVolume >= 0 ? parseMetricInt(cells[idxVolume]) : null,
+              difficulty: idxDifficulty >= 0 ? parseMetricInt(cells[idxDifficulty]) : null,
+              cpc: idxCpc >= 0 ? parseCurrencyNumber(cells[idxCpc]) : null,
+              clicks: idxClicks >= 0 ? parseMetricInt(cells[idxClicks]) : null,
+              parentTopic: idxParent >= 0 ? normalizeParentTopic(cells[idxParent]) : null
+            });
           }
-        };
+
+          return {
+            ok: true,
+            inspectedCount: dom.rows.length,
+            output: {
+              country: resolvedCountry,
+              keywords: keywords.slice(0, maxRows)
+            }
+          };
+        }
+
+        if (dom.overview && typeof dom.overview === "object" && typeof dom.overview.keyword === "string" && dom.overview.keyword.trim().length > 0) {
+          const ov = dom.overview;
+          return {
+            ok: true,
+            inspectedCount: 1,
+            output: {
+              country: resolvedCountry,
+              keywords: [
+                {
+                  keyword: ov.keyword.trim(),
+                  volume: parseMetricInt(ov.volume),
+                  difficulty: parseMetricInt(ov.difficulty),
+                  cpc: parseCurrencyNumber(ov.cpc),
+                  clicks: parseMetricInt(ov.clicks),
+                  parentTopic: normalizeParentTopic(ov.parentTopic)
+                }
+              ]
+            }
+          };
+        }
+
+        return { ok: false, reason: "Keyword column header or overview card not found in Ahrefs DOM." };
       }
 
       if (envelope.mode === "build_fetch") {
@@ -1520,6 +1899,9 @@ public enum BuiltInCapabilities {
 
       if (envelope.mode === "project_dom") {
         const dom = envelope.payload;
+        if (dom && typeof dom === "object" && dom.unverifiedProperty === true) {
+          return { ok: false, reason: "Google Search Console property is not verified for this signed-in account." };
+        }
         if (!dom || typeof dom !== "object" || dom.containerFound === false || !Array.isArray(dom.headers) || !Array.isArray(dom.rows)) {
           return { ok: false, reason: "Missing Search Console query table in DOM payload." };
         }
@@ -2403,6 +2785,125 @@ public enum BuiltInCapabilities {
             ]),
             expectedInspectedCount: 2,
             expectedOutput: ahrefsExpectedOutput
+        ),
+        CapabilityFixture(
+            name: "network_ahrefs_v4_tuples",
+            mode: "project_network",
+            params: [
+                "keyword": .string("headless browser automation"),
+                "country": .string("us"),
+                "maxRows": .int(10),
+            ],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keGetSearchVolumeGoogle?input=%7B%22keyword%22%3A%22headless%20browser%20automation%22%2C%22country%22%3A%22us%22%7D"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .array([
+                        .string("Ok"),
+                        .object(["volume": .int(5400), "cpc_cents": .int(345)]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keGetDifficulty"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .array([
+                        .string("Ok"),
+                        .object(["difficulty": .object(["difficulty": .int(38), "shortage": .int(51)])]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keGetClicksGoogle"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .array([
+                        .string("Ok"),
+                        .object(["clicks": .int(4100), "cps": .double(0.76)]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keParentTopic"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .array([
+                        .string("Ok"),
+                        .object(["keyword": .string("browser automation"), "volume": .int(12000), "link": .object([:])]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keIdeasOverview"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .array([
+                        .string("Ok"),
+                        .object([
+                            "ideas": .array([
+                                .object(["keyword": .string("webkit profile isolation"), "searches": .int(620)]),
+                            ]),
+                            "numberOfIdeas": .int(1),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 5,
+            expectedOutput: .object([
+                "country": .string("us"),
+                "keywords": .array([
+                    .object([
+                        "keyword": .string("headless browser automation"),
+                        "volume": .int(5400),
+                        "difficulty": .int(38),
+                        "cpc": .double(3.45),
+                        "clicks": .int(4100),
+                        "parentTopic": .string("browser automation"),
+                    ]),
+                    .object([
+                        "keyword": .string("webkit profile isolation"),
+                        "volume": .int(620),
+                        "difficulty": .null,
+                        "cpc": .null,
+                        "clicks": .null,
+                        "parentTopic": .null,
+                    ]),
+                ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "dom_ahrefs_overview_card",
+            mode: "project_dom",
+            params: [
+                "keyword": .string("headless browser automation"),
+                "country": .string("us"),
+                "maxRows": .int(10),
+            ],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "headers": .array([]),
+                "rows": .array([]),
+                "overview": .object([
+                    "keyword": .string("headless browser automation"),
+                    "volume": .string("5.4K"),
+                    "difficulty": .string("38"),
+                    "cpc": .string("$3.45"),
+                    "clicks": .string("4.1K"),
+                    "parentTopic": .string("browser automation"),
+                ]),
+            ]),
+            expectedInspectedCount: 1,
+            expectedOutput: .object([
+                "country": .string("us"),
+                "keywords": .array([
+                    .object([
+                        "keyword": .string("headless browser automation"),
+                        "volume": .int(5400),
+                        "difficulty": .int(38),
+                        "cpc": .double(3.45),
+                        "clicks": .int(4100),
+                        "parentTopic": .string("browser automation"),
+                    ]),
+                ]),
+            ])
         ),
     ]
 
