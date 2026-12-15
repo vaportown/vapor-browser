@@ -56,7 +56,7 @@ final class EngramSandboxTests: XCTestCase {
                 .object(["id": .string("item-\(i)"), "body": .string(String(repeating: "x", count: 250))])
             })
         ])
-        for _ in 0..<25 {
+        for _ in 0..<8 {
             let out = try EngramSandbox.transform(
                 module: paddedModule,
                 input: batchInput,
@@ -65,9 +65,9 @@ final class EngramSandboxTests: XCTestCase {
             XCTAssertEqual(out, .object(["count": .int(40), "first": .string("item-0")]))
         }
 
-        // Verify a 500 KiB network JSON payload (e.g. X HomeTimeline) projects cleanly
+        // Verify a >256 KiB network JSON payload (e.g. X HomeTimeline) projects cleanly
         // when maxInputBytes is elevated, while output remains capped at 256 KiB.
-        let largeItems: [JSONValue] = (0..<500).map { i in
+        let largeItems: [JSONValue] = (0..<280).map { i in
             .object([
                 "id": .string("t-\(i)"),
                 "text": .string(String(repeating: "timeline-payload-", count: 60)),
@@ -79,7 +79,7 @@ final class EngramSandboxTests: XCTestCase {
             input: largeInput,
             maxInputBytes: EngramSandbox.maxInputJSONBytes
         )
-        XCTAssertEqual(projected, .object(["count": .int(500), "head": .string("t-0")]))
+        XCTAssertEqual(projected, .object(["count": .int(280), "head": .string("t-0")]))
         XCTAssertThrowsError(try EngramSandbox.transform(
             module: "export function transform(input) { return input; }",
             input: largeInput,

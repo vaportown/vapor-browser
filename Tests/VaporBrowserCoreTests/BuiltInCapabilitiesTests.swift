@@ -28,19 +28,37 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         }
     }
 
-    func testEveryStarterPackagePassesOfflineFixtureGrading() throws {
-        for package in BuiltInCapabilities.all {
-            let report = try SiteCapabilityStore.grade(package: package)
+    func testEveryStarterPackagePassesOfflineFixtureGrading() async throws {
+        let packages = BuiltInCapabilities.all
+        let outcomes = try await withThrowingTaskGroup(
+            of: (CapabilityId, CapabilityGradeReport).self,
+            returning: [(CapabilityId, CapabilityGradeReport)].self
+        ) { group in
+            for package in packages {
+                group.addTask {
+                    (package.manifest.id, try SiteCapabilityStore.grade(package: package))
+                }
+            }
+            var collected: [(CapabilityId, CapabilityGradeReport)] = []
+            collected.reserveCapacity(packages.count)
+            for try await result in group {
+                collected.append(result)
+            }
+            return collected
+        }
+
+        XCTAssertEqual(outcomes.count, packages.count)
+        for (id, report) in outcomes {
             XCTAssertTrue(
                 report.passed,
-                "Capability \(package.manifest.id) failed grading: \(report.results)"
+                "Capability \(id) failed grading: \(report.results)"
             )
             XCTAssertGreaterThan(report.totalFixtures, 0)
             XCTAssertEqual(report.passedFixtures, report.totalFixtures)
             for fixtureResult in report.results {
                 XCTAssertTrue(
                     fixtureResult.passed,
-                    "Fixture \(fixtureResult.name) on \(package.manifest.id) failed: \(fixtureResult.detail ?? "")"
+                    "Fixture \(fixtureResult.name) on \(id) failed: \(fixtureResult.detail ?? "")"
                 )
             }
         }

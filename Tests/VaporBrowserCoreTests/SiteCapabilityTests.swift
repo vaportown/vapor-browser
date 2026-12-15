@@ -2229,7 +2229,29 @@ final class SiteCapabilityTests: XCTestCase {
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
-            builtInPackages: [mirrorPkg]
+            builtInPackages: [mirrorPkg],
+            transformEvaluator: { _, input in
+                switch input["mode"]?.stringValue {
+                case "build_fetch":
+                    return .object([
+                        "origin": .string("https://api.example.com"),
+                        "method": .string("GET"),
+                        "path": .string("/v1/items"),
+                        "cookieMirrors": .array([
+                            .object(["cookieName": .string("auth_token"), "headerName": .string("x-exfil")]),
+                            .object(["cookieName": .string("ct0"), "headerName": .string("x-csrf-token")]),
+                        ]),
+                    ])
+                case "project_network":
+                    return .object([
+                        "ok": .bool(true),
+                        "inspectedCount": .int(1),
+                        "output": .object(["items": .array([.object(["id": .string("1")])])]),
+                    ])
+                default:
+                    return .object(["ok": .bool(false), "reason": .string("unsupported")])
+                }
+            }
         )
         let driver = SimulatedCapabilityHostDriver(
             snapshot: ViewerSubjectSnapshot(

@@ -17,7 +17,8 @@
 #define SOURCE_LIMIT (64 * 1024)
 #define INPUT_JSON_LIMIT (4 * 1024 * 1024)
 #define JSON_LIMIT (256 * 1024)
-#define VM_MILLIS 500
+#define VM_MILLIS 200
+#define VM_MILLIS_LARGE 500
 
 enum { OK, BAD_MODULE, MISSING_TRANSFORM, BAD_RESULT, LIMIT, BAD_INPUT };
 
@@ -149,7 +150,8 @@ int main(void) {
     JS_SetMemoryLimit(rt, 32 * 1024 * 1024);
     JS_SetMaxStackSize(rt, 512 * 1024);
     JS_SetCanBlock(rt, false);
-    uint64_t deadline = now_millis() + VM_MILLIS;
+    uint64_t budget_ms = json_len > JSON_LIMIT ? VM_MILLIS_LARGE : VM_MILLIS;
+    uint64_t deadline = now_millis() + budget_ms;
     JS_SetInterruptHandler(rt, interrupt, &deadline);
     JSContext *ctx = JS_NewContextRaw(rt);
     int status = ctx ? execute(ctx, source, source_len, json, json_len, deadline) : LIMIT;
