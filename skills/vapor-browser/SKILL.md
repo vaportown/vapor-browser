@@ -65,9 +65,9 @@ Use the `browser_read` MCP tool for linked tables with named columns. Pin `table
 
 ## Site capabilities and virtualized scrolling
 
-Scroll virtualized timelines and data grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
+Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-Inspect and run versioned 4-rung site capabilities (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`, plus packages installed under `~/.config/vapor-browser/capabilities/`):
+Inspect and run versioned 4-rung site capabilities (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list [--domain x]
@@ -78,7 +78,7 @@ vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship not
 vapor-browser op confirm <planId>
 ```
 
-Read capabilities try structured page tools and passive same-origin JSON responses first, fall back monotonically to semantic UI steps and isolated-world DOM extraction when schemas drift, and persist keyed SQLite receipts (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) verify the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and never fall back to a second rung after dispatch begins.
+Read capabilities try page tools and passive same-origin JSON responses first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
 
 ## Vision fallback (`<canvas>` and custom widgets)
 

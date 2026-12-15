@@ -18,19 +18,19 @@ public actor SiteCapabilityStore {
     static let writePlanTTLMs: UInt64 = 15 * 60 * 1000
 
     private static let redactedPlaceholder = "[REDACTED]"
-    private static let sensitiveFieldNames: Set<String> = [
+    private static let sensitiveNormalizedKeys: Set<String> = [
         "authorization",
         "cookie",
-        "set_cookie",
-        "access_token",
-        "refresh_token",
-        "auth_token",
-        "session_token",
-        "csrf_token",
-        "x_csrf_token",
-        "api_key",
+        "setcookie",
+        "accesstoken",
+        "refreshtoken",
+        "authtoken",
+        "sessiontoken",
+        "idtoken",
+        "csrftoken",
+        "xcsrftoken",
         "apikey",
-        "client_secret",
+        "clientsecret",
         "password",
         "secret",
         "bearer",
@@ -40,6 +40,7 @@ public actor SiteCapabilityStore {
     private let historyStore: BrowserHistoryStore
     private let builtInPackagesById: [CapabilityId: CapabilityPackage]
     private let transformEvaluator: @Sendable (String, JSONValue) throws -> JSONValue
+    private let clock: @Sendable () -> UInt64
 
     public init(
         capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
@@ -52,7 +53,8 @@ public actor SiteCapabilityStore {
             builtInPackages: builtInPackages,
             transformEvaluator: { module, input in
                 try EngramSandbox.transform(module: module, input: input)
-            }
+            },
+            clock: { SiteCapabilityStore.currentTimeMs() }
         )
     }
 
@@ -60,7 +62,8 @@ public actor SiteCapabilityStore {
         capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
         historyStore: BrowserHistoryStore = .shared,
         builtInPackages: [CapabilityPackage]? = nil,
-        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue,
+        clock: @escaping @Sendable () -> UInt64 = { SiteCapabilityStore.currentTimeMs() }
     ) {
         self.capabilitiesRootURL = capabilitiesRootURL
         self.historyStore = historyStore
@@ -71,6 +74,7 @@ public actor SiteCapabilityStore {
         }
         self.builtInPackagesById = catalog
         self.transformEvaluator = transformEvaluator
+        self.clock = clock
     }
 
     // MARK: - Nonisolated Utilities & Offline Grading
@@ -106,8 +110,9 @@ public actor SiteCapabilityStore {
                 let normalizedKey = key
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                     .lowercased()
-                    .replacingOccurrences(of: "-", with: "_")
-                if sensitiveFieldNames.contains(normalizedKey) {
+                    .replacingOccurrences(of: "-", with: "")
+                    .replacingOccurrences(of: "_", with: "")
+                if sensitiveNormalizedKeys.contains(normalizedKey) {
                     scrubbed[key] = .string(redactedPlaceholder)
                 } else {
                     scrubbed[key] = scrubSecrets(child)
@@ -535,7 +540,9 @@ public actor SiteCapabilityStore {
                             scrollPages: rung1.tapScrollPages
                         )
                         let parsedBodies: [JSONValue] = exchanges.compactMap { exchange in
-                            guard let data = exchange.responseBody.data(using: .utf8),
+                            guard let exURL = URL(string: exchange.url),
+                                  (try? LearnedWorkflow.origin(of: exURL)) == observedOrigin,
+                                  let data = exchange.responseBody.data(using: .utf8),
                                   let json = try? JSONDecoder().decode(JSONValue.self, from: data)
                             else {
                                 return nil
@@ -618,6 +625,7 @@ public actor SiteCapabilityStore {
                         ) {
                             let response = try await driver.executeWarmFetch(
                                 tabId: tabId,
+                                expectedOrigin: observedOrigin,
                                 request: warmRequest
                             )
                             if (200..<300).contains(response.status),
@@ -940,8 +948,9 @@ public actor SiteCapabilityStore {
     public func confirm(
         request: CapabilityConfirmRequest,
         driver: any SiteCapabilityHostDriver,
-        nowMs: UInt64 = SiteCapabilityStore.currentTimeMs()
+        nowMs: UInt64? = nil
     ) async throws -> CapabilityReceipt {
+        let initialNowMs = nowMs ?? clock()
         let trimmedPlanId = request.planId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let planUUID = UUID(uuidString: trimmedPlanId) else {
             throw SiteCapabilityProblem("Invalid write plan identifier '\(request.planId)'.")
@@ -1023,7 +1032,7 @@ public actor SiteCapabilityStore {
                     liveScope: liveScope,
                     evidence: evidence,
                     receipt: updatedReceipt,
-                    nowMs: nowMs
+                    nowMs: nowMs ?? clock()
                 )
             }
         }
@@ -1033,7 +1042,7 @@ public actor SiteCapabilityStore {
             return try await historyStore.cancelCapabilityWrite(
                 planId: planUUID,
                 reason: "cancelled",
-                nowMs: nowMs
+                nowMs: initialNowMs
             )
         }
 
@@ -1043,7 +1052,7 @@ public actor SiteCapabilityStore {
                 "Write plan '\(planUUID.uuidString)' cannot dispatch from phase '\(stored.ledgerPhase.rawValue)'."
             )
         }
-        guard nowMs < stored.plan.expiresAt else {
+        guard initialNowMs < stored.plan.expiresAt else {
             throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' has expired.")
         }
 
@@ -1091,19 +1100,58 @@ public actor SiteCapabilityStore {
                 driver: driver
             )
 
+            var activeSnapshot = snapshot
+            var activeOrigin = observedOrigin
+            var activeScope = liveScope
             if request.promptInWindow {
                 let approvedInWindow = try await driver.promptWriteApproval(
                     tabId: tabId,
                     capability: manifest.id,
                     summary: stored.summary
                 )
+                let postPromptNowMs = nowMs ?? clock()
                 if !approvedInWindow {
                     return try await historyStore.cancelCapabilityWrite(
                         planId: planUUID,
                         reason: "declined_in_window",
-                        nowMs: nowMs
+                        nowMs: postPromptNowMs
                     )
                 }
+                // Re-probe viewer subject and origin after interactive approval before committing dispatch.
+                let postSnapshot = try await driver.probeSubject(
+                    tabId: tabId,
+                    expectedOrigin: stored.plan.scope.origin,
+                    probe: manifest.subjectProbe
+                )
+                guard !postSnapshot.signedOut else {
+                    throw SiteCapabilityProblem(
+                        "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                    )
+                }
+                guard let postSubject = Self.resolveWriteSubject(from: postSnapshot) else {
+                    throw SiteCapabilityProblem("Write confirmation requires an observable signed-in subject.")
+                }
+                let postOrigin = Self.normalizedOriginOrRaw(postSnapshot.origin)
+                let postScope = try Self.makeLiveWriteScope(
+                    profile: stored.plan.scope.profile,
+                    origin: postOrigin,
+                    subject: postSubject,
+                    capability: manifest.id.rawValue,
+                    revision: package.revisionDigest
+                )
+                guard postScope == stored.plan.scope else {
+                    throw SiteCapabilityProblem(
+                        "Live viewer subject '\(postScope.subject)' on '\(postScope.origin)' changed during confirmation for write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                    )
+                }
+                activeSnapshot = postSnapshot
+                activeOrigin = postOrigin
+                activeScope = postScope
+            }
+
+            let dispatchNowMs = nowMs ?? clock()
+            guard dispatchNowMs < stored.plan.expiresAt else {
+                throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' expired before dispatch.")
             }
 
             // Durably commit EngramLedger `dispatched` checkpoint and `.unknown` receipt
@@ -1113,9 +1161,9 @@ public actor SiteCapabilityStore {
                 capability: manifest.id,
                 revisionDigest: package.revisionDigest,
                 profile: stored.plan.scope.profile,
-                origin: observedOrigin,
-                subject: snapshot.subject ?? liveSubject,
-                handle: snapshot.handle ?? stored.receipt.handle,
+                origin: activeOrigin,
+                subject: activeSnapshot.subject ?? activeScope.subject,
+                handle: activeSnapshot.handle ?? stored.receipt.handle,
                 state: .unknown,
                 rungUsed: chosenTransport.rung,
                 degradedFrom: [],
@@ -1126,9 +1174,9 @@ public actor SiteCapabilityStore {
             )
             try await historyStore.beginCapabilityWriteDispatch(
                 plan: stored.plan,
-                liveScope: liveScope,
+                liveScope: activeScope,
                 preDispatchReceipt: preDispatchReceipt,
-                nowMs: nowMs
+                nowMs: dispatchNowMs
             )
 
             // Execute at most ONE rung (`writeBailoutForbidden`: never fall back after `beginDispatch`).
@@ -1141,6 +1189,7 @@ public actor SiteCapabilityStore {
                 case .warmFetch(let warmRequest):
                     let response = try await driver.executeWarmFetch(
                         tabId: tabId,
+                        expectedOrigin: activeOrigin,
                         request: warmRequest
                     )
                     let decodedBody = response.body.data(using: .utf8)
@@ -1155,7 +1204,7 @@ public actor SiteCapabilityStore {
                 case .uiMacro:
                     macroPayload = try await driver.executeUIMacro(
                         tabId: tabId,
-                        origin: observedOrigin,
+                        origin: activeOrigin,
                         steps: manifest.rung2Steps,
                         params: stored.params,
                         domExtractorJS: manifest.rung2DomExtractorJS
@@ -1184,6 +1233,7 @@ public actor SiteCapabilityStore {
                 )
                 let parsed = Self.parseReadbackVerification(verified)
                 let scrubbedOutput = parsed.output.map(Self.scrubSecrets)
+                let settleNowMs = nowMs ?? clock()
 
                 switch parsed.evidence {
                 case .applied:
@@ -1192,9 +1242,9 @@ public actor SiteCapabilityStore {
                         capability: manifest.id,
                         revisionDigest: package.revisionDigest,
                         profile: stored.plan.scope.profile,
-                        origin: observedOrigin,
-                        subject: snapshot.subject ?? liveSubject,
-                        handle: snapshot.handle ?? stored.receipt.handle,
+                        origin: activeOrigin,
+                        subject: activeSnapshot.subject ?? activeScope.subject,
+                        handle: activeSnapshot.handle ?? stored.receipt.handle,
                         state: .ok,
                         rungUsed: chosenTransport.rung,
                         degradedFrom: [],
@@ -1205,10 +1255,10 @@ public actor SiteCapabilityStore {
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
-                        liveScope: liveScope,
+                        liveScope: activeScope,
                         evidence: .applied,
                         receipt: okReceipt,
-                        nowMs: nowMs
+                        nowMs: settleNowMs
                     )
 
                 case .definitivelyAbsent:
@@ -1217,9 +1267,9 @@ public actor SiteCapabilityStore {
                         capability: manifest.id,
                         revisionDigest: package.revisionDigest,
                         profile: stored.plan.scope.profile,
-                        origin: observedOrigin,
-                        subject: snapshot.subject ?? liveSubject,
-                        handle: snapshot.handle ?? stored.receipt.handle,
+                        origin: activeOrigin,
+                        subject: activeSnapshot.subject ?? activeScope.subject,
+                        handle: activeSnapshot.handle ?? stored.receipt.handle,
                         state: .failed,
                         rungUsed: chosenTransport.rung,
                         degradedFrom: [],
@@ -1230,10 +1280,10 @@ public actor SiteCapabilityStore {
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
-                        liveScope: liveScope,
+                        liveScope: activeScope,
                         evidence: .definitivelyAbsent,
                         receipt: absentReceipt,
-                        nowMs: nowMs
+                        nowMs: settleNowMs
                     )
 
                 case .unknown:
@@ -1242,9 +1292,9 @@ public actor SiteCapabilityStore {
                         capability: manifest.id,
                         revisionDigest: package.revisionDigest,
                         profile: stored.plan.scope.profile,
-                        origin: observedOrigin,
-                        subject: snapshot.subject ?? liveSubject,
-                        handle: snapshot.handle ?? stored.receipt.handle,
+                        origin: activeOrigin,
+                        subject: activeSnapshot.subject ?? activeScope.subject,
+                        handle: activeSnapshot.handle ?? stored.receipt.handle,
                         state: .unknown,
                         rungUsed: chosenTransport.rung,
                         degradedFrom: [],
@@ -1255,23 +1305,24 @@ public actor SiteCapabilityStore {
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
-                        liveScope: liveScope,
+                        liveScope: activeScope,
                         evidence: .unknown,
                         receipt: unknownReceipt,
-                        nowMs: nowMs
+                        nowMs: settleNowMs
                     )
                 }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
+                let settleNowMs = nowMs ?? clock()
                 let indeterminateReceipt = CapabilityReceipt(
                     key: stored.receipt.key,
                     capability: manifest.id,
                     revisionDigest: package.revisionDigest,
                     profile: stored.plan.scope.profile,
-                    origin: observedOrigin,
-                    subject: snapshot.subject ?? liveSubject,
-                    handle: snapshot.handle ?? stored.receipt.handle,
+                    origin: activeOrigin,
+                    subject: activeSnapshot.subject ?? activeScope.subject,
+                    handle: activeSnapshot.handle ?? stored.receipt.handle,
                     state: .unknown,
                     rungUsed: chosenTransport.rung,
                     degradedFrom: [],
@@ -1282,10 +1333,10 @@ public actor SiteCapabilityStore {
                 )
                 return try await historyStore.reconcileCapabilityWrite(
                     plan: stored.plan,
-                    liveScope: liveScope,
+                    liveScope: activeScope,
                     evidence: .unknown,
                     receipt: indeterminateReceipt,
-                    nowMs: nowMs
+                    nowMs: settleNowMs
                 )
             }
         }
@@ -1395,14 +1446,14 @@ public actor SiteCapabilityStore {
         return try transformEvaluator(package.moduleSource, envelope)
     }
 
-    private func withAcquiredTab<T>(
+    private func withAcquiredTab(
         driver: any SiteCapabilityHostDriver,
         profile: String,
         explicitTabId: String?,
         origin: String,
         entryPath: String?,
-        operation: (String) async throws -> T
-    ) async throws -> T {
+        operation: (String) async throws -> CapabilityReceipt
+    ) async throws -> CapabilityReceipt {
         let acquired = try await driver.acquireTab(
             profile: profile,
             explicitTabId: explicitTabId,
@@ -1411,7 +1462,8 @@ public actor SiteCapabilityStore {
         )
         do {
             let output = try await operation(acquired.tabId)
-            if acquired.openedTemporary {
+            // Keep temporary tabs open when a human sign-in handoff was requested on that tab.
+            if acquired.openedTemporary, output.state != .handoffRequired {
                 await driver.releaseTemporaryTab(tabId: acquired.tabId)
             }
             return output
@@ -1574,32 +1626,31 @@ public actor SiteCapabilityStore {
         guard fd >= 0 else {
             throw SiteCapabilityProblem("Cannot create temporary capability file '\(filename)'.")
         }
+        var fdClosed = false
         defer {
+            if !fdClosed {
+                close(fd)
+            }
             unlink(tempURL.path)
         }
 
-        do {
-            try data.withUnsafeBytes { rawBuffer in
-                guard let base = rawBuffer.baseAddress else { return }
-                var written = 0
-                while written < rawBuffer.count {
-                    let count = write(fd, base.advanced(by: written), rawBuffer.count - written)
-                    if count < 0 && errno == EINTR { continue }
-                    guard count > 0 else {
-                        throw SiteCapabilityProblem("Failed writing capability file '\(filename)'.")
-                    }
-                    written += count
+        try data.withUnsafeBytes { rawBuffer in
+            guard let base = rawBuffer.baseAddress else { return }
+            var written = 0
+            while written < rawBuffer.count {
+                let count = write(fd, base.advanced(by: written), rawBuffer.count - written)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else {
+                    throw SiteCapabilityProblem("Failed writing capability file '\(filename)'.")
                 }
+                written += count
             }
-            guard fchmod(fd, 0o600) == 0, fsync(fd) == 0 else {
-                close(fd)
-                throw SiteCapabilityProblem("Failed syncing capability file '\(filename)'.")
-            }
-            close(fd)
-        } catch {
-            close(fd)
-            throw error
         }
+        guard fchmod(fd, 0o600) == 0, fsync(fd) == 0 else {
+            throw SiteCapabilityProblem("Failed syncing capability file '\(filename)'.")
+        }
+        fdClosed = true
+        close(fd)
 
         guard rename(tempURL.path, destinationURL.path) == 0 else {
             throw SiteCapabilityProblem("Failed committing capability file '\(filename)'.")
@@ -1801,17 +1852,12 @@ public actor SiteCapabilityStore {
     }
 
     private nonisolated static func isSafeSameOriginRelativePath(_ path: String) -> Bool {
-        guard path.hasPrefix("/"),
-              !path.hasPrefix("//"),
-              !path.hasPrefix("/\\"),
-              !path.contains("\r"),
-              !path.contains("\n"),
-              path.utf8.count <= 2048
+        guard path.utf8.count <= 2048,
+              CapabilityManifest.isSafeRelativePathTemplate(path)
         else {
             return false
         }
-        let pathOnly = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path)
-        return !pathOnly.split(separator: "/").contains { $0 == "." || $0 == ".." }
+        return true
     }
 
     private nonisolated static func normalizedOriginOrRaw(_ rawOrigin: String) -> String {
@@ -2131,15 +2177,23 @@ public actor SiteCapabilityStore {
     private nonisolated static func parseReadbackVerification(
         _ value: JSONValue
     ) -> (evidence: EngramReadback, output: JSONValue?) {
-        let statusCandidate: String? = value.stringValue
-            ?? value["status"]?.stringValue
-            ?? value["evidence"]?.stringValue
-            ?? value["readback"]?.stringValue
-            ?? value["outcome"]?.stringValue
-            ?? value["output"]?["status"]?.stringValue
-            ?? value["output"]?["evidence"]?.stringValue
-            ?? value["output"]?["readback"]?.stringValue
-            ?? value["output"]?["outcome"]?.stringValue
+        var statusCandidate: String? = value.stringValue
+        if statusCandidate == nil, let dict = value.objectValue {
+            for key in ["status", "evidence", "readback", "outcome"] {
+                if let str = dict[key]?.stringValue {
+                    statusCandidate = str
+                    break
+                }
+            }
+            if statusCandidate == nil, let nested = dict["output"]?.objectValue {
+                for key in ["status", "evidence", "readback", "outcome"] {
+                    if let str = nested[key]?.stringValue {
+                        statusCandidate = str
+                        break
+                    }
+                }
+            }
+        }
 
         let normalized = statusCandidate?
             .trimmingCharacters(in: .whitespacesAndNewlines)

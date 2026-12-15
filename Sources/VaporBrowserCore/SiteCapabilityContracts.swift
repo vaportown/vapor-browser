@@ -279,7 +279,7 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
     }
 }
 
-///Bounded Rung 2 UI interaction step.
+/// Bounded Rung 2 UI interaction step.
 public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Equatable, Sendable {
         case navigate
@@ -440,8 +440,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             }
         }
         if let entryPathTemplate, !entryPathTemplate.isEmpty {
-            guard entryPathTemplate.hasPrefix("/"), !entryPathTemplate.contains(".."), entryPathTemplate.utf8.count <= 512 else {
-                throw SiteCapabilityProblem("entryPathTemplate on '\(id)' must be a relative path starting with '/'.")
+            guard Self.isSafeRelativePathTemplate(entryPathTemplate), entryPathTemplate.utf8.count <= 512 else {
+                throw SiteCapabilityProblem("entryPathTemplate on '\(id)' must be a safe relative path starting with '/'.")
             }
         }
         let paramNames = parameters.map(\.name)
@@ -468,8 +468,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         for step in rung2Steps {
             switch step.kind {
             case .navigate:
-                guard let path = step.pathTemplate, path.hasPrefix("/"), !path.contains("..") else {
-                    throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a relative pathTemplate starting with '/'.")
+                guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
+                    throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
                 }
             case .click, .fill, .waitFor:
                 guard step.locator?.isNonEmpty == true else {
@@ -479,6 +479,21 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 break
             }
         }
+    }
+
+    public static func isSafeRelativePathTemplate(_ path: String) -> Bool {
+        guard path.hasPrefix("/"),
+              !path.hasPrefix("//"),
+              !path.contains("\\"),
+              !path.contains("://"),
+              !path.contains(".."),
+              !path.lowercased().contains("%2e"),
+              path.utf8.allSatisfy({ (0x21...0x7E).contains($0) })
+        else {
+            return false
+        }
+        let pathOnly = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path)
+        return !pathOnly.split(separator: "/").contains { $0 == "." || $0 == ".." }
     }
 }
 
@@ -1011,6 +1026,7 @@ public protocol SiteCapabilityHostDriver: Sendable {
     /// Executes an in-tab same-origin `fetch()` (Rung 1b) without copying cookies out of WebKit.
     func executeWarmFetch(
         tabId: String,
+        expectedOrigin: String,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse
 

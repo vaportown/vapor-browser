@@ -1442,7 +1442,10 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
 
     case "op":
-        return runSiteCapabilityCLI(args: args, daemonURL: base, hasExplicitDaemonURL: flagValue("--url", in: args) != nil)
+        let envDaemonURL = ProcessInfo.processInfo.environment["VAPOR_BROWSER_URL"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let explicitDaemon = flagValue("--url", in: args) != nil || !envDaemonURL.isEmpty
+        return runSiteCapabilityCLI(args: args, daemonURL: base, hasExplicitDaemonURL: explicitDaemon)
 
     case "wait":
         let pos = positionalArgs(in: args, valueFlags: ["--url", "--selector", "--text", "--timeout"])

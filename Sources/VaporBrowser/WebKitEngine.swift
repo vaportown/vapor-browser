@@ -533,7 +533,10 @@ final class TabHandle {
             ))
             self.footerView.showWebAuthnBlockedNotice(notice)
         }
-        delegate.onMainFrameNavigationStart = { [weak passkeyBridge] in passkeyBridge?.cancelAll() }
+        delegate.onMainFrameNavigationStart = { [weak self, weak passkeyBridge] in
+            passkeyBridge?.cancelAll()
+            self?.networkTapExchanges.removeAll()
+        }
         delegate.onURLChange = { [weak self] url in
             self?.footerView.updateLocation(url: url)
         }
@@ -1462,9 +1465,8 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     func bumpSnapshotEpochOnScroll(tabId: String) {
-        if let currentURL = tabs[tabId]?.webView.url?.absoluteString {
-            _ = try? ledger.navigate(tabId: tabId, url: currentURL)
-        }
+        let currentURL = tabs[tabId]?.webView.url?.absoluteString ?? ""
+        _ = try? ledger.navigate(tabId: tabId, url: currentURL)
     }
 
     func invalidateWorkflowRefs(_ handle: TabHandle) throws {

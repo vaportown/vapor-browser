@@ -54,6 +54,7 @@ public enum BuiltInCapabilities {
                 ),
                 CapabilityUIStep(
                     kind: .scroll,
+                    paramName: "scrollPages",
                     value: "down",
                     count: 3,
                     pages: 1.4,
@@ -163,6 +164,7 @@ public enum BuiltInCapabilities {
                 ),
                 CapabilityUIStep(
                     kind: .scroll,
+                    paramName: "scrollPages",
                     value: "down",
                     count: 2,
                     pages: 1.4,
@@ -191,12 +193,6 @@ public enum BuiltInCapabilities {
                     type: .string,
                     required: true,
                     summary: "Post body up to 280 characters."
-                ),
-                CapabilityParamSpec(
-                    name: "replyToTweetId",
-                    type: .string,
-                    required: false,
-                    summary: "Optional status identifier when replying to a target post."
                 ),
             ],
             rung2Steps: [

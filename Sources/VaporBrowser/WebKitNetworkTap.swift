@@ -106,14 +106,11 @@ enum WebKitNetworkTap {
             let mimeType = (body["mimeType"] as? String) ?? "application/json"
 
             guard let parsedURL = URL(string: url),
-                  let exchangeOrigin = try? LearnedWorkflow.origin(of: parsedURL)
+                  let exchangeOrigin = try? LearnedWorkflow.origin(of: parsedURL),
+                  let pageURL = owner.webView.url,
+                  let pageOrigin = try? LearnedWorkflow.origin(of: pageURL),
+                  pageOrigin == exchangeOrigin
             else {
-                return
-            }
-            if let pageURL = owner.webView.url,
-               let pageOrigin = try? LearnedWorkflow.origin(of: pageURL),
-               pageOrigin != exchangeOrigin
-            {
                 return
             }
 

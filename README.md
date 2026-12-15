@@ -177,7 +177,7 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run typed, versioned site operations (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) across a four-rung escalation ladder inside your persistent WebKit profiles, or install custom packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Run versioned site operations (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list
@@ -186,7 +186,7 @@ vapor-browser op run x.timeline.read@1 --profile x --params '{"maxItems":25}'
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
 
-Read capabilities inspect page-registered tools and passive same-origin JSON responses first, fall back monotonically to semantic UI steps and isolated-world DOM slices when upstream schemas shift, scrub sensitive fields before writing SQLite receipts, and never copy cookies out of WebKit. Confirmed writes (`op prepare` and `op confirm`) verify live viewer subject parity, persist an `EngramLedger` write fence before dispatch, and forbid post-dispatch fallback retries.
+Read capabilities try page-registered tools and passive same-origin JSON responses first. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields are scrubbed before writing SQLite receipts, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries.
 
 ## Connect an agent
 

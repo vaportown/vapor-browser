@@ -117,6 +117,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     public func releaseTemporaryTab(tabId: String) async {
+        if let tab = try? engine.workflowTab(tabId), tab.isHumanHeld {
+            return
+        }
         _ = try? await engine.closeTab(tabId: tabId)
     }
 
@@ -272,9 +275,17 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
 
         let tab = try engine.workflowTab(tabId)
+        guard let tabOrigin = try? LearnedWorkflow.origin(of: tab.webView.url) else {
+            return []
+        }
         return tab.networkTapExchanges
             .filter { exchange in
-                urlSubstrings.contains { needle in
+                guard let exURL = URL(string: exchange.url),
+                      (try? LearnedWorkflow.origin(of: exURL)) == tabOrigin
+                else {
+                    return false
+                }
+                return urlSubstrings.contains { needle in
                     !needle.isEmpty && exchange.url.contains(needle)
                 }
             }
@@ -292,6 +303,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     public func executeWarmFetch(
         tabId: String,
+        expectedOrigin: String,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse {
         guard request.path.hasPrefix("/"),
@@ -333,6 +345,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         )
 
         return try await engine.withBusyTab(tabId: tabId) { tab in
+            let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
+            guard currentOrigin == expectedOrigin else {
+                throw SiteCapabilityProblem(
+                    "Tab '\(tabId)' is on origin '\(currentOrigin)', expected '\(expectedOrigin)'."
+                )
+            }
             let raw = try await tab.webView.callAsyncJavaScript(
                 Self.warmFetchJS,
                 arguments: ["requestJSON": requestJSON],
@@ -1400,7 +1418,6 @@ extension WebKitEngine {
     public func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt {
         Self.installCapabilityHooks()
         let driver = WebKitCapabilityDriver(engine: self)
-        let nowMs = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
-        return try await SiteCapabilityStore.shared.confirm(request: request, driver: driver, nowMs: nowMs)
+        return try await SiteCapabilityStore.shared.confirm(request: request, driver: driver, nowMs: nil)
     }
 }

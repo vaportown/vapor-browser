@@ -329,7 +329,7 @@ final class SiteCapabilityTests: XCTestCase {
                 url: "https://x.com/home",
                 signedOut: false,
                 subject: "uid-77",
-                handle: "@hraness"
+                handle: "@builder_a"
             )
         )
         await driver.configureReadFaults(
@@ -508,6 +508,9 @@ final class SiteCapabilityTests: XCTestCase {
         let signedOutCounts = await driver.counters()
         XCTAssertEqual(signedOutCounts.webMcpCalls, 0)
         XCTAssertEqual(signedOutCounts.uiMacroCalls, 0)
+        // Temporary tab opened for a signed-out page must stay open so the person can complete the handoff.
+        XCTAssertEqual(signedOutCounts.acquiredTabs, 1)
+        XCTAssertEqual(signedOutCounts.releasedTabs, 0)
 
         // Active viewer mismatch fails closed with `subject_mismatch` before executing Rung 0.
         await driver.setSnapshot(
@@ -1118,6 +1121,10 @@ final class SiteCapabilityTests: XCTestCase {
                 "api-key": .string("key-7"),
                 "apiKey": .string("key-8"),
                 "client_secret": .string("sec-9"),
+                "accessToken": .string("camel-acc"),
+                "refreshToken": .string("camel-ref"),
+                "csrfToken": .string("camel-csrf"),
+                "idToken": .string("camel-id"),
                 "PASSWORD": .string("hunter2"),
                 "secret": .object(["inner": .string("hidden")]),
                 "bearer": .string("raw-bearer"),
@@ -1142,7 +1149,8 @@ final class SiteCapabilityTests: XCTestCase {
         for field in [
             "access-token", "refresh_token", "auth_token", "session-token",
             "csrf_token", "X-CSRF-Token", "api-key", "apiKey",
-            "client_secret", "PASSWORD", "secret", "bearer",
+            "client_secret", "accessToken", "refreshToken", "csrfToken", "idToken",
+            "PASSWORD", "secret", "bearer",
         ] {
             XCTAssertEqual(nested?[field], .string("[REDACTED]"), "Failed to scrub \(field)")
         }
@@ -1563,6 +1571,163 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertGreaterThan(totalFenceBlocks, 0)
         XCTAssertGreaterThan(totalSubjectMismatches, 0)
     }
+
+    func testPostPromptClockExpiryAndCrossOriginTapFilteringFailClosed() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let readId = try CapabilityId(validating: "x.timeline.read@1")
+        let writeId = try CapabilityId(validating: "x.bookmarks.add@1")
+
+        let readPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: readId,
+                summary: "Read timeline with passive tap and DOM fallback.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/home",
+                safety: .read,
+                rung1: Rung1Spec(tapUrlSubstrings: ["/HomeTimeline"], warmFetchEnabled: false),
+                rung2Steps: [CapabilityUIStep(kind: .scroll, value: "down", count: 1)],
+                rung2DomExtractorJS: "return { dom: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "project_dom", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+        let writePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Write bookmark after interactive window approval.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/i/bookmarks",
+                safety: .writeConfirmed,
+                parameters: [CapabilityParamSpec(name: "item", type: .string, required: true, summary: "Item")],
+                rung1: Rung1Spec(warmFetchEnabled: true),
+                writeReadbackDomJS: "return { ok: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+
+        final class MutableClock: @unchecked Sendable {
+            var now: UInt64 = 1_000
+        }
+        let testClock = MutableClock()
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: { _, env in
+                switch env["mode"]?.stringValue {
+                case "project_network":
+                    return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
+                case "project_dom":
+                    return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": .string("from-dom")])
+                case "build_fetch":
+                    return .object(["ok": .bool(true), "path": .string("/i/api/bookmark"), "method": .string("POST")])
+                default:
+                    return .object(["status": .string("applied")])
+                }
+            },
+            clock: { testClock.now }
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/home",
+                signedOut: false,
+                subject: "viewer-1",
+                handle: "@viewer_one"
+            )
+        )
+        // Foreign-origin exchange matching substring `/HomeTimeline` must be ignored by Rung 1a.
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 900,
+                    url: "https://attacker.example/HomeTimeline",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"{"poisoned":true}"#
+                ),
+            ],
+            warmFetchResponse: WarmFetchResponse(status: 500, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object(["ok": .bool(true)])
+        )
+        let readReceipt = try await store.run(
+            request: CapabilityRunRequest(key: makeDigest("cross-origin-tap"), capability: readId, profile: "work"),
+            driver: driver,
+            nowMs: 1_000
+        )
+        XCTAssertEqual(readReceipt.state, .ok)
+        XCTAssertEqual(readReceipt.rungUsed, .uiMacro)
+        XCTAssertEqual(readReceipt.output, .string("from-dom"))
+
+        // Plan prepared at t=1_000 expires at 1_000 + 900_000; if person clicks Confirm write after 20 minutes, dispatch must fail closed.
+        let prep1 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("expiring-write"),
+                capability: writeId,
+                profile: "work",
+                params: ["item": .string("1")]
+            ),
+            driver: driver,
+            nowMs: 1_000
+        )
+        let plan1 = try XCTUnwrap(prep1.planId)
+        await driver.setPromptHook {
+            testClock.now = 1_000 + SiteCapabilityStore.writePlanTTLMs + 5_000
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: plan1, approve: true, promptInWindow: true),
+                driver: driver
+            )
+            XCTFail("Expected post-prompt expired write plan to fail closed")
+        } catch is SiteCapabilityProblem {}
+        let countsAfterExpiry = await driver.counters()
+        XCTAssertEqual(countsAfterExpiry.postWarmFetchCalls, 0)
+
+        // If viewer switches subject while the window prompt is open, post-prompt re-probe must abort before dispatch.
+        testClock.now = 2_000_000
+        let prep2 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("drifting-subject-write"),
+                capability: writeId,
+                profile: "work",
+                params: ["item": .string("2")]
+            ),
+            driver: driver,
+            nowMs: testClock.now
+        )
+        let plan2 = try XCTUnwrap(prep2.planId)
+        await driver.setPromptHook {
+            await driver.setSnapshot(
+                ViewerSubjectSnapshot(
+                    origin: "https://x.com",
+                    url: "https://x.com/home",
+                    signedOut: false,
+                    subject: "viewer-2",
+                    handle: "@viewer_two"
+                )
+            )
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: plan2, approve: true, promptInWindow: true),
+                driver: driver
+            )
+            XCTFail("Expected post-prompt viewer subject switch to fail closed")
+        } catch is SiteCapabilityProblem {}
+        let countsAfterSwitch = await driver.counters()
+        XCTAssertEqual(countsAfterSwitch.postWarmFetchCalls, 0)
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver
@@ -1616,6 +1781,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     private var readbackDomValue: JSONValue = .object(["state": .string("applied")])
     private var cancelDuringNetworkTap = false
     private var warmFetchHook: (@Sendable () async throws -> Void)?
+    private var promptHook: (@Sendable () async -> Void)?
 
     private var stats = Counters()
 
@@ -1637,6 +1803,10 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
 
     func setWarmFetchHook(_ hook: (@Sendable () async throws -> Void)?) {
         warmFetchHook = hook
+    }
+
+    func setPromptHook(_ hook: (@Sendable () async -> Void)?) {
+        promptHook = hook
     }
 
     func configureReadFaults(
@@ -1728,8 +1898,12 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
 
     func executeWarmFetch(
         tabId: String,
+        expectedOrigin: String,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse {
+        guard currentSnapshot.origin == expectedOrigin else {
+            throw SiteCapabilityProblem("Simulated warmFetch origin mismatch.")
+        }
         stats.warmFetchCalls += 1
         let isMutating = request.method != "GET" && request.method != "HEAD"
         if isMutating {
@@ -1768,6 +1942,9 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         summary: String
     ) async throws -> Bool {
         stats.promptApprovalCalls += 1
+        if let promptHook {
+            await promptHook()
+        }
         return promptApprovalResult
     }
 

@@ -888,23 +888,15 @@ public extension BrowserEngine {
     }
 
     func opList(domain: String?) async throws -> [CapabilitySummary] {
-        try await SiteCapabilityStore.shared.list(domain: domain)
+        throw BrowserEngineError.unsupported("op list")
     }
 
     func opInspect(id: CapabilityId) async throws -> CapabilityPackage {
-        try await SiteCapabilityStore.shared.inspect(id: id)
+        throw BrowserEngineError.unsupported("op inspect")
     }
 
     func opTest(id: CapabilityId?, package: CapabilityPackage?) async throws -> CapabilityGradeReport {
-        let target: CapabilityPackage
-        if let package {
-            target = package
-        } else if let id {
-            target = try await SiteCapabilityStore.shared.inspect(id: id)
-        } else {
-            throw SiteCapabilityProblem("Provide a capability identifier to test.")
-        }
-        return try SiteCapabilityStore.grade(package: target)
+        throw BrowserEngineError.unsupported("op test")
     }
 
     func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary {
@@ -1209,6 +1201,7 @@ public struct McpDispatcher: Sendable {
                 let res = try await engine.scroll(request: request)
                 return .success(try JSONValue.fromEncodable(res))
             case .opList(let domain):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let items = try await engine.opList(domain: domain)
                 return .success(try JSONValue.fromEncodable(items))
             case .opInspect(let id):
@@ -1216,6 +1209,7 @@ public struct McpDispatcher: Sendable {
                 let pkg = try await engine.opInspect(id: id)
                 return .success(try JSONValue.fromEncodable(pkg))
             case .opTest(let id):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let report = try await engine.opTest(id: id, package: nil)
                 return .success(try JSONValue.fromEncodable(report))
             case .opInstall(let package):
