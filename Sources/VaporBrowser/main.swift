@@ -1615,6 +1615,46 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
     }
 }
 
+private final class SyncOutcomeBox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result: Result<T, Error>?
+
+    func store(_ value: Result<T, Error>) {
+        lock.lock()
+        result = value
+        lock.unlock()
+    }
+
+    func take() throws -> T {
+        lock.lock()
+        let value = result
+        lock.unlock()
+        guard let value else {
+            throw NSError(
+                domain: "VaporBrowser",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Async CLI operation produced no result."]
+            )
+        }
+        return try value.get()
+    }
+}
+
+private func runAsyncCLI<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) throws -> T {
+    let semaphore = DispatchSemaphore(value: 0)
+    let box = SyncOutcomeBox<T>()
+    Task.detached {
+        do {
+            box.store(.success(try await operation()))
+        } catch {
+            box.store(.failure(error))
+        }
+        semaphore.signal()
+    }
+    semaphore.wait()
+    return try box.take()
+}
+
 private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicitDaemonURL: Bool) -> Int32 {
     guard let action = args.first else {
         logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm> [options]")
@@ -1626,18 +1666,9 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
         case "list":
             let domain = flagValue("--domain", in: sub)
             if !hasExplicitDaemonURL {
-                let semaphore = DispatchSemaphore(value: 0)
-                nonisolated(unsafe) var outcome: Result<[CapabilitySummary], Error> = .success([])
-                Task.detached {
-                    do {
-                        outcome = .success(try await SiteCapabilityStore.shared.list(domain: domain))
-                    } catch {
-                        outcome = .failure(error)
-                    }
-                    semaphore.signal()
+                let items = try runAsyncCLI {
+                    try await SiteCapabilityStore.shared.list(domain: domain)
                 }
-                semaphore.wait()
-                let items = try outcome.get()
                 printPrettyJSON(try JSONValue.fromEncodable(items))
                 return 0
             }
@@ -1651,18 +1682,9 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             }
             let capId = try CapabilityId(validating: rawId)
             if !hasExplicitDaemonURL {
-                let semaphore = DispatchSemaphore(value: 0)
-                nonisolated(unsafe) var outcome: Result<CapabilityPackage, Error>?
-                Task.detached {
-                    do {
-                        outcome = .success(try await SiteCapabilityStore.shared.inspect(id: capId))
-                    } catch {
-                        outcome = .failure(error)
-                    }
-                    semaphore.signal()
+                let pkg = try runAsyncCLI {
+                    try await SiteCapabilityStore.shared.inspect(id: capId)
                 }
-                semaphore.wait()
-                let pkg = try outcome!.get()
                 printPrettyJSON(try JSONValue.fromEncodable(pkg))
                 return 0
             }
@@ -1693,41 +1715,23 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
                         return data["passed"]?.boolValue == true ? 0 : 1
                     }
                 }
-                let semaphore = DispatchSemaphore(value: 0)
-                nonisolated(unsafe) var outcome: Result<CapabilityGradeReport, Error>?
-                Task.detached {
-                    do {
-                        let pkg = try await SiteCapabilityStore.shared.inspect(id: capId)
-                        outcome = .success(try SiteCapabilityStore.grade(package: pkg))
-                    } catch {
-                        outcome = .failure(error)
-                    }
-                    semaphore.signal()
+                let report = try runAsyncCLI {
+                    let pkg = try await SiteCapabilityStore.shared.inspect(id: capId)
+                    return try SiteCapabilityStore.grade(package: pkg)
                 }
-                semaphore.wait()
-                let report = try outcome!.get()
                 printPrettyJSON(try JSONValue.fromEncodable(report))
                 return report.passed ? 0 : 1
             }
             // Grade every registered capability offline in-process.
-            let semaphore = DispatchSemaphore(value: 0)
-            nonisolated(unsafe) var allOutcome: Result<[CapabilityGradeReport], Error> = .success([])
-            Task.detached {
-                do {
-                    let summaries = try await SiteCapabilityStore.shared.list(domain: nil)
-                    var reports: [CapabilityGradeReport] = []
-                    for item in summaries {
-                        let pkg = try await SiteCapabilityStore.shared.inspect(id: item.id)
-                        reports.append(try SiteCapabilityStore.grade(package: pkg))
-                    }
-                    allOutcome = .success(reports)
-                } catch {
-                    allOutcome = .failure(error)
+            let reports = try runAsyncCLI {
+                let summaries = try await SiteCapabilityStore.shared.list(domain: nil)
+                var reports: [CapabilityGradeReport] = []
+                for item in summaries {
+                    let pkg = try await SiteCapabilityStore.shared.inspect(id: item.id)
+                    reports.append(try SiteCapabilityStore.grade(package: pkg))
                 }
-                semaphore.signal()
+                return reports
             }
-            semaphore.wait()
-            let reports = try allOutcome.get()
             printPrettyJSON(try JSONValue.fromEncodable(reports))
             return reports.allSatisfy(\.passed) ? 0 : 1
 
