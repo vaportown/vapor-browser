@@ -2865,6 +2865,44 @@ final class SiteCapabilityTests: XCTestCase {
 
         // 2. linkedin.post.read@1 must honor maxComments: 0 and return an empty comments array.
         let postPkg = BuiltInCapabilities.linkedInPostReadV1
+        let postWithCommentPayload: JSONValue = .array([
+            .object([
+                "url": .string("https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"),
+                "status": .int(200),
+                "body": .object([
+                    "included": .array([
+                        .object([
+                            "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
+                            "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL,EMPTY,DEFAULT,false)"),
+                            "metadata": .object(["backendUrn": .string("urn:li:activity:7000000000000000001")]),
+                            "actor": .object(["name": .object(["text": .string("Ada Lovelace")])]),
+                            "commentary": .object(["text": .object(["text": .string("Post body")])]),
+                        ]),
+                        .object([
+                            "$type": .string("com.linkedin.voyager.feed.Comment"),
+                            "entityUrn": .string("urn:li:fs_comment:(7000000000000000011,urn:li:activity:7000000000000000001)"),
+                            "commentV2": .object(["text": .string("Should be omitted when maxComments=0")]),
+                            "commenter": .object(["title": .object(["text": .string("Grace Hopper")])]),
+                        ]),
+                    ])
+                ]),
+            ])
+        ])
+        let oneCommentNet = try EngramSandbox.transform(
+            module: postPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_network"),
+                "capability": .string(postPkg.manifest.id.rawValue),
+                "params": .object([
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
+                    "maxComments": .int(1),
+                ]),
+                "payload": postWithCommentPayload,
+            ])
+        )
+        XCTAssertEqual(oneCommentNet["ok"], .bool(true))
+        XCTAssertEqual(oneCommentNet["output"]?["comments"]?.arrayValue?.count, 1)
+
         let zeroCommentsNet = try EngramSandbox.transform(
             module: postPkg.moduleSource,
             input: .object([
@@ -2874,29 +2912,7 @@ final class SiteCapabilityTests: XCTestCase {
                     "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "maxComments": .int(0),
                 ]),
-                "payload": .array([
-                    .object([
-                        "url": .string("https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"),
-                        "status": .int(200),
-                        "body": .object([
-                            "included": .array([
-                                .object([
-                                    "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
-                                    "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL,EMPTY,DEFAULT,false)"),
-                                    "metadata": .object(["backendUrn": .string("urn:li:activity:7000000000000000001")]),
-                                    "actor": .object(["name": .object(["text": .string("Ada Lovelace")])]),
-                                    "commentary": .object(["text": .object(["text": .string("Post body")])]),
-                                ]),
-                                .object([
-                                    "$type": .string("com.linkedin.voyager.social.Comment"),
-                                    "entityUrn": .string("urn:li:fs_comment:(7000000000000000011,urn:li:activity:7000000000000000001)"),
-                                    "commentV2": .object(["text": .string("Should be omitted when maxComments=0")]),
-                                    "commenter": .object(["title": .object(["text": .string("Grace Hopper")])]),
-                                ]),
-                            ])
-                        ]),
-                    ])
-                ]),
+                "payload": postWithCommentPayload,
             ])
         )
         XCTAssertEqual(zeroCommentsNet["ok"], .bool(true))
@@ -2982,7 +2998,7 @@ final class SiteCapabilityTests: XCTestCase {
         )
         XCTAssertEqual(cleanRedirectDelete["status"], .string("applied"))
 
-        // 5. linkedin.comment.create@1 readback must return unknown (never absent) when errorAlert conflicts with commentFound.
+        // 5. linkedin.comment.create@1 readback must return unknown (never absent) when errorAlert conflicts with snippetMatched.
         let commentPkg = BuiltInCapabilities.linkedInCommentCreateV1
         let conflictingComment = try EngramSandbox.transform(
             module: commentPkg.moduleSource,
@@ -2995,9 +3011,9 @@ final class SiteCapabilityTests: XCTestCase {
                 ]),
                 "payload": .object([
                     "domReadback": .object([
-                        "commentFound": .bool(true),
-                        "editorPresent": .bool(true),
-                        "editorCleared": .bool(true),
+                        "snippetMatched": .bool(true),
+                        "editorPresent": .bool(false),
+                        "editorCleared": .bool(false),
                         "errorAlert": .string("Banner warning"),
                     ])
                 ]),
