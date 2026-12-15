@@ -515,8 +515,22 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
                     continue
                 }
-                if step.kind != .navigate {
+                let presentSel = step.whenSelectorPresent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let absentSel = step.whenSelectorAbsent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if step.kind != .navigate || !presentSel.isEmpty || !absentSel.isEmpty {
                     try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                }
+                if !presentSel.isEmpty {
+                    let isPresent = try await hasVisibleSelector(tabId: tabId, selector: presentSel)
+                    if !isPresent {
+                        continue
+                    }
+                }
+                if !absentSel.isEmpty {
+                    let isPresent = try await hasVisibleSelector(tabId: tabId, selector: absentSel)
+                    if isPresent {
+                        continue
+                    }
                 }
 
                 switch step.kind {
@@ -682,6 +696,26 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 in: nil,
                 contentWorld: .page
             )
+        }
+    }
+
+    private func hasVisibleSelector(tabId: String, selector: String) async throws -> Bool {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            let raw = try await tab.webView.callAsyncJavaScript(
+                Self.hasVisibleSelectorJS,
+                arguments: ["selector": selector],
+                in: nil,
+                contentWorld: .world(name: Self.isolatedWorldName)
+            )
+            guard let text = raw as? String,
+                  let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
+            else {
+                throw SiteCapabilityProblem("Unexpected JavaScript response evaluating selector guard '\(selector)'.")
+            }
+            guard env.ok else {
+                throw SiteCapabilityProblem(env.error ?? "Invalid selector guard '\(selector)'.")
+            }
+            return env.matched == true
         }
     }
 
@@ -1479,7 +1513,80 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
     """
 
-    private static let uiStepActionJS = #"""
+    private static let shadowSelectorHelpersJS = #"""
+    const splitTopLevel = (sel, token) => {
+      const out = [];
+      let cur = '';
+      let depth = 0;
+      let quote = '';
+      let escaped = false;
+      for (let i = 0; i < sel.length; i += 1) {
+        const ch = sel[i];
+        if (quote) {
+          cur += ch;
+          if (escaped) {
+            escaped = false;
+          } else if (ch === '\\') {
+            escaped = true;
+          } else if (ch === quote) {
+            quote = '';
+          }
+        } else if (ch === '"' || ch === "'") {
+          quote = ch;
+          cur += ch;
+        } else if (ch === '[' || ch === '(') {
+          depth += 1;
+          cur += ch;
+        } else if (ch === ']' || ch === ')') {
+          depth = Math.max(0, depth - 1);
+          cur += ch;
+        } else if (depth === 0 && sel.startsWith(token, i)) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+          i += token.length - 1;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    };
+
+    const queryAllPiercing = (selector, baseRoot) => {
+      const branches = splitTopLevel(String(selector || ''), ',');
+      const syntaxProbe = document.createDocumentFragment();
+      const seen = new Set();
+      const results = [];
+      for (const branch of branches) {
+        const parts = splitTopLevel(branch, '>>>');
+        if (parts.length === 0) continue;
+        for (const part of parts) {
+          syntaxProbe.querySelector(part);
+        }
+        let currentRoots = [baseRoot || document];
+        for (let i = 0; i < parts.length; i += 1) {
+          const nextMatches = [];
+          for (const r of currentRoots) {
+            if (!r || typeof r.querySelectorAll !== 'function') continue;
+            for (const h of r.querySelectorAll(parts[i])) nextMatches.push(h);
+          }
+          if (i < parts.length - 1) {
+            currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
+          } else {
+            for (const el of nextMatches) {
+              if (!seen.has(el)) {
+                seen.add(el);
+                results.push(el);
+              }
+            }
+          }
+        }
+      }
+      return results;
+    };
+    """#
+
+    private static let uiStepActionJS = shadowSelectorHelpersJS + #"""
     let locator = null;
     try {
       locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
@@ -1526,7 +1633,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
 
       if (typeof loc.elementId === 'string' && loc.elementId.length > 0) {
-        const byId = document.getElementById(loc.elementId);
+        const ownerRoot = (typeof root.getRootNode === 'function' ? root.getRootNode() : null) || document;
+        const byId = typeof root.getElementById === 'function'
+          ? root.getElementById(loc.elementId)
+          : (typeof ownerRoot.getElementById === 'function'
+            ? ownerRoot.getElementById(loc.elementId)
+            : document.getElementById(loc.elementId));
         if (byId && (root === document || root.contains(byId))) return byId;
       }
 
@@ -1600,7 +1712,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       if (typeof loc.scopeSelector === 'string' && loc.scopeSelector.trim().length > 0) {
         let scopeRoots = [];
         try {
-          scopeRoots = Array.from(document.querySelectorAll(loc.scopeSelector));
+          scopeRoots = queryAllPiercing(loc.scopeSelector, document);
         } catch (_) {
           return null;
         }
@@ -1618,6 +1730,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           });
         const orderedRoots = visibleStyleRoots.slice().reverse();
         for (const root of orderedRoots) {
+          if (root.shadowRoot) {
+            const shadowHit = resolveInRoot(loc, root.shadowRoot);
+            if (shadowHit) return shadowHit;
+          }
           const hit = resolveInRoot(loc, root);
           if (hit) return hit;
         }
@@ -1727,6 +1843,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
       const tag = target.tagName.toLowerCase();
       if (tag === 'input' || tag === 'textarea') {
+        const prevVal = target.value;
         const proto = tag === 'textarea'
           ? window.HTMLTextAreaElement.prototype
           : window.HTMLInputElement.prototype;
@@ -1736,11 +1853,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         } else {
           target.value = valueText;
         }
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-        target.dispatchEvent(new Event('change', { bubbles: true }));
+        if (target._valueTracker && typeof target._valueTracker.setValue === 'function') {
+          target._valueTracker.setValue(prevVal);
+        }
+        target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
       } else if (tag === 'select') {
         target.value = valueText;
-        target.dispatchEvent(new Event('change', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
       } else if (target.isContentEditable) {
         const normalizeEditable = (raw) => String(raw == null ? '' : raw)
           .replace(/\u00A0/g, ' ')
@@ -1772,13 +1892,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           : (!inserted || currentNorm !== wantedNorm);
         if (needsFallback) {
           if (typeof InputEvent === 'function') {
-            target.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, data: valueText }));
+            target.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, composed: true, cancelable: true, data: valueText }));
           }
           target.textContent = valueText;
           if (typeof InputEvent === 'function') {
-            target.dispatchEvent(new InputEvent('input', { bubbles: true, data: valueText }));
+            target.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: valueText }));
           } else {
-            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
           }
         }
       } else {
@@ -1800,13 +1920,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         target = (document.activeElement && document.activeElement !== document.body)
           ? document.activeElement
           : (document.body || document.documentElement);
+        while (target && target.shadowRoot && target.shadowRoot.activeElement) {
+          target = target.shadowRoot.activeElement;
+        }
       }
       if (!target) {
         return JSON.stringify({ ok: false, error: 'No target element available for key press.' });
       }
       const key = (typeof valueText === 'string' && valueText.length > 0) ? valueText : 'Enter';
       const code = key.length === 1 ? ('Key' + key.toUpperCase()) : key;
-      const init = { key, code, bubbles: true, cancelable: true };
+      const init = { key, code, bubbles: true, composed: true, cancelable: true };
       const kd = new KeyboardEvent('keydown', init);
       const handled = !target.dispatchEvent(kd);
       target.dispatchEvent(new KeyboardEvent('keypress', init));
@@ -1875,8 +1998,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         } else {
           target.files = dt.files;
         }
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-        target.dispatchEvent(new Event('change', { bubbles: true }));
+        target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
         return JSON.stringify({ ok: true });
       } catch (err) {
         return JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -1886,7 +2009,28 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
     """#
 
-    private static let waitAttachmentReadyJS = """
+    private static let hasVisibleSelectorJS = shadowSelectorHelpersJS + #"""
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return false;
+      if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    try {
+      const matches = queryAllPiercing(selector, document);
+      return JSON.stringify({ ok: true, matched: matches.some(isVisible) });
+    } catch (err) {
+      return JSON.stringify({
+        ok: false,
+        matched: false,
+        error: String(err && err.message ? err.message : err)
+      });
+    }
+    """#
+
+    private static let waitAttachmentReadyJS = shadowSelectorHelpersJS + #"""
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const style = window.getComputedStyle(el);
@@ -1896,7 +2040,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     };
     let matches = [];
     try {
-      matches = Array.from(document.querySelectorAll(readySelector));
+      matches = queryAllPiercing(readySelector, document);
     } catch (_) {
       return JSON.stringify({ ok: false, matched: false });
     }
@@ -1905,13 +2049,17 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     if (!preview) {
       return JSON.stringify({ ok: true, matched: false });
     }
-    const visibleDialogs = Array.from(document.querySelectorAll('dialog[data-testid="dialog"], [role="dialog"]')).filter(isVisible);
+    const docOrShadow = (preview.getRootNode && preview.getRootNode()) || document;
+    const visibleDialogs = Array.from(docOrShadow.querySelectorAll('dialog[data-testid="dialog"], [role="dialog"]')).filter(isVisible);
     const dialogRoot = preview.closest('dialog[data-testid="dialog"], [role="dialog"]')
       || ((readySelector.includes('dialog') || readySelector.includes('role='))
         ? (visibleDialogs[visibleDialogs.length - 1] || null)
         : null);
-    const scopeRoot = dialogRoot || preview;
-    const progressBars = Array.from(scopeRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
+    const composerRoot = dialogRoot
+      || preview.closest('[data-testid*="composer"], form')
+      || preview.parentElement
+      || preview;
+    const progressBars = Array.from(composerRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
     if (progressBars.length > 0) {
       return JSON.stringify({ ok: true, matched: false });
     }
@@ -1920,18 +2068,19 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return JSON.stringify({ ok: true, matched: false });
     }
     const wantedCount = (typeof expectedCount === 'number' && expectedCount > 0) ? expectedCount : 1;
-    const removeButtons = Array.from(scopeRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
+    const removeButtons = Array.from(composerRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
     if (removeButtons.length > 0 && removeButtons.length < wantedCount) {
       return JSON.stringify({ ok: true, matched: false });
     }
-    if (removeButtons.length === 0 && wantedCount > 1 && dialogRoot) {
-      const mediaPreviews = Array.from(dialogRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
-      if (mediaPreviews.length < wantedCount) {
+    if (removeButtons.length === 0 && wantedCount > 1) {
+      const mediaPreviews = Array.from(composerRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
+      const observedCount = Math.max(mediaPreviews.length, visibleMatches.length);
+      if (observedCount < wantedCount) {
         return JSON.stringify({ ok: true, matched: false });
       }
     }
-    const submitSelector = '[data-testid="tweetButton"], [data-testid="tweetButtonInline"], [data-view-name="share-post"]';
-    const submitBtn = Array.from((dialogRoot || document).querySelectorAll(submitSelector)).find(isVisible);
+    const submitSelector = '[data-testid="tweetButton"], [data-testid="tweetButtonInline"], [data-view-name="share-post"], [data-testid="dm-composer-send-button"]';
+    const submitBtn = Array.from((dialogRoot || docOrShadow).querySelectorAll(submitSelector)).find(isVisible);
     if (submitBtn && (submitBtn.disabled || submitBtn.getAttribute('aria-disabled') === 'true')) {
       return JSON.stringify({ ok: true, matched: false });
     }
@@ -1944,7 +2093,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
     }
     return JSON.stringify({ ok: true, matched: true });
-    """
+    """#
 }
 
 extension WebKitEngine {

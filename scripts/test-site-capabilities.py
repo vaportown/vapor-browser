@@ -365,6 +365,87 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
+        if parsed.path == "/shadow-chat":
+            qs = urllib.parse.parse_qs(parsed.query)
+            mode = (qs.get("mode") or ["enter"])[0]
+            btn_html = '<button id="shadow-send-btn" type="button" data-testid="dm-composer-send-button">Send</button>' if mode == "button" else ""
+            html = f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Shadow Chat Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <div data-testid="shadowChatHost" style="width:400px;height:300px;"></div>
+  <div id="shadow-result" data-payload="{{}}"></div>
+  <script>
+    const host = document.querySelector('[data-testid="shadowChatHost"]');
+    const sr = host.attachShadow({{ mode: 'open' }});
+    sr.innerHTML = `
+      <div data-testid="dm-message-list"><img src="blob:history-media" width="24" height="24" /></div>
+      <div data-testid="dm-composer-container">
+        <div id="preview-slot"></div>
+        <input type="file" multiple data-testid="dm-composer-file-input" />
+        <textarea data-testid="dm-composer-textarea"></textarea>
+        {btn_html}
+      </div>
+    `;
+    const ta = sr.querySelector('[data-testid="dm-composer-textarea"]');
+    const fi = sr.querySelector('[data-testid="dm-composer-file-input"]');
+    const list = sr.querySelector('[data-testid="dm-message-list"]');
+    const previewSlot = sr.querySelector('#preview-slot');
+    const sendBtn = sr.querySelector('[data-testid="dm-composer-send-button"]');
+    const state = {{ files: [], via: '', inputEvents: 0, sentCount: 0 }};
+
+    ta.addEventListener('input', () => {{ state.inputEvents += 1; }});
+    fi.addEventListener('change', () => {{
+      const files = Array.from(fi.files || []);
+      state.files = files.map((f) => ({{ name: f.name, type: f.type, size: f.size }}));
+      previewSlot.innerHTML = '';
+      for (const f of files) {{
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.width = 24;
+        img.height = 24;
+        previewSlot.appendChild(img);
+      }}
+    }});
+
+    const doSend = (via) => {{
+      const txt = (ta.value || '').trim();
+      if (!txt) return;
+      state.via = via;
+      state.sentCount += 1;
+      const bubble = document.createElement('div');
+      bubble.setAttribute('data-testid', 'message-text-shadow-1');
+      bubble.textContent = txt;
+      list.appendChild(bubble);
+      ta.value = '';
+      if (sendBtn) sendBtn.disabled = true;
+      document.getElementById('shadow-result').setAttribute('data-payload', JSON.stringify({{
+        sent: true,
+        via: state.via,
+        sentCount: state.sentCount,
+        inputEvents: state.inputEvents,
+        text: txt,
+        files: state.files
+      }}));
+    }};
+
+    ta.addEventListener('keydown', (e) => {{
+      if (e.key === 'Enter') {{
+        e.preventDefault();
+        doSend('enter');
+      }}
+    }});
+    if (sendBtn) {{
+      sendBtn.addEventListener('click', () => doSend('button'));
+    }}
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -376,6 +457,7 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             out = json.dumps({"ok": True, "id": f"post-{len(published_posts)}"}).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", out)
             return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
 
@@ -520,6 +602,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "x.post.quote@1",
             "x.post.engage@1",
             "x.post.delete@1",
+            "x.dm.inbox.read@1",
+            "x.dm.thread.read@1",
+            "x.dm.send@1",
             "linkedin.feed.read@1",
             "linkedin.post.read@1",
             "linkedin.profile.read@1",
@@ -1635,7 +1720,256 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert len(out_b["files"]) == 1 and out_b["files"][0]["name"] == "sample.png", out_b
         assert out_b["files"][0]["size"] == len(sample_png_bytes), out_b
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, quoted CSRF mirror, modal dialog primitives, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 15. Verify open Shadow DOM piercing (scopeSelector + >>>), whenSelectorPresent /
+        # whenSelectorAbsent branching, multi-file Shadow DOM attachment scoped away from message history,
+        # and preflight summaryDetail + resolved propagation.
+        sample_png_2 = Path(home) / "sample-2.png"
+        sample_png_2.write_bytes(sample_png_bytes)
+        shadow_pkg_dir = Path(home) / "pkg-shadow-chat"
+        shadow_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (shadow_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.shadow.send@1",
+                    "summary": "Send a message inside an open Shadow DOM composer.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/shadow-chat?mode={{mode}}",
+                    "safety": "write_confirmed",
+                    "allowsAttachments": True,
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "mode", "type": "string", "required": True, "summary": "enter or button"},
+                        {"name": "text", "type": "string", "required": True, "summary": "Message text"},
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "wait_for",
+                            "locator": {"testId": "dm-composer-textarea", "scopeSelector": "div[data-testid='shadowChatHost']"},
+                            "timeoutMs": 4000,
+                        },
+                        {
+                            "kind": "attach_files",
+                            "locator": {"testId": "dm-composer-file-input", "scopeSelector": "div[data-testid='shadowChatHost']"},
+                            "value": "div[data-testid='shadowChatHost'] >>> [data-testid='dm-composer-container'] img[src^='blob:']",
+                            "onlyWhenAttachmentsPresent": True,
+                            "timeoutMs": 4000,
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "fill",
+                            "locator": {"testId": "dm-composer-textarea", "scopeSelector": "div[data-testid='shadowChatHost']"},
+                            "paramName": "resolvedBody",
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {"testId": "dm-composer-send-button", "scopeSelector": "div[data-testid='shadowChatHost']"},
+                            "whenSelectorPresent": "div[data-testid='shadowChatHost'] >>> [data-testid='dm-composer-send-button']",
+                            "settleMs": 150,
+                        },
+                        {
+                            "kind": "press",
+                            "locator": {"testId": "dm-composer-textarea", "scopeSelector": "div[data-testid='shadowChatHost']"},
+                            "value": "Enter",
+                            "whenSelectorAbsent": "div[data-testid='shadowChatHost'] >>> [data-testid='dm-composer-send-button']",
+                            "settleMs": 150,
+                        },
+                    ],
+                    "writePreflightDomJS": """
+                        const host = document.querySelector('[data-testid="shadowChatHost"]');
+                        const sr = host && host.shadowRoot;
+                        const ta = sr && sr.querySelector('[data-testid="dm-composer-textarea"]');
+                        return { composerReady: Boolean(ta), mode: String((params && params.mode) || '') };
+                    """,
+                    "writeReadbackDomJS": """
+                        const el = document.getElementById('shadow-result');
+                        const host = document.querySelector('[data-testid="shadowChatHost"]');
+                        const sr = host && host.shadowRoot;
+                        const bubble = sr && sr.querySelector('[data-testid="message-text-shadow-1"]');
+                        const parsed = JSON.parse((el && el.getAttribute('data-payload')) || '{}');
+                        parsed.bubbleText = bubble ? (bubble.textContent || '') : '';
+                        return parsed;
+                    """,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (shadow_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'verify_preflight') {
+                const dom = (envelope.payload && envelope.payload.dom) || {};
+                if (dom.composerReady !== true) {
+                  return { ok: false, reason: 'shadow_composer_missing' };
+                }
+                const text = String((envelope.params && envelope.params.text) || '').trim();
+                return {
+                  ok: true,
+                  resolved: { resolvedBody: text },
+                  summaryDetail: 'Shadow mode ' + String(dom.mode || '')
+                };
+              }
+              if (envelope.mode === 'verify_readback') {
+                const dom = (envelope.payload && envelope.payload.domReadback) || envelope.payload || {};
+                if (dom.sent === true && dom.bubbleText) {
+                  return { status: 'applied', output: dom };
+                }
+                return { status: 'unknown', output: null, reason: 'shadow_message_not_observed' };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (shadow_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "shadow_preflight",
+                        "mode": "verify_preflight",
+                        "params": {"mode": "enter", "text": "Hello shadow"},
+                        "rawPayload": {"dom": {"composerReady": True, "mode": "enter"}},
+                        "expectedOutput": {
+                            "ok": True,
+                            "resolved": {"resolvedBody": "Hello shadow"},
+                            "summaryDetail": "Shadow mode enter",
+                        },
+                    },
+                    {
+                        "name": "shadow_applied",
+                        "mode": "verify_readback",
+                        "params": {"mode": "enter", "text": "Hello shadow"},
+                        "rawPayload": {
+                            "domReadback": {
+                                "sent": True,
+                                "via": "enter",
+                                "sentCount": 1,
+                                "bubbleText": "Hello shadow",
+                            }
+                        },
+                        "expectedOutput": {
+                            "status": "applied",
+                            "output": {
+                                "sent": True,
+                                "via": "enter",
+                                "sentCount": 1,
+                                "bubbleText": "Hello shadow",
+                            },
+                        },
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(shadow_pkg_dir))
+
+        # 15a. Enter-to-send mode inside open Shadow DOM with 2 media attachments + preflight resolved propagation
+        sh_enter_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.shadow.send@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("shadow-enter-1"),
+                "--params",
+                json.dumps({"mode": "enter", "text": "Hello via Enter"}),
+                "--attach",
+                str(sample_png),
+                "--attach",
+                str(sample_png_2),
+            ).stdout
+        )
+        assert sh_enter_prep["state"] == "confirm_required", sh_enter_prep
+        sh_enter_res = json.loads(cli("op", "confirm", sh_enter_prep["planId"], "--no-prompt").stdout)
+        assert sh_enter_res["state"] == "ok", sh_enter_res
+        sh_out_a = sh_enter_res["output"]
+        assert sh_out_a["via"] == "enter" and sh_out_a["sentCount"] == 1, sh_out_a
+        assert sh_out_a["inputEvents"] >= 1 and sh_out_a["bubbleText"] == "Hello via Enter", sh_out_a
+        assert len(sh_out_a["files"]) == 2 and {f["name"] for f in sh_out_a["files"]} == {"sample.png", "sample-2.png"}, sh_out_a
+
+        # 15b. Button-to-send mode inside open Shadow DOM (must click button and NOT double-send via Enter)
+        sh_btn_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.shadow.send@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("shadow-btn-1"),
+                "--params",
+                json.dumps({"mode": "button", "text": "Hello via Button"}),
+            ).stdout
+        )
+        assert sh_btn_prep["state"] == "confirm_required", sh_btn_prep
+        sh_btn_res = json.loads(cli("op", "confirm", sh_btn_prep["planId"], "--no-prompt").stdout)
+        assert sh_btn_res["state"] == "ok", sh_btn_res
+        sh_out_b = sh_btn_res["output"]
+        assert sh_out_b["via"] == "button" and sh_out_b["sentCount"] == 1, sh_out_b
+        assert sh_out_b["bubbleText"] == "Hello via Button", sh_out_b
+
+        # 15c. Invalid CSS selector in whenSelectorAbsent must fail closed (never execute the guarded step)
+        bad_sel_pkg_dir = Path(home) / "pkg-bad-selector"
+        bad_sel_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (bad_sel_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.bad.selector@1",
+                    "summary": "Verify invalid selector fails closed.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/shadow-chat?mode=enter",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "rung2Steps": [
+                        {
+                            "kind": "wait_for",
+                            "locator": {"cssSelector": "body"},
+                            "whenSelectorAbsent": "#nonexistent >>> div[data-testid=]",
+                            "timeoutMs": 2000,
+                        }
+                    ],
+                    "rung2DomExtractorJS": "return { ok: true };",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (bad_sel_pkg_dir / "project.js").write_text(
+            "export function transform(e) { return { ok: true, inspectedCount: 1, output: { ok: true } }; }",
+            encoding="utf-8",
+        )
+        (bad_sel_pkg_dir / "fixtures.json").write_text(
+            json.dumps([{"name": "ok", "mode": "project_dom", "rawPayload": {"ok": True}, "expectedOutput": {"ok": True}}]),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(bad_sel_pkg_dir))
+        bad_sel_res = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.bad.selector@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("bad-selector-1"),
+            ).stdout
+        )
+        assert bad_sel_res["state"] == "failed", f"expected invalid whenSelectorAbsent to fail closed: {bad_sel_res}"
+        assert bad_sel_res["reason"] == "all_eligible_rungs_failed", bad_sel_res
+        assert bad_sel_res["degradedFrom"] == ["ui_macro"], bad_sel_res
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()

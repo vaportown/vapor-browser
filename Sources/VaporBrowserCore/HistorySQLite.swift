@@ -83,6 +83,7 @@ final class HistorySQLite {
                     phase TEXT NOT NULL,
                     params_json TEXT NOT NULL,
                     attachments_json TEXT NOT NULL DEFAULT '[]',
+                    preflight_json TEXT NOT NULL DEFAULT '',
                     summary TEXT NOT NULL,
                     created INTEGER NOT NULL,
                     updated INTEGER NOT NULL
@@ -93,6 +94,9 @@ final class HistorySQLite {
             let writeColumns = try rows("PRAGMA table_info(site_capability_writes)") { $0.string(1) }
             if !writeColumns.contains("attachments_json") {
                 try exec("ALTER TABLE site_capability_writes ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]';")
+            }
+            if !writeColumns.contains("preflight_json") {
+                try exec("ALTER TABLE site_capability_writes ADD COLUMN preflight_json TEXT NOT NULL DEFAULT '';")
             }
         }
     }

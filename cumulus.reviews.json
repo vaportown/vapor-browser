@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "Ran AgentSetupTests and SnapshotTests via scripts/check-budgets.sh; verified skills/vapor-browser/SKILL.md matches VaporSkillDocument.markdown and appended v0.9.6 digest a45be1f477070edf1121027e650f762487b37e42ee7e5f84b533e5dc2897306f to shippedSkillDigests in AgentSetup.swift.",
-    "fingerprint": "607f14d86057de3ecfc58b421fd0653c5c9cd371f916e380424d011f3508471a"
+    "evidence": "Registered 0.9.7 SKILL.md SHA-256 digest in AgentSetup.swift matching skills/vapor-browser/SKILL.md and Snapshot.swift.",
+    "fingerprint": "768414d22241addd1ac1c6ee233a12a433db0dc1b60bfffda4597870ef11da43"
   },
   "browser.tab-limits": {
     "assessment": "supported",

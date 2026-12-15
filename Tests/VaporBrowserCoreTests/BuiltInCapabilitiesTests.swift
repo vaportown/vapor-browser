@@ -6,9 +6,9 @@ import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
-    func testCatalogContainsTwentyThreeValidatedStarterCapabilities() throws {
+    func testCatalogContainsTwentySixValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 23)
+        XCTAssertEqual(packages.count, 26)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -22,6 +22,9 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "x.post.quote@1",
             "x.post.engage@1",
             "x.post.delete@1",
+            "x.dm.inbox.read@1",
+            "x.dm.thread.read@1",
+            "x.dm.send@1",
             "linkedin.feed.read@1",
             "linkedin.post.read@1",
             "linkedin.profile.read@1",
@@ -41,6 +44,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "x.post.create@1",
             "x.reply.create@1",
             "x.post.quote@1",
+            "x.dm.send@1",
             "linkedin.post.create@1",
         ]
 
@@ -57,24 +61,44 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         }
     }
 
-    func testEveryStarterPackagePassesOfflineFixtureGrading() async throws {
-        let packages = BuiltInCapabilities.all
-        let outcomes = try await withThrowingTaskGroup(
-            of: (CapabilityId, CapabilityGradeReport).self,
-            returning: [(CapabilityId, CapabilityGradeReport)].self
-        ) { group in
-            for package in packages {
-                group.addTask {
-                    (package.manifest.id, try SiteCapabilityStore.grade(package: package))
-                }
+    func testEveryStarterPackagePassesOfflineFixtureGrading() throws {
+        final class LockedOutcomes: @unchecked Sendable {
+            private let lock = NSLock()
+            private var items: [(CapabilityId, CapabilityGradeReport)] = []
+            private var firstError: Error?
+
+            func append(_ item: (CapabilityId, CapabilityGradeReport)) {
+                lock.lock()
+                items.append(item)
+                lock.unlock()
             }
-            var collected: [(CapabilityId, CapabilityGradeReport)] = []
-            collected.reserveCapacity(packages.count)
-            for try await result in group {
-                collected.append(result)
+
+            func recordError(_ error: Error) {
+                lock.lock()
+                if firstError == nil { firstError = error }
+                lock.unlock()
             }
-            return collected
+
+            func finish() throws -> [(CapabilityId, CapabilityGradeReport)] {
+                lock.lock()
+                defer { lock.unlock() }
+                if let firstError { throw firstError }
+                return items
+            }
         }
+
+        let packages = BuiltInCapabilities.all
+        let collector = LockedOutcomes()
+
+        DispatchQueue.concurrentPerform(iterations: packages.count) { index in
+            let package = packages[index]
+            do {
+                collector.append((package.manifest.id, try SiteCapabilityStore.grade(package: package)))
+            } catch {
+                collector.recordError(error)
+            }
+        }
+        let outcomes = try collector.finish()
 
         XCTAssertEqual(outcomes.count, packages.count)
         for (id, report) in outcomes {
