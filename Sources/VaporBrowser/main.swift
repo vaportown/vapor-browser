@@ -1907,8 +1907,26 @@ private func runSiteCapabilityCaptureCLI(
 
     do {
         let capId = try CapabilityId(validating: rawCapId)
-        let scrollPages = flagValue("--scroll-pages", in: args).flatMap(Int.init) ?? 0
-        let waitMs = flagValue("--wait-ms", in: args).flatMap(Int.init) ?? 1500
+        let scrollPages: Int
+        if let rawScroll = flagValue("--scroll-pages", in: args) {
+            guard let parsed = Int(rawScroll), (0...20).contains(parsed) else {
+                logStderr("Error: --scroll-pages must be an integer between 0 and 20.")
+                return 2
+            }
+            scrollPages = parsed
+        } else {
+            scrollPages = 0
+        }
+        let waitMs: Int
+        if let rawWait = flagValue("--wait-ms", in: args) {
+            guard let parsed = Int(rawWait), (0...15_000).contains(parsed) else {
+                logStderr("Error: --wait-ms must be an integer between 0 and 15000.")
+                return 2
+            }
+            waitMs = parsed
+        } else {
+            waitMs = 1500
+        }
         let interactive = forceInteractive || hasFlag(["--interactive"], in: args)
         let message = flagValue("--message", in: args)
 

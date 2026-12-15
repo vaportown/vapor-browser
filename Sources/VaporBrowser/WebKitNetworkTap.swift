@@ -25,35 +25,7 @@ enum WebKitNetworkTap {
     /// Returns true iff `exchangeURL` is same-origin, same-site (`eTLD+1` via `PublicSuffixList`),
     /// or a sibling loopback endpoint (for local testing), without downgrading HTTPS to HTTP.
     nonisolated static func isSameSiteOrLoopback(pageURL: URL, exchangeURL: URL) -> Bool {
-        guard let pageScheme = pageURL.scheme?.lowercased(),
-              let exScheme = exchangeURL.scheme?.lowercased(),
-              (pageScheme == "http" || pageScheme == "https"),
-              (exScheme == "http" || exScheme == "https"),
-              let pageHost = pageURL.host?.lowercased(),
-              let exHost = exchangeURL.host?.lowercased(),
-              !pageHost.isEmpty, !exHost.isEmpty
-        else {
-            return false
-        }
-        if pageScheme == "https" && exScheme != "https" {
-            return false
-        }
-        if let pageOrigin = try? LearnedWorkflow.origin(of: pageURL),
-           let exOrigin = try? LearnedWorkflow.origin(of: exchangeURL),
-           pageOrigin == exOrigin
-        {
-            return true
-        }
-        let loopbackHosts: Set<String> = ["127.0.0.1", "localhost", "::1"]
-        if loopbackHosts.contains(pageHost) && loopbackHosts.contains(exHost) {
-            return true
-        }
-        guard let pageSite = PublicSuffixList.registrableDomain(of: pageHost),
-              let exSite = PublicSuffixList.registrableDomain(of: exHost)
-        else {
-            return false
-        }
-        return pageSite == exSite
+        SiteCapabilityOriginPolicy.isSameSiteOrLoopback(baseURL: pageURL, candidateURL: exchangeURL)
     }
 
     /// Scans recent captured GraphQL URLs first, then loaded webpack chunk globals without mutating page state,
@@ -233,6 +205,12 @@ enum WebKitNetworkTap {
       };
 
       const isLoopbackHost = (h) => h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+      const isIPLiteralHost = (h) => {
+        if (!h || h.includes(':') || h.startsWith('[')) return true;
+        const parts = h.split('.');
+        const last = parts[parts.length - 1] || '';
+        return /^[0-9]+$/.test(last);
+      };
 
       const isSameSiteCandidate = (parsed) => {
         if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
@@ -247,8 +225,13 @@ enum WebKitNetworkTap {
         const a = (location.hostname || '').toLowerCase();
         const b = (parsed.hostname || '').toLowerCase();
         if (!a || !b) return false;
-        if (isLoopbackHost(a) && isLoopbackHost(b)) {
-          return true;
+        const aLoop = isLoopbackHost(a);
+        const bLoop = isLoopbackHost(b);
+        if (aLoop || bLoop) {
+          return aLoop && bLoop;
+        }
+        if (isIPLiteralHost(a) || isIPLiteralHost(b)) {
+          return false;
         }
         const aParts = a.split('.').filter(Boolean);
         const bParts = b.split('.').filter(Boolean);

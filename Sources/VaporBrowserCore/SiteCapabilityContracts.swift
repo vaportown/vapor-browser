@@ -4,6 +4,68 @@
 import CryptoKit
 import Foundation
 
+/// Shared origin-boundary policy for passive `NetworkTap`, `allowedApiOrigins`, and Rung 1b `warmFetch`.
+public enum SiteCapabilityOriginPolicy {
+    private static let loopbackHosts: Set<String> = ["127.0.0.1", "localhost", "::1", "[::1]"]
+
+    /// Returns true when `host` is an IPv4 or IPv6 literal rather than a DNS hostname.
+    public static func isIPLiteralHost(_ host: String) -> Bool {
+        let lower = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower.isEmpty { return true }
+        if lower.contains(":") || lower.hasPrefix("[") { return true }
+        let labels = lower.split(separator: ".", omittingEmptySubsequences: false)
+        guard let last = labels.last, !last.isEmpty else { return true }
+        return last.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
+    /// Returns true iff `candidateURL` is same-origin, same-site (`eTLD+1` via `PublicSuffixList`),
+    /// or a sibling loopback endpoint relative to `baseURL`, without downgrading HTTPS to HTTP.
+    public static func isSameSiteOrLoopback(baseURL: URL, candidateURL: URL) -> Bool {
+        guard let baseScheme = baseURL.scheme?.lowercased(),
+              let candScheme = candidateURL.scheme?.lowercased(),
+              (baseScheme == "http" || baseScheme == "https"),
+              (candScheme == "http" || candScheme == "https"),
+              let baseHost = baseURL.host?.lowercased(),
+              let candHost = candidateURL.host?.lowercased(),
+              !baseHost.isEmpty, !candHost.isEmpty
+        else {
+            return false
+        }
+        if baseScheme == "https" && candScheme != "https" {
+            return false
+        }
+        if let baseOrigin = try? LearnedWorkflow.origin(of: baseURL),
+           let candOrigin = try? LearnedWorkflow.origin(of: candidateURL),
+           baseOrigin == candOrigin
+        {
+            return true
+        }
+        let baseIsLoopback = loopbackHosts.contains(baseHost)
+        let candIsLoopback = loopbackHosts.contains(candHost)
+        if baseIsLoopback || candIsLoopback {
+            return baseIsLoopback && candIsLoopback
+        }
+        if isIPLiteralHost(baseHost) || isIPLiteralHost(candHost) {
+            return false
+        }
+        guard let baseSite = PublicSuffixList.registrableDomain(of: baseHost),
+              let candSite = PublicSuffixList.registrableDomain(of: candHost)
+        else {
+            return false
+        }
+        return baseSite == candSite
+    }
+
+    public static func isSameSiteOrLoopback(baseOrigin: String, candidateOrigin: String) -> Bool {
+        guard let baseURL = URL(string: baseOrigin),
+              let candURL = URL(string: candidateOrigin)
+        else {
+            return false
+        }
+        return isSameSiteOrLoopback(baseURL: baseURL, candidateURL: candURL)
+    }
+}
+
 /// Actionable user-facing failure raised by site capability validation, grading, or execution.
 public struct SiteCapabilityProblem: Error, LocalizedError, Equatable, Sendable {
     public let message: String
@@ -204,7 +266,7 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
 
 /// Mirrors a same-origin readable cookie into a request header inside the page's own `fetch()` call
 /// (for example `ct0` -> `x-csrf-token`) without copying cookie values out of WebKit.
-public struct Rung1CookieMirror: Codable, Equatable, Sendable {
+public struct Rung1CookieMirror: Codable, Hashable, Sendable {
     public let cookieName: String
     public let headerName: String
 
@@ -550,6 +612,15 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 if requiresHTTPS, !normalized.hasPrefix("https://") {
                     throw SiteCapabilityProblem("Allowed API origin '\(rawApiOrigin)' on '\(id)' cannot downgrade HTTPS to HTTP.")
                 }
+                let matchesAllowedSite = allowedOrigins.contains { baseOrigin in
+                    SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+                        baseOrigin: baseOrigin,
+                        candidateOrigin: normalized
+                    )
+                }
+                guard matchesAllowedSite else {
+                    throw SiteCapabilityProblem("Allowed API origin '\(rawApiOrigin)' on '\(id)' must be same-site or sibling loopback with an origin in allowedOrigins.")
+                }
             }
             guard (0...15_000).contains(rung1.tapWaitMs) else {
                 throw SiteCapabilityProblem("rung1.tapWaitMs on '\(id)' must be between 0 and 15000.")
@@ -607,13 +678,14 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
               !path.hasPrefix("//"),
               !path.contains("\\"),
               !path.contains("://"),
-              !path.contains(".."),
-              !path.lowercased().contains("%2e"),
               path.utf8.allSatisfy({ (0x21...0x7E).contains($0) })
         else {
             return false
         }
-        let pathOnly = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path)
+        let pathOnly = String(path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path))
+        if pathOnly.contains("..") || pathOnly.lowercased().contains("%2e") {
+            return false
+        }
         return !pathOnly.split(separator: "/").contains { $0 == "." || $0 == ".." }
     }
 }

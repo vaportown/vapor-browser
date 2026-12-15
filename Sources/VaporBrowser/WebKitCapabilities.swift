@@ -385,12 +385,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         if let rawOrigin = request.origin?.trimmingCharacters(in: .whitespacesAndNewlines), !rawOrigin.isEmpty {
             guard let parsed = URL(string: rawOrigin),
                   let normalized = try? LearnedWorkflow.origin(of: parsed),
-                  effectiveAllowed.contains(normalized)
+                  effectiveAllowed.contains(normalized),
+                  SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+                      baseOrigin: expectedOrigin,
+                      candidateOrigin: normalized
+                  )
             else {
-                throw SiteCapabilityProblem("Warm fetch origin '\(rawOrigin)' is not in allowedApiOrigins.")
-            }
-            if expectedOrigin.hasPrefix("https://") && !normalized.hasPrefix("https://") {
-                throw SiteCapabilityProblem("Warm fetch cannot downgrade HTTPS to HTTP.")
+                throw SiteCapabilityProblem("Warm fetch origin '\(rawOrigin)' is not an allowlisted same-site origin.")
             }
             targetOrigin = normalized
         } else {
@@ -829,7 +830,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         return segment.hasPrefix("@") ? segment : "@\(segment)"
     }
 
-    private static let unreservedPathParamChars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+    private static let unreservedPathParamChars = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
 
     private static func expandPathTemplate(_ template: String, params: [String: JSONValue]) throws -> String {
         guard template.hasPrefix("/"),
@@ -1575,7 +1578,7 @@ extension WebKitEngine {
             let promptMessage = (request.message?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                 ? request.message!
                 : "Navigate or interact to trigger \(request.capability.rawValue), then choose Return to agent."
-            try presentWindow(for: tab, message: promptMessage, resetDefaultIfNil: true)
+            try presentWindow(for: tab, message: promptMessage, resetDefaultIfNil: true, claim: true)
             let outcome = await tab.waitForHandoff()
             if outcome.status != "done" {
                 return CapabilityCaptureSnapshot(

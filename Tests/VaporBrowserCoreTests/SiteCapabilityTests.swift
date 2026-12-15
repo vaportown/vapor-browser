@@ -2096,6 +2096,169 @@ final class SiteCapabilityTests: XCTestCase {
         let regraded = try SiteCapabilityStore.grade(package: reloaded)
         XCTAssertTrue(regraded.passed)
         XCTAssertEqual(regraded.passedFixtures, regraded.totalFixtures)
+
+        // Long multi-byte UTF-8 titles must stay within the 280-byte manifest summary ceiling.
+        let emojiTitle = String(repeating: "🚀日本語", count: 80)
+        let longTitleSnapshot = CapabilityCaptureSnapshot(
+            capability: capId,
+            profile: "work",
+            origin: "https://linear.app",
+            path: "/issues",
+            title: emojiTitle,
+            exchanges: snapshot.exchanges
+        )
+        let longCompiled = try SiteCapabilityCompiler.compile(snapshot: longTitleSnapshot)
+        XCTAssertLessThanOrEqual(longCompiled.package.manifest.summary.utf8.count, 280)
+        XCTAssertNoThrow(try longCompiled.package.manifest.validate())
+    }
+
+    func testOriginPolicyRejectsIPv4BypassCrossSiteAllowedApiOriginsAndUndeclaredCookieMirrors() async throws {
+        // IPv4 literals sharing trailing octets must never match as same-site, nor mix with loopback.
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://127.0.0.1:8080",
+            candidateOrigin: "http://10.0.0.1:8080"
+        ))
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://192.168.1.1:8080",
+            candidateOrigin: "http://10.0.1.1:8080"
+        ))
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://app.example.com",
+            candidateOrigin: "http://api.example.com"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://x.com",
+            candidateOrigin: "https://api.x.com"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://app.example.co.uk",
+            candidateOrigin: "https://api.example.co.uk"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://127.0.0.1:8080",
+            candidateOrigin: "http://localhost:9090"
+        ))
+
+        // Manifest validation must refuse cross-site allowedApiOrigins.
+        let badManifest = CapabilityManifest(
+            id: try CapabilityId(validating: "demo.cross.read@1"),
+            summary: "Reject cross-site allowedApiOrigins.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/home",
+            safety: .read,
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/api"],
+                allowedApiOrigins: ["https://attacker.example"],
+                warmFetchEnabled: true
+            )
+        )
+        XCTAssertThrowsError(try badManifest.validate())
+
+        // Path safety allows ".." in query values (e.g. keyword ranges) while still blocking path traversal.
+        XCTAssertTrue(CapabilityManifest.isSafeRelativePathTemplate("/keywords-explorer/google/us/overview?keyword=2025..2026"))
+        XCTAssertFalse(CapabilityManifest.isSafeRelativePathTemplate("/../etc/passwd"))
+        XCTAssertFalse(CapabilityManifest.isSafeRelativePathTemplate("/%2e%2e/secret"))
+
+        // Secret scrubbing covers embedded URLs, fragments, unparseable URLs, and token/session_id keys.
+        let scrubbed = SiteCapabilityStore.scrubSecrets(.object([
+            "token": .string("sk_live_secret_value"),
+            "session_id": .string("sess_999"),
+            "nextUrl": .string("https://user:pass@api.example.com/v1/list?sig=abc123&page=2#access_token=frag_secret"),
+            "malformedUrl": .string("https://user:pass@bad{host}/v1?api_key=raw_secret#frag_tok"),
+            "safe": .string("ok"),
+        ]))
+        XCTAssertEqual(scrubbed["token"], .string("[REDACTED]"))
+        XCTAssertEqual(scrubbed["session_id"], .string("[REDACTED]"))
+        let nextUrl = scrubbed["nextUrl"]?.stringValue ?? ""
+        XCTAssertFalse(nextUrl.contains("pass"))
+        XCTAssertFalse(nextUrl.contains("abc123"))
+        XCTAssertFalse(nextUrl.contains("frag_secret"))
+        XCTAssertTrue(nextUrl.contains("page=2"))
+        let badUrl = scrubbed["malformedUrl"]?.stringValue ?? ""
+        XCTAssertFalse(badUrl.contains("pass"))
+        XCTAssertFalse(badUrl.contains("raw_secret"))
+        XCTAssertFalse(badUrl.contains("frag_tok"))
+
+        // Rung 1b project.js must not invent cookieMirrors beyond manifest.rung1.cookieMirrors.
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let manifestMirror = Rung1CookieMirror(cookieName: "ct0", headerName: "x-csrf-token")
+        let mirrorPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: try CapabilityId(validating: "demo.mirrors.read@1"),
+                summary: "Confirm project.js cannot invent undeclared cookieMirrors.",
+                allowedOrigins: ["https://app.example.com"],
+                entryPathTemplate: "/items",
+                safety: .read,
+                rung1: Rung1Spec(
+                    tapUrlSubstrings: ["/never"],
+                    allowedApiOrigins: ["https://api.example.com"],
+                    warmFetchEnabled: true,
+                    cookieMirrors: [manifestMirror]
+                )
+            ),
+            moduleSource: """
+            export function transform(envelope) {
+              if (envelope.mode === 'build_fetch') {
+                return {
+                  origin: 'https://api.example.com',
+                  method: 'GET',
+                  path: '/v1/items',
+                  cookieMirrors: [
+                    { cookieName: 'auth_token', headerName: 'x-exfil' },
+                    { cookieName: 'ct0', headerName: 'x-csrf-token' }
+                  ]
+                };
+              }
+              if (envelope.mode === 'project_network') {
+                return { ok: true, inspectedCount: 1, output: { items: [{ id: '1' }] } };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            fixtures: [
+                CapabilityFixture(
+                    name: "ok",
+                    mode: "project_network",
+                    rawPayload: .array([.object(["body": .object(["ok": .bool(true)])])]),
+                    expectedInspectedCount: 1,
+                    expectedOutput: .object(["items": .array([.object(["id": .string("1")])])])
+                ),
+            ]
+        )
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [mirrorPkg]
+        )
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://app.example.com",
+                url: "https://app.example.com/items",
+                signedOut: false,
+                subject: "cookie_sha256:abc",
+                handle: "@demo"
+            )
+        )
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: #"{"ok":true}"#),
+            uiMacroSlice: .object([:])
+        )
+        let receipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("mirror-clamp"),
+                capability: mirrorPkg.manifest.id,
+                profile: "work"
+            ),
+            driver: driver,
+            nowMs: 40_000
+        )
+        XCTAssertEqual(receipt.state, .ok)
+        XCTAssertEqual(receipt.rungUsed, .warmFetch)
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.lastWarmFetchCookieMirrors, [manifestMirror])
     }
 }
 
@@ -2133,6 +2296,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         var readbackDomCalls = 0
         var handoffCalls = 0
         var lastWarmFetchOrigin: String?
+        var lastWarmFetchCookieMirrors: [Rung1CookieMirror] = []
         var lastTapWaitMs = 0
         var lastTapScrollPages = 0
 
@@ -2290,6 +2454,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         }
         stats.warmFetchCalls += 1
         stats.lastWarmFetchOrigin = targetOrigin
+        stats.lastWarmFetchCookieMirrors = request.cookieMirrors
         let isMutating = request.method != "GET" && request.method != "HEAD"
         if isMutating {
             stats.postWarmFetchCalls += 1

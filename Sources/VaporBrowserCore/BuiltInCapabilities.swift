@@ -191,6 +191,7 @@ public enum BuiltInCapabilities {
                 ),
                 CapabilityUIStep(
                     kind: .scroll,
+                    paramName: "scrollPages",
                     value: "down",
                     count: 2,
                     pages: 1.2,
@@ -866,8 +867,8 @@ public enum BuiltInCapabilities {
       if (userNode && userNode.result && typeof userNode.result === "object") {
         userNode = userNode.result;
       }
-      const userLegacy = userNode && typeof userNode.legacy === "object" ? userNode.legacy : {};
-      const userCore = userNode && typeof userNode.core === "object" ? userNode.core : {};
+      const userLegacy = userNode && userNode.legacy && typeof userNode.legacy === "object" ? userNode.legacy : {};
+      const userCore = userNode && userNode.core && typeof userNode.core === "object" ? userNode.core : {};
       const authorHandle = normalizeHandle(userLegacy.screen_name || userCore.screen_name || "");
       if (!authorHandle) return null;
       const authorName = String(userLegacy.name || userCore.name || authorHandle).trim() || authorHandle;
@@ -1038,26 +1039,127 @@ public enum BuiltInCapabilities {
       return null;
     }
 
+    function unwrapNetworkExchangesWithURL(payload) {
+      const entries = [];
+      const pushEntry = (url, body) => {
+        if (!body || typeof body !== "object") return;
+        entries.push({ url: typeof url === "string" ? url : "", body });
+      };
+      if (Array.isArray(payload)) {
+        for (const item of payload) {
+          if (item && typeof item === "object" && item.body && typeof item.body === "object") {
+            pushEntry(item.url, item.body);
+          } else if (item && typeof item === "object") {
+            pushEntry("", item);
+          }
+        }
+      } else if (payload && typeof payload === "object") {
+        if (payload.body && typeof payload.body === "object") {
+          pushEntry(payload.url, payload.body);
+        } else {
+          pushEntry("", payload);
+        }
+      }
+      return entries;
+    }
+
+    function classifyTimelineFeed(url) {
+      if (typeof url !== "string" || !url) return "untagged";
+      if (url.indexOf("HomeLatestTimeline") !== -1) return "following";
+      if (url.indexOf("HomeTimeline") !== -1) return "for_you";
+      return "untagged";
+    }
+
+    function interleaveRecords(primary, secondary) {
+      const out = [];
+      const seen = new Set();
+      const maxLen = Math.max(primary.length, secondary.length);
+      for (let i = 0; i < maxLen; i += 1) {
+        if (i < primary.length && !seen.has(primary[i].post.id)) {
+          seen.add(primary[i].post.id);
+          out.push(primary[i]);
+        }
+        if (i < secondary.length && !seen.has(secondary[i].post.id)) {
+          seen.add(secondary[i].post.id);
+          out.push(secondary[i]);
+        }
+      }
+      return out;
+    }
+
     export function transform(envelope) {
       if (!envelope || typeof envelope !== "object") {
         return { ok: false, reason: "Invalid transform envelope." };
       }
       const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
       const maxItems = clampInt(params.maxItems, 30, 1, 200);
+      const requestedFeed = String(params.feed || "active").trim().toLowerCase();
 
       if (envelope.mode === "project_network") {
-        const bodies = unwrapNetworkBodies(envelope.payload);
-        let foundContainer = false;
-        const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
-        for (const body of bodies) {
-          const instructions = findTimelineInstructions(body);
+        const exchanges = unwrapNetworkExchangesWithURL(envelope.payload);
+        const containerExchanges = [];
+        for (const ex of exchanges) {
+          const instructions = findTimelineInstructions(ex.body);
           if (instructions) {
-            foundContainer = true;
-            walkInstructionEntries(instructions, state);
+            containerExchanges.push({
+              feed: classifyTimelineFeed(ex.url),
+              instructions
+            });
           }
         }
-        if (!foundContainer) {
+        if (containerExchanges.length === 0) {
           return { ok: false, reason: "Missing X home timeline instructions container in network payload." };
+        }
+
+        const hasTaggedFeeds = containerExchanges.some((e) => e.feed === "for_you" || e.feed === "following");
+        if (requestedFeed === "following" || requestedFeed === "for_you") {
+          const matching = hasTaggedFeeds
+            ? containerExchanges.filter((e) => e.feed === requestedFeed)
+            : containerExchanges;
+          if (matching.length === 0) {
+            return { ok: false, reason: "Missing X timeline exchange for requested feed '" + requestedFeed + "'." };
+          }
+          const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
+          for (const ex of matching) {
+            walkInstructionEntries(ex.instructions, state);
+          }
+          return {
+            ok: true,
+            inspectedCount: state.inspectedCount,
+            output: {
+              items: state.records.slice(0, maxItems).map((r) => r.post)
+            }
+          };
+        }
+
+        if (requestedFeed === "both" && hasTaggedFeeds) {
+          const forYouState = { inspectedCount: 0, seenIds: new Set(), records: [] };
+          const followingState = { inspectedCount: 0, seenIds: new Set(), records: [] };
+          const otherState = { inspectedCount: 0, seenIds: new Set(), records: [] };
+          for (const ex of containerExchanges) {
+            if (ex.feed === "following") {
+              walkInstructionEntries(ex.instructions, followingState);
+            } else if (ex.feed === "for_you") {
+              walkInstructionEntries(ex.instructions, forYouState);
+            } else {
+              walkInstructionEntries(ex.instructions, otherState);
+            }
+          }
+          const balanced = interleaveRecords(forYouState.records, followingState.records);
+          const merged = interleaveRecords(balanced, otherState.records);
+          const totalInspected = forYouState.inspectedCount + followingState.inspectedCount + otherState.inspectedCount;
+          return {
+            ok: true,
+            inspectedCount: totalInspected,
+            output: {
+              items: merged.slice(0, maxItems).map((r) => r.post)
+            }
+          };
+        }
+
+        const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
+        for (const ex of containerExchanges) {
+          walkInstructionEntries(ex.instructions, state);
         }
         return {
           ok: true,
@@ -2247,6 +2349,294 @@ public enum BuiltInCapabilities {
             ]),
             expectedInspectedCount: 0,
             expectedOutput: .object(["items": .array([])])
+        ),
+        CapabilityFixture(
+            name: "network_following_filters_for_you_and_handles_null_legacy",
+            mode: "project_network",
+            params: ["feed": .string("following"), "maxItems": .int(5)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeTimeline"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400010"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400010"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("for_you_author"),
+                                                                                    "name": .string("For You Author"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "full_text": .string("Algorithmic recommendation post."),
+                                                                        "created_at": .string("2026-12-15T10:00:00.000Z"),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/def456/HomeLatestTimeline"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400020"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400020"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .null,
+                                                                                "core": .object([
+                                                                                    "screen_name": .string("following_author"),
+                                                                                    "name": .string("Following Author"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "full_text": .string("Chronological post from Following."),
+                                                                        "created_at": .string("2026-12-15T11:00:00.000Z"),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 1,
+            expectedOutput: .object([
+                "items": .array([
+                    .object([
+                        "id": .string("1900100200300400020"),
+                        "authorHandle": .string("following_author"),
+                        "authorName": .string("Following Author"),
+                        "createdAt": .string("2026-12-15T11:00:00.000Z"),
+                        "text": .string("Chronological post from Following."),
+                        "permalink": .string("https://x.com/following_author/status/1900100200300400020"),
+                        "externalUrls": .array([]),
+                        "metrics": .object([
+                            "replies": .int(0),
+                            "reposts": .int(0),
+                            "likes": .int(0),
+                            "bookmarks": .int(0),
+                            "views": .int(0),
+                        ]),
+                    ]),
+                ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "network_both_balances_for_you_and_following",
+            mode: "project_network",
+            params: ["feed": .string("both"), "maxItems": .int(2)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeTimeline"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400031"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400031"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("fy_one"),
+                                                                                    "name": .string("FY One"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "full_text": .string("First For You item."),
+                                                                        "created_at": .string("2026-12-15T10:00:00.000Z"),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400032"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400032"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("fy_two"),
+                                                                                    "name": .string("FY Two"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "full_text": .string("Second For You item."),
+                                                                        "created_at": .string("2026-12-15T09:50:00.000Z"),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/def456/HomeLatestTimeline"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400041"),
+                                                    "content": .object([
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "rest_id": .string("1900100200300400041"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("fl_one"),
+                                                                                    "name": .string("FL One"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "full_text": .string("First Following item."),
+                                                                        "created_at": .string("2026-12-15T10:30:00.000Z"),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 3,
+            expectedOutput: .object([
+                "items": .array([
+                    .object([
+                        "id": .string("1900100200300400031"),
+                        "authorHandle": .string("fy_one"),
+                        "authorName": .string("FY One"),
+                        "createdAt": .string("2026-12-15T10:00:00.000Z"),
+                        "text": .string("First For You item."),
+                        "permalink": .string("https://x.com/fy_one/status/1900100200300400031"),
+                        "externalUrls": .array([]),
+                        "metrics": .object([
+                            "replies": .int(0),
+                            "reposts": .int(0),
+                            "likes": .int(0),
+                            "bookmarks": .int(0),
+                            "views": .int(0),
+                        ]),
+                    ]),
+                    .object([
+                        "id": .string("1900100200300400041"),
+                        "authorHandle": .string("fl_one"),
+                        "authorName": .string("FL One"),
+                        "createdAt": .string("2026-12-15T10:30:00.000Z"),
+                        "text": .string("First Following item."),
+                        "permalink": .string("https://x.com/fl_one/status/1900100200300400041"),
+                        "externalUrls": .array([]),
+                        "metrics": .object([
+                            "replies": .int(0),
+                            "reposts": .int(0),
+                            "likes": .int(0),
+                            "bookmarks": .int(0),
+                            "views": .int(0),
+                        ]),
+                    ]),
+                ]),
+            ])
         ),
     ]
 

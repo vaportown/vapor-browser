@@ -22,15 +22,22 @@ public actor SiteCapabilityStore {
         "authorization",
         "cookie",
         "setcookie",
+        "token",
         "accesstoken",
         "refreshtoken",
         "authtoken",
         "sessiontoken",
+        "sessionid",
         "idtoken",
         "csrftoken",
         "xcsrftoken",
+        "xsrftoken",
+        "oauthtoken",
         "apikey",
+        "xapikey",
+        "apisecret",
         "clientsecret",
+        "privatekey",
         "password",
         "secret",
         "bearer",
@@ -130,10 +137,28 @@ public actor SiteCapabilityStore {
 
     public nonisolated static func scrubURL(_ raw: String) -> String {
         guard var components = URLComponents(string: raw) else {
-            return raw
+            // Fail closed on unparseable URLs: drop fragment, redact query, and strip userinfo.
+            var sanitized = raw
+            if let hashIdx = sanitized.firstIndex(of: "#") {
+                sanitized = String(sanitized[..<hashIdx])
+            }
+            if let queryIdx = sanitized.firstIndex(of: "?") {
+                sanitized = String(sanitized[..<queryIdx]) + "?\(redactedPlaceholder)"
+            }
+            if let schemeRange = sanitized.range(of: "://") {
+                let afterScheme = sanitized[schemeRange.upperBound...]
+                let hostEnd = afterScheme.firstIndex(of: "/") ?? afterScheme.endIndex
+                let authority = afterScheme[..<hostEnd]
+                if let atIdx = authority.lastIndex(of: "@") {
+                    let hostPart = afterScheme[sanitized.index(after: atIdx)...]
+                    sanitized = String(sanitized[..<schemeRange.upperBound]) + String(hostPart)
+                }
+            }
+            return sanitized
         }
         components.user = nil
         components.password = nil
+        components.fragment = nil
         if let items = components.queryItems, !items.isEmpty {
             components.queryItems = items.map { item in
                 let normalized = item.name
@@ -150,7 +175,7 @@ public actor SiteCapabilityStore {
                 return item
             }
         }
-        return components.string ?? raw
+        return components.string ?? redactedPlaceholder
     }
 
     private nonisolated static func looksLikeSecretToken(_ text: String) -> Bool {
@@ -197,6 +222,10 @@ public actor SiteCapabilityStore {
         case .string(let text):
             if looksLikeSecretToken(text) {
                 return .string(redactedPlaceholder)
+            }
+            let lowerTrimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if lowerTrimmed.hasPrefix("http://") || lowerTrimmed.hasPrefix("https://") {
+                return .string(scrubURL(text))
             }
             return value
         case .null, .bool, .int, .double:
@@ -1951,7 +1980,13 @@ public actor SiteCapabilityStore {
         var origins: Set<String> = [observedOrigin]
         if let rung1 {
             for raw in rung1.allowedApiOrigins {
-                origins.insert(normalizedOriginOrRaw(raw))
+                let candidate = normalizedOriginOrRaw(raw)
+                if SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+                    baseOrigin: observedOrigin,
+                    candidateOrigin: candidate
+                ) {
+                    origins.insert(candidate)
+                }
             }
         }
         return origins
@@ -2305,8 +2340,10 @@ public actor SiteCapabilityStore {
             body = nil
         }
 
+        // Restrict cookieMirrors strictly to entries pre-declared in the validated manifest.
         var cookieMirrors = defaultCookieMirrors
-        if let rawMirrors = container["cookieMirrors"]?.arrayValue {
+        if let rawMirrors = container["cookieMirrors"]?.arrayValue, !defaultCookieMirrors.isEmpty {
+            let allowedMirrors = Set(defaultCookieMirrors)
             let parsedMirrors = rawMirrors.compactMap { entry -> Rung1CookieMirror? in
                 guard let obj = entry.objectValue,
                       let cookieName = obj["cookieName"]?.stringValue,
@@ -2314,7 +2351,8 @@ public actor SiteCapabilityStore {
                 else {
                     return nil
                 }
-                return Rung1CookieMirror(cookieName: cookieName, headerName: headerName)
+                let mirror = Rung1CookieMirror(cookieName: cookieName, headerName: headerName)
+                return allowedMirrors.contains(mirror) ? mirror : nil
             }
             if !parsedMirrors.isEmpty {
                 cookieMirrors = parsedMirrors

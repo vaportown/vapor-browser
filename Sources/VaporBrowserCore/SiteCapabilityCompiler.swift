@@ -144,7 +144,7 @@ public enum SiteCapabilityCompiler {
         let rawSummary = summaryTitle.isEmpty
             ? "Captured read capability for \(snapshot.capability.rawValue) on \(normalizedOrigin)."
             : "Captured read capability for \(summaryTitle) on \(normalizedOrigin)."
-        let summary = String(rawSummary.prefix(240))
+        let summary = ToolOutputCap.utf8SafePrefix(rawSummary, maxBytes: 240)
 
         let manifest = CapabilityManifest(
             id: snapshot.capability,
@@ -511,18 +511,27 @@ public enum SiteCapabilityCompiler {
           return out;
         }
 
+        function hasOwn(obj, key) {
+          return Object.prototype.hasOwnProperty.call(obj, key);
+        }
+
         function walkPath(node, path) {
           let cur = node;
           for (const segment of path) {
-            if (!cur || typeof cur !== "object" || !(segment in cur)) return undefined;
+            if (!cur || typeof cur !== "object" || !hasOwn(cur, segment)) return undefined;
             cur = cur[segment];
           }
           return cur;
         }
 
+        function truncateCodepoints(str, maxChars) {
+          const chars = Array.from(str);
+          return chars.length > maxChars ? chars.slice(0, maxChars).join("") : str;
+        }
+
         function compactValue(val, depth) {
           if (val === null || typeof val === "boolean" || typeof val === "number") return val;
-          if (typeof val === "string") return val.length > 512 ? val.slice(0, 512) : val;
+          if (typeof val === "string") return val.length > 512 ? truncateCodepoints(val, 512) : val;
           if (depth >= 2) return null;
           if (Array.isArray(val)) {
             return val.slice(0, 12).map((item) => compactValue(item, depth + 1));
@@ -574,7 +583,7 @@ public enum SiteCapabilityCompiler {
               const items = [];
               for (const body of bodies) {
                 if (!body || typeof body !== "object" || Array.isArray(body)) continue;
-                const matched = EXPECTED_OBJECT_KEYS.some((k) => k in body);
+                const matched = EXPECTED_OBJECT_KEYS.some((k) => hasOwn(body, k));
                 if (!matched) continue;
                 items.push(compactValue(body, 0));
               }
