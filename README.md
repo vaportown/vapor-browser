@@ -73,13 +73,15 @@ Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so C
 
 ## Install
 
+The installer adds rules and a skill for the coding agents it finds. To leave their settings alone, replace `| sh` with `| sh -s -- --no-agent-rules` or [ask your agent](#ask-your-agent).
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/scripts/install.sh | sh
 ```
 
 This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, verifies its SHA-256 digest, and links `vapor-browser` into `~/.local/bin` (Apple silicon, macOS 14+, no Xcode required). Pin a version or customize paths with `sh -s -- --version <X.Y.Z> --app-dir /Applications --prefix <dir>`.
 
-Open `VaporBrowser.app` from Finder or `/Applications` (or open `http:` and `https:` links with it) to view your session timeline, omnibar, and direct desktop browsing window.
+In Finder, open `~/Applications/VaporBrowser.app` to see the session timeline and browse the web. You can also open `http:` and `https:` links with the app.
 
 To build and install from source (Swift 6 toolchain):
 
@@ -87,6 +89,21 @@ To build and install from source (Swift 6 toolchain):
 git clone https://github.com/vaportown/vapor-browser.git
 cd vapor-browser
 ./scripts/install.sh
+```
+
+### Ask your agent
+
+<!-- watch[browser.install,browser.setup] -->
+```text
+Set up Vapor Browser from https://github.com/vaportown/vapor-browser
+on this Mac. Check the CPU, macOS version, and installed copies,
+including the helper inside Vapor for Mac. Reuse a working copy.
+If the machine is unsupported or a copy needs repair, stop.
+For a fresh install, inspect the repository’s scripts/install.sh
+and run it with --from-release --no-agent-rules. Run the installed
+binary with --version and show me its path.
+Leave agent settings, login items, profiles, and sign-ins alone.
+Show me the next step for trying a public page.
 ```
 
 ## Quickstart

@@ -19,9 +19,9 @@
   },
   "browser.install": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "At b37bf5b the installer, bundle script, and release job match v0.9.3 (c044c1f). In an empty home the attested arm64 archive (SHA-256 a924afa184c3cc3e8ca3e8dccb15393c95e0d81712ac05cdc93d87f6622049b5) passed the installer checksum. The town.vapor.browser app passed strict signature and stapled ticket checks. The default link resolved to its executable. The isolated checksum step rejected altered bytes. The checkout path calls swift build -c release and bundles its output. The embedded skill matched the file.",
-    "fingerprint": "459fc150e70eb78a6f222ad4b19a9b0ea5673c161170f79da0ef5952f33ca82f"
+    "date": "2026-12-15",
+    "evidence": "At 361b27d, traced scripts/install.sh through both build and release branches and the version, app, and link overrides. Verified the 0.9.4 checksum, signature, stapled ticket, arm64 binary, town.vapor.browser bundle, default symlink, and embedded skill in a temporary home. Interrupted and corrupted downloads failed before installation.",
+    "fingerprint": "948b6c2e2a8b5ed1a35c5250a988e45ea27e4a21fbab6ef542655473438dcd72"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -73,9 +73,9 @@
   },
   "browser.setup": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At ae34a5e, scripts/install.sh --help listed --no-agent-rules. In four disposable homes, the installer called a stub with setup-agents once by default and skipped it with the flag, with and without --vapor-plugin. All 38 AgentSetupTests passed. At 8085a14, the CLI detected a single target in a disposable home. With default and custom directories, each named target and --agent all previewed installation and removal without changing files. Execution matched those previews.",
-    "fingerprint": "94fe7eb4aa29a5f83a8bb875ea0bf4bc94fbe59c5bea6650b4f86bca3c084c61"
+    "date": "2026-12-15",
+    "evidence": "At 361b27d, AgentSetupTests passed. Checked the installer and CLI flag handling. In disposable homes, 0.9.4 left preferences alone with --no-agent-rules. Default detection picked two installed agents, --agent claude selected one, and --agent all selected three. Both previews left files unchanged. Removal preserved the sample instructions.",
+    "fingerprint": "fdcfd363470243432ab158a4a8b40f171acb512b1346184f2554ceaf65683559"
   },
   "browser.setup-files": {
     "assessment": "supported",
