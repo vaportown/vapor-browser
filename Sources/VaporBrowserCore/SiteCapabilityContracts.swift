@@ -435,6 +435,10 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     /// When `true` on a `.click` step, suppresses native file-picker dialogs triggered by synthetic file-input clicks
     /// and captures the file input for a subsequent `.attachFiles` step.
     public let suppressFilePicker: Bool?
+    /// Optional CSS selector (supporting `>>>` to pierce open shadow roots) that must match a visible element to run this step.
+    public let whenSelectorPresent: String?
+    /// Optional CSS selector (supporting `>>>` to pierce open shadow roots) that must NOT match any visible element to run this step.
+    public let whenSelectorAbsent: String?
 
     public init(
         kind: Kind,
@@ -449,7 +453,9 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         whenParam: String? = nil,
         whenEquals: String? = nil,
         onlyWhenAttachmentsPresent: Bool? = nil,
-        suppressFilePicker: Bool? = nil
+        suppressFilePicker: Bool? = nil,
+        whenSelectorPresent: String? = nil,
+        whenSelectorAbsent: String? = nil
     ) {
         self.kind = kind
         self.pathTemplate = pathTemplate
@@ -464,6 +470,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.whenEquals = whenEquals
         self.onlyWhenAttachmentsPresent = onlyWhenAttachmentsPresent
         self.suppressFilePicker = suppressFilePicker
+        self.whenSelectorPresent = whenSelectorPresent
+        self.whenSelectorAbsent = whenSelectorAbsent
     }
 }
 

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.7
+
+- Add X direct message capabilities (`x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1` with optional `--attach` local image and video upload). Read capabilities combine v1.1 DM REST endpoints (working even when X Chat is PIN-locked) with open Shadow DOM inspection of X Chat for encrypted group threads, while `x.dm.send@1` verifies DM permissions, resolves `@handle` recipients before confirmation, and fails closed if X Chat is PIN-locked.
+- Extend `SiteCapabilityContracts`, `SiteCapabilityStore`, and `WebKitCapabilities` with open Shadow DOM traversal (`scopeSelector` and `>>>` combinators), `CapabilityUIStep.whenSelectorPresent` / `whenSelectorAbsent`, preflight `summaryDetail` and `resolved` target propagation with post-prompt TOCTOU verification, and Shadow DOM `composed: true` input event dispatch.
+
 ## 0.9.6
 
 - Add LinkedIn read capabilities (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1` for profile overview and recent activity posts, `linkedin.search.read@1` for posts and people, and `linkedin.notifications.read@1`) combining Rung 1b same-origin Voyager REST endpoints (with RFC 6265 quote-stripped `JSESSIONID` -> `csrf-token` mirroring) and Rung 2 Flagship Web DOM extraction, while excluding private member email and birth-date fields from profile output.

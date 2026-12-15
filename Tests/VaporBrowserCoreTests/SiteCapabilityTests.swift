@@ -3069,6 +3069,204 @@ final class SiteCapabilityTests: XCTestCase {
         }
         XCTAssertTrue(pkg.manifest.rung1?.tapUrlSubstrings.first?.hasSuffix("/updates") == true)
     }
+
+    func testSelectorPresenceStepCodableAndXDmRoutingAndGuards() throws {
+        let step = CapabilityUIStep(
+            kind: .press,
+            locator: SemanticLocator(
+                testId: "dm-composer-textarea",
+                scopeSelector: "div[data-testid='xchatEmbedRoute']"
+            ),
+            value: "Enter",
+            settleMs: 1200,
+            whenSelectorPresent: "div[data-testid='xchatEmbedRoute'] >>> [data-testid='dm-composer-textarea']",
+            whenSelectorAbsent: "div[data-testid='xchatEmbedRoute'] >>> [data-testid='dm-composer-send-button']"
+        )
+        let encoded = try JSONEncoder().encode(step)
+        let decoded = try JSONDecoder().decode(CapabilityUIStep.self, from: encoded)
+        XCTAssertEqual(decoded, step)
+
+        let inboxManifest = BuiltInCapabilities.xDmInboxReadV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: inboxManifest, params: ["tab": .string("trusted")]),
+            "/i/chat"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: inboxManifest, params: ["tab": .string("requests")]),
+            "/i/chat/requests"
+        )
+
+        let sendManifest = BuiltInCapabilities.xDmSendV1.manifest
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: sendManifest,
+                params: ["conversationId": .string("100000001-200000002"), "text": .string("Hi")]
+            ),
+            "/i/chat/100000001-200000002"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: sendManifest,
+                params: ["recipientId": .string("200000002"), "text": .string("Hi")]
+            ),
+            "/messages/compose?recipient_id=200000002"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(
+                manifest: sendManifest,
+                params: ["recipientHandle": .string("grace_hopper"), "text": .string("Hi")]
+            ),
+            "/i/chat"
+        )
+
+        // Colon-separated conversationId is rejected in send preflight so URLs stay canonical.
+        let sendPkg = BuiltInCapabilities.xDmSendV1
+        let colonReject = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object([
+                    "conversationId": .string("100000001:200000002"),
+                    "text": .string("Hi"),
+                ]),
+                "payload": .object(["dom": .object(["xchatPinLocked": .bool(false)])]),
+            ])
+        )
+        XCTAssertEqual(colonReject["ok"], .bool(false))
+
+        // Explicit-tab mismatch on recipientId must fail closed.
+        let recipientMismatch = try EngramSandbox.transform(
+            module: sendPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(sendPkg.manifest.id.rawValue),
+                "params": .object([
+                    "recipientId": .string("200000002"),
+                    "text": .string("Hi"),
+                ]),
+                "payload": .object([
+                    "dom": .object([
+                        "xchatPinLocked": .bool(false),
+                        "urlHasRecipient": .bool(false),
+                        "canDm": .bool(true),
+                        "composerFound": .bool(true),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(recipientMismatch["ok"], .bool(false))
+    }
+
+    func testWritePreflightSummaryDetailResolvedPropagationAndTOCTOUGuard() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-preflight-resolved-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let historyStore = BrowserHistoryStore(databaseURL: dir.appendingPathComponent("history.sqlite"))
+        let pkg = BuiltInCapabilities.xDmSendV1
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: dir.appendingPathComponent("caps", isDirectory: true),
+            historyStore: historyStore,
+            builtInPackages: [pkg]
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/chat",
+                signedOut: false,
+                subject: "sub-ada-1",
+                handle: "@ada_lovelace"
+            )
+        )
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: JSONValue.object([
+                "xchatPinLocked": .bool(false),
+                "targetKind": .string("recipientHandle"),
+                "canDm": .bool(true),
+                "resolvedRecipientId": .string("200000002"),
+                "recipientHandle": .string("grace_hopper"),
+                "recipientName": .string("Grace Hopper"),
+                "url": .string("https://x.com/i/chat/100000001-200000002"),
+                "conversationId": .string("100000001-200000002"),
+                "messageFound": .bool(true),
+                "lastMessageId": .string("msg-1"),
+                "composerPresent": .bool(true),
+                "composerCleared": .bool(true),
+                "errorAlert": .string(""),
+            ])
+        )
+
+        let key1 = String(repeating: "a", count: 64)
+        let prep = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: key1,
+                capability: pkg.manifest.id,
+                profile: "x",
+                params: ["recipientHandle": .string("grace_hopper"), "text": .string("Hello")]
+            ),
+            driver: driver,
+            nowMs: 1_000_000
+        )
+        XCTAssertEqual(prep.state, .confirmRequired)
+        let planId = try XCTUnwrap(prep.planId)
+
+        let confirm1 = try await store.confirm(
+            request: CapabilityConfirmRequest(planId: planId, approve: true, promptInWindow: true),
+            driver: driver,
+            nowMs: 1_001_000
+        )
+        XCTAssertEqual(confirm1.state, .ok)
+        let counters1 = await driver.counters()
+        XCTAssertTrue(counters1.lastPromptSummary?.contains("DM to @grace_hopper (Grace Hopper)") == true)
+        XCTAssertEqual(counters1.lastUIMacroParams["resolvedRecipientId"], .string("200000002"))
+        XCTAssertEqual(counters1.lastUIMacroParams["needsComposeNavigate"], .string("true"))
+        XCTAssertEqual(counters1.uiMacroCalls, 1)
+
+        // TOCTOU guard: if preflight.resolved changes during the interactive confirmation prompt, fail closed before dispatch.
+        let key2 = String(repeating: "b", count: 64)
+        let prep2 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: key2,
+                capability: pkg.manifest.id,
+                profile: "x",
+                params: ["recipientHandle": .string("grace_hopper"), "text": .string("Second")]
+            ),
+            driver: driver,
+            nowMs: 1_010_000
+        )
+        let planId2 = try XCTUnwrap(prep2.planId)
+        await driver.setPromptHook {
+            await driver.configureWriteFaults(
+                throwOnWarmFetch: false,
+                warmFetchStatus: 200,
+                readbackDomValue: .object([
+                    "xchatPinLocked": .bool(false),
+                    "targetKind": .string("recipientHandle"),
+                    "canDm": .bool(true),
+                    "resolvedRecipientId": .string("999999999"),
+                    "recipientHandle": .string("grace_hopper"),
+                    "recipientName": .string("Impostor"),
+                ])
+            )
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: planId2, approve: true, promptInWindow: true),
+                driver: driver,
+                nowMs: 1_011_000
+            )
+            XCTFail("Expected TOCTOU guard to reject changed preflight target during confirmation.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("changed during confirmation"))
+        }
+        let counters2 = await driver.counters()
+        XCTAssertEqual(counters2.uiMacroCalls, 1, "Must not dispatch UI macro when preflight target changes during confirmation.")
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver
@@ -3109,6 +3307,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         var lastTapWaitMs = 0
         var lastTapScrollPages = 0
         var lastAttachments: [CapabilityAttachment] = []
+        var lastUIMacroParams: [String: JSONValue] = [:]
         var lastPromptSummary: String?
 
         var totalRungExecutions: Int {
@@ -3296,6 +3495,7 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     ) async throws -> JSONValue {
         stats.uiMacroCalls += 1
         stats.lastAttachments = attachments
+        stats.lastUIMacroParams = params
         return uiMacroSlice
     }
 

@@ -1066,7 +1066,7 @@ public actor SiteCapabilityStore {
                 throw SiteCapabilityProblem("Write capabilities require an observable signed-in subject.")
             }
 
-            try await runWritePreflight(
+            let preflightOutcome = try await runWritePreflight(
                 package: package,
                 tabId: tabId,
                 observedOrigin: observedOrigin,
@@ -1102,7 +1102,8 @@ public actor SiteCapabilityStore {
                 origin: observedOrigin,
                 subjectDisplay: snapshot.handle ?? resolvedSubject,
                 params: resolvedParams,
-                attachments: attachmentDigests
+                attachments: attachmentDigests,
+                preflightDetail: preflightOutcome.summaryDetail
             )
             let preparedReceipt = CapabilityReceipt(
                 key: request.key,
@@ -1301,7 +1302,7 @@ public actor SiteCapabilityStore {
                 expectedDigests: stored.attachmentDigests
             )
 
-            try await runWritePreflight(
+            let initialPreflight = try await runWritePreflight(
                 package: package,
                 tabId: tabId,
                 observedOrigin: observedOrigin,
@@ -1312,12 +1313,14 @@ public actor SiteCapabilityStore {
             )
 
             // Select the single write transport before approving or mutating ledger state.
-            let chosenTransport = try await selectSingleWriteTransport(
+            var chosenTransport = try await selectSingleWriteTransport(
                 package: package,
                 tabId: tabId,
                 observedOrigin: observedOrigin,
                 snapshot: snapshot,
                 params: stored.params,
+                planId: planUUID.uuidString,
+                preflightResolved: initialPreflight.resolved,
                 hasAttachments: !stagedAttachments.isEmpty,
                 driver: driver
             )
@@ -1325,6 +1328,7 @@ public actor SiteCapabilityStore {
             var activeSnapshot = snapshot
             var activeOrigin = observedOrigin
             var activeScope = liveScope
+            var activePreflightResolved = initialPreflight.resolved
             if request.promptInWindow {
                 let approvedInWindow = try await driver.promptWriteApproval(
                     tabId: tabId,
@@ -1367,7 +1371,7 @@ public actor SiteCapabilityStore {
                         "Live viewer subject '\(postScope.subject)' on '\(postScope.origin)' changed during confirmation for write plan '\(planUUID.uuidString)' (subject_mismatch)."
                     )
                 }
-                try await runWritePreflight(
+                let postPreflight = try await runWritePreflight(
                     package: package,
                     tabId: tabId,
                     observedOrigin: postOrigin,
@@ -1376,9 +1380,26 @@ public actor SiteCapabilityStore {
                     attachmentDigests: stored.attachmentDigests,
                     driver: driver
                 )
+                if initialPreflight.resolved != postPreflight.resolved {
+                    throw SiteCapabilityProblem(
+                        "Write target state changed during confirmation for write plan '\(planUUID.uuidString)'."
+                    )
+                }
+                chosenTransport = try await selectSingleWriteTransport(
+                    package: package,
+                    tabId: tabId,
+                    observedOrigin: postOrigin,
+                    snapshot: postSnapshot,
+                    params: stored.params,
+                    planId: planUUID.uuidString,
+                    preflightResolved: postPreflight.resolved,
+                    hasAttachments: !stagedAttachments.isEmpty,
+                    driver: driver
+                )
                 activeSnapshot = postSnapshot
                 activeOrigin = postOrigin
                 activeScope = postScope
+                activePreflightResolved = postPreflight.resolved
             }
 
             let dispatchNowMs = nowMs ?? clock()
@@ -1418,6 +1439,17 @@ public actor SiteCapabilityStore {
             var fetchPayload: JSONValue?
             var macroPayload: JSONValue?
             var domReadbackPayload: JSONValue?
+            var executionParams = stored.params
+            if let resolved = activePreflightResolved {
+                for (key, value) in resolved where executionParams[key] == nil {
+                    switch value {
+                    case .string, .int, .double, .bool:
+                        executionParams[key] = value
+                    case .null, .array, .object:
+                        break
+                    }
+                }
+            }
 
             do {
                 switch chosenTransport {
@@ -1446,7 +1478,7 @@ public actor SiteCapabilityStore {
                         tabId: tabId,
                         origin: activeOrigin,
                         steps: manifest.rung2Steps,
-                        params: stored.params,
+                        params: executionParams,
                         attachments: stagedAttachments,
                         domExtractorJS: manifest.rung2DomExtractorJS
                     )
@@ -1456,7 +1488,7 @@ public actor SiteCapabilityStore {
                     domReadbackPayload = try await driver.readbackWriteDom(
                         tabId: tabId,
                         script: readbackScript,
-                        params: stored.params
+                        params: executionParams
                     )
                 }
 
@@ -1589,6 +1621,11 @@ public actor SiteCapabilityStore {
 
     // MARK: - Private Execution Helpers
 
+    private struct WritePreflightOutcome: Equatable, Sendable {
+        let resolved: [String: JSONValue]?
+        let summaryDetail: String?
+    }
+
     private func runWritePreflight(
         package: CapabilityPackage,
         tabId: String,
@@ -1597,11 +1634,11 @@ public actor SiteCapabilityStore {
         params: [String: JSONValue],
         attachmentDigests: [CapabilityAttachmentDigest],
         driver: any SiteCapabilityHostDriver
-    ) async throws {
+    ) async throws -> WritePreflightOutcome {
         guard let preflightScript = package.manifest.writePreflightDomJS,
               !preflightScript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
-            return
+            return WritePreflightOutcome(resolved: nil, summaryDetail: nil)
         }
         let domPayload = try await driver.readbackWriteDom(
             tabId: tabId,
@@ -1637,6 +1674,17 @@ public actor SiteCapabilityStore {
                     ?? "Write preflight check failed for '\(package.manifest.id)'."
             )
         }
+        let resolved = result["resolved"]?.objectValue
+        let rawDetail = result["summaryDetail"]?.stringValue
+        let sanitizedDetail = rawDetail.flatMap { raw -> String? in
+            let cleaned = raw
+                .replacingOccurrences(of: "\r", with: " ")
+                .replacingOccurrences(of: "\n", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { return nil }
+            return ToolOutputCap.utf8SafePrefix(cleaned, maxBytes: 240)
+        }
+        return WritePreflightOutcome(resolved: resolved, summaryDetail: sanitizedDetail)
     }
 
     private func stagedAttachmentsFileURL(for planId: UUID) -> URL {
@@ -1786,6 +1834,8 @@ public actor SiteCapabilityStore {
         observedOrigin: String,
         snapshot: ViewerSubjectSnapshot,
         params: [String: JSONValue],
+        planId: String,
+        preflightResolved: [String: JSONValue]?,
         hasAttachments: Bool,
         driver: any SiteCapabilityHostDriver
     ) async throws -> ChosenWriteTransport {
@@ -1807,6 +1857,8 @@ public actor SiteCapabilityStore {
                 "operationName": rung1.graphqlOperationName.map(JSONValue.string) ?? .null,
                 "subject": snapshot.subject.map(JSONValue.string) ?? .null,
                 "handle": snapshot.handle.map(JSONValue.string) ?? .null,
+                "planId": .string(planId),
+                "preflight": preflightResolved.map(JSONValue.object) ?? .null,
             ])
             if let built = try? evaluateTransform(
                 package: package,
@@ -2448,7 +2500,8 @@ public actor SiteCapabilityStore {
         origin: String,
         subjectDisplay: String,
         params: [String: JSONValue],
-        attachments: [CapabilityAttachmentDigest] = []
+        attachments: [CapabilityAttachmentDigest] = [],
+        preflightDetail: String? = nil
     ) -> String {
         let scrubbedParams = scrubSecrets(.object(params))
         let encoder = JSONEncoder()
@@ -2456,14 +2509,21 @@ public actor SiteCapabilityStore {
         let paramsText = (try? encoder.encode(scrubbedParams))
             .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         let clippedParams = ToolOutputCap.utf8SafePrefix(paramsText, maxBytes: 512)
-        if attachments.isEmpty {
-            return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams)"
+        var parts: [String] = [
+            "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams)"
+        ]
+        if let preflightDetail, !preflightDetail.isEmpty {
+            let scrubbedDetail = scrubSecrets(.string(preflightDetail)).stringValue ?? preflightDetail
+            parts.append(scrubbedDetail)
         }
-        let attList = attachments.map { item in
-            let prefix = String(item.sha256.prefix(12))
-            return "\(item.filename) (\(item.mimeType), \(item.byteLength)B, sha256:\(prefix))"
-        }.joined(separator: ", ")
-        return "\(manifest.id.rawValue) on \(origin) as \(subjectDisplay) (profile '\(profile)'): \(clippedParams) | attachments: [\(attList)]"
+        if !attachments.isEmpty {
+            let attList = attachments.map { item in
+                let prefix = String(item.sha256.prefix(12))
+                return "\(item.filename) (\(item.mimeType), \(item.byteLength)B, sha256:\(prefix))"
+            }.joined(separator: ", ")
+            parts.append("attachments: [\(attList)]")
+        }
+        return parts.joined(separator: " | ")
     }
 
     private nonisolated static func verifyFixtureOutput(
