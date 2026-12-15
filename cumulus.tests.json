@@ -1,6 +1,32 @@
 {
   "version": 1,
   "cases": {
+    "setup.prompt": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "--from-release --no-agent-rules",
+      "after": "--from-release",
+      "expect": [
+        "browser.install",
+        "browser.setup"
+      ]
+    },
+    "setup.heading": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "### Ask your agent",
+      "after": "### Give the request to your agent",
+      "expect": []
+    },
+    "install.rules-note": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "The installer adds rules and a skill",
+      "after": "The installer skips rules and a skill",
+      "expect": [
+        "browser.setup"
+      ]
+    },
     "mcp-config.dispatch": {
       "path": "Sources/VaporBrowser/main.swift",
       "before": "finishCommand(runMcpConfig(args: subArgs))",
