@@ -109,13 +109,9 @@ final class PhoneSharingTests: XCTestCase {
         let permissions = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
         XCTAssertEqual(permissions, 0o600)
         XCTAssertThrowsError(try PhoneSocket(home: home) { _ in Data() })
-        let reply = try await Task.detached {
-            try Self.exchange(path, body: Data([0, 0, 0, 12, 1]))
-            try Self.exchange(path, body: Data([0, 0, 64, 1]))
-            var body = Data(Self.example.utf8)
-            let length = UInt32(body.count).bigEndian
-            body.insert(contentsOf: withUnsafeBytes(of: length, Array.init), at: 0)
-            return try Self.exchange(path, body: body)
+        // Keep blocking socket I/O off the server's actor. Only the path crosses over.
+        let reply = try await Task.detached { @Sendable [path] in
+            try PhoneSharingTests.interruptThenReconnect(to: path)
         }.value
         XCTAssertEqual(reply, Data([0, 0, 0, 2, 1, 2]))
     }
@@ -139,6 +135,15 @@ final class PhoneSharingTests: XCTestCase {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(String(UUID().uuidString.prefix(10)))
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
         return home
+    }
+
+    private static func interruptThenReconnect(to path: String) throws -> Data {
+        try exchange(path, body: Data([0, 0, 0, 12, 1]))
+        try exchange(path, body: Data([0, 0, 64, 1]))
+        var body = Data(example.utf8)
+        let length = UInt32(body.count).bigEndian
+        body.insert(contentsOf: withUnsafeBytes(of: length, Array.init), at: 0)
+        return try exchange(path, body: body)
     }
 
     @discardableResult
