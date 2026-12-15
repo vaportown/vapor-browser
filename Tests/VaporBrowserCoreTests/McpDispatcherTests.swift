@@ -264,6 +264,31 @@ final class McpDispatcherTests: XCTestCase {
                                  arguments: ["query": .string("garden"), "desktop": .bool(true)])
         XCTAssertEqual(mcp.isError, true)
         XCTAssertTrue(mcp.content.first?.text?.contains("authenticated listener") == true)
+
+        let capId = try CapabilityId(validating: "x.timeline.read@1")
+        let key = String(repeating: "a", count: 64)
+        for cmd in [
+            DaemonCommand.opList(domain: nil),
+            .opInspect(id: capId),
+            .opTest(id: capId),
+            .opRun(CapabilityRunRequest(key: key, capability: capId, profile: "work")),
+            .opPrepare(CapabilityPrepareRequest(key: key, capability: capId, profile: "work")),
+            .opConfirm(CapabilityConfirmRequest(planId: UUID().uuidString)),
+        ] {
+            let capRpc = await dispatcher.dispatchDaemonCommand(cmd)
+            XCTAssertFalse(capRpc.ok, "Expected remote unauthenticated listener to refuse \(cmd)")
+            XCTAssertTrue(capRpc.error?.contains("authenticated listener") == true)
+        }
+        for (toolName, toolArgs) in [
+            ("browser_op_list", [String: JSONValue]()),
+            ("browser_op_test", ["capability": .string("x.timeline.read@1")]),
+            ("browser_op_run", ["capability": .string("x.timeline.read@1"), "profile": .string("work")]),
+            ("browser_op_prepare", ["capability": .string("x.post.create@1"), "profile": .string("work")]),
+        ] {
+            let capMcp = await callTool(dispatcher, id: 2, name: toolName, arguments: toolArgs)
+            XCTAssertEqual(capMcp.isError, true, "Expected remote unauthenticated listener to refuse \(toolName)")
+            XCTAssertTrue(capMcp.content.first?.text?.contains("authenticated listener") == true)
+        }
     }
 
     func testPasskeyCommandsNeedALocalListenerAndAValidCredentialID() async throws {
@@ -382,7 +407,7 @@ final class McpDispatcherTests: XCTestCase {
         // 4. tools/list verifies the canonical tools
         let listResp = await dispatcher.handle(McpRequest(id: .int(2), method: "tools/list"))
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 22)
+        XCTAssertEqual(tools.count, 27)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -407,6 +432,11 @@ final class McpDispatcherTests: XCTestCase {
             "browser_history_search",
             "browser_request_handoff",
             "browser_handoff_status",
+            "browser_scroll",
+            "browser_op_list",
+            "browser_op_run",
+            "browser_op_prepare",
+            "browser_op_test",
         ])
 
         // 5. browser_open

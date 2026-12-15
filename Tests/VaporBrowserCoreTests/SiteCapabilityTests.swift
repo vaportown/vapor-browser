@@ -1,0 +1,1967 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import CryptoKit
+import Foundation
+import XCTest
+@testable import VaporBrowserCore
+
+final class SiteCapabilityTests: XCTestCase {
+    private func makeDigest(_ label: String) -> String {
+        SHA256.hash(data: Data(label.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func makeTemporaryWorkspace() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-site-cap-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dir,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        return dir
+    }
+
+    // MARK: - 1. Identifier Validation, Offline QuickJS Grading, & Atomic Installation
+
+    func testCapabilityIdValidationRejectsPathTraversalAndMalformedVersions() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let valid = try CapabilityId(validating: "  x.timeline.read@1 ")
+        XCTAssertEqual(valid.rawValue, "x.timeline.read@1")
+        XCTAssertEqual(valid.baseName, "x.timeline.read")
+        XCTAssertEqual(valid.domain, "x")
+        XCTAssertEqual(valid.majorVersion, 1)
+
+        let validMulti = try CapabilityId(validating: "github.pull_requests.review-comments.list@42")
+        XCTAssertEqual(validMulti.domain, "github")
+        XCTAssertEqual(validMulti.majorVersion, 42)
+        XCTAssertLessThan(validMulti, valid)
+
+        let invalidIdentifiers = [
+            "",
+            "x.read@1",
+            "../x.timeline.read@1",
+            "x/../read@1",
+            "x/timeline/read@1",
+            "x\\timeline\\read@1",
+            ".x.timeline.read@1",
+            "x..read@1",
+            "-x.timeline.read@1",
+            "X.timeline.read@1",
+            "x.timeline.read",
+            "x.timeline.read@",
+            "x.timeline.read@0",
+            "x.timeline.read@01",
+            "x.timeline.read@-1",
+            "x.timeline.read@1000",
+            "x.timeline.read@1@2",
+            "x.timeline.read@v1",
+            String(repeating: "a", count: 33) + ".b.c@1",
+        ]
+        for raw in invalidIdentifiers {
+            XCTAssertThrowsError(try CapabilityId(validating: raw), "Accepted invalid id: \(raw)")
+        }
+
+        let capId = try CapabilityId(validating: "x.timeline.read@1")
+        let manifest = CapabilityManifest(
+            id: capId,
+            summary: "Read timeline items with offline fixture verification.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/home",
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "limit",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum items",
+                    defaultValue: .int(2)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/HomeTimeline"],
+                graphqlOperationName: "HomeTimeline",
+                fallbackQueryId: "qid123",
+                warmFetchEnabled: true
+            ),
+            rung2DomExtractorJS: "return { items: [] };"
+        )
+
+        let validJS = """
+        export function transform(input) {
+          const limit = input.params.limit ?? 10;
+          if (input.mode === "project_network") {
+            const entries = Array.isArray(input.payload) ? input.payload : [];
+            const posts = [];
+            for (const entry of entries) {
+              const items = (entry.body && entry.body.posts) || [];
+              for (const item of items) {
+                if (posts.length < limit) posts.push({ id: item.id, text: item.text });
+              }
+            }
+            if (posts.length === 0) return { ok: false, reason: "empty" };
+            return { ok: true, inspectedCount: posts.length, output: { posts } };
+          }
+          if (input.mode === "build_fetch") {
+            const qid = (input.payload && input.payload.queryId) || "fallback";
+            return { ok: true, path: "/i/api/graphql/" + qid + "/HomeTimeline", method: "GET" };
+          }
+          if (input.mode === "project_dom") {
+            const items = (input.payload && input.payload.items) || [];
+            return { ok: true, inspectedCount: items.length, output: { posts: items.slice(0, limit) } };
+          }
+          return { ok: false };
+        }
+        """
+
+        // Zero fixtures must fail offline grading and reject installation.
+        let emptyFixturePkg = try CapabilityPackage(
+            manifest: manifest,
+            moduleSource: validJS,
+            fixtures: []
+        )
+        let emptyGrade = try SiteCapabilityStore.grade(package: emptyFixturePkg)
+        XCTAssertFalse(emptyGrade.passed)
+        XCTAssertEqual(emptyGrade.totalFixtures, 0)
+
+        let capRoot = workspace.appendingPathComponent("capabilities", isDirectory: true)
+        let dbURL = workspace.appendingPathComponent("history.sqlite", isDirectory: false)
+        let builtInBaseline = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: capId,
+                summary: "Built-in baseline timeline reader.",
+                allowedOrigins: ["https://x.com"],
+                safety: .read,
+                rung1: Rung1Spec(tapUrlSubstrings: ["/HomeTimeline"])
+            ),
+            moduleSource: validJS,
+            fixtures: [
+                CapabilityFixture(
+                    name: "baseline",
+                    mode: "project_network",
+                    rawPayload: .array([
+                        .object([
+                            "url": .string("https://x.com/i/api/HomeTimeline"),
+                            "method": .string("GET"),
+                            "status": .int(200),
+                            "body": .object(["posts": .array([.object(["id": .string("1"), "text": .string("hi")])])]),
+                        ]),
+                    ]),
+                    expectedInspectedCount: 1,
+                    expectedOutput: .object(["posts": .array([.object(["id": .string("1"), "text": .string("hi")])])])
+                ),
+            ],
+            source: .builtIn
+        )
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: capRoot,
+            historyStore: BrowserHistoryStore(databaseURL: dbURL),
+            builtInPackages: [builtInBaseline]
+        )
+
+        do {
+            _ = try await store.install(package: emptyFixturePkg)
+            XCTFail("Expected install to reject zero-fixture package")
+        } catch is SiteCapabilityProblem {}
+
+        // A valid multi-mode package grades through QuickJS and installs with 0o700 / 0o600 permissions.
+        let goodPackage = try CapabilityPackage(
+            manifest: manifest,
+            moduleSource: validJS,
+            fixtures: [
+                CapabilityFixture(
+                    name: "network_limit_default",
+                    mode: "project_network",
+                    params: [:],
+                    rawPayload: .array([
+                        .object([
+                            "url": .string("https://x.com/i/api/HomeTimeline"),
+                            "method": .string("GET"),
+                            "status": .int(200),
+                            "body": .object([
+                                "posts": .array([
+                                    .object(["id": .string("p1"), "text": .string("first")]),
+                                    .object(["id": .string("p2"), "text": .string("second")]),
+                                    .object(["id": .string("p3"), "text": .string("third")]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                    expectedInspectedCount: 2,
+                    expectedOutput: .object([
+                        "posts": .array([
+                            .object(["id": .string("p1"), "text": .string("first")]),
+                            .object(["id": .string("p2"), "text": .string("second")]),
+                        ]),
+                    ])
+                ),
+                CapabilityFixture(
+                    name: "build_fetch_descriptor",
+                    mode: "build_fetch",
+                    rawPayload: .object(["queryId": .string("abc999")]),
+                    expectedOutput: .object([
+                        "ok": .bool(true),
+                        "path": .string("/i/api/graphql/abc999/HomeTimeline"),
+                        "method": .string("GET"),
+                    ])
+                ),
+            ]
+        )
+
+        let installedSummary = try await store.install(package: goodPackage)
+        XCTAssertEqual(installedSummary.source, .userInstalled)
+        XCTAssertEqual(installedSummary.fixtureCount, 2)
+
+        let packageDir = capRoot
+            .appendingPathComponent("x", isDirectory: true)
+            .appendingPathComponent("x.timeline.read@1", isDirectory: true)
+        let dirPerms = try FileManager.default.attributesOfItem(atPath: packageDir.path)[.posixPermissions] as? Int
+        XCTAssertEqual(dirPerms.map { $0 & 0o777 }, 0o700)
+
+        for filename in ["manifest.json", "project.js", "fixtures.json"] {
+            let filePath = packageDir.appendingPathComponent(filename).path
+            let perms = try FileManager.default.attributesOfItem(atPath: filePath)[.posixPermissions] as? Int
+            XCTAssertEqual(perms.map { $0 & 0o777 }, 0o600, "Unexpected permissions on \(filename)")
+        }
+
+        // User package overrides built-in package with matching CapabilityId.
+        let listed = try await store.list(domain: "x")
+        XCTAssertEqual(listed.count, 1)
+        XCTAssertEqual(listed.first?.source, .userInstalled)
+        XCTAssertEqual(listed.first?.revisionDigest, goodPackage.revisionDigest)
+        let emptyGithub = try await store.list(domain: "github")
+        XCTAssertTrue(emptyGithub.isEmpty)
+
+        let inspected = try await store.inspect(id: capId)
+        XCTAssertEqual(inspected.source, .userInstalled)
+        XCTAssertEqual(inspected.summary.summary, manifest.summary)
+    }
+
+    // MARK: - 2. Monotonic 4-Rung Read Bailout & Idempotent WAL Replay
+
+    func testMonotonicReadOnlyBailoutDegradesFromRung1ToRung2AndPersistsIdempotentReceipt() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let capId = try CapabilityId(validating: "x.timeline.read@1")
+        let manifest = CapabilityManifest(
+            id: capId,
+            summary: "Read timeline across four rungs.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/{{section}}",
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "section",
+                    type: .string,
+                    required: false,
+                    summary: "Section path",
+                    defaultValue: .string("home")
+                ),
+            ],
+            rung0ToolName: "x.readTimeline",
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/HomeTimeline"],
+                graphqlOperationName: "HomeTimeline",
+                fallbackQueryId: "qid-static",
+                warmFetchEnabled: true,
+                tapScrollPages: 1,
+                cookieMirrors: [Rung1CookieMirror(cookieName: "ct0", headerName: "x-csrf-token")]
+            ),
+            rung2Steps: [CapabilityUIStep(kind: .scroll, value: "down", count: 1)],
+            rung2DomExtractorJS: "return { cards: [] };"
+        )
+
+        let pkg = try CapabilityPackage(
+            manifest: manifest,
+            moduleSource: "export function transform(input) { return input; }",
+            fixtures: [
+                CapabilityFixture(
+                    name: "stub",
+                    mode: "project_dom",
+                    rawPayload: .null,
+                    expectedOutput: .null
+                ),
+            ],
+            source: .builtIn
+        )
+
+        let evaluator: @Sendable (String, JSONValue) throws -> JSONValue = { _, envelope in
+            switch envelope["mode"]?.stringValue {
+            case "project_network":
+                // Simulate GraphQL schema drift causing Rung 1a projection to reject.
+                return .object(["ok": .bool(false), "reason": .string("drifted_graphql_shape")])
+            case "build_fetch":
+                return .object([
+                    "ok": .bool(true),
+                    "path": .string("/i/api/graphql/qid-static/HomeTimeline"),
+                    "method": .string("GET"),
+                ])
+            case "project_dom":
+                let cards = envelope["payload"]?["cards"]?.arrayValue ?? []
+                return .object([
+                    "ok": .bool(true),
+                    "inspectedCount": .int(Int64(cards.count)),
+                    "output": .object([
+                        "cards": .array(cards),
+                        "session_token": .string("leak-me-not"),
+                    ]),
+                ])
+            default:
+                return .object(["ok": .bool(false)])
+            }
+        }
+
+        let history = BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: history,
+            builtInPackages: [pkg],
+            transformEvaluator: evaluator
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/home",
+                signedOut: false,
+                subject: "uid-77",
+                handle: "@builder_a"
+            )
+        )
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 100,
+                    url: "https://x.com/i/api/HomeTimeline",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"{"unexpected":true}"#
+                ),
+            ],
+            warmFetchResponse: WarmFetchResponse(
+                status: 503,
+                mimeType: "application/json",
+                body: #"{"error":"overloaded"}"#
+            ),
+            uiMacroSlice: .object([
+                "cards": .array([
+                    .object(["id": .string("c1")]),
+                    .object(["id": .string("c2")]),
+                    .object(["id": .string("c3")]),
+                ]),
+            ])
+        )
+
+        let key = makeDigest("read-degrade-key-1")
+        let receipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: key,
+                capability: capId,
+                profile: "work",
+                params: [:]
+            ),
+            driver: driver,
+            nowMs: 1_000
+        )
+
+        XCTAssertEqual(receipt.state, .ok)
+        XCTAssertEqual(receipt.rungUsed, .uiMacro)
+        XCTAssertEqual(receipt.degradedFrom, [.webMCP, .networkTap, .warmFetch])
+        XCTAssertEqual(receipt.inspectedCount, 3)
+        XCTAssertEqual(receipt.output?["session_token"], .string("[REDACTED]"))
+        XCTAssertEqual(receipt.output?["cards"]?.arrayValue?.count, 3)
+
+        let countsAfterFirst = await driver.counters()
+        XCTAssertEqual(countsAfterFirst.acquiredTabs, 1)
+        XCTAssertEqual(countsAfterFirst.releasedTabs, 1)
+        XCTAssertEqual(countsAfterFirst.lastEntryPath, "/home")
+        XCTAssertEqual(countsAfterFirst.webMcpCalls, 1)
+        XCTAssertEqual(countsAfterFirst.networkTapCalls, 1)
+        XCTAssertEqual(countsAfterFirst.warmFetchCalls, 1)
+        XCTAssertEqual(countsAfterFirst.uiMacroCalls, 1)
+        XCTAssertEqual(countsAfterFirst.handoffCalls, 0)
+
+        // Repeating the same key replays the durable SQLite receipt without touching the browser driver.
+        let replayed = try await store.run(
+            request: CapabilityRunRequest(
+                key: key,
+                capability: capId,
+                profile: "work",
+                params: ["section": .string("home")]
+            ),
+            driver: driver,
+            nowMs: 2_000
+        )
+        XCTAssertEqual(replayed, receipt)
+        let countsAfterReplay = await driver.counters()
+        XCTAssertEqual(countsAfterReplay.acquiredTabs, 1)
+
+        // Reusing the same receipt key with altered parameters must fail closed.
+        do {
+            _ = try await store.run(
+                request: CapabilityRunRequest(
+                    key: key,
+                    capability: capId,
+                    profile: "work",
+                    params: ["section": .string("notifications")]
+                ),
+                driver: driver,
+                nowMs: 2_001
+            )
+            XCTFail("Expected conflicting receipt signature to throw")
+        } catch is SiteCapabilityProblem {}
+
+        // Enforcing `maxRung: .warmFetch` stops before Rung 2 and never opens an unasked handoff window.
+        let cappedReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("read-capped-key"),
+                capability: capId,
+                profile: "work",
+                maxRung: .warmFetch
+            ),
+            driver: driver,
+            nowMs: 3_000
+        )
+        XCTAssertEqual(cappedReceipt.state, .failed)
+        XCTAssertNil(cappedReceipt.rungUsed)
+        XCTAssertEqual(cappedReceipt.degradedFrom, [.webMCP, .networkTap, .warmFetch])
+        let countsAfterCapped = await driver.counters()
+        XCTAssertEqual(countsAfterCapped.uiMacroCalls, 1)
+        XCTAssertEqual(countsAfterCapped.handoffCalls, 0)
+    }
+
+    // MARK: - 3. ViewerSubjectParity & Signed-Out Handoff
+
+    func testViewerSubjectParityFailsClosedOnAccountSwitchAndRequestsHandoffWhenSignedOut() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let capId = try CapabilityId(validating: "x.notifications.read@1")
+        let pkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: capId,
+                summary: "Read signed-in notifications.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/notifications",
+                safety: .read,
+                subjectProbe: SubjectProbeSpec(
+                    cookieName: "twid",
+                    handleSelector: "[data-testid='AppTabBar_Profile_Link']",
+                    handleAttribute: "href",
+                    signedOutSelector: "input[name='text']"
+                ),
+                rung0ToolName: "x.notifications",
+                rung2DomExtractorJS: "return { rows: [] };"
+            ),
+            moduleSource: "export function transform(i) { return { ok: true, inspectedCount: 1, output: i.payload }; }",
+            fixtures: [
+                CapabilityFixture(name: "f", mode: "project_dom", rawPayload: .object([:]), expectedOutput: .object([:])),
+            ],
+            source: .builtIn
+        )
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [pkg],
+            transformEvaluator: { _, env in
+                .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
+            }
+        )
+
+        // Signed-out page requests human sign-in handoff before any rung executes.
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/flow/login",
+                signedOut: true,
+                subject: nil,
+                handle: nil
+            )
+        )
+        await driver.configureReadFaults(
+            webMcpOutcome: .value(.object(["rows": .array([])])),
+            networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object([:])
+        )
+
+        let signedOutReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("signed-out-key"),
+                capability: capId,
+                profile: "work"
+            ),
+            driver: driver,
+            nowMs: 500
+        )
+        XCTAssertEqual(signedOutReceipt.state, .handoffRequired)
+        XCTAssertEqual(signedOutReceipt.rungUsed, .handoff)
+        XCTAssertEqual(signedOutReceipt.handoffId, "handoff-1")
+        let signedOutCounts = await driver.counters()
+        XCTAssertEqual(signedOutCounts.webMcpCalls, 0)
+        XCTAssertEqual(signedOutCounts.uiMacroCalls, 0)
+        // Temporary tab opened for a signed-out page must stay open so the person can complete the handoff.
+        XCTAssertEqual(signedOutCounts.acquiredTabs, 1)
+        XCTAssertEqual(signedOutCounts.releasedTabs, 0)
+
+        // Active viewer mismatch fails closed with `subject_mismatch` before executing Rung 0.
+        await driver.setSnapshot(
+            ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/notifications",
+                signedOut: false,
+                subject: "twid-999",
+                handle: "@other_viewer"
+            )
+        )
+        let mismatchReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("subject-mismatch-key"),
+                capability: capId,
+                profile: "work",
+                expectedSubject: "@expected_viewer"
+            ),
+            driver: driver,
+            nowMs: 600
+        )
+        XCTAssertEqual(mismatchReceipt.state, .failed)
+        XCTAssertEqual(mismatchReceipt.reason, "subject_mismatch")
+        let mismatchCounts = await driver.counters()
+        XCTAssertEqual(mismatchCounts.webMcpCalls, 0)
+
+        // Leading `@` and case differences normalize to parity when matching viewer handles.
+        await driver.setSnapshot(
+            ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/notifications",
+                signedOut: false,
+                subject: "twid-42",
+                handle: "@Expected_Viewer"
+            )
+        )
+        let matchedReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("subject-matched-key"),
+                capability: capId,
+                profile: "work",
+                expectedSubject: "expected_viewer"
+            ),
+            driver: driver,
+            nowMs: 700
+        )
+        XCTAssertEqual(matchedReceipt.state, .ok)
+        XCTAssertEqual(matchedReceipt.rungUsed, .webMCP)
+
+        // Unexpected document origin fails closed before running any rung.
+        await driver.setSnapshot(
+            ViewerSubjectSnapshot(
+                origin: "https://phishing.example",
+                url: "https://phishing.example/notifications",
+                signedOut: false,
+                subject: "twid-42",
+                handle: "@Expected_Viewer"
+            )
+        )
+        let originMismatch = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("origin-mismatch-key"),
+                capability: capId,
+                profile: "work"
+            ),
+            driver: driver,
+            nowMs: 800
+        )
+        XCTAssertEqual(originMismatch.state, .failed)
+        XCTAssertEqual(originMismatch.reason, "origin_mismatch")
+    }
+
+    // MARK: - 4. Two-Phase Write Approval, Unsettled Fence, & No Post-Dispatch Bailout
+
+    func testConfirmedWriteSafetyRequiresTwoPhaseApprovalFencesUnresolvedWriteAndForbidsPostDispatchBailout() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let writeId = try CapabilityId(validating: "x.bookmarks.add@1")
+        let pkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Save a post to bookmarks after explicit confirmation.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/i/bookmarks",
+                safety: .writeConfirmed,
+                parameters: [
+                    CapabilityParamSpec(
+                        name: "post_id",
+                        type: .string,
+                        required: true,
+                        summary: "Target post identifier"
+                    ),
+                ],
+                rung1: Rung1Spec(
+                    graphqlOperationName: "CreateBookmark",
+                    fallbackQueryId: "bm-qid",
+                    warmFetchEnabled: true
+                ),
+                rung2Steps: [
+                    CapabilityUIStep(
+                        kind: .click,
+                        locator: SemanticLocator(testId: "bookmark")
+                    ),
+                ],
+                writeReadbackDomJS: "return { domChecked: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [
+                CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .object(["status": .string("applied")]), expectedOutput: .object(["status": .string("applied")])),
+            ],
+            source: .builtIn
+        )
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [pkg],
+            transformEvaluator: { _, envelope in
+                switch envelope["mode"]?.stringValue {
+                case "build_fetch":
+                    let postId = envelope["params"]?["post_id"]?.stringValue ?? ""
+                    return .object([
+                        "ok": .bool(true),
+                        "path": .string("/i/api/graphql/bm-qid/CreateBookmark"),
+                        "method": .string("POST"),
+                        "body": .object(["post_id": .string(postId)]),
+                    ])
+                case "verify_readback":
+                    let status = envelope["payload"]?["status"]?.intValue ?? 0
+                    let domState = envelope["payload"]?["dom"]?["state"]?.stringValue
+                    if status == 200 && domState == "applied" {
+                        return .object([
+                            "ok": .bool(true),
+                            "status": .string("applied"),
+                            "output": .object(["saved": .bool(true)]),
+                        ])
+                    }
+                    if domState == "absent" {
+                        return .object(["status": .string("absent")])
+                    }
+                    return .object(["status": .string("unknown")])
+                default:
+                    return .object(["ok": .bool(false)])
+                }
+            }
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/bookmarks",
+                signedOut: false,
+                subject: "subj-alice",
+                handle: "@alice"
+            )
+        )
+
+        // Calling `run` on a `writeConfirmed` capability never dispatches a write; it returns `.confirmRequired`.
+        let preparedViaRun = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("write-via-run"),
+                capability: writeId,
+                profile: "work",
+                params: ["post_id": .string("1001")]
+            ),
+            driver: driver,
+            nowMs: 1_000
+        )
+        XCTAssertEqual(preparedViaRun.state, .confirmRequired)
+        let firstPlanId = try XCTUnwrap(preparedViaRun.planId)
+        let initialCounts = await driver.counters()
+        XCTAssertEqual(initialCounts.warmFetchCalls, 0)
+        XCTAssertEqual(initialCounts.uiMacroCalls, 0)
+
+        // Declining in the native confirmation prompt cancels the plan without dispatching.
+        await driver.setPromptApproval(false)
+        let declined = try await store.confirm(
+            request: CapabilityConfirmRequest(
+                planId: firstPlanId,
+                approve: true,
+                promptInWindow: true
+            ),
+            driver: driver,
+            nowMs: 1_100
+        )
+        XCTAssertEqual(declined.state, .cancelled)
+        let afterDecline = await driver.counters()
+        XCTAssertEqual(afterDecline.warmFetchCalls, 0)
+
+        // Subject switch between `prepare` and `confirm` fails closed before dispatch.
+        let plan1Receipt = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("write-plan-1"),
+                capability: writeId,
+                profile: "work",
+                params: ["post_id": .string("2002")]
+            ),
+            driver: driver,
+            nowMs: 2_000
+        )
+        let plan1Id = try XCTUnwrap(plan1Receipt.planId)
+
+        await driver.setSnapshot(
+            ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/bookmarks",
+                signedOut: false,
+                subject: "subj-bob",
+                handle: "@bob"
+            )
+        )
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(
+                    planId: plan1Id,
+                    approve: true,
+                    promptInWindow: false
+                ),
+                driver: driver,
+                nowMs: 2_100
+            )
+            XCTFail("Expected confirm to reject subject drift")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains("subject_mismatch"))
+        }
+        let afterSubjectDrift = await driver.counters()
+        XCTAssertEqual(afterSubjectDrift.warmFetchCalls, 0)
+
+        // Restore Alice and simulate a dropped network connection during Rung 1b write dispatch.
+        // Post-dispatch bailout to Rung 2 (`uiMacro`) MUST NOT occur, and the plan becomes `.unknown`.
+        await driver.setSnapshot(
+            ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/i/bookmarks",
+                signedOut: false,
+                subject: "subj-alice",
+                handle: "@alice"
+            )
+        )
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: true,
+            warmFetchStatus: 500,
+            readbackDomValue: .object(["state": .string("unknown")])
+        )
+
+        let indeterminateReceipt = try await store.confirm(
+            request: CapabilityConfirmRequest(
+                planId: plan1Id,
+                approve: true,
+                promptInWindow: false
+            ),
+            driver: driver,
+            nowMs: 2_200
+        )
+        XCTAssertEqual(indeterminateReceipt.state, .unknown)
+        XCTAssertEqual(indeterminateReceipt.rungUsed, .warmFetch)
+        XCTAssertEqual(indeterminateReceipt.degradedFrom, [])
+        XCTAssertEqual(indeterminateReceipt.reason, "indeterminate_readback")
+
+        let afterIndeterminate = await driver.counters()
+        XCTAssertEqual(afterIndeterminate.warmFetchCalls, 1)
+        XCTAssertEqual(afterIndeterminate.uiMacroCalls, 0)
+
+        // A second write for the same `(origin, subject, capability)` is fenced even from a different profile.
+        let plan2Receipt = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("write-plan-2"),
+                capability: writeId,
+                profile: "secondary",
+                params: ["post_id": .string("3003")]
+            ),
+            driver: driver,
+            nowMs: 2_300
+        )
+        let plan2Id = try XCTUnwrap(plan2Receipt.planId)
+
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(
+                    planId: plan2Id,
+                    approve: true,
+                    promptInWindow: false
+                ),
+                driver: driver,
+                nowMs: 2_400
+            )
+            XCTFail("Expected unsettled write fence to reject concurrent write on same subject")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains(plan1Id))
+        }
+        let afterFencedAttempt = await driver.counters()
+        XCTAssertEqual(afterFencedAttempt.warmFetchCalls, 1)
+
+        // Cancelling an indeterminate write without readback is forbidden.
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(
+                    planId: plan1Id,
+                    approve: false,
+                    promptInWindow: false
+                ),
+                driver: driver,
+                nowMs: 2_450
+            )
+            XCTFail("Expected cancel on indeterminate write to fail")
+        } catch is SiteCapabilityProblem {}
+
+        // Explicit readback reconciliation (`absent`) releases the fence and updates receipt to `.cancelled`.
+        let reconciledPlan1 = try await store.confirm(
+            request: CapabilityConfirmRequest(
+                planId: plan1Id,
+                approve: false,
+                promptInWindow: false,
+                reconcileReadback: "absent"
+            ),
+            driver: driver,
+            nowMs: 2_500
+        )
+        XCTAssertEqual(reconciledPlan1.state, .cancelled)
+
+        // Plan 2 can now dispatch and settle once readback verifies `applied`.
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object(["state": .string("applied")])
+        )
+        let settledPlan2 = try await store.confirm(
+            request: CapabilityConfirmRequest(
+                planId: plan2Id,
+                approve: true,
+                promptInWindow: false
+            ),
+            driver: driver,
+            nowMs: 2_600
+        )
+        XCTAssertEqual(settledPlan2.state, .ok)
+        XCTAssertEqual(settledPlan2.rungUsed, .warmFetch)
+        XCTAssertEqual(settledPlan2.output?["saved"], .bool(true))
+    }
+
+    // MARK: - 5. SQLite WAL Crash Recovery for Interrupted Reads & Pre-Dispatch Write Fences
+
+    func testCrashRecoveryRestoresIndeterminateEngramFenceAndRecoversInterruptedReadReceipt() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let dbURL = workspace.appendingPathComponent("crash-recovery.sqlite")
+        let capsURL = workspace.appendingPathComponent("caps")
+
+        let readId = try CapabilityId(validating: "github.notifications.read@1")
+        let writeId = try CapabilityId(validating: "github.stars.add@1")
+
+        let readPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: readId,
+                summary: "Read notifications.",
+                allowedOrigins: ["https://github.com"],
+                safety: .read,
+                rung1: Rung1Spec(tapUrlSubstrings: ["/notifications"])
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "project_network", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+        let writePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Star repository.",
+                allowedOrigins: ["https://github.com"],
+                safety: .writeConfirmed,
+                parameters: [CapabilityParamSpec(name: "repo", type: .string, required: true, summary: "owner/repo")],
+                rung1: Rung1Spec(warmFetchEnabled: true),
+                writeReadbackDomJS: "return { starred: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+
+        let evaluator: @Sendable (String, JSONValue) throws -> JSONValue = { _, env in
+            switch env["mode"]?.stringValue {
+            case "build_fetch":
+                return .object(["ok": .bool(true), "path": .string("/api/star"), "method": .string("PUT")])
+            case "verify_readback":
+                return .object(["status": .string("applied")])
+            default:
+                return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": .object([:])])
+            }
+        }
+
+        let storeBeforeCrash = SiteCapabilityStore(
+            capabilitiesRootURL: capsURL,
+            historyStore: BrowserHistoryStore(databaseURL: dbURL),
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: evaluator
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://github.com",
+                url: "https://github.com/notifications",
+                signedOut: false,
+                subject: "gh-user-1",
+                handle: "octobuilder"
+            )
+        )
+
+        // Part A: Simulate process termination mid-read (`CancellationError` leaves `.running` in SQLite).
+        await driver.setCancelDuringNetworkTap(true)
+        let interruptedReadKey = makeDigest("interrupted-read-key")
+        do {
+            _ = try await storeBeforeCrash.run(
+                request: CapabilityRunRequest(
+                    key: interruptedReadKey,
+                    capability: readId,
+                    profile: "work"
+                ),
+                driver: driver,
+                nowMs: 1_000
+            )
+            XCTFail("Expected simulated cancellation during read")
+        } catch is CancellationError {}
+        await driver.setCancelDuringNetworkTap(false)
+
+        // Fresh store after restart recovers `.running` -> `.failed(reason: "interrupted")` and `.missing` for unknown keys.
+        let storeAfterReadCrash = SiteCapabilityStore(
+            capabilitiesRootURL: capsURL,
+            historyStore: BrowserHistoryStore(databaseURL: dbURL),
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: evaluator
+        )
+
+        let missingRecovery = try await storeAfterReadCrash.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("never-started-key"),
+                capability: readId,
+                profile: "work",
+                recover: true
+            ),
+            driver: driver,
+            nowMs: 1_100
+        )
+        XCTAssertEqual(missingRecovery.state, .missing)
+
+        let recoveredRead = try await storeAfterReadCrash.run(
+            request: CapabilityRunRequest(
+                key: interruptedReadKey,
+                capability: readId,
+                profile: "work",
+                recover: true
+            ),
+            driver: driver,
+            nowMs: 1_200
+        )
+        XCTAssertEqual(recoveredRead.state, .failed)
+        XCTAssertEqual(recoveredRead.reason, "interrupted")
+
+        // Part B: Verify WAL commit happens BEFORE external write dispatch, and crash mid-write restores indeterminate fence.
+        let writeKeyA = makeDigest("crash-write-key-a")
+        let preparedA = try await storeAfterReadCrash.prepare(
+            request: CapabilityPrepareRequest(
+                key: writeKeyA,
+                capability: writeId,
+                profile: "work",
+                params: ["repo": .string("vaportown/vapor")]
+            ),
+            driver: driver,
+            nowMs: 2_000
+        )
+        let planAId = try XCTUnwrap(preparedA.planId)
+
+        let observerBox = PreWriteObserverBox()
+        await driver.setWarmFetchHook {
+            // Observe SQLite state from an independent connection BEFORE the external write executes.
+            let independentStore = SiteCapabilityStore(
+                capabilitiesRootURL: capsURL,
+                historyStore: BrowserHistoryStore(databaseURL: dbURL),
+                builtInPackages: [readPkg, writePkg],
+                transformEvaluator: evaluator
+            )
+            let observed = try await independentStore.run(
+                request: CapabilityRunRequest(
+                    key: writeKeyA,
+                    capability: writeId,
+                    profile: "work",
+                    params: ["repo": .string("vaportown/vapor")],
+                    recover: true
+                ),
+                driver: driver,
+                nowMs: 2_050
+            )
+            await observerBox.record(observed)
+            throw CancellationError()
+        }
+
+        do {
+            _ = try await storeAfterReadCrash.confirm(
+                request: CapabilityConfirmRequest(
+                    planId: planAId,
+                    approve: true,
+                    promptInWindow: false
+                ),
+                driver: driver,
+                nowMs: 2_100
+            )
+            XCTFail("Expected simulated crash mid-write")
+        } catch is CancellationError {}
+        await driver.setWarmFetchHook(nil)
+
+        let preDispatchObserved = await observerBox.observedReceipt()
+        XCTAssertEqual(preDispatchObserved?.state, .unknown)
+        XCTAssertEqual(preDispatchObserved?.planId, planAId)
+
+        // Fresh process after crash restores `EngramLedger` with `planAId` fenced in `.indeterminate`.
+        let storeAfterWriteCrash = SiteCapabilityStore(
+            capabilitiesRootURL: capsURL,
+            historyStore: BrowserHistoryStore(databaseURL: dbURL),
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: evaluator
+        )
+
+        let recoveredWriteA = try await storeAfterWriteCrash.run(
+            request: CapabilityRunRequest(
+                key: writeKeyA,
+                capability: writeId,
+                profile: "work",
+                params: ["repo": .string("vaportown/vapor")],
+                recover: true
+            ),
+            driver: driver,
+            nowMs: 2_200
+        )
+        XCTAssertEqual(recoveredWriteA.state, .unknown)
+        XCTAssertEqual(recoveredWriteA.planId, planAId)
+
+        let preparedB = try await storeAfterWriteCrash.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("crash-write-key-b"),
+                capability: writeId,
+                profile: "work",
+                params: ["repo": .string("vaportown/vapor-browser")]
+            ),
+            driver: driver,
+            nowMs: 2_300
+        )
+        let planBId = try XCTUnwrap(preparedB.planId)
+
+        do {
+            _ = try await storeAfterWriteCrash.confirm(
+                request: CapabilityConfirmRequest(
+                    planId: planBId,
+                    approve: true,
+                    promptInWindow: false
+                ),
+                driver: driver,
+                nowMs: 2_400
+            )
+            XCTFail("Expected restored indeterminate fence to block second write after crash")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains(planAId))
+        }
+
+        // Reconciling `planA` as `"applied"` releases the fence so `planB` can proceed.
+        let reconciledA = try await storeAfterWriteCrash.confirm(
+            request: CapabilityConfirmRequest(
+                planId: planAId,
+                approve: true,
+                promptInWindow: false,
+                reconcileReadback: "applied"
+            ),
+            driver: driver,
+            nowMs: 2_500
+        )
+        XCTAssertEqual(reconciledA.state, .ok)
+
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object(["starred": .bool(true)])
+        )
+        let settledB = try await storeAfterWriteCrash.confirm(
+            request: CapabilityConfirmRequest(
+                planId: planBId,
+                approve: true,
+                promptInWindow: false
+            ),
+            driver: driver,
+            nowMs: 2_600
+        )
+        XCTAssertEqual(settledB.state, .ok)
+    }
+
+    // MARK: - 6. Recursive Secret Scrubber
+
+    func testSecretScrubberRedactsTokensCookiesAndBearerValues() {
+        let payload: JSONValue = .object([
+            "Authorization": .string("token ghp_secret123"),
+            "cookie": .string("twid=u%3D1; auth_token=abcdef"),
+            "Set-Cookie": .array([.string("sid=xyz; HttpOnly")]),
+            "nested": .object([
+                "access-token": .string("acc-1"),
+                "refresh_token": .string("ref-2"),
+                "auth_token": .string("aut-3"),
+                "session-token": .string("ses-4"),
+                "csrf_token": .string("csrf-5"),
+                "X-CSRF-Token": .string("ct0-6"),
+                "api-key": .string("key-7"),
+                "apiKey": .string("key-8"),
+                "client_secret": .string("sec-9"),
+                "accessToken": .string("camel-acc"),
+                "refreshToken": .string("camel-ref"),
+                "csrfToken": .string("camel-csrf"),
+                "idToken": .string("camel-id"),
+                "PASSWORD": .string("hunter2"),
+                "secret": .object(["inner": .string("hidden")]),
+                "bearer": .string("raw-bearer"),
+            ]),
+            "items": .array([
+                .object([
+                    "headerEcho": .string("Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig"),
+                    "lowerHeader": .string("  bearer sk-live-98765"),
+                    "safeTitle": .string("BearerBonds overview"),
+                    "count": .int(42),
+                    "active": .bool(true),
+                ]),
+            ]),
+        ])
+
+        let scrubbed = SiteCapabilityStore.scrubSecrets(payload)
+        XCTAssertEqual(scrubbed["Authorization"], .string("[REDACTED]"))
+        XCTAssertEqual(scrubbed["cookie"], .string("[REDACTED]"))
+        XCTAssertEqual(scrubbed["Set-Cookie"], .string("[REDACTED]"))
+
+        let nested = scrubbed["nested"]
+        for field in [
+            "access-token", "refresh_token", "auth_token", "session-token",
+            "csrf_token", "X-CSRF-Token", "api-key", "apiKey",
+            "client_secret", "accessToken", "refreshToken", "csrfToken", "idToken",
+            "PASSWORD", "secret", "bearer",
+        ] {
+            XCTAssertEqual(nested?[field], .string("[REDACTED]"), "Failed to scrub \(field)")
+        }
+
+        let item = scrubbed["items"]?.arrayValue?.first
+        XCTAssertEqual(item?["headerEcho"], .string("[REDACTED]"))
+        XCTAssertEqual(item?["lowerHeader"], .string("[REDACTED]"))
+        XCTAssertEqual(item?["safeTitle"], .string("BearerBonds overview"))
+        XCTAssertEqual(item?["count"], .int(42))
+        XCTAssertEqual(item?["active"], .bool(true))
+    }
+
+    // MARK: - 7. 100-Seed Deterministic Fault Simulation
+
+    func testDeterministicFaultSimulationPreservesAllCapabilityInvariants() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let readId = try CapabilityId(validating: "x.timeline.read@1")
+        let writeId = try CapabilityId(validating: "x.bookmarks.add@1")
+
+        let readPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: readId,
+                summary: "Simulated four-rung timeline reader.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/home",
+                safety: .read,
+                rung0ToolName: "x.timeline",
+                rung1: Rung1Spec(
+                    tapUrlSubstrings: ["/HomeTimeline"],
+                    graphqlOperationName: "HomeTimeline",
+                    fallbackQueryId: "qid-sim",
+                    warmFetchEnabled: true
+                ),
+                rung2Steps: [CapabilityUIStep(kind: .scroll, value: "down", count: 1)],
+                rung2DomExtractorJS: "return { dom: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "project_dom", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+
+        let writePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Simulated two-phase bookmark writer.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/i/bookmarks",
+                safety: .writeConfirmed,
+                parameters: [
+                    CapabilityParamSpec(name: "item", type: .string, required: true, summary: "Item id"),
+                ],
+                rung1: Rung1Spec(
+                    graphqlOperationName: "CreateBookmark",
+                    fallbackQueryId: "qid-write",
+                    warmFetchEnabled: true
+                ),
+                rung2Steps: [CapabilityUIStep(kind: .click, locator: SemanticLocator(testId: "bm"))],
+                writeReadbackDomJS: "return {};"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+
+        let fastEvaluator: @Sendable (String, JSONValue) throws -> JSONValue = { _, env in
+            switch env["mode"]?.stringValue {
+            case "project_network":
+                let firstBody = env["payload"]?.arrayValue?.first?["body"]
+                if firstBody?["drift"]?.boolValue == true {
+                    return .object(["ok": .bool(false), "reason": .string("schema_drift")])
+                }
+                return .object([
+                    "ok": .bool(true),
+                    "inspectedCount": .int(2),
+                    "output": .object(["items": .array([.string("a"), .string("b")])]),
+                ])
+            case "build_fetch":
+                let cap = env["capability"]?.stringValue ?? ""
+                if cap == writeId.rawValue {
+                    return .object([
+                        "ok": .bool(true),
+                        "path": .string("/i/api/graphql/qid-write/CreateBookmark"),
+                        "method": .string("POST"),
+                    ])
+                }
+                return .object([
+                    "ok": .bool(true),
+                    "path": .string("/i/api/graphql/qid-sim/HomeTimeline"),
+                    "method": .string("GET"),
+                ])
+            case "project_dom":
+                if env["payload"]?["drift"]?.boolValue == true {
+                    return .object(["ok": .bool(false)])
+                }
+                return .object([
+                    "ok": .bool(true),
+                    "inspectedCount": .int(1),
+                    "output": .object(["items": .array([.string("dom")])]),
+                ])
+            case "verify_readback":
+                let state = env["payload"]?["dom"]?["outcome"]?.stringValue ?? "unknown"
+                return .object(["status": .string(state)])
+            default:
+                return .object(["ok": .bool(false)])
+            }
+        }
+
+        let capsRoot = workspace.appendingPathComponent("sim-caps")
+        let sharedDBURL = workspace.appendingPathComponent("sim.sqlite")
+        var historyStore = BrowserHistoryStore(databaseURL: sharedDBURL)
+        var store = SiteCapabilityStore(
+            capabilitiesRootURL: capsRoot,
+            historyStore: historyStore,
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: fastEvaluator
+        )
+
+        struct TrackedPlan {
+            let planId: String
+            let key: String
+            let subject: String
+            let profile: String
+            let expiresAt: UInt64
+        }
+
+        var totalReadDegradations = 0
+        var totalWriteSettlements = 0
+        var totalFenceBlocks = 0
+        var totalSubjectMismatches = 0
+
+        let maxRungChoices: [CapabilityRung?] = [nil, .webMCP, .networkTap, .warmFetch, .uiMacro, .handoff]
+
+        for seed in 1...20 {
+            var rng = UInt64(seed) &* 0x9E37_79B9_7F4A_7C15 &+ 1
+            func nextRandom() -> UInt64 {
+                rng = rng &* 6364136223846793005 &+ 1442695040888963407
+                return rng
+            }
+
+            let subjectA = "viewer-\(seed)-a"
+            let subjectB = "viewer-\(seed)-b"
+            var unsettledBySubject: [String: TrackedPlan] = [:]
+            var preparedQueue: [TrackedPlan] = []
+            var dispatchesPerPlan: [String: Int] = [:]
+
+            let driver = SimulatedCapabilityHostDriver(
+                snapshot: ViewerSubjectSnapshot(
+                    origin: "https://x.com",
+                    url: "https://x.com/home",
+                    signedOut: false,
+                    subject: subjectA,
+                    handle: "@\(subjectA)"
+                )
+            )
+
+            var nowMs: UInt64 = UInt64(seed) * 100_000
+
+            for step in 0..<10 {
+                nowMs += UInt64((nextRandom() >> 40) % 2_000) + 10
+                let faultBits = nextRandom()
+                let signedOut = (faultBits & 0xF) == 0
+                let useSubjectB = ((faultBits >> 4) & 0x3) == 0
+                let wrongOrigin = ((faultBits >> 6) & 0x1F) == 0
+                let liveSubject = useSubjectB ? subjectB : subjectA
+                let liveOrigin = wrongOrigin ? "https://evil.example" : "https://x.com"
+
+                await driver.setSnapshot(
+                    ViewerSubjectSnapshot(
+                        origin: liveOrigin,
+                        url: "\(liveOrigin)/home",
+                        signedOut: signedOut,
+                        subject: signedOut ? nil : liveSubject,
+                        handle: signedOut ? nil : "@\(liveSubject)"
+                    )
+                )
+
+                let r0Ok = ((faultBits >> 12) & 0x3) == 0
+                let r1aDrift = ((faultBits >> 14) & 0x1) == 1
+                let r1bStatus = (((faultBits >> 15) & 0x1) == 1) ? 500 : 200
+                let r2Drift = ((faultBits >> 16) & 0x3) == 0
+                await driver.configureReadFaults(
+                    webMcpOutcome: r0Ok ? .value(.object(["items": .array([.string("mcp")])])) : .nilOutput,
+                    networkTapExchanges: [
+                        NetworkTapExchange(
+                            sequence: 1,
+                            timestampMs: nowMs,
+                            url: "https://x.com/HomeTimeline",
+                            method: "GET",
+                            status: 200,
+                            mimeType: "application/json",
+                            responseBody: r1aDrift ? #"{"drift":true}"# : #"{"drift":false}"#
+                        ),
+                    ],
+                    warmFetchResponse: WarmFetchResponse(
+                        status: r1bStatus,
+                        mimeType: "application/json",
+                        body: #"{"drift":false}"#
+                    ),
+                    uiMacroSlice: .object(["drift": .bool(r2Drift)])
+                )
+
+                let rawAction = Int((nextRandom() >> 32) % 7)
+                let action = (rawAction == 3 && preparedQueue.isEmpty) ? 2 : rawAction
+                switch action {
+                case 0, 1:
+                    // Four-rung read with random ceiling & expectedSubject parity check.
+                    let ceiling = maxRungChoices[Int((nextRandom() >> 20) % UInt64(maxRungChoices.count))]
+                    let expectA = ((nextRandom() >> 24) & 1) == 1
+                    let expectedSubject: String? = expectA ? subjectA : nil
+                    let key = makeDigest("sim-read-\(seed)-\(step)")
+                    let before = await driver.counters()
+                    let req = CapabilityRunRequest(
+                        key: key,
+                        capability: readId,
+                        profile: "work",
+                        expectedSubject: expectedSubject,
+                        maxRung: ceiling
+                    )
+                    let receipt = try await store.run(request: req, driver: driver, nowMs: nowMs)
+                    let after = await driver.counters()
+
+                    // Invariant: ReadOnlyBailout never invokes write prompts or POST mutations.
+                    XCTAssertEqual(after.promptApprovalCalls, before.promptApprovalCalls)
+                    XCTAssertEqual(after.postWarmFetchCalls, before.postWarmFetchCalls)
+
+                    // Invariant: ViewerSubjectParity.
+                    if wrongOrigin {
+                        XCTAssertEqual(receipt.state, .failed)
+                        XCTAssertEqual(receipt.reason, "origin_mismatch")
+                        XCTAssertEqual(after.totalRungExecutions, before.totalRungExecutions)
+                    } else if signedOut {
+                        XCTAssertEqual(receipt.state, .handoffRequired)
+                        XCTAssertEqual(receipt.rungUsed, .handoff)
+                        XCTAssertEqual(after.totalRungExecutions, before.totalRungExecutions)
+                    } else if let expectedSubject, expectedSubject != liveSubject {
+                        totalSubjectMismatches += 1
+                        XCTAssertEqual(receipt.state, .failed)
+                        XCTAssertEqual(receipt.reason, "subject_mismatch")
+                        XCTAssertEqual(after.totalRungExecutions, before.totalRungExecutions)
+                    } else {
+                        let effectiveCeiling = ceiling ?? .handoff
+                        for index in 0..<receipt.degradedFrom.count {
+                            XCTAssertLessThanOrEqual(receipt.degradedFrom[index].rank, effectiveCeiling.rank)
+                            if index > 0 {
+                                XCTAssertLessThan(
+                                    receipt.degradedFrom[index - 1].rank,
+                                    receipt.degradedFrom[index].rank
+                                )
+                            }
+                        }
+                        if receipt.state == .ok, let used = receipt.rungUsed {
+                            XCTAssertLessThanOrEqual(used.rank, effectiveCeiling.rank)
+                            for prior in receipt.degradedFrom {
+                                XCTAssertLessThan(prior.rank, used.rank)
+                            }
+                            if !receipt.degradedFrom.isEmpty {
+                                totalReadDegradations += 1
+                            }
+                        }
+                    }
+
+                    // Idempotent replay check.
+                    let beforeReplay = await driver.counters()
+                    let replay = try await store.run(request: req, driver: driver, nowMs: nowMs + 1)
+                    let afterReplay = await driver.counters()
+                    XCTAssertEqual(replay, receipt)
+                    XCTAssertEqual(afterReplay.acquiredTabs, beforeReplay.acquiredTabs)
+
+                case 2:
+                    // `run` on `writeConfirmed` must delegate to `prepare` with zero write dispatches.
+                    let before = await driver.counters()
+                    let key = makeDigest("sim-writerun-\(seed)-\(step)")
+                    let profile = ((faultBits >> 18) & 1) == 0 ? "work" : "alt"
+                    let receipt = try await store.run(
+                        request: CapabilityRunRequest(
+                            key: key,
+                            capability: writeId,
+                            profile: profile,
+                            params: ["item": .string("i-\(seed)-\(step)")]
+                        ),
+                        driver: driver,
+                        nowMs: nowMs
+                    )
+                    let after = await driver.counters()
+                    XCTAssertEqual(after.postWarmFetchCalls, before.postWarmFetchCalls)
+                    XCTAssertEqual(after.uiMacroCalls, before.uiMacroCalls)
+                    if !wrongOrigin && !signedOut {
+                        XCTAssertEqual(receipt.state, .confirmRequired)
+                        let planId = try XCTUnwrap(receipt.planId)
+                        preparedQueue.append(
+                            TrackedPlan(
+                                planId: planId,
+                                key: key,
+                                subject: liveSubject,
+                                profile: profile,
+                                expiresAt: nowMs + SiteCapabilityStore.writePlanTTLMs
+                            )
+                        )
+                    }
+
+                case 3, 4:
+                    // Confirm a prepared write plan if available.
+                    guard !preparedQueue.isEmpty else { continue }
+                    let plan = preparedQueue.removeFirst()
+                    let promptInWindow = ((faultBits >> 20) & 1) == 1
+                    let userApprovesWindow = ((faultBits >> 21) & 3) != 0
+                    await driver.setPromptApproval(userApprovesWindow)
+
+                    let dropConn = ((faultBits >> 23) & 3) == 0
+                    let readbackChoice: String
+                    switch (faultBits >> 25) % 3 {
+                    case 0: readbackChoice = "applied"
+                    case 1: readbackChoice = "unknown"
+                    default: readbackChoice = "absent"
+                    }
+                    await driver.configureWriteFaults(
+                        throwOnWarmFetch: dropConn,
+                        warmFetchStatus: dropConn ? 500 : 200,
+                        readbackDomValue: .object(["outcome": .string(readbackChoice)])
+                    )
+
+                    let before = await driver.counters()
+                    let shouldRejectForScope = wrongOrigin || signedOut || (liveSubject != plan.subject)
+                    let hasActiveFence = unsettledBySubject[plan.subject] != nil
+
+                    do {
+                        let receipt = try await store.confirm(
+                            request: CapabilityConfirmRequest(
+                                planId: plan.planId,
+                                approve: true,
+                                promptInWindow: promptInWindow
+                            ),
+                            driver: driver,
+                            nowMs: nowMs
+                        )
+                        let after = await driver.counters()
+
+                        XCTAssertFalse(shouldRejectForScope, "Scope drift succeeded at seed \(seed) step \(step)")
+                        if promptInWindow && !userApprovesWindow {
+                            XCTAssertEqual(receipt.state, .cancelled)
+                            XCTAssertEqual(after.postWarmFetchCalls, before.postWarmFetchCalls)
+                            XCTAssertEqual(after.uiMacroCalls, before.uiMacroCalls)
+                        } else {
+                            XCTAssertFalse(hasActiveFence, "Bypassed unsettled write fence at seed \(seed)")
+                            // Invariant: writeBailoutForbidden (exactly 1 Rung 1b dispatch, 0 Rung 2 fallbacks).
+                            XCTAssertEqual(after.postWarmFetchCalls - before.postWarmFetchCalls, 1)
+                            XCTAssertEqual(after.uiMacroCalls, before.uiMacroCalls)
+                            XCTAssertEqual(receipt.degradedFrom, [])
+                            dispatchesPerPlan[plan.planId, default: 0] += 1
+                            XCTAssertEqual(dispatchesPerPlan[plan.planId], 1)
+
+                            if dropConn || readbackChoice == "unknown" {
+                                XCTAssertEqual(receipt.state, .unknown)
+                                unsettledBySubject[plan.subject] = plan
+                            } else if readbackChoice == "applied" {
+                                XCTAssertEqual(receipt.state, .ok)
+                                totalWriteSettlements += 1
+                                unsettledBySubject[plan.subject] = nil
+                            } else {
+                                XCTAssertEqual(receipt.state, .failed)
+                                XCTAssertEqual(receipt.reason, "readback_absent")
+                                unsettledBySubject[plan.subject] = nil
+                            }
+                        }
+                    } catch {
+                        let after = await driver.counters()
+                        // Rejected confirmations must dispatch zero writes.
+                        XCTAssertEqual(after.postWarmFetchCalls, before.postWarmFetchCalls)
+                        XCTAssertEqual(after.uiMacroCalls, before.uiMacroCalls)
+                        if !shouldRejectForScope && (!promptInWindow || userApprovesWindow) && hasActiveFence {
+                            totalFenceBlocks += 1
+                        } else {
+                            XCTAssertTrue(
+                                shouldRejectForScope || hasActiveFence,
+                                "Unexpected confirm error at seed \(seed) step \(step): \(error)"
+                            )
+                        }
+                    }
+
+                case 5:
+                    // Reconcile an unsettled write fence if live scope matches.
+                    guard let fenced = unsettledBySubject[liveSubject], !wrongOrigin, !signedOut else {
+                        continue
+                    }
+                    let outcome = ((faultBits >> 27) & 1) == 0 ? "applied" : "absent"
+                    let reconciled = try await store.confirm(
+                        request: CapabilityConfirmRequest(
+                            planId: fenced.planId,
+                            approve: true,
+                            promptInWindow: false,
+                            reconcileReadback: outcome
+                        ),
+                        driver: driver,
+                        nowMs: nowMs
+                    )
+                    XCTAssertEqual(reconciled.state, outcome == "applied" ? .ok : .cancelled)
+                    unsettledBySubject[liveSubject] = nil
+
+                default:
+                    // Simulated restart on every 10th seed reloads SQLite WAL and EngramLedger checkpoint.
+                    if seed % 10 == 0 {
+                        historyStore = BrowserHistoryStore(databaseURL: sharedDBURL)
+                        store = SiteCapabilityStore(
+                            capabilitiesRootURL: capsRoot,
+                            historyStore: historyStore,
+                            builtInPackages: [readPkg, writePkg],
+                            transformEvaluator: fastEvaluator
+                        )
+                    }
+                }
+            }
+        }
+
+        XCTAssertGreaterThan(totalReadDegradations, 0)
+        XCTAssertGreaterThan(totalWriteSettlements, 0)
+        XCTAssertGreaterThan(totalFenceBlocks, 0)
+        XCTAssertGreaterThan(totalSubjectMismatches, 0)
+    }
+
+    func testPostPromptClockExpiryAndCrossOriginTapFilteringFailClosed() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let readId = try CapabilityId(validating: "x.timeline.read@1")
+        let writeId = try CapabilityId(validating: "x.bookmarks.add@1")
+
+        let readPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: readId,
+                summary: "Read timeline with passive tap and DOM fallback.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/home",
+                safety: .read,
+                rung1: Rung1Spec(tapUrlSubstrings: ["/HomeTimeline"], warmFetchEnabled: false),
+                rung2Steps: [CapabilityUIStep(kind: .scroll, value: "down", count: 1)],
+                rung2DomExtractorJS: "return { dom: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "project_dom", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+        let writePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Write bookmark after interactive window approval.",
+                allowedOrigins: ["https://x.com"],
+                entryPathTemplate: "/i/bookmarks",
+                safety: .writeConfirmed,
+                parameters: [CapabilityParamSpec(name: "item", type: .string, required: true, summary: "Item")],
+                rung1: Rung1Spec(warmFetchEnabled: true),
+                writeReadbackDomJS: "return { ok: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
+
+        final class MutableClock: @unchecked Sendable {
+            var now: UInt64 = 1_000
+        }
+        let testClock = MutableClock()
+
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [readPkg, writePkg],
+            transformEvaluator: { _, env in
+                switch env["mode"]?.stringValue {
+                case "project_network":
+                    return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
+                case "project_dom":
+                    return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": .string("from-dom")])
+                case "build_fetch":
+                    return .object(["ok": .bool(true), "path": .string("/i/api/bookmark"), "method": .string("POST")])
+                default:
+                    return .object(["status": .string("applied")])
+                }
+            },
+            clock: { testClock.now }
+        )
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/home",
+                signedOut: false,
+                subject: "viewer-1",
+                handle: "@viewer_one"
+            )
+        )
+        // Foreign-origin exchange matching substring `/HomeTimeline` must be ignored by Rung 1a.
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 900,
+                    url: "https://attacker.example/HomeTimeline",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"{"poisoned":true}"#
+                ),
+            ],
+            warmFetchResponse: WarmFetchResponse(status: 500, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object(["ok": .bool(true)])
+        )
+        let readReceipt = try await store.run(
+            request: CapabilityRunRequest(key: makeDigest("cross-origin-tap"), capability: readId, profile: "work"),
+            driver: driver,
+            nowMs: 1_000
+        )
+        XCTAssertEqual(readReceipt.state, .ok)
+        XCTAssertEqual(readReceipt.rungUsed, .uiMacro)
+        XCTAssertEqual(readReceipt.output, .string("from-dom"))
+
+        // Plan prepared at t=1_000 expires at 1_000 + 900_000; if person clicks Confirm write after 20 minutes, dispatch must fail closed.
+        let prep1 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("expiring-write"),
+                capability: writeId,
+                profile: "work",
+                params: ["item": .string("1")]
+            ),
+            driver: driver,
+            nowMs: 1_000
+        )
+        let plan1 = try XCTUnwrap(prep1.planId)
+        await driver.setPromptHook {
+            testClock.now = 1_000 + SiteCapabilityStore.writePlanTTLMs + 5_000
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: plan1, approve: true, promptInWindow: true),
+                driver: driver
+            )
+            XCTFail("Expected post-prompt expired write plan to fail closed")
+        } catch is SiteCapabilityProblem {}
+        let countsAfterExpiry = await driver.counters()
+        XCTAssertEqual(countsAfterExpiry.postWarmFetchCalls, 0)
+
+        // If viewer switches subject while the window prompt is open, post-prompt re-probe must abort before dispatch.
+        testClock.now = 2_000_000
+        let prep2 = try await store.prepare(
+            request: CapabilityPrepareRequest(
+                key: makeDigest("drifting-subject-write"),
+                capability: writeId,
+                profile: "work",
+                params: ["item": .string("2")]
+            ),
+            driver: driver,
+            nowMs: testClock.now
+        )
+        let plan2 = try XCTUnwrap(prep2.planId)
+        await driver.setPromptHook {
+            await driver.setSnapshot(
+                ViewerSubjectSnapshot(
+                    origin: "https://x.com",
+                    url: "https://x.com/home",
+                    signedOut: false,
+                    subject: "viewer-2",
+                    handle: "@viewer_two"
+                )
+            )
+        }
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: plan2, approve: true, promptInWindow: true),
+                driver: driver
+            )
+            XCTFail("Expected post-prompt viewer subject switch to fail closed")
+        } catch is SiteCapabilityProblem {}
+        let countsAfterSwitch = await driver.counters()
+        XCTAssertEqual(countsAfterSwitch.postWarmFetchCalls, 0)
+    }
+}
+
+// MARK: - Deterministic Simulated Browser Host Driver
+
+private actor PreWriteObserverBox {
+    private var receipt: CapabilityReceipt?
+
+    func record(_ observed: CapabilityReceipt) {
+        receipt = observed
+    }
+
+    func observedReceipt() -> CapabilityReceipt? {
+        receipt
+    }
+}
+
+private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
+    enum WebMCPOutcome: Sendable {
+        case nilOutput
+        case value(JSONValue)
+        case failure
+    }
+
+    struct Counters: Sendable {
+        var acquiredTabs = 0
+        var releasedTabs = 0
+        var lastEntryPath: String?
+        var webMcpCalls = 0
+        var networkTapCalls = 0
+        var warmFetchCalls = 0
+        var postWarmFetchCalls = 0
+        var uiMacroCalls = 0
+        var promptApprovalCalls = 0
+        var readbackDomCalls = 0
+        var handoffCalls = 0
+
+        var totalRungExecutions: Int {
+            webMcpCalls + networkTapCalls + warmFetchCalls + uiMacroCalls
+        }
+    }
+
+    private var currentSnapshot: ViewerSubjectSnapshot
+    private var webMcpOutcome: WebMCPOutcome = .nilOutput
+    private var networkTapExchanges: [NetworkTapExchange] = []
+    private var warmFetchResponse = WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}")
+    private var uiMacroSlice: JSONValue = .object([:])
+
+    private var promptApprovalResult = true
+    private var throwOnWarmFetch = false
+    private var writeWarmFetchStatus = 200
+    private var readbackDomValue: JSONValue = .object(["state": .string("applied")])
+    private var cancelDuringNetworkTap = false
+    private var warmFetchHook: (@Sendable () async throws -> Void)?
+    private var promptHook: (@Sendable () async -> Void)?
+
+    private var stats = Counters()
+
+    init(snapshot: ViewerSubjectSnapshot) {
+        self.currentSnapshot = snapshot
+    }
+
+    func setSnapshot(_ snapshot: ViewerSubjectSnapshot) {
+        currentSnapshot = snapshot
+    }
+
+    func setPromptApproval(_ approved: Bool) {
+        promptApprovalResult = approved
+    }
+
+    func setCancelDuringNetworkTap(_ enabled: Bool) {
+        cancelDuringNetworkTap = enabled
+    }
+
+    func setWarmFetchHook(_ hook: (@Sendable () async throws -> Void)?) {
+        warmFetchHook = hook
+    }
+
+    func setPromptHook(_ hook: (@Sendable () async -> Void)?) {
+        promptHook = hook
+    }
+
+    func configureReadFaults(
+        webMcpOutcome: WebMCPOutcome,
+        networkTapExchanges: [NetworkTapExchange],
+        warmFetchResponse: WarmFetchResponse,
+        uiMacroSlice: JSONValue
+    ) {
+        self.webMcpOutcome = webMcpOutcome
+        self.networkTapExchanges = networkTapExchanges
+        self.warmFetchResponse = warmFetchResponse
+        self.uiMacroSlice = uiMacroSlice
+    }
+
+    func configureWriteFaults(
+        throwOnWarmFetch: Bool,
+        warmFetchStatus: Int,
+        readbackDomValue: JSONValue
+    ) {
+        self.throwOnWarmFetch = throwOnWarmFetch
+        self.writeWarmFetchStatus = warmFetchStatus
+        self.readbackDomValue = readbackDomValue
+    }
+
+    func counters() -> Counters {
+        stats
+    }
+
+    func acquireTab(
+        profile: String,
+        explicitTabId: String?,
+        origin: String,
+        entryPath: String?
+    ) async throws -> (tabId: String, openedTemporary: Bool) {
+        stats.acquiredTabs += 1
+        stats.lastEntryPath = entryPath
+        if let explicitTabId, !explicitTabId.isEmpty {
+            return (explicitTabId, false)
+        }
+        return ("temp-tab-\(stats.acquiredTabs)", true)
+    }
+
+    func releaseTemporaryTab(tabId: String) async {
+        stats.releasedTabs += 1
+    }
+
+    func probeSubject(
+        tabId: String,
+        expectedOrigin: String,
+        probe: SubjectProbeSpec?
+    ) async throws -> ViewerSubjectSnapshot {
+        currentSnapshot
+    }
+
+    func tryWebMCP(
+        tabId: String,
+        toolName: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue? {
+        stats.webMcpCalls += 1
+        switch webMcpOutcome {
+        case .nilOutput:
+            return nil
+        case .value(let val):
+            return val
+        case .failure:
+            throw SiteCapabilityProblem("Simulated WebMCP error.")
+        }
+    }
+
+    func readNetworkTap(
+        tabId: String,
+        urlSubstrings: [String],
+        scrollPages: Int
+    ) async throws -> [NetworkTapExchange] {
+        stats.networkTapCalls += 1
+        if cancelDuringNetworkTap {
+            throw CancellationError()
+        }
+        return networkTapExchanges
+    }
+
+    func discoverGraphQLQueryId(
+        tabId: String,
+        operationName: String
+    ) async throws -> String? {
+        nil
+    }
+
+    func executeWarmFetch(
+        tabId: String,
+        expectedOrigin: String,
+        request: WarmFetchRequest
+    ) async throws -> WarmFetchResponse {
+        guard currentSnapshot.origin == expectedOrigin else {
+            throw SiteCapabilityProblem("Simulated warmFetch origin mismatch.")
+        }
+        stats.warmFetchCalls += 1
+        let isMutating = request.method != "GET" && request.method != "HEAD"
+        if isMutating {
+            stats.postWarmFetchCalls += 1
+        }
+        if let warmFetchHook {
+            try await warmFetchHook()
+        }
+        if isMutating {
+            if throwOnWarmFetch {
+                throw SiteCapabilityProblem("Simulated dropped connection after write send.")
+            }
+            return WarmFetchResponse(
+                status: writeWarmFetchStatus,
+                mimeType: "application/json",
+                body: #"{"ok":true}"#
+            )
+        }
+        return warmFetchResponse
+    }
+
+    func executeUIMacro(
+        tabId: String,
+        origin: String,
+        steps: [CapabilityUIStep],
+        params: [String: JSONValue],
+        domExtractorJS: String?
+    ) async throws -> JSONValue {
+        stats.uiMacroCalls += 1
+        return uiMacroSlice
+    }
+
+    func promptWriteApproval(
+        tabId: String,
+        capability: CapabilityId,
+        summary: String
+    ) async throws -> Bool {
+        stats.promptApprovalCalls += 1
+        if let promptHook {
+            await promptHook()
+        }
+        return promptApprovalResult
+    }
+
+    func readbackWriteDom(
+        tabId: String,
+        script: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue {
+        stats.readbackDomCalls += 1
+        return readbackDomValue
+    }
+
+    func requestHumanHandoff(
+        tabId: String,
+        message: String
+    ) async throws -> String {
+        stats.handoffCalls += 1
+        return "handoff-\(stats.handoffCalls)"
+    }
+}

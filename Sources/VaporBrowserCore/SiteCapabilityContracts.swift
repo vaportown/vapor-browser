@@ -1,0 +1,1061 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import CryptoKit
+import Foundation
+
+/// Actionable user-facing failure raised by site capability validation, grading, or execution.
+public struct SiteCapabilityProblem: Error, LocalizedError, Equatable, Sendable {
+    public let message: String
+
+    public init(_ message: String) {
+        self.message = message
+    }
+
+    public var errorDescription: String? { message }
+}
+
+/// Versioned site capability identifier (`<domain>.<resource>.<verb>@<major>`, e.g. `x.timeline.read@1`).
+/// Validated strictly as an ASCII identifier with zero path separators or traversal segments.
+public struct CapabilityId: Codable, Hashable, Comparable, CustomStringConvertible, Sendable {
+    public let rawValue: String
+
+    public init(validating raw: String) throws {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (5...96).contains(trimmed.utf8.count),
+              let atIndex = trimmed.firstIndex(of: "@"),
+              trimmed[trimmed.index(after: atIndex)...].firstIndex(of: "@") == nil
+        else {
+            throw SiteCapabilityProblem("Capability identifier '\(raw)' must match <domain>.<resource>.<verb>@<major>.")
+        }
+        let namePart = String(trimmed[..<atIndex])
+        let versionPart = String(trimmed[trimmed.index(after: atIndex)...])
+        guard let version = Int(versionPart), (1...999).contains(version), String(version) == versionPart else {
+            throw SiteCapabilityProblem("Capability version in '\(raw)' must be an integer between 1 and 999.")
+        }
+        let segments = namePart.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count >= 3, segments.allSatisfy({ Self.isValidSegment($0) }) else {
+            throw SiteCapabilityProblem("Capability name '\(namePart)' needs at least three lowercase segments separated by dots.")
+        }
+        self.rawValue = trimmed
+    }
+
+    private static func isValidSegment(_ segment: Substring) -> Bool {
+        guard (1...32).contains(segment.utf8.count),
+              let first = segment.utf8.first,
+              (97...122).contains(first) || (48...57).contains(first)
+        else {
+            return false
+        }
+        return segment.utf8.allSatisfy { byte in
+            (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 95
+        }
+    }
+
+    public var description: String { rawValue }
+
+    public var baseName: String {
+        guard let at = rawValue.firstIndex(of: "@") else { return rawValue }
+        return String(rawValue[..<at])
+    }
+
+    public var domain: String {
+        String(baseName.split(separator: ".").first ?? "")
+    }
+
+    public var majorVersion: Int {
+        guard let at = rawValue.firstIndex(of: "@") else { return 1 }
+        return Int(rawValue[rawValue.index(after: at)...]) ?? 1
+    }
+
+    public static func < (lhs: CapabilityId, rhs: CapabilityId) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        try self.init(validating: container.decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// Side-effect classification governing rung fallback and human confirmation fences.
+public enum CapabilitySafety: String, Codable, Equatable, Sendable {
+    case read
+    case writeConfirmed = "write_confirmed"
+}
+
+/// Ordered execution rung from structured page tools down to interactive human handoff.
+public enum CapabilityRung: String, Codable, Equatable, Comparable, CaseIterable, Sendable {
+    case webMCP = "webmcp"
+    case networkTap = "network_tap"
+    case warmFetch = "warm_fetch"
+    case uiMacro = "ui_macro"
+    case handoff = "handoff"
+
+    public var rank: Int {
+        switch self {
+        case .webMCP: return 0
+        case .networkTap: return 1
+        case .warmFetch: return 2
+        case .uiMacro: return 3
+        case .handoff: return 4
+        }
+    }
+
+    public static func < (lhs: CapabilityRung, rhs: CapabilityRung) -> Bool {
+        lhs.rank < rhs.rank
+    }
+}
+
+/// Where a capability package came from.
+public enum CapabilitySource: String, Codable, Equatable, Sendable {
+    case builtIn = "built_in"
+    case userInstalled = "user_installed"
+}
+
+/// Typed parameter declaration for a site capability.
+public enum CapabilityParamType: String, Codable, Equatable, Sendable {
+    case string
+    case integer
+    case number
+    case boolean
+}
+
+public struct CapabilityParamSpec: Codable, Equatable, Sendable {
+    public let name: String
+    public let type: CapabilityParamType
+    public let required: Bool
+    public let summary: String
+    public let defaultValue: JSONValue?
+
+    public init(
+        name: String,
+        type: CapabilityParamType,
+        required: Bool = false,
+        summary: String,
+        defaultValue: JSONValue? = nil
+    ) {
+        self.name = name
+        self.type = type
+        self.required = required
+        self.summary = summary
+        self.defaultValue = defaultValue
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, type, required, summary, defaultValue
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.type = try c.decode(CapabilityParamType.self, forKey: .type)
+        self.required = try c.decodeIfPresent(Bool.self, forKey: .required) ?? false
+        self.summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        self.defaultValue = try c.decodeIfPresent(JSONValue.self, forKey: .defaultValue)
+    }
+}
+
+/// Read-only in-page probe verifying which signed-in subject owns the open session (`ViewerSubjectParity`).
+public struct SubjectProbeSpec: Codable, Equatable, Sendable {
+    /// Non-HttpOnly cookie name whose presence or hashed value identifies the signed-in subject (for example `twid`).
+    public let cookieName: String?
+    /// CSS selector locating the visible signed-in handle or identifier element.
+    public let handleSelector: String?
+    /// Optional attribute on `handleSelector` (for example `href`); when nil, reads trimmed `textContent`.
+    public let handleAttribute: String?
+    /// CSS selector whose presence indicates a signed-out page or login wall.
+    public let signedOutSelector: String?
+
+    public init(
+        cookieName: String? = nil,
+        handleSelector: String? = nil,
+        handleAttribute: String? = nil,
+        signedOutSelector: String? = nil
+    ) {
+        self.cookieName = cookieName
+        self.handleSelector = handleSelector
+        self.handleAttribute = handleAttribute
+        self.signedOutSelector = signedOutSelector
+    }
+}
+
+/// Mirrors a same-origin readable cookie into a request header inside the page's own `fetch()` call
+/// (for example `ct0` -> `x-csrf-token`) without copying cookie values out of WebKit.
+public struct Rung1CookieMirror: Codable, Equatable, Sendable {
+    public let cookieName: String
+    public let headerName: String
+
+    public init(cookieName: String, headerName: String) {
+        self.cookieName = cookieName
+        self.headerName = headerName
+    }
+}
+
+/// Rung 1a (`networkTap`) and Rung 1b (`warmFetch`) transport configuration.
+public struct Rung1Spec: Codable, Equatable, Sendable {
+    /// Substrings matching passive same-origin JSON responses in `NetworkTap`.
+    public let tapUrlSubstrings: [String]
+    /// Optional GraphQL operation name for webpack bundle `queryId` discovery.
+    public let graphqlOperationName: String?
+    /// Optional fallback GraphQL `queryId` when bundle inspection does not report one.
+    public let fallbackQueryId: String?
+    /// Whether the QuickJS module supports `mode: "build_fetch"` for active in-tab `fetch()` (Rung 1b).
+    public let warmFetchEnabled: Bool
+    /// Optional scroll steps to run before reading `NetworkTap` when the tap buffer has fewer items than requested.
+    public let tapScrollPages: Int
+    /// Same-origin CSRF cookie-to-header mirrors applied inside the page during `warmFetch`.
+    public let cookieMirrors: [Rung1CookieMirror]
+
+    public init(
+        tapUrlSubstrings: [String] = [],
+        graphqlOperationName: String? = nil,
+        fallbackQueryId: String? = nil,
+        warmFetchEnabled: Bool = false,
+        tapScrollPages: Int = 0,
+        cookieMirrors: [Rung1CookieMirror] = []
+    ) {
+        self.tapUrlSubstrings = tapUrlSubstrings
+        self.graphqlOperationName = graphqlOperationName
+        self.fallbackQueryId = fallbackQueryId
+        self.warmFetchEnabled = warmFetchEnabled
+        self.tapScrollPages = tapScrollPages
+        self.cookieMirrors = cookieMirrors
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case tapUrlSubstrings, graphqlOperationName, fallbackQueryId, warmFetchEnabled, tapScrollPages, cookieMirrors
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.tapUrlSubstrings = try c.decodeIfPresent([String].self, forKey: .tapUrlSubstrings) ?? []
+        self.graphqlOperationName = try c.decodeIfPresent(String.self, forKey: .graphqlOperationName)
+        self.fallbackQueryId = try c.decodeIfPresent(String.self, forKey: .fallbackQueryId)
+        self.warmFetchEnabled = try c.decodeIfPresent(Bool.self, forKey: .warmFetchEnabled) ?? false
+        self.tapScrollPages = try c.decodeIfPresent(Int.self, forKey: .tapScrollPages) ?? 0
+        self.cookieMirrors = try c.decodeIfPresent([Rung1CookieMirror].self, forKey: .cookieMirrors) ?? []
+    }
+}
+
+/// Multi-strategy semantic element locator for Rung 2 UI macros.
+public struct SemanticLocator: Codable, Equatable, Sendable {
+    public let testId: String?
+    public let elementId: String?
+    public let role: String?
+    public let name: String?
+    public let ariaLabel: String?
+    public let placeholder: String?
+    public let cssSelector: String?
+
+    public init(
+        testId: String? = nil,
+        elementId: String? = nil,
+        role: String? = nil,
+        name: String? = nil,
+        ariaLabel: String? = nil,
+        placeholder: String? = nil,
+        cssSelector: String? = nil
+    ) {
+        self.testId = testId
+        self.elementId = elementId
+        self.role = role
+        self.name = name
+        self.ariaLabel = ariaLabel
+        self.placeholder = placeholder
+        self.cssSelector = cssSelector
+    }
+
+    public var isNonEmpty: Bool {
+        [testId, elementId, role, name, ariaLabel, placeholder, cssSelector].contains {
+            guard let value = $0 else { return false }
+            return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+}
+
+/// Bounded Rung 2 UI interaction step.
+public struct CapabilityUIStep: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Equatable, Sendable {
+        case navigate
+        case waitFor = "wait_for"
+        case scroll
+        case click
+        case fill
+        case press
+    }
+
+    public let kind: Kind
+    /// Relative path template (`/{{param}}`) for `.navigate`.
+    public let pathTemplate: String?
+    public let locator: SemanticLocator?
+    /// Parameter name whose string value fills `.fill` or dynamic scroll count.
+    public let paramName: String?
+    /// Literal text for `.fill` or key name for `.press` or direction (`down`/`up`) for `.scroll`.
+    public let value: String?
+    public let count: Int?
+    public let pages: Double?
+    public let settleMs: Int?
+    public let timeoutMs: Int?
+
+    public init(
+        kind: Kind,
+        pathTemplate: String? = nil,
+        locator: SemanticLocator? = nil,
+        paramName: String? = nil,
+        value: String? = nil,
+        count: Int? = nil,
+        pages: Double? = nil,
+        settleMs: Int? = nil,
+        timeoutMs: Int? = nil
+    ) {
+        self.kind = kind
+        self.pathTemplate = pathTemplate
+        self.locator = locator
+        self.paramName = paramName
+        self.value = value
+        self.count = count
+        self.pages = pages
+        self.settleMs = settleMs
+        self.timeoutMs = timeoutMs
+    }
+}
+
+/// Declarative manifest (`manifest.json`) for a site capability package.
+public struct CapabilityManifest: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public let schemaVersion: Int
+    public let id: CapabilityId
+    public let summary: String
+    public let allowedOrigins: [String]
+    /// Default relative path template opened when acquiring or navigating a tab (for example `/home`).
+    public let entryPathTemplate: String?
+    public let safety: CapabilitySafety
+    public let subjectProbe: SubjectProbeSpec?
+    public let parameters: [CapabilityParamSpec]
+    /// Optional W3C WebMCP (`navigator.modelContext`) tool name at Rung 0.
+    public let rung0ToolName: String?
+    public let rung1: Rung1Spec?
+    public let rung2Steps: [CapabilityUIStep]
+    /// Isolated-world JavaScript body returning a JSON-serializable raw DOM slice for `project_dom`.
+    public let rung2DomExtractorJS: String?
+    /// Isolated-world JavaScript body returning readback evidence after a `writeConfirmed` dispatch.
+    public let writeReadbackDomJS: String?
+
+    public init(
+        schemaVersion: Int = CapabilityManifest.currentSchemaVersion,
+        id: CapabilityId,
+        summary: String,
+        allowedOrigins: [String],
+        entryPathTemplate: String? = nil,
+        safety: CapabilitySafety,
+        subjectProbe: SubjectProbeSpec? = nil,
+        parameters: [CapabilityParamSpec] = [],
+        rung0ToolName: String? = nil,
+        rung1: Rung1Spec? = nil,
+        rung2Steps: [CapabilityUIStep] = [],
+        rung2DomExtractorJS: String? = nil,
+        writeReadbackDomJS: String? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.id = id
+        self.summary = summary
+        self.allowedOrigins = allowedOrigins
+        self.entryPathTemplate = entryPathTemplate
+        self.safety = safety
+        self.subjectProbe = subjectProbe
+        self.parameters = parameters
+        self.rung0ToolName = rung0ToolName
+        self.rung1 = rung1
+        self.rung2Steps = rung2Steps
+        self.rung2DomExtractorJS = rung2DomExtractorJS
+        self.writeReadbackDomJS = writeReadbackDomJS
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, summary, allowedOrigins, entryPathTemplate, safety, subjectProbe
+        case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS, writeReadbackDomJS
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+        self.id = try c.decode(CapabilityId.self, forKey: .id)
+        self.summary = try c.decode(String.self, forKey: .summary)
+        self.allowedOrigins = try c.decode([String].self, forKey: .allowedOrigins)
+        self.entryPathTemplate = try c.decodeIfPresent(String.self, forKey: .entryPathTemplate)
+        self.safety = try c.decode(CapabilitySafety.self, forKey: .safety)
+        self.subjectProbe = try c.decodeIfPresent(SubjectProbeSpec.self, forKey: .subjectProbe)
+        self.parameters = try c.decodeIfPresent([CapabilityParamSpec].self, forKey: .parameters) ?? []
+        self.rung0ToolName = try c.decodeIfPresent(String.self, forKey: .rung0ToolName)
+        self.rung1 = try c.decodeIfPresent(Rung1Spec.self, forKey: .rung1)
+        self.rung2Steps = try c.decodeIfPresent([CapabilityUIStep].self, forKey: .rung2Steps) ?? []
+        self.rung2DomExtractorJS = try c.decodeIfPresent(String.self, forKey: .rung2DomExtractorJS)
+        self.writeReadbackDomJS = try c.decodeIfPresent(String.self, forKey: .writeReadbackDomJS)
+    }
+
+    public var supportedRungs: [CapabilityRung] {
+        var rungs: [CapabilityRung] = []
+        if let rung0ToolName, !rung0ToolName.isEmpty {
+            rungs.append(.webMCP)
+        }
+        if let rung1 {
+            if !rung1.tapUrlSubstrings.isEmpty {
+                rungs.append(.networkTap)
+            }
+            if rung1.warmFetchEnabled {
+                rungs.append(.warmFetch)
+            }
+        }
+        if !rung2Steps.isEmpty || (rung2DomExtractorJS?.isEmpty == false) {
+            rungs.append(.uiMacro)
+        }
+        rungs.append(.handoff)
+        return rungs
+    }
+
+    public func validate() throws {
+        guard schemaVersion == Self.currentSchemaVersion else {
+            throw SiteCapabilityProblem("Unsupported capability schemaVersion \(schemaVersion); expected \(Self.currentSchemaVersion).")
+        }
+        let trimmedSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (4...280).contains(trimmedSummary.utf8.count) else {
+            throw SiteCapabilityProblem("Capability '\(id)' needs a summary between 4 and 280 bytes.")
+        }
+        guard (1...8).contains(allowedOrigins.count) else {
+            throw SiteCapabilityProblem("Capability '\(id)' must declare between 1 and 8 allowed origins.")
+        }
+        for rawOrigin in allowedOrigins {
+            guard let url = URL(string: rawOrigin),
+                  let normalized = try? LearnedWorkflow.origin(of: url),
+                  normalized == rawOrigin
+            else {
+                throw SiteCapabilityProblem("Allowed origin '\(rawOrigin)' on '\(id)' must be a normalized http(s)://host[:port] origin.")
+            }
+        }
+        if let entryPathTemplate, !entryPathTemplate.isEmpty {
+            guard Self.isSafeRelativePathTemplate(entryPathTemplate), entryPathTemplate.utf8.count <= 512 else {
+                throw SiteCapabilityProblem("entryPathTemplate on '\(id)' must be a safe relative path starting with '/'.")
+            }
+        }
+        let paramNames = parameters.map(\.name)
+        guard Set(paramNames).count == paramNames.count else {
+            throw SiteCapabilityProblem("Capability '\(id)' has duplicate parameter names.")
+        }
+        for param in parameters {
+            guard (1...48).contains(param.name.utf8.count),
+                  param.name.utf8.allSatisfy({ (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == 95 })
+            else {
+                throw SiteCapabilityProblem("Parameter name '\(param.name)' on '\(id)' must be alphanumeric or underscore.")
+            }
+        }
+        let hasExecutableRung = (rung0ToolName?.isEmpty == false)
+            || (rung1 != nil && (!rung1!.tapUrlSubstrings.isEmpty || rung1!.warmFetchEnabled))
+            || !rung2Steps.isEmpty
+            || (rung2DomExtractorJS?.isEmpty == false)
+        guard hasExecutableRung else {
+            throw SiteCapabilityProblem("Capability '\(id)' must configure at least one executable rung.")
+        }
+        guard rung2Steps.count <= 32 else {
+            throw SiteCapabilityProblem("Capability '\(id)' exceeds the 32-step UI macro ceiling.")
+        }
+        for step in rung2Steps {
+            switch step.kind {
+            case .navigate:
+                guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
+                    throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
+                }
+            case .click, .fill, .waitFor:
+                guard step.locator?.isNonEmpty == true else {
+                    throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
+                }
+            case .scroll, .press:
+                break
+            }
+        }
+    }
+
+    public static func isSafeRelativePathTemplate(_ path: String) -> Bool {
+        guard path.hasPrefix("/"),
+              !path.hasPrefix("//"),
+              !path.contains("\\"),
+              !path.contains("://"),
+              !path.contains(".."),
+              !path.lowercased().contains("%2e"),
+              path.utf8.allSatisfy({ (0x21...0x7E).contains($0) })
+        else {
+            return false
+        }
+        let pathOnly = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? Substring(path)
+        return !pathOnly.split(separator: "/").contains { $0 == "." || $0 == ".." }
+    }
+}
+
+/// Offline replay fixture verifying `project.js` against captured network or DOM slices without live network access.
+public struct CapabilityFixture: Codable, Equatable, Sendable {
+    public let name: String
+    /// `"project_network"`, `"project_dom"`, `"build_fetch"`, or `"verify_readback"`.
+    public let mode: String
+    public let params: [String: JSONValue]
+    public let rawPayload: JSONValue
+    public let expectedInspectedCount: Int?
+    public let expectedOutput: JSONValue
+
+    public init(
+        name: String,
+        mode: String,
+        params: [String: JSONValue] = [:],
+        rawPayload: JSONValue,
+        expectedInspectedCount: Int? = nil,
+        expectedOutput: JSONValue
+    ) {
+        self.name = name
+        self.mode = mode
+        self.params = params
+        self.rawPayload = rawPayload
+        self.expectedInspectedCount = expectedInspectedCount
+        self.expectedOutput = expectedOutput
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, mode, params, rawPayload, expectedInspectedCount, expectedOutput
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.mode = try c.decode(String.self, forKey: .mode)
+        self.params = try c.decodeIfPresent([String: JSONValue].self, forKey: .params) ?? [:]
+        self.rawPayload = try c.decode(JSONValue.self, forKey: .rawPayload)
+        self.expectedInspectedCount = try c.decodeIfPresent(Int.self, forKey: .expectedInspectedCount)
+        self.expectedOutput = try c.decode(JSONValue.self, forKey: .expectedOutput)
+    }
+}
+
+/// Complete capability bundle (`manifest.json` + QuickJS `project.js` + offline `fixtures`).
+public struct CapabilityPackage: Codable, Equatable, Sendable {
+    public let manifest: CapabilityManifest
+    public let moduleSource: String
+    public let fixtures: [CapabilityFixture]
+    public let source: CapabilitySource
+    public let revisionDigest: String
+
+    public init(
+        manifest: CapabilityManifest,
+        moduleSource: String,
+        fixtures: [CapabilityFixture],
+        source: CapabilitySource = .userInstalled
+    ) throws {
+        try manifest.validate()
+        guard !moduleSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              moduleSource.utf8.count <= EngramSandbox.maxModuleBytes
+        else {
+            throw SiteCapabilityProblem("Capability '\(manifest.id)' moduleSource must be non-empty and at most \(EngramSandbox.maxModuleBytes) bytes.")
+        }
+        self.manifest = manifest
+        self.moduleSource = moduleSource
+        self.fixtures = fixtures
+        self.source = source
+        self.revisionDigest = try Self.computeDigest(manifest: manifest, moduleSource: moduleSource)
+    }
+
+    public static func computeDigest(manifest: CapabilityManifest, moduleSource: String) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let manifestBytes = try encoder.encode(manifest)
+        var hasher = SHA256()
+        hasher.update(data: manifestBytes)
+        hasher.update(data: Data([0]))
+        hasher.update(data: Data(moduleSource.utf8))
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    public var summary: CapabilitySummary {
+        CapabilitySummary(
+            id: manifest.id,
+            summary: manifest.summary,
+            allowedOrigins: manifest.allowedOrigins,
+            safety: manifest.safety,
+            source: source,
+            rungs: manifest.supportedRungs,
+            fixtureCount: fixtures.count,
+            revisionDigest: revisionDigest
+        )
+    }
+}
+
+/// Compact listing item returned by `vapor-browser op list`.
+public struct CapabilitySummary: Codable, Equatable, Sendable {
+    public let id: CapabilityId
+    public let summary: String
+    public let allowedOrigins: [String]
+    public let safety: CapabilitySafety
+    public let source: CapabilitySource
+    public let rungs: [CapabilityRung]
+    public let fixtureCount: Int
+    public let revisionDigest: String
+
+    public init(
+        id: CapabilityId,
+        summary: String,
+        allowedOrigins: [String],
+        safety: CapabilitySafety,
+        source: CapabilitySource,
+        rungs: [CapabilityRung],
+        fixtureCount: Int,
+        revisionDigest: String
+    ) {
+        self.id = id
+        self.summary = summary
+        self.allowedOrigins = allowedOrigins
+        self.safety = safety
+        self.source = source
+        self.rungs = rungs
+        self.fixtureCount = fixtureCount
+        self.revisionDigest = revisionDigest
+    }
+}
+
+/// Outcome of grading a single offline fixture through `EngramSandbox`.
+public struct CapabilityFixtureResult: Codable, Equatable, Sendable {
+    public let name: String
+    public let mode: String
+    public let passed: Bool
+    public let detail: String?
+
+    public init(name: String, mode: String, passed: Bool, detail: String? = nil) {
+        self.name = name
+        self.mode = mode
+        self.passed = passed
+        self.detail = detail
+    }
+}
+
+/// Full offline grading report returned by `vapor-browser op test`.
+public struct CapabilityGradeReport: Codable, Equatable, Sendable {
+    public let id: CapabilityId
+    public let revisionDigest: String
+    public let passed: Bool
+    public let totalFixtures: Int
+    public let passedFixtures: Int
+    public let results: [CapabilityFixtureResult]
+
+    public init(
+        id: CapabilityId,
+        revisionDigest: String,
+        passed: Bool,
+        totalFixtures: Int,
+        passedFixtures: Int,
+        results: [CapabilityFixtureResult]
+    ) {
+        self.id = id
+        self.revisionDigest = revisionDigest
+        self.passed = passed
+        self.totalFixtures = totalFixtures
+        self.passedFixtures = passedFixtures
+        self.results = results
+    }
+}
+
+/// Same-origin JSON response captured passively by `WebKitNetworkTap` (zero request headers or cookies stored).
+public struct NetworkTapExchange: Codable, Equatable, Sendable {
+    public static let maxBodyBytes = 524_288
+
+    public let sequence: UInt64
+    public let timestampMs: UInt64
+    public let url: String
+    public let method: String
+    public let status: Int
+    public let mimeType: String
+    public let responseBody: String
+
+    public init(
+        sequence: UInt64,
+        timestampMs: UInt64,
+        url: String,
+        method: String,
+        status: Int,
+        mimeType: String,
+        responseBody: String
+    ) {
+        self.sequence = sequence
+        self.timestampMs = timestampMs
+        self.url = url
+        self.method = method
+        self.status = status
+        self.mimeType = mimeType
+        self.responseBody = responseBody
+    }
+}
+
+/// Offscreen-safe scroll request for virtualized timelines and tables (`vapor-browser scroll`).
+public struct ScrollRequest: Codable, Equatable, Sendable {
+    public let tabId: String
+    public let direction: String
+    public let pages: Double
+    public let count: Int
+    public let selector: String?
+    public let countSelector: String?
+    public let settleMs: Int
+
+    public init(
+        tabId: String,
+        direction: String = "down",
+        pages: Double = 1.0,
+        count: Int = 1,
+        selector: String? = nil,
+        countSelector: String? = nil,
+        settleMs: Int = 250
+    ) {
+        self.tabId = tabId
+        self.direction = direction
+        self.pages = pages
+        self.count = count
+        self.selector = selector
+        self.countSelector = countSelector
+        self.settleMs = settleMs
+    }
+
+    public func validated() throws -> ScrollRequest {
+        guard !tabId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SiteCapabilityProblem("Provide a non-empty tabId to scroll.")
+        }
+        let dir = direction.lowercased()
+        guard dir == "down" || dir == "up" else {
+            throw SiteCapabilityProblem("Scroll direction must be 'down' or 'up'.")
+        }
+        guard pages.isFinite, (0.1...20.0).contains(pages) else {
+            throw SiteCapabilityProblem("Scroll pages must be between 0.1 and 20.0.")
+        }
+        guard (1...50).contains(count) else {
+            throw SiteCapabilityProblem("Scroll count must be between 1 and 50.")
+        }
+        guard (0...5_000).contains(settleMs) else {
+            throw SiteCapabilityProblem("Scroll settleMs must be between 0 and 5000.")
+        }
+        return ScrollRequest(
+            tabId: tabId,
+            direction: dir,
+            pages: pages,
+            count: count,
+            selector: selector?.isEmpty == true ? nil : selector,
+            countSelector: countSelector?.isEmpty == true ? nil : countSelector,
+            settleMs: settleMs
+        )
+    }
+}
+
+/// Structured scroll telemetry returned by `vapor-browser scroll`.
+public struct ScrollResult: Codable, Equatable, Sendable {
+    public let tabId: String
+    public let stepsCompleted: Int
+    public let scrollY: Double
+    public let scrollHeight: Double
+    public let innerHeight: Double
+    public let atBottom: Bool
+    public let mountedCount: Int?
+
+    public init(
+        tabId: String,
+        stepsCompleted: Int,
+        scrollY: Double,
+        scrollHeight: Double,
+        innerHeight: Double,
+        atBottom: Bool,
+        mountedCount: Int? = nil
+    ) {
+        self.tabId = tabId
+        self.stepsCompleted = stepsCompleted
+        self.scrollY = scrollY
+        self.scrollHeight = scrollHeight
+        self.innerHeight = innerHeight
+        self.atBottom = atBottom
+        self.mountedCount = mountedCount
+    }
+}
+
+/// Terminal or intermediate durable receipt status for a capability invocation.
+public enum CapabilityReceiptState: String, Codable, Equatable, Sendable {
+    case running
+    case ok
+    case failed
+    case confirmRequired = "confirm_required"
+    case cancelled
+    case handoffRequired = "handoff_required"
+    case unknown
+    case missing
+}
+
+/// Durable receipt persisted in SQLite WAL (`site_capability_receipts`) for idempotent replay and recovery.
+public struct CapabilityReceipt: Codable, Equatable, Sendable {
+    public let key: String
+    public let capability: CapabilityId
+    public let revisionDigest: String
+    public let profile: String
+    public let origin: String
+    public let subject: String?
+    public let handle: String?
+    public let state: CapabilityReceiptState
+    public let rungUsed: CapabilityRung?
+    public let degradedFrom: [CapabilityRung]
+    public let inspectedCount: Int
+    public let output: JSONValue?
+    public let planId: String?
+    public let handoffId: String?
+    public let reason: String?
+
+    public init(
+        key: String,
+        capability: CapabilityId,
+        revisionDigest: String,
+        profile: String,
+        origin: String,
+        subject: String? = nil,
+        handle: String? = nil,
+        state: CapabilityReceiptState,
+        rungUsed: CapabilityRung? = nil,
+        degradedFrom: [CapabilityRung] = [],
+        inspectedCount: Int = 0,
+        output: JSONValue? = nil,
+        planId: String? = nil,
+        handoffId: String? = nil,
+        reason: String? = nil
+    ) {
+        self.key = key
+        self.capability = capability
+        self.revisionDigest = revisionDigest
+        self.profile = profile
+        self.origin = origin
+        self.subject = subject
+        self.handle = handle
+        self.state = state
+        self.rungUsed = rungUsed
+        self.degradedFrom = degradedFrom
+        self.inspectedCount = inspectedCount
+        self.output = output
+        self.planId = planId
+        self.handoffId = handoffId
+        self.reason = reason
+    }
+}
+
+/// Request payload for `vapor-browser op run` / `browser_op_run`.
+public struct CapabilityRunRequest: Codable, Equatable, Sendable {
+    public let key: String
+    public let capability: CapabilityId
+    public let profile: String
+    public let tabId: String?
+    public let expectedSubject: String?
+    public let params: [String: JSONValue]
+    public let maxRung: CapabilityRung?
+    public let recover: Bool
+
+    public init(
+        key: String,
+        capability: CapabilityId,
+        profile: String,
+        tabId: String? = nil,
+        expectedSubject: String? = nil,
+        params: [String: JSONValue] = [:],
+        maxRung: CapabilityRung? = nil,
+        recover: Bool = false
+    ) {
+        self.key = key
+        self.capability = capability
+        self.profile = profile
+        self.tabId = tabId
+        self.expectedSubject = expectedSubject
+        self.params = params
+        self.maxRung = maxRung
+        self.recover = recover
+    }
+}
+
+/// Request payload for `vapor-browser op prepare` / `browser_op_prepare` (two-phase write preparation).
+public struct CapabilityPrepareRequest: Codable, Equatable, Sendable {
+    public let key: String
+    public let capability: CapabilityId
+    public let profile: String
+    public let tabId: String?
+    public let expectedSubject: String?
+    public let params: [String: JSONValue]
+
+    public init(
+        key: String,
+        capability: CapabilityId,
+        profile: String,
+        tabId: String? = nil,
+        expectedSubject: String? = nil,
+        params: [String: JSONValue] = [:]
+    ) {
+        self.key = key
+        self.capability = capability
+        self.profile = profile
+        self.tabId = tabId
+        self.expectedSubject = expectedSubject
+        self.params = params
+    }
+}
+
+/// Request payload for `vapor-browser op confirm` (CLI-only write confirmation or cancellation).
+public struct CapabilityConfirmRequest: Codable, Equatable, Sendable {
+    public let planId: String
+    public let tabId: String?
+    public let approve: Bool
+    /// When true, opens the native window and asks the person via `WorkflowPrompt` before approving.
+    public let promptInWindow: Bool
+    /// Optional explicit readback reconciliation for an indeterminate (`unknown`) write fence.
+    public let reconcileReadback: String?
+
+    public init(
+        planId: String,
+        tabId: String? = nil,
+        approve: Bool = true,
+        promptInWindow: Bool = true,
+        reconcileReadback: String? = nil
+    ) {
+        self.planId = planId
+        self.tabId = tabId
+        self.approve = approve
+        self.promptInWindow = promptInWindow
+        self.reconcileReadback = reconcileReadback
+    }
+}
+
+/// Subject observation returned by `SiteCapabilityHostDriver.probeSubject`.
+public struct ViewerSubjectSnapshot: Codable, Equatable, Sendable {
+    public let origin: String
+    public let url: String
+    public let signedOut: Bool
+    public let subject: String?
+    public let handle: String?
+
+    public init(origin: String, url: String, signedOut: Bool, subject: String? = nil, handle: String? = nil) {
+        self.origin = origin
+        self.url = url
+        self.signedOut = signedOut
+        self.subject = subject
+        self.handle = handle
+    }
+}
+
+/// In-tab same-origin `fetch()` descriptor constructed by `project.js` (`mode: "build_fetch"`).
+public struct WarmFetchRequest: Codable, Equatable, Sendable {
+    public let path: String
+    public let method: String
+    public let headers: [String: String]
+    public let cookieMirrors: [Rung1CookieMirror]
+    public let body: String?
+
+    public init(
+        path: String,
+        method: String = "GET",
+        headers: [String: String] = [:],
+        cookieMirrors: [Rung1CookieMirror] = [],
+        body: String? = nil
+    ) {
+        self.path = path
+        self.method = method
+        self.headers = headers
+        self.cookieMirrors = cookieMirrors
+        self.body = body
+    }
+}
+
+/// Response returned from an in-tab same-origin `fetch()` execution (Rung 1b).
+public struct WarmFetchResponse: Codable, Equatable, Sendable {
+    public let status: Int
+    public let mimeType: String
+    public let body: String
+
+    public init(status: Int, mimeType: String, body: String) {
+        self.status = status
+        self.mimeType = mimeType
+        self.body = body
+    }
+}
+
+/// Browser host abstraction consumed by `SiteCapabilityStore` so the 4-rung state machine,
+/// `ReadOnlyBailout`, `ViewerSubjectParity`, and `EngramLedger` write fencing run identically
+/// against live `WKWebView` tabs and deterministic in-memory fault-injection drivers.
+public protocol SiteCapabilityHostDriver: Sendable {
+    /// Resolves an explicit tab or reuses/opens a tab in `profile` on `origin` (navigating to `entryPath` when needed).
+    func acquireTab(
+        profile: String,
+        explicitTabId: String?,
+        origin: String,
+        entryPath: String?
+    ) async throws -> (tabId: String, openedTemporary: Bool)
+
+    /// Closes a temporary tab previously opened by `acquireTab`.
+    func releaseTemporaryTab(tabId: String) async
+
+    /// Probes current document origin, signed-out state, and active viewer subject/handle.
+    func probeSubject(
+        tabId: String,
+        expectedOrigin: String,
+        probe: SubjectProbeSpec?
+    ) async throws -> ViewerSubjectSnapshot
+
+    /// Attempts Rung 0 (`navigator.modelContext`) when the capability declares `rung0ToolName`.
+    func tryWebMCP(
+        tabId: String,
+        toolName: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue?
+
+    /// Reads captured passive same-origin JSON responses matching `urlSubstrings`, optionally scrolling `scrollPages` first.
+    func readNetworkTap(
+        tabId: String,
+        urlSubstrings: [String],
+        scrollPages: Int
+    ) async throws -> [NetworkTapExchange]
+
+    /// Queries webpack chunks in the live page for a current GraphQL `queryId` for `operationName`, if available.
+    func discoverGraphQLQueryId(
+        tabId: String,
+        operationName: String
+    ) async throws -> String?
+
+    /// Executes an in-tab same-origin `fetch()` (Rung 1b) without copying cookies out of WebKit.
+    func executeWarmFetch(
+        tabId: String,
+        expectedOrigin: String,
+        request: WarmFetchRequest
+    ) async throws -> WarmFetchResponse
+
+    /// Executes Rung 2 UI steps and optional isolated-world DOM extraction JavaScript.
+    func executeUIMacro(
+        tabId: String,
+        origin: String,
+        steps: [CapabilityUIStep],
+        params: [String: JSONValue],
+        domExtractorJS: String?
+    ) async throws -> JSONValue
+
+    /// Presents the native window and asks the person via `WorkflowPrompt` to confirm a prepared write summary.
+    func promptWriteApproval(
+        tabId: String,
+        capability: CapabilityId,
+        summary: String
+    ) async throws -> Bool
+
+    /// Evaluates isolated-world readback JavaScript in `tabId` after a write dispatch.
+    func readbackWriteDom(
+        tabId: String,
+        script: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue
+
+    /// Starts a human handoff (`needsYou`) on `tabId` when signed out or gated by an interactive challenge.
+    func requestHumanHandoff(
+        tabId: String,
+        message: String
+    ) async throws -> String
+}

@@ -1,0 +1,1423 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import AppKit
+import CryptoKit
+import Foundation
+import VaporBrowserCore
+import VaporBrowserUI
+import WebKit
+
+private struct SubjectProbeJSEnvelope: Decodable {
+    let signedOut: Bool
+    let cookieValue: String?
+    let rawHandle: String?
+}
+
+private struct WebMCPJSEnvelope: Decodable {
+    let found: Bool
+    let value: JSONValue?
+    let error: String?
+}
+
+private struct WarmFetchJSEnvelope: Decodable {
+    let ok: Bool
+    let status: Int?
+    let mimeType: String?
+    let body: String?
+    let error: String?
+}
+
+private struct UIStepJSEnvelope: Decodable {
+    let ok: Bool
+    let matched: Bool?
+    let error: String?
+}
+
+/// Live WebKit implementation of `SiteCapabilityHostDriver` executing the 4-rung escalation ladder
+/// inside persistent profile tabs without copying authentication secrets out of WebKit.
+@MainActor
+public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
+    public static let isolatedWorldName = "VaporBrowserSiteCap"
+
+    private let engine: WebKitEngine
+
+    public init(engine: WebKitEngine) {
+        WebKitNetworkTap.installHook()
+        self.engine = engine
+    }
+
+    public func acquireTab(
+        profile: String,
+        explicitTabId: String?,
+        origin: String,
+        entryPath: String?
+    ) async throws -> (tabId: String, openedTemporary: Bool) {
+        WebKitNetworkTap.installHook()
+
+        let normalizedEntryPath: String?
+        if let entryPath, !entryPath.isEmpty {
+            normalizedEntryPath = entryPath.hasPrefix("/") ? entryPath : "/" + entryPath
+        } else {
+            normalizedEntryPath = nil
+        }
+        let destinationURL = origin + (normalizedEntryPath ?? "/")
+
+        if let explicitTabId, !explicitTabId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let tabId = explicitTabId.trimmingCharacters(in: .whitespacesAndNewlines)
+            let tab = try engine.workflowTab(tabId)
+            let expectedProfile = StoreId.isEphemeralProfile(profile)
+                ? profile.trimmingCharacters(in: .whitespacesAndNewlines)
+                : try StoreId.normalizeProfile(profile)
+            guard tab.profile == expectedProfile else {
+                throw SiteCapabilityProblem(
+                    "Tab '\(tabId)' belongs to profile '\(tab.profile)', expected '\(expectedProfile)'."
+                )
+            }
+            let currentURL = tab.webView.url
+            let currentOrigin = try? LearnedWorkflow.origin(of: currentURL)
+            let isBlank = currentURL == nil
+                || currentURL?.absoluteString.isEmpty == true
+                || currentURL?.absoluteString == "about:blank"
+            if currentOrigin != origin || (normalizedEntryPath != nil && isBlank) {
+                _ = try await engine.navigate(tabId: tabId, url: destinationURL)
+            }
+            return (tabId, false)
+        }
+
+        let normalizedProfile = try StoreId.normalizeProfile(profile)
+        let candidates = engine.openTabHandles(profile: normalizedProfile).filter { handle in
+            handle.inFlightCount == 0
+                && !handle.hasActiveHandoff
+                && !handle.workflowActive
+                && (try? LearnedWorkflow.origin(of: handle.webView.url)) == origin
+        }
+
+        let chosen = candidates.last(where: { !$0.webView.isLoading && Self.matchesEntryPath($0, normalizedEntryPath) })
+            ?? candidates.last(where: { Self.matchesEntryPath($0, normalizedEntryPath) })
+            ?? candidates.last(where: { !$0.webView.isLoading })
+            ?? candidates.last
+
+        if let chosen {
+            if let normalizedEntryPath, !Self.matchesEntryPath(chosen, normalizedEntryPath) {
+                _ = try await engine.navigate(tabId: chosen.tabId, url: origin + normalizedEntryPath)
+            }
+            return (chosen.tabId, false)
+        }
+
+        let opened = try await engine.openTab(
+            url: destinationURL,
+            profile: normalizedProfile,
+            ephemeral: false,
+            keepOpenOnTimeout: true,
+            agentSessionID: nil,
+            reason: "site-capability"
+        )
+        return (opened.tabId, true)
+    }
+
+    public func releaseTemporaryTab(tabId: String) async {
+        if let tab = try? engine.workflowTab(tabId), tab.isHumanHeld {
+            return
+        }
+        _ = try? await engine.closeTab(tabId: tabId)
+    }
+
+    public func probeSubject(
+        tabId: String,
+        expectedOrigin: String,
+        probe: SubjectProbeSpec?
+    ) async throws -> ViewerSubjectSnapshot {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            let liveURL = tab.webView.url
+            let urlString = liveURL?.absoluteString ?? ""
+            let liveOrigin = (try? LearnedWorkflow.origin(of: liveURL)) ?? ""
+
+            guard liveOrigin == expectedOrigin, let probe else {
+                return ViewerSubjectSnapshot(
+                    origin: liveOrigin,
+                    url: urlString,
+                    signedOut: false,
+                    subject: nil,
+                    handle: nil
+                )
+            }
+
+            var subject: String?
+            if let cookieName = probe.cookieName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !cookieName.isEmpty,
+               let pageHost = liveURL?.host,
+               !pageHost.isEmpty
+            {
+                let allCookies = await tab.webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+                let referenceDate = Date()
+                let matching = allCookies.filter { cookie in
+                    guard cookie.name == cookieName, !cookie.value.isEmpty else { return false }
+                    if let expires = cookie.expiresDate, expires <= referenceDate { return false }
+                    return Self.cookieDomainMatches(cookieDomain: cookie.domain, host: pageHost)
+                }.sorted { lhs, rhs in
+                    if lhs.domain.count != rhs.domain.count { return lhs.domain.count > rhs.domain.count }
+                    return lhs.path.count > rhs.path.count
+                }
+                if let bestCookie = matching.first {
+                    subject = Self.opaqueCookieSubject(
+                        domain: bestCookie.domain,
+                        name: bestCookie.name,
+                        value: bestCookie.value
+                    )
+                }
+            }
+
+            let rawProbeResult = try? await tab.webView.callAsyncJavaScript(
+                Self.subjectProbeJS,
+                arguments: [
+                    "cookieName": subject == nil ? (probe.cookieName ?? "") : "",
+                    "handleSelector": probe.handleSelector ?? "",
+                    "handleAttribute": probe.handleAttribute ?? "",
+                    "signedOutSelector": probe.signedOutSelector ?? "",
+                ],
+                in: nil,
+                contentWorld: .world(name: Self.isolatedWorldName)
+            )
+
+            var signedOut = false
+            var handle: String?
+            if let jsonText = rawProbeResult as? String,
+               let decoded = try? JSONDecoder().decode(SubjectProbeJSEnvelope.self, from: Data(jsonText.utf8))
+            {
+                signedOut = decoded.signedOut
+                if subject == nil,
+                   let cookieName = probe.cookieName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !cookieName.isEmpty,
+                   let docCookieVal = decoded.cookieValue,
+                   !docCookieVal.isEmpty,
+                   let pageHost = liveURL?.host
+                {
+                    subject = Self.opaqueCookieSubject(domain: pageHost, name: cookieName, value: docCookieVal)
+                }
+                if let rawHandle = decoded.rawHandle {
+                    handle = Self.normalizeViewerHandle(rawHandle)
+                }
+            }
+
+            if subject == nil, let handle {
+                subject = handle.lowercased()
+            }
+
+            return ViewerSubjectSnapshot(
+                origin: liveOrigin,
+                url: urlString,
+                signedOut: signedOut,
+                subject: subject,
+                handle: handle
+            )
+        }
+    }
+
+    public func tryWebMCP(
+        tabId: String,
+        toolName: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue? {
+        let trimmedTool = toolName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTool.isEmpty else { return nil }
+        let paramsJSON = try Self.encodeJSONString(JSONValue.object(params))
+
+        return try await engine.withBusyTab(tabId: tabId) { tab in
+            let raw = try await tab.webView.callAsyncJavaScript(
+                Self.tryWebMCPJS,
+                arguments: [
+                    "toolName": trimmedTool,
+                    "paramsJSON": paramsJSON,
+                ],
+                in: nil,
+                contentWorld: .page
+            )
+            guard let jsonText = raw as? String,
+                  let envelope = try? JSONDecoder().decode(WebMCPJSEnvelope.self, from: Data(jsonText.utf8))
+            else {
+                return nil
+            }
+            if !envelope.found {
+                return nil
+            }
+            if let errorMessage = envelope.error {
+                throw SiteCapabilityProblem("WebMCP tool '\(trimmedTool)' failed: \(errorMessage)")
+            }
+            return envelope.value ?? .null
+        }
+    }
+
+    public func readNetworkTap(
+        tabId: String,
+        urlSubstrings: [String],
+        scrollPages: Int
+    ) async throws -> [NetworkTapExchange] {
+        _ = try engine.workflowTab(tabId)
+        guard !urlSubstrings.isEmpty else { return [] }
+
+        if scrollPages > 0 {
+            let clampedPages = min(max(scrollPages, 1), 50)
+            _ = try await engine.scroll(
+                request: ScrollRequest(
+                    tabId: tabId,
+                    direction: "down",
+                    pages: 1.3,
+                    count: clampedPages,
+                    settleMs: 300
+                )
+            )
+        } else {
+            let initial = try engine.workflowTab(tabId)
+            if initial.networkTapExchanges.isEmpty {
+                try? await Task.sleep(for: .milliseconds(35))
+            }
+        }
+
+        let tab = try engine.workflowTab(tabId)
+        guard let tabOrigin = try? LearnedWorkflow.origin(of: tab.webView.url) else {
+            return []
+        }
+        return tab.networkTapExchanges
+            .filter { exchange in
+                guard let exURL = URL(string: exchange.url),
+                      (try? LearnedWorkflow.origin(of: exURL)) == tabOrigin
+                else {
+                    return false
+                }
+                return urlSubstrings.contains { needle in
+                    !needle.isEmpty && exchange.url.contains(needle)
+                }
+            }
+            .sorted { $0.sequence < $1.sequence }
+    }
+
+    public func discoverGraphQLQueryId(
+        tabId: String,
+        operationName: String
+    ) async throws -> String? {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            await WebKitNetworkTap.discoverGraphQLQueryId(in: tab.webView, operationName: operationName)
+        }
+    }
+
+    public func executeWarmFetch(
+        tabId: String,
+        expectedOrigin: String,
+        request: WarmFetchRequest
+    ) async throws -> WarmFetchResponse {
+        guard request.path.hasPrefix("/"),
+              !request.path.hasPrefix("//"),
+              !request.path.hasPrefix("/\\"),
+              !request.path.contains("://")
+        else {
+            throw SiteCapabilityProblem(
+                "Warm fetch path '\(request.path)' must be a same-origin relative path starting with '/'."
+            )
+        }
+        let method = request.method.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].contains(method) else {
+            throw SiteCapabilityProblem("Unsupported warm fetch HTTP method '\(request.method)'.")
+        }
+        for (headerKey, headerVal) in request.headers {
+            guard !headerKey.contains("\r"), !headerKey.contains("\n"),
+                  !headerVal.contains("\r"), !headerVal.contains("\n")
+            else {
+                throw SiteCapabilityProblem("Warm fetch headers must not contain control characters.")
+            }
+        }
+        for mirror in request.cookieMirrors {
+            guard !mirror.cookieName.isEmpty, !mirror.headerName.isEmpty,
+                  !mirror.headerName.contains("\r"), !mirror.headerName.contains("\n")
+            else {
+                throw SiteCapabilityProblem("Invalid cookie mirror specification on warm fetch.")
+            }
+        }
+
+        let requestJSON = try Self.encodeJSONString(
+            WarmFetchRequest(
+                path: request.path,
+                method: method,
+                headers: request.headers,
+                cookieMirrors: request.cookieMirrors,
+                body: request.body
+            )
+        )
+
+        return try await engine.withBusyTab(tabId: tabId) { tab in
+            let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
+            guard currentOrigin == expectedOrigin else {
+                throw SiteCapabilityProblem(
+                    "Tab '\(tabId)' is on origin '\(currentOrigin)', expected '\(expectedOrigin)'."
+                )
+            }
+            let raw = try await tab.webView.callAsyncJavaScript(
+                Self.warmFetchJS,
+                arguments: ["requestJSON": requestJSON],
+                in: nil,
+                contentWorld: .page
+            )
+            guard let jsonText = raw as? String,
+                  let envelope = try? JSONDecoder().decode(WarmFetchJSEnvelope.self, from: Data(jsonText.utf8))
+            else {
+                throw SiteCapabilityProblem("Unexpected JavaScript response from warm fetch.")
+            }
+            if !envelope.ok {
+                throw SiteCapabilityProblem(envelope.error ?? "In-tab warm fetch failed.")
+            }
+            let rawBody = envelope.body ?? ""
+            let cappedBody = Self.truncateUTF8(rawBody, maxBytes: NetworkTapExchange.maxBodyBytes)
+            return WarmFetchResponse(
+                status: envelope.status ?? 0,
+                mimeType: envelope.mimeType ?? "",
+                body: cappedBody
+            )
+        }
+    }
+
+    public func executeUIMacro(
+        tabId: String,
+        origin: String,
+        steps: [CapabilityUIStep],
+        params: [String: JSONValue],
+        domExtractorJS: String?
+    ) async throws -> JSONValue {
+        for step in steps {
+            if step.kind != .navigate {
+                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+            }
+
+            switch step.kind {
+            case .navigate:
+                guard let template = step.pathTemplate else {
+                    throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
+                }
+                let expandedPath = try Self.expandPathTemplate(template, params: params)
+                let destination = origin + expandedPath
+                guard let destinationURL = URL(string: destination),
+                      (try? LearnedWorkflow.origin(of: destinationURL)) == origin
+                else {
+                    throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
+                }
+                _ = try await engine.navigate(tabId: tabId, url: destination)
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
+
+            case .waitFor:
+                guard let locator = step.locator, locator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
+                }
+                let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
+                let locatorJSON = try Self.encodeJSONString(locator)
+                let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+                var matched = false
+                while true {
+                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                    let found = try await engine.withBusyTab(tabId: tabId) { tab in
+                        let raw = try await tab.webView.callAsyncJavaScript(
+                            Self.uiStepActionJS,
+                            arguments: [
+                                "actionKind": "wait_for",
+                                "locatorJSON": locatorJSON,
+                                "valueText": "",
+                            ],
+                            in: nil,
+                            contentWorld: .world(name: Self.isolatedWorldName)
+                        )
+                        guard let text = raw as? String,
+                              let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
+                        else {
+                            return false
+                        }
+                        return env.ok && (env.matched == true)
+                    }
+                    if found {
+                        matched = true
+                        break
+                    }
+                    if ContinuousClock.now >= deadline {
+                        break
+                    }
+                    try await Task.sleep(for: .milliseconds(80))
+                }
+                if !matched {
+                    throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
+                }
+
+            case .scroll:
+                let direction = (step.value?.isEmpty == false) ? step.value! : "down"
+                let count = Self.resolveScrollCount(step: step, params: params)
+                let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
+                let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
+                _ = try await engine.scroll(
+                    request: ScrollRequest(
+                        tabId: tabId,
+                        direction: direction,
+                        pages: pages,
+                        count: count,
+                        selector: step.locator?.cssSelector,
+                        countSelector: nil,
+                        settleMs: settleMs
+                    )
+                )
+
+            case .click:
+                guard let locator = step.locator, locator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
+                }
+                try await performDOMStep(
+                    tabId: tabId,
+                    actionKind: "click",
+                    locator: locator,
+                    valueText: "",
+                    settleMs: step.settleMs ?? 80
+                )
+
+            case .fill:
+                guard let locator = step.locator, locator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
+                }
+                let fillValue = try Self.resolveFillText(step: step, params: params)
+                try await performDOMStep(
+                    tabId: tabId,
+                    actionKind: "fill",
+                    locator: locator,
+                    valueText: fillValue,
+                    settleMs: step.settleMs ?? 50
+                )
+
+            case .press:
+                let keyName = Self.resolvePressKey(step: step, params: params)
+                try await performDOMStep(
+                    tabId: tabId,
+                    actionKind: "press",
+                    locator: step.locator,
+                    valueText: keyName,
+                    settleMs: step.settleMs ?? 80
+                )
+            }
+
+            try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+        }
+
+        if let domExtractorJS, !domExtractorJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return try await engine.withBusyTab(tabId: tabId) { tab in
+                let raw = try await tab.webView.callAsyncJavaScript(
+                    domExtractorJS,
+                    arguments: ["params": Self.toFoundationObject(params)],
+                    in: nil,
+                    contentWorld: .world(name: Self.isolatedWorldName)
+                )
+                return Self.jsonValue(fromWebKitResult: raw)
+            }
+        }
+
+        return .object([
+            "ok": .bool(true),
+            "stepsCompleted": .int(Int64(steps.count)),
+        ])
+    }
+
+    public func promptWriteApproval(
+        tabId: String,
+        capability: CapabilityId,
+        summary: String
+    ) async throws -> Bool {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            try self.engine.presentWindow(
+                for: tab,
+                message: "Review and confirm \(capability.rawValue), then choose Confirm write.",
+                resetDefaultIfNil: true
+            )
+            defer { tab.handoffSession.returnToAgent() }
+            return await tab.workflowPrompt.ask(
+                in: tab.window,
+                title: "Confirm \(capability.rawValue)",
+                detail: summary,
+                accept: "Confirm write"
+            )
+        }
+    }
+
+    public func readbackWriteDom(
+        tabId: String,
+        script: String,
+        params: [String: JSONValue]
+    ) async throws -> JSONValue {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            let raw = try await tab.webView.callAsyncJavaScript(
+                script,
+                arguments: ["params": Self.toFoundationObject(params)],
+                in: nil,
+                contentWorld: .world(name: Self.isolatedWorldName)
+            )
+            return Self.jsonValue(fromWebKitResult: raw)
+        }
+    }
+
+    public func requestHumanHandoff(
+        tabId: String,
+        message: String
+    ) async throws -> String {
+        let tab = try engine.workflowTab(tabId)
+        if tab.historySession == nil || StoreId.isEphemeralProfile(tab.profile) {
+            _ = try await engine.showWindow(tabId: tabId, visible: true, message: message)
+            return "transient:\(tabId)"
+        }
+        return try await engine.requestHandoff(tabId: tabId, message: message).id
+    }
+
+    // MARK: - Internal Helpers
+
+    private func verifyTabOrigin(tabId: String, expectedOrigin: String) throws {
+        let tab = try engine.workflowTab(tabId)
+        let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
+        guard currentOrigin == expectedOrigin else {
+            throw SiteCapabilityProblem(
+                "Tab '\(tabId)' is on origin '\(currentOrigin)', expected '\(expectedOrigin)'."
+            )
+        }
+    }
+
+    private func performDOMStep(
+        tabId: String,
+        actionKind: String,
+        locator: SemanticLocator?,
+        valueText: String,
+        settleMs: Int
+    ) async throws {
+        let locatorJSON: String
+        if let locator, locator.isNonEmpty {
+            locatorJSON = try Self.encodeJSONString(locator)
+        } else {
+            locatorJSON = "null"
+        }
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            let raw = try await tab.webView.callAsyncJavaScript(
+                Self.uiStepActionJS,
+                arguments: [
+                    "actionKind": actionKind,
+                    "locatorJSON": locatorJSON,
+                    "valueText": valueText,
+                ],
+                in: nil,
+                contentWorld: .page
+            )
+            guard let jsonText = raw as? String,
+                  let envelope = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(jsonText.utf8))
+            else {
+                throw SiteCapabilityProblem("Unexpected JavaScript response during UI step '\(actionKind)'.")
+            }
+            if !envelope.ok {
+                throw SiteCapabilityProblem(envelope.error ?? "UI step '\(actionKind)' failed.")
+            }
+            self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
+        }
+        let clampedSettle = min(max(settleMs, 0), 5_000)
+        if clampedSettle > 0 {
+            try await Task.sleep(for: .milliseconds(clampedSettle))
+        }
+    }
+
+    private static func matchesEntryPath(_ handle: TabHandle, _ wantedPath: String?) -> Bool {
+        guard let wantedPath else { return true }
+        guard let url = handle.webView.url else { return false }
+        let rawPath = url.path.isEmpty ? "/" : url.path
+        if let query = url.query, !query.isEmpty {
+            let pathAndQuery = "\(rawPath)?\(query)"
+            if pathAndQuery == wantedPath {
+                return true
+            }
+        }
+        return !wantedPath.contains("?") && rawPath == wantedPath
+    }
+
+    private static func cookieDomainMatches(cookieDomain: String, host: String) -> Bool {
+        let cleanHost = host.lowercased()
+        let rawDomain = cookieDomain.lowercased()
+        let trimmedDomain = rawDomain.hasPrefix(".") ? String(rawDomain.dropFirst()) : rawDomain
+        guard !trimmedDomain.isEmpty else { return false }
+        if cleanHost == trimmedDomain {
+            return true
+        }
+        return cleanHost.hasSuffix("." + trimmedDomain)
+    }
+
+    private static func opaqueCookieSubject(domain: String, name: String, value: String) -> String {
+        let loweredDomain = domain.lowercased()
+        let canonicalDomain = loweredDomain.hasPrefix(".") ? String(loweredDomain.dropFirst()) : loweredDomain
+        let payload = "\(canonicalDomain):\(name):\(value)"
+        let digest = SHA256.hash(data: Data(payload.utf8))
+        let prefixHex = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+        return "cookie_sha256:\(prefixHex)"
+    }
+
+    private static func normalizeViewerHandle(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        if let atRange = trimmed.range(of: "@[A-Za-z0-9_.-]{1,64}", options: .regularExpression) {
+            return String(trimmed[atRange])
+        }
+
+        var candidate = trimmed
+        if candidate.hasPrefix("http://") || candidate.hasPrefix("https://"),
+           let parsed = URL(string: candidate)
+        {
+            candidate = parsed.path
+        }
+        if let qIndex = candidate.firstIndex(of: "?") {
+            candidate = String(candidate[..<qIndex])
+        }
+        if let hIndex = candidate.firstIndex(of: "#") {
+            candidate = String(candidate[..<hIndex])
+        }
+
+        let isPathLike = trimmed.hasPrefix("/") || trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
+        let stripped = candidate.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        guard !stripped.isEmpty else { return nil }
+
+        let segments = stripped.split(separator: "/").map(String.init)
+        guard var segment = segments.first, !segment.isEmpty else { return nil }
+        if (segment == "u" || segment == "user") && segments.count >= 2 {
+            segment = segments[1]
+        }
+
+        if isPathLike {
+            let reserved: Set<String> = ["login", "signin", "signup", "logout", "explore", "home", "settings", "i"]
+            if reserved.contains(segment.lowercased()) {
+                return nil
+            }
+        }
+
+        guard segment.utf8.count <= 64,
+              !segment.contains(where: { $0.isWhitespace })
+        else {
+            return nil
+        }
+        return segment.hasPrefix("@") ? segment : "@\(segment)"
+    }
+
+    private static let unreservedPathParamChars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+
+    private static func expandPathTemplate(_ template: String, params: [String: JSONValue]) throws -> String {
+        guard template.hasPrefix("/"),
+              !template.hasPrefix("//"),
+              !template.contains(".."),
+              !template.contains("://")
+        else {
+            throw SiteCapabilityProblem("Invalid UI navigation pathTemplate '\(template)'.")
+        }
+
+        var output = ""
+        var cursor = template.startIndex
+        while cursor < template.endIndex {
+            if template[cursor...].hasPrefix("{{") {
+                let nameStart = template.index(cursor, offsetBy: 2)
+                guard let closeRange = template.range(of: "}}", range: nameStart..<template.endIndex) else {
+                    throw SiteCapabilityProblem("Unclosed placeholder in pathTemplate '\(template)'.")
+                }
+                let paramKey = String(template[nameStart..<closeRange.lowerBound])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let rawVal = params[paramKey], let scalar = scalarString(from: rawVal), !scalar.isEmpty else {
+                    throw SiteCapabilityProblem("Missing parameter '\(paramKey)' for pathTemplate '\(template)'.")
+                }
+                guard let encoded = scalar.addingPercentEncoding(withAllowedCharacters: unreservedPathParamChars) else {
+                    throw SiteCapabilityProblem("Unable to URL-encode parameter '\(paramKey)'.")
+                }
+                output += encoded
+                cursor = closeRange.upperBound
+            } else {
+                output.append(template[cursor])
+                cursor = template.index(after: cursor)
+            }
+        }
+
+        guard output.hasPrefix("/"), !output.hasPrefix("//"), !output.contains("..") else {
+            throw SiteCapabilityProblem("Expanded UI path '\(output)' is invalid.")
+        }
+        return output
+    }
+
+    private static func resolveScrollCount(step: CapabilityUIStep, params: [String: JSONValue]) -> Int {
+        if let paramName = step.paramName, let val = params[paramName] {
+            if let intVal = val.intValue {
+                return min(max(Int(clamping: intVal), 1), 50)
+            }
+            if let strVal = val.stringValue, let parsed = Int(strVal) {
+                return min(max(parsed, 1), 50)
+            }
+        }
+        return min(max(step.count ?? 1, 1), 50)
+    }
+
+    private static func resolveFillText(step: CapabilityUIStep, params: [String: JSONValue]) throws -> String {
+        if let paramName = step.paramName {
+            if let paramVal = params[paramName], let text = scalarString(from: paramVal) {
+                return text
+            }
+            if let fallback = step.value {
+                return fallback
+            }
+            throw SiteCapabilityProblem("Missing parameter '\(paramName)' for UI fill step.")
+        }
+        if let literal = step.value {
+            return literal
+        }
+        throw SiteCapabilityProblem("UI fill step requires either paramName or value.")
+    }
+
+    private static func resolvePressKey(step: CapabilityUIStep, params: [String: JSONValue]) -> String {
+        if let paramName = step.paramName,
+           let text = params[paramName].flatMap(scalarString(from:)),
+           !text.isEmpty
+        {
+            return text
+        }
+        if let literal = step.value, !literal.isEmpty {
+            return literal
+        }
+        return "Enter"
+    }
+
+    private static func scalarString(from value: JSONValue) -> String? {
+        switch value {
+        case .string(let s): return s
+        case .int(let i): return String(i)
+        case .double(let d): return d.isFinite ? String(d) : nil
+        case .bool(let b): return b ? "true" : "false"
+        case .null, .array, .object: return nil
+        }
+    }
+
+    private static func encodeJSONString<T: Encodable>(_ value: T) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(value)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func truncateUTF8(_ text: String, maxBytes: Int) -> String {
+        if text.utf8.count <= maxBytes {
+            return text
+        }
+        var result = ""
+        result.reserveCapacity(min(text.count, maxBytes))
+        var used = 0
+        for scalar in text.unicodeScalars {
+            let len = scalar.utf8.count
+            if used + len > maxBytes {
+                break
+            }
+            result.unicodeScalars.append(scalar)
+            used += len
+        }
+        return result
+    }
+
+    private static func toFoundationObject(_ dict: [String: JSONValue]) -> [String: Any] {
+        var result: [String: Any] = [:]
+        result.reserveCapacity(dict.count)
+        for (key, value) in dict {
+            result[key] = toFoundationValue(value)
+        }
+        return result
+    }
+
+    private static func toFoundationValue(_ value: JSONValue) -> Any {
+        switch value {
+        case .null:
+            return NSNull()
+        case .bool(let b):
+            return NSNumber(value: b)
+        case .int(let i):
+            return NSNumber(value: i)
+        case .double(let d):
+            return NSNumber(value: d)
+        case .string(let s):
+            return s
+        case .array(let items):
+            return items.map(toFoundationValue)
+        case .object(let fields):
+            return toFoundationObject(fields)
+        }
+    }
+
+    private static func jsonValue(fromWebKitResult raw: Any?) -> JSONValue {
+        guard let raw else {
+            return .null
+        }
+        if raw is NSNull {
+            return .null
+        }
+        if let str = raw as? String {
+            return .string(str)
+        }
+        if let num = raw as? NSNumber {
+            if CFGetTypeID(num) == CFBooleanGetTypeID() {
+                return .bool(num.boolValue)
+            }
+            let doubleVal = num.doubleValue
+            if doubleVal.isFinite && doubleVal.rounded() == doubleVal,
+               doubleVal >= Double(Int64.min),
+               doubleVal <= Double(Int64.max)
+            {
+                return .int(num.int64Value)
+            }
+            return .double(doubleVal)
+        }
+        if let arr = raw as? [Any] {
+            return .array(arr.map(jsonValue(fromWebKitResult:)))
+        }
+        if let dict = raw as? [String: Any] {
+            var mapped: [String: JSONValue] = [:]
+            mapped.reserveCapacity(dict.count)
+            for (k, v) in dict {
+                mapped[k] = jsonValue(fromWebKitResult: v)
+            }
+            return .object(mapped)
+        }
+        return .string(String(describing: raw))
+    }
+
+    // MARK: - JavaScript Payloads
+
+    private static let subjectProbeJS = """
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return false;
+      if (el.hasAttribute('hidden')) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+
+    let signedOut = false;
+    if (typeof signedOutSelector === 'string' && signedOutSelector.length > 0) {
+      try {
+        const nodes = document.querySelectorAll(signedOutSelector);
+        for (const node of nodes) {
+          if (isVisible(node)) {
+            signedOut = true;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    let cookieValue = null;
+    if (typeof cookieName === 'string' && cookieName.length > 0) {
+      const rawCookies = document.cookie || '';
+      if (rawCookies.length > 0) {
+        const parts = rawCookies.split(';');
+        for (const part of parts) {
+          const eq = part.indexOf('=');
+          if (eq < 0) continue;
+          const k = part.slice(0, eq).trim();
+          if (k === cookieName) {
+            const v = part.slice(eq + 1).trim();
+            if (v.length > 0) {
+              cookieValue = v;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    let rawHandle = null;
+    if (typeof handleSelector === 'string' && handleSelector.length > 0) {
+      try {
+        const nodes = Array.from(document.querySelectorAll(handleSelector));
+        const el = nodes.find(isVisible) || nodes[0] || null;
+        if (el) {
+          if (typeof handleAttribute === 'string' && handleAttribute.length > 0) {
+            const attrVal = el.getAttribute(handleAttribute);
+            if (attrVal && attrVal.trim().length > 0) {
+              rawHandle = attrVal.trim();
+            }
+          } else {
+            const textVal = (el.textContent || '').trim();
+            if (textVal.length > 0) {
+              rawHandle = textVal;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    return JSON.stringify({ signedOut, cookieValue, rawHandle });
+    """
+
+    private static let tryWebMCPJS = """
+    const mc = (typeof navigator !== 'undefined' && navigator.modelContext)
+      || (typeof document !== 'undefined' && document.modelContext)
+      || null;
+    if (!mc || typeof mc !== 'object') {
+      return JSON.stringify({ found: false });
+    }
+
+    let parsedParams = {};
+    try {
+      parsedParams = paramsJSON ? JSON.parse(paramsJSON) : {};
+    } catch (_) {
+      parsedParams = {};
+    }
+
+    let directTool = null;
+    let toolsInspected = false;
+    if (mc.tools) {
+      toolsInspected = true;
+      if (typeof Map === 'function' && mc.tools instanceof Map) {
+        directTool = mc.tools.get(toolName) || null;
+      } else if (Array.isArray(mc.tools)) {
+        directTool = mc.tools.find((item) => item && item.name === toolName) || null;
+      } else if (typeof mc.tools === 'object') {
+        directTool = Object.prototype.hasOwnProperty.call(mc.tools, toolName) ? mc.tools[toolName] : null;
+      }
+    } else if (typeof mc.getTools === 'function') {
+      try {
+        const listed = await mc.getTools();
+        if (Array.isArray(listed)) {
+          toolsInspected = true;
+          directTool = listed.find((item) => item && item.name === toolName) || null;
+        }
+      } catch (_) {}
+    }
+
+    if (directTool) {
+      const fn = directTool.execute || directTool.handler || directTool.call;
+      if (typeof fn === 'function') {
+        try {
+          const out = await fn.call(directTool, parsedParams);
+          return JSON.stringify({ found: true, value: out === undefined ? null : out });
+        } catch (err) {
+          return JSON.stringify({ found: true, error: String(err && err.message ? err.message : err) });
+        }
+      }
+    }
+
+    if (toolsInspected && !directTool) {
+      return JSON.stringify({ found: false });
+    }
+
+    if (typeof mc.hasTool === 'function') {
+      try {
+        const exists = await mc.hasTool(toolName);
+        if (!exists) {
+          return JSON.stringify({ found: false });
+        }
+      } catch (_) {}
+    }
+
+    const invoker = typeof mc.callTool === 'function'
+      ? mc.callTool
+      : (typeof mc.executeTool === 'function' ? mc.executeTool : null);
+    if (!invoker) {
+      return JSON.stringify({ found: false });
+    }
+
+    try {
+      const out = await invoker.call(mc, toolName, parsedParams);
+      return JSON.stringify({ found: true, value: out === undefined ? null : out });
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      const lowered = msg.toLowerCase();
+      if (!toolsInspected && (lowered.includes('not found') || lowered.includes('unknown tool') || lowered.includes('no tool'))) {
+        return JSON.stringify({ found: false });
+      }
+      return JSON.stringify({ found: true, error: msg });
+    }
+    """
+
+    private static let warmFetchJS = """
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      return JSON.stringify({ ok: false, error: 'Warm fetch requires an open HTTP or HTTPS document.' });
+    }
+
+    let req = null;
+    try {
+      req = JSON.parse(requestJSON);
+    } catch (_) {
+      return JSON.stringify({ ok: false, error: 'Invalid warm fetch descriptor.' });
+    }
+
+    if (!req || typeof req.path !== 'string' || !req.path.startsWith('/') || req.path.startsWith('//') || req.path.includes('://')) {
+      return JSON.stringify({ ok: false, error: 'Warm fetch path must be same-origin relative.' });
+    }
+
+    let resolved = null;
+    try {
+      resolved = new URL(req.path, window.location.origin);
+    } catch (_) {
+      return JSON.stringify({ ok: false, error: 'Malformed warm fetch path.' });
+    }
+    if (resolved.origin !== window.location.origin) {
+      return JSON.stringify({ ok: false, error: 'Cross-origin warm fetch is refused.' });
+    }
+
+    const readCookieInPage = (wantedName) => {
+      const raw = document.cookie || '';
+      if (!raw) return null;
+      const parts = raw.split(';');
+      for (const part of parts) {
+        const eq = part.indexOf('=');
+        if (eq < 0) continue;
+        const k = part.slice(0, eq).trim();
+        if (k === wantedName) {
+          const v = part.slice(eq + 1).trim();
+          try {
+            return decodeURIComponent(v);
+          } catch (_) {
+            return v;
+          }
+        }
+      }
+      return null;
+    };
+
+    const headers = Object.assign({}, req.headers || {});
+    if (Array.isArray(req.cookieMirrors)) {
+      for (const mirror of req.cookieMirrors) {
+        if (mirror && typeof mirror.cookieName === 'string' && typeof mirror.headerName === 'string') {
+          const val = readCookieInPage(mirror.cookieName);
+          if (val !== null && val.length > 0) {
+            headers[mirror.headerName] = val;
+          }
+        }
+      }
+    }
+
+    const method = typeof req.method === 'string' && req.method.length > 0 ? req.method.toUpperCase() : 'GET';
+    const fetchInit = {
+      method,
+      headers,
+      credentials: 'same-origin',
+      redirect: 'follow'
+    };
+    if (req.body !== null && req.body !== undefined && method !== 'GET' && method !== 'HEAD') {
+      fetchInit.body = String(req.body);
+    }
+
+    try {
+      const res = await fetch(resolved.href, fetchInit);
+      if (res.url) {
+        const finalUrl = new URL(res.url, window.location.origin);
+        if (finalUrl.origin !== window.location.origin) {
+          return JSON.stringify({ ok: false, error: 'Warm fetch redirected to another origin.' });
+        }
+      }
+      const mimeType = (res.headers && typeof res.headers.get === 'function')
+        ? (res.headers.get('content-type') || '')
+        : '';
+      let bodyText = await res.text();
+      if (bodyText.startsWith(")]}',")) {
+        const nl = bodyText.indexOf('\\n');
+        bodyText = nl >= 0 ? bodyText.slice(nl + 1) : bodyText.slice(5);
+      } else if (bodyText.startsWith(")]}'\\n")) {
+        bodyText = bodyText.slice(5);
+      }
+      if (bodyText.length > 524288) {
+        bodyText = bodyText.slice(0, 524288);
+      }
+      return JSON.stringify({
+        ok: true,
+        status: typeof res.status === 'number' ? res.status : 0,
+        mimeType,
+        body: bodyText
+      });
+    } catch (err) {
+      return JSON.stringify({
+        ok: false,
+        error: String(err && err.message ? err.message : err)
+      });
+    }
+    """
+
+    private static let uiStepActionJS = """
+    let locator = null;
+    try {
+      locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
+    } catch (_) {
+      return JSON.stringify({ ok: false, error: 'Invalid SemanticLocator JSON.' });
+    }
+
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') return false;
+      if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
+      return true;
+    };
+
+    const pickBest = (candidates) => {
+      const list = Array.from(candidates || []);
+      if (list.length === 0) return null;
+      return list.find(isVisible) || list[0];
+    };
+
+    const roleSelectorFor = (role) => {
+      switch (role.toLowerCase()) {
+        case 'button':
+          return 'button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]';
+        case 'textbox':
+          return 'textarea, input:not([type]), input[type="text"], input[type="email"], input[type="url"], input[type="tel"], [contenteditable="true"], [role="textbox"]';
+        case 'searchbox':
+          return 'input[type="search"], [role="searchbox"]';
+        case 'link':
+          return 'a[href], [role="link"]';
+        default:
+          return null;
+      }
+    };
+
+    const resolveSemanticLocator = (loc) => {
+      if (!loc || typeof loc !== 'object') return null;
+
+      if (typeof loc.testId === 'string' && loc.testId.length > 0) {
+        const matches = Array.from(document.querySelectorAll('[data-testid]')).filter(
+          (el) => el.getAttribute('data-testid') === loc.testId
+        );
+        const found = pickBest(matches);
+        if (found) return found;
+      }
+
+      if (typeof loc.elementId === 'string' && loc.elementId.length > 0) {
+        const byId = document.getElementById(loc.elementId);
+        if (byId) return byId;
+      }
+
+      if (typeof loc.role === 'string' && loc.role.length > 0) {
+        const roleLower = loc.role.trim().toLowerCase();
+        const implicitSel = roleSelectorFor(roleLower);
+        let pool = [];
+        if (implicitSel) {
+          pool = Array.from(document.querySelectorAll(implicitSel));
+        } else {
+          pool = Array.from(document.querySelectorAll('[role]')).filter(
+            (el) => (el.getAttribute('role') || '').trim().toLowerCase() === roleLower
+          );
+        }
+        const wantedLabel = String(loc.ariaLabel || loc.name || '').trim().toLowerCase();
+        if (wantedLabel.length > 0) {
+          const exact = pool.filter((el) => {
+            const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
+            const text = (el.innerText || el.textContent || el.value || '').trim().toLowerCase();
+            return aria === wantedLabel || text === wantedLabel;
+          });
+          const partial = exact.length > 0 ? exact : pool.filter((el) => {
+            const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
+            const text = (el.innerText || el.textContent || el.value || '').trim().toLowerCase();
+            return aria.includes(wantedLabel) || text.includes(wantedLabel);
+          });
+          const found = pickBest(partial);
+          if (found) return found;
+        } else {
+          const found = pickBest(pool);
+          if (found) return found;
+        }
+      }
+
+      const ariaWanted = String(loc.ariaLabel || loc.name || '').trim();
+      if (ariaWanted.length > 0) {
+        const allAria = Array.from(document.querySelectorAll('[aria-label]'));
+        const exact = allAria.filter((el) => (el.getAttribute('aria-label') || '').trim() === ariaWanted);
+        const ci = exact.length > 0 ? exact : allAria.filter(
+          (el) => (el.getAttribute('aria-label') || '').trim().toLowerCase() === ariaWanted.toLowerCase()
+        );
+        const found = pickBest(ci);
+        if (found) return found;
+      }
+
+      if (typeof loc.placeholder === 'string' && loc.placeholder.length > 0) {
+        const wantedPh = loc.placeholder.trim();
+        const allPh = Array.from(document.querySelectorAll('[placeholder]'));
+        const exact = allPh.filter((el) => (el.getAttribute('placeholder') || '').trim() === wantedPh);
+        const partial = exact.length > 0 ? exact : allPh.filter(
+          (el) => (el.getAttribute('placeholder') || '').toLowerCase().includes(wantedPh.toLowerCase())
+        );
+        const found = pickBest(partial);
+        if (found) return found;
+      }
+
+      if (typeof loc.cssSelector === 'string' && loc.cssSelector.length > 0) {
+        try {
+          const found = pickBest(document.querySelectorAll(loc.cssSelector));
+          if (found) return found;
+        } catch (_) {}
+      }
+
+      return null;
+    };
+
+    if (actionKind === 'wait_for') {
+      const target = resolveSemanticLocator(locator);
+      return JSON.stringify({ ok: true, matched: Boolean(target) });
+    }
+
+    if (actionKind === 'click') {
+      const target = resolveSemanticLocator(locator);
+      if (!target) {
+        return JSON.stringify({ ok: false, error: 'No element matched SemanticLocator for click.' });
+      }
+      if (target.disabled || target.getAttribute('aria-disabled') === 'true') {
+        return JSON.stringify({ ok: false, error: 'Target element for click is disabled.' });
+      }
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'center', inline: 'center' });
+      }
+      if (typeof target.focus === 'function') {
+        target.focus();
+      }
+      target.click();
+      return JSON.stringify({ ok: true });
+    }
+
+    if (actionKind === 'fill') {
+      const matchedTarget = resolveSemanticLocator(locator);
+      if (!matchedTarget) {
+        return JSON.stringify({ ok: false, error: 'No element matched SemanticLocator for fill.' });
+      }
+      let target = matchedTarget;
+      const initialTag = target.tagName.toLowerCase();
+      if (initialTag !== 'input' && initialTag !== 'textarea' && initialTag !== 'select' && !target.isContentEditable) {
+        const nestedEditable = target.querySelector('textarea, input:not([type="hidden"]), [contenteditable="true"]');
+        if (nestedEditable) {
+          target = nestedEditable;
+        }
+      }
+      if (target.disabled || target.getAttribute('aria-disabled') === 'true') {
+        return JSON.stringify({ ok: false, error: 'Target element for fill is disabled.' });
+      }
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'center', inline: 'center' });
+      }
+      if (typeof target.focus === 'function') {
+        target.focus();
+      }
+      const tag = target.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea') {
+        const proto = tag === 'textarea'
+          ? window.HTMLTextAreaElement.prototype
+          : window.HTMLInputElement.prototype;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (descriptor && descriptor.set) {
+          descriptor.set.call(target, valueText);
+        } else {
+          target.value = valueText;
+        }
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (tag === 'select') {
+        target.value = valueText;
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (target.isContentEditable) {
+        if (typeof InputEvent === 'function') {
+          target.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, data: valueText }));
+        }
+        target.textContent = valueText;
+        if (typeof InputEvent === 'function') {
+          target.dispatchEvent(new InputEvent('input', { bubbles: true, data: valueText }));
+        } else {
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      } else {
+        return JSON.stringify({ ok: false, error: 'Target element for fill is not editable.' });
+      }
+      return JSON.stringify({ ok: true });
+    }
+
+    if (actionKind === 'press') {
+      let target = locator ? resolveSemanticLocator(locator) : null;
+      if (target) {
+        if (typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ block: 'center', inline: 'center' });
+        }
+        if (typeof target.focus === 'function') {
+          target.focus();
+        }
+      } else {
+        target = (document.activeElement && document.activeElement !== document.body)
+          ? document.activeElement
+          : (document.body || document.documentElement);
+      }
+      if (!target) {
+        return JSON.stringify({ ok: false, error: 'No target element available for key press.' });
+      }
+      const key = (typeof valueText === 'string' && valueText.length > 0) ? valueText : 'Enter';
+      const code = key.length === 1 ? ('Key' + key.toUpperCase()) : key;
+      const init = { key, code, bubbles: true, cancelable: true };
+      const kd = new KeyboardEvent('keydown', init);
+      const handled = !target.dispatchEvent(kd);
+      target.dispatchEvent(new KeyboardEvent('keypress', init));
+      target.dispatchEvent(new KeyboardEvent('keyup', init));
+      if (key === 'Enter' && !handled && target.form) {
+        if (typeof target.form.requestSubmit === 'function') {
+          target.form.requestSubmit();
+        } else if (typeof target.form.submit === 'function') {
+          target.form.submit();
+        }
+      }
+      return JSON.stringify({ ok: true });
+    }
+
+    return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
+    """
+}
+
+extension WebKitEngine {
+    /// Installs passive `NetworkTap` attachment hooks before any tab opens.
+    public static func installCapabilityHooks() {
+        WebKitNetworkTap.installHook()
+    }
+
+    public func opList(domain: String? = nil) async throws -> [CapabilitySummary] {
+        try await SiteCapabilityStore.shared.list(domain: domain)
+    }
+
+    public func opInspect(id: CapabilityId) async throws -> CapabilityPackage {
+        try await SiteCapabilityStore.shared.inspect(id: id)
+    }
+
+    public func opTest(
+        id: CapabilityId? = nil,
+        package: CapabilityPackage? = nil
+    ) async throws -> CapabilityGradeReport {
+        let target: CapabilityPackage
+        if let package {
+            target = package
+        } else if let id {
+            target = try await SiteCapabilityStore.shared.inspect(id: id)
+        } else {
+            throw SiteCapabilityProblem("Provide either a capability identifier or a capability package to test.")
+        }
+        return try await Task.detached {
+            try SiteCapabilityStore.grade(package: target)
+        }.value
+    }
+
+    public func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary {
+        try await SiteCapabilityStore.shared.install(package: package)
+    }
+
+    public func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt {
+        Self.installCapabilityHooks()
+        let driver = WebKitCapabilityDriver(engine: self)
+        let nowMs = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+        return try await SiteCapabilityStore.shared.run(request: request, driver: driver, nowMs: nowMs)
+    }
+
+    public func opPrepare(request: CapabilityPrepareRequest) async throws -> CapabilityReceipt {
+        Self.installCapabilityHooks()
+        let driver = WebKitCapabilityDriver(engine: self)
+        let nowMs = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+        return try await SiteCapabilityStore.shared.prepare(request: request, driver: driver, nowMs: nowMs)
+    }
+
+    public func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt {
+        Self.installCapabilityHooks()
+        let driver = WebKitCapabilityDriver(engine: self)
+        return try await SiteCapabilityStore.shared.confirm(request: request, driver: driver, nowMs: nil)
+    }
+}

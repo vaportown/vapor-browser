@@ -1,0 +1,2495 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import Foundation
+
+/// Starter site capability packages shipped with Vapor Browser for builder operations.
+public enum BuiltInCapabilities {
+    public static let all: [CapabilityPackage] = [
+        xTimelineReadV1,
+        xThreadReadV1,
+        xBookmarksReadV1,
+        xPostCreateV1,
+        ahrefsKeywordsOverviewV1,
+        gscPerformanceQueriesV1,
+    ]
+
+    // MARK: - 1. x.timeline.read@1
+
+    public static let xTimelineReadV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("x.timeline.read@1"),
+            summary: "Read home timeline posts from X with author metadata, expanded external links, and engagement counts.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/home",
+            safety: .read,
+            subjectProbe: xSubjectProbe,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "maxItems",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum number of timeline posts to return.",
+                    defaultValue: .int(30)
+                ),
+                CapabilityParamSpec(
+                    name: "scrollPages",
+                    type: .integer,
+                    required: false,
+                    summary: "Scroll iterations to run when collecting timeline entries.",
+                    defaultValue: .int(4)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/HomeTimeline", "/HomeLatestTimeline"],
+                graphqlOperationName: "HomeTimeline",
+                warmFetchEnabled: false,
+                tapScrollPages: 3
+            ),
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(testId: "tweet", cssSelector: "article[data-testid='tweet']"),
+                    timeoutMs: 8000
+                ),
+                CapabilityUIStep(
+                    kind: .scroll,
+                    paramName: "scrollPages",
+                    value: "down",
+                    count: 3,
+                    pages: 1.4,
+                    settleMs: 350
+                ),
+            ],
+            rung2DomExtractorJS: xTweetArticlesDomExtractorJS
+        ),
+        moduleSource: xTimelineModuleJS,
+        fixtures: xTimelineFixtures
+    )
+
+    // MARK: - 2. x.thread.read@1
+
+    public static let xThreadReadV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("x.thread.read@1"),
+            summary: "Read an X thread with its root post, contiguous author replies, top discussion replies, and shared external links.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/i/status/{{tweetId}}",
+            safety: .read,
+            subjectProbe: xSubjectProbe,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "tweetId",
+                    type: .string,
+                    required: true,
+                    summary: "Status identifier of the target X post."
+                ),
+                CapabilityParamSpec(
+                    name: "maxReplies",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum number of non-author replies to include.",
+                    defaultValue: .int(20)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/TweetDetail", "/TweetResultByRestId"],
+                graphqlOperationName: "TweetDetail",
+                warmFetchEnabled: false,
+                tapScrollPages: 2
+            ),
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .navigate,
+                    pathTemplate: "/i/status/{{tweetId}}"
+                ),
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(testId: "tweet", cssSelector: "article[data-testid='tweet']"),
+                    timeoutMs: 8000
+                ),
+                CapabilityUIStep(
+                    kind: .scroll,
+                    value: "down",
+                    count: 2,
+                    pages: 1.2,
+                    settleMs: 300
+                ),
+            ],
+            rung2DomExtractorJS: xTweetArticlesDomExtractorJS
+        ),
+        moduleSource: xThreadModuleJS,
+        fixtures: xThreadFixtures
+    )
+
+    // MARK: - 3. x.bookmarks.read@1
+
+    public static let xBookmarksReadV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("x.bookmarks.read@1"),
+            summary: "General utility for reading saved X bookmarks on demand with author metadata, expanded external links, and engagement counts.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/i/bookmarks",
+            safety: .read,
+            subjectProbe: xSubjectProbe,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "maxItems",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum number of bookmarked posts to return.",
+                    defaultValue: .int(30)
+                ),
+                CapabilityParamSpec(
+                    name: "scrollPages",
+                    type: .integer,
+                    required: false,
+                    summary: "Scroll iterations to run when collecting bookmarked entries.",
+                    defaultValue: .int(3)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/Bookmarks"],
+                graphqlOperationName: "Bookmarks",
+                warmFetchEnabled: false,
+                tapScrollPages: 2
+            ),
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(
+                        cssSelector: "article[data-testid='tweet'], [data-testid='emptyState'], [data-testid='primaryColumn']"
+                    ),
+                    timeoutMs: 8000
+                ),
+                CapabilityUIStep(
+                    kind: .scroll,
+                    paramName: "scrollPages",
+                    value: "down",
+                    count: 2,
+                    pages: 1.4,
+                    settleMs: 350
+                ),
+            ],
+            rung2DomExtractorJS: xTweetArticlesDomExtractorJS
+        ),
+        moduleSource: xBookmarksModuleJS,
+        fixtures: xBookmarksFixtures
+    )
+
+    // MARK: - 4. x.post.create@1
+
+    public static let xPostCreateV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("x.post.create@1"),
+            summary: "Compose and publish a post on X after human confirmation, then verify publication via readback.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/compose/post",
+            safety: .writeConfirmed,
+            subjectProbe: xSubjectProbe,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "text",
+                    type: .string,
+                    required: true,
+                    summary: "Post body up to 280 characters."
+                ),
+            ],
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(
+                        testId: "tweetTextarea_0",
+                        role: "textbox",
+                        cssSelector: "[data-testid='tweetTextarea_0']"
+                    ),
+                    timeoutMs: 8000
+                ),
+                CapabilityUIStep(
+                    kind: .fill,
+                    locator: SemanticLocator(
+                        testId: "tweetTextarea_0",
+                        role: "textbox",
+                        cssSelector: "[data-testid='tweetTextarea_0']"
+                    ),
+                    paramName: "text",
+                    settleMs: 250
+                ),
+                CapabilityUIStep(
+                    kind: .click,
+                    locator: SemanticLocator(
+                        testId: "tweetButton",
+                        cssSelector: "[data-testid='tweetButton'], [data-testid='tweetButtonInline']"
+                    ),
+                    settleMs: 1200
+                ),
+            ],
+            writeReadbackDomJS: xPostWriteReadbackDomJS
+        ),
+        moduleSource: xPostCreateModuleJS,
+        fixtures: xPostCreateFixtures
+    )
+
+    // MARK: - 5. ahrefs.keywords.overview@1
+
+    public static let ahrefsKeywordsOverviewV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("ahrefs.keywords.overview@1"),
+            summary: "Read keyword search volume, difficulty, CPC, click volume, and parent topic metrics from Ahrefs Keywords Explorer.",
+            allowedOrigins: ["https://app.ahrefs.com"],
+            entryPathTemplate: "/keywords-explorer",
+            safety: .read,
+            subjectProbe: SubjectProbeSpec(
+                signedOutSelector: "input[type='password'], a[href*='user/login']"
+            ),
+            parameters: [
+                CapabilityParamSpec(
+                    name: "country",
+                    type: .string,
+                    required: false,
+                    summary: "Two-letter country code for search volume metrics.",
+                    defaultValue: .string("us")
+                ),
+                CapabilityParamSpec(
+                    name: "maxRows",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum number of keyword rows to return.",
+                    defaultValue: .int(25)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["keywords-explorer", "matching-terms", "overview"],
+                warmFetchEnabled: false,
+                tapScrollPages: 1
+            ),
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(cssSelector: "table, [role='table'], [role='grid']"),
+                    timeoutMs: 8000
+                ),
+            ],
+            rung2DomExtractorJS: tabularGridDomExtractorJS
+        ),
+        moduleSource: ahrefsKeywordsModuleJS,
+        fixtures: ahrefsKeywordsFixtures
+    )
+
+    // MARK: - 6. gsc.performance.queries@1
+
+    public static let gscPerformanceQueriesV1: CapabilityPackage = makeBuiltIn(
+        manifest: CapabilityManifest(
+            id: makeId("gsc.performance.queries@1"),
+            summary: "Read search query clicks, impressions, click-through rate, and average position from Google Search Console.",
+            allowedOrigins: ["https://search.google.com"],
+            entryPathTemplate: "/search-console/performance/search-analytics",
+            safety: .read,
+            subjectProbe: SubjectProbeSpec(
+                signedOutSelector: "input[type='email'], a[href*='ServiceLogin']"
+            ),
+            parameters: [
+                CapabilityParamSpec(
+                    name: "maxRows",
+                    type: .integer,
+                    required: false,
+                    summary: "Maximum number of query rows to return.",
+                    defaultValue: .int(25)
+                ),
+            ],
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["search-analytics", "SearchAnalytics", "performance"],
+                warmFetchEnabled: false,
+                tapScrollPages: 1
+            ),
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(cssSelector: "table, [role='table'], [role='grid']"),
+                    timeoutMs: 8000
+                ),
+            ],
+            rung2DomExtractorJS: tabularGridDomExtractorJS
+        ),
+        moduleSource: gscPerformanceQueriesModuleJS,
+        fixtures: gscPerformanceQueriesFixtures
+    )
+
+    // MARK: - Shared Helpers & Probes
+
+    private static let xSubjectProbe = SubjectProbeSpec(
+        cookieName: "twid",
+        handleSelector: "a[data-testid='AppTabBar_Profile_Link']",
+        handleAttribute: "href",
+        signedOutSelector: "a[href='/login'], input[autocomplete='username']"
+    )
+
+    private static func makeId(_ raw: String) -> CapabilityId {
+        do {
+            return try CapabilityId(validating: raw)
+        } catch {
+            preconditionFailure("Invalid built-in capability id '\(raw)': \(error)")
+        }
+    }
+
+    private static func makeBuiltIn(
+        manifest: CapabilityManifest,
+        moduleSource: String,
+        fixtures: [CapabilityFixture]
+    ) -> CapabilityPackage {
+        do {
+            return try CapabilityPackage(
+                manifest: manifest,
+                moduleSource: moduleSource,
+                fixtures: fixtures,
+                source: .builtIn
+            )
+        } catch {
+            preconditionFailure("Invalid built-in capability '\(manifest.id)': \(error)")
+        }
+    }
+
+    // MARK: - Isolated-World DOM Extractors
+
+    private static let xTweetArticlesDomExtractorJS = #"""
+    const container = document.querySelector('[data-testid="primaryColumn"], main[role="main"], article[data-testid="tweet"]');
+    const nodes = Array.from(document.querySelectorAll('article[data-testid="tweet"]')).slice(0, 200);
+    function metricFromControl(root, selector) {
+      const el = root.querySelector(selector);
+      if (!el) return "0";
+      const aria = el.getAttribute("aria-label") || "";
+      const ariaMatch = aria.match(/(\d[\d,.]*\s*[KkMmBb]?)/);
+      if (ariaMatch) return ariaMatch[1].trim();
+      return (el.textContent || "").trim() || "0";
+    }
+    const articles = [];
+    for (const article of nodes) {
+      const badgeSpans = Array.from(article.querySelectorAll("span"));
+      const isPromoted = Boolean(article.closest('[data-testid="placementTracking"]')) ||
+        badgeSpans.some((sp) => (sp.textContent || "").trim() === "Ad");
+      const anchors = Array.from(article.querySelectorAll('a[href*="/status/"]'));
+      let chosenHref = "";
+      for (const a of anchors) {
+        const href = a.getAttribute("href") || "";
+        if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+/.test(href)) {
+          chosenHref = href;
+          if (a.querySelector("time")) break;
+        }
+      }
+      const match = chosenHref.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+      const authorHandle = match ? match[1] : "";
+      const id = match ? match[2] : "";
+      const userNameBox = article.querySelector('[data-testid="User-Name"]');
+      let authorName = authorHandle;
+      if (userNameBox) {
+        const nameSpan = userNameBox.querySelector("span");
+        const candidate = nameSpan ? (nameSpan.textContent || "").trim() : "";
+        if (candidate && !candidate.startsWith("@")) authorName = candidate;
+      }
+      const timeEl = article.querySelector("time");
+      const createdAt = timeEl ? (timeEl.getAttribute("datetime") || "") : "";
+      const textEl = article.querySelector('[data-testid="tweetText"]');
+      const text = textEl ? (textEl.innerText || textEl.textContent || "").trim() : "";
+      const externalUrls = [];
+      const linkScopes = Array.from(article.querySelectorAll('[data-testid="tweetText"] a[href], [data-testid="card.wrapper"] a[href]'));
+      for (const link of linkScopes) {
+        const titleUrl = link.getAttribute("title") || "";
+        const hrefUrl = link.href || link.getAttribute("href") || "";
+        const picked = /^https?:\/\//i.test(titleUrl) ? titleUrl : hrefUrl;
+        if (/^https?:\/\//i.test(picked)) externalUrls.push(picked);
+      }
+      const permalink = authorHandle && id ? ("https://x.com/" + authorHandle + "/status/" + id) : "";
+      articles.push({
+        id,
+        authorHandle,
+        authorName,
+        createdAt,
+        text,
+        permalink,
+        externalUrls,
+        isPromoted,
+        replyCount: metricFromControl(article, '[data-testid="reply"]'),
+        repostCount: metricFromControl(article, '[data-testid="retweet"]'),
+        likeCount: metricFromControl(article, '[data-testid="like"], [data-testid="unlike"]'),
+        bookmarkCount: metricFromControl(article, '[data-testid="bookmark"], [data-testid="removeBookmark"]'),
+        viewCount: metricFromControl(article, 'a[href$="/analytics"]')
+      });
+    }
+    return {
+      containerFound: Boolean(container),
+      articles
+    };
+    """#
+
+    private static let xPostWriteReadbackDomJS = #"""
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const inputParams = (typeof params === "object" && params !== null) ? params : {};
+    const wantedText = typeof inputParams.text === "string" ? inputParams.text.trim() : "";
+    const snippet = wantedText.slice(0, 64);
+    const alerts = Array.from(document.querySelectorAll('[data-testid="toast"], [role="alert"], [role="status"]'));
+    let toastText = "";
+    let toastStatusUrl = "";
+    let composerError = "";
+    for (const box of alerts) {
+      const msg = (box.textContent || "").trim();
+      if (!msg) continue;
+      if (!toastText) toastText = msg;
+      const statusAnchor = box.querySelector('a[href*="/status/"]');
+      if (statusAnchor && !toastStatusUrl) {
+        const rawHref = statusAnchor.getAttribute("href") || "";
+        toastStatusUrl = rawHref.startsWith("http") ? rawHref : ("https://x.com" + rawHref);
+      }
+      if (/failed|error|duplicate|whoops|try again|exceeds|limit/i.test(msg)) {
+        composerError = msg;
+      }
+    }
+    let matchingArticleId = "";
+    let matchingPermalink = "";
+    let matchingSnippet = "";
+    if (snippet.length > 0) {
+      const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]')).slice(0, 30);
+      for (const article of articles) {
+        const textEl = article.querySelector('[data-testid="tweetText"]');
+        const body = textEl ? (textEl.innerText || textEl.textContent || "").trim() : "";
+        if (body && body.includes(snippet)) {
+          matchingSnippet = body;
+          const anchor = article.querySelector('a[href*="/status/"]');
+          const href = anchor ? (anchor.getAttribute("href") || "") : "";
+          const m = href.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+          if (m) {
+            matchingArticleId = m[2];
+            matchingPermalink = "https://x.com/" + m[1] + "/status/" + m[2];
+          }
+          break;
+        }
+      }
+    }
+    const composerField = document.querySelector('[data-testid="tweetTextarea_0"]');
+    return {
+      toastText,
+      toastStatusUrl,
+      matchingArticleId,
+      matchingPermalink,
+      matchingSnippet,
+      composerOpen: Boolean(composerField),
+      composerError
+    };
+    """#
+
+    private static let tabularGridDomExtractorJS = #"""
+    const grid = document.querySelector('table, [role="table"], [role="grid"]');
+    if (!grid) {
+      return { containerFound: false, headers: [], rows: [] };
+    }
+    let headerCells = Array.from(grid.querySelectorAll('thead th, [role="columnheader"]'));
+    if (headerCells.length === 0) {
+      const firstRow = grid.querySelector("tr");
+      if (firstRow) headerCells = Array.from(firstRow.querySelectorAll("th, td"));
+    }
+    const headers = headerCells.slice(0, 32).map((cell) => (cell.innerText || cell.textContent || "").trim());
+    const rowNodes = Array.from(grid.querySelectorAll('tbody tr, [role="row"]')).slice(0, 300);
+    const rows = [];
+    for (const row of rowNodes) {
+      if (row.querySelector('th, [role="columnheader"]')) continue;
+      const cells = Array.from(row.querySelectorAll('td, [role="gridcell"], [role="cell"]'))
+        .slice(0, 32)
+        .map((c) => (c.innerText || c.textContent || "").trim());
+      if (cells.length > 0 && cells.some((c) => c.length > 0)) {
+        rows.push(cells);
+      }
+    }
+    return {
+      containerFound: true,
+      headers,
+      rows
+    };
+    """#
+
+    // MARK: - QuickJS Shared X Projection Helpers
+
+    private static let xSharedHelpersJS = #"""
+    function clampInt(value, fallback, minVal, maxVal) {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        const n = Math.trunc(value);
+        return Math.max(minVal, Math.min(maxVal, n));
+      }
+      if (typeof value === "string" && value.trim().length > 0) {
+        const parsed = Number(value.trim());
+        if (Number.isFinite(parsed)) {
+          return Math.max(minVal, Math.min(maxVal, Math.trunc(parsed)));
+        }
+      }
+      return fallback;
+    }
+
+    function unwrapNetworkBodies(payload) {
+      if (payload === null || typeof payload !== "object") return [];
+      function decodeEntry(entry) {
+        if (entry === null || typeof entry !== "object") return null;
+        if (typeof entry.responseBody === "string") {
+          try {
+            const parsed = JSON.parse(entry.responseBody);
+            return parsed && typeof parsed === "object" ? parsed : null;
+          } catch (_) {
+            return null;
+          }
+        }
+        if ("body" in entry && ("url" in entry || "status" in entry || "sequence" in entry)) {
+          if (entry.body && typeof entry.body === "object") return entry.body;
+          if (typeof entry.body === "string") {
+            try {
+              const parsed = JSON.parse(entry.body);
+              return parsed && typeof parsed === "object" ? parsed : null;
+            } catch (_) {
+              return null;
+            }
+          }
+          return null;
+        }
+        return entry;
+      }
+      if (Array.isArray(payload)) {
+        const out = [];
+        for (const item of payload) {
+          const decoded = decodeEntry(item);
+          if (decoded) out.push(decoded);
+        }
+        return out;
+      }
+      if (Array.isArray(payload.exchanges)) return unwrapNetworkBodies(payload.exchanges);
+      const single = decodeEntry(payload);
+      return single ? [single] : [];
+    }
+
+    function parseCompactInt(raw) {
+      if (typeof raw === "number") {
+        if (!Number.isFinite(raw) || raw <= 0) return 0;
+        return Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw));
+      }
+      if (typeof raw !== "string") return 0;
+      const cleaned = raw.trim().replace(/,/g, "");
+      if (!cleaned) return 0;
+      const m = cleaned.match(/^(\d+(?:\.\d+)?)\s*([KkMmBb])?$/);
+      if (!m) return 0;
+      let val = Number(m[1]);
+      if (!Number.isFinite(val) || val < 0) return 0;
+      const suffix = (m[2] || "").toUpperCase();
+      if (suffix === "K") val *= 1000;
+      else if (suffix === "M") val *= 1000000;
+      else if (suffix === "B") val *= 1000000000;
+      return Math.min(Number.MAX_SAFE_INTEGER, Math.round(val));
+    }
+
+    function normalizeHandle(raw) {
+      if (typeof raw !== "string") return "";
+      let s = raw.trim();
+      if (s.startsWith("https://x.com/") || s.startsWith("https://twitter.com/")) {
+        s = s.replace(/^https:\/\/(?:x|twitter)\.com\//, "");
+      }
+      while (s.startsWith("@") || s.startsWith("/")) {
+        s = s.slice(1);
+      }
+      const slash = s.indexOf("/");
+      if (slash !== -1) s = s.slice(0, slash);
+      return /^[A-Za-z0-9_]{1,30}$/.test(s) ? s : "";
+    }
+
+    function isExternalHttpUrl(raw) {
+      if (typeof raw !== "string") return false;
+      const trimmed = raw.trim();
+      const m = trimmed.match(/^https?:\/\/([^\/?#]+)(?:[\/?#]|$)/i);
+      if (!m) return false;
+      let host = m[1].toLowerCase();
+      const colon = host.indexOf(":");
+      if (colon !== -1) host = host.slice(0, colon);
+      if (host.startsWith("www.")) host = host.slice(4);
+      if (host.startsWith("mobile.")) host = host.slice(7);
+      if (
+        host === "t.co" ||
+        host === "x.com" ||
+        host.endsWith(".x.com") ||
+        host === "twitter.com" ||
+        host.endsWith(".twitter.com")
+      ) {
+        return false;
+      }
+      return host.length > 0;
+    }
+
+    function dedupeExternalUrls(candidates) {
+      const seen = new Set();
+      const result = [];
+      for (const item of candidates) {
+        if (typeof item !== "string") continue;
+        const trimmed = item.trim();
+        if (!isExternalHttpUrl(trimmed) || seen.has(trimmed)) continue;
+        seen.add(trimmed);
+        result.push(trimmed);
+      }
+      return result;
+    }
+
+    function unwrapGraphQLTweetNode(rawResult) {
+      let node = rawResult;
+      for (let depth = 0; depth < 4; depth += 1) {
+        if (!node || typeof node !== "object") return null;
+        if (node.__typename === "TweetTombstone" || node.__typename === "TweetUnavailable") return null;
+        if (node.__typename === "TweetWithVisibilityResults" && node.tweet && typeof node.tweet === "object") {
+          node = node.tweet;
+          continue;
+        }
+        if (!node.rest_id && !node.legacy && node.tweet && typeof node.tweet === "object") {
+          node = node.tweet;
+          continue;
+        }
+        break;
+      }
+      if (!node || typeof node !== "object") return null;
+      const legacy = node.legacy && typeof node.legacy === "object" ? node.legacy : {};
+      const id = String(node.rest_id || legacy.id_str || "").trim();
+      if (!/^\d+$/.test(id)) return null;
+
+      let userNode = node.core && node.core.user_results && node.core.user_results.result;
+      if (userNode && userNode.result && typeof userNode.result === "object") {
+        userNode = userNode.result;
+      }
+      const userLegacy = userNode && typeof userNode.legacy === "object" ? userNode.legacy : {};
+      const userCore = userNode && typeof userNode.core === "object" ? userNode.core : {};
+      const authorHandle = normalizeHandle(userLegacy.screen_name || userCore.screen_name || "");
+      if (!authorHandle) return null;
+      const authorName = String(userLegacy.name || userCore.name || authorHandle).trim() || authorHandle;
+
+      const noteResult = node.note_tweet && node.note_tweet.note_tweet_results && node.note_tweet.note_tweet_results.result;
+      const noteText = noteResult && typeof noteResult.text === "string" ? noteResult.text : "";
+      const text = noteText.length > 0
+        ? noteText
+        : String(legacy.full_text !== undefined ? legacy.full_text : (legacy.text || ""));
+      const createdAt = String(legacy.created_at || "");
+
+      const rawUrlCandidates = [];
+      const noteUrls = noteResult && noteResult.entity_set && Array.isArray(noteResult.entity_set.urls)
+        ? noteResult.entity_set.urls
+        : [];
+      for (const u of noteUrls) {
+        if (u && typeof u === "object") rawUrlCandidates.push(u.expanded_url || u.url || "");
+      }
+      const legacyUrls = legacy.entities && Array.isArray(legacy.entities.urls) ? legacy.entities.urls : [];
+      for (const u of legacyUrls) {
+        if (u && typeof u === "object") rawUrlCandidates.push(u.expanded_url || u.url || "");
+      }
+      const externalUrls = dedupeExternalUrls(rawUrlCandidates);
+
+      const metrics = {
+        replies: parseCompactInt(legacy.reply_count),
+        reposts: parseCompactInt(legacy.retweet_count),
+        likes: parseCompactInt(legacy.favorite_count),
+        bookmarks: parseCompactInt(legacy.bookmark_count),
+        views: parseCompactInt(node.views && node.views.count)
+      };
+
+      return {
+        post: {
+          id,
+          authorHandle,
+          authorName,
+          createdAt,
+          text,
+          permalink: "https://x.com/" + authorHandle + "/status/" + id,
+          externalUrls,
+          metrics
+        },
+        inReplyToId: String(legacy.in_reply_to_status_id_str || ""),
+        inReplyToHandle: normalizeHandle(legacy.in_reply_to_screen_name || "")
+      };
+    }
+
+    function walkInstructionEntries(instructions, state) {
+      for (const inst of instructions) {
+        if (!inst || typeof inst !== "object") continue;
+        const entries = [];
+        if (inst.entry && typeof inst.entry === "object") entries.push(inst.entry);
+        if (Array.isArray(inst.entries)) {
+          for (const e of inst.entries) entries.push(e);
+        }
+        if (Array.isArray(inst.moduleItems)) {
+          for (const m of inst.moduleItems) {
+            entries.push({ content: m && m.item ? m.item : null });
+          }
+        }
+        for (const entry of entries) {
+          if (!entry || typeof entry !== "object") continue;
+          const entryId = typeof entry.entryId === "string" ? entry.entryId : "";
+          if (entryId.startsWith("cursor-")) continue;
+          const content = entry.content;
+          if (!content || typeof content !== "object") continue;
+          if (content.entryType === "TimelineTimelineCursor" || content.__typename === "TimelineTimelineCursor") {
+            continue;
+          }
+          if (content.itemContent && typeof content.itemContent === "object") {
+            inspectItemContent(content.itemContent, Boolean(entry.promotedMetadata || content.promotedMetadata), state);
+          }
+          if (Array.isArray(content.items)) {
+            for (const modItem of content.items) {
+              const itemWrapper = modItem && modItem.item;
+              const ic = itemWrapper && itemWrapper.itemContent;
+              if (ic && typeof ic === "object") {
+                inspectItemContent(ic, Boolean(modItem.promotedMetadata || itemWrapper.promotedMetadata), state);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function inspectItemContent(itemContent, parentPromoted, state) {
+      const isTweetItem = Boolean(
+        itemContent.tweet_results ||
+        itemContent.itemType === "TimelineTweet" ||
+        itemContent.__typename === "TimelineTweet"
+      );
+      if (!isTweetItem) return;
+      state.inspectedCount += 1;
+      if (parentPromoted || itemContent.promotedMetadata) return;
+      const rawResult = itemContent.tweet_results && itemContent.tweet_results.result;
+      const unwrapped = unwrapGraphQLTweetNode(rawResult);
+      if (!unwrapped) return;
+      if (state.seenIds.has(unwrapped.post.id)) return;
+      state.seenIds.add(unwrapped.post.id);
+      state.records.push(unwrapped);
+    }
+
+    function normalizeDomTweetSlice(payload) {
+      if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+        return { ok: false, reason: "Missing X post container in DOM payload." };
+      }
+      const seenIds = new Set();
+      const records = [];
+      for (const raw of payload.articles) {
+        if (!raw || typeof raw !== "object") continue;
+        if (raw.isPromoted === true) continue;
+        let id = String(raw.id || "").trim();
+        let authorHandle = normalizeHandle(raw.authorHandle || "");
+        if ((!id || !authorHandle) && typeof raw.permalink === "string") {
+          const m = raw.permalink.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+          if (m) {
+            if (!authorHandle) authorHandle = normalizeHandle(m[1]);
+            if (!id) id = m[2];
+          }
+        }
+        if (!/^\d+$/.test(id) || !authorHandle || seenIds.has(id)) continue;
+        seenIds.add(id);
+        const authorName = String(raw.authorName || authorHandle).trim() || authorHandle;
+        const createdAt = String(raw.createdAt || "");
+        const text = String(raw.text || "");
+        const externalUrls = dedupeExternalUrls(Array.isArray(raw.externalUrls) ? raw.externalUrls : []);
+        const rawMetrics = raw.metrics && typeof raw.metrics === "object" ? raw.metrics : {};
+        const metrics = {
+          replies: parseCompactInt(raw.replyCount !== undefined ? raw.replyCount : rawMetrics.replies),
+          reposts: parseCompactInt(raw.repostCount !== undefined ? raw.repostCount : rawMetrics.reposts),
+          likes: parseCompactInt(raw.likeCount !== undefined ? raw.likeCount : rawMetrics.likes),
+          bookmarks: parseCompactInt(raw.bookmarkCount !== undefined ? raw.bookmarkCount : rawMetrics.bookmarks),
+          views: parseCompactInt(raw.viewCount !== undefined ? raw.viewCount : rawMetrics.views)
+        };
+        records.push({
+          post: {
+            id,
+            authorHandle,
+            authorName,
+            createdAt,
+            text,
+            permalink: "https://x.com/" + authorHandle + "/status/" + id,
+            externalUrls,
+            metrics
+          },
+          inReplyToId: "",
+          inReplyToHandle: ""
+        });
+      }
+      return {
+        ok: true,
+        inspectedCount: payload.articles.length,
+        records
+      };
+    }
+    """#
+
+    // MARK: - Module Sources (`project.js`)
+
+    private static let xTimelineModuleJS: String = xSharedHelpersJS + #"""
+
+    function findTimelineInstructions(body) {
+      const homeUrt = body && body.data && body.data.home && body.data.home.home_timeline_urt;
+      if (homeUrt && Array.isArray(homeUrt.instructions)) return homeUrt.instructions;
+      const timelineResp = body && body.data && body.data.timeline_response && body.data.timeline_response.timeline;
+      if (timelineResp && Array.isArray(timelineResp.instructions)) return timelineResp.instructions;
+      return null;
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+      const maxItems = clampInt(params.maxItems, 30, 1, 200);
+
+      if (envelope.mode === "project_network") {
+        const bodies = unwrapNetworkBodies(envelope.payload);
+        let foundContainer = false;
+        const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
+        for (const body of bodies) {
+          const instructions = findTimelineInstructions(body);
+          if (instructions) {
+            foundContainer = true;
+            walkInstructionEntries(instructions, state);
+          }
+        }
+        if (!foundContainer) {
+          return { ok: false, reason: "Missing X home timeline instructions container in network payload." };
+        }
+        return {
+          ok: true,
+          inspectedCount: state.inspectedCount,
+          output: {
+            items: state.records.slice(0, maxItems).map((r) => r.post)
+          }
+        };
+      }
+
+      if (envelope.mode === "project_dom") {
+        const dom = normalizeDomTweetSlice(envelope.payload);
+        if (!dom.ok) return dom;
+        return {
+          ok: true,
+          inspectedCount: dom.inspectedCount,
+          output: {
+            items: dom.records.slice(0, maxItems).map((r) => r.post)
+          }
+        };
+      }
+
+      if (envelope.mode === "build_fetch") {
+        return { ok: false, reason: "Warm fetch is disabled for x.timeline.read@1." };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode." };
+    }
+    """#
+
+    private static let xThreadModuleJS: String = xSharedHelpersJS + #"""
+
+    function extractThreadRecordsFromNetwork(payload) {
+      const bodies = unwrapNetworkBodies(payload);
+      let foundContainer = false;
+      const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
+      for (const body of bodies) {
+        const threaded = body && body.data && body.data.threaded_conversation_with_injections_v2;
+        if (threaded && Array.isArray(threaded.instructions)) {
+          foundContainer = true;
+          walkInstructionEntries(threaded.instructions, state);
+          continue;
+        }
+        const singleResult = body && body.data && body.data.tweetResult && body.data.tweetResult.result;
+        if (singleResult && typeof singleResult === "object") {
+          foundContainer = true;
+          state.inspectedCount += 1;
+          const unwrapped = unwrapGraphQLTweetNode(singleResult);
+          if (unwrapped && !state.seenIds.has(unwrapped.post.id)) {
+            state.seenIds.add(unwrapped.post.id);
+            state.records.push(unwrapped);
+          }
+        }
+      }
+      if (!foundContainer) {
+        return { ok: false, reason: "Missing X TweetDetail instructions container in network payload." };
+      }
+      return {
+        ok: true,
+        inspectedCount: state.inspectedCount,
+        records: state.records
+      };
+    }
+
+    function assembleThreadOutput(records, inspectedCount, params) {
+      if (records.length === 0) {
+        return { ok: false, reason: "Thread container held zero readable posts." };
+      }
+      const wantedId = typeof params.tweetId === "string" ? params.tweetId.trim() : "";
+      const maxReplies = clampInt(params.maxReplies, 20, 0, 200);
+      let rootIndex = 0;
+      if (wantedId.length > 0) {
+        rootIndex = records.findIndex((r) => r.post.id === wantedId);
+        if (rootIndex === -1) {
+          return { ok: false, reason: "Requested tweetId was not present in captured thread payload." };
+        }
+      }
+      const rootPost = records[rootIndex].post;
+      const rootAuthorLower = rootPost.authorHandle.toLowerCase();
+      const authorChainIds = new Set([rootPost.id]);
+      const authorThread = [];
+      const topReplies = [];
+      let contiguousAuthor = true;
+
+      for (let i = rootIndex + 1; i < records.length; i += 1) {
+        const current = records[i];
+        const sameAuthor = current.post.authorHandle.toLowerCase() === rootAuthorLower;
+        const repliesToChain = current.inReplyToId.length > 0 && authorChainIds.has(current.inReplyToId);
+        const repliesToOther = current.inReplyToHandle.length > 0 && current.inReplyToHandle.toLowerCase() !== rootAuthorLower;
+
+        if (sameAuthor && !repliesToOther && (repliesToChain || contiguousAuthor)) {
+          authorThread.push(current.post);
+          authorChainIds.add(current.post.id);
+        } else {
+          contiguousAuthor = false;
+          if (topReplies.length < maxReplies) {
+            topReplies.push(current.post);
+          }
+        }
+      }
+
+      const urlCandidates = [];
+      for (const u of rootPost.externalUrls) urlCandidates.push(u);
+      for (const post of authorThread) {
+        for (const u of post.externalUrls) urlCandidates.push(u);
+      }
+
+      return {
+        ok: true,
+        inspectedCount,
+        output: {
+          rootPost,
+          authorThread,
+          topReplies,
+          externalUrls: dedupeExternalUrls(urlCandidates)
+        }
+      };
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+
+      if (envelope.mode === "project_network") {
+        const extracted = extractThreadRecordsFromNetwork(envelope.payload);
+        if (!extracted.ok) return extracted;
+        return assembleThreadOutput(extracted.records, extracted.inspectedCount, params);
+      }
+
+      if (envelope.mode === "project_dom") {
+        const dom = normalizeDomTweetSlice(envelope.payload);
+        if (!dom.ok) return dom;
+        return assembleThreadOutput(dom.records, dom.inspectedCount, params);
+      }
+
+      if (envelope.mode === "build_fetch") {
+        return { ok: false, reason: "Warm fetch is disabled for x.thread.read@1." };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode." };
+    }
+    """#
+
+    private static let xBookmarksModuleJS: String = xSharedHelpersJS + #"""
+
+    function findBookmarkInstructions(body) {
+      const v2 = body && body.data && body.data.bookmark_timeline_v2 && body.data.bookmark_timeline_v2.timeline;
+      if (v2 && Array.isArray(v2.instructions)) return v2.instructions;
+      const v1 = body && body.data && body.data.bookmark_timeline && body.data.bookmark_timeline.timeline;
+      if (v1 && Array.isArray(v1.instructions)) return v1.instructions;
+      return null;
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+      const maxItems = clampInt(params.maxItems, 30, 1, 200);
+
+      if (envelope.mode === "project_network") {
+        const bodies = unwrapNetworkBodies(envelope.payload);
+        let foundContainer = false;
+        const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
+        for (const body of bodies) {
+          const instructions = findBookmarkInstructions(body);
+          if (instructions) {
+            foundContainer = true;
+            walkInstructionEntries(instructions, state);
+          }
+        }
+        if (!foundContainer) {
+          return { ok: false, reason: "Missing X bookmarks instructions container in network payload." };
+        }
+        return {
+          ok: true,
+          inspectedCount: state.inspectedCount,
+          output: {
+            items: state.records.slice(0, maxItems).map((r) => r.post)
+          }
+        };
+      }
+
+      if (envelope.mode === "project_dom") {
+        const dom = normalizeDomTweetSlice(envelope.payload);
+        if (!dom.ok) return dom;
+        return {
+          ok: true,
+          inspectedCount: dom.inspectedCount,
+          output: {
+            items: dom.records.slice(0, maxItems).map((r) => r.post)
+          }
+        };
+      }
+
+      if (envelope.mode === "build_fetch") {
+        return { ok: false, reason: "Warm fetch is disabled for x.bookmarks.read@1." };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode." };
+    }
+    """#
+
+    private static let xPostCreateModuleJS = #"""
+    function extractStatusFromUrl(raw) {
+      if (typeof raw !== "string") return null;
+      const m = raw.trim().match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+      if (!m) return null;
+      return {
+        permalink: "https://x.com/" + m[1] + "/status/" + m[2],
+        tweetId: m[2]
+      };
+    }
+
+    function extractCreatedIdFromDispatch(dispatchResponse) {
+      if (!dispatchResponse || typeof dispatchResponse !== "object") return null;
+      const gqlResult =
+        dispatchResponse.data &&
+        dispatchResponse.data.create_tweet &&
+        dispatchResponse.data.create_tweet.tweet_results &&
+        dispatchResponse.data.create_tweet.tweet_results.result;
+      if (gqlResult && typeof gqlResult === "object") {
+        const id = String(gqlResult.rest_id || "").trim();
+        const userLegacy =
+          gqlResult.core &&
+          gqlResult.core.user_results &&
+          gqlResult.core.user_results.result &&
+          gqlResult.core.user_results.result.legacy;
+        const handle = userLegacy && typeof userLegacy.screen_name === "string" ? userLegacy.screen_name.trim() : "";
+        if (/^\d+$/.test(id)) {
+          return {
+            tweetId: id,
+            permalink: handle ? ("https://x.com/" + handle + "/status/" + id) : null
+          };
+        }
+      }
+      const directId = String(dispatchResponse.tweetId || dispatchResponse.rest_id || dispatchResponse.id || "").trim();
+      if (/^\d+$/.test(directId)) {
+        const linkInfo = extractStatusFromUrl(dispatchResponse.permalink || "");
+        return {
+          tweetId: directId,
+          permalink: linkInfo ? linkInfo.permalink : null
+        };
+      }
+      return null;
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+      const composedText = typeof params.text === "string" ? params.text : "";
+
+      if (envelope.mode === "verify_readback") {
+        const raw = envelope.payload && typeof envelope.payload === "object" ? envelope.payload : {};
+        const dispatchResponse =
+          (raw.dispatchResponse && typeof raw.dispatchResponse === "object" ? raw.dispatchResponse : null) ||
+          (raw.fetch && raw.fetch.body && typeof raw.fetch.body === "object" ? raw.fetch.body : null) ||
+          (raw.fetch && typeof raw.fetch === "object" ? raw.fetch : null);
+        const dom =
+          (raw.domReadback && typeof raw.domReadback === "object" ? raw.domReadback : null) ||
+          (raw.readbackDom && typeof raw.readbackDom === "object" ? raw.readbackDom : null) ||
+          (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
+          raw;
+
+        const fromDispatch = extractCreatedIdFromDispatch(dispatchResponse);
+        const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
+        const fromArticleUrl = extractStatusFromUrl(dom.matchingPermalink || "");
+        const directArticleId = typeof dom.matchingArticleId === "string" && /^\d+$/.test(dom.matchingArticleId.trim())
+          ? dom.matchingArticleId.trim()
+          : "";
+
+        const tweetId =
+          (fromDispatch && fromDispatch.tweetId) ||
+          (fromToastUrl && fromToastUrl.tweetId) ||
+          (fromArticleUrl && fromArticleUrl.tweetId) ||
+          directArticleId ||
+          "";
+        const permalink =
+          (fromDispatch && fromDispatch.permalink) ||
+          (fromToastUrl && fromToastUrl.permalink) ||
+          (fromArticleUrl && fromArticleUrl.permalink) ||
+          null;
+
+        const wantedSnippet = composedText.trim().slice(0, 64);
+        const snippetMatched =
+          wantedSnippet.length > 0 &&
+          typeof dom.matchingSnippet === "string" &&
+          dom.matchingSnippet.includes(wantedSnippet);
+
+        if (tweetId.length > 0 || snippetMatched) {
+          return {
+            status: "applied",
+            output: {
+              tweetId: tweetId.length > 0 ? tweetId : null,
+              permalink,
+              text: composedText
+            }
+          };
+        }
+
+        const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
+        const dispatchError = dispatchResponse && typeof dispatchResponse.validationError === "string"
+          ? dispatchResponse.validationError.trim()
+          : "";
+        if ((composerError.length > 0 && dom.composerOpen === true) || dispatchError.length > 0) {
+          return {
+            status: "absent",
+            output: null,
+            reason: composerError || dispatchError
+          };
+        }
+
+        return {
+          status: "unknown",
+          output: null,
+          reason: "Readback did not observe a created status link or validation error."
+        };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode for x.post.create@1." };
+    }
+    """#
+
+    private static let ahrefsKeywordsModuleJS = #"""
+    function clampInt(value, fallback, minVal, maxVal) {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        return Math.max(minVal, Math.min(maxVal, Math.trunc(value)));
+      }
+      if (typeof value === "string" && value.trim().length > 0) {
+        const parsed = Number(value.trim());
+        if (Number.isFinite(parsed)) {
+          return Math.max(minVal, Math.min(maxVal, Math.trunc(parsed)));
+        }
+      }
+      return fallback;
+    }
+
+    function unwrapNetworkBodies(payload) {
+      if (payload === null || typeof payload !== "object") return [];
+      if (Array.isArray(payload)) {
+        const out = [];
+        for (const item of payload) {
+          if (!item || typeof item !== "object") continue;
+          if ("body" in item && ("url" in item || "status" in item || "sequence" in item)) {
+            if (item.body && typeof item.body === "object") out.push(item.body);
+          } else if (typeof item.responseBody === "string") {
+            try {
+              const parsed = JSON.parse(item.responseBody);
+              if (parsed && typeof parsed === "object") out.push(parsed);
+            } catch (_) {}
+          } else {
+            out.push(item);
+          }
+        }
+        return out;
+      }
+      return [payload];
+    }
+
+    function parseMetricInt(raw) {
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === "number") {
+        return Number.isFinite(raw) && raw >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw)) : null;
+      }
+      if (typeof raw !== "string") return null;
+      const cleaned = raw.trim().replace(/^~/, "").replace(/,/g, "");
+      if (!cleaned || cleaned === "-" || cleaned.toLowerCase() === "n/a") return null;
+      const m = cleaned.match(/^(\d+(?:\.\d+)?)\s*([KkMmBb])?$/);
+      if (!m) return null;
+      let val = Number(m[1]);
+      if (!Number.isFinite(val) || val < 0) return null;
+      const suffix = (m[2] || "").toUpperCase();
+      if (suffix === "K") val *= 1000;
+      else if (suffix === "M") val *= 1000000;
+      else if (suffix === "B") val *= 1000000000;
+      return Math.min(Number.MAX_SAFE_INTEGER, Math.round(val));
+    }
+
+    function parseCurrencyNumber(raw) {
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === "number") {
+        return Number.isFinite(raw) && raw >= 0 ? Math.round(raw * 100) / 100 : null;
+      }
+      if (typeof raw !== "string") return null;
+      const cleaned = raw.trim().replace(/^\$/, "").replace(/,/g, "");
+      if (!cleaned || cleaned === "-" || cleaned.toLowerCase() === "n/a") return null;
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return Math.round(num * 100) / 100;
+    }
+
+    function normalizeParentTopic(raw) {
+      if (typeof raw !== "string") return null;
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed === "-" || trimmed.toLowerCase() === "n/a") return null;
+      return trimmed;
+    }
+
+    function findKeywordRows(body) {
+      if (!body || typeof body !== "object") return null;
+      if (Array.isArray(body.keywords)) return body.keywords;
+      if (Array.isArray(body.rows)) return body.rows;
+      if (body.data && typeof body.data === "object") {
+        if (Array.isArray(body.data.keywords)) return body.data.keywords;
+        if (Array.isArray(body.data.rows)) return body.data.rows;
+        if (Array.isArray(body.data.ideas)) return body.data.ideas;
+      }
+      return null;
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+      const defaultCountry = typeof params.country === "string" && params.country.trim().length > 0
+        ? params.country.trim().toLowerCase()
+        : "us";
+      const maxRows = clampInt(params.maxRows, 25, 1, 500);
+
+      if (envelope.mode === "project_network") {
+        const bodies = unwrapNetworkBodies(envelope.payload);
+        let foundContainer = false;
+        let resolvedCountry = defaultCountry;
+        let inspectedCount = 0;
+        const seen = new Set();
+        const keywords = [];
+
+        for (const body of bodies) {
+          if (typeof body.country === "string" && body.country.trim().length > 0) {
+            resolvedCountry = body.country.trim().toLowerCase();
+          } else if (body.data && typeof body.data.country === "string" && body.data.country.trim().length > 0) {
+            resolvedCountry = body.data.country.trim().toLowerCase();
+          }
+          const rows = findKeywordRows(body);
+          if (!rows) continue;
+          foundContainer = true;
+          for (const row of rows) {
+            inspectedCount += 1;
+            if (!row || typeof row !== "object") continue;
+            const kw = String(row.keyword || row.term || "").trim();
+            if (!kw) continue;
+            const key = kw.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            keywords.push({
+              keyword: kw,
+              volume: parseMetricInt(row.volume !== undefined ? row.volume : row.search_volume),
+              difficulty: parseMetricInt(
+                row.difficulty !== undefined
+                  ? row.difficulty
+                  : (row.kd !== undefined ? row.kd : row.keyword_difficulty)
+              ),
+              cpc: parseCurrencyNumber(row.cpc),
+              clicks: parseMetricInt(row.clicks),
+              parentTopic: normalizeParentTopic(
+                row.parentTopic !== undefined ? row.parentTopic : row.parent_topic
+              )
+            });
+          }
+        }
+
+        if (!foundContainer) {
+          return { ok: false, reason: "Missing Ahrefs keywords container in network payload." };
+        }
+
+        return {
+          ok: true,
+          inspectedCount,
+          output: {
+            country: resolvedCountry,
+            keywords: keywords.slice(0, maxRows)
+          }
+        };
+      }
+
+      if (envelope.mode === "project_dom") {
+        const dom = envelope.payload;
+        if (!dom || typeof dom !== "object" || dom.containerFound === false || !Array.isArray(dom.headers) || !Array.isArray(dom.rows)) {
+          return { ok: false, reason: "Missing Ahrefs keyword table in DOM payload." };
+        }
+        const headers = dom.headers.map((h) => String(h || "").trim().toLowerCase());
+        const idxKeyword = headers.findIndex((h) => h === "keyword" || h === "keywords" || h === "term");
+        if (idxKeyword === -1) {
+          return { ok: false, reason: "Keyword column header not found in Ahrefs DOM table." };
+        }
+        const idxVolume = headers.findIndex((h) => h === "volume" || h === "sv" || h === "search volume");
+        const idxDifficulty = headers.findIndex((h) => h === "kd" || h === "difficulty" || h === "keyword difficulty");
+        const idxCpc = headers.findIndex((h) => h === "cpc");
+        const idxClicks = headers.findIndex((h) => h === "clicks");
+        const idxParent = headers.findIndex((h) => h === "parent topic" || h === "parent");
+
+        const seen = new Set();
+        const keywords = [];
+        for (const cells of dom.rows) {
+          if (!Array.isArray(cells)) continue;
+          const kw = String(cells[idxKeyword] || "").trim();
+          if (!kw) continue;
+          const key = kw.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          keywords.push({
+            keyword: kw,
+            volume: idxVolume >= 0 ? parseMetricInt(cells[idxVolume]) : null,
+            difficulty: idxDifficulty >= 0 ? parseMetricInt(cells[idxDifficulty]) : null,
+            cpc: idxCpc >= 0 ? parseCurrencyNumber(cells[idxCpc]) : null,
+            clicks: idxClicks >= 0 ? parseMetricInt(cells[idxClicks]) : null,
+            parentTopic: idxParent >= 0 ? normalizeParentTopic(cells[idxParent]) : null
+          });
+        }
+
+        const resolvedCountry = typeof dom.country === "string" && dom.country.trim().length > 0
+          ? dom.country.trim().toLowerCase()
+          : defaultCountry;
+
+        return {
+          ok: true,
+          inspectedCount: dom.rows.length,
+          output: {
+            country: resolvedCountry,
+            keywords: keywords.slice(0, maxRows)
+          }
+        };
+      }
+
+      if (envelope.mode === "build_fetch") {
+        return { ok: false, reason: "Warm fetch is disabled for ahrefs.keywords.overview@1." };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode." };
+    }
+    """#
+
+    private static let gscPerformanceQueriesModuleJS = #"""
+    function clampInt(value, fallback, minVal, maxVal) {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        return Math.max(minVal, Math.min(maxVal, Math.trunc(value)));
+      }
+      if (typeof value === "string" && value.trim().length > 0) {
+        const parsed = Number(value.trim());
+        if (Number.isFinite(parsed)) {
+          return Math.max(minVal, Math.min(maxVal, Math.trunc(parsed)));
+        }
+      }
+      return fallback;
+    }
+
+    function unwrapNetworkBodies(payload) {
+      if (payload === null || typeof payload !== "object") return [];
+      if (Array.isArray(payload)) {
+        const out = [];
+        for (const item of payload) {
+          if (!item || typeof item !== "object") continue;
+          if ("body" in item && ("url" in item || "status" in item || "sequence" in item)) {
+            if (item.body && typeof item.body === "object") out.push(item.body);
+          } else if (typeof item.responseBody === "string") {
+            try {
+              const parsed = JSON.parse(item.responseBody);
+              if (parsed && typeof parsed === "object") out.push(parsed);
+            } catch (_) {}
+          } else {
+            out.push(item);
+          }
+        }
+        return out;
+      }
+      return [payload];
+    }
+
+    function parseNonNegativeInt(raw) {
+      if (typeof raw === "number") {
+        return Number.isFinite(raw) && raw >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw)) : 0;
+      }
+      if (typeof raw !== "string") return 0;
+      const cleaned = raw.trim().replace(/,/g, "");
+      if (!cleaned) return 0;
+      const n = Number(cleaned);
+      return Number.isFinite(n) && n >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(n)) : 0;
+    }
+
+    function parseCtrRatio(raw) {
+      if (typeof raw === "number") {
+        if (!Number.isFinite(raw) || raw < 0) return 0;
+        return Math.round(raw * 1000000) / 1000000;
+      }
+      if (typeof raw !== "string") return 0;
+      const trimmed = raw.trim().replace(/,/g, "");
+      if (!trimmed) return 0;
+      if (trimmed.endsWith("%")) {
+        const pct = Number(trimmed.slice(0, -1).trim());
+        if (!Number.isFinite(pct) || pct < 0) return 0;
+        return Math.round((pct / 100) * 1000000) / 1000000;
+      }
+      const ratio = Number(trimmed);
+      if (!Number.isFinite(ratio) || ratio < 0) return 0;
+      return Math.round(ratio * 1000000) / 1000000;
+    }
+
+    function parsePositionNumber(raw) {
+      if (typeof raw === "number") {
+        if (!Number.isFinite(raw) || raw < 0) return 0;
+        return Math.round(raw * 100) / 100;
+      }
+      if (typeof raw !== "string") return 0;
+      const cleaned = raw.trim().replace(/,/g, "");
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < 0) return 0;
+      return Math.round(num * 100) / 100;
+    }
+
+    function findGscRows(body) {
+      if (!body || typeof body !== "object") return null;
+      if (Array.isArray(body.rows)) return body.rows;
+      if (Array.isArray(body.queries)) return body.queries;
+      if (body.data && typeof body.data === "object") {
+        if (Array.isArray(body.data.rows)) return body.data.rows;
+        if (Array.isArray(body.data.queries)) return body.data.queries;
+      }
+      return null;
+    }
+
+    export function transform(envelope) {
+      if (!envelope || typeof envelope !== "object") {
+        return { ok: false, reason: "Invalid transform envelope." };
+      }
+      const params = envelope.params && typeof envelope.params === "object" ? envelope.params : {};
+      const maxRows = clampInt(params.maxRows, 25, 1, 500);
+
+      if (envelope.mode === "project_network") {
+        const bodies = unwrapNetworkBodies(envelope.payload);
+        let foundContainer = false;
+        let inspectedCount = 0;
+        const seen = new Set();
+        const queries = [];
+
+        for (const body of bodies) {
+          const rows = findGscRows(body);
+          if (!rows) continue;
+          foundContainer = true;
+          for (const row of rows) {
+            inspectedCount += 1;
+            if (!row || typeof row !== "object") continue;
+            const keyFromArray = Array.isArray(row.keys) && typeof row.keys[0] === "string" ? row.keys[0] : "";
+            const query = String(row.query || keyFromArray || "").trim();
+            if (!query || seen.has(query)) continue;
+            seen.add(query);
+            queries.push({
+              query,
+              clicks: parseNonNegativeInt(row.clicks),
+              impressions: parseNonNegativeInt(row.impressions),
+              ctr: parseCtrRatio(row.ctr),
+              position: parsePositionNumber(row.position)
+            });
+          }
+        }
+
+        if (!foundContainer) {
+          return { ok: false, reason: "Missing Search Console query rows container in network payload." };
+        }
+
+        return {
+          ok: true,
+          inspectedCount,
+          output: {
+            queries: queries.slice(0, maxRows)
+          }
+        };
+      }
+
+      if (envelope.mode === "project_dom") {
+        const dom = envelope.payload;
+        if (!dom || typeof dom !== "object" || dom.containerFound === false || !Array.isArray(dom.headers) || !Array.isArray(dom.rows)) {
+          return { ok: false, reason: "Missing Search Console query table in DOM payload." };
+        }
+        const headers = dom.headers.map((h) => String(h || "").trim().toLowerCase());
+        const idxQuery = headers.findIndex((h) => h.includes("quer") || h === "keyword");
+        if (idxQuery === -1) {
+          return { ok: false, reason: "Query column header not found in Search Console DOM table." };
+        }
+        const idxClicks = headers.findIndex((h) => h.includes("click"));
+        const idxImpressions = headers.findIndex((h) => h.includes("impression"));
+        const idxCtr = headers.findIndex((h) => h.includes("ctr"));
+        const idxPosition = headers.findIndex((h) => h.includes("position"));
+
+        const seen = new Set();
+        const queries = [];
+        for (const cells of dom.rows) {
+          if (!Array.isArray(cells)) continue;
+          const query = String(cells[idxQuery] || "").trim();
+          if (!query || seen.has(query)) continue;
+          seen.add(query);
+          queries.push({
+            query,
+            clicks: idxClicks >= 0 ? parseNonNegativeInt(cells[idxClicks]) : 0,
+            impressions: idxImpressions >= 0 ? parseNonNegativeInt(cells[idxImpressions]) : 0,
+            ctr: idxCtr >= 0 ? parseCtrRatio(cells[idxCtr]) : 0,
+            position: idxPosition >= 0 ? parsePositionNumber(cells[idxPosition]) : 0
+          });
+        }
+
+        return {
+          ok: true,
+          inspectedCount: dom.rows.length,
+          output: {
+            queries: queries.slice(0, maxRows)
+          }
+        };
+      }
+
+      if (envelope.mode === "build_fetch") {
+        return { ok: false, reason: "Warm fetch is disabled for gsc.performance.queries@1." };
+      }
+
+      return { ok: false, reason: "Unsupported transform mode." };
+    }
+    """#
+
+    // MARK: - Offline Replay Fixtures
+
+    private static let xTimelineExpectedItems: JSONValue = .object([
+        "items": .array([
+            .object([
+                "id": .string("1900100200300400001"),
+                "authorHandle": .string("builder_a"),
+                "authorName": .string("Builder A"),
+                "createdAt": .string("2026-12-14T14:20:00.000Z"),
+                "text": .string("Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."),
+                "permalink": .string("https://x.com/builder_a/status/1900100200300400001"),
+                "externalUrls": .array([
+                    .string("https://docs.example.com/webkit-isolation"),
+                ]),
+                "metrics": .object([
+                    "replies": .int(14),
+                    "reposts": .int(28),
+                    "likes": .int(195),
+                    "bookmarks": .int(42),
+                    "views": .int(8400),
+                ]),
+            ]),
+            .object([
+                "id": .string("1900100200300400002"),
+                "authorHandle": .string("research_lab"),
+                "authorName": .string("Research Lab"),
+                "createdAt": .string("2026-12-14T13:05:00.000Z"),
+                "text": .string("Benchmark notes for offscreen scroll pacing across virtualized feeds."),
+                "permalink": .string("https://x.com/research_lab/status/1900100200300400002"),
+                "externalUrls": .array([
+                    .string("https://example.com/scroll-benchmarks"),
+                ]),
+                "metrics": .object([
+                    "replies": .int(6),
+                    "reposts": .int(11),
+                    "likes": .int(89),
+                    "bookmarks": .int(19),
+                    "views": .int(3200),
+                ]),
+            ]),
+        ]),
+    ])
+
+    private static let xTimelineFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "network_graphql_timeline",
+            mode: "project_network",
+            params: ["maxItems": .int(30)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeTimeline"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelinePinEntry"),
+                                            "entry": .object([
+                                                "entryId": .string("tweet-1900100200300400001"),
+                                                "content": .object([
+                                                    "entryType": .string("TimelineTimelineItem"),
+                                                    "itemContent": .object([
+                                                        "itemType": .string("TimelineTweet"),
+                                                        "tweet_results": .object([
+                                                            "result": .object([
+                                                                "__typename": .string("TweetWithVisibilityResults"),
+                                                                "tweet": .object([
+                                                                    "rest_id": .string("1900100200300400001"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("builder_a"),
+                                                                                    "name": .string("Builder A"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "note_tweet": .object([
+                                                                        "note_tweet_results": .object([
+                                                                            "result": .object([
+                                                                                "text": .string("Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."),
+                                                                                "entity_set": .object([
+                                                                                    "urls": .array([
+                                                                                        .object([
+                                                                                            "expanded_url": .string("https://docs.example.com/webkit-isolation"),
+                                                                                        ]),
+                                                                                        .object([
+                                                                                            "expanded_url": .string("https://x.com/builder_a/status/1900100200300400001"),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "created_at": .string("2026-12-14T14:20:00.000Z"),
+                                                                        "full_text": .string("Shipped deterministic WebKit tab isolation..."),
+                                                                        "reply_count": .int(14),
+                                                                        "retweet_count": .int(28),
+                                                                        "favorite_count": .int(195),
+                                                                        "bookmark_count": .int(42),
+                                                                        "entities": .object(["urls": .array([])]),
+                                                                    ]),
+                                                                    "views": .object(["count": .string("8400")]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900100200300400002"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineItem"),
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "__typename": .string("Tweet"),
+                                                                    "rest_id": .string("1900100200300400002"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("research_lab"),
+                                                                                    "name": .string("Research Lab"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "created_at": .string("2026-12-14T13:05:00.000Z"),
+                                                                        "full_text": .string("Benchmark notes for offscreen scroll pacing across virtualized feeds."),
+                                                                        "reply_count": .int(6),
+                                                                        "retweet_count": .int(11),
+                                                                        "favorite_count": .int(89),
+                                                                        "bookmark_count": .int(19),
+                                                                        "entities": .object([
+                                                                            "urls": .array([
+                                                                                .object([
+                                                                                    "expanded_url": .string("https://example.com/scroll-benchmarks"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "views": .object(["count": .string("3200")]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                                .object([
+                                                    "entryId": .string("promoted-tweet-99"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineItem"),
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "promotedMetadata": .object(["impressionId": .string("ad_99")]),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "__typename": .string("Tweet"),
+                                                                    "rest_id": .string("1900999999999999999"),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                                .object([
+                                                    "entryId": .string("tweet-duplicate-1900100200300400001"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineItem"),
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "__typename": .string("Tweet"),
+                                                                    "rest_id": .string("1900100200300400001"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("builder_a"),
+                                                                                    "name": .string("Builder A"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object(["full_text": .string("Duplicate")]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                                .object([
+                                                    "entryId": .string("cursor-bottom-0"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineCursor"),
+                                                        "value": .string("DAABCgAB"),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 4,
+            expectedOutput: xTimelineExpectedItems
+        ),
+        CapabilityFixture(
+            name: "dom_fallback_timeline",
+            mode: "project_dom",
+            params: ["maxItems": .int(30)],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "articles": .array([
+                    .object([
+                        "id": .string("1900100200300400001"),
+                        "authorHandle": .string("@builder_a"),
+                        "authorName": .string("Builder A"),
+                        "createdAt": .string("2026-12-14T14:20:00.000Z"),
+                        "text": .string("Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."),
+                        "permalink": .string("https://x.com/builder_a/status/1900100200300400001"),
+                        "externalUrls": .array([
+                            .string("https://docs.example.com/webkit-isolation"),
+                            .string("https://x.com/builder_a/status/1900100200300400001"),
+                        ]),
+                        "replyCount": .string("14"),
+                        "repostCount": .string("28"),
+                        "likeCount": .string("195"),
+                        "bookmarkCount": .string("42"),
+                        "viewCount": .string("8.4K"),
+                    ]),
+                    .object([
+                        "id": .string("1900100200300400002"),
+                        "authorHandle": .string("research_lab"),
+                        "authorName": .string("Research Lab"),
+                        "createdAt": .string("2026-12-14T13:05:00.000Z"),
+                        "text": .string("Benchmark notes for offscreen scroll pacing across virtualized feeds."),
+                        "permalink": .string("https://x.com/research_lab/status/1900100200300400002"),
+                        "externalUrls": .array([
+                            .string("https://example.com/scroll-benchmarks"),
+                        ]),
+                        "replyCount": .string("6"),
+                        "repostCount": .string("11"),
+                        "likeCount": .string("89"),
+                        "bookmarkCount": .string("19"),
+                        "viewCount": .string("3.2K"),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 2,
+            expectedOutput: xTimelineExpectedItems
+        ),
+        CapabilityFixture(
+            name: "network_empty_timeline",
+            mode: "project_network",
+            params: ["maxItems": .int(30)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/abc123/HomeLatestTimeline"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "home": .object([
+                                "home_timeline_urt": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("cursor-bottom-0"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineCursor"),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 0,
+            expectedOutput: .object(["items": .array([])])
+        ),
+    ]
+
+    private static let xThreadExpectedOutput: JSONValue = .object([
+        "rootPost": .object([
+            "id": .string("1900200000000000001"),
+            "authorHandle": .string("builder_a"),
+            "authorName": .string("Builder A"),
+            "createdAt": .string("2026-12-14T10:00:00.000Z"),
+            "text": .string("1/ Designing passive network taps for signed-in WebKit tabs."),
+            "permalink": .string("https://x.com/builder_a/status/1900200000000000001"),
+            "externalUrls": .array([.string("https://docs.example.com/network-tap")]),
+            "metrics": .object([
+                "replies": .int(8),
+                "reposts": .int(15),
+                "likes": .int(120),
+                "bookmarks": .int(34),
+                "views": .int(5100),
+            ]),
+        ]),
+        "authorThread": .array([
+            .object([
+                "id": .string("1900200000000000002"),
+                "authorHandle": .string("builder_a"),
+                "authorName": .string("Builder A"),
+                "createdAt": .string("2026-12-14T10:02:00.000Z"),
+                "text": .string("2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction."),
+                "permalink": .string("https://x.com/builder_a/status/1900200000000000002"),
+                "externalUrls": .array([
+                    .string("https://docs.example.com/network-tap"),
+                    .string("https://example.com/rung-bailout"),
+                ]),
+                "metrics": .object([
+                    "replies": .int(3),
+                    "reposts": .int(7),
+                    "likes": .int(64),
+                    "bookmarks": .int(18),
+                    "views": .int(2900),
+                ]),
+            ]),
+        ]),
+        "topReplies": .array([
+            .object([
+                "id": .string("1900200000000000003"),
+                "authorHandle": .string("ops_lead"),
+                "authorName": .string("Ops Lead"),
+                "createdAt": .string("2026-12-14T10:15:00.000Z"),
+                "text": .string("Keeping cookies inside WebKit avoids token exfiltration risks."),
+                "permalink": .string("https://x.com/ops_lead/status/1900200000000000003"),
+                "externalUrls": .array([]),
+                "metrics": .object([
+                    "replies": .int(1),
+                    "reposts": .int(2),
+                    "likes": .int(22),
+                    "bookmarks": .int(4),
+                    "views": .int(900),
+                ]),
+            ]),
+        ]),
+        "externalUrls": .array([
+            .string("https://docs.example.com/network-tap"),
+            .string("https://example.com/rung-bailout"),
+        ]),
+    ])
+
+    private static let xThreadFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "network_tweet_detail",
+            mode: "project_network",
+            params: [
+                "tweetId": .string("1900200000000000001"),
+                "maxReplies": .int(10),
+            ],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/xyz987/TweetDetail"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "threaded_conversation_with_injections_v2": .object([
+                                "instructions": .array([
+                                    .object([
+                                        "type": .string("TimelineAddEntries"),
+                                        "entries": .array([
+                                            .object([
+                                                "entryId": .string("tweet-1900200000000000001"),
+                                                "content": .object([
+                                                    "entryType": .string("TimelineTimelineItem"),
+                                                    "itemContent": .object([
+                                                        "itemType": .string("TimelineTweet"),
+                                                        "tweet_results": .object([
+                                                            "result": .object([
+                                                                "__typename": .string("Tweet"),
+                                                                "rest_id": .string("1900200000000000001"),
+                                                                "core": .object([
+                                                                    "user_results": .object([
+                                                                        "result": .object([
+                                                                            "legacy": .object([
+                                                                                "screen_name": .string("builder_a"),
+                                                                                "name": .string("Builder A"),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                                "legacy": .object([
+                                                                    "created_at": .string("2026-12-14T10:00:00.000Z"),
+                                                                    "full_text": .string("1/ Designing passive network taps for signed-in WebKit tabs."),
+                                                                    "reply_count": .int(8),
+                                                                    "retweet_count": .int(15),
+                                                                    "favorite_count": .int(120),
+                                                                    "bookmark_count": .int(34),
+                                                                    "entities": .object([
+                                                                        "urls": .array([
+                                                                            .object(["expanded_url": .string("https://docs.example.com/network-tap")]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                                "views": .object(["count": .string("5100")]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                            .object([
+                                                "entryId": .string("conversationthread-1"),
+                                                "content": .object([
+                                                    "entryType": .string("TimelineTimelineModule"),
+                                                    "items": .array([
+                                                        .object([
+                                                            "entryId": .string("conversationthread-1-tweet-1900200000000000002"),
+                                                            "item": .object([
+                                                                "itemContent": .object([
+                                                                    "itemType": .string("TimelineTweet"),
+                                                                    "tweet_results": .object([
+                                                                        "result": .object([
+                                                                            "__typename": .string("Tweet"),
+                                                                            "rest_id": .string("1900200000000000002"),
+                                                                            "core": .object([
+                                                                                "user_results": .object([
+                                                                                    "result": .object([
+                                                                                        "legacy": .object([
+                                                                                            "screen_name": .string("builder_a"),
+                                                                                            "name": .string("Builder A"),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                            "legacy": .object([
+                                                                                "created_at": .string("2026-12-14T10:02:00.000Z"),
+                                                                                "full_text": .string("2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction."),
+                                                                                "in_reply_to_status_id_str": .string("1900200000000000001"),
+                                                                                "in_reply_to_screen_name": .string("builder_a"),
+                                                                                "reply_count": .int(3),
+                                                                                "retweet_count": .int(7),
+                                                                                "favorite_count": .int(64),
+                                                                                "bookmark_count": .int(18),
+                                                                                "entities": .object([
+                                                                                    "urls": .array([
+                                                                                        .object(["expanded_url": .string("https://docs.example.com/network-tap")]),
+                                                                                        .object(["expanded_url": .string("https://example.com/rung-bailout")]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                            "views": .object(["count": .string("2900")]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                        .object([
+                                                            "entryId": .string("conversationthread-1-tweet-1900200000000000003"),
+                                                            "item": .object([
+                                                                "itemContent": .object([
+                                                                    "itemType": .string("TimelineTweet"),
+                                                                    "tweet_results": .object([
+                                                                        "result": .object([
+                                                                            "__typename": .string("Tweet"),
+                                                                            "rest_id": .string("1900200000000000003"),
+                                                                            "core": .object([
+                                                                                "user_results": .object([
+                                                                                    "result": .object([
+                                                                                        "legacy": .object([
+                                                                                            "screen_name": .string("ops_lead"),
+                                                                                            "name": .string("Ops Lead"),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                            "legacy": .object([
+                                                                                "created_at": .string("2026-12-14T10:15:00.000Z"),
+                                                                                "full_text": .string("Keeping cookies inside WebKit avoids token exfiltration risks."),
+                                                                                "in_reply_to_status_id_str": .string("1900200000000000002"),
+                                                                                "in_reply_to_screen_name": .string("builder_a"),
+                                                                                "reply_count": .int(1),
+                                                                                "retweet_count": .int(2),
+                                                                                "favorite_count": .int(22),
+                                                                                "bookmark_count": .int(4),
+                                                                                "entities": .object(["urls": .array([])]),
+                                                                            ]),
+                                                                            "views": .object(["count": .string("900")]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 3,
+            expectedOutput: xThreadExpectedOutput
+        ),
+        CapabilityFixture(
+            name: "dom_thread_fallback",
+            mode: "project_dom",
+            params: [
+                "tweetId": .string("1900200000000000001"),
+                "maxReplies": .int(10),
+            ],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "articles": .array([
+                    .object([
+                        "id": .string("1900200000000000001"),
+                        "authorHandle": .string("builder_a"),
+                        "authorName": .string("Builder A"),
+                        "createdAt": .string("2026-12-14T10:00:00.000Z"),
+                        "text": .string("1/ Designing passive network taps for signed-in WebKit tabs."),
+                        "permalink": .string("https://x.com/builder_a/status/1900200000000000001"),
+                        "externalUrls": .array([.string("https://docs.example.com/network-tap")]),
+                        "replyCount": .string("8"),
+                        "repostCount": .string("15"),
+                        "likeCount": .string("120"),
+                        "bookmarkCount": .string("34"),
+                        "viewCount": .string("5.1K"),
+                    ]),
+                    .object([
+                        "id": .string("1900200000000000002"),
+                        "authorHandle": .string("builder_a"),
+                        "authorName": .string("Builder A"),
+                        "createdAt": .string("2026-12-14T10:02:00.000Z"),
+                        "text": .string("2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction."),
+                        "permalink": .string("https://x.com/builder_a/status/1900200000000000002"),
+                        "externalUrls": .array([
+                            .string("https://docs.example.com/network-tap"),
+                            .string("https://example.com/rung-bailout"),
+                        ]),
+                        "replyCount": .string("3"),
+                        "repostCount": .string("7"),
+                        "likeCount": .string("64"),
+                        "bookmarkCount": .string("18"),
+                        "viewCount": .string("2.9K"),
+                    ]),
+                    .object([
+                        "id": .string("1900200000000000003"),
+                        "authorHandle": .string("ops_lead"),
+                        "authorName": .string("Ops Lead"),
+                        "createdAt": .string("2026-12-14T10:15:00.000Z"),
+                        "text": .string("Keeping cookies inside WebKit avoids token exfiltration risks."),
+                        "permalink": .string("https://x.com/ops_lead/status/1900200000000000003"),
+                        "externalUrls": .array([]),
+                        "replyCount": .string("1"),
+                        "repostCount": .string("2"),
+                        "likeCount": .string("22"),
+                        "bookmarkCount": .string("4"),
+                        "viewCount": .string("900"),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 3,
+            expectedOutput: xThreadExpectedOutput
+        ),
+    ]
+
+    private static let xBookmarksFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "network_bookmarks",
+            mode: "project_network",
+            params: ["maxItems": .int(30)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/bmk321/Bookmarks"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "bookmark_timeline_v2": .object([
+                                "timeline": .object([
+                                    "instructions": .array([
+                                        .object([
+                                            "type": .string("TimelineAddEntries"),
+                                            "entries": .array([
+                                                .object([
+                                                    "entryId": .string("tweet-1900300000000000010"),
+                                                    "content": .object([
+                                                        "entryType": .string("TimelineTimelineItem"),
+                                                        "itemContent": .object([
+                                                            "itemType": .string("TimelineTweet"),
+                                                            "tweet_results": .object([
+                                                                "result": .object([
+                                                                    "__typename": .string("Tweet"),
+                                                                    "rest_id": .string("1900300000000000010"),
+                                                                    "core": .object([
+                                                                        "user_results": .object([
+                                                                            "result": .object([
+                                                                                "legacy": .object([
+                                                                                    "screen_name": .string("compiler_dev"),
+                                                                                    "name": .string("Compiler Dev"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "legacy": .object([
+                                                                        "created_at": .string("2026-12-13T18:45:00.000Z"),
+                                                                        "full_text": .string("Zero-dependency QuickJS worker reference with bounded memory and CPU timers."),
+                                                                        "reply_count": .int(9),
+                                                                        "retweet_count": .int(31),
+                                                                        "favorite_count": .int(240),
+                                                                        "bookmark_count": .int(112),
+                                                                        "entities": .object([
+                                                                            "urls": .array([
+                                                                                .object(["expanded_url": .string("https://example.com/quickjs-sandbox")]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                    "views": .object(["count": .string("11200")]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 1,
+            expectedOutput: .object([
+                "items": .array([
+                    .object([
+                        "id": .string("1900300000000000010"),
+                        "authorHandle": .string("compiler_dev"),
+                        "authorName": .string("Compiler Dev"),
+                        "createdAt": .string("2026-12-13T18:45:00.000Z"),
+                        "text": .string("Zero-dependency QuickJS worker reference with bounded memory and CPU timers."),
+                        "permalink": .string("https://x.com/compiler_dev/status/1900300000000000010"),
+                        "externalUrls": .array([.string("https://example.com/quickjs-sandbox")]),
+                        "metrics": .object([
+                            "replies": .int(9),
+                            "reposts": .int(31),
+                            "likes": .int(240),
+                            "bookmarks": .int(112),
+                            "views": .int(11200),
+                        ]),
+                    ]),
+                ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "dom_bookmarks_empty",
+            mode: "project_dom",
+            params: ["maxItems": .int(30)],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "articles": .array([]),
+            ]),
+            expectedInspectedCount: 0,
+            expectedOutput: .object(["items": .array([])])
+        ),
+    ]
+
+    private static let xPostCreateFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "readback_applied",
+            mode: "verify_readback",
+            params: [
+                "text": .string("Shipping deterministic site capabilities for isolated WebKit profiles."),
+            ],
+            rawPayload: .object([
+                "dispatchResponse": .null,
+                "domReadback": .object([
+                    "toastText": .string("Your post was sent."),
+                    "toastStatusUrl": .string("https://x.com/builder_a/status/1900400000000000099"),
+                    "matchingArticleId": .string("1900400000000000099"),
+                    "matchingPermalink": .string("https://x.com/builder_a/status/1900400000000000099"),
+                    "matchingSnippet": .string("Shipping deterministic site capabilities for isolated WebKit profiles."),
+                    "composerOpen": .bool(false),
+                    "composerError": .string(""),
+                ]),
+            ]),
+            expectedOutput: .object([
+                "status": .string("applied"),
+                "output": .object([
+                    "tweetId": .string("1900400000000000099"),
+                    "permalink": .string("https://x.com/builder_a/status/1900400000000000099"),
+                    "text": .string("Shipping deterministic site capabilities for isolated WebKit profiles."),
+                ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "readback_unknown",
+            mode: "verify_readback",
+            params: [
+                "text": .string("Shipping deterministic site capabilities for isolated WebKit profiles."),
+            ],
+            rawPayload: .object([
+                "dispatchResponse": .null,
+                "domReadback": .object([
+                    "toastText": .string(""),
+                    "toastStatusUrl": .string(""),
+                    "matchingArticleId": .string(""),
+                    "matchingPermalink": .string(""),
+                    "matchingSnippet": .string(""),
+                    "composerOpen": .bool(false),
+                    "composerError": .string(""),
+                ]),
+            ]),
+            expectedOutput: .object([
+                "status": .string("unknown"),
+                "output": .null,
+                "reason": .string("Readback did not observe a created status link or validation error."),
+            ])
+        ),
+    ]
+
+    private static let ahrefsExpectedOutput: JSONValue = .object([
+        "country": .string("us"),
+        "keywords": .array([
+            .object([
+                "keyword": .string("headless browser automation"),
+                "volume": .int(5400),
+                "difficulty": .int(38),
+                "cpc": .double(3.45),
+                "clicks": .int(4100),
+                "parentTopic": .string("browser automation"),
+            ]),
+            .object([
+                "keyword": .string("webkit profile isolation"),
+                "volume": .int(620),
+                "difficulty": .int(19),
+                "cpc": .double(1.85),
+                "clicks": .int(490),
+                "parentTopic": .string("webkit session"),
+            ]),
+        ]),
+    ])
+
+    private static let ahrefsKeywordsFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "network_keywords_json",
+            mode: "project_network",
+            params: [
+                "country": .string("us"),
+                "maxRows": .int(25),
+            ],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://app.ahrefs.com/v4/keKeywordsOverview"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "country": .string("us"),
+                        "data": .object([
+                            "rows": .array([
+                                .object([
+                                    "keyword": .string("headless browser automation"),
+                                    "volume": .int(5400),
+                                    "difficulty": .int(38),
+                                    "cpc": .double(3.45),
+                                    "clicks": .int(4100),
+                                    "parent_topic": .string("browser automation"),
+                                ]),
+                                .object([
+                                    "keyword": .string("webkit profile isolation"),
+                                    "volume": .int(620),
+                                    "difficulty": .int(19),
+                                    "cpc": .double(1.85),
+                                    "clicks": .int(490),
+                                    "parent_topic": .string("webkit session"),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 2,
+            expectedOutput: ahrefsExpectedOutput
+        ),
+        CapabilityFixture(
+            name: "dom_keywords_table",
+            mode: "project_dom",
+            params: [
+                "country": .string("us"),
+                "maxRows": .int(25),
+            ],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "headers": .array([
+                    .string("Keyword"),
+                    .string("KD"),
+                    .string("Volume"),
+                    .string("CPC"),
+                    .string("Clicks"),
+                    .string("Parent topic"),
+                ]),
+                "rows": .array([
+                    .array([
+                        .string("headless browser automation"),
+                        .string("38"),
+                        .string("5.4K"),
+                        .string("$3.45"),
+                        .string("4.1K"),
+                        .string("browser automation"),
+                    ]),
+                    .array([
+                        .string("webkit profile isolation"),
+                        .string("19"),
+                        .string("620"),
+                        .string("$1.85"),
+                        .string("490"),
+                        .string("webkit session"),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 2,
+            expectedOutput: ahrefsExpectedOutput
+        ),
+    ]
+
+    private static let gscExpectedOutput: JSONValue = .object([
+        "queries": .array([
+            .object([
+                "query": .string("macos webkit automation"),
+                "clicks": .int(320),
+                "impressions": .int(4000),
+                "ctr": .double(0.08),
+                "position": .double(2.4),
+            ]),
+            .object([
+                "query": .string("isolated browser profile cli"),
+                "clicks": .int(90),
+                "impressions": .int(1440),
+                "ctr": .double(0.0625),
+                "position": .double(5.8),
+            ]),
+        ]),
+    ])
+
+    private static let gscPerformanceQueriesFixtures: [CapabilityFixture] = [
+        CapabilityFixture(
+            name: "network_gsc_rows",
+            mode: "project_network",
+            params: ["maxRows": .int(25)],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://search.google.com/search-console/performance/search-analytics/data"),
+                    "method": .string("POST"),
+                    "status": .int(200),
+                    "body": .object([
+                        "rows": .array([
+                            .object([
+                                "keys": .array([.string("macos webkit automation")]),
+                                "clicks": .int(320),
+                                "impressions": .int(4000),
+                                "ctr": .double(0.08),
+                                "position": .double(2.4),
+                            ]),
+                            .object([
+                                "keys": .array([.string("isolated browser profile cli")]),
+                                "clicks": .int(90),
+                                "impressions": .int(1440),
+                                "ctr": .double(0.0625),
+                                "position": .double(5.8),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 2,
+            expectedOutput: gscExpectedOutput
+        ),
+        CapabilityFixture(
+            name: "dom_gsc_table",
+            mode: "project_dom",
+            params: ["maxRows": .int(25)],
+            rawPayload: .object([
+                "containerFound": .bool(true),
+                "headers": .array([
+                    .string("Top queries"),
+                    .string("Clicks"),
+                    .string("Impressions"),
+                    .string("CTR"),
+                    .string("Position"),
+                ]),
+                "rows": .array([
+                    .array([
+                        .string("macos webkit automation"),
+                        .string("320"),
+                        .string("4,000"),
+                        .string("8%"),
+                        .string("2.4"),
+                    ]),
+                    .array([
+                        .string("isolated browser profile cli"),
+                        .string("90"),
+                        .string("1,440"),
+                        .string("6.25%"),
+                        .string("5.8"),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 2,
+            expectedOutput: gscExpectedOutput
+        ),
+    ]
+}

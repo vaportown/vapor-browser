@@ -61,6 +61,33 @@ final class HistorySQLite {
                 CREATE TABLE IF NOT EXISTS browser_reads(key TEXT PRIMARY KEY, signature TEXT NOT NULL,
                     state TEXT NOT NULL, result TEXT, reason TEXT, created INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS browser_reads_age ON browser_reads(created);
+                CREATE TABLE IF NOT EXISTS site_capability_receipts(
+                    key TEXT PRIMARY KEY,
+                    signature TEXT NOT NULL,
+                    capability TEXT NOT NULL,
+                    profile TEXT NOT NULL,
+                    origin TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    receipt_json TEXT NOT NULL,
+                    created INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS site_capability_receipts_age ON site_capability_receipts(created);
+                CREATE TABLE IF NOT EXISTS site_capability_writes(
+                    plan_id TEXT PRIMARY KEY,
+                    receipt_key TEXT NOT NULL UNIQUE,
+                    capability TEXT NOT NULL,
+                    revision_digest TEXT NOT NULL,
+                    profile TEXT NOT NULL,
+                    origin TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    phase TEXT NOT NULL,
+                    params_json TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    created INTEGER NOT NULL,
+                    updated INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS site_capability_writes_fence
+                    ON site_capability_writes(origin, subject, capability, phase);
                 """)
         }
     }
