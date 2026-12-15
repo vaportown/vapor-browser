@@ -100,8 +100,10 @@ on this Mac. Check the CPU, macOS version, and installed copies,
 including the helper inside Vapor for Mac. Reuse a working copy.
 If the machine is unsupported or a copy needs repair, stop.
 For a fresh install, inspect the repository’s scripts/install.sh
-and run it with --from-release --no-agent-rules. Run the installed
-binary with --version and show me its path.
+and its app and CLI destinations, including any overrides.
+Stop before replacing a file, link, or app. Otherwise run it
+with --from-release --no-agent-rules. Check the installed binary
+with --version and show me its path.
 Leave agent settings, login items, profiles, and sign-ins alone.
 Show me the next step for trying a public page.
 ```

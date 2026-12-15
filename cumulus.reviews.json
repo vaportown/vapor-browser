@@ -20,8 +20,8 @@
   "browser.install": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "At 361b27d, traced scripts/install.sh through both build and release branches and the version, app, and link overrides. Verified the 0.9.4 checksum, signature, stapled ticket, arm64 binary, town.vapor.browser bundle, default symlink, and embedded skill in a temporary home. Interrupted and corrupted downloads failed before installation.",
-    "fingerprint": "948b6c2e2a8b5ed1a35c5250a988e45ea27e4a21fbab6ef542655473438dcd72"
+    "evidence": "At 361b27d, traced scripts/install.sh through both build and release branches and --version, APP_DIR, INSTALL_DIR, and the CLI overrides. Verified the 0.9.4 checksum, signature, stapled ticket, arm64 binary, town.vapor.browser bundle, default symlink, and embedded skill in a temporary home. Interrupted and corrupted downloads failed before installation.",
+    "fingerprint": "bc58c49c70c1228025c2a90b5534227700175b3094e73e783c23ef0deed11067"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -75,7 +75,7 @@
     "assessment": "supported",
     "date": "2026-12-15",
     "evidence": "At 361b27d, AgentSetupTests passed. Checked the installer and CLI flag handling. In disposable homes, 0.9.4 left preferences alone with --no-agent-rules. Default detection picked two installed agents, --agent claude selected one, and --agent all selected three. Both previews left files unchanged. Removal preserved the sample instructions.",
-    "fingerprint": "fdcfd363470243432ab158a4a8b40f171acb512b1346184f2554ceaf65683559"
+    "fingerprint": "e1f1c783fa3b6cd9478a0019e92c0f68a3039deabc0c497408cfc7eea9a74da1"
   },
   "browser.setup-files": {
     "assessment": "supported",
