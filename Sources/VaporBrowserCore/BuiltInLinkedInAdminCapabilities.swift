@@ -50,14 +50,21 @@ extension BuiltInCapabilities {
                     CapabilityUIStep(
                         kind: .waitFor,
                         locator: SemanticLocator(
-                            cssSelector: ".msg-conversations-container__conversations-list, .msg-conversation-listitem, .org-inbox-scaffold__list, .org-inbox-thread__container, .msg-s-message-list, .msg-form__contenteditable, textarea.org-inbox-thread-footer__contenteditable"
+                            cssSelector: "main .msg-conversations-container__conversations-list, main .msg-conversation-listitem, .org-inbox-scaffold__list, .org-inbox-thread__container"
                         ),
                         settleMs: 1_000,
                         timeoutMs: 10_000
                     ),
                     CapabilityUIStep(
                         kind: .waitFor,
-                        locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin']"),
+                        locator: SemanticLocator(cssSelector: ".org-inbox-scaffold__list, .org-inbox-thread__container"),
+                        settleMs: 100,
+                        timeoutMs: 8_000,
+                        whenParam: "companyId"
+                    ),
+                    CapabilityUIStep(
+                        kind: .waitFor,
+                        locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin/inbox']"),
                         settleMs: 100,
                         timeoutMs: 8_000,
                         whenParam: "companyId"
@@ -322,14 +329,21 @@ extension BuiltInCapabilities {
                     CapabilityUIStep(
                         kind: .waitFor,
                         locator: SemanticLocator(
-                            cssSelector: ".msg-s-message-list, .msg-s-message-list-content, .org-inbox-thread__container, .msg-form__contenteditable, textarea.org-inbox-thread-footer__contenteditable"
+                            cssSelector: "main .msg-s-message-list, main .msg-s-message-list-content, main .msg-form__contenteditable, .org-inbox-thread__container"
                         ),
                         settleMs: 1_000,
                         timeoutMs: 10_000
                     ),
                     CapabilityUIStep(
                         kind: .waitFor,
-                        locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin']"),
+                        locator: SemanticLocator(cssSelector: ".org-inbox-thread__container"),
+                        settleMs: 100,
+                        timeoutMs: 8_000,
+                        whenParam: "companyId"
+                    ),
+                    CapabilityUIStep(
+                        kind: .waitFor,
+                        locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin/inbox']"),
                         settleMs: 100,
                         timeoutMs: 8_000,
                         whenParam: "companyId"
@@ -485,32 +499,82 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: ".msg-form__contenteditable[role='textbox'], textarea.org-inbox-thread-footer__contenteditable"
+                        cssSelector: ".msg-form__contenteditable[role='textbox']",
+                        scopeSelector: "main"
                     ),
                     settleMs: 300,
-                    timeoutMs: 12_000
+                    timeoutMs: 12_000,
+                    whenParam: "mailboxScope",
+                    whenEquals: "personal"
+                ),
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(
+                        cssSelector: "textarea.org-inbox-thread-footer__contenteditable",
+                        scopeSelector: ".org-inbox-thread__container"
+                    ),
+                    settleMs: 300,
+                    timeoutMs: 12_000,
+                    whenParam: "mailboxScope",
+                    whenEquals: "company"
                 ),
                 CapabilityUIStep(
                     kind: .attachFiles,
-                    locator: SemanticLocator(cssSelector: "input.msg-form__attachment-upload-input[type='file']"),
-                    value: ".msg-form__attachment-preview, .msg-form__attachments-container img, .msg-form__attachment-thumbnail, button.msg-form__send-button:not([disabled]), .org-inbox-thread__container button.artdeco-button--primary:not([disabled])",
+                    locator: SemanticLocator(
+                        cssSelector: "input.msg-form__attachment-upload-input[type='file']",
+                        scopeSelector: "main"
+                    ),
+                    value: "main .msg-form__attachment-preview, main .msg-form__attachments-container img, main .msg-form__attachment-thumbnail, main button.msg-form__send-button:not([disabled])",
                     settleMs: 600,
                     timeoutMs: 25_000,
+                    whenParam: "mailboxScope",
+                    whenEquals: "personal",
+                    onlyWhenAttachmentsPresent: true
+                ),
+                CapabilityUIStep(
+                    kind: .attachFiles,
+                    locator: SemanticLocator(
+                        cssSelector: "input.msg-form__attachment-upload-input[type='file']",
+                        scopeSelector: ".org-inbox-thread__container"
+                    ),
+                    value: ".org-inbox-thread__container .msg-form__attachment-preview, .org-inbox-thread__container .msg-form__attachments-container img, .org-inbox-thread__container .msg-form__attachment-thumbnail, .org-inbox-thread__container button.artdeco-button--primary:not([disabled])",
+                    settleMs: 600,
+                    timeoutMs: 25_000,
+                    whenParam: "mailboxScope",
+                    whenEquals: "company",
                     onlyWhenAttachmentsPresent: true
                 ),
                 CapabilityUIStep(
                     kind: .fill,
                     locator: SemanticLocator(
-                        cssSelector: ".msg-form__contenteditable[role='textbox'], textarea.org-inbox-thread-footer__contenteditable"
+                        cssSelector: ".msg-form__contenteditable[role='textbox']",
+                        scopeSelector: "main"
                     ),
                     paramName: "text",
-                    settleMs: 350
+                    settleMs: 350,
+                    whenParam: "mailboxScope",
+                    whenEquals: "personal"
+                ),
+                CapabilityUIStep(
+                    kind: .fill,
+                    locator: SemanticLocator(
+                        cssSelector: "textarea.org-inbox-thread-footer__contenteditable",
+                        scopeSelector: ".org-inbox-thread__container"
+                    ),
+                    paramName: "text",
+                    settleMs: 350,
+                    whenParam: "mailboxScope",
+                    whenEquals: "company"
                 ),
                 CapabilityUIStep(
                     kind: .click,
-                    locator: SemanticLocator(cssSelector: "button.msg-form__send-button"),
+                    locator: SemanticLocator(
+                        cssSelector: "button.msg-form__send-button",
+                        scopeSelector: "main"
+                    ),
                     settleMs: 1_600,
-                    whenSelectorPresent: "button.msg-form__send-button"
+                    whenParam: "sendMode",
+                    whenEquals: "personal_button"
                 ),
                 CapabilityUIStep(
                     kind: .click,
@@ -520,17 +584,30 @@ extension BuiltInCapabilities {
                         scopeSelector: ".org-inbox-thread__container"
                     ),
                     settleMs: 1_600,
-                    whenSelectorPresent: ".org-inbox-thread__container button.artdeco-button--primary",
-                    whenSelectorAbsent: "button.msg-form__send-button"
+                    whenParam: "sendMode",
+                    whenEquals: "company_button"
                 ),
                 CapabilityUIStep(
                     kind: .press,
                     locator: SemanticLocator(
-                        cssSelector: ".msg-form__contenteditable[role='textbox'], textarea.org-inbox-thread-footer__contenteditable"
+                        cssSelector: ".msg-form__contenteditable[role='textbox']",
+                        scopeSelector: "main"
                     ),
                     value: "Enter",
                     settleMs: 1_600,
-                    whenSelectorAbsent: "button.msg-form__send-button, .org-inbox-thread__container button.artdeco-button--primary"
+                    whenParam: "sendMode",
+                    whenEquals: "personal_enter"
+                ),
+                CapabilityUIStep(
+                    kind: .press,
+                    locator: SemanticLocator(
+                        cssSelector: "textarea.org-inbox-thread-footer__contenteditable",
+                        scopeSelector: ".org-inbox-thread__container"
+                    ),
+                    value: "Enter",
+                    settleMs: 1_600,
+                    whenParam: "sendMode",
+                    whenEquals: "company_enter"
                 ),
             ],
             writePreflightDomJS: linkedInDmSendPreflightDomJS,
@@ -550,6 +627,7 @@ extension BuiltInCapabilities {
                         "pageMatchesThread": .bool(true),
                         "composerFound": .bool(true),
                         "composerDisabled": .bool(false),
+                        "hasSendButton": .bool(true),
                         "fileInputFound": .bool(true),
                         "recipientName": .string("Grace Hopper"),
                         "companyName": .string(""),
@@ -560,6 +638,8 @@ extension BuiltInCapabilities {
                     "resolved": .object([
                         "threadId": .string("2-MTcwMDAwMDAwMDAwMA=="),
                         "mailbox": .string("personal"),
+                        "mailboxScope": .string("personal"),
+                        "sendMode": .string("personal_button"),
                     ]),
                     "summaryDetail": .string("LinkedIn DM to Grace Hopper"),
                 ])
@@ -1010,7 +1090,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .fill,
                     locator: SemanticLocator(
-                        placeholder: "Search connections by name",
+                        cssSelector: "input[placeholder='Search connections by name'], input[aria-label*='Search connections' i]",
                         scopeSelector: ".org-invite-to-follow-picker__modal"
                     ),
                     paramName: "query",
@@ -1029,7 +1109,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button.artdeco-button--primary:not([disabled])",
+                        cssSelector: "button.artdeco-button--primary:not([disabled]):not([aria-disabled='true'])",
                         scopeSelector: ".org-invite-to-follow-picker__modal"
                     ),
                     settleMs: 1_800
@@ -1185,15 +1265,14 @@ extension BuiltInCapabilities {
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .waitFor,
-                    locator: SemanticLocator(cssSelector: "a[href*='share=true'], .share-box-v2__modal"),
+                    locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin'][href*='share=true']"),
                     settleMs: 300,
                     timeoutMs: 12_000
                 ),
                 CapabilityUIStep(
                     kind: .click,
-                    locator: SemanticLocator(cssSelector: "a[href*='share=true']"),
-                    settleMs: 1_200,
-                    whenSelectorAbsent: ".share-box-v2__modal"
+                    locator: SemanticLocator(cssSelector: "a[href*='/company/{{companyId}}/admin'][href*='share=true']"),
+                    settleMs: 1_200
                 ),
                 CapabilityUIStep(
                     kind: .waitFor,
@@ -1211,7 +1290,8 @@ extension BuiltInCapabilities {
                         scopeSelector: ".share-box-v2__modal"
                     ),
                     settleMs: 800,
-                    onlyWhenAttachmentsPresent: true
+                    onlyWhenAttachmentsPresent: true,
+                    suppressFilePicker: true
                 ),
                 CapabilityUIStep(
                     kind: .waitFor,
@@ -1248,9 +1328,18 @@ extension BuiltInCapabilities {
                     settleMs: 400
                 ),
                 CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(
+                        cssSelector: "button.share-actions__primary-action:not([disabled]):not([aria-disabled='true'])",
+                        scopeSelector: ".share-box-v2__modal"
+                    ),
+                    settleMs: 100,
+                    timeoutMs: 10_000
+                ),
+                CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button.share-actions__primary-action",
+                        cssSelector: "button.share-actions__primary-action:not([disabled]):not([aria-disabled='true'])",
                         scopeSelector: ".share-box-v2__modal"
                     ),
                     settleMs: 2_000
@@ -1421,13 +1510,23 @@ extension BuiltInCapabilities {
       }
       return null;
     }
+    function toFiniteIntOrNull(v) {
+      if (v === null || v === undefined || typeof v === 'boolean') return null;
+      if (typeof v === 'string' && v.trim() === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.floor(n) : null;
+    }
     function urlMatchesMailbox(decodedUrl, companyId) {
       if (companyId) {
         if (/fsd_pageMailbox:[0-9]+/.test(decodedUrl)) return true;
         const re = new RegExp('(?:fsd_company|company|fsd_organizationalPage|organizationalPage):' + companyId + '(?:[^0-9]|$)');
         return re.test(decodedUrl);
       }
-      return !/(?:fsd_pageMailbox|fsd_company|fsd_organizationalPage):[0-9]+/.test(decodedUrl);
+      return !/(?:fsd_pageMailbox|fsd_company|company|fsd_organizationalPage|organizationalPage):[0-9]+/.test(decodedUrl);
+    }
+    function extractPageMailboxId(decodedUrl) {
+      const m = decodedUrl.match(/fsd_pageMailbox:([0-9]+)/);
+      return m && m[1] ? m[1] : '';
     }
     function pathMatchesLinkedInThread(pathname, threadId, companyId) {
       const p = safeDecode(pathname);
@@ -1451,6 +1550,14 @@ extension BuiltInCapabilities {
     };
     const safeDecodePath = () => {
       try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }
+    };
+    const matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {
+      if (!/^[0-9]{1,20}$/.test(companyId)) return false;
+      const m = decodedPath.match(/^\/company\/([0-9]{1,20})\/admin(\/.*)?$/);
+      if (!m || m[1] !== companyId) return false;
+      if (!requiredSubpath) return true;
+      const rest = m[2] || '';
+      return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');
     };
     const findVisibleErrorAlert = () => {
       const els = Array.from(document.querySelectorAll('[role="alert"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);
@@ -1481,17 +1588,28 @@ extension BuiltInCapabilities {
     const companyId = String((params && params.companyId) || '').trim();
     const decodedPath = safeDecodePath();
     const pageMatchesMailbox = companyId
-      ? new RegExp('^/company/' + companyId + '/admin/inbox(?:/|$)').test(decodedPath)
+      ? matchesCompanyAdminPath(decodedPath, companyId, '/inbox')
       : /^\/messaging(?:\/|$)/.test(decodedPath);
 
-    const listEl = document.querySelector('.msg-conversations-container__conversations-list')
-      || document.querySelector('.org-inbox-scaffold__list')
-      || document.querySelector('ul[aria-label*="Messaging" i]')
-      || document.querySelector('.msg-conversation-listitem');
+    const scopeRoot = companyId
+      ? (document.querySelector('.org-inbox-scaffold, .org-inbox-scaffold__list, .org-inbox-thread__container') || document.querySelector('main'))
+      : document.querySelector('main');
+    const notOverlay = (el) => Boolean(el && !el.closest('#msg-overlay'));
+    const listEl = scopeRoot
+      ? (Array.from(scopeRoot.querySelectorAll(
+          companyId
+            ? '.org-inbox-scaffold__list, .org-inbox-thread__container, ul[aria-label*="Messaging" i], .msg-conversation-listitem'
+            : '.msg-conversations-container__conversations-list, ul[aria-label*="Messaging" i], .msg-conversation-listitem'
+        )).find(notOverlay) || null)
+      : null;
     const containerFound = Boolean(
-      listEl || document.querySelector('.msg-s-message-list, .org-inbox-thread__container')
+      listEl || (scopeRoot && Array.from(scopeRoot.querySelectorAll(
+        companyId ? '.org-inbox-thread__container' : '.msg-s-message-list'
+      )).some(notOverlay))
     );
-    const rows = Array.from(document.querySelectorAll('li.msg-conversation-listitem'));
+    const rows = scopeRoot
+      ? Array.from(scopeRoot.querySelectorAll('li.msg-conversation-listitem')).filter(notOverlay)
+      : [];
     const items = [];
     for (const row of rows) {
       const nameEl = row.querySelector('.msg-conversation-listitem__participant-names, h3');
@@ -1541,6 +1659,8 @@ extension BuiltInCapabilities {
       if (envelope.mode === 'project_network') {
         const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
         const byId = new Map();
+        const matchedPageMailboxes = new Set();
+        let sawExplicitCompanyUrn = false;
         let sawValidContainer = false;
         for (const ex of exchanges) {
           if (!ex || Number(ex.status) !== 200 || !ex.body || typeof ex.body !== 'object') continue;
@@ -1549,6 +1669,12 @@ extension BuiltInCapabilities {
           if (!urlMatchesMailbox(decodedUrl, companyId)) continue;
           const elements = findElementsByKeyPrefix(ex.body.data, 'messengerConversations');
           if (!Array.isArray(elements)) continue;
+          if (companyId) {
+            const pmb = extractPageMailboxId(decodedUrl);
+            if (pmb) matchedPageMailboxes.add(pmb);
+            const explicitRe = new RegExp('(?:fsd_company|company|fsd_organizationalPage|organizationalPage):' + companyId + '(?:[^0-9]|$)');
+            if (explicitRe.test(decodedUrl)) sawExplicitCompanyUrn = true;
+          }
           sawValidContainer = true;
           for (const c of elements) {
             if (!c || typeof c !== 'object') continue;
@@ -1598,6 +1724,9 @@ extension BuiltInCapabilities {
         }
         if (!sawValidContainer) {
           return { ok: false, reason: 'linkedin_dm_inbox_schema_drift' };
+        }
+        if (companyId && matchedPageMailboxes.size > 1 && !sawExplicitCompanyUrn) {
+          return { ok: false, reason: 'ambiguous_company_page_mailbox' };
         }
         let items = Array.from(byId.values());
         items.sort((a, b) => (b.lastActivityMs || 0) - (a.lastActivityMs || 0));
@@ -1677,9 +1806,23 @@ extension BuiltInCapabilities {
       pageMatchesThread = Boolean(m && m[1] === threadId);
     }
 
-    const listEl = document.querySelector('.msg-s-message-list, .msg-s-message-list-content, .org-inbox-thread__container');
-    const containerFound = Boolean(listEl || document.querySelector('.msg-form__contenteditable, textarea.org-inbox-thread-footer__contenteditable'));
-    const eventEls = Array.from(document.querySelectorAll('li.msg-s-message-list__event'));
+    const scopeRoot = companyId
+      ? document.querySelector('.org-inbox-thread__container')
+      : document.querySelector('main');
+    const notOverlay = (el) => Boolean(el && !el.closest('#msg-overlay'));
+    const listEl = scopeRoot
+      ? (companyId
+        ? scopeRoot
+        : (Array.from(scopeRoot.querySelectorAll('.msg-s-message-list, .msg-s-message-list-content')).find(notOverlay) || null))
+      : null;
+    const containerFound = Boolean(
+      listEl || (scopeRoot && Array.from(scopeRoot.querySelectorAll(
+        companyId ? 'textarea.org-inbox-thread-footer__contenteditable' : '.msg-form__contenteditable'
+      )).some(notOverlay))
+    );
+    const eventEls = scopeRoot
+      ? Array.from(scopeRoot.querySelectorAll('li.msg-s-message-list__event')).filter(notOverlay)
+      : [];
     let currentSender = '';
     let currentHandle = '';
     let currentProfileUrl = '';
@@ -1740,6 +1883,8 @@ extension BuiltInCapabilities {
       if (envelope.mode === 'project_network') {
         const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
         const byId = new Map();
+        const matchedPageMailboxes = new Set();
+        let sawExplicitCompanyUrn = false;
         let sawValidContainer = false;
         const escapedTid = threadId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const tidRe = new RegExp('(?:^|[:,/(])' + escapedTid + '(?:$|[,)/&])');
@@ -1752,6 +1897,12 @@ extension BuiltInCapabilities {
           if (!urlMatchesMailbox(decodedUrl, companyId)) continue;
           const elements = findElementsByKeyPrefix(ex.body.data, 'messengerMessages');
           if (!Array.isArray(elements)) continue;
+          if (companyId) {
+            const pmb = extractPageMailboxId(decodedUrl);
+            if (pmb) matchedPageMailboxes.add(pmb);
+            const explicitRe = new RegExp('(?:fsd_company|company|fsd_organizationalPage|organizationalPage):' + companyId + '(?:[^0-9]|$)');
+            if (explicitRe.test(decodedUrl)) sawExplicitCompanyUrn = true;
+          }
           sawValidContainer = true;
           for (const m of elements) {
             if (!m || typeof m !== 'object') continue;
@@ -1776,6 +1927,9 @@ extension BuiltInCapabilities {
         }
         if (!sawValidContainer) {
           return { ok: false, reason: 'linkedin_dm_thread_schema_drift' };
+        }
+        if (companyId && matchedPageMailboxes.size > 1 && !sawExplicitCompanyUrn) {
+          return { ok: false, reason: 'ambiguous_company_page_mailbox' };
         }
         const messages = Array.from(byId.values());
         messages.sort((a, b) => (a.deliveredAtMs || 0) - (b.deliveredAtMs || 0));
@@ -1833,9 +1987,18 @@ extension BuiltInCapabilities {
     const threadId = String((params && params.threadId) || '').trim();
     const companyId = String((params && params.companyId) || '').trim();
 
-    const composerSelector = '.msg-form__contenteditable[role="textbox"], textarea.org-inbox-thread-footer__contenteditable';
+    const getScopeRoot = () => (
+      companyId
+        ? document.querySelector('.org-inbox-thread__container')
+        : document.querySelector('main')
+    );
+    const composerSelector = companyId
+      ? 'textarea.org-inbox-thread-footer__contenteditable'
+      : '.msg-form__contenteditable[role="textbox"]';
+
     for (let i = 0; i < 16; i += 1) {
-      if (document.querySelector(composerSelector)) break;
+      const sr = getScopeRoot();
+      if (sr && sr.querySelector(composerSelector)) break;
       await new Promise((r) => setTimeout(r, 250));
     }
 
@@ -1843,24 +2006,38 @@ extension BuiltInCapabilities {
     let pageMatchesThread = false;
     if (companyId) {
       const m = decodedPath.match(/^\/company\/([0-9]+)\/admin\/inbox\/thread\/([^/?#]+)\/?$/);
-      pageMatchesThread = Boolean(m && m[1] === companyId && m[2] === threadId);
+      pageMatchesThread = Boolean(/^[0-9]{1,20}$/.test(companyId) && m && m[1] === companyId && m[2] === threadId);
     } else {
       const m = decodedPath.match(/^\/messaging\/thread\/([^/?#]+)\/?$/);
       pageMatchesThread = Boolean(m && m[1] === threadId);
     }
 
-    const composer = document.querySelector(composerSelector);
+    const scopeRoot = getScopeRoot();
+    const composer = scopeRoot ? scopeRoot.querySelector(composerSelector) : null;
     const composerFound = Boolean(composer && isVisibleEl(composer));
     const composerDisabled = Boolean(
       composer && (composer.disabled || composer.getAttribute('aria-disabled') === 'true' || composer.getAttribute('contenteditable') === 'false')
     );
-    const fileInputFound = Boolean(document.querySelector('input.msg-form__attachment-upload-input[type="file"]'));
+    const fileInputFound = Boolean(scopeRoot && scopeRoot.querySelector('input.msg-form__attachment-upload-input[type="file"]'));
+    let hasSendButton = false;
+    if (scopeRoot) {
+      if (companyId) {
+        hasSendButton = Array.from(scopeRoot.querySelectorAll('button.artdeco-button--primary')).some(
+          (b) => /^send$/i.test(String(b.innerText || '').trim()) && isVisibleEl(b)
+        );
+      } else {
+        const personalBtn = scopeRoot.querySelector('button.msg-form__send-button');
+        hasSendButton = Boolean(personalBtn && isVisibleEl(personalBtn));
+      }
+    }
 
-    const recipientEl = document.querySelector('#thread-detail-jump-target')
-      || document.querySelector('.org-inbox-thread__title-bar-title')
-      || document.querySelector('.org-inbox-thread__link-to-profile')
-      || document.querySelector('.msg-entity-lockup__entity-title')
-      || document.querySelector('.msg-thread__link-to-profile');
+    const recipientEl = scopeRoot
+      ? (scopeRoot.querySelector('#thread-detail-jump-target')
+        || scopeRoot.querySelector('.org-inbox-thread__title-bar-title')
+        || scopeRoot.querySelector('.org-inbox-thread__link-to-profile')
+        || scopeRoot.querySelector('.msg-entity-lockup__entity-title')
+        || scopeRoot.querySelector('.msg-thread__link-to-profile'))
+      : null;
     const recipientName = recipientEl ? String(recipientEl.innerText || '').split(/\n+/)[0].trim() : '';
 
     let companyName = '';
@@ -1880,6 +2057,7 @@ extension BuiltInCapabilities {
       pageMatchesThread,
       composerFound,
       composerDisabled,
+      hasSendButton,
       fileInputFound,
       recipientName,
       companyName
@@ -1888,6 +2066,7 @@ extension BuiltInCapabilities {
 
     private static let linkedInDmSendReadbackDomJS: String = linkedInDomHelperJS + #"""
     const sentText = String((params && params.text) || '').trim();
+    const companyId = String((params && params.companyId) || '').trim();
     const snippet = sentText.slice(0, 64).toLowerCase();
 
     let composerPresent = false;
@@ -1895,21 +2074,30 @@ extension BuiltInCapabilities {
     let messageFound = false;
     let errorAlert = '';
 
-    const composerSelector = '.msg-form__contenteditable[role="textbox"], textarea.org-inbox-thread-footer__contenteditable';
+    const composerSelector = companyId
+      ? 'textarea.org-inbox-thread-footer__contenteditable'
+      : '.msg-form__contenteditable[role="textbox"]';
     for (let attempt = 0; attempt < 8; attempt += 1) {
       messageFound = false;
       errorAlert = '';
-      const composer = document.querySelector(composerSelector);
+      const scopeRoot = companyId
+        ? document.querySelector('.org-inbox-thread__container')
+        : document.querySelector('main');
+      const composer = scopeRoot ? scopeRoot.querySelector(composerSelector) : null;
       composerPresent = Boolean(composer);
       const rawComposerText = composer
         ? (typeof composer.value === 'string' ? composer.value : String(composer.innerText || ''))
         : '';
       composerCleared = Boolean(composer && rawComposerText.replace(/\u00a0/g, ' ').trim().length === 0);
 
-      const bodies = Array.from(
-        document.querySelectorAll('li.msg-s-message-list__event .msg-s-event-listitem__body, .org-inbox-thread__container .msg-s-event-listitem__body, .org-inbox-thread__container p')
-      );
-      const tail = bodies.slice(-8);
+      const rawBodies = scopeRoot
+        ? Array.from(scopeRoot.querySelectorAll(
+          companyId
+            ? '.msg-s-event-listitem__body, [class*="message"] p, [class*="event-listitem"] p'
+            : 'li.msg-s-message-list__event .msg-s-event-listitem__body'
+        )).filter((el) => !el.closest('footer, form, .msg-form__contenteditable, textarea, .org-inbox-thread__title-bar'))
+        : [];
+      const tail = rawBodies.slice(-8);
       for (let i = tail.length - 1; i >= 0; i -= 1) {
         const txt = String(tail[i].innerText || '').trim().toLowerCase();
         if (snippet && txt.includes(snippet)) {
@@ -1975,9 +2163,13 @@ extension BuiltInCapabilities {
         const detail = companyId
           ? ('LinkedIn company inbox (' + (companyLabel || companyId) + ') DM to ' + recipient)
           : ('LinkedIn DM to ' + recipient);
+        const mailboxScope = companyId ? 'company' : 'personal';
+        const sendMode = dom.hasSendButton === true
+          ? (companyId ? 'company_button' : 'personal_button')
+          : (companyId ? 'company_enter' : 'personal_enter');
         return {
           ok: true,
-          resolved: { threadId, mailbox },
+          resolved: { threadId, mailbox, mailboxScope, sendMode },
           summaryDetail: detail
         };
       }
@@ -2085,17 +2277,21 @@ extension BuiltInCapabilities {
       if (envelope.mode === 'project_network') {
         const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
         let sawValid = false;
+        let sawExpectedElements = false;
         const byId = new Map();
 
         for (const ex of exchanges) {
           if (!ex || Number(ex.status) !== 200 || !ex.body || typeof ex.body !== 'object') continue;
           const body = ex.body;
           const included = Array.isArray(body.included) ? body.included : null;
-          const dataElements = body.data && Array.isArray(body.data['*elements'])
-            ? body.data['*elements']
-            : (Array.isArray(body.elements) ? body.elements : null);
-          if (!included && !dataElements) continue;
+          const starElements = body.data && Array.isArray(body.data['*elements']) ? body.data['*elements'] : null;
+          const rawElements = Array.isArray(body.elements) ? body.elements : null;
+          if (!included && !starElements && !rawElements) continue;
           sawValid = true;
+          if ((starElements && starElements.length > 0) || (rawElements && rawElements.length > 0)) {
+            sawExpectedElements = true;
+          }
+          const allowedUrns = starElements ? new Set(starElements.map((u) => String(u || ''))) : null;
 
           const followingByUrn = {};
           const followingById = {};
@@ -2104,21 +2300,24 @@ extension BuiltInCapabilities {
             const t = String(item.$type || '');
             if (t.includes('FollowingInfo')) {
               const urn = String(item.entityUrn || '');
-              const count = Number(item.followerCount);
-              if (Number.isFinite(count)) {
-                if (urn) followingByUrn[urn] = Math.floor(count);
+              const count = toFiniteIntOrNull(item.followerCount);
+              if (count !== null) {
+                if (urn) followingByUrn[urn] = count;
                 const idm = urn.match(/:([0-9]{1,20})$/);
-                if (idm && idm[1]) followingById[idm[1]] = Math.floor(count);
+                if (idm && idm[1]) followingById[idm[1]] = count;
               }
             }
           }
 
-          const candidates = (included || []).concat(Array.isArray(body.elements) ? body.elements : []);
+          const candidates = (included || []).concat(rawElements || []);
           for (const item of candidates) {
             if (!item || typeof item !== 'object') continue;
             const t = String(item.$type || '');
             const urn = String(item.entityUrn || '');
             if (!t.includes('organization.Company') && !/^urn:li:(?:fs_normalized_company|fsd_company|company):[0-9]+$/.test(urn)) {
+              continue;
+            }
+            if (allowedUrns && !allowedUrns.has(urn)) {
               continue;
             }
             const idm = urn.match(/:([0-9]{1,20})$/);
@@ -2127,14 +2326,11 @@ extension BuiltInCapabilities {
             const slug = String(item.universalName || '').trim();
             const name = String(item.name || slug || companyId).trim();
             const followRef = String(item['*followingInfo'] || '');
+            const inlineFollowerCount = item.followingInfo ? toFiniteIntOrNull(item.followingInfo.followerCount) : null;
             const followerCount = (followRef && followingByUrn[followRef] !== undefined)
               ? followingByUrn[followRef]
-              : (followingById[companyId] !== undefined
-                ? followingById[companyId]
-                : (item.followingInfo && Number.isFinite(Number(item.followingInfo.followerCount))
-                  ? Math.floor(Number(item.followingInfo.followerCount))
-                  : null));
-            const staffCount = Number.isFinite(Number(item.staffCount)) ? Math.floor(Number(item.staffCount)) : null;
+              : (followingById[companyId] !== undefined ? followingById[companyId] : inlineFollowerCount);
+            const staffCount = toFiniteIntOrNull(item.staffCount);
             byId.set(companyId, {
               companyId,
               slug,
@@ -2147,7 +2343,7 @@ extension BuiltInCapabilities {
             });
           }
         }
-        if (!sawValid) {
+        if (!sawValid || (sawExpectedElements && byId.size === 0)) {
           return { ok: false, reason: 'linkedin_company_list_schema_drift' };
         }
         const items = Array.from(byId.values()).slice(0, maxItems);
@@ -2164,9 +2360,6 @@ extension BuiltInCapabilities {
         }
         const raw = envelope.payload || {};
         const rawItems = Array.isArray(raw.items) ? raw.items : [];
-        if (rawItems.length === 0) {
-          return { ok: false, reason: 'linkedin_company_list_dom_unavailable' };
-        }
         const items = rawItems.slice(0, maxItems).map((it) => {
           const cid = validateCompanyId(it && it.companyId);
           return cid ? {
@@ -2180,6 +2373,9 @@ extension BuiltInCapabilities {
             adminUrl: 'https://www.linkedin.com/company/' + cid + '/admin/dashboard/'
           } : null;
         }).filter(Boolean);
+        if (items.length === 0) {
+          return { ok: false, reason: 'linkedin_company_list_dom_unavailable' };
+        }
         return {
           ok: true,
           inspectedCount: items.length,
@@ -2198,13 +2394,13 @@ extension BuiltInCapabilities {
     const parsedMax = Number((params && params.maxItems) || 20);
     const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) ? Math.floor(parsedMax) : 20, 100));
     const followerType = String((params && params.followerType) || 'people').trim().toLowerCase();
-    const parsedClicks = Number((params && params.loadMoreClicks) !== undefined ? params.loadMoreClicks : 1);
-    const loadMoreClicks = Math.max(0, Math.min(Number.isFinite(parsedClicks) ? Math.floor(parsedClicks) : 1, 10));
+    const rawClicks = (params && params.loadMoreClicks !== undefined && params.loadMoreClicks !== null && params.loadMoreClicks !== '')
+      ? Number(params.loadMoreClicks)
+      : 1;
+    const loadMoreClicks = Math.max(0, Math.min(Number.isFinite(rawClicks) ? Math.floor(rawClicks) : 1, 10));
 
     const decodedPath = safeDecodePath();
-    const pageMatchesCompany = Boolean(
-      companyId && new RegExp('^/company/' + companyId + '/admin/analytics/followers(?:/|$)').test(decodedPath)
-    );
+    const pageMatchesCompany = matchesCompanyAdminPath(decodedPath, companyId, '/analytics/followers');
 
     const analyticsContainerFound = Boolean(
       document.querySelector('.org-view-page-followers-module__show-all-followers-btn, .org-followers-analytics-v2, [class*="org-analytics"]')
@@ -2228,6 +2424,7 @@ extension BuiltInCapabilities {
     }
 
     let modalFound = false;
+    let requestedTabFound = followerType !== 'pages';
     const followers = [];
     if (pageMatchesCompany) {
       let modal = document.querySelector('.org-view-page-followers-modal');
@@ -2250,8 +2447,11 @@ extension BuiltInCapabilities {
             (b) => /^pages$/i.test(String(b.innerText || '').trim()) && isVisibleEl(b)
           );
           if (pagesBtn) {
+            requestedTabFound = true;
             pagesBtn.click();
             await new Promise((r) => setTimeout(r, 1000));
+          } else {
+            requestedTabFound = false;
           }
         }
         const rowSelector = '.org-view-page-followers-modal__follower-list-item, li.artdeco-list__item';
@@ -2329,6 +2529,7 @@ extension BuiltInCapabilities {
       totalFollowers,
       newFollowers,
       modalFound,
+      requestedTabFound,
       followers
     };
     """#
@@ -2357,10 +2558,13 @@ extension BuiltInCapabilities {
       if (raw.analyticsContainerFound !== true) {
         return { ok: false, reason: 'LinkedIn follower analytics container was not found.' };
       }
-      const totalFollowers = Number.isFinite(Number(raw.totalFollowers)) ? Math.floor(Number(raw.totalFollowers)) : null;
-      const newFollowers = Number.isFinite(Number(raw.newFollowers)) ? Math.floor(Number(raw.newFollowers)) : null;
+      const totalFollowers = toFiniteIntOrNull(raw.totalFollowers);
+      const newFollowers = toFiniteIntOrNull(raw.newFollowers);
       if (totalFollowers !== 0 && raw.modalFound !== true) {
         return { ok: false, reason: 'LinkedIn followers modal did not open.' };
+      }
+      if (raw.modalFound === true && raw.requestedTabFound === false) {
+        return { ok: false, reason: 'Requested followerType tab (' + followerType + ') was not found in the followers modal.' };
       }
       const rawFollowers = Array.isArray(raw.followers) ? raw.followers : [];
       const followers = rawFollowers.slice(0, maxItems).map((f) => ({
@@ -2398,13 +2602,13 @@ extension BuiltInCapabilities {
     const filterParam = String((params && params.filter) || 'connections').trim().toLowerCase();
     const parsedMax = Number((params && params.maxItems) || 25);
     const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) ? Math.floor(parsedMax) : 25, 100));
-    const parsedClicks = Number((params && params.loadMoreClicks) !== undefined ? params.loadMoreClicks : 1);
-    const loadMoreClicks = Math.max(0, Math.min(Number.isFinite(parsedClicks) ? Math.floor(parsedClicks) : 1, 10));
+    const rawClicks = (params && params.loadMoreClicks !== undefined && params.loadMoreClicks !== null && params.loadMoreClicks !== '')
+      ? Number(params.loadMoreClicks)
+      : 1;
+    const loadMoreClicks = Math.max(0, Math.min(Number.isFinite(rawClicks) ? Math.floor(rawClicks) : 1, 10));
 
     const decodedPath = safeDecodePath();
-    const pageMatchesCompany = Boolean(
-      companyId && new RegExp('^/company/' + companyId + '/admin/analytics/followers(?:/|$)').test(decodedPath)
-    );
+    const pageMatchesCompany = matchesCompanyAdminPath(decodedPath, companyId, '/analytics/followers');
 
     let modal = null;
     for (let i = 0; i < 20; i += 1) {
@@ -2421,6 +2625,8 @@ extension BuiltInCapabilities {
     let creditsAvailable = null;
     let creditsTotal = null;
     let creditRefillDate = '';
+    let filterApplied = filterParam !== 'similar_pages';
+    let searchInputFound = !query;
     const items = [];
 
     if (pageMatchesCompany && modalFound) {
@@ -2429,15 +2635,21 @@ extension BuiltInCapabilities {
           (b) => /followers of similar pages/i.test(String(b.innerText || '')) && isVisibleEl(b)
         );
         if (pill) {
+          filterApplied = true;
           pill.click();
           await new Promise((r) => setTimeout(r, 900));
+        } else {
+          filterApplied = false;
         }
       }
       if (query) {
         const searchInput = modal.querySelector('input[placeholder="Search connections by name"], input[aria-label*="Search connections" i]');
         if (searchInput) {
+          searchInputFound = true;
           setReactOrEmberInput(searchInput, query);
           await new Promise((r) => setTimeout(r, 1000));
+        } else {
+          searchInputFound = false;
         }
       }
       for (let i = 0; i < 12; i += 1) {
@@ -2507,6 +2719,8 @@ extension BuiltInCapabilities {
       creditsAvailable,
       creditsTotal,
       creditRefillDate,
+      filterApplied,
+      searchInputFound,
       items
     };
     """#
@@ -2535,6 +2749,12 @@ extension BuiltInCapabilities {
       if (raw.modalFound !== true) {
         return { ok: false, reason: 'LinkedIn invite-to-follow dialog did not open for this company page.' };
       }
+      if (raw.filterApplied === false) {
+        return { ok: false, reason: 'Requested invite filter (' + filterParam + ') was not found in the invite dialog.' };
+      }
+      if (raw.searchInputFound === false) {
+        return { ok: false, reason: 'Invite dialog search input was not found for query filtering.' };
+      }
       const rawItems = Array.isArray(raw.items) ? raw.items : [];
       const items = rawItems.slice(0, maxItems).map((it) => ({
         profileId: String((it && it.profileId) || '').trim(),
@@ -2553,8 +2773,8 @@ extension BuiltInCapabilities {
           companyId,
           companyName: String(raw.companyName || '').trim(),
           filter: filterParam,
-          creditsAvailable: Number.isFinite(Number(raw.creditsAvailable)) ? Math.floor(Number(raw.creditsAvailable)) : null,
-          creditsTotal: Number.isFinite(Number(raw.creditsTotal)) ? Math.floor(Number(raw.creditsTotal)) : null,
+          creditsAvailable: toFiniteIntOrNull(raw.creditsAvailable),
+          creditsTotal: toFiniteIntOrNull(raw.creditsTotal),
           creditRefillDate: String(raw.creditRefillDate || '').trim(),
           items
         }
@@ -2573,9 +2793,7 @@ extension BuiltInCapabilities {
     const query = String((params && params.query) || '').trim();
 
     const decodedPath = safeDecodePath();
-    const pageMatchesCompany = Boolean(
-      companyId && new RegExp('^/company/' + companyId + '/admin/analytics/followers(?:/|$)').test(decodedPath)
-    );
+    const pageMatchesCompany = matchesCompanyAdminPath(decodedPath, companyId, '/analytics/followers');
 
     let modal = null;
     for (let i = 0; i < 20; i += 1) {
@@ -2591,6 +2809,7 @@ extension BuiltInCapabilities {
 
     let creditsAvailable = null;
     let creditsTotal = null;
+    let preselectedCount = 0;
     const targets = [];
 
     if (pageMatchesCompany && modalFound) {
@@ -2617,6 +2836,8 @@ extension BuiltInCapabilities {
         if (hMatch && hMatch[1]) companyName = hMatch[1].trim();
       }
 
+      preselectedCount = modal.querySelectorAll('input[id^="invitee-picker-connection-item-"]:checked').length;
+
       const seen = new Set();
       for (const pid of rawIds) {
         if (seen.has(pid) || !/^[A-Za-z0-9_-]{4,128}$/.test(pid)) continue;
@@ -2631,7 +2852,7 @@ extension BuiltInCapabilities {
           profileId: pid,
           found: inModal,
           visible,
-          disabled: Boolean(inModal && cb.disabled),
+          disabled: Boolean(inModal && (cb.disabled || cb.getAttribute('aria-disabled') === 'true')),
           checked: Boolean(inModal && cb.checked),
           name
         });
@@ -2645,6 +2866,7 @@ extension BuiltInCapabilities {
       companyName,
       creditsAvailable,
       creditsTotal,
+      preselectedCount,
       targets
     };
     """#
@@ -2724,13 +2946,17 @@ extension BuiltInCapabilities {
         if (dom.modalFound !== true) {
           return { ok: false, reason: 'LinkedIn invite-to-follow dialog did not open for this company page.' };
         }
-        const creditsAvail = Number(dom.creditsAvailable);
-        const creditsTotal = Number(dom.creditsTotal);
-        if (!Number.isFinite(creditsAvail) || creditsAvail < 0) {
+        const creditsAvail = toFiniteIntOrNull(dom.creditsAvailable);
+        const creditsTotal = toFiniteIntOrNull(dom.creditsTotal);
+        if (creditsAvail === null || creditsAvail < 0) {
           return { ok: false, reason: 'Could not verify remaining LinkedIn invite credits before sending.' };
         }
         if (creditsAvail < ids.length) {
-          return { ok: false, reason: 'Insufficient LinkedIn invite credits (' + Math.floor(creditsAvail) + ' available, ' + ids.length + ' requested).' };
+          return { ok: false, reason: 'Insufficient LinkedIn invite credits (' + creditsAvail + ' available, ' + ids.length + ' requested).' };
+        }
+        const preselectedCount = toFiniteIntOrNull(dom.preselectedCount);
+        if (preselectedCount !== null && preselectedCount > 0) {
+          return { ok: false, reason: 'Clear already-selected connections in the invite dialog before preparing linkedin.company.invite_followers@1.' };
         }
 
         const domTargets = Array.isArray(dom.targets) ? dom.targets : [];
@@ -2753,10 +2979,10 @@ extension BuiltInCapabilities {
           names.push(String(t.name || pid).trim());
         }
         const companyLabel = String(dom.companyName || ('company ' + companyId)).trim();
-        const remaining = Math.floor(creditsAvail) - ids.length;
-        const creditSummary = Number.isFinite(creditsTotal) && creditsTotal > 0
-          ? (Math.floor(creditsAvail) + ' -> ' + remaining + '/' + Math.floor(creditsTotal) + ' credits')
-          : (Math.floor(creditsAvail) + ' -> ' + remaining + ' credits');
+        const remaining = creditsAvail - ids.length;
+        const creditSummary = creditsTotal !== null && creditsTotal > 0
+          ? (creditsAvail + ' -> ' + remaining + '/' + creditsTotal + ' credits')
+          : (creditsAvail + ' -> ' + remaining + ' credits');
         const namesPreview = names.length <= 3 ? names.join(', ') : (names.slice(0, 3).join(', ') + ' +' + (names.length - 3) + ' more');
         const noun = ids.length === 1 ? 'connection' : 'connections';
         return {
@@ -2815,19 +3041,26 @@ extension BuiltInCapabilities {
 
     private static let linkedInCompanyPostPreflightDomJS: String = linkedInDomHelperJS + #"""
     const companyId = String((params && params.companyId) || '').trim();
+    const validCompanyId = /^[0-9]{1,20}$/.test(companyId);
+    const findCompanyTrigger = () => {
+      if (!validCompanyId) return null;
+      const prefix = '/company/' + companyId + '/admin';
+      return Array.from(document.querySelectorAll("a[href*='share=true']")).find((a) => {
+        const href = String(a.getAttribute('href') || '');
+        return href.includes(prefix) && isVisibleEl(a);
+      }) || null;
+    };
     for (let i = 0; i < 16; i += 1) {
-      if (document.querySelector("a[href*='share=true'], .share-box-v2__modal")) break;
+      if (findCompanyTrigger() || document.querySelector('.share-box-v2__modal')) break;
       await new Promise((r) => setTimeout(r, 250));
     }
 
     const decodedPath = safeDecodePath();
-    const pageMatchesCompany = Boolean(
-      companyId && new RegExp('^/company/' + companyId + '/admin(?:/|$)').test(decodedPath)
-    );
-    const trigger = document.querySelector("a[href*='share=true']");
+    const pageMatchesCompany = matchesCompanyAdminPath(decodedPath, companyId, '');
+    const trigger = findCompanyTrigger();
     const modalEl = document.querySelector('.share-box-v2__modal');
-    const modalOpen = Boolean(modalEl && isVisibleEl(modalEl));
-    const shareTriggerFound = Boolean((trigger && isVisibleEl(trigger)) || modalOpen);
+    const modalAlreadyOpen = Boolean(modalEl && isVisibleEl(modalEl));
+    const shareTriggerFound = Boolean(trigger);
 
     const headerEl = document.querySelector('.org-top-card-summary__title, .org-page-navigation__title, h1');
     const companyName = headerEl
@@ -2837,6 +3070,7 @@ extension BuiltInCapabilities {
     return {
       url: location.href,
       pageMatchesCompany,
+      modalAlreadyOpen,
       shareTriggerFound,
       companyName
     };
@@ -2902,6 +3136,9 @@ extension BuiltInCapabilities {
         const dom = (envelope.payload && envelope.payload.dom) || {};
         if (dom.pageMatchesCompany !== true) {
           return { ok: false, reason: 'Active LinkedIn tab is not on the requested company page admin dashboard.' };
+        }
+        if (dom.modalAlreadyOpen === true) {
+          return { ok: false, reason: 'Close the open LinkedIn post composer before running linkedin.company.post.create@1 so the company page actor can be verified.' };
         }
         if (dom.shareTriggerFound !== true) {
           return { ok: false, reason: 'Company page post composer trigger was not found on the admin dashboard.' };

@@ -617,10 +617,19 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                         throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
                     }
-                    if let paramName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                       !paramName.isEmpty,
-                       Self.locatorUsesItemPlaceholder(rawLocator)
-                    {
+                    let usesItemPlaceholder = Self.locatorUsesItemPlaceholder(rawLocator)
+                    if let rawParamName = step.paramName {
+                        let paramName = rawParamName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard (1...48).contains(paramName.utf8.count),
+                              paramName.utf8.allSatisfy({
+                                  (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
+                              })
+                        else {
+                            throw SiteCapabilityProblem("Invalid paramName '\(rawParamName)' for multi-item UI click step.")
+                        }
+                        guard usesItemPlaceholder else {
+                            throw SiteCapabilityProblem("UI click step with paramName '\(paramName)' requires a {{item}} placeholder in its SemanticLocator.")
+                        }
                         let items = try Self.resolveMultiClickItems(paramName: paramName, params: params)
                         let actionKind = step.suppressFilePicker == true ? "click_suppress_file_picker" : "click"
                         if step.suppressFilePicker == true {
@@ -640,6 +649,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                             try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
                         }
                     } else {
+                        guard !usesItemPlaceholder else {
+                            throw SiteCapabilityProblem("UI click locator uses {{item}} placeholder without paramName.")
+                        }
                         let locator = try Self.resolveLocator(rawLocator, params: params)
                         if step.suppressFilePicker == true {
                             usedFilePickerSuppression = true
@@ -946,10 +958,26 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
     }
 
+    private static func templateContainsItemPlaceholder(_ raw: String?) -> Bool {
+        guard let raw, raw.contains("{{") else { return false }
+        var cursor = raw.startIndex
+        while cursor < raw.endIndex {
+            guard let openRange = raw.range(of: "{{", range: cursor..<raw.endIndex) else { break }
+            guard let closeRange = raw.range(of: "}}", range: openRange.upperBound..<raw.endIndex) else { break }
+            let key = String(raw[openRange.upperBound..<closeRange.lowerBound])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if key == "item" {
+                return true
+            }
+            cursor = closeRange.upperBound
+        }
+        return false
+    }
+
     private static func locatorUsesItemPlaceholder(_ locator: SemanticLocator) -> Bool {
-        locator.elementId?.contains("{{item}}") == true
-            || locator.cssSelector?.contains("{{item}}") == true
-            || locator.scopeSelector?.contains("{{item}}") == true
+        templateContainsItemPlaceholder(locator.elementId)
+            || templateContainsItemPlaceholder(locator.cssSelector)
+            || templateContainsItemPlaceholder(locator.scopeSelector)
     }
 
     private static func resolveMultiClickItems(
@@ -967,10 +995,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             }
         case .array(let arr):
             rawTokens = try arr.map { elem in
-                guard let s = scalarString(from: elem)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                guard case .string(let s) = elem else {
                     throw SiteCapabilityProblem("Parameter '\(paramName)' array must contain string identifiers.")
                 }
-                return s
+                return s.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         default:
             throw SiteCapabilityProblem("Parameter '\(paramName)' for multi-item click must be a comma-separated string or string array.")

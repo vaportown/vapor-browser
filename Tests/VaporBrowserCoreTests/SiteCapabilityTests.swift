@@ -3914,6 +3914,138 @@ final class SiteCapabilityTests: XCTestCase {
                     ]),
                 ])
             ),
+            // 11: followers.read with totalFollowers: null and modalFound: false must fail closed (Number(null) !== 0 bug)
+            (
+                followersPkg.moduleSource,
+                .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string(followersPkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001")]),
+                    "payload": .object([
+                        "pageMatchesCompany": .bool(true),
+                        "analyticsContainerFound": .bool(true),
+                        "totalFollowers": .null,
+                        "newFollowers": .null,
+                        "modalFound": .bool(false),
+                        "followers": .array([]),
+                    ]),
+                ])
+            ),
+            // 12: invite_followers rejects boolean true creditsAvailable (Number(true) === 1 coercion bug)
+            (
+                invitePkg.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(invitePkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "profileIds": .string("ACoAA0000000002")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesCompany": .bool(true),
+                            "modalFound": .bool(true),
+                            "creditsAvailable": .bool(true),
+                            "targets": .array([
+                                .object(["profileId": .string("ACoAA0000000002"), "found": .bool(true), "visible": .bool(true), "disabled": .bool(false), "checked": .bool(false)]),
+                            ]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 13: invite_followers rejects preselectedCount > 0 (stale checked boxes in modal)
+            (
+                invitePkg.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(invitePkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "profileIds": .string("ACoAA0000000002")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesCompany": .bool(true),
+                            "modalFound": .bool(true),
+                            "creditsAvailable": .int(50),
+                            "preselectedCount": .int(1),
+                            "targets": .array([
+                                .object(["profileId": .string("ACoAA0000000002"), "found": .bool(true), "visible": .bool(true), "disabled": .bool(false), "checked": .bool(false)]),
+                            ]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 14: company.post.create fails closed when share modal is already open (actor safety)
+            (
+                companyPost.moduleSource,
+                .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string(companyPost.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "text": .string("Hello")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesCompany": .bool(true),
+                            "modalAlreadyOpen": .bool(true),
+                            "shareTriggerFound": .bool(true),
+                            "companyName": .string("Example Labs"),
+                        ])
+                    ]),
+                ])
+            ),
+            // 15: company inbox fails closed when multiple distinct fsd_pageMailbox URNs appear in tap
+            (
+                dmInbox.moduleSource,
+                .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(dmInbox.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.a&variables=(mailboxUrn:urn%3Ali%3Afsd_pageMailbox%3A9000001)"),
+                            "status": .int(200),
+                            "body": .object(["data": .object(["messengerConversationsBySyncToken": .object(["elements": .array([])])])]),
+                        ]),
+                        .object([
+                            "url": .string("https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.a&variables=(mailboxUrn:urn%3Ali%3Afsd_pageMailbox%3A9000002)"),
+                            "status": .int(200),
+                            "body": .object(["data": .object(["messengerConversationsBySyncToken": .object(["elements": .array([])])])]),
+                        ]),
+                    ]),
+                ])
+            ),
+            // 16: company.list excludes affiliated included companies not in data['*elements'] and preserves null followerCount
+            (
+                companyList.moduleSource,
+                .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(companyList.manifest.id.rawValue),
+                    "params": .object(["maxItems": .int(50)]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://www.linkedin.com/voyager/api/organization/companies?q=admin&count=50"),
+                            "status": .int(200),
+                            "body": .object([
+                                "data": .object(["*elements": .array([.string("urn:li:fs_normalized_company:1000001")])]),
+                                "included": .array([
+                                    .object(["$type": .string("com.linkedin.voyager.organization.Company"), "entityUrn": .string("urn:li:fs_normalized_company:1000001"), "name": .string("Example Labs"), "staffCount": .null]),
+                                    .object(["$type": .string("com.linkedin.voyager.organization.Company"), "entityUrn": .string("urn:li:fs_normalized_company:2000002"), "name": .string("Unrelated Parent")]),
+                                ]),
+                            ]),
+                        ])
+                    ]),
+                ])
+            ),
+            // 17: invitable.read preserves null creditsAvailable/creditsTotal and fails closed on missing filter
+            (
+                invitablePkg.moduleSource,
+                .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string(invitablePkg.manifest.id.rawValue),
+                    "params": .object(["companyId": .string("1000001"), "filter": .string("connections")]),
+                    "payload": .object([
+                        "pageMatchesCompany": .bool(true),
+                        "modalFound": .bool(true),
+                        "creditsAvailable": .null,
+                        "creditsTotal": .null,
+                        "items": .array([]),
+                    ]),
+                ])
+            ),
         ])
 
         XCTAssertEqual(results[0]["ok"], .bool(false))
@@ -3927,7 +4059,24 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertEqual(results[7]["ok"], .bool(false))
         XCTAssertEqual(results[8]["ok"], .bool(false))
         XCTAssertEqual(results[9]["ok"], .bool(false))
+        XCTAssertTrue((results[9]["reason"]?.stringValue ?? "").contains("Could not verify remaining LinkedIn invite credits"))
         XCTAssertEqual(results[10]["status"], .string("unknown"))
+        XCTAssertEqual(results[11]["ok"], .bool(false))
+        XCTAssertEqual(results[12]["ok"], .bool(false))
+        XCTAssertTrue((results[12]["reason"]?.stringValue ?? "").contains("Could not verify remaining LinkedIn invite credits"))
+        XCTAssertEqual(results[13]["ok"], .bool(false))
+        XCTAssertTrue((results[13]["reason"]?.stringValue ?? "").contains("Clear already-selected"))
+        XCTAssertEqual(results[14]["ok"], .bool(false))
+        XCTAssertTrue((results[14]["reason"]?.stringValue ?? "").contains("Close the open LinkedIn post composer"))
+        XCTAssertEqual(results[15]["ok"], .bool(false))
+        XCTAssertEqual(results[15]["reason"], .string("ambiguous_company_page_mailbox"))
+        XCTAssertEqual(results[16]["ok"], .bool(true))
+        XCTAssertEqual(results[16]["output"]?["items"]?.arrayValue?.count, 1)
+        XCTAssertEqual(results[16]["output"]?["items"]?.arrayValue?.first?["companyId"], .string("1000001"))
+        XCTAssertEqual(results[16]["output"]?["items"]?.arrayValue?.first?["staffCount"], .null)
+        XCTAssertEqual(results[17]["ok"], .bool(true))
+        XCTAssertEqual(results[17]["output"]?["creditsAvailable"], .null)
+        XCTAssertEqual(results[17]["output"]?["creditsTotal"], .null)
     }
 }
 

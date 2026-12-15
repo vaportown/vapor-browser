@@ -2166,6 +2166,86 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert mc_res["state"] == "ok", mc_res
         assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
 
+        # 16b. Negative multi-item click checks: disabled target in write_confirmed never submits (settles unknown),
+        # and missing target, invalid identifier characters, and >25 items fail closed.
+        neg_disabled_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.multi.click@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("multi-click-neg-disabled"),
+                "--params",
+                json.dumps({"ids": "alpha_1,gamma_3"}),
+            ).stdout
+        )
+        assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
+        neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
+        assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+
+        neg_multi_dir = Path(home) / "pkg-multi-click-neg"
+        neg_multi_dir.mkdir(parents=True, exist_ok=True)
+        (neg_multi_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.multi.click.neg@1",
+                    "summary": "Verify invalid multi-item click inputs fail closed.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/graphql-multi",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "ids", "type": "string", "required": True, "summary": "Comma-separated IDs"}
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "click",
+                            "locator": {"elementId": "invitee-item-{{ item }}-checkbox", "scopeSelector": "#invite-modal"},
+                            "paramName": "ids",
+                            "settleMs": 30,
+                        }
+                    ],
+                    "rung2DomExtractorJS": "return { ok: true };",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (neg_multi_dir / "project.js").write_text(
+            "export function transform(e) { return { ok: true, inspectedCount: 1, output: { ok: true } }; }",
+            encoding="utf-8",
+        )
+        (neg_multi_dir / "fixtures.json").write_text(
+            json.dumps([{"name": "ok", "mode": "project_dom", "params": {"ids": "alpha_1"}, "rawPayload": {"ok": True}, "expectedOutput": {"ok": True}}]),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(neg_multi_dir))
+        for label, bad_ids in [
+            ("missing", "missing_9"),
+            ("invalid-chars", "alpha_1;bad"),
+            ("too-many", ",".join(f"id_{i}" for i in range(26))),
+        ]:
+            neg_res = json.loads(
+                cli(
+                    "op",
+                    "run",
+                    "local.multi.click.neg@1",
+                    "--profile",
+                    "ops",
+                    "--key",
+                    make_key(f"multi-click-neg-{label}"),
+                    "--params",
+                    json.dumps({"ids": bad_ids}),
+                ).stdout
+            )
+            assert neg_res["state"] == "failed" and neg_res["degradedFrom"] == ["ui_macro"], (label, neg_res)
+
         print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
