@@ -306,6 +306,12 @@ public enum SiteCapabilityCompiler {
             "badge_count",
             "client_event",
             "/settings.json",
+            "/actions/app-config",
+            "getthirdpartytrackingpixels",
+            "marknotificationsseen",
+            "updatesearchhistoryrequest",
+            "register.cooloff",
+            "/litms/",
         ]
         if noiseNeedles.contains(where: { lower.contains($0) }) {
             return 250

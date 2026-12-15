@@ -265,14 +265,28 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
 }
 
 /// Mirrors a same-origin readable cookie into a request header inside the page's own `fetch()` call
-/// (for example `ct0` -> `x-csrf-token`) without copying cookie values out of WebKit.
+/// (for example `ct0` -> `x-csrf-token` or `JSESSIONID` -> `csrf-token`) without copying cookie values out of WebKit.
 public struct Rung1CookieMirror: Codable, Hashable, Sendable {
     public let cookieName: String
     public let headerName: String
+    /// Strips one matching pair of surrounding RFC 6265 double quotes (`"..."`) before writing the header.
+    public let stripQuotes: Bool
 
-    public init(cookieName: String, headerName: String) {
+    public init(cookieName: String, headerName: String, stripQuotes: Bool = false) {
         self.cookieName = cookieName
         self.headerName = headerName
+        self.stripQuotes = stripQuotes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cookieName, headerName, stripQuotes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.cookieName = try c.decode(String.self, forKey: .cookieName)
+        self.headerName = try c.decode(String.self, forKey: .headerName)
+        self.stripQuotes = try c.decodeIfPresent(Bool.self, forKey: .stripQuotes) ?? false
     }
 }
 
@@ -357,6 +371,8 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
     public let ariaLabel: String?
     public let placeholder: String?
     public let cssSelector: String?
+    /// Optional container CSS selector limiting lookup to visible matching scope roots (topmost first).
+    public let scopeSelector: String?
 
     public init(
         testId: String? = nil,
@@ -365,7 +381,8 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
         name: String? = nil,
         ariaLabel: String? = nil,
         placeholder: String? = nil,
-        cssSelector: String? = nil
+        cssSelector: String? = nil,
+        scopeSelector: String? = nil
     ) {
         self.testId = testId
         self.elementId = elementId
@@ -374,6 +391,7 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
         self.ariaLabel = ariaLabel
         self.placeholder = placeholder
         self.cssSelector = cssSelector
+        self.scopeSelector = scopeSelector
     }
 
     public var isNonEmpty: Bool {
@@ -412,6 +430,11 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public let whenParam: String?
     /// Expected string value for `whenParam` (case-insensitive) required to run this step.
     public let whenEquals: String?
+    /// When `true`, skips this step unless one or more local attachments are supplied.
+    public let onlyWhenAttachmentsPresent: Bool?
+    /// When `true` on a `.click` step, suppresses native file-picker dialogs triggered by synthetic file-input clicks
+    /// and captures the file input for a subsequent `.attachFiles` step.
+    public let suppressFilePicker: Bool?
 
     public init(
         kind: Kind,
@@ -424,7 +447,9 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         settleMs: Int? = nil,
         timeoutMs: Int? = nil,
         whenParam: String? = nil,
-        whenEquals: String? = nil
+        whenEquals: String? = nil,
+        onlyWhenAttachmentsPresent: Bool? = nil,
+        suppressFilePicker: Bool? = nil
     ) {
         self.kind = kind
         self.pathTemplate = pathTemplate
@@ -437,6 +462,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.timeoutMs = timeoutMs
         self.whenParam = whenParam
         self.whenEquals = whenEquals
+        self.onlyWhenAttachmentsPresent = onlyWhenAttachmentsPresent
+        self.suppressFilePicker = suppressFilePicker
     }
 }
 

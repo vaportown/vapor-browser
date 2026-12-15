@@ -66,9 +66,9 @@ Starter built-in packages stay generic and small; user and project packages inst
 
 | Wave | Target sites | Representative capabilities | Primary transport pattern |
 | :--- | :--- | :--- | :--- |
-| Shipped | X, Ahrefs, Google Search Console | `x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `ahrefs.keywords.overview@1`, `gsc.performance.queries@1` | Same-origin GraphQL and `/v4/ke*` tap + Rung 2 semantic DOM fallback + `--attach` media uploads and preflight guards |
+| Shipped | X, LinkedIn, Ahrefs, Google Search Console | `x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `ahrefs.keywords.overview@1`, `gsc.performance.queries@1` | Same-origin GraphQL, Voyager REST (`stripQuotes` CSRF cookie mirror), and `/v4/ke*` tap + Rung 2 semantic DOM fallback + `--attach` media uploads and preflight guards |
 | Next builder ops | GitHub, Stripe, PostHog, Cloudflare, App Store Connect | `github.notifications.read@1`, `stripe.invoices.list@1`, `posthog.insights.read@1`, `cloudflare.zones.read@1`, `asc.builds.read@1` | Same-origin and sibling `allowedApiOrigins` JSON tap + `entryPathRules` |
-| Social expansion | LinkedIn, Bluesky, Reddit, Substack | `linkedin.feed.read@1`, `linkedin.profile.read@1`, `bluesky.feed.read@1`, `reddit.thread.read@1` | Passive tap + offscreen virtualized `scroll` + `EngramLedger` write fences |
+| Social expansion | Bluesky, Reddit, Substack | `bluesky.feed.read@1`, `reddit.thread.read@1`, `substack.notes.read@1` | Passive tap + offscreen virtualized `scroll` + `EngramLedger` write fences |
 
 ## Cross-platform operating system design (macOS, Linux, and Windows)
 

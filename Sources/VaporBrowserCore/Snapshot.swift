@@ -712,10 +712,10 @@ public enum VaporSkillDocument {
 
     Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-    Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, and `x.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
+    Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, and `x.post.delete@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, and `linkedin.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
 
     ```bash
-    vapor-browser op list [--domain x]
+    vapor-browser op list [--domain x | --domain linkedin]
     vapor-browser op test [x.timeline.read@1 | --dir ./my-capability]
     vapor-browser op install --dir ./my-capability
     vapor-browser op capture <tabId> --as stripe.invoices.list@1 --out ./my-capability
@@ -724,15 +724,19 @@ public enum VaporSkillDocument {
     vapor-browser op run x.search.read@1 --profile x --params '{"query":"vapor browser","tab":"latest"}'
     vapor-browser op run x.profile.read@1 --profile x --params '{"handle":"vaportownco","tab":"posts"}'
     vapor-browser op run x.notifications.read@1 --profile x --params '{"filter":"mentions"}'
+    vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
+    vapor-browser op run linkedin.search.read@1 --profile linkedin --params '{"query":"rust engineer","tab":"people"}'
+    vapor-browser op run linkedin.profile.read@1 --profile linkedin --params '{"handle":"ada-lovelace","tab":"posts"}'
     vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
     vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
     vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png
-    vapor-browser op prepare x.reply.create@1 --profile x --params '{"tweetId":"123","text":"Details below"}'
-    vapor-browser op prepare x.post.engage@1 --profile x --params '{"tweetId":"123","action":"bookmark"}'
+    vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Ship notes"}' --attach ./demo.png
+    vapor-browser op prepare linkedin.comment.create@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","text":"Details below"}'
+    vapor-browser op prepare linkedin.post.engage@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","action":"save"}'
     vapor-browser op confirm <planId>
     ```
 
-    Read capabilities try page tools and passive same-origin or allowlisted same-site JSON responses first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Signed-out SSO redirects escalate to a human handoff. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) run preflight checks (such as own-post ownership before `x.post.delete@1`), read `--attach` media files on the CLI side with SHA-256 digest verification so the daemon never opens caller paths, check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
+    Read capabilities try page tools, passive same-origin or allowlisted same-site JSON responses, and same-origin authenticated JSON endpoints first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Signed-out SSO redirects escalate to a human handoff. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) run preflight checks (such as own-post ownership before `x.post.delete@1` and `linkedin.post.delete@1`), read `--attach` media files on the CLI side with SHA-256 digest verification so the daemon never opens caller paths, check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
 
     ## Vision fallback (`<canvas>` and custom widgets)
 

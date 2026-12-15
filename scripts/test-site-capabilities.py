@@ -224,6 +224,147 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "application/json; charset=utf-8", body)
             return
 
+        if parsed.path == "/quoted-csrf":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Quoted CSRF Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <main>Ready</main>
+</body>
+</html>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html.encode("utf-8"))))
+            self.send_header("Set-Cookie", 'JSESSIONID="ajax:quoted_token_99"; Path=/')
+            self.send_header("Set-Cookie", "li_at=opaque_session_val; Path=/; HttpOnly")
+            self.end_headers()
+            self.wfile.write(html.encode("utf-8"))
+            return
+
+        if parsed.path == "/api/quoted-csrf-check":
+            csrf_hdr = self.headers.get("csrf-token", "")
+            if csrf_hdr == "ajax:quoted_token_99":
+                body = json.dumps({"items": [{"id": "csrf-ok", "header": csrf_hdr}]}).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", body)
+            else:
+                body = json.dumps({"error": "bad_csrf", "got": csrf_hdr}).encode("utf-8")
+                self._send(403, "application/json; charset=utf-8", body)
+            return
+
+        if parsed.path == "/modal-composer":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Modal Composer Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <button id="open-composer" type="button">Start a post</button>
+  <dialog data-testid="dialog" id="closed-dialog">
+    <div role="textbox" contenteditable="true" id="decoy-editor"></div>
+    <button id="decoy-unsave" type="button">Unsave</button>
+    <button id="decoy-save" type="button">Save</button>
+    <button id="decoy-post" type="button">Post</button>
+  </dialog>
+  <dialog data-testid="dialog" id="active-dialog">
+    <div role="textbox" contenteditable="true" id="real-editor" aria-label="Text editor for creating content"></div>
+    <div id="active-previews"></div>
+    <button id="unsave-btn" type="button">Unsave</button>
+    <button id="save-btn" type="button">Save</button>
+    <button id="add-media-btn" type="button" aria-label="Add media">Add media</button>
+    <button id="post-btn" type="button">Post</button>
+  </dialog>
+  <dialog data-testid="dialog" id="media-dialog">
+    <button id="upload-computer-btn" type="button">Upload from computer</button>
+    <div id="media-previews"></div>
+    <button id="media-next-btn" type="button" disabled>Next</button>
+  </dialog>
+  <div id="modal-result" data-submitted="false"></div>
+  <script>
+    const state = {
+      saveClicked: false,
+      unsaveClicked: false,
+      decoyTouched: false,
+      mediaOpened: false,
+      files: []
+    };
+    const closedDlg = document.getElementById('closed-dialog');
+    const activeDlg = document.getElementById('active-dialog');
+    const mediaDlg = document.getElementById('media-dialog');
+    const realEditor = document.getElementById('real-editor');
+    const mediaNextBtn = document.getElementById('media-next-btn');
+
+    document.getElementById('decoy-save').addEventListener('click', () => { state.decoyTouched = true; });
+    document.getElementById('decoy-unsave').addEventListener('click', () => { state.decoyTouched = true; });
+    document.getElementById('decoy-post').addEventListener('click', () => { state.decoyTouched = true; });
+    document.getElementById('decoy-editor').addEventListener('input', () => { state.decoyTouched = true; });
+
+    document.getElementById('open-composer').addEventListener('click', () => {
+      activeDlg.setAttribute('open', '');
+    });
+    document.getElementById('unsave-btn').addEventListener('click', () => { state.unsaveClicked = true; });
+    document.getElementById('save-btn').addEventListener('click', () => { state.saveClicked = true; });
+    document.getElementById('add-media-btn').addEventListener('click', () => {
+      state.mediaOpened = true;
+      mediaDlg.setAttribute('open', '');
+    });
+    document.getElementById('upload-computer-btn').addEventListener('click', () => {
+      // Simulate LinkedIn creating a detached <input type="file"> on click.
+      const detached = document.createElement('input');
+      detached.type = 'file';
+      detached.multiple = true;
+      detached.addEventListener('change', () => {
+        const list = Array.from(detached.files || []);
+        state.files = list.map((f) => ({ name: f.name, type: f.type, size: f.size }));
+        const previews = document.getElementById('media-previews');
+        previews.innerHTML = '';
+        for (const f of list) {
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(f);
+          img.width = 24;
+          img.height = 24;
+          previews.appendChild(img);
+        }
+        if (list.length > 0) {
+          mediaNextBtn.disabled = false;
+        }
+      });
+      detached.click();
+    });
+    mediaNextBtn.addEventListener('click', () => {
+      mediaDlg.removeAttribute('open');
+      const activePreviews = document.getElementById('active-previews');
+      activePreviews.innerHTML = '';
+      for (const f of state.files) {
+        const span = document.createElement('span');
+        span.textContent = f.name;
+        activePreviews.appendChild(span);
+      }
+    });
+    document.getElementById('post-btn').addEventListener('click', () => {
+      const result = document.getElementById('modal-result');
+      const protoNative = Function.prototype.toString.call(HTMLInputElement.prototype.click).includes('[native code]');
+      const payload = {
+        submitted: true,
+        text: realEditor.innerText || '',
+        innerHTML: realEditor.innerHTML || '',
+        saveClicked: state.saveClicked,
+        unsaveClicked: state.unsaveClicked,
+        decoyTouched: state.decoyTouched,
+        mediaOpened: state.mediaOpened,
+        files: state.files,
+        prototypeRestored: protoNative && typeof window.__vaporRestoreFilePicker !== 'function'
+      };
+      result.setAttribute('data-submitted', 'true');
+      result.setAttribute('data-payload', JSON.stringify(payload));
+      activeDlg.removeAttribute('open');
+    });
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -379,6 +520,16 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "x.post.quote@1",
             "x.post.engage@1",
             "x.post.delete@1",
+            "linkedin.feed.read@1",
+            "linkedin.post.read@1",
+            "linkedin.profile.read@1",
+            "linkedin.search.read@1",
+            "linkedin.notifications.read@1",
+            "linkedin.post.create@1",
+            "linkedin.comment.create@1",
+            "linkedin.post.repost@1",
+            "linkedin.post.engage@1",
+            "linkedin.post.delete@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -1184,7 +1335,307 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert media_confirm["output"]["files"][0]["name"] == "sample.png", media_confirm
         assert media_confirm["output"]["files"][0]["size"] == len(sample_png_bytes), media_confirm
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 13. Verify RFC 6265 quoted CSRF cookie mirror (stripQuotes) and /in/<slug> handle normalization.
+        csrf_pkg_dir = Path(home) / "pkg-quoted-csrf"
+        csrf_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (csrf_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.quoted.read@1",
+                    "summary": "Verify stripQuotes cookie mirroring and /in/ handle normalization.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/quoted-csrf",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "li_at",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [],
+                    "rung1": {
+                        "warmFetchEnabled": True,
+                        "cookieMirrors": [
+                            {"cookieName": "JSESSIONID", "headerName": "csrf-token", "stripQuotes": True}
+                        ],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (csrf_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'build_fetch') {
+                return { ok: true, path: '/api/quoted-csrf-check', method: 'GET', headers: {} };
+              }
+              if (envelope.mode === 'project_network') {
+                const ex = Array.isArray(envelope.payload) ? envelope.payload[0] : null;
+                const items = ex && ex.body && Array.isArray(ex.body.items) ? ex.body.items : [];
+                return { ok: items.length > 0, inspectedCount: items.length, output: { items } };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (csrf_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "quoted_ok",
+                        "mode": "project_network",
+                        "params": {},
+                        "rawPayload": [{"url": f"{site_origin}/api/quoted-csrf-check", "status": 200, "body": {"items": [{"id": "csrf-ok"}]}}],
+                        "expectedInspectedCount": 1,
+                        "expectedOutput": {"items": [{"id": "csrf-ok"}]},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(csrf_pkg_dir))
+        quoted_receipt = json.loads(
+            cli(
+                "op",
+                "run",
+                "local.quoted.read@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("quoted-csrf-1"),
+            ).stdout
+        )
+        assert quoted_receipt["state"] == "ok", quoted_receipt
+        assert quoted_receipt["rungUsed"] == "warm_fetch", quoted_receipt
+        assert quoted_receipt["handle"] == "@ada-lovelace", quoted_receipt
+        assert quoted_receipt["output"]["items"][0]["header"] == "ajax:quoted_token_99", quoted_receipt
+
+        # 14. Verify modal dialog primitives: scopeSelector skips hidden/closed dialogs,
+        # word-boundary label matching avoids matching "Unsave" for "Save", multi-line +
+        # consecutive-space contenteditable fill avoids destructive textContent fallback,
+        # onlyWhenAttachmentsPresent skips media steps when no files are attached, and
+        # suppressFilePicker captures a detached <input type="file"> and restores prototype.
+        modal_pkg_dir = Path(home) / "pkg-modal-composer"
+        modal_pkg_dir.mkdir(parents=True, exist_ok=True)
+        (modal_pkg_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.modal.create@1",
+                    "summary": "Verify modal scopeSelector, word-boundary labels, rich contenteditable, and detached file picker suppression.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/modal-composer",
+                    "safety": "write_confirmed",
+                    "allowsAttachments": True,
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "text", "type": "string", "required": True, "summary": "Composer body"},
+                    ],
+                    "rung2Steps": [
+                        {"kind": "wait_for", "locator": {"role": "button", "name": "Start a post"}, "timeoutMs": 4000},
+                        {"kind": "click", "locator": {"role": "button", "name": "Start a post"}, "settleMs": 100},
+                        {
+                            "kind": "wait_for",
+                            "locator": {"role": "textbox", "scopeSelector": "dialog[data-testid='dialog']"},
+                            "timeoutMs": 4000,
+                        },
+                        {
+                            "kind": "fill",
+                            "locator": {"role": "textbox", "scopeSelector": "dialog[data-testid='dialog']"},
+                            "paramName": "text",
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {"role": "button", "name": "Save", "scopeSelector": "dialog[data-testid='dialog']"},
+                            "settleMs": 80,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {
+                                "role": "button",
+                                "ariaLabel": "Add media",
+                                "scopeSelector": "dialog[data-testid='dialog']",
+                            },
+                            "onlyWhenAttachmentsPresent": True,
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {
+                                "role": "button",
+                                "name": "Upload from computer",
+                                "scopeSelector": "dialog[data-testid='dialog']",
+                            },
+                            "onlyWhenAttachmentsPresent": True,
+                            "suppressFilePicker": True,
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "attach_files",
+                            "locator": {
+                                "cssSelector": "input[type='file']",
+                                "scopeSelector": "dialog[data-testid='dialog']",
+                            },
+                            "value": "dialog[data-testid='dialog'] img[src^='blob:']",
+                            "onlyWhenAttachmentsPresent": True,
+                            "timeoutMs": 5000,
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "wait_for",
+                            "locator": {
+                                "role": "button",
+                                "name": "Next",
+                                "scopeSelector": "dialog[data-testid='dialog']",
+                            },
+                            "onlyWhenAttachmentsPresent": True,
+                            "timeoutMs": 4000,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {
+                                "role": "button",
+                                "name": "Next",
+                                "scopeSelector": "dialog[data-testid='dialog']",
+                            },
+                            "onlyWhenAttachmentsPresent": True,
+                            "settleMs": 100,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {"role": "button", "name": "Post", "scopeSelector": "dialog[data-testid='dialog']"},
+                            "settleMs": 150,
+                        },
+                    ],
+                    "writeReadbackDomJS": """
+                        const el = document.getElementById('modal-result');
+                        const raw = el ? (el.getAttribute('data-payload') || '{}') : '{}';
+                        return JSON.parse(raw);
+                    """,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (modal_pkg_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'verify_readback') {
+                const dom = (envelope.payload && envelope.payload.domReadback) || envelope.payload || {};
+                if (dom.submitted === true) {
+                  return { status: 'applied', output: dom };
+                }
+                return { status: 'unknown', output: null, reason: 'modal_not_submitted' };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (modal_pkg_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "modal_applied",
+                        "mode": "verify_readback",
+                        "params": {"text": "Line one\nLine  two"},
+                        "rawPayload": {
+                            "domReadback": {
+                                "submitted": True,
+                                "text": "Line one\nLine  two",
+                                "saveClicked": True,
+                                "unsaveClicked": False,
+                                "decoyTouched": False,
+                                "mediaOpened": False,
+                                "files": [],
+                                "prototypeRestored": True,
+                            }
+                        },
+                        "expectedOutput": {
+                            "status": "applied",
+                            "output": {
+                                "submitted": True,
+                                "text": "Line one\nLine  two",
+                                "saveClicked": True,
+                                "unsaveClicked": False,
+                                "decoyTouched": False,
+                                "mediaOpened": False,
+                                "files": [],
+                                "prototypeRestored": True,
+                            },
+                        },
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(modal_pkg_dir))
+
+        # 14a. Text-only run: skips media steps, ignores hidden closed dialog, clicks Save (not Unsave),
+        # and preserves multi-line + double-space contenteditable output.
+        modal_text_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.modal.create@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("modal-text-1"),
+                "--params",
+                json.dumps({"text": "Line one\nLine  two"}),
+            ).stdout
+        )
+        assert modal_text_prep["state"] == "confirm_required", modal_text_prep
+        modal_text_res = json.loads(
+            cli("op", "confirm", modal_text_prep["planId"], "--no-prompt").stdout
+        )
+        assert modal_text_res["state"] == "ok", modal_text_res
+        out_a = modal_text_res["output"]
+        assert out_a["decoyTouched"] is False, out_a
+        assert out_a["saveClicked"] is True and out_a["unsaveClicked"] is False, out_a
+        assert out_a["mediaOpened"] is False and out_a["files"] == [], out_a
+        assert "Line one" in out_a["text"] and "Line" in out_a["text"] and "two" in out_a["text"], out_a
+        assert "\n" in out_a["text"], f"multi-line newline lost in contenteditable: {out_a}"
+        assert ("<div" in out_a["innerHTML"] or "<br" in out_a["innerHTML"] or "&nbsp;" in out_a["innerHTML"]), (
+            f"contenteditable fill fell back destructively to textContent: {out_a}"
+        )
+
+        # 14b. Media-attached run: runs onlyWhenAttachmentsPresent steps, suppresses native file picker,
+        # captures detached <input type="file">, attaches sample.png, and restores HTMLInputElement.prototype.
+        modal_media_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.modal.create@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("modal-media-1"),
+                "--params",
+                json.dumps({"text": "Photo post\nSecond  line"}),
+                "--attach",
+                str(sample_png),
+            ).stdout
+        )
+        assert modal_media_prep["state"] == "confirm_required", modal_media_prep
+        modal_media_res = json.loads(
+            cli("op", "confirm", modal_media_prep["planId"], "--no-prompt").stdout
+        )
+        assert modal_media_res["state"] == "ok", modal_media_res
+        out_b = modal_media_res["output"]
+        assert out_b["decoyTouched"] is False, out_b
+        assert out_b["mediaOpened"] is True, out_b
+        assert out_b["prototypeRestored"] is True, out_b
+        assert len(out_b["files"]) == 1 and out_b["files"][0]["name"] == "sample.png", out_b
+        assert out_b["files"][0]["size"] == len(sample_png_bytes), out_b
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, quoted CSRF mirror, modal dialog primitives, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()
