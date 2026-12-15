@@ -442,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Validate vapor-browser JSONL traces against BrowserSession.tla."
     )
-    parser.add_argument("trace", nargs="?", type=Path, help="Path to JSONL trace file")
+    parser.add_argument("traces", nargs="*", type=Path, help="Path(s) to JSONL trace file(s)")
     parser.add_argument("--self-test", action="store_true", help="Run built-in positive/negative self-tests")
     args = parser.parse_args(argv)
 
@@ -450,16 +450,16 @@ def main(argv: list[str] | None = None) -> int:
         _run_self_test()
         return 0
 
-    if args.trace is None:
+    if not args.traces:
         parser.error("provide a trace path or pass --self-test")
 
-    try:
-        count = validate_file(args.trace)
-    except TraceViolation as exc:
-        print(f"TRACE VIOLATION: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"OK: validated {count} trace steps in {args.trace}")
+    for trace in args.traces:
+        try:
+            count = validate_file(trace)
+        except TraceViolation as exc:
+            print(f"TRACE VIOLATION ({trace}): {exc}", file=sys.stderr)
+            return 1
+        print(f"OK: validated {count} trace steps in {trace}")
     return 0
 
 

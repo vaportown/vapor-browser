@@ -73,12 +73,16 @@ Inspect and run versioned 4-rung site capabilities (`x.timeline.read@1`, `x.thre
 vapor-browser op list [--domain x]
 vapor-browser op test [x.timeline.read@1 | --dir ./my-capability]
 vapor-browser op install --dir ./my-capability
-vapor-browser op run x.timeline.read@1 --profile x --params '{"maxItems":25}'
+vapor-browser op capture <tabId> --as stripe.invoices.list@1 --out ./my-capability
+vapor-browser teach <tabId> --as github.pulls.list@1 --capture-network --out ./my-capability
+vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
+vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
+vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}'
 vapor-browser op confirm <planId>
 ```
 
-Read capabilities try page tools and passive same-origin JSON responses first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
+Read capabilities try page tools and passive same-origin or allowlisted same-site JSON responses first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Signed-out SSO redirects escalate to a human handoff. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
 
 ## Vision fallback (`<canvas>` and custom widgets)
 

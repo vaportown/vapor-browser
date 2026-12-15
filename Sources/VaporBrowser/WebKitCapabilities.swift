@@ -133,6 +133,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             let urlString = liveURL?.absoluteString ?? ""
             let liveOrigin = (try? LearnedWorkflow.origin(of: liveURL)) ?? ""
 
+            if let probe, probe.signedOutOrigins.contains(liveOrigin) {
+                return ViewerSubjectSnapshot(
+                    origin: liveOrigin,
+                    url: urlString,
+                    signedOut: true,
+                    subject: nil,
+                    handle: nil
+                )
+            }
+
             guard liveOrigin == expectedOrigin, let probe else {
                 return ViewerSubjectSnapshot(
                     origin: liveOrigin,
@@ -168,36 +178,45 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 }
             }
 
-            let rawProbeResult = try? await tab.webView.callAsyncJavaScript(
-                Self.subjectProbeJS,
-                arguments: [
-                    "cookieName": subject == nil ? (probe.cookieName ?? "") : "",
-                    "handleSelector": probe.handleSelector ?? "",
-                    "handleAttribute": probe.handleAttribute ?? "",
-                    "signedOutSelector": probe.signedOutSelector ?? "",
-                ],
-                in: nil,
-                contentWorld: .world(name: Self.isolatedWorldName)
-            )
-
             var signedOut = false
             var handle: String?
-            if let jsonText = rawProbeResult as? String,
-               let decoded = try? JSONDecoder().decode(SubjectProbeJSEnvelope.self, from: Data(jsonText.utf8))
-            {
-                signedOut = decoded.signedOut
-                if subject == nil,
-                   let cookieName = probe.cookieName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !cookieName.isEmpty,
-                   let docCookieVal = decoded.cookieValue,
-                   !docCookieVal.isEmpty,
-                   let pageHost = liveURL?.host
+            let hasHandleSelector = !(probe.handleSelector?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            let maxAttempts = hasHandleSelector ? 8 : 1
+            for attempt in 0..<maxAttempts {
+                let rawProbeResult = try? await tab.webView.callAsyncJavaScript(
+                    Self.subjectProbeJS,
+                    arguments: [
+                        "cookieName": subject == nil ? (probe.cookieName ?? "") : "",
+                        "handleSelector": probe.handleSelector ?? "",
+                        "handleAttribute": probe.handleAttribute ?? "",
+                        "signedOutSelector": probe.signedOutSelector ?? "",
+                    ],
+                    in: nil,
+                    contentWorld: .world(name: Self.isolatedWorldName)
+                )
+
+                if let jsonText = rawProbeResult as? String,
+                   let decoded = try? JSONDecoder().decode(SubjectProbeJSEnvelope.self, from: Data(jsonText.utf8))
                 {
-                    subject = Self.opaqueCookieSubject(domain: pageHost, name: cookieName, value: docCookieVal)
+                    signedOut = decoded.signedOut
+                    if subject == nil,
+                       let cookieName = probe.cookieName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       !cookieName.isEmpty,
+                       let docCookieVal = decoded.cookieValue,
+                       !docCookieVal.isEmpty,
+                       let pageHost = liveURL?.host
+                    {
+                        subject = Self.opaqueCookieSubject(domain: pageHost, name: cookieName, value: docCookieVal)
+                    }
+                    if let rawHandle = decoded.rawHandle {
+                        handle = Self.normalizeViewerHandle(rawHandle)
+                    }
                 }
-                if let rawHandle = decoded.rawHandle {
-                    handle = Self.normalizeViewerHandle(rawHandle)
+
+                if signedOut || handle != nil || attempt + 1 >= maxAttempts {
+                    break
                 }
+                try? await Task.sleep(for: .milliseconds(150))
             }
 
             if subject == nil, let handle {
@@ -250,11 +269,67 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     public func readNetworkTap(
         tabId: String,
+        allowedOrigins: Set<String>,
         urlSubstrings: [String],
-        scrollPages: Int
+        scrollPages: Int,
+        waitMs: Int,
+        preSteps: [CapabilityUIStep],
+        params: [String: JSONValue]
     ) async throws -> [NetworkTapExchange] {
-        _ = try engine.workflowTab(tabId)
+        let initialTab = try engine.workflowTab(tabId)
         guard !urlSubstrings.isEmpty else { return [] }
+        guard let tabOrigin = try? LearnedWorkflow.origin(of: initialTab.webView.url) else {
+            return []
+        }
+
+        let effectiveAllowedOrigins = allowedOrigins.isEmpty ? [tabOrigin] : allowedOrigins
+
+        if !preSteps.isEmpty {
+            _ = try await executeSteps(
+                tabId: tabId,
+                origin: tabOrigin,
+                steps: preSteps,
+                params: params
+            )
+        }
+
+        func matchingExchanges(in tab: TabHandle) -> [NetworkTapExchange] {
+            tab.networkTapExchanges
+                .filter { exchange in
+                    guard let exURL = URL(string: exchange.url),
+                          let exOrigin = try? LearnedWorkflow.origin(of: exURL),
+                          effectiveAllowedOrigins.contains(exOrigin)
+                    else {
+                        return false
+                    }
+                    return urlSubstrings.contains { needle in
+                        !needle.isEmpty && exchange.url.contains(needle)
+                    }
+                }
+                .sorted { $0.sequence < $1.sequence }
+        }
+
+        let clampedWaitMs = min(max(waitMs, 0), 15_000)
+        if clampedWaitMs > 0 {
+            let deadline = ContinuousClock.now + .milliseconds(clampedWaitMs)
+            while true {
+                let currentTab = try engine.workflowTab(tabId)
+                if !matchingExchanges(in: currentTab).isEmpty {
+                    // Allow co-dispatched sibling API calls (for example Ahrefs /v4/ke* fan-out) a brief settle window.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    break
+                }
+                if ContinuousClock.now >= deadline {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        } else if scrollPages == 0 {
+            let currentTab = try engine.workflowTab(tabId)
+            if matchingExchanges(in: currentTab).isEmpty {
+                try? await Task.sleep(for: .milliseconds(35))
+            }
+        }
 
         if scrollPages > 0 {
             let clampedPages = min(max(scrollPages, 1), 50)
@@ -264,46 +339,36 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     direction: "down",
                     pages: 1.3,
                     count: clampedPages,
-                    settleMs: 300
+                    settleMs: 350
                 )
             )
-        } else {
-            let initial = try engine.workflowTab(tabId)
-            if initial.networkTapExchanges.isEmpty {
-                try? await Task.sleep(for: .milliseconds(35))
-            }
+            // Let the final scroll-triggered pagination XHR/fetch complete.
+            try? await Task.sleep(for: .milliseconds(450))
         }
 
-        let tab = try engine.workflowTab(tabId)
-        guard let tabOrigin = try? LearnedWorkflow.origin(of: tab.webView.url) else {
-            return []
-        }
-        return tab.networkTapExchanges
-            .filter { exchange in
-                guard let exURL = URL(string: exchange.url),
-                      (try? LearnedWorkflow.origin(of: exURL)) == tabOrigin
-                else {
-                    return false
-                }
-                return urlSubstrings.contains { needle in
-                    !needle.isEmpty && exchange.url.contains(needle)
-                }
-            }
-            .sorted { $0.sequence < $1.sequence }
+        let finalTab = try engine.workflowTab(tabId)
+        return matchingExchanges(in: finalTab)
     }
 
     public func discoverGraphQLQueryId(
         tabId: String,
-        operationName: String
+        operationName: String,
+        bundleGlobals: [String]
     ) async throws -> String? {
         try await engine.withBusyTab(tabId: tabId) { tab in
-            await WebKitNetworkTap.discoverGraphQLQueryId(in: tab.webView, operationName: operationName)
+            await WebKitNetworkTap.discoverGraphQLQueryId(
+                in: tab.webView,
+                exchanges: tab.networkTapExchanges,
+                operationName: operationName,
+                bundleGlobals: bundleGlobals
+            )
         }
     }
 
     public func executeWarmFetch(
         tabId: String,
         expectedOrigin: String,
+        allowedOrigins: Set<String>,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse {
         guard request.path.hasPrefix("/"),
@@ -312,9 +377,27 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
               !request.path.contains("://")
         else {
             throw SiteCapabilityProblem(
-                "Warm fetch path '\(request.path)' must be a same-origin relative path starting with '/'."
+                "Warm fetch path '\(request.path)' must be a relative path starting with '/'."
             )
         }
+        let effectiveAllowed = allowedOrigins.isEmpty ? [expectedOrigin] : allowedOrigins.union([expectedOrigin])
+        let targetOrigin: String
+        if let rawOrigin = request.origin?.trimmingCharacters(in: .whitespacesAndNewlines), !rawOrigin.isEmpty {
+            guard let parsed = URL(string: rawOrigin),
+                  let normalized = try? LearnedWorkflow.origin(of: parsed),
+                  effectiveAllowed.contains(normalized),
+                  SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+                      baseOrigin: expectedOrigin,
+                      candidateOrigin: normalized
+                  )
+            else {
+                throw SiteCapabilityProblem("Warm fetch origin '\(rawOrigin)' is not an allowlisted same-site origin.")
+            }
+            targetOrigin = normalized
+        } else {
+            targetOrigin = expectedOrigin
+        }
+
         let method = request.method.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].contains(method) else {
             throw SiteCapabilityProblem("Unsupported warm fetch HTTP method '\(request.method)'.")
@@ -336,6 +419,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
         let requestJSON = try Self.encodeJSONString(
             WarmFetchRequest(
+                origin: targetOrigin,
                 path: request.path,
                 method: method,
                 headers: request.headers,
@@ -343,6 +427,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 body: request.body
             )
         )
+        let allowedOriginsJSON = try Self.encodeJSONString(Array(effectiveAllowed).sorted())
 
         return try await engine.withBusyTab(tabId: tabId) { tab in
             let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
@@ -353,7 +438,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             }
             let raw = try await tab.webView.callAsyncJavaScript(
                 Self.warmFetchJS,
-                arguments: ["requestJSON": requestJSON],
+                arguments: [
+                    "requestJSON": requestJSON,
+                    "allowedOriginsJSON": allowedOriginsJSON,
+                ],
                 in: nil,
                 contentWorld: .page
             )
@@ -382,7 +470,42 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         params: [String: JSONValue],
         domExtractorJS: String?
     ) async throws -> JSONValue {
+        let executedCount = try await executeSteps(
+            tabId: tabId,
+            origin: origin,
+            steps: steps,
+            params: params
+        )
+
+        if let domExtractorJS, !domExtractorJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return try await engine.withBusyTab(tabId: tabId) { tab in
+                let raw = try await tab.webView.callAsyncJavaScript(
+                    domExtractorJS,
+                    arguments: ["params": Self.toFoundationObject(params)],
+                    in: nil,
+                    contentWorld: .world(name: Self.isolatedWorldName)
+                )
+                return Self.jsonValue(fromWebKitResult: raw)
+            }
+        }
+
+        return .object([
+            "ok": .bool(true),
+            "stepsCompleted": .int(Int64(executedCount)),
+        ])
+    }
+
+    private func executeSteps(
+        tabId: String,
+        origin: String,
+        steps: [CapabilityUIStep],
+        params: [String: JSONValue]
+    ) async throws -> Int {
+        var executedCount = 0
         for step in steps {
+            if !Self.shouldRunStep(step, params: params) {
+                continue
+            }
             if step.kind != .navigate {
                 try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
             }
@@ -498,25 +621,26 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 )
             }
 
+            executedCount += 1
             try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
         }
+        return executedCount
+    }
 
-        if let domExtractorJS, !domExtractorJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return try await engine.withBusyTab(tabId: tabId) { tab in
-                let raw = try await tab.webView.callAsyncJavaScript(
-                    domExtractorJS,
-                    arguments: ["params": Self.toFoundationObject(params)],
-                    in: nil,
-                    contentWorld: .world(name: Self.isolatedWorldName)
-                )
-                return Self.jsonValue(fromWebKitResult: raw)
-            }
+    private static func shouldRunStep(_ step: CapabilityUIStep, params: [String: JSONValue]) -> Bool {
+        guard let whenParam = step.whenParam?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !whenParam.isEmpty
+        else {
+            return true
         }
-
-        return .object([
-            "ok": .bool(true),
-            "stepsCompleted": .int(Int64(steps.count)),
-        ])
+        guard let rawVal = params[whenParam], let actual = scalarString(from: rawVal) else {
+            return false
+        }
+        if let expected = step.whenEquals {
+            return actual.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        return !actual.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     public func promptWriteApproval(
@@ -657,6 +781,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
+        if let emailRange = trimmed.range(
+            of: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+            options: .regularExpression
+        ) {
+            return String(trimmed[emailRange]).lowercased()
+        }
+
         if let atRange = trimmed.range(of: "@[A-Za-z0-9_.-]{1,64}", options: .regularExpression) {
             return String(trimmed[atRange])
         }
@@ -699,7 +830,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         return segment.hasPrefix("@") ? segment : "@\(segment)"
     }
 
-    private static let unreservedPathParamChars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+    private static let unreservedPathParamChars = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
 
     private static func expandPathTemplate(_ template: String, params: [String: JSONValue]) throws -> String {
         guard template.hasPrefix("/"),
@@ -1037,24 +1170,34 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     let req = null;
+    let allowedList = [];
     try {
       req = JSON.parse(requestJSON);
+      allowedList = JSON.parse(allowedOriginsJSON || '[]');
     } catch (_) {
       return JSON.stringify({ ok: false, error: 'Invalid warm fetch descriptor.' });
     }
 
+    const allowedSet = new Set(Array.isArray(allowedList) ? allowedList : []);
+    allowedSet.add(window.location.origin);
+
     if (!req || typeof req.path !== 'string' || !req.path.startsWith('/') || req.path.startsWith('//') || req.path.includes('://')) {
-      return JSON.stringify({ ok: false, error: 'Warm fetch path must be same-origin relative.' });
+      return JSON.stringify({ ok: false, error: 'Warm fetch path must be relative.' });
+    }
+
+    const baseOrigin = (typeof req.origin === 'string' && req.origin.length > 0) ? req.origin : window.location.origin;
+    if (!allowedSet.has(baseOrigin)) {
+      return JSON.stringify({ ok: false, error: 'Warm fetch target origin is not allowlisted.' });
     }
 
     let resolved = null;
     try {
-      resolved = new URL(req.path, window.location.origin);
+      resolved = new URL(req.path, baseOrigin);
     } catch (_) {
       return JSON.stringify({ ok: false, error: 'Malformed warm fetch path.' });
     }
-    if (resolved.origin !== window.location.origin) {
-      return JSON.stringify({ ok: false, error: 'Cross-origin warm fetch is refused.' });
+    if (!allowedSet.has(resolved.origin)) {
+      return JSON.stringify({ ok: false, error: 'Cross-origin warm fetch outside allowlist is refused.' });
     }
 
     const readCookieInPage = (wantedName) => {
@@ -1090,10 +1233,11 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     const method = typeof req.method === 'string' && req.method.length > 0 ? req.method.toUpperCase() : 'GET';
+    const isSameOrigin = resolved.origin === window.location.origin;
     const fetchInit = {
       method,
       headers,
-      credentials: 'same-origin',
+      credentials: isSameOrigin ? 'same-origin' : 'include',
       redirect: 'follow'
     };
     if (req.body !== null && req.body !== undefined && method !== 'GET' && method !== 'HEAD') {
@@ -1103,9 +1247,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     try {
       const res = await fetch(resolved.href, fetchInit);
       if (res.url) {
-        const finalUrl = new URL(res.url, window.location.origin);
-        if (finalUrl.origin !== window.location.origin) {
-          return JSON.stringify({ ok: false, error: 'Warm fetch redirected to another origin.' });
+        const finalUrl = new URL(res.url, baseOrigin);
+        if (!allowedSet.has(finalUrl.origin)) {
+          return JSON.stringify({ ok: false, error: 'Warm fetch redirected outside allowlisted origins.' });
         }
       }
       const mimeType = (res.headers && typeof res.headers.get === 'function')
@@ -1118,8 +1262,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       } else if (bodyText.startsWith(")]}'\\n")) {
         bodyText = bodyText.slice(5);
       }
-      if (bodyText.length > 524288) {
-        bodyText = bodyText.slice(0, 524288);
+      if (bodyText.length > 2097152) {
+        bodyText = bodyText.slice(0, 2097152);
       }
       return JSON.stringify({
         ok: true,
@@ -1420,4 +1564,162 @@ extension WebKitEngine {
         let driver = WebKitCapabilityDriver(engine: self)
         return try await SiteCapabilityStore.shared.confirm(request: request, driver: driver, nowMs: nil)
     }
+
+    public func opCapture(request: CapabilityCaptureRequest) async throws -> CapabilityCaptureSnapshot {
+        Self.installCapabilityHooks()
+        let tab = try workflowTab(request.tabId)
+        guard let initialURL = tab.webView.url,
+              let initialOrigin = try? LearnedWorkflow.origin(of: initialURL)
+        else {
+            throw SiteCapabilityProblem("Open an HTTP or HTTPS page in tab '\(request.tabId)' before capturing.")
+        }
+
+        if request.interactive {
+            let promptMessage = (request.message?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                ? request.message!
+                : "Navigate or interact to trigger \(request.capability.rawValue), then choose Return to agent."
+            try presentWindow(for: tab, message: promptMessage, resetDefaultIfNil: true, claim: true)
+            let outcome = await tab.waitForHandoff()
+            if outcome.status != "done" {
+                return CapabilityCaptureSnapshot(
+                    status: "cancelled",
+                    capability: request.capability,
+                    profile: tab.profile,
+                    origin: initialOrigin,
+                    path: initialURL.path.isEmpty ? "/" : initialURL.path,
+                    title: tab.webView.title ?? ""
+                )
+            }
+        } else {
+            let clampedPages = min(max(request.scrollPages, 0), 20)
+            if clampedPages > 0 {
+                _ = try await scroll(
+                    request: ScrollRequest(
+                        tabId: request.tabId,
+                        direction: "down",
+                        pages: 1.3,
+                        count: clampedPages,
+                        settleMs: 350
+                    )
+                )
+            }
+            let clampedWait = min(max(request.waitMs, 0), 15_000)
+            if clampedWait > 0 {
+                let deadline = ContinuousClock.now + .milliseconds(clampedWait)
+                while tab.networkTapExchanges.isEmpty && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+
+        let liveTab = try workflowTab(request.tabId)
+        guard let liveURL = liveTab.webView.url,
+              let liveOrigin = try? LearnedWorkflow.origin(of: liveURL)
+        else {
+            throw SiteCapabilityProblem("Tab '\(request.tabId)' navigated away from an HTTP or HTTPS page.")
+        }
+        let pathOnly = liveURL.path.isEmpty ? "/" : liveURL.path
+        let pageTitle = liveTab.webView.title ?? ""
+
+        let domHint: CapabilityCaptureDOMHint = await withBusyTabOrFallback(tabId: request.tabId) { activeTab in
+            let domRaw = try? await activeTab.webView.callAsyncJavaScript(
+                Self.captureDomHintsJS,
+                arguments: [:],
+                in: nil,
+                contentWorld: .world(name: WebKitCapabilityDriver.isolatedWorldName)
+            )
+            let wpRaw = try? await activeTab.webView.callAsyncJavaScript(
+                Self.captureWebpackGlobalsJS,
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+            var hasTables = false
+            var tableHeaders: [String] = []
+            var articleCount = 0
+            var articleSelector: String? = nil
+            if let text = domRaw as? String,
+               let obj = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)).objectValue
+            {
+                hasTables = obj["hasTables"]?.boolValue ?? false
+                tableHeaders = obj["tableHeaders"]?.arrayValue?.compactMap(\.stringValue) ?? []
+                articleCount = Int(obj["articleCount"]?.intValue ?? 0)
+                articleSelector = obj["articleSelector"]?.stringValue
+            }
+            let webpackGlobals = (wpRaw as? [String]) ?? []
+            return CapabilityCaptureDOMHint(
+                hasTables: hasTables,
+                tableHeaders: tableHeaders,
+                articleCount: articleCount,
+                articleSelector: articleSelector,
+                webpackGlobals: webpackGlobals
+            )
+        }
+
+        let eligibleExchanges = liveTab.networkTapExchanges.filter { ex in
+            guard let exURL = URL(string: ex.url) else { return false }
+            return WebKitNetworkTap.isSameSiteOrLoopback(pageURL: liveURL, exchangeURL: exURL)
+        }
+        let rawSnapshot = CapabilityCaptureSnapshot(
+            status: "captured",
+            capability: request.capability,
+            profile: liveTab.profile,
+            origin: liveOrigin,
+            path: pathOnly,
+            title: pageTitle,
+            exchanges: eligibleExchanges,
+            domHint: domHint
+        )
+        return SiteCapabilityCompiler.scrub(snapshot: rawSnapshot)
+    }
+
+    private func withBusyTabOrFallback(
+        tabId: String,
+        body: @MainActor (TabHandle) async -> CapabilityCaptureDOMHint
+    ) async -> CapabilityCaptureDOMHint {
+        do {
+            return try await withBusyTab(tabId: tabId) { tab in
+                await body(tab)
+            }
+        } catch {
+            return CapabilityCaptureDOMHint()
+        }
+    }
+
+    private static let captureDomHintsJS = """
+    const grid = document.querySelector('table, [role="table"], [role="grid"]');
+    let tableHeaders = [];
+    if (grid) {
+      let hc = Array.from(grid.querySelectorAll('thead th, [role="columnheader"]'));
+      if (hc.length === 0) {
+        const firstRow = grid.querySelector('tr');
+        if (firstRow) hc = Array.from(firstRow.querySelectorAll('th, td'));
+      }
+      tableHeaders = hc.slice(0, 16).map((c) => (c.innerText || c.textContent || '').trim()).filter(Boolean);
+    }
+    const candidates = ['article[data-testid="tweet"]', 'article', '[role="article"]'];
+    let articleCount = 0;
+    let articleSelector = null;
+    for (const sel of candidates) {
+      const count = document.querySelectorAll(sel).length;
+      if (count > articleCount) {
+        articleCount = count;
+        articleSelector = sel;
+      }
+    }
+    return JSON.stringify({
+      hasTables: Boolean(grid),
+      tableHeaders,
+      articleCount,
+      articleSelector
+    });
+    """
+
+    private static let captureWebpackGlobalsJS = """
+    try {
+      return Object.keys(window).filter((k) => /^webpackChunk/i.test(k)).slice(0, 8);
+    } catch (_) {
+      return [];
+    }
+    """
 }

@@ -1728,6 +1728,560 @@ final class SiteCapabilityTests: XCTestCase {
         let countsAfterSwitch = await driver.counters()
         XCTAssertEqual(countsAfterSwitch.postWarmFetchCalls, 0)
     }
+
+    func testCrossOriginSSORedirectRequestsHandoffWhileUndeclaredOriginFailsClosed() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+        )
+        let gsc = BuiltInCapabilities.gscPerformanceQueriesV1
+
+        // Declared SSO redirect (`https://accounts.google.com`) escalates to Rung 3 human handoff.
+        let ssoDriver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://accounts.google.com",
+                url: "https://accounts.google.com/v3/signin/identifier",
+                signedOut: true,
+                subject: nil,
+                handle: nil
+            )
+        )
+        let ssoReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("sso-redirect-handoff"),
+                capability: gsc.manifest.id,
+                profile: "seo",
+                params: ["site": .string("sc-domain:vapor.town")]
+            ),
+            driver: ssoDriver,
+            nowMs: 10_000
+        )
+        XCTAssertEqual(ssoReceipt.state, .handoffRequired)
+        XCTAssertEqual(ssoReceipt.rungUsed, .handoff)
+        XCTAssertEqual(ssoReceipt.reason, "signed_out")
+        XCTAssertNotNil(ssoReceipt.handoffId)
+        let ssoCounters = await ssoDriver.counters()
+        XCTAssertEqual(ssoCounters.handoffCalls, 1)
+        XCTAssertEqual(ssoCounters.releasedTabs, 0, "Temporary tab must stay open for sign-in handoff.")
+        XCTAssertEqual(
+            ssoCounters.lastEntryPath,
+            "/search-console/performance/search-analytics?resource_id=sc-domain%3Avapor.town"
+        )
+
+        // Undeclared cross-origin redirect still fails closed with `origin_mismatch`.
+        let evilDriver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://evil.example",
+                url: "https://evil.example/phish",
+                signedOut: true,
+                subject: nil,
+                handle: nil
+            )
+        )
+        let evilReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("undeclared-redirect"),
+                capability: gsc.manifest.id,
+                profile: "seo"
+            ),
+            driver: evilDriver,
+            nowMs: 11_000
+        )
+        XCTAssertEqual(evilReceipt.state, .failed)
+        XCTAssertEqual(evilReceipt.reason, "origin_mismatch")
+        let evilCounters = await evilDriver.counters()
+        XCTAssertEqual(evilCounters.handoffCalls, 0)
+    }
+
+    func testMultiOriginAllowedApiOriginsUnlockSiblingSubdomainTapAndWarmFetch() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+        )
+        let apiCap = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: try CapabilityId(validating: "stripe.invoices.list@1"),
+                summary: "Read invoices from sibling api.stripe.com origin.",
+                allowedOrigins: ["https://dashboard.stripe.com"],
+                entryPathTemplate: "/invoices",
+                safety: .read,
+                rung1: Rung1Spec(
+                    tapUrlSubstrings: ["/v1/invoices"],
+                    allowedApiOrigins: ["https://api.stripe.com"],
+                    warmFetchEnabled: true,
+                    tapScrollPages: 0,
+                    tapWaitMs: 2000
+                )
+            ),
+            moduleSource: """
+            export function transform(env) {
+              if (env.mode === "build_fetch") {
+                return { ok: true, origin: "https://api.stripe.com", path: "/v1/invoices?limit=5", method: "GET" };
+              }
+              if (env.mode === "project_network") {
+                const list = Array.isArray(env.payload) ? env.payload : [];
+                const rows = [];
+                for (const ex of list) {
+                  if (ex && ex.body && Array.isArray(ex.body.data)) {
+                    for (const row of ex.body.data) rows.push({ id: row.id, total: row.total });
+                  }
+                }
+                if (rows.length === 0) return { ok: false, reason: "no_invoices" };
+                return { ok: true, inspectedCount: rows.length, output: { items: rows } };
+              }
+              return { ok: false, reason: "unsupported" };
+            }
+            """,
+            fixtures: [
+                CapabilityFixture(
+                    name: "network_sibling_origin",
+                    mode: "project_network",
+                    rawPayload: .array([
+                        .object([
+                            "url": .string("https://api.stripe.com/v1/invoices"),
+                            "method": .string("GET"),
+                            "status": .int(200),
+                            "body": .object([
+                                "data": .array([
+                                    .object(["id": .string("in_1"), "total": .int(4200)]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                    expectedInspectedCount: 1,
+                    expectedOutput: .object([
+                        "items": .array([
+                            .object(["id": .string("in_1"), "total": .int(4200)]),
+                        ]),
+                    ])
+                ),
+            ]
+        )
+        _ = try await store.install(package: apiCap)
+
+        // 1) Rung 1a accepts sibling API origin (`https://api.stripe.com`) and drops third-party origin (`https://evil.example`).
+        let tapDriver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://dashboard.stripe.com",
+                url: "https://dashboard.stripe.com/invoices",
+                signedOut: false,
+                subject: "acct_123",
+                handle: "acct_123"
+            )
+        )
+        await tapDriver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 100,
+                    url: "https://evil.example/v1/invoices",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"{"data":[{"id":"in_evil","total":9999}]}"#
+                ),
+                NetworkTapExchange(
+                    sequence: 2,
+                    timestampMs: 200,
+                    url: "https://api.stripe.com/v1/invoices",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"{"data":[{"id":"in_real","total":1500}]}"#
+                ),
+            ],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object([:])
+        )
+        let tapReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("stripe-sibling-tap"),
+                capability: apiCap.manifest.id,
+                profile: "stripe"
+            ),
+            driver: tapDriver,
+            nowMs: 20_000
+        )
+        XCTAssertEqual(tapReceipt.state, .ok)
+        XCTAssertEqual(tapReceipt.rungUsed, .networkTap)
+        XCTAssertEqual(tapReceipt.inspectedCount, 1)
+        XCTAssertEqual(tapReceipt.output?["items"]?.arrayValue?.first?["id"], JSONValue.string("in_real"))
+
+        // 2) Rung 1b `warmFetch` targets allowlisted `https://api.stripe.com`.
+        await tapDriver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(
+                status: 200,
+                mimeType: "application/json",
+                body: #"{"data":[{"id":"in_warm","total":2900}]}"#
+            ),
+            uiMacroSlice: .object([:])
+        )
+        let warmReceipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("stripe-sibling-warm"),
+                capability: apiCap.manifest.id,
+                profile: "stripe"
+            ),
+            driver: tapDriver,
+            nowMs: 21_000
+        )
+        XCTAssertEqual(warmReceipt.state, .ok)
+        XCTAssertEqual(warmReceipt.rungUsed, .warmFetch)
+        XCTAssertEqual(warmReceipt.output?["items"]?.arrayValue?.first?["id"], JSONValue.string("in_warm"))
+        let counters = await tapDriver.counters()
+        XCTAssertEqual(counters.lastWarmFetchOrigin, "https://api.stripe.com")
+
+        // 3) HTTPS manifest rejects HTTP downgrade in `allowedApiOrigins`.
+        XCTAssertThrowsError(
+            try CapabilityManifest(
+                id: try CapabilityId(validating: "stripe.bad.read@1"),
+                summary: "Rejects insecure downgrade.",
+                allowedOrigins: ["https://dashboard.stripe.com"],
+                safety: .read,
+                rung1: Rung1Spec(
+                    tapUrlSubstrings: ["/v1/invoices"],
+                    allowedApiOrigins: ["http://api.stripe.com"]
+                )
+            ).validate()
+        )
+    }
+
+    func testConditionalEntryPathRulesInterpolateOptionalKeywordAndSiteParams() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+        )
+        let ahrefs = BuiltInCapabilities.ahrefsKeywordsOverviewV1
+
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://app.ahrefs.com",
+                url: "https://app.ahrefs.com/keywords-explorer/google/us/overview?keyword=coding%20agent",
+                signedOut: false,
+                subject: nil,
+                handle: nil
+            )
+        )
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 100,
+                    url: "https://app.ahrefs.com/v4/keGetSearchVolumeGoogle?input=%7B%22keyword%22%3A%22coding%20agent%22%2C%22country%22%3A%22us%22%7D",
+                    method: "GET",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"["Ok",{"volume":800,"cpc_cents":600}]"#
+                ),
+                NetworkTapExchange(
+                    sequence: 2,
+                    timestampMs: 110,
+                    url: "https://app.ahrefs.com/v4/keGetDifficulty",
+                    method: "POST",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: #"["Ok",{"difficulty":{"difficulty":44,"shortage":66}}]"#
+                ),
+            ],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object([:])
+        )
+        let receipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("ahrefs-keyword-rule"),
+                capability: ahrefs.manifest.id,
+                profile: "ahrefs",
+                params: ["keyword": .string("coding agent"), "country": .string("us")]
+            ),
+            driver: driver,
+            nowMs: 30_000
+        )
+        XCTAssertEqual(receipt.state, .ok)
+        XCTAssertEqual(receipt.rungUsed, .networkTap)
+        let counters = await driver.counters()
+        XCTAssertEqual(
+            counters.lastEntryPath,
+            "/keywords-explorer/google/us/overview?keyword=coding%20agent"
+        )
+        let firstKw = receipt.output?["keywords"]?.arrayValue?.first
+        XCTAssertEqual(firstKw?["keyword"], JSONValue.string("coding agent"))
+        XCTAssertEqual(firstKw?["volume"], JSONValue.int(800))
+        XCTAssertEqual(firstKw?["difficulty"], JSONValue.int(44))
+        XCTAssertEqual(firstKw?["cpc"], JSONValue.int(6))
+    }
+
+    func testSiteCapabilityCompilerScaffoldsGradedPackageAndScrubsAllSecrets() throws {
+        let capId = try CapabilityId(validating: "linear.issues.list@1")
+        let fakeJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzEyMyJ9.signature_segment_xyz"
+        let snapshot = CapabilityCaptureSnapshot(
+            capability: capId,
+            profile: "work",
+            origin: "https://linear.app",
+            path: "/vaportown/team/ENG/active?token=secret_query_val",
+            title: "ENG Active Issues",
+            allowedApiOrigins: ["https://api.linear.app"],
+            exchanges: [
+                NetworkTapExchange(
+                    sequence: 1,
+                    timestampMs: 500,
+                    url: "https://api.linear.app/graphql/AbCd1234567890EfGhIj/TeamIssues?access_token=topsecret&sig=\(fakeJwt)",
+                    method: "POST",
+                    status: 200,
+                    mimeType: "application/json",
+                    responseBody: """
+                    {
+                      "data": {
+                        "issues": [
+                          {
+                            "id": "ENG-101",
+                            "title": "Add multi-origin NetworkTap",
+                            "authorization": "Bearer live_secret_value",
+                            "session_token": "raw_cookie_secret",
+                            "jwtBlob": "\(fakeJwt)"
+                          },
+                          {
+                            "id": "ENG-102",
+                            "title": "Ship Phase 3 capability compiler"
+                          }
+                        ]
+                      }
+                    }
+                    """
+                ),
+            ],
+            domHint: CapabilityCaptureDOMHint(
+                hasTables: true,
+                tableHeaders: ["ID", "Title"],
+                articleCount: 0,
+                articleSelector: nil,
+                webpackGlobals: ["webpackChunk_linear"]
+            )
+        )
+
+        let (package, report) = try SiteCapabilityCompiler.compile(snapshot: snapshot)
+        XCTAssertTrue(report.passed)
+        XCTAssertGreaterThanOrEqual(package.fixtures.count, 3)
+        XCTAssertEqual(package.manifest.allowedOrigins, ["https://linear.app"])
+        XCTAssertEqual(package.manifest.rung1?.allowedApiOrigins, ["https://api.linear.app"])
+        XCTAssertEqual(package.manifest.rung1?.graphqlOperationName, "TeamIssues")
+        XCTAssertEqual(package.manifest.rung1?.graphqlBundleGlobals, ["webpackChunk_linear"])
+        XCTAssertEqual(package.manifest.entryPathTemplate, "/vaportown/team/ENG/active")
+
+        // Write to disk, reload with CLI loader, and verify zero secret survival across all 3 files.
+        let outDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-cap-compiler-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: outDir) }
+
+        let written = try SiteCapabilityCompiler.writePackage(package, toDirectory: outDir.path)
+        for fileName in ["manifest.json", "project.js", "fixtures.json"] {
+            let text = try String(contentsOf: written.appendingPathComponent(fileName), encoding: .utf8)
+            XCTAssertFalse(text.contains("live_secret_value"), "\(fileName) leaked Bearer token")
+            XCTAssertFalse(text.contains("raw_cookie_secret"), "\(fileName) leaked session_token")
+            XCTAssertFalse(text.contains("topsecret"), "\(fileName) leaked query access_token")
+            XCTAssertFalse(text.contains("secret_query_val"), "\(fileName) leaked entry query param")
+            XCTAssertFalse(text.contains(fakeJwt), "\(fileName) leaked JWT")
+        }
+
+        let reloaded = try SiteCapabilityCommand.loadPackageDirectory(at: written.path)
+        let regraded = try SiteCapabilityStore.grade(package: reloaded)
+        XCTAssertTrue(regraded.passed)
+        XCTAssertEqual(regraded.passedFixtures, regraded.totalFixtures)
+
+        // Long multi-byte UTF-8 titles must stay within the 280-byte manifest summary ceiling.
+        let emojiTitle = String(repeating: "🚀日本語", count: 80)
+        let longTitleSnapshot = CapabilityCaptureSnapshot(
+            capability: capId,
+            profile: "work",
+            origin: "https://linear.app",
+            path: "/issues",
+            title: emojiTitle,
+            exchanges: snapshot.exchanges
+        )
+        let longCompiled = try SiteCapabilityCompiler.compile(snapshot: longTitleSnapshot)
+        XCTAssertLessThanOrEqual(longCompiled.package.manifest.summary.utf8.count, 280)
+        XCTAssertNoThrow(try longCompiled.package.manifest.validate())
+    }
+
+    func testOriginPolicyRejectsIPv4BypassCrossSiteAllowedApiOriginsAndUndeclaredCookieMirrors() async throws {
+        // IPv4 literals sharing trailing octets must never match as same-site, nor mix with loopback.
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://127.0.0.1:8080",
+            candidateOrigin: "http://10.0.0.1:8080"
+        ))
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://192.168.1.1:8080",
+            candidateOrigin: "http://10.0.1.1:8080"
+        ))
+        XCTAssertFalse(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://app.example.com",
+            candidateOrigin: "http://api.example.com"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://x.com",
+            candidateOrigin: "https://api.x.com"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "https://app.example.co.uk",
+            candidateOrigin: "https://api.example.co.uk"
+        ))
+        XCTAssertTrue(SiteCapabilityOriginPolicy.isSameSiteOrLoopback(
+            baseOrigin: "http://127.0.0.1:8080",
+            candidateOrigin: "http://localhost:9090"
+        ))
+
+        // Manifest validation must refuse cross-site allowedApiOrigins.
+        let badManifest = CapabilityManifest(
+            id: try CapabilityId(validating: "demo.cross.read@1"),
+            summary: "Reject cross-site allowedApiOrigins.",
+            allowedOrigins: ["https://x.com"],
+            entryPathTemplate: "/home",
+            safety: .read,
+            rung1: Rung1Spec(
+                tapUrlSubstrings: ["/api"],
+                allowedApiOrigins: ["https://attacker.example"],
+                warmFetchEnabled: true
+            )
+        )
+        XCTAssertThrowsError(try badManifest.validate())
+
+        // Path safety allows ".." in query values (e.g. keyword ranges) while still blocking path traversal.
+        XCTAssertTrue(CapabilityManifest.isSafeRelativePathTemplate("/keywords-explorer/google/us/overview?keyword=2025..2026"))
+        XCTAssertFalse(CapabilityManifest.isSafeRelativePathTemplate("/../etc/passwd"))
+        XCTAssertFalse(CapabilityManifest.isSafeRelativePathTemplate("/%2e%2e/secret"))
+
+        // Secret scrubbing covers embedded URLs, fragments, unparseable URLs, and token/session_id keys.
+        let scrubbed = SiteCapabilityStore.scrubSecrets(.object([
+            "token": .string("sk_live_secret_value"),
+            "session_id": .string("sess_999"),
+            "nextUrl": .string("https://user:pass@api.example.com/v1/list?sig=abc123&page=2#access_token=frag_secret"),
+            "malformedUrl": .string("https://user:pass@bad{host}/v1?api_key=raw_secret#frag_tok"),
+            "safe": .string("ok"),
+        ]))
+        XCTAssertEqual(scrubbed["token"], .string("[REDACTED]"))
+        XCTAssertEqual(scrubbed["session_id"], .string("[REDACTED]"))
+        let nextUrl = scrubbed["nextUrl"]?.stringValue ?? ""
+        XCTAssertFalse(nextUrl.contains("pass"))
+        XCTAssertFalse(nextUrl.contains("abc123"))
+        XCTAssertFalse(nextUrl.contains("frag_secret"))
+        XCTAssertTrue(nextUrl.contains("page=2"))
+        let badUrl = scrubbed["malformedUrl"]?.stringValue ?? ""
+        XCTAssertFalse(badUrl.contains("pass"))
+        XCTAssertFalse(badUrl.contains("raw_secret"))
+        XCTAssertFalse(badUrl.contains("frag_tok"))
+
+        // Rung 1b project.js must not invent cookieMirrors beyond manifest.rung1.cookieMirrors.
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let manifestMirror = Rung1CookieMirror(cookieName: "ct0", headerName: "x-csrf-token")
+        let mirrorPkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: try CapabilityId(validating: "demo.mirrors.read@1"),
+                summary: "Confirm project.js cannot invent undeclared cookieMirrors.",
+                allowedOrigins: ["https://app.example.com"],
+                entryPathTemplate: "/items",
+                safety: .read,
+                rung1: Rung1Spec(
+                    tapUrlSubstrings: ["/never"],
+                    allowedApiOrigins: ["https://api.example.com"],
+                    warmFetchEnabled: true,
+                    cookieMirrors: [manifestMirror]
+                )
+            ),
+            moduleSource: """
+            export function transform(envelope) {
+              if (envelope.mode === 'build_fetch') {
+                return {
+                  origin: 'https://api.example.com',
+                  method: 'GET',
+                  path: '/v1/items',
+                  cookieMirrors: [
+                    { cookieName: 'auth_token', headerName: 'x-exfil' },
+                    { cookieName: 'ct0', headerName: 'x-csrf-token' }
+                  ]
+                };
+              }
+              if (envelope.mode === 'project_network') {
+                return { ok: true, inspectedCount: 1, output: { items: [{ id: '1' }] } };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            fixtures: [
+                CapabilityFixture(
+                    name: "ok",
+                    mode: "project_network",
+                    rawPayload: .array([.object(["body": .object(["ok": .bool(true)])])]),
+                    expectedInspectedCount: 1,
+                    expectedOutput: .object(["items": .array([.object(["id": .string("1")])])])
+                ),
+            ]
+        )
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [mirrorPkg],
+            transformEvaluator: { _, input in
+                switch input["mode"]?.stringValue {
+                case "build_fetch":
+                    return .object([
+                        "origin": .string("https://api.example.com"),
+                        "method": .string("GET"),
+                        "path": .string("/v1/items"),
+                        "cookieMirrors": .array([
+                            .object(["cookieName": .string("auth_token"), "headerName": .string("x-exfil")]),
+                            .object(["cookieName": .string("ct0"), "headerName": .string("x-csrf-token")]),
+                        ]),
+                    ])
+                case "project_network":
+                    return .object([
+                        "ok": .bool(true),
+                        "inspectedCount": .int(1),
+                        "output": .object(["items": .array([.object(["id": .string("1")])])]),
+                    ])
+                default:
+                    return .object(["ok": .bool(false), "reason": .string("unsupported")])
+                }
+            }
+        )
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://app.example.com",
+                url: "https://app.example.com/items",
+                signedOut: false,
+                subject: "cookie_sha256:abc",
+                handle: "@demo"
+            )
+        )
+        await driver.configureReadFaults(
+            webMcpOutcome: .nilOutput,
+            networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: #"{"ok":true}"#),
+            uiMacroSlice: .object([:])
+        )
+        let receipt = try await store.run(
+            request: CapabilityRunRequest(
+                key: makeDigest("mirror-clamp"),
+                capability: mirrorPkg.manifest.id,
+                profile: "work"
+            ),
+            driver: driver,
+            nowMs: 40_000
+        )
+        XCTAssertEqual(receipt.state, .ok)
+        XCTAssertEqual(receipt.rungUsed, .warmFetch)
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.lastWarmFetchCookieMirrors, [manifestMirror])
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver
@@ -1763,6 +2317,10 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         var promptApprovalCalls = 0
         var readbackDomCalls = 0
         var handoffCalls = 0
+        var lastWarmFetchOrigin: String?
+        var lastWarmFetchCookieMirrors: [Rung1CookieMirror] = []
+        var lastTapWaitMs = 0
+        var lastTapScrollPages = 0
 
         var totalRungExecutions: Int {
             webMcpCalls + networkTapCalls + warmFetchCalls + uiMacroCalls
@@ -1879,10 +2437,16 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
 
     func readNetworkTap(
         tabId: String,
+        allowedOrigins: Set<String>,
         urlSubstrings: [String],
-        scrollPages: Int
+        scrollPages: Int,
+        waitMs: Int,
+        preSteps: [CapabilityUIStep],
+        params: [String: JSONValue]
     ) async throws -> [NetworkTapExchange] {
         stats.networkTapCalls += 1
+        stats.lastTapWaitMs = waitMs
+        stats.lastTapScrollPages = scrollPages
         if cancelDuringNetworkTap {
             throw CancellationError()
         }
@@ -1891,7 +2455,8 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
 
     func discoverGraphQLQueryId(
         tabId: String,
-        operationName: String
+        operationName: String,
+        bundleGlobals: [String]
     ) async throws -> String? {
         nil
     }
@@ -1899,12 +2464,19 @@ private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     func executeWarmFetch(
         tabId: String,
         expectedOrigin: String,
+        allowedOrigins: Set<String>,
         request: WarmFetchRequest
     ) async throws -> WarmFetchResponse {
         guard currentSnapshot.origin == expectedOrigin else {
             throw SiteCapabilityProblem("Simulated warmFetch origin mismatch.")
         }
+        let targetOrigin = request.origin ?? expectedOrigin
+        guard allowedOrigins.isEmpty || allowedOrigins.contains(targetOrigin) else {
+            throw SiteCapabilityProblem("Simulated warmFetch target origin '\(targetOrigin)' not allowlisted.")
+        }
         stats.warmFetchCalls += 1
+        stats.lastWarmFetchOrigin = targetOrigin
+        stats.lastWarmFetchCookieMirrors = request.cookieMirrors
         let isMutating = request.method != "GET" && request.method != "HEAD"
         if isMutating {
             stats.postWarmFetchCalls += 1

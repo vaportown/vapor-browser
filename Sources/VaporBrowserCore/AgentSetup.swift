@@ -229,6 +229,7 @@ public enum AgentRulesInstaller {
         "22a903031ea7caf4eb94bdfd695eecd41961ab5835d0f19fff3519d91a98cd1b", // 0.9.2
         "1828b1db566e50aafceaf70bb57fab15dfd94ab14d135641fbef66be38e6bf53", // 0.9.3
         "a3f5f014b3cd9e1144b62308572b945bfb97feaf83a2b2aacacd96f558feb3a4", // site capabilities & scroll
+        "b15968cce6ef9dd7afc9242edb43f44a2059ad3099083085e0506d094fcc5b34", // 0.9.4
     ]
 
     static func skillConflict(_ text: String) -> String? {

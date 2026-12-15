@@ -662,6 +662,8 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case opPrepare(CapabilityPrepareRequest)
     /// Confirms, cancels, or reconciles a prepared write plan (CLI only).
     case opConfirm(CapabilityConfirmRequest)
+    /// Captures secret-scrubbed network exchanges and DOM hints for capability scaffolding (CLI only).
+    case opCapture(CapabilityCaptureRequest)
 }
 
 /// A saved passkey as `vapor-browser passkeys` lists it: no key material and no user handle.
@@ -860,6 +862,7 @@ public protocol BrowserEngine: Sendable {
     func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt
     func opPrepare(request: CapabilityPrepareRequest) async throws -> CapabilityReceipt
     func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt
+    func opCapture(request: CapabilityCaptureRequest) async throws -> CapabilityCaptureSnapshot
 }
 
 public extension BrowserEngine {
@@ -913,6 +916,10 @@ public extension BrowserEngine {
 
     func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt {
         throw BrowserEngineError.unsupported("op confirm")
+    }
+
+    func opCapture(request: CapabilityCaptureRequest) async throws -> CapabilityCaptureSnapshot {
+        throw BrowserEngineError.unsupported("op capture")
     }
 
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
@@ -1228,6 +1235,10 @@ public struct McpDispatcher: Sendable {
                 guard permitsLocalHistory else { return .failure("Confirming writes requires a local or authenticated listener.") }
                 let receipt = try await engine.opConfirm(request: request)
                 return .success(try JSONValue.fromEncodable(receipt))
+            case .opCapture(let request):
+                guard permitsLocalHistory else { return .failure("Capturing site capabilities requires a local or authenticated listener.") }
+                let snapshot = try await engine.opCapture(request: request)
+                return .success(try JSONValue.fromEncodable(snapshot))
             }
         } catch {
             return .failure(error.localizedDescription)

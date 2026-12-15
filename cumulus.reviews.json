@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "The embedded skill matched skills/vapor-browser/SKILL.md (SHA-256 a3f5f014b3cd9e1144b62308572b945bfb97feaf83a2b2aacacd96f558feb3a4) and retained all prior shipped digests including 0.9.3 and the preceding review revision. All 38 AgentSetupTests, nine SnapshotTests, and the full 264-test VaporBrowserCoreTests suite passed, covering symlinked targets, hard-linked legacy and external files, unreadable destinations, and style checks.",
-    "fingerprint": "1dce0829b2ae05a476aa479787232ecf8dbd45dc75b45dcae1f76e6be92f57e6"
+    "evidence": "The embedded skill matched skills/vapor-browser/SKILL.md (SHA-256 b15968cce6ef9dd7afc9242edb43f44a2059ad3099083085e0506d094fcc5b34) and retained all prior shipped digests through 0.9.3 and the site-capabilities revision. All 38 AgentSetupTests, 9 SnapshotTests, and the full 269-test VaporBrowserCoreTests suite passed in 4477 ms, and a disposable-home CLI run verified setup-agents --dry-run, install, the Antigravity always_on trigger, edited-skill preservation, and --uninstall.",
+    "fingerprint": "5b09d181ff82e4c64a26372c9a08394100771c2c304d3e7f9614aaa4cee3157e"
   },
   "browser.tab-limits": {
     "assessment": "supported",

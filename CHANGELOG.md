@@ -2,6 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.4
+
+- Run versioned site capabilities (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.post.create@1`, `ahrefs.keywords.overview@1`, and `gsc.performance.queries@1`) across passive same-site JSON responses, allowlisted sibling API origins, and isolated DOM slices, with keyed SQLite receipt replay and two-phase write fences (`vapor-browser op list|inspect|test|install|run|prepare|confirm`).
+- Scroll offscreen virtualized feeds reliably with `vapor-browser scroll`, pumping animation frames for feeds that pause layout when hidden.
+- Scaffold custom site capability packages from live captured same-site JSON traffic with `vapor-browser op capture <tabId> --as <id> --out <dir>` and `vapor-browser teach <tabId> --as <id> --capture-network --out <dir>`. Tokens, cookies, JWTs, and query secrets are scrubbed before writing `manifest.json`, `project.js`, and offline `fixtures.json`.
+- Escalate cross-origin SSO redirects declared in `signedOutOrigins` to a human sign-in handoff (`handoff_required`) instead of failing with `origin_mismatch`.
+- Close the QuickJS worker input socket before reading stdout so large transforms deliver EOF without hanging on macOS, and expand capability projection input budgets to 4 MiB while keeping output capped at 256 KiB.
+
 ## 0.9.3
 
 - Read a preview when a CLI snapshot or log exceeds 256 KiB. The CLI and the stdio tools save the full output in a private temporary file. JSON replies include the file path or a write error.

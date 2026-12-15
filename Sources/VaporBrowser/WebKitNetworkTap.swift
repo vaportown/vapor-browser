@@ -5,8 +5,8 @@ import Foundation
 import VaporBrowserCore
 import WebKit
 
-/// Passive same-origin JSON response tap and read-only webpack GraphQL `queryId` inspector.
-/// Never reads, stores, or transmits request headers, request bodies, credentials, or cross-origin payloads.
+/// Passive same-origin and same-site JSON response tap and read-only webpack GraphQL `queryId` inspector.
+/// Never reads, stores, or transmits request headers, request bodies, credentials, or third-party payloads.
 @MainActor
 enum WebKitNetworkTap {
     static let handlerName = "vaporNetTap"
@@ -22,18 +22,51 @@ enum WebKitNetworkTap {
         }
     }
 
-    /// Scans loaded `window.webpackChunk_twitter_responsive_web` modules without mutating page state
+    /// Returns true iff `exchangeURL` is same-origin, same-site (`eTLD+1` via `PublicSuffixList`),
+    /// or a sibling loopback endpoint (for local testing), without downgrading HTTPS to HTTP.
+    nonisolated static func isSameSiteOrLoopback(pageURL: URL, exchangeURL: URL) -> Bool {
+        SiteCapabilityOriginPolicy.isSameSiteOrLoopback(baseURL: pageURL, candidateURL: exchangeURL)
+    }
+
+    /// Scans recent captured GraphQL URLs first, then loaded webpack chunk globals without mutating page state,
     /// to locate a GraphQL `queryId` exported alongside `operationName`.
-    static func discoverGraphQLQueryId(in webView: WKWebView, operationName: String) async -> String? {
+    static func discoverGraphQLQueryId(
+        in webView: WKWebView,
+        exchanges: [NetworkTapExchange] = [],
+        operationName: String,
+        bundleGlobals: [String] = []
+    ) async -> String? {
         let trimmedOp = operationName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...128).contains(trimmedOp.utf8.count) else {
             return nil
         }
+
+        // Fast path: extract `<queryId>` from a live captured `/graphql/<queryId>/<operationName>` URL.
+        for exchange in exchanges.reversed() {
+            guard let url = URL(string: exchange.url) else { continue }
+            let comps = url.pathComponents
+            if let opIdx = comps.lastIndex(of: trimmedOp), opIdx >= 2,
+               comps[opIdx - 2].lowercased() == "graphql"
+            {
+                let candidate = comps[opIdx - 1]
+                if (1...128).contains(candidate.utf8.count), Self.isSafeQueryIdentifier(candidate) {
+                    return candidate
+                }
+            }
+        }
+
+        let safeGlobals = bundleGlobals
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { (1...128).contains($0.utf8.count) && Self.isSafeQueryIdentifier($0) }
+
         let rawResult: Any?
         do {
             rawResult = try await webView.callAsyncJavaScript(
                 Self.discoverGraphQLQueryIdJS,
-                arguments: ["opName": trimmedOp],
+                arguments: [
+                    "opName": trimmedOp,
+                    "bundleGlobals": safeGlobals,
+                ],
                 in: nil,
                 contentWorld: .page
             )
@@ -106,10 +139,8 @@ enum WebKitNetworkTap {
             let mimeType = (body["mimeType"] as? String) ?? "application/json"
 
             guard let parsedURL = URL(string: url),
-                  let exchangeOrigin = try? LearnedWorkflow.origin(of: parsedURL),
                   let pageURL = owner.webView.url,
-                  let pageOrigin = try? LearnedWorkflow.origin(of: pageURL),
-                  pageOrigin == exchangeOrigin
+                  WebKitNetworkTap.isSameSiteOrLoopback(pageURL: pageURL, exchangeURL: parsedURL)
             else {
                 return
             }
@@ -131,6 +162,11 @@ enum WebKitNetworkTap {
             if owner.networkTapExchanges.count > WebKitNetworkTap.maxRingEntries {
                 let overflow = owner.networkTapExchanges.count - WebKitNetworkTap.maxRingEntries
                 owner.networkTapExchanges.removeFirst(overflow)
+            }
+            var totalBytes = owner.networkTapExchanges.reduce(0) { $0 + $1.responseBody.utf8.count }
+            while totalBytes > NetworkTapExchange.maxTotalBufferBytes && owner.networkTapExchanges.count > 1 {
+                let dropped = owner.networkTapExchanges.removeFirst()
+                totalBytes -= dropped.responseBody.utf8.count
             }
         }
     }
@@ -154,7 +190,7 @@ enum WebKitNetworkTap {
         return;
       }
 
-      const MAX_BODY_BYTES = 524288;
+      const MAX_BODY_BYTES = 2097152;
       const utf8Encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
 
       const postTap = (payload) => {
@@ -168,7 +204,45 @@ enum WebKitNetworkTap {
         } catch (_) {}
       };
 
-      const resolveSameOriginUrl = (input) => {
+      const isLoopbackHost = (h) => h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+      const isIPLiteralHost = (h) => {
+        if (!h || h.includes(':') || h.startsWith('[')) return true;
+        const parts = h.split('.');
+        const last = parts[parts.length - 1] || '';
+        return /^[0-9]+$/.test(last);
+      };
+
+      const isSameSiteCandidate = (parsed) => {
+        if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+          return false;
+        }
+        if (location.protocol === 'https:' && parsed.protocol !== 'https:') {
+          return false;
+        }
+        if (parsed.origin === location.origin) {
+          return true;
+        }
+        const a = (location.hostname || '').toLowerCase();
+        const b = (parsed.hostname || '').toLowerCase();
+        if (!a || !b) return false;
+        const aLoop = isLoopbackHost(a);
+        const bLoop = isLoopbackHost(b);
+        if (aLoop || bLoop) {
+          return aLoop && bLoop;
+        }
+        if (isIPLiteralHost(a) || isIPLiteralHost(b)) {
+          return false;
+        }
+        const aParts = a.split('.').filter(Boolean);
+        const bParts = b.split('.').filter(Boolean);
+        if (aParts.length < 2 || bParts.length < 2) {
+          return false;
+        }
+        return aParts[aParts.length - 1] === bParts[bParts.length - 1]
+          && aParts[aParts.length - 2] === bParts[bParts.length - 2];
+      };
+
+      const resolveCandidateUrl = (input) => {
         if (location.protocol !== 'http:' && location.protocol !== 'https:') {
           return null;
         }
@@ -182,10 +256,7 @@ enum WebKitNetworkTap {
         }
         if (!rawUrl) return null;
         const parsed = new URL(rawUrl, location.href);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          return null;
-        }
-        if (parsed.origin !== location.origin) {
+        if (!isSameSiteCandidate(parsed)) {
           return null;
         }
         return parsed.href;
@@ -232,7 +303,7 @@ enum WebKitNetworkTap {
           let targetHref = null;
           let method = 'GET';
           try {
-            targetHref = resolveSameOriginUrl(args[0]);
+            targetHref = resolveCandidateUrl(args[0]);
             method = resolveMethod(args[0], args[1]);
           } catch (_) {}
 
@@ -244,7 +315,7 @@ enum WebKitNetworkTap {
                 let finalHref = targetHref;
                 if (res.url) {
                   const parsedFinal = new URL(res.url, location.href);
-                  if (parsedFinal.origin !== location.origin) return;
+                  if (!isSameSiteCandidate(parsedFinal)) return;
                   finalHref = parsedFinal.href;
                 }
                 const rawCt = (res.headers && typeof res.headers.get === 'function')
@@ -290,7 +361,7 @@ enum WebKitNetworkTap {
         if (typeof origOpen === 'function' && typeof origSend === 'function') {
           XMLHttpRequest.prototype.open = function(method, url, ...rest) {
             try {
-              const href = resolveSameOriginUrl(url);
+              const href = resolveCandidateUrl(url);
               const verb = typeof method === 'string' && method.length > 0 ? method.toUpperCase() : 'GET';
               if (href) {
                 xhrMeta.set(this, { url: href, method: verb, attached: false });
@@ -317,11 +388,11 @@ enum WebKitNetworkTap {
                     let finalHref = current.url;
                     if (this.responseURL) {
                       const parsedResp = new URL(this.responseURL, location.href);
-                      if (parsedResp.origin !== location.origin) return;
+                      if (!isSameSiteCandidate(parsedResp)) return;
                       finalHref = parsedResp.href;
                     } else {
                       const parsedReq = new URL(current.url, location.href);
-                      if (parsedReq.origin !== location.origin) return;
+                      if (!isSameSiteCandidate(parsedReq)) return;
                     }
                     const rawCt = (typeof this.getResponseHeader === 'function'
                       ? this.getResponseHeader('content-type')
@@ -391,43 +462,53 @@ enum WebKitNetworkTap {
       };
 
       const forbiddenGlobals = /\\b(window|document|globalThis|self|fetch|XMLHttpRequest|localStorage|sessionStorage|navigator|location|postMessage|indexedDB)\\b/;
-      const chunks = window.webpackChunk_twitter_responsive_web;
-      if (!Array.isArray(chunks)) return null;
+      let globalNames = Array.isArray(bundleGlobals) && bundleGlobals.length > 0
+        ? bundleGlobals.filter((name) => typeof name === 'string' && name.length > 0)
+        : Object.keys(window).filter((key) => /^webpackChunk/i.test(key));
+      if (globalNames.length === 0 && Array.isArray(window.webpackChunk_twitter_responsive_web)) {
+        globalNames = ['webpackChunk_twitter_responsive_web'];
+      }
 
-      for (let c = 0; c < chunks.length; c += 1) {
-        const entry = chunks[c];
-        if (!entry || typeof entry !== 'object') continue;
-        const modules = Array.isArray(entry) ? entry[1] : entry.modules;
-        if (!modules || typeof modules !== 'object') continue;
+      for (let g = 0; g < globalNames.length && g < 16; g += 1) {
+        let chunks = null;
+        try { chunks = window[globalNames[g]]; } catch (_) { chunks = null; }
+        if (!Array.isArray(chunks)) continue;
 
-        const modKeys = Object.keys(modules);
-        for (let m = 0; m < modKeys.length; m += 1) {
-          let modVal = null;
-          try { modVal = modules[modKeys[m]]; } catch (_) { modVal = null; }
-          if (!modVal) continue;
+        for (let c = 0; c < chunks.length; c += 1) {
+          const entry = chunks[c];
+          if (!entry || typeof entry !== 'object') continue;
+          const modules = Array.isArray(entry) ? entry[1] : entry.modules;
+          if (!modules || typeof modules !== 'object') continue;
 
-          if (typeof modVal === 'object') {
-            const direct = findInObject(modVal, 0);
-            if (direct) return direct;
-            continue;
-          }
+          const modKeys = Object.keys(modules);
+          for (let m = 0; m < modKeys.length; m += 1) {
+            let modVal = null;
+            try { modVal = modules[modKeys[m]]; } catch (_) { modVal = null; }
+            if (!modVal) continue;
 
-          if (typeof modVal === 'function') {
-            let src = '';
-            try { src = Function.prototype.toString.call(modVal); } catch (_) { src = ''; }
-            if (!src || !src.includes(wanted) || !src.includes('queryId')) continue;
-
-            if (src.length <= 8192 && !forbiddenGlobals.test(src)) {
-              try {
-                const sandboxMod = { exports: {} };
-                modVal(sandboxMod, sandboxMod.exports, () => ({}));
-                const evaluated = findInObject(sandboxMod.exports, 0);
-                if (evaluated) return evaluated;
-              } catch (_) {}
+            if (typeof modVal === 'object') {
+              const direct = findInObject(modVal, 0);
+              if (direct) return direct;
+              continue;
             }
 
-            const parsed = extractFromSource(src);
-            if (parsed) return parsed;
+            if (typeof modVal === 'function') {
+              let src = '';
+              try { src = Function.prototype.toString.call(modVal); } catch (_) { src = ''; }
+              if (!src || !src.includes(wanted) || !src.includes('queryId')) continue;
+
+              if (src.length <= 8192 && !forbiddenGlobals.test(src)) {
+                try {
+                  const sandboxMod = { exports: {} };
+                  modVal(sandboxMod, sandboxMod.exports, () => ({}));
+                  const evaluated = findInObject(sandboxMod.exports, 0);
+                  if (evaluated) return evaluated;
+                } catch (_) {}
+              }
+
+              const parsed = extractFromSource(src);
+              if (parsed) return parsed;
+            }
           }
         }
       }

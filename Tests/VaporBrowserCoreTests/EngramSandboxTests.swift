@@ -46,4 +46,46 @@ final class EngramSandboxTests: XCTestCase {
         }
         XCTAssertEqual(try run("return 3;"), .int(3))
     }
+
+    func testLargeMultiPageInputProjectionAndRepeatedLargePayloadsNeverDeadlock() throws {
+        // Exercises payloads > Darwin's 8 KiB AF_UNIX send buffer across repeated calls
+        // to confirm writer closure delivers EOF cleanly without hanging the worker.
+        let paddedModule = "/* " + String(repeating: "a", count: 12_000) + " */\nexport function transform(input) { return { count: input.items.length, first: input.items[0].id }; }"
+        let batchInput: JSONValue = .object([
+            "items": .array((0..<40).map { i in
+                .object(["id": .string("item-\(i)"), "body": .string(String(repeating: "x", count: 250))])
+            })
+        ])
+        for _ in 0..<8 {
+            let out = try EngramSandbox.transform(
+                module: paddedModule,
+                input: batchInput,
+                maxInputBytes: EngramSandbox.maxInputJSONBytes
+            )
+            XCTAssertEqual(out, .object(["count": .int(40), "first": .string("item-0")]))
+        }
+
+        // Verify a >256 KiB network JSON payload (e.g. X HomeTimeline) projects cleanly
+        // when maxInputBytes is elevated, while output remains capped at 256 KiB.
+        let largeItems: [JSONValue] = (0..<280).map { i in
+            .object([
+                "id": .string("t-\(i)"),
+                "text": .string(String(repeating: "timeline-payload-", count: 60)),
+            ])
+        }
+        let largeInput: JSONValue = .object(["entries": .array(largeItems)])
+        let projected = try EngramSandbox.transform(
+            module: "export function transform(input) { return { count: input.entries.length, head: input.entries[0].id }; }",
+            input: largeInput,
+            maxInputBytes: EngramSandbox.maxInputJSONBytes
+        )
+        XCTAssertEqual(projected, .object(["count": .int(280), "head": .string("t-0")]))
+        XCTAssertThrowsError(try EngramSandbox.transform(
+            module: "export function transform(input) { return input; }",
+            input: largeInput,
+            maxInputBytes: EngramSandbox.maxInputJSONBytes
+        )) { error in
+            XCTAssertEqual(error as? EngramSandboxError, .invalidResult)
+        }
+    }
 }

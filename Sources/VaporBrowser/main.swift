@@ -79,7 +79,10 @@ private func printHelp() {
       eval <tabId> <expression>             Evaluate JavaScript inside a tab
       screenshot <tabId> [--out <file> | --path <file>] [--annotate]
                                             Capture a PNG screenshot of a tab (optionally with @eN badges)
-      teach <tabId> --as <name>             Record a UI workflow demonstrated in this tab
+      teach <tabId> --as <name> [--capture-network --out <dir>]
+                                            Record a UI workflow, or capture scrubbed JSON routes into a capability package
+      op <list|inspect|test|install|run|prepare|confirm|capture> [options]
+                                            Inspect, test, scaffold, or run versioned 4-rung site capabilities
       capabilities <tabId>                  List workflows available in this tab
       run <tabId> <name> [--json <object>]   Replay a workflow with named string inputs
       close <tabId>                         Close an open tab
@@ -1171,6 +1174,10 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
     let daemonURL = flagValue("--url", in: args) ?? defaultDaemonURL
     let base = LoginHandoff.normalizeDaemonBaseURL(daemonURL)
 
+    if command == "teach", hasFlag(["--capture-network"], in: args) {
+        return runSiteCapabilityCaptureCLI(args: args, daemonURL: base, forceInteractive: true)
+    }
+
     if let workflow = WorkflowCommand(rawValue: command) {
         do {
             let request = try workflow.parseCLI(args)
@@ -1657,7 +1664,7 @@ private func runAsyncCLI<T: Sendable>(_ operation: @escaping @Sendable () async 
 
 private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicitDaemonURL: Bool) -> Int32 {
     guard let action = args.first else {
-        logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm> [options]")
+        logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm|capture> [options]")
         return 2
     }
     let sub = Array(args.dropFirst())
@@ -1864,13 +1871,112 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             )
             return executeRPC(daemonURL: daemonURL, command: .opConfirm(req), timeoutSeconds: 3600)
 
+        case "capture":
+            return runSiteCapabilityCaptureCLI(args: sub, daemonURL: daemonURL, forceInteractive: false)
+
         default:
-            logStderr("Unknown op subcommand '\(action)'. Expected: list, inspect, test, install, run, prepare, or confirm.")
+            logStderr("Unknown op subcommand '\(action)'. Expected: list, inspect, test, install, run, prepare, confirm, or capture.")
             return 2
         }
     } catch {
         logStderr(error.localizedDescription)
         return 2
+    }
+}
+
+private func runSiteCapabilityCaptureCLI(
+    args: [String],
+    daemonURL: String,
+    forceInteractive: Bool
+) -> Int32 {
+    let pos = positionalArgs(
+        in: args,
+        valueFlags: ["--url", "--as", "--out", "--dir", "--scroll-pages", "--wait-ms", "--message"]
+    )
+    guard let tabId = pos.first,
+          let rawCapId = flagValue("--as", in: args),
+          let outDir = flagValue("--out", in: args) ?? flagValue("--dir", in: args)
+    else {
+        if forceInteractive {
+            logStderr("Usage: vapor-browser teach <tabId> --as <capability-id> --capture-network --out <dir> [--message \"...\"]")
+        } else {
+            logStderr("Usage: vapor-browser op capture <tabId> --as <capability-id> --out <dir> [--scroll-pages N] [--wait-ms N] [--interactive] [--message \"...\"]")
+        }
+        return 2
+    }
+
+    do {
+        let capId = try CapabilityId(validating: rawCapId)
+        let scrollPages: Int
+        if let rawScroll = flagValue("--scroll-pages", in: args) {
+            guard let parsed = Int(rawScroll), (0...20).contains(parsed) else {
+                logStderr("Error: --scroll-pages must be an integer between 0 and 20.")
+                return 2
+            }
+            scrollPages = parsed
+        } else {
+            scrollPages = 0
+        }
+        let waitMs: Int
+        if let rawWait = flagValue("--wait-ms", in: args) {
+            guard let parsed = Int(rawWait), (0...15_000).contains(parsed) else {
+                logStderr("Error: --wait-ms must be an integer between 0 and 15000.")
+                return 2
+            }
+            waitMs = parsed
+        } else {
+            waitMs = 1500
+        }
+        let interactive = forceInteractive || hasFlag(["--interactive"], in: args)
+        let message = flagValue("--message", in: args)
+
+        let req = CapabilityCaptureRequest(
+            tabId: tabId,
+            capability: capId,
+            scrollPages: scrollPages,
+            waitMs: waitMs,
+            interactive: interactive,
+            message: message
+        )
+        let timeout: TimeInterval = interactive ? 3600 : 90
+        switch sendDaemonRPC(daemonURL: daemonURL, command: .opCapture(req), timeoutSeconds: timeout) {
+        case .failure(let error):
+            logStderr("RPC failed: \(error.localizedDescription)")
+            return 1
+        case .success(let result):
+            guard result.ok, let data = result.data else {
+                logStderr("Error: \(result.error ?? "Unknown error")")
+                return 1
+            }
+            let encoded = try JSONEncoder().encode(data)
+            let snapshot = try JSONDecoder().decode(CapabilityCaptureSnapshot.self, from: encoded)
+            if snapshot.status == "cancelled" {
+                printPrettyJSON(.object(["status": .string("cancelled"), "capability": .string(capId.rawValue)]))
+                return 0
+            }
+            let compiled = try SiteCapabilityCompiler.compile(snapshot: snapshot)
+            let writtenURL = try SiteCapabilityCompiler.writePackage(compiled.package, toDirectory: outDir)
+            let output: JSONValue = .object([
+                "status": .string("scaffolded"),
+                "capability": .string(compiled.package.manifest.id.rawValue),
+                "directory": .string(writtenURL.path),
+                "origin": .string(snapshot.origin),
+                "allowedApiOrigins": .array(snapshot.allowedApiOrigins.map(JSONValue.string)),
+                "exchangesCaptured": .int(Int64(snapshot.exchanges.count)),
+                "rungs": .array(compiled.package.manifest.supportedRungs.map { .string($0.rawValue) }),
+                "fixturesPassed": .int(Int64(compiled.report.passedFixtures)),
+                "fixturesTotal": .int(Int64(compiled.report.totalFixtures)),
+                "nextSteps": .array([
+                    .string("vapor-browser op test --dir \(writtenURL.path)"),
+                    .string("vapor-browser op install --dir \(writtenURL.path)"),
+                ]),
+            ])
+            printPrettyJSON(output)
+            return 0
+        }
+    } catch {
+        logStderr(error.localizedDescription)
+        return 1
     }
 }
 

@@ -36,8 +36,8 @@ private struct ObservedHandle {
 }
 
 final class SimulationTests: XCTestCase {
-    private let profiles = ["default", "work", "claude:hraness", "claude:personal"]
-    private let urls = [
+    private static let profiles = ["default", "work", "claude:hraness", "claude:personal"]
+    private static let urls = [
         "https://example.com/",
         "https://example.com/login",
         "https://example.com/dashboard",
@@ -46,7 +46,7 @@ final class SimulationTests: XCTestCase {
     ]
 
     /// Runs a single deterministic simulation for `seed` over `steps` operations.
-    private func runSimulation(seed: UInt64, steps: Int) -> BrowserSessionLedger {
+    private static func runSimulation(seed: UInt64, steps: Int) -> BrowserSessionLedger {
         var rng = SplitMix64(seed: seed)
         var ledger = BrowserSessionLedger()
         var handles: [ObservedHandle] = []
@@ -182,30 +182,44 @@ final class SimulationTests: XCTestCase {
         return ledger
     }
 
-    func testDeterministicSimulation100SeedsBy150Steps() throws {
-        let seedCount: UInt64 = 100
+    func testDeterministicSimulation100SeedsBy150Steps() async throws {
+        let seedCount = 100
         let stepsPerSeed = 150
-        var totalEvents = 0
-        var totalActionOk = 0
-        var totalRejectedStale = 0
-
-        for seed in 1...seedCount {
-            let ledger = runSimulation(seed: seed, steps: stepsPerSeed)
-            totalEvents += ledger.trace.count
-            totalActionOk += ledger.trace.filter { $0.kind == .actionOk }.count
-            totalRejectedStale += ledger.trace.filter { $0.kind == .actionRejectedStale }.count
+        let totals = await withTaskGroup(
+            of: (Int, Int, Int).self,
+            returning: (Int, Int, Int).self
+        ) { group in
+            for index in 0..<seedCount {
+                let seed = UInt64(index + 1)
+                group.addTask {
+                    let ledger = Self.runSimulation(seed: seed, steps: stepsPerSeed)
+                    let events = ledger.trace.count
+                    let actionOk = ledger.trace.filter { $0.kind == .actionOk }.count
+                    let rejectedStale = ledger.trace.filter { $0.kind == .actionRejectedStale }.count
+                    return (events, actionOk, rejectedStale)
+                }
+            }
+            var totalEvents = 0
+            var totalActionOk = 0
+            var totalRejectedStale = 0
+            for await (events, actionOk, rejectedStale) in group {
+                totalEvents += events
+                totalActionOk += actionOk
+                totalRejectedStale += rejectedStale
+            }
+            return (totalEvents, totalActionOk, totalRejectedStale)
         }
 
         // Sanity check that the simulation actually exercised both fresh and stale actions.
-        XCTAssertGreaterThan(totalEvents, 10_000)
-        XCTAssertGreaterThan(totalActionOk, 100)
-        XCTAssertGreaterThan(totalRejectedStale, 100)
+        XCTAssertGreaterThan(totals.0, 10_000)
+        XCTAssertGreaterThan(totals.1, 100)
+        XCTAssertGreaterThan(totals.2, 100)
     }
 
     func testSimulationDeterminismAndTraceExport() throws {
         let seed: UInt64 = 42
-        let first = runSimulation(seed: seed, steps: 150)
-        let second = runSimulation(seed: seed, steps: 150)
+        let first = Self.runSimulation(seed: seed, steps: 150)
+        let second = Self.runSimulation(seed: seed, steps: 150)
 
         let trace1 = try first.exportTraceJSONL()
         let trace2 = try second.exportTraceJSONL()
@@ -243,34 +257,40 @@ final class SimulationTests: XCTestCase {
         )
 
         let seeds: [UInt64] = [1, 7, 42, 99, 2026]
+        var traceURLs: [URL] = []
+        defer {
+            for url in traceURLs {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
         for seed in seeds {
-            let ledger = runSimulation(seed: seed, steps: 150)
+            let ledger = Self.runSimulation(seed: seed, steps: 150)
             let jsonl = try ledger.exportTraceJSONL()
             let traceURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent("vapor-browser-spec-validate-seed-\(seed)-\(UUID().uuidString).jsonl")
             try jsonl.write(to: traceURL, atomically: true, encoding: .utf8)
-            defer { try? FileManager.default.removeItem(at: traceURL) }
-
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-            process.arguments = ["python3", validatorURL.path, traceURL.path]
-
-            let stdoutPipe = Pipe()
-            let stderrPipe = Pipe()
-            process.standardOutput = stdoutPipe
-            process.standardError = stderrPipe
-
-            try process.run()
-            process.waitUntilExit()
-
-            let stdoutText = String(decoding: stdoutPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            let stderrText = String(decoding: stderrPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-
-            XCTAssertEqual(
-                process.terminationStatus,
-                0,
-                "validate_trace.py failed for seed \(seed) (status \(process.terminationStatus))\nstdout: \(stdoutText)\nstderr: \(stderrText)"
-            )
+            traceURLs.append(traceURL)
         }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["python3", validatorURL.path] + traceURLs.map(\.path)
+
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
+
+        try process.run()
+        process.waitUntilExit()
+
+        let stdoutText = String(decoding: stdoutPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let stderrText = String(decoding: stderrPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+
+        XCTAssertEqual(
+            process.terminationStatus,
+            0,
+            "validate_trace.py failed for seeds \(seeds) (status \(process.terminationStatus))\nstdout: \(stdoutText)\nstderr: \(stderrText)"
+        )
     }
 }
