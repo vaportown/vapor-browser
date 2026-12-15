@@ -73,7 +73,7 @@ extension BuiltInCapabilities {
                     CapabilityUIStep(
                         kind: .waitFor,
                         locator: SemanticLocator(
-                            cssSelector: "article[data-testid='tweet'], [data-testid='UserCell'], [data-testid='emptyState']"
+                            cssSelector: "article[data-testid='tweet'], [data-testid='UserCell'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
                         ),
                         timeoutMs: 8000
                     ),
@@ -83,7 +83,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet'], [data-testid='UserCell'], [data-testid='emptyState']"
+                        cssSelector: "article[data-testid='tweet'], [data-testid='UserCell'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
                     ),
                     timeoutMs: 8000
                 ),
@@ -134,7 +134,7 @@ extension BuiltInCapabilities {
                     name: "handle",
                     type: .string,
                     required: true,
-                    summary: "X handle without a leading @ (for example hraness)."
+                    summary: "X handle without a leading @ (for example vaportownco)."
                 ),
                 CapabilityParamSpec(
                     name: "tab",
@@ -180,8 +180,9 @@ extension BuiltInCapabilities {
                     CapabilityUIStep(
                         kind: .waitFor,
                         locator: SemanticLocator(
-                            cssSelector: "article[data-testid='tweet'], [data-testid='emptyState']"
+                            cssSelector: "[data-testid='UserName'], article[data-testid='tweet'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
                         ),
+                        settleMs: 1200,
                         timeoutMs: 8000
                     ),
                 ]
@@ -190,7 +191,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "[data-testid='UserName'], article[data-testid='tweet'], [data-testid='emptyState']"
+                        cssSelector: "[data-testid='UserName'], article[data-testid='tweet'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
                     ),
                     timeoutMs: 8000
                 ),
@@ -250,9 +251,6 @@ extension BuiltInCapabilities {
             rung1: Rung1Spec(
                 tapUrlSubstrings: [
                     "/NotificationsTimeline",
-                    "/notifications/all.json",
-                    "/notifications/verified.json",
-                    "/notifications/mentions.json",
                 ],
                 allowedApiOrigins: ["https://api.x.com"],
                 graphqlOperationName: "NotificationsTimeline",
@@ -313,7 +311,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/'])"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time)"
                     ),
                     timeoutMs: 8000
                 ),
@@ -401,14 +399,14 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/'])"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time)"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='retweet'], article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='unretweet']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='retweet'], article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='unretweet']"
                     ),
                     settleMs: 500
                 ),
@@ -433,18 +431,14 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[role='dialog'] [data-testid='tweetTextarea_0']"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .fill,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[role='dialog'] [data-testid='tweetTextarea_0']"
                     ),
                     paramName: "text",
                     settleMs: 300,
@@ -453,24 +447,22 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .attachFiles,
                     locator: SemanticLocator(
-                        testId: "fileInput",
-                        cssSelector: "input[type='file'][data-testid='fileInput'], input[type='file']"
+                        cssSelector: "[role='dialog'] input[type='file'][data-testid='fileInput'], [role='dialog'] input[type='file']"
                     ),
-                    value: "[data-testid='attachments']",
+                    value: "[role='dialog'] [data-testid='attachments']",
                     settleMs: 1000,
                     timeoutMs: 25000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        testId: "tweetButton",
-                        cssSelector: "[data-testid='tweetButton'], [data-testid='tweetButtonInline']"
+                        cssSelector: "[role='dialog'] [data-testid='tweetButton']"
                     ),
                     settleMs: 1500
                 ),
             ],
             writePreflightDomJS: xQuotePreflightDomJS,
-            writeReadbackDomJS: xPostWriteReadbackDomJS,
+            writeReadbackDomJS: xQuoteWriteReadbackDomJS,
             allowsAttachments: true
         ),
         moduleSource: xPostQuoteModuleJS,
@@ -505,14 +497,14 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/'])"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time)"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='like']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='like']"
                     ),
                     settleMs: 800,
                     whenParam: "action",
@@ -521,7 +513,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='unlike']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='unlike']"
                     ),
                     settleMs: 800,
                     whenParam: "action",
@@ -530,7 +522,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='retweet']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='retweet']"
                     ),
                     settleMs: 450,
                     whenParam: "action",
@@ -553,7 +545,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='unretweet']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='unretweet']"
                     ),
                     settleMs: 450,
                     whenParam: "action",
@@ -576,7 +568,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='bookmark']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='bookmark']"
                     ),
                     settleMs: 800,
                     whenParam: "action",
@@ -585,7 +577,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='removeBookmark']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='removeBookmark']"
                     ),
                     settleMs: 800,
                     whenParam: "action",
@@ -621,14 +613,14 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='caret']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='caret']"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "article[data-testid='tweet']:has(a[href$='/status/{{tweetId}}'], a[href*='/status/{{tweetId}}/']) [data-testid='caret']"
+                        cssSelector: "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='caret']"
                     ),
                     settleMs: 500
                 ),
@@ -801,17 +793,26 @@ extension BuiltInCapabilities {
     private static let xFocalArticleFinderJS = #"""
     const inputParams = (typeof params === "object" && params !== null) ? params : {};
     const wantedId = typeof inputParams.tweetId === "string" ? inputParams.tweetId.trim() : "";
+    function canonicalStatusLinkForArticle(art) {
+      if (!art) return null;
+      const links = Array.from(art.querySelectorAll('a[href^="/"][href*="/status/"]'));
+      for (const a of links) {
+        if (a.closest('[data-testid="tweetText"], div[role="link"]')) continue;
+        const href = a.getAttribute("href") || "";
+        const m = href.match(/^\/([A-Za-z0-9_]{1,30})\/status\/(\d+)$/);
+        if (m && a.querySelector("time")) {
+          return { handle: m[1], id: m[2], anchor: a };
+        }
+      }
+      return null;
+    }
     function findFocalArticle(targetId) {
+      if (!targetId) return null;
       const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
-      if (targetId) {
-        for (const art of articles) {
-          const links = Array.from(art.querySelectorAll('a[href*="/status/"]'));
-          for (const a of links) {
-            const href = a.getAttribute("href") || "";
-            if (href.endsWith("/status/" + targetId) || href.includes("/status/" + targetId + "/")) {
-              return art;
-            }
-          }
+      for (const art of articles) {
+        const canonical = canonicalStatusLinkForArticle(art);
+        if (canonical && canonical.id === targetId) {
+          return art;
         }
       }
       return null;
@@ -921,6 +922,34 @@ extension BuiltInCapabilities {
     };
     """#
 
+    private static let xQuoteWriteReadbackDomJS = #"""
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const alerts = Array.from(document.querySelectorAll('[data-testid="toast"], [role="alert"], [role="status"]'));
+    let toastText = "";
+    let toastStatusUrl = "";
+    let composerError = "";
+    for (const box of alerts) {
+      const msg = (box.textContent || "").trim();
+      if (!msg) continue;
+      if (!toastText) toastText = msg;
+      const statusAnchor = box.querySelector('a[href*="/status/"]');
+      if (statusAnchor && !toastStatusUrl) {
+        const rawHref = statusAnchor.getAttribute("href") || "";
+        toastStatusUrl = rawHref.startsWith("http") ? rawHref : ("https://x.com" + rawHref);
+      }
+      if (/failed|error|duplicate|whoops|try again|exceeds|limit/i.test(msg)) {
+        composerError = msg;
+      }
+    }
+    const dialogComposer = document.querySelector('[role="dialog"] [data-testid="tweetTextarea_0"]');
+    return {
+      toastText,
+      toastStatusUrl,
+      dialogOpen: Boolean(dialogComposer),
+      composerError
+    };
+    """#
+
     private static let xEngageDomStateJS: String = xFocalArticleFinderJS + #"""
     const deadline = Date.now() + 5000;
     let focal = null;
@@ -943,6 +972,7 @@ extension BuiltInCapabilities {
         errorText: ""
       };
     }
+    const isEnabled = (el) => Boolean(el && !el.disabled && el.getAttribute("aria-disabled") !== "true");
     const likeBtn = focal.querySelector('[data-testid="like"]');
     const unlikeBtn = focal.querySelector('[data-testid="unlike"]');
     const rtBtn = focal.querySelector('[data-testid="retweet"]');
@@ -954,9 +984,9 @@ extension BuiltInCapabilities {
       liked: Boolean(unlikeBtn),
       reposted: Boolean(unrtBtn),
       bookmarked: Boolean(unbmkBtn),
-      hasLikeControl: Boolean(likeBtn || unlikeBtn),
-      hasRepostControl: Boolean(rtBtn || unrtBtn),
-      hasBookmarkControl: Boolean(bmkBtn || unbmkBtn),
+      hasLikeControl: isEnabled(likeBtn) || isEnabled(unlikeBtn),
+      hasRepostControl: isEnabled(rtBtn) || isEnabled(unrtBtn),
+      hasBookmarkControl: isEnabled(bmkBtn) || isEnabled(unbmkBtn),
       errorText: ""
     };
     """#
@@ -1001,30 +1031,23 @@ extension BuiltInCapabilities {
       await new Promise((r) => setTimeout(r, 100));
     }
     if (!focal) {
-      return { tweetFound: false, authorHandle: "", hasCaret: false };
+      return { tweetFound: false, canonicalTweetId: "", authorHandle: "", userNameHandle: "", hasCaret: false };
     }
-    let authorHandle = "";
-    const links = Array.from(focal.querySelectorAll('a[href*="/status/"]'));
-    for (const a of links) {
-      const href = a.getAttribute("href") || "";
-      const m = href.match(/^\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
-      if (m && m[2] === wantedId) {
-        authorHandle = m[1];
-        break;
-      }
-    }
-    if (!authorHandle) {
-      const userBox = focal.querySelector('[data-testid="User-Name"]');
-      if (userBox) {
-        const atSpan = Array.from(userBox.querySelectorAll("span"))
-          .map((s) => (s.textContent || "").trim())
-          .find((t) => /^@[A-Za-z0-9_]{1,30}$/.test(t));
-        if (atSpan) authorHandle = atSpan.slice(1);
-      }
+    const canonical = canonicalStatusLinkForArticle(focal);
+    let userNameHandle = "";
+    const userBoxes = Array.from(focal.querySelectorAll('[data-testid="User-Name"]'))
+      .filter((el) => !el.closest('div[role="link"]'));
+    if (userBoxes[0]) {
+      const atSpan = Array.from(userBoxes[0].querySelectorAll("span"))
+        .map((s) => (s.textContent || "").trim())
+        .find((t) => /^@[A-Za-z0-9_]{1,30}$/.test(t));
+      if (atSpan) userNameHandle = atSpan.slice(1);
     }
     return {
       tweetFound: true,
-      authorHandle,
+      canonicalTweetId: canonical ? canonical.id : "",
+      authorHandle: canonical ? canonical.handle : "",
+      userNameHandle,
       hasCaret: Boolean(focal.querySelector('[data-testid="caret"]'))
     };
     """#
@@ -1068,6 +1091,17 @@ extension BuiltInCapabilities {
     }
 
     function walkUserInstructionEntries(instructions, state) {
+      function inspectUserItem(ic) {
+        if (!ic || typeof ic !== "object") return;
+        if (!(ic.user_results || ic.itemType === "TimelineUser" || ic.__typename === "TimelineUser")) return;
+        state.inspectedCount += 1;
+        const user = normalizeGraphQLUserNode(ic.user_results && ic.user_results.result);
+        if (!user) return;
+        const key = user.handle.toLowerCase();
+        if (state.seenHandles.has(key)) return;
+        state.seenHandles.add(key);
+        state.users.push(user);
+      }
       for (const inst of instructions) {
         if (!inst || typeof inst !== "object") continue;
         const entries = [];
@@ -1075,21 +1109,27 @@ extension BuiltInCapabilities {
         if (Array.isArray(inst.entries)) {
           for (const e of inst.entries) entries.push(e);
         }
+        if (Array.isArray(inst.moduleItems)) {
+          for (const m of inst.moduleItems) {
+            entries.push({ content: m && m.item ? m.item : null });
+          }
+        }
         for (const entry of entries) {
           if (!entry || typeof entry !== "object") continue;
           const entryId = typeof entry.entryId === "string" ? entry.entryId : "";
           if (entryId.startsWith("cursor-")) continue;
           const content = entry.content;
           if (!content || typeof content !== "object") continue;
-          const ic = content.itemContent;
-          if (ic && typeof ic === "object" && (ic.user_results || ic.itemType === "TimelineUser" || ic.__typename === "TimelineUser")) {
-            state.inspectedCount += 1;
-            const user = normalizeGraphQLUserNode(ic.user_results && ic.user_results.result);
-            if (!user) continue;
-            const key = user.handle.toLowerCase();
-            if (state.seenHandles.has(key)) continue;
-            state.seenHandles.add(key);
-            state.users.push(user);
+          if (content.itemContent && typeof content.itemContent === "object") {
+            inspectUserItem(content.itemContent);
+          }
+          if (Array.isArray(content.items)) {
+            for (const modItem of content.items) {
+              const ic = modItem && modItem.item && modItem.item.itemContent;
+              if (ic && typeof ic === "object") {
+                inspectUserItem(ic);
+              }
+            }
           }
         }
       }
@@ -1660,24 +1700,13 @@ extension BuiltInCapabilities {
           (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
           raw;
         const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
-        const fromArticleUrl = extractStatusFromUrl(dom.matchingPermalink || "");
-        const directArticleId = typeof dom.matchingArticleId === "string" && /^\d+$/.test(dom.matchingArticleId.trim())
-          ? dom.matchingArticleId.trim()
-          : "";
-        const createdId = (fromToastUrl && fromToastUrl.tweetId) ||
-          (fromArticleUrl && fromArticleUrl.tweetId) ||
-          directArticleId || "";
-        const permalink = (fromToastUrl && fromToastUrl.permalink) ||
-          (fromArticleUrl && fromArticleUrl.permalink) || null;
-        const wantedSnippet = text.trim().slice(0, 64);
-        const snippetMatched = wantedSnippet.length > 0 &&
-          typeof dom.matchingSnippet === "string" &&
-          dom.matchingSnippet.includes(wantedSnippet);
+        const createdId = (fromToastUrl && fromToastUrl.tweetId) || "";
+        const permalink = (fromToastUrl && fromToastUrl.permalink) || null;
         const sentToastMatched = typeof dom.toastText === "string" &&
           /your post was sent|post was sent/i.test(dom.toastText) &&
-          dom.composerOpen === false;
+          dom.dialogOpen === false;
 
-        if ((createdId.length > 0 && createdId !== quotedTweetId) || snippetMatched || sentToastMatched) {
+        if ((createdId.length > 0 && createdId !== quotedTweetId) || sentToastMatched) {
           return {
             status: "applied",
             output: {
@@ -1689,7 +1718,7 @@ extension BuiltInCapabilities {
           };
         }
         const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
-        if (composerError.length > 0 && dom.composerOpen === true) {
+        if (composerError.length > 0 && dom.dialogOpen === true) {
           return { status: "absent", output: null, reason: composerError };
         }
         return {
@@ -1806,8 +1835,13 @@ extension BuiltInCapabilities {
         if (dom.tweetFound !== true) {
           return { ok: false, reason: "Target post " + tweetId + " was not found on the page." };
         }
+        const canonicalTweetId = typeof dom.canonicalTweetId === "string" ? dom.canonicalTweetId.trim() : "";
+        if (canonicalTweetId !== tweetId) {
+          return { ok: false, reason: "Canonical status link did not match target post " + tweetId + "." };
+        }
         const viewerHandle = normalizeHandle(raw.viewerHandle || "");
         const authorHandle = normalizeHandle(dom.authorHandle || "");
+        const userNameHandle = normalizeHandle(dom.userNameHandle || "");
         if (!viewerHandle) {
           return { ok: false, reason: "Cannot verify post ownership because the signed-in viewer handle could not be determined." };
         }
@@ -1818,6 +1852,12 @@ extension BuiltInCapabilities {
           return {
             ok: false,
             reason: "Refusing to delete post " + tweetId + " authored by @" + authorHandle + "; signed-in viewer is @" + viewerHandle + "."
+          };
+        }
+        if (userNameHandle && userNameHandle.toLowerCase() !== viewerHandle.toLowerCase()) {
+          return {
+            ok: false,
+            reason: "Refusing to delete post " + tweetId + " because header author @" + userNameHandle + " does not match signed-in viewer @" + viewerHandle + "."
           };
         }
         if (dom.hasCaret !== true) {
@@ -1832,9 +1872,20 @@ extension BuiltInCapabilities {
           (raw.readbackDom && typeof raw.readbackDom === "object" ? raw.readbackDom : null) ||
           (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
           raw;
+        const errorText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
+        if (dom.tweetStillPresent === true) {
+          if (errorText.length > 0) {
+            return { status: "absent", output: null, reason: errorText };
+          }
+          return {
+            status: "unknown",
+            output: null,
+            reason: "Target post " + tweetId + " is still present after deletion attempt."
+          };
+        }
         const toastText = typeof dom.toastText === "string" ? dom.toastText : "";
         const currentPath = typeof dom.currentPath === "string" ? dom.currentPath : "";
-        const navigatedAway = currentPath.length > 0 && !currentPath.includes("/status/" + tweetId);
+        const navigatedAway = dom.tweetStillPresent === false && currentPath.length > 0 && !currentPath.includes("/status/" + tweetId);
         const deletedToast = /your post was deleted|post was deleted/i.test(toastText);
         if (deletedToast || dom.deletedNotice === true || dom.tweetStillPresent === false || navigatedAway) {
           return {
@@ -1844,10 +1895,6 @@ extension BuiltInCapabilities {
               deleted: true
             }
           };
-        }
-        const errorText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
-        if (dom.tweetStillPresent === true && errorText.length > 0) {
-          return { status: "absent", output: null, reason: errorText };
         }
         return {
           status: "unknown",
@@ -2200,6 +2247,67 @@ extension BuiltInCapabilities {
             ])
         ),
         CapabilityFixture(
+            name: "network_profile_null_bio_falls_back_to_legacy",
+            mode: "project_network",
+            params: ["handle": .string("legacy_dev"), "tab": .string("posts")],
+            rawPayload: .array([
+                .object([
+                    "url": .string("https://x.com/i/api/graphql/u3/UserByScreenName"),
+                    "method": .string("GET"),
+                    "status": .int(200),
+                    "body": .object([
+                        "data": .object([
+                            "user": .object([
+                                "result": .object([
+                                    "rest_id": .string("77"),
+                                    "core": .object([
+                                        "screen_name": .string("legacy_dev"),
+                                        "name": .string("Legacy Dev"),
+                                    ]),
+                                    "profile_bio": .object([
+                                        "description": .null,
+                                    ]),
+                                    "relationship_counts": .object([
+                                        "followers": .null,
+                                        "following": .null,
+                                    ]),
+                                    "legacy": .object([
+                                        "description": .string("Fallback bio text."),
+                                        "followers_count": .int(42),
+                                        "friends_count": .int(11),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            expectedInspectedCount: 1,
+            expectedOutput: .object([
+                "tab": .string("posts"),
+                "profile": .object([
+                    "id": .string("77"),
+                    "handle": .string("legacy_dev"),
+                    "name": .string("Legacy Dev"),
+                    "bio": .string("Fallback bio text."),
+                    "location": .null,
+                    "website": .null,
+                    "createdAt": .string(""),
+                    "followersCount": .int(42),
+                    "followingCount": .int(11),
+                    "postCount": .int(0),
+                    "mediaPostCount": .int(0),
+                    "verified": .bool(false),
+                    "blueVerified": .bool(false),
+                    "pinnedTweetId": .null,
+                    "avatarUrl": .null,
+                    "bannerUrl": .null,
+                    "permalink": .string("https://x.com/legacy_dev"),
+                ]),
+                "items": .array([]),
+            ])
+        ),
+        CapabilityFixture(
             name: "network_profile_missing_container",
             mode: "project_network",
             params: ["handle": .string("builder_a")],
@@ -2424,10 +2532,7 @@ extension BuiltInCapabilities {
                 "domReadback": .object([
                     "toastText": .string("Your post was sent."),
                     "toastStatusUrl": .string("https://x.com/builder_a/status/1900100200300400888"),
-                    "matchingArticleId": .string("1900100200300400888"),
-                    "matchingPermalink": .string("https://x.com/builder_a/status/1900100200300400888"),
-                    "matchingSnippet": .string("Worth reading."),
-                    "composerOpen": .bool(false),
+                    "dialogOpen": .bool(false),
                     "composerError": .string(""),
                 ]),
             ]),
@@ -2439,6 +2544,24 @@ extension BuiltInCapabilities {
                     "permalink": .string("https://x.com/builder_a/status/1900100200300400888"),
                     "text": .string("Worth reading."),
                 ]),
+            ])
+        ),
+        CapabilityFixture(
+            name: "readback_dialog_still_open_absent",
+            mode: "verify_readback",
+            params: ["tweetId": .string("1900100200300400001"), "text": .string("Worth reading.")],
+            rawPayload: .object([
+                "domReadback": .object([
+                    "toastText": .string("Whoops! You already said that."),
+                    "toastStatusUrl": .string(""),
+                    "dialogOpen": .bool(true),
+                    "composerError": .string("Whoops! You already said that."),
+                ]),
+            ]),
+            expectedOutput: .object([
+                "status": .string("absent"),
+                "output": .null,
+                "reason": .string("Whoops! You already said that."),
             ])
         ),
     ]
@@ -2539,7 +2662,9 @@ extension BuiltInCapabilities {
                 "viewerHandle": .string("@builder_a"),
                 "dom": .object([
                     "tweetFound": .bool(true),
+                    "canonicalTweetId": .string("1900100200300400001"),
                     "authorHandle": .string("builder_a"),
+                    "userNameHandle": .string("builder_a"),
                     "hasCaret": .bool(true),
                 ]),
             ]),
@@ -2553,13 +2678,34 @@ extension BuiltInCapabilities {
                 "viewerHandle": .string("@builder_a"),
                 "dom": .object([
                     "tweetFound": .bool(true),
+                    "canonicalTweetId": .string("1900100200300400001"),
                     "authorHandle": .string("someone_else"),
+                    "userNameHandle": .string("someone_else"),
                     "hasCaret": .bool(true),
                 ]),
             ]),
             expectedOutput: .object([
                 "ok": .bool(false),
                 "reason": .string("Refusing to delete post 1900100200300400001 authored by @someone_else; signed-in viewer is @builder_a."),
+            ])
+        ),
+        CapabilityFixture(
+            name: "preflight_mismatched_canonical_id_rejected",
+            mode: "verify_preflight",
+            params: ["tweetId": .string("1900100200300400001")],
+            rawPayload: .object([
+                "viewerHandle": .string("@builder_a"),
+                "dom": .object([
+                    "tweetFound": .bool(true),
+                    "canonicalTweetId": .string("1900100200300400999"),
+                    "authorHandle": .string("builder_a"),
+                    "userNameHandle": .string("builder_a"),
+                    "hasCaret": .bool(true),
+                ]),
+            ]),
+            expectedOutput: .object([
+                "ok": .bool(false),
+                "reason": .string("Canonical status link did not match target post 1900100200300400001."),
             ])
         ),
         CapabilityFixture(
@@ -2584,14 +2730,14 @@ extension BuiltInCapabilities {
             ])
         ),
         CapabilityFixture(
-            name: "readback_still_present_error_absent",
+            name: "readback_still_present_on_non_status_path_absent",
             mode: "verify_readback",
             params: ["tweetId": .string("1900100200300400001")],
             rawPayload: .object([
                 "domReadback": .object([
                     "tweetStillPresent": .bool(true),
                     "toastText": .string(""),
-                    "currentPath": .string("/i/status/1900100200300400001"),
+                    "currentPath": .string("/home"),
                     "deletedNotice": .bool(false),
                     "errorText": .string("Something went wrong."),
                 ]),

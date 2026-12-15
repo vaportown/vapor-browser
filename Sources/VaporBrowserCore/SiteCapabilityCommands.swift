@@ -110,6 +110,22 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                             "type": .string("boolean"),
                             "description": .string("When true, look up an earlier receipt key without executing a new observation."),
                         ]),
+                        "attachments": .object([
+                            "type": .string("array"),
+                            "maxItems": .int(Int64(CapabilityAttachment.maxCount)),
+                            "description": .string("Optional media attachments ({filename, mimeType, dataBase64, sha256?}) for write_confirmed capabilities."),
+                            "items": .object([
+                                "type": .string("object"),
+                                "properties": .object([
+                                    "filename": nonEmptyString,
+                                    "mimeType": nonEmptyString,
+                                    "dataBase64": nonEmptyString,
+                                    "sha256": .object(["type": .string("string")]),
+                                ]),
+                                "required": .array([.string("filename"), .string("mimeType"), .string("dataBase64")]),
+                                "additionalProperties": .bool(false),
+                            ]),
+                        ]),
                     ]),
                     "required": .array([.string("capability"), .string("profile")]),
                     "additionalProperties": .bool(false),
@@ -281,6 +297,7 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             } else {
                 maxRung = nil
             }
+            let attachments = try Self.parseMCPAttachments(args["attachments"])
             return .opRun(
                 CapabilityRunRequest(
                     key: key,
@@ -290,7 +307,8 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                     expectedSubject: args["expectedSubject"]?.stringValue,
                     params: params,
                     maxRung: maxRung,
-                    recover: recover
+                    recover: recover,
+                    attachments: attachments
                 )
             )
 
@@ -337,24 +355,28 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
     /// Reads, validates, and encodes a local media file on the CLI side so the daemon never opens caller-supplied paths.
     public static func loadAttachment(at rawPath: String) throws -> CapabilityAttachment {
         let expanded = (rawPath as NSString).expandingTildeInPath
-        let url = URL(fileURLWithPath: expanded, isDirectory: false)
+        let originalURL = URL(fileURLWithPath: expanded, isDirectory: false)
+        let resolvedURL = originalURL.resolvingSymlinksInPath()
         var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
+        guard FileManager.default.fileExists(atPath: resolvedURL.path, isDirectory: &isDir) else {
             throw SiteCapabilityProblem("Attachment file not found at '\(rawPath)'.")
         }
         guard !isDir.boolValue else {
             throw SiteCapabilityProblem("Attachment path '\(rawPath)' is a directory, expected a media file.")
         }
-        let values = try url.resourceValues(forKeys: [.fileSizeKey])
+        let values = try resolvedURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true else {
+            throw SiteCapabilityProblem("Attachment path '\(rawPath)' must be a regular file.")
+        }
         if let fileSize = values.fileSize {
             guard fileSize > 0, fileSize <= CapabilityAttachment.maxTotalRawBytes else {
                 throw SiteCapabilityProblem(
-                    "Attachment '\(url.lastPathComponent)' size (\(fileSize) bytes) must be between 1 byte and \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB."
+                    "Attachment '\(originalURL.lastPathComponent)' size (\(fileSize) bytes) must be between 1 byte and \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB."
                 )
             }
         }
         let mimeType: String
-        switch url.pathExtension.lowercased() {
+        switch originalURL.pathExtension.lowercased() {
         case "jpg", "jpeg": mimeType = "image/jpeg"
         case "png": mimeType = "image/png"
         case "webp": mimeType = "image/webp"
@@ -363,60 +385,28 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
         case "mov": mimeType = "video/quicktime"
         default:
             throw SiteCapabilityProblem(
-                "Unsupported attachment extension '.\(url.pathExtension)' on '\(url.lastPathComponent)'. Supported: jpg, jpeg, png, webp, gif, mp4, mov."
+                "Unsupported attachment extension '.\(originalURL.pathExtension)' on '\(originalURL.lastPathComponent)'. Supported: jpg, jpeg, png, webp, gif, mp4, mov."
             )
         }
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try Data(contentsOf: resolvedURL)
         } catch {
             throw SiteCapabilityProblem("Cannot read attachment '\(rawPath)': \(error.localizedDescription)")
         }
         guard !data.isEmpty, data.count <= CapabilityAttachment.maxTotalRawBytes else {
             throw SiteCapabilityProblem(
-                "Attachment '\(url.lastPathComponent)' exceeds the \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB limit."
-            )
-        }
-        guard Self.matchesMediaMagicBytes(data, mimeType: mimeType) else {
-            throw SiteCapabilityProblem(
-                "Attachment '\(url.lastPathComponent)' bytes do not match declared media type '\(mimeType)'."
+                "Attachment '\(originalURL.lastPathComponent)' exceeds the \(CapabilityAttachment.maxTotalRawBytes / (1024 * 1024)) MiB limit."
             )
         }
         let sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         return try CapabilityAttachment(
-            filename: url.lastPathComponent,
+            filename: originalURL.lastPathComponent,
             mimeType: mimeType,
             byteLength: data.count,
             sha256: sha256,
             dataBase64: data.base64EncodedString()
         ).validated()
-    }
-
-    private static func matchesMediaMagicBytes(_ data: Data, mimeType: String) -> Bool {
-        let bytes = [UInt8](data.prefix(16))
-        switch mimeType {
-        case "image/png":
-            return bytes.count >= 8
-                && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
-                && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A
-        case "image/jpeg":
-            return bytes.count >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF
-        case "image/gif":
-            guard bytes.count >= 6 else { return false }
-            let header = String(bytes: bytes[0..<6], encoding: .ascii)
-            return header == "GIF87a" || header == "GIF89a"
-        case "image/webp":
-            guard bytes.count >= 12 else { return false }
-            let riff = String(bytes: bytes[0..<4], encoding: .ascii)
-            let webp = String(bytes: bytes[8..<12], encoding: .ascii)
-            return riff == "RIFF" && webp == "WEBP"
-        case "video/mp4", "video/quicktime":
-            guard bytes.count >= 8 else { return false }
-            let ftyp = String(bytes: bytes[4..<8], encoding: .ascii)
-            return ftyp == "ftyp"
-        default:
-            return false
-        }
     }
 
     private static func parseMCPAttachments(_ raw: JSONValue?) throws -> [CapabilityAttachment] {
@@ -427,11 +417,17 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
         guard array.count <= CapabilityAttachment.maxCount else {
             throw WorkflowArgumentError(detail: "At most \(CapabilityAttachment.maxCount) attachments are allowed.")
         }
+        let allowedKeys: Set<String> = ["filename", "mimeType", "dataBase64", "sha256"]
         var parsed: [CapabilityAttachment] = []
         parsed.reserveCapacity(array.count)
         for item in array {
-            guard let obj = item.objectValue,
-                  let filename = obj["filename"]?.stringValue,
+            guard let obj = item.objectValue else {
+                throw WorkflowArgumentError(detail: "Each attachment must be a JSON object.")
+            }
+            guard obj.keys.allSatisfy({ allowedKeys.contains($0) }) else {
+                throw WorkflowArgumentError(detail: "Unrecognized field on attachment object.")
+            }
+            guard let filename = obj["filename"]?.stringValue,
                   let mimeType = obj["mimeType"]?.stringValue,
                   let dataBase64 = obj["dataBase64"]?.stringValue
             else {
@@ -443,8 +439,17 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                 throw WorkflowArgumentError(detail: "Attachment '\(filename)' contains invalid base64 data.")
             }
             let computedSha = SHA256.hash(data: decoded).map { String(format: "%02x", $0) }.joined()
-            let suppliedSha = obj["sha256"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let shaToUse = (suppliedSha?.isEmpty == false) ? suppliedSha! : computedSha
+            let shaToUse: String
+            if let rawSha = obj["sha256"], rawSha != .null {
+                guard let shaStr = rawSha.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                      !shaStr.isEmpty
+                else {
+                    throw WorkflowArgumentError(detail: "Attachment 'sha256' must be a non-empty hex string when provided.")
+                }
+                shaToUse = shaStr
+            } else {
+                shaToUse = computedSha
+            }
             let attachment = CapabilityAttachment(
                 filename: filename,
                 mimeType: mimeType,

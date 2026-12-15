@@ -572,6 +572,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 if !matched {
                     throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
                 }
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
 
             case .scroll:
                 let direction = (step.value?.isEmpty == false) ? step.value! : "down"
@@ -821,7 +824,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let done = try await engine.withBusyTab(tabId: tabId) { tab in
                     let raw = try await tab.webView.callAsyncJavaScript(
                         Self.waitAttachmentReadyJS,
-                        arguments: ["readySelector": selector],
+                        arguments: [
+                            "readySelector": selector,
+                            "expectedCount": attachments.count,
+                        ],
                         in: nil,
                         contentWorld: .world(name: Self.isolatedWorldName)
                     )
@@ -1732,8 +1738,22 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     if (!preview) {
       return JSON.stringify({ ok: true, matched: false });
     }
-    const progressBars = Array.from(preview.querySelectorAll('[role="progressbar"]')).filter(isVisible);
+    const dialogRoot = preview.closest('[role="dialog"]') || (readySelector.includes('role=') ? document.querySelector('[role="dialog"]') : null);
+    const scopeRoot = dialogRoot || preview;
+    const progressBars = Array.from(scopeRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
     if (progressBars.length > 0) {
+      return JSON.stringify({ ok: true, matched: false });
+    }
+    const wantedCount = (typeof expectedCount === 'number' && expectedCount > 0) ? expectedCount : 1;
+    const removeButtons = Array.from(preview.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]'));
+    if (removeButtons.length > 0 && removeButtons.length < wantedCount) {
+      return JSON.stringify({ ok: true, matched: false });
+    }
+    const submitSelector = dialogRoot
+      ? '[data-testid="tweetButton"], [data-testid="tweetButtonInline"]'
+      : '[data-testid="tweetButton"], [data-testid="tweetButtonInline"]';
+    const submitBtn = (dialogRoot || document).querySelector(submitSelector);
+    if (submitBtn && (submitBtn.disabled || submitBtn.getAttribute('aria-disabled') === 'true')) {
       return JSON.stringify({ ok: true, matched: false });
     }
     return JSON.stringify({ ok: true, matched: true });

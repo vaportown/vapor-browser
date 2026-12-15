@@ -533,7 +533,18 @@ public struct CapabilityAttachment: Codable, Equatable, Sendable {
               !cleanName.contains("\\"),
               !cleanName.contains(".."),
               cleanName != ".",
-              cleanName.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x7F })
+              cleanName.unicodeScalars.allSatisfy({ scalar in
+                  let cat = scalar.properties.generalCategory
+                  return scalar.value >= 0x20
+                      && scalar.value != 0x7F
+                      && cat != .control
+                      && cat != .format
+                      && cat != .lineSeparator
+                      && cat != .paragraphSeparator
+                      && cat != .surrogate
+                      && cat != .privateUse
+                      && cat != .unassigned
+              })
         else {
             throw SiteCapabilityProblem("Attachment filename '\(filename)' is invalid.")
         }
@@ -554,6 +565,11 @@ public struct CapabilityAttachment: Codable, Equatable, Sendable {
         else {
             throw SiteCapabilityProblem("Attachment '\(cleanName)' base64 payload does not match byteLength.")
         }
+        guard Self.matchesMediaMagicBytes(decoded, mimeType: cleanMime) else {
+            throw SiteCapabilityProblem(
+                "Attachment '\(cleanName)' bytes do not match declared media type '\(cleanMime)'."
+            )
+        }
         let actualSha = SHA256.hash(data: decoded).map { String(format: "%02x", $0) }.joined()
         let expectedSha = sha256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard actualSha == expectedSha else {
@@ -566,6 +582,36 @@ public struct CapabilityAttachment: Codable, Equatable, Sendable {
             sha256: actualSha,
             dataBase64: decoded.base64EncodedString()
         )
+    }
+
+    public static func matchesMediaMagicBytes(_ data: Data, mimeType: String) -> Bool {
+        let bytes = [UInt8](data.prefix(16))
+        switch mimeType {
+        case "image/png":
+            return bytes.count >= 8
+                && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
+                && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A
+        case "image/jpeg":
+            return bytes.count >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF
+        case "image/gif":
+            guard bytes.count >= 6 else { return false }
+            let header = String(bytes: bytes[0..<6], encoding: .ascii)
+            return header == "GIF87a" || header == "GIF89a"
+        case "image/webp":
+            guard bytes.count >= 12 else { return false }
+            let riff = String(bytes: bytes[0..<4], encoding: .ascii)
+            let webp = String(bytes: bytes[8..<12], encoding: .ascii)
+            return riff == "RIFF" && webp == "WEBP"
+        case "video/mp4":
+            guard bytes.count >= 8 else { return false }
+            return String(bytes: bytes[4..<8], encoding: .ascii) == "ftyp"
+        case "video/quicktime":
+            guard bytes.count >= 8 else { return false }
+            let atom = String(bytes: bytes[4..<8], encoding: .ascii)
+            return atom == "ftyp" || atom == "wide" || atom == "moov" || atom == "mdat" || atom == "free" || atom == "skip" || atom == "pnot"
+        default:
+            return false
+        }
     }
 
     public static func validateBatch(_ raw: [CapabilityAttachment]) throws -> [CapabilityAttachment] {

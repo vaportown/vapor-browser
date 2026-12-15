@@ -2386,6 +2386,58 @@ final class SiteCapabilityTests: XCTestCase {
         )
         XCTAssertThrowsError(try badHash.validated())
 
+        // Direct CapabilityAttachment.validated() (MCP/RPC path) rejects forged magic bytes
+        let fakeData = Data("<html>not a png</html>".utf8)
+        let fakeSha = SHA256.hash(data: fakeData).map { String(format: "%02x", $0) }.joined()
+        let forgedRpcAttachment = CapabilityAttachment(
+            filename: "forged.png",
+            mimeType: "image/png",
+            byteLength: fakeData.count,
+            sha256: fakeSha,
+            dataBase64: fakeData.base64EncodedString()
+        )
+        XCTAssertThrowsError(try forgedRpcAttachment.validated())
+
+        // Unicode BiDi override filename rejected
+        let bidiName = CapabilityAttachment(
+            filename: "chart\u{202E}gnp.png",
+            mimeType: "image/png",
+            byteLength: pngData.count,
+            sha256: loaded.sha256,
+            dataBase64: pngBase64
+        )
+        XCTAssertThrowsError(try bidiName.validated())
+
+        // MCP parser rejects unknown keys and non-string sha256 on attachments
+        XCTAssertThrowsError(
+            try SiteCapabilityCommand.opPrepare.command([
+                "capability": .string("x.post.create@1"),
+                "profile": .string("x"),
+                "attachments": .array([
+                    .object([
+                        "filename": .string("shot.png"),
+                        "mimeType": .string("image/png"),
+                        "dataBase64": .string(pngBase64),
+                        "unexpected": .string("nope"),
+                    ]),
+                ]),
+            ])
+        )
+        XCTAssertThrowsError(
+            try SiteCapabilityCommand.opPrepare.command([
+                "capability": .string("x.post.create@1"),
+                "profile": .string("x"),
+                "attachments": .array([
+                    .object([
+                        "filename": .string("shot.png"),
+                        "mimeType": .string("image/png"),
+                        "dataBase64": .string(pngBase64),
+                        "sha256": .int(123),
+                    ]),
+                ]),
+            ])
+        )
+
         // Batch > 4 attachments rejected
         XCTAssertThrowsError(
             try CapabilityAttachment.validateBatch(Array(repeating: loaded, count: 5))
@@ -2540,7 +2592,9 @@ final class SiteCapabilityTests: XCTestCase {
             warmFetchStatus: 200,
             readbackDomValue: .object([
                 "tweetFound": .bool(true),
+                "canonicalTweetId": .string("1900100200300400001"),
                 "authorHandle": .string("someone_else"),
+                "userNameHandle": .string("someone_else"),
                 "hasCaret": .bool(true),
             ])
         )
@@ -2560,6 +2614,34 @@ final class SiteCapabilityTests: XCTestCase {
         } catch let problem as SiteCapabilityProblem {
             XCTAssertTrue(problem.message.contains("Refusing to delete"), problem.message)
             XCTAssertTrue(problem.message.contains("@someone_else"), problem.message)
+        }
+
+        // Ancestor post authored by viewer whose canonical ID differs from requested tweetId also fails closed.
+        await driver.configureWriteFaults(
+            throwOnWarmFetch: false,
+            warmFetchStatus: 200,
+            readbackDomValue: .object([
+                "tweetFound": .bool(true),
+                "canonicalTweetId": .string("1900100200300400999"),
+                "authorHandle": .string("builder_a"),
+                "userNameHandle": .string("builder_a"),
+                "hasCaret": .bool(true),
+            ])
+        )
+        do {
+            _ = try await store.prepare(
+                request: CapabilityPrepareRequest(
+                    key: makeDigest("delete-wrong-canonical"),
+                    capability: deletePkg.manifest.id,
+                    profile: "x",
+                    params: ["tweetId": .string("1900100200300400001")]
+                ),
+                driver: driver,
+                nowMs: 61_000
+            )
+            XCTFail("Expected x.post.delete@1 preflight to refuse deleting an article whose canonical ID differs.")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.contains("Canonical status link"), problem.message)
         }
         let counters = await driver.counters()
         XCTAssertEqual(counters.uiMacroCalls, 0)

@@ -1224,7 +1224,8 @@ public actor SiteCapabilityStore {
                     inspectedCount: stored.receipt.inspectedCount,
                     output: stored.receipt.output,
                     planId: planUUID.uuidString,
-                    reason: nil
+                    reason: nil,
+                    attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 let reconciled = try await historyStore.reconcileCapabilityWrite(
                     plan: stored.plan,
@@ -1256,6 +1257,7 @@ public actor SiteCapabilityStore {
             )
         }
         guard initialNowMs < stored.plan.expiresAt else {
+            deleteStagedAttachments(for: planUUID)
             throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' has expired.")
         }
 
@@ -1316,6 +1318,7 @@ public actor SiteCapabilityStore {
                 observedOrigin: observedOrigin,
                 snapshot: snapshot,
                 params: stored.params,
+                hasAttachments: !stagedAttachments.isEmpty,
                 driver: driver
             )
 
@@ -1515,7 +1518,8 @@ public actor SiteCapabilityStore {
                         inspectedCount: 1,
                         output: scrubbedOutput,
                         planId: planUUID.uuidString,
-                        reason: "readback_absent"
+                        reason: "readback_absent",
+                        attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
@@ -1540,7 +1544,8 @@ public actor SiteCapabilityStore {
                         inspectedCount: 0,
                         output: scrubbedOutput,
                         planId: planUUID.uuidString,
-                        reason: "indeterminate_readback"
+                        reason: "indeterminate_readback",
+                        attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
                         plan: stored.plan,
@@ -1568,7 +1573,8 @@ public actor SiteCapabilityStore {
                     inspectedCount: 0,
                     output: nil,
                     planId: planUUID.uuidString,
-                    reason: "indeterminate_readback"
+                    reason: "indeterminate_readback",
+                    attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 return try await historyStore.reconcileCapabilityWrite(
                     plan: stored.plan,
@@ -1659,20 +1665,63 @@ public actor SiteCapabilityStore {
         guard !expectedDigests.isEmpty else {
             return []
         }
-        let fileURL = stagedAttachmentsFileURL(for: planId)
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+        guard try !Self.isSymbolicLink(at: stagedAttachmentsRootURL) else {
             throw SiteCapabilityProblem(
-                "Staged media attachments for write plan '\(planId.uuidString)' are missing."
+                "Refusing to read symbolic link attachment staging directory for write plan '\(planId.uuidString)'."
             )
         }
-        guard try !Self.isSymbolicLink(at: stagedAttachmentsRootURL),
-              try !Self.isSymbolicLink(at: fileURL)
+        let fileURL = stagedAttachmentsFileURL(for: planId)
+        let maxStagedBytes = 24 * 1024 * 1024
+        let fd = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else {
+            let err = errno
+            if err == ENOENT {
+                throw SiteCapabilityProblem(
+                    "Staged media attachments for write plan '\(planId.uuidString)' are missing."
+                )
+            }
+            if err == ELOOP {
+                throw SiteCapabilityProblem(
+                    "Refusing to read symbolic link attachment staging file for write plan '\(planId.uuidString)'."
+                )
+            }
+            throw SiteCapabilityProblem(
+                "Cannot open staged media attachments for write plan '\(planId.uuidString)'."
+            )
+        }
+        defer { close(fd) }
+
+        var st = stat()
+        guard fstat(fd, &st) == 0,
+              (st.st_mode & S_IFMT) == S_IFREG,
+              st.st_size > 0,
+              st.st_size <= Int64(maxStagedBytes)
         else {
             throw SiteCapabilityProblem(
-                "Refusing to read symbolic link attachment staging file for write plan '\(planId.uuidString)'."
+                "Staged media attachment file for write plan '\(planId.uuidString)' is not a valid regular file within size bounds."
             )
         }
-        let data = try Data(contentsOf: fileURL)
+
+        var data = Data()
+        data.reserveCapacity(Int(st.st_size))
+        var buf = [UInt8](repeating: 0, count: 65_536)
+        while true {
+            let n = read(fd, &buf, buf.count)
+            if n < 0 && errno == EINTR { continue }
+            if n < 0 {
+                throw SiteCapabilityProblem(
+                    "Failed reading staged media attachments for write plan '\(planId.uuidString)'."
+                )
+            }
+            if n == 0 { break }
+            if data.count + n > maxStagedBytes {
+                throw SiteCapabilityProblem(
+                    "Staged media attachment file for write plan '\(planId.uuidString)' exceeded size cap."
+                )
+            }
+            data.append(contentsOf: buf[0..<n])
+        }
+
         let decoded: [CapabilityAttachment]
         do {
             decoded = try JSONDecoder().decode([CapabilityAttachment].self, from: data)
@@ -1737,10 +1786,11 @@ public actor SiteCapabilityStore {
         observedOrigin: String,
         snapshot: ViewerSubjectSnapshot,
         params: [String: JSONValue],
+        hasAttachments: Bool,
         driver: any SiteCapabilityHostDriver
     ) async throws -> ChosenWriteTransport {
         let manifest = package.manifest
-        if let rung1 = manifest.rung1, rung1.warmFetchEnabled {
+        if !hasAttachments, let rung1 = manifest.rung1, rung1.warmFetchEnabled {
             let allowedOrigins = Self.allowedRung1Origins(
                 observedOrigin: observedOrigin,
                 rung1: rung1
@@ -3178,7 +3228,8 @@ extension BrowserHistoryStore {
                 inspectedCount: 0,
                 output: nil,
                 planId: planId.uuidString,
-                reason: reason
+                reason: reason,
+                attachments: priorReceipt.attachments
             )
             let encodedReceipt = try Self.encodeCapabilityReceipt(cancelledReceipt)
 

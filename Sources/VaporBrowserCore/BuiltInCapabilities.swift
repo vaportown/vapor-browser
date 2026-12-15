@@ -277,7 +277,7 @@ public enum BuiltInCapabilities {
             id: makeId("x.post.create@1"),
             summary: "Compose and publish a post on X with text and optional local media attachments after human confirmation, then verify publication via readback.",
             allowedOrigins: ["https://x.com"],
-            entryPathTemplate: "/compose/post",
+            entryPathTemplate: "/home",
             safety: .writeConfirmed,
             subjectProbe: xSubjectProbe,
             parameters: [
@@ -292,18 +292,14 @@ public enum BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
                     ),
                     timeoutMs: 8000
                 ),
                 CapabilityUIStep(
                     kind: .fill,
                     locator: SemanticLocator(
-                        testId: "tweetTextarea_0",
-                        role: "textbox",
-                        cssSelector: "[data-testid='tweetTextarea_0']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
                     ),
                     paramName: "text",
                     settleMs: 250,
@@ -312,18 +308,16 @@ public enum BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .attachFiles,
                     locator: SemanticLocator(
-                        testId: "fileInput",
-                        cssSelector: "input[type='file'][data-testid='fileInput'], input[type='file']"
+                        cssSelector: "[data-testid='primaryColumn'] input[type='file'][data-testid='fileInput'], [data-testid='primaryColumn'] input[type='file']"
                     ),
-                    value: "[data-testid='attachments']",
+                    value: "[data-testid='primaryColumn'] [data-testid='attachments']",
                     settleMs: 1000,
                     timeoutMs: 25000
                 ),
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        testId: "tweetButton",
-                        cssSelector: "[data-testid='tweetButton'], [data-testid='tweetButtonInline']"
+                        cssSelector: "[data-testid='primaryColumn'] [data-testid='tweetButtonInline'], [data-testid='tweetButton']"
                     ),
                     settleMs: 1500
                 ),
@@ -515,32 +509,44 @@ public enum BuiltInCapabilities {
       const badgeSpans = Array.from(article.querySelectorAll("span"));
       const isPromoted = Boolean(article.closest('[data-testid="placementTracking"]')) ||
         badgeSpans.some((sp) => (sp.textContent || "").trim() === "Ad");
-      const anchors = Array.from(article.querySelectorAll('a[href*="/status/"]'));
+      const quoteCard = Array.from(article.querySelectorAll('div[role="link"]')).find(
+        (box) => box.querySelector('[data-testid="User-Name"]') && box.querySelector('[data-testid="tweetText"]')
+      ) || null;
+      const inQuote = (el) => Boolean(quoteCard && quoteCard.contains(el));
+      const anchors = Array.from(article.querySelectorAll('a[href*="/status/"]')).filter((a) => !inQuote(a));
       let chosenHref = "";
       for (const a of anchors) {
         const href = a.getAttribute("href") || "";
-        if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+/.test(href)) {
+        if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+$/.test(href) && a.querySelector("time")) {
           chosenHref = href;
-          if (a.querySelector("time")) break;
+          break;
+        }
+      }
+      if (!chosenHref) {
+        for (const a of anchors) {
+          const href = a.getAttribute("href") || "";
+          if (/^\/[A-Za-z0-9_]{1,30}\/status\/\d+/.test(href)) {
+            chosenHref = href;
+            break;
+          }
         }
       }
       const match = chosenHref.match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
       const authorHandle = match ? match[1] : "";
       const id = match ? match[2] : "";
-      const userNameBox = article.querySelector('[data-testid="User-Name"]');
+      const userNameBox = Array.from(article.querySelectorAll('[data-testid="User-Name"]')).find((el) => !inQuote(el)) || null;
       let authorName = authorHandle;
       if (userNameBox) {
         const nameSpan = userNameBox.querySelector("span");
         const candidate = nameSpan ? (nameSpan.textContent || "").trim() : "";
         if (candidate && !candidate.startsWith("@")) authorName = candidate;
       }
-      const timeEl = article.querySelector("time");
+      const timeEl = Array.from(article.querySelectorAll("time")).find((el) => !inQuote(el)) || null;
       const createdAt = timeEl ? (timeEl.getAttribute("datetime") || "") : "";
-      const textNodes = Array.from(article.querySelectorAll('[data-testid="tweetText"]'));
-      const textEl = textNodes[0] || null;
+      const textEl = Array.from(article.querySelectorAll('[data-testid="tweetText"]')).find((el) => !inQuote(el)) || null;
       const text = textEl ? (textEl.innerText || textEl.textContent || "").trim() : "";
       const externalUrls = [];
-      const linkScopes = Array.from(article.querySelectorAll('[data-testid="tweetText"] a[href], [data-testid="card.wrapper"] a[href]'));
+      const linkScopes = Array.from(article.querySelectorAll('[data-testid="tweetText"] a[href], [data-testid="card.wrapper"] a[href]')).filter((el) => !inQuote(el));
       for (const link of linkScopes) {
         const titleUrl = link.getAttribute("title") || "";
         const hrefUrl = link.href || link.getAttribute("href") || "";
@@ -549,7 +555,7 @@ public enum BuiltInCapabilities {
       }
       const media = [];
       const seenMedia = new Set();
-      const videoNodes = Array.from(article.querySelectorAll('[data-testid="videoPlayer"] video, video'));
+      const videoNodes = Array.from(article.querySelectorAll('[data-testid="videoPlayer"] video, video')).filter((el) => !inQuote(el));
       for (const vid of videoNodes) {
         const src = (vid.currentSrc || vid.getAttribute("src") || vid.getAttribute("poster") || "").trim();
         const key = "video:" + src;
@@ -563,7 +569,7 @@ public enum BuiltInCapabilities {
           height: vid.videoHeight || null
         });
       }
-      const photoImgs = Array.from(article.querySelectorAll('[data-testid="tweetPhoto"] img'));
+      const photoImgs = Array.from(article.querySelectorAll('[data-testid="tweetPhoto"] img')).filter((el) => !inQuote(el));
       for (const img of photoImgs) {
         const src = (img.currentSrc || img.src || img.getAttribute("src") || "").trim();
         if (!src || seenMedia.has("photo:" + src)) continue;
@@ -578,9 +584,6 @@ public enum BuiltInCapabilities {
         });
       }
       let quotedPost = null;
-      const quoteCard = Array.from(article.querySelectorAll('div[role="link"]')).find(
-        (box) => box.querySelector('[data-testid="User-Name"]') && box.querySelector('[data-testid="tweetText"]')
-      );
       if (quoteCard) {
         const qTextEl = quoteCard.querySelector('[data-testid="tweetText"]');
         const qText = qTextEl ? (qTextEl.innerText || qTextEl.textContent || "").trim() : "";
@@ -641,11 +644,11 @@ public enum BuiltInCapabilities {
     static let xComposePreflightDomJS = #"""
     const deadline = Date.now() + 4000;
     while (Date.now() < deadline) {
-      if (document.querySelector('[data-testid="tweetTextarea_0"]')) break;
+      if (document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]')) break;
       await new Promise((r) => setTimeout(r, 100));
     }
-    const composer = document.querySelector('[data-testid="tweetTextarea_0"]');
-    const fileInput = document.querySelector('input[type="file"][data-testid="fileInput"], input[type="file"]');
+    const composer = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]');
+    const fileInput = document.querySelector('[data-testid="primaryColumn"] input[type="file"][data-testid="fileInput"], input[type="file"][data-testid="fileInput"], input[type="file"]');
     return {
       composerPresent: Boolean(composer),
       fileInputPresent: Boolean(fileInput)
@@ -695,14 +698,18 @@ public enum BuiltInCapabilities {
         }
       }
     }
-    const composerField = document.querySelector('[data-testid="tweetTextarea_0"]');
+    const primaryComposer = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0"]');
+    const composerStillFilled = Boolean(
+      primaryComposer && snippet.length > 0 && ((primaryComposer.innerText || primaryComposer.textContent || "").includes(snippet))
+    );
+    const hasPendingAttachments = Boolean(document.querySelector('[data-testid="primaryColumn"] [data-testid="attachments"]'));
     return {
       toastText,
       toastStatusUrl,
       matchingArticleId,
       matchingPermalink,
       matchingSnippet,
-      composerOpen: Boolean(composerField),
+      composerOpen: Boolean(composerStillFilled || hasPendingAttachments),
       composerError
     };
     """#
@@ -982,12 +989,12 @@ public enum BuiltInCapabilities {
           url = String(item.url || item.media_url_https || item.media_url || "").trim();
         }
         if (!url) continue;
-        const rawAlt = item.altText !== undefined ? item.altText : item.ext_alt_text;
+        const rawAlt = item.altText != null ? item.altText : item.ext_alt_text;
         const altText = typeof rawAlt === "string" && rawAlt.trim().length > 0 ? rawAlt.trim() : null;
         const orig = item.original_info && typeof item.original_info === "object" ? item.original_info : null;
         const large = item.sizes && item.sizes.large && typeof item.sizes.large === "object" ? item.sizes.large : null;
-        const rawW = item.width !== undefined ? item.width : (orig && orig.width !== undefined ? orig.width : (large ? large.w : null));
-        const rawH = item.height !== undefined ? item.height : (orig && orig.height !== undefined ? orig.height : (large ? large.h : null));
+        const rawW = item.width != null ? item.width : (orig && orig.width != null ? orig.width : (large ? large.w : null));
+        const rawH = item.height != null ? item.height : (orig && orig.height != null ? orig.height : (large ? large.h : null));
         const width = typeof rawW === "number" && Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : null;
         const height = typeof rawH === "number" && Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : null;
         out.push({ type, url, altText, width, height });
@@ -1021,7 +1028,9 @@ public enum BuiltInCapabilities {
       const createdAt = String(core.created_at || legacy.created_at || "");
       const profileBio = node.profile_bio && typeof node.profile_bio === "object" ? node.profile_bio : {};
       const bio = String(
-        profileBio.description !== undefined ? profileBio.description : (legacy.description || "")
+        typeof profileBio.description === "string"
+          ? profileBio.description
+          : (typeof legacy.description === "string" ? legacy.description : "")
       ).trim();
       const locObj = node.location && typeof node.location === "object" ? node.location : null;
       const location = String(
@@ -1052,16 +1061,16 @@ public enum BuiltInCapabilities {
       const relCounts = node.relationship_counts && typeof node.relationship_counts === "object" ? node.relationship_counts : {};
       const tweetCounts = node.tweet_counts && typeof node.tweet_counts === "object" ? node.tweet_counts : {};
       const followersCount = parseCompactInt(
-        relCounts.followers !== undefined ? relCounts.followers : legacy.followers_count
+        relCounts.followers != null ? relCounts.followers : legacy.followers_count
       );
       const followingCount = parseCompactInt(
-        relCounts.following !== undefined ? relCounts.following : legacy.friends_count
+        relCounts.following != null ? relCounts.following : legacy.friends_count
       );
       const postCount = parseCompactInt(
-        tweetCounts.tweets !== undefined ? tweetCounts.tweets : legacy.statuses_count
+        tweetCounts.tweets != null ? tweetCounts.tweets : legacy.statuses_count
       );
       const mediaPostCount = parseCompactInt(
-        tweetCounts.media_tweets !== undefined ? tweetCounts.media_tweets : legacy.media_count
+        tweetCounts.media_tweets != null ? tweetCounts.media_tweets : legacy.media_count
       );
       const verified = Boolean(
         (node.verification && node.verification.verified) || legacy.verified
@@ -1136,7 +1145,7 @@ public enum BuiltInCapabilities {
       const noteText = noteResult && typeof noteResult.text === "string" ? noteResult.text : "";
       const text = noteText.length > 0
         ? noteText
-        : String(legacy.full_text !== undefined ? legacy.full_text : (legacy.text || ""));
+        : (typeof legacy.full_text === "string" ? legacy.full_text : (typeof legacy.text === "string" ? legacy.text : ""));
       const createdAt = String(legacy.created_at || "");
 
       const rawUrlCandidates = [];
