@@ -122,7 +122,7 @@ enum WebKitNetworkTap {
         ) {
             guard message.name == WebKitNetworkTap.handlerName,
                   message.frameInfo.isMainFrame,
-                  let owner,
+                  let owner, !owner.phoneHeld,
                   let body = message.body as? [String: Any],
                   let url = body["url"] as? String,
                   !url.isEmpty,

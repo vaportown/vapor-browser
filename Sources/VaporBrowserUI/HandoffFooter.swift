@@ -70,6 +70,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     let linkCloseButton: BrowserActionButton
     let openExternalButton: BrowserActionButton
     let openLinkButton: BrowserActionButton
+    let phoneButton = BrowserActionButton(title: "iPhone")
     let cancelButton: BrowserActionButton
     let doneButton: BrowserActionButton
     private let statusDot = NSView()
@@ -88,6 +89,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public var onOpenExternal: (() -> Void)?
     /// Called with the link a person pasted; the owner loads it in this tab's profile.
     public var onOpenLink: ((URL) -> Void)?
+    package var onPhone: (() -> Void)? { didSet { updateActions(); contentChanged() } }
+    private var phoneStatus: String?
 
     public init(profile: String, initialMessage: String, initialURL: URL? = nil) {
         self.profile = profile
@@ -134,6 +137,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         openLinkButton.keyEquivalent = "l"
         openLinkButton.keyEquivalentModifierMask = [.command]
         openLinkButton.toolTip = "Open a link in this window, such as a sign-in link from an email (⌘L)"
+        phoneButton.toolTip = "Pair your iPhone or share this tab"
 
         cancelButton = BrowserActionButton(title: "Cancel")
         cancelButton.keyEquivalentModifierMask = []
@@ -157,6 +161,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         for (button, action) in [
             (openExternalButton, #selector(handleOpenExternalClick)),
             (openLinkButton, #selector(handleOpenLinkClick)),
+            (phoneButton, #selector(handlePhoneClick)),
             (cancelButton, #selector(handleCancelClick)),
             (doneButton, #selector(handleDoneClick)),
             (linkOpenButton, #selector(handleLinkOpenClick)),
@@ -170,7 +175,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkCloseButton,
-                     linkOpenButton, openExternalButton, openLinkButton, cancelButton, doneButton] as [NSView] {
+                     linkOpenButton, openExternalButton, phoneButton, openLinkButton, cancelButton, doneButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
         }
@@ -199,7 +204,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     private var visibleActions: [BrowserActionButton] {
-        [openExternalButton, openLinkButton, cancelButton, doneButton].filter { !$0.isHidden }
+        [openExternalButton, phoneButton, openLinkButton, cancelButton, doneButton].filter { !$0.isHidden }
     }
 
     /// The height `label` needs at `width`, capped at `maxLines`, and whether the cap cut it.
@@ -247,7 +252,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let subtitle = ceil(subtitleSize.height)
         // Below the text, the profile line shares the actions' row when it fits there whole.
         let rowRoom = width - Metrics.horizontalPadding * 2 - actions - Metrics.columnGap
-        let subtitleInRow = !besideActions && subtitleSize.width <= rowRoom
+        // A transition from waiting to sharing must not resize the leased web view.
+        let subtitleInRow = !besideActions && phoneStatus == nil && subtitleSize.width <= rowRoom
         var block = message
         if notice > 0 { block += Metrics.lineGap + notice }
         if !subtitleInRow { block += Metrics.lineGap + subtitle }
@@ -361,10 +367,29 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     public func updateLocation(url: URL?) {
         location = url
-        if !isShowingLinkError {
+        if !isShowingLinkError, phoneStatus == nil {
             subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: url)
+            subtitleLabel.textColor = BrowserSurface.muted
             contentChanged()
         }
+    }
+
+    func showPhoneStatus(_ status: String?) {
+        if let status, status == phoneStatus { return }
+        phoneStatus = status
+        subtitleLabel.stringValue = status ?? Self.formatSubtitle(profile: profile, url: location)
+        subtitleLabel.textColor = status == nil ? BrowserSurface.muted : Self.amberText
+        phoneButton.setLabel(status == nil ? "iPhone" : "Stop sharing")
+        phoneButton.toolTip = status == nil ? "Pair your iPhone or share this tab" : "Continue on this Mac (Esc)"
+        updateActions()
+        contentChanged()
+    }
+
+    package func showPhoneMessage(_ text: String) {
+        guard isHandoffActive, !isLinkEntryVisible else { return }
+        subtitleLabel.stringValue = text
+        subtitleLabel.textColor = Self.amberText
+        contentChanged()
     }
 
     public func beginHandoff(message: String) {
@@ -382,6 +407,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public func finishHandoff(status: String) {
         isHandoffActive = false
         webAuthnNotice = nil
+        onPhone = nil
+        showPhoneStatus(nil)
         hideLinkEntry()
         let returned = status == "done"
         updateMessage(returned ? "Control returned. Page stays open." : "Handoff cancelled. Agent has control.")
@@ -406,16 +433,20 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// spec[impl ui.action.primary]
     private func updateActions() {
         let editing = isLinkEntryVisible
-        let active = isHandoffActive && !editing
+        let sharing = phoneStatus != nil
+        let active = isHandoffActive && !editing && !sharing
         let showNotice = active && isWebAuthnBlocked
         noticeLabel.isHidden = !showNotice
         openExternalButton.isHidden = !showNotice || webAuthnNotice == .needsPerson
+        phoneButton.isHidden = onPhone == nil || !isHandoffActive || editing || !openExternalButton.isHidden
+        phoneButton.keyEquivalent = sharing ? "\u{1b}" : ""
+        phoneButton.keyEquivalentModifierMask = []
         openLinkButton.isHidden = !active
         openLinkButton.isEnabled = active
-        doneButton.isHidden = editing
+        doneButton.isHidden = editing || sharing
         doneButton.isEnabled = active
-        cancelButton.isHidden = editing
-        cancelButton.keyEquivalent = editing ? "" : "\u{1b}"
+        cancelButton.isHidden = editing || sharing
+        cancelButton.keyEquivalent = editing || sharing ? "" : "\u{1b}"
         linkCloseButton.keyEquivalent = editing ? "\u{1b}" : ""
         for view in [linkField, linkCloseButton, linkOpenButton] as [NSView] { view.isHidden = !editing }
         let color = showNotice ? BrowserSurface.warning : isHandoffActive ? BrowserSurface.tint : BrowserSurface.muted
@@ -427,7 +458,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// Shows the link field and focuses it, ready for ⌘V. It reads the clipboard only when the
     /// person pastes, so macOS never asks for clipboard access. `prefill` fills in a web link.
     public func showLinkEntry(prefill: String? = nil) {
-        guard isHandoffActive else { return }
+        guard isHandoffActive, phoneStatus == nil else { return }
         if !isLinkEntryVisible {
             isLinkEntryVisible = true
             linkField.stringValue = prefill.flatMap {
@@ -505,6 +536,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         showLinkEntry()
     }
 
+    @objc private func handlePhoneClick() {
+        guard !phoneButton.isHidden else { return }
+        onPhone?()
+    }
+
     @objc private func handleLinkOpenClick() {
         submitLink()
     }
@@ -514,11 +550,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     @objc private func handleDoneClick() {
-        guard isHandoffActive, !isLinkEntryVisible else { return }
+        guard isHandoffActive, !isLinkEntryVisible, phoneStatus == nil else { return }
         onDone?()
     }
 
     @objc private func handleCancelClick() {
+        guard phoneStatus == nil else { return }
         guard !isLinkEntryVisible else { hideLinkEntry(); return }
         if isHandoffActive { onCancel?() } else { onHide?() }
     }

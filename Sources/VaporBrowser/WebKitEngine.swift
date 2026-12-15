@@ -45,6 +45,10 @@ public enum WebKitEngineError: Error, LocalizedError, Sendable {
 @MainActor
 final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     let filePicker = WebFilePicker()
+    var phoneHeld = false
+    var allowsPhoneNavigation: ((URL?) -> Bool)?
+    var phoneLoading: ((Bool) -> Void)?
+    var endPhoneSession: (() -> Void)?
     private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var loadTracker = NavigationLoadTracker()
     /// Retains the active `WKNavigation` while `.loading` so `libmalloc` cannot reuse its address
@@ -158,6 +162,15 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
+        if phoneHeld, navigationAction.targetFrame?.isMainFrame != true || navigationAction.shouldPerformDownload {
+            decisionHandler(.cancel)
+            endPhoneSession?()
+            return
+        }
+        if phoneHeld, allowsPhoneNavigation?(navigationAction.request.url) != true {
+            decisionHandler(.cancel)
+            return
+        }
         // Subframes and new windows (handled in `createWebViewWith`) are not this tab's main frame.
         guard navigationAction.targetFrame?.isMainFrame == true else {
             decisionHandler(.allow)
@@ -188,11 +201,30 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         filePicker.cancel()
+        phoneLoading?(true)
         onMainFrameNavigationStart?()
         onDocumentLeaving?()
         if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
             retainedNavigation = navigation
         }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        guard phoneHeld else { decisionHandler(response.canShowMIMEType ? .allow : .cancel); return }
+        guard response.isForMainFrame, response.canShowMIMEType,
+              ["text/html", "application/xhtml+xml"].contains(response.response.mimeType?.lowercased() ?? ""),
+              allowsPhoneNavigation?(response.response.url) == true
+        else {
+            decisionHandler(.cancel)
+            endPhoneSession?()
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        if phoneHeld, allowsPhoneNavigation?(webView.url) != true { webView.stopLoading() }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -209,6 +241,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        phoneLoading?(false)
         let wasLoading = loadTracker.isLoading
         let targetDesc = currentTargetDescription ?? "target URL"
         let fallbackError = WebKitEngineError.navigationFailed(
@@ -239,6 +272,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        endPhoneSession?()
         let nsErr = error as NSError
         let isCancelled = nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled
         let wrapped = WebKitEngineError.navigationFailed(error.localizedDescription)
@@ -258,6 +292,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         didFailProvisionalNavigation navigation: WKNavigation!,
         withError error: Error
     ) {
+        endPhoneSession?()
         let nsErr = error as NSError
         let isCancelled = nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled
         let wrapped = WebKitEngineError.navigationFailed(error.localizedDescription)
@@ -273,6 +308,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        endPhoneSession?()
         filePicker.cancel()
         onMainFrameNavigationStart?()
         onDocumentLeaving?()
@@ -285,12 +321,41 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     // MARK: - WKUIDelegate
 
+    // spec[impl view.browser.native-ui-suppressed]
+    private func allowsPrompt(in webView: WKWebView) -> Bool {
+        if phoneHeld { endPhoneSession?(); return false }
+        return webView.window?.isKeyWindow == true && webView.window?.isVisible == true
+    }
+
+    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+                 initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
+        allowsPrompt(in: webView) ? .prompt : .deny
+    }
+
+    #if compiler(>=6.4)
+    @available(macOS 27, *)
+    func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin,
+                 initiatedBy frame: WKFrameInfo) async -> WKPermissionDecision {
+        allowsPrompt(in: webView) ? .prompt : .deny
+    }
+    #endif
+
+    func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        if phoneHeld, challenge.protectionSpace.authenticationMethod != NSURLAuthenticationMethodServerTrust {
+            endPhoneSession?()
+            return (.cancelAuthenticationChallenge, nil)
+        }
+        return (.performDefaultHandling, nil)
+    }
+
     func webView(
         _ webView: WKWebView,
         runOpenPanelWith parameters: WKOpenPanelParameters,
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
     ) {
+        guard !phoneHeld else { completionHandler(nil); endPhoneSession?(); return }
         filePicker.choose(for: webView, parameters: parameters, frame: frame, completion: completionHandler)
     }
 
@@ -300,6 +365,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        guard !phoneHeld else { endPhoneSession?(); return nil }
         // Keep target="_blank" navigations inside the same tab so agent refs remain in one handle.
         // Only http(s): a page must not be able to point the agent's tab at `file:` or `data:`.
         if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
@@ -380,7 +446,7 @@ private final class TabDiagnosticsMessageHandler: NSObject, WKScriptMessageHandl
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == Self.handlerName,
+        guard owner?.phoneHeld != true, message.name == Self.handlerName,
               let dict = message.body as? [String: Any],
               let kindRaw = dict["kind"] as? String,
               let kind = DiagnosticKind(rawValue: kindRaw),
@@ -428,6 +494,15 @@ final class TabHandle {
     private var networkTapAttachment: (any TabNetworkTapAttachment)?
     var lastActiveAtMs: UInt64
     var inFlightCount: Int = 0
+    var passiveWaiters = 0
+    var phoneHeld = false {
+        didSet {
+            guard phoneHeld else { return }
+            committedVisit = nil
+            committedDocumentURL = nil
+            CookieObservations.shared.leave(profile: profile, tabID: tabId)
+        }
+    }
     var onWindowHidden: (() -> Void)?
     /// Set when the window is handed to a person; cleared when it is hidden.
     let workflowPrompt = WorkflowPrompt()
@@ -522,11 +597,12 @@ final class TabHandle {
         self.networkTapAttachment = tapAttachment
         tapAttachment?.bind(owner: self)
         delegate.onDiagnostic = { [weak self] entry in
+            guard self?.phoneHeld != true else { return }
             self?.diagnostics.append(entry)
         }
         passkeyBridge.onEvent = { event in logStderr("\(event.summary) [\(profile) \(tabId)]") }
         passkeyBridge.onNotice = { [weak self] notice in
-            guard let self else { return }
+            guard let self, !self.phoneHeld else { return }
             self.diagnostics.append(DiagnosticEntry(
                 timestampMs: UInt64(Date().timeIntervalSince1970 * 1000), kind: .webauthnBlocked,
                 message: "Passkey request not served: \(notice.rawValue)", url: self.webView.url?.absoluteString
@@ -596,6 +672,8 @@ final class TabHandle {
     }
 
     private func recordCommit(_ view: WKWebView) {
+        // Agent history is searchable even if there is no live tab handle.
+        guard !phoneHeld else { return }
         committedVisit = nil
         committedDocumentURL = view.url
         guard let session = historySession else { return }
@@ -613,14 +691,16 @@ final class TabHandle {
     }
 
     private func enrichVisit(_ view: WKWebView) {
-        guard let session = historySession, let url = view.url, BrowserHistoryPrivacy.location(url) != nil else { return }
+        guard !phoneHeld, let session = historySession, let url = view.url, BrowserHistoryPrivacy.location(url) != nil else { return }
         // WKWebView may publish its final URL after didCommit. The matching didFinish
         // is still a committed document and must get an index entry.
         if committedVisit?.url != url { recordCommit(view) }
         guard let visit = committedVisit else { return }
-        Task {
-            guard let document = await HistoryPageMetadata.read(from: view, expectedURL: visit.url) else { return }
+        Task { [weak self] in
+            guard self?.phoneHeld == false, self?.committedVisit?.id == visit.id,
+                  let document = await HistoryPageMetadata.read(from: view, expectedURL: visit.url) else { return }
             await visit.write.value
+            guard self?.phoneHeld == false, self?.committedVisit?.id == visit.id else { return }
             do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: visit.id, url: visit.url,
                                                                   title: document.title, metadata: document.fields, at: visit.at) }
             catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription) }
@@ -807,8 +887,9 @@ public final class WebKitEngine: BrowserEngine {
 
     public func listTabs(profile: String?) async throws -> [BrowserTabInfo] {
         let records = ledger.listTabs(profile: profile)
-        return records.map { record in
+        return records.compactMap { record in
             if let handle = tabs[record.tabId] {
+                guard !handle.phoneHeld else { return nil }
                 let liveURL = handle.webView.url?.absoluteString
                 let liveTitle = handle.webView.title
                 return BrowserTabInfo(
@@ -1250,6 +1331,7 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     private func closeTabSync(tabId: String) throws -> BrowserTabInfo {
+        try tabs[tabId]?.requireLocalControl()
         let record = try ledger.closeTab(tabId: tabId)
         if let handle = tabs.removeValue(forKey: tabId) {
             tabOrder.removeAll { $0 == tabId }
@@ -1294,6 +1376,7 @@ public final class WebKitEngine: BrowserEngine {
             }
         } else {
             let now = Self.nowMs()
+            for handle in tabs.values { try handle.requireLocalControl() }
             for handle in tabs.values {
                 handle.cancelWorkflow()
                 handle.lastActiveAtMs = now
@@ -1376,6 +1459,8 @@ public final class WebKitEngine: BrowserEngine {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         return try await withActiveTab(handle) {
             try presentWindow(for: handle, message: message, resetDefaultIfNil: true, claim: true)
+            handle.passiveWaiters += 1
+            defer { handle.passiveWaiters -= 1 }
             return await handle.waitForHandoff()
         }
     }
@@ -1395,6 +1480,7 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false) throws {
+        try handle.requireLocalControl()
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && !handle.hasActiveHandoff && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
         try SessionHandoffs.shared.begin(handle, message: instruction, claim: claim)
@@ -1402,6 +1488,7 @@ public final class WebKitEngine: BrowserEngine {
         handle.hiddenForQuit = false
         handle.handoffSession.begin(message: instruction)
         handle.footerView.updateLocation(url: handle.webView.url)
+        installPhoneAction(for: handle)
         NSApp.setActivationPolicy(.regular)
         handle.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -1443,7 +1530,8 @@ public final class WebKitEngine: BrowserEngine {
 
     func readTabID(session: String) throws -> String {
         let id = UUID(uuidString: session)?.uuidString
-        guard let id, let tab = tabs.values.first(where: { $0.historySession?.id == id }) else { throw BrowserReadFailure.scope }
+        guard let id, let tab = tabs.values.first(where: { !$0.phoneHeld && $0.historySession?.id == id })
+        else { throw BrowserReadFailure.scope }
         return tab.tabId
     }
 
@@ -1451,7 +1539,7 @@ public final class WebKitEngine: BrowserEngine {
 
     func openTabHandles(profile: String?) -> [TabHandle] {
         tabOrder.compactMap { id in
-            guard let handle = tabs[id] else { return nil }
+            guard let handle = tabs[id], !handle.phoneHeld else { return nil }
             if let profile, handle.profile != profile { return nil }
             return handle
         }
@@ -1492,6 +1580,7 @@ public final class WebKitEngine: BrowserEngine {
         _ handle: TabHandle,
         _ body: @MainActor () async throws -> T
     ) async throws -> T {
+        try handle.requireLocalControl()
         handle.lastActiveAtMs = Self.nowMs()
         handle.inFlightCount += 1
         defer {
@@ -1545,6 +1634,7 @@ public final class WebKitEngine: BrowserEngine {
             }
             throw SessionError.tabNotFound(tabId: tabId)
         }
+        try handle.requireLocalControl()
         guard !handle.workflowActive else { throw WorkflowProblem("A workflow owns this tab.") }
         return handle
     }

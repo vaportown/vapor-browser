@@ -1,0 +1,71 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import AppKit
+import VaporBrowserCore
+import VaporBrowserUI
+import WebKit
+
+extension TabHandle {
+    func requireLocalControl() throws {
+        guard !phoneHeld else { throw WorkflowProblem("This tab is in use on iPhone. Wait for the handoff to finish.") }
+    }
+
+    fileprivate func holdForPhone(_ value: Bool) {
+        // Stopping the stream gives the tab back to the Mac owner. The agent
+        // waits for an explicit Return to agent or Cancel in the handoff.
+        if value { phoneHeld = true }
+        delegate.phoneHeld = value
+        passkeyBridge.suspendedForPhone = value
+        delegate.filePicker.cancel()
+        networkTapExchanges.removeAll()
+    }
+}
+
+extension WebKitEngine {
+    /// An ordinary waiting CLI keeps its continuation. Other operations must
+    /// finish before a person can offer a specific, persistent handoff.
+    /// spec[impl view.remote.input-confined]
+    func installPhoneAction(for handle: TabHandle) {
+        #if compiler(>=6.2)
+        guard #available(macOS 26, *), !handle.workflowActive, handle.historySession != nil,
+              let id = handle.requestID, let handoff = UUID(uuidString: id) else { return }
+        handle.handoffSession.onEndSharing = { [weak handle] in
+            guard let handle else { return }
+            PhoneSharing.withdraw(from: handle.window)
+            handle.phoneHeld = false
+        }
+        handle.delegate.allowsPhoneNavigation = { [weak handle] url in
+            guard let handle else { return false }
+            return PhoneSharing.allowsNavigation(from: handle.window, to: url)
+        }
+        handle.delegate.phoneLoading = { [weak handle] loading in
+            guard let handle, handle.delegate.phoneHeld else { return }
+            PhoneSharing.loading(loading, in: handle.window)
+        }
+        handle.delegate.endPhoneSession = { [weak handle] in
+            guard let handle, handle.delegate.phoneHeld else { return }
+            PhoneSharing.interrupted(in: handle.window)
+        }
+        handle.passkeyBridge.onSuspendedRequest = handle.delegate.endPhoneSession
+        handle.footerView.onPhone = { [weak self, weak handle] in
+            guard let handle, let self, handle.requestID == id else { return }
+            PhoneSharing.present(handoff: handoff, window: handle.window, view: handle.webView,
+                                 footer: handle.footerView, matches: { [weak handle] in
+                guard let handle else { return false }
+                return handle.requestID == id && handle.hasActiveHandoff && !handle.workflowActive
+                    && handle.inFlightCount == handle.passiveWaiters
+                    && !handle.footerView.isLinkEntryVisible
+            }, hold: { [weak self, weak handle] held in
+                guard let handle else { return }
+                handle.holdForPhone(held)
+                // An agent's old page references cannot follow a phone click.
+                try? self?.invalidateWorkflowRefs(handle)
+            }, complete: { [weak handle] in
+                guard let handle, handle.requestID == id, handle.hasActiveHandoff else { return }
+                handle.handoffSession.returnToAgent()
+            })
+        }
+        #endif
+    }
+}

@@ -221,12 +221,19 @@ private final class PhonePasskeyQRView: NSView {
         let prefix = "FIDO:/"
         guard payload.hasPrefix(prefix), (20...512).contains(payload.utf8.count),
               payload.utf8.dropFirst(prefix.utf8.count).allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return BrowserQRCode.image(payload, size: 196)
+    }
+}
+
+@MainActor
+enum BrowserQRCode {
+    static func image(_ payload: String, size: CGFloat) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(payload.utf8)
         filter.correctionLevel = "M"
         guard let code = filter.outputImage else { return nil }
         let quietZone = code.extent.insetBy(dx: -4, dy: -4)
-        let scale = floor(196 / quietZone.width)
+        let scale = floor(size / quietZone.width)
         guard scale >= 1 else { return nil }
         let transform = CGAffineTransform(scaleX: scale, y: scale)
         let raster = code.composited(over: CIImage(color: .white).cropped(to: quietZone)).transformed(by: transform)

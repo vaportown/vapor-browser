@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.8
+
+- Choose iPhone in a handoff window to pair your phone and share one HTTPS tab. You can tap a button, scroll, and return the tab to your agent. Use your Mac for typing, sign-in forms, and embedded pages.
+- Sharing lasts up to 10 minutes and stops when you take over on the Mac. It requires a saved profile, macOS 26 or later, iOS 26 or later, Vapor Pro, and compatible versions of the Vapor service and iPhone test app.
+
 ## 0.9.7
 
 - Add X direct message capabilities (`x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1` with optional `--attach` local image and video upload). Read capabilities combine v1.1 DM REST endpoints (working even when X Chat is PIN-locked) with open Shadow DOM inspection of X Chat for encrypted group threads, while `x.dm.send@1` verifies DM permissions, resolves `@handle` recipients before confirmation, and fails closed if X Chat is PIN-locked.

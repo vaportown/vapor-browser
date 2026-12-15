@@ -85,9 +85,9 @@
   },
   "browser.tab-limits": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "At 9f7d1e7 serve and the synthetic LaunchAgent plist agreed on 127.0.0.1:7846, 16 tabs, and 30m. The skill matched its embedded copy. All 15 LifecycleTests passed. In 192 policy cases, warnings respected idle expiry and critical pressure could reclaim recent unprotected tabs. An isolated replay of the engine helpers preserved protection across 64 tab states and released a nested command after an error, refreshing its activity time.",
-    "fingerprint": "06acea80584fc3304a3c4b5663f17ed1c18e2c06eac3181384b8426db32ebce0"
+    "date": "2026-12-15",
+    "evidence": "Compared main.swift, HttpServer.swift, Lifecycle.swift, WebKitEngine.swift, and HandoffSession.swift with README, skill, and AGENTS at 11b7c04 plus the phone handoff changes. Defaults match loopback port 7846, 16 tabs, and 30 minutes. All 15 LifecycleTests passed, including capacity, minimized tabs, handoffs, and both pressure levels with zero and positive timeouts. In an isolated replay the engine refused a held tab, then released both busy counts and refreshed activity after a nested command failed.",
+    "fingerprint": "330522020c897cc1846b498d57818b5774be40ebfb864db0f5dafdcfc9cc5b59"
   },
   "browser.tools": {
     "assessment": "supported",

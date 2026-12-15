@@ -40,6 +40,10 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     public var onEvent: ((PasskeyEvent) -> Void)?
     package var phonePasskeys: (any PhonePasskeySession)?
     private var running: [String: Task<Void, Never>] = [:]
+    package var suspendedForPhone = false {
+        didSet { if suspendedForPhone { cancelAll() } }
+    }
+    package var onSuspendedRequest: (() -> Void)?
 
     public init(profile: String, store: any PasskeyStore, presence: any PasskeyPresence) {
         self.profile = profile
@@ -64,6 +68,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     public func uninstall(from controller: WKUserContentController) {
         cancelAll()
         controller.removeScriptMessageHandler(forName: passkeyMessageHandlerName, contentWorld: .page)
+        onSuspendedRequest = nil
         onNotice = nil
         onEvent = nil
     }
@@ -82,6 +87,14 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
               let id = body["id"] as? String, !id.isEmpty, id.utf8.count <= 64
         else {
             replyHandler(Self.failure(.type("Malformed passkey request.")), nil)
+            return
+        }
+        if suspendedForPhone {
+            // Capability detection can run on load. Only an actual ceremony interrupts sharing.
+            if op == "hybrid-capability" { replyHandler(["available": false], nil); return }
+            if op == "abort" { replyHandler(["ok": true], nil); return }
+            replyHandler(Self.failure(.notAllowed("Use a passkey on your Mac after sharing stops.")), nil)
+            onSuspendedRequest?()
             return
         }
         let frame = message.frameInfo
