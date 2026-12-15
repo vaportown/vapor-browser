@@ -2761,14 +2761,14 @@ final class SiteCapabilityTests: XCTestCase {
             "/search/results/people/?keywords=rust%20engineer"
         )
 
-        // Delete preflight must fail closed when pageMatchesUrn is false (explicit-tab mismatch).
+        // Delete preflight must fail closed when pageMatchesUrn is false or omitted (explicit-tab mismatch).
         let deletePkg = BuiltInCapabilities.linkedInPostDeleteV1
         let mismatchResult = try EngramSandbox.transform(
             module: deletePkg.moduleSource,
             input: .object([
                 "mode": .string("verify_preflight"),
                 "capability": .string(deletePkg.manifest.id.rawValue),
-                "params": .object(["postUrn": .string("urn:li:activity:7536227520174579712")]),
+                "params": .object(["postUrn": .string("urn:li:activity:7000000000000000001")]),
                 "payload": .object([
                     "dom": .object([
                         "pageMatchesUrn": .bool(false),
@@ -2783,6 +2783,227 @@ final class SiteCapabilityTests: XCTestCase {
         )
         XCTAssertEqual(mismatchResult["ok"], .bool(false))
         XCTAssertTrue((mismatchResult["reason"]?.stringValue ?? "").contains("postUrn"))
+
+        let omittedPageMatchResult = try EngramSandbox.transform(
+            module: deletePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_preflight"),
+                "capability": .string(deletePkg.manifest.id.rawValue),
+                "params": .object(["postUrn": .string("urn:li:activity:7000000000000000001")]),
+                "payload": .object([
+                    "dom": .object([
+                        "focalFound": .bool(true),
+                        "viewerHandle": .string("ada-lovelace"),
+                        "authorHandle": .string("ada-lovelace"),
+                        "hasYouMarker": .bool(true),
+                        "hasDeleteMenuItem": .bool(true),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(omittedPageMatchResult["ok"], .bool(false))
+        XCTAssertTrue((omittedPageMatchResult["reason"]?.stringValue ?? "").contains("postUrn"))
+    }
+
+    func testLinkedInReviewRegressions() throws {
+        // 1. linkedin.notifications.read@1 must fail closed on schema drift even when unreadOnly is true.
+        let notifPkg = BuiltInCapabilities.linkedInNotificationsReadV1
+        let driftNet = try EngramSandbox.transform(
+            module: notifPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_network"),
+                "capability": .string(notifPkg.manifest.id.rawValue),
+                "params": .object(["unreadOnly": .bool(true)]),
+                "payload": .array([
+                    .object([
+                        "url": .string("https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications"),
+                        "status": .int(200),
+                        "body": .object(["unexpectedSchema": .array([])]),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(driftNet["ok"], .bool(false))
+
+        let driftDom = try EngramSandbox.transform(
+            module: notifPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_dom"),
+                "capability": .string(notifPkg.manifest.id.rawValue),
+                "params": .object(["unreadOnly": .bool(true)]),
+                "payload": .object(["containerFound": .bool(false), "items": .array([])]),
+            ])
+        )
+        XCTAssertEqual(driftDom["ok"], .bool(false))
+
+        let validEmptyUnreadNet = try EngramSandbox.transform(
+            module: notifPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_network"),
+                "capability": .string(notifPkg.manifest.id.rawValue),
+                "params": .object(["unreadOnly": .bool(true)]),
+                "payload": .array([
+                    .object([
+                        "url": .string("https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications"),
+                        "status": .int(200),
+                        "body": .object([
+                            "included": .array([
+                                .object([
+                                    "$type": .string("com.linkedin.voyager.dash.identity.notifications.Card"),
+                                    "entityUrn": .string("urn:li:fsd_notificationCard:7000000000000000099"),
+                                    "read": .bool(true),
+                                    "headline": .object(["text": .string("Already read notification")]),
+                                ])
+                            ])
+                        ]),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(validEmptyUnreadNet["ok"], .bool(true))
+        XCTAssertEqual(validEmptyUnreadNet["output"]?["items"]?.arrayValue?.count, 0)
+
+        // 2. linkedin.post.read@1 must honor maxComments: 0 and return an empty comments array.
+        let postPkg = BuiltInCapabilities.linkedInPostReadV1
+        let zeroCommentsNet = try EngramSandbox.transform(
+            module: postPkg.moduleSource,
+            input: .object([
+                "mode": .string("project_network"),
+                "capability": .string(postPkg.manifest.id.rawValue),
+                "params": .object([
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
+                    "maxComments": .int(0),
+                ]),
+                "payload": .array([
+                    .object([
+                        "url": .string("https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"),
+                        "status": .int(200),
+                        "body": .object([
+                            "included": .array([
+                                .object([
+                                    "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
+                                    "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL,EMPTY,DEFAULT,false)"),
+                                    "metadata": .object(["backendUrn": .string("urn:li:activity:7000000000000000001")]),
+                                    "actor": .object(["name": .object(["text": .string("Ada Lovelace")])]),
+                                    "commentary": .object(["text": .object(["text": .string("Post body")])]),
+                                ]),
+                                .object([
+                                    "$type": .string("com.linkedin.voyager.social.Comment"),
+                                    "entityUrn": .string("urn:li:fs_comment:(7000000000000000011,urn:li:activity:7000000000000000001)"),
+                                    "commentV2": .object(["text": .string("Should be omitted when maxComments=0")]),
+                                    "commenter": .object(["title": .object(["text": .string("Grace Hopper")])]),
+                                ]),
+                            ])
+                        ]),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(zeroCommentsNet["ok"], .bool(true))
+        XCTAssertEqual(zeroCommentsNet["output"]?["comments"]?.arrayValue?.count, 0)
+
+        // 3. linkedin.post.engage@1 repost readback must return unknown (never applied) without successToast.
+        let engagePkg = BuiltInCapabilities.linkedInPostEngageV1
+        let repostWithoutToast = try EngramSandbox.transform(
+            module: engagePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(engagePkg.manifest.id.rawValue),
+                "params": .object([
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
+                    "action": .string("repost"),
+                ]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "focalFound": .bool(true),
+                        "successToast": .bool(false),
+                        "errorAlert": .string(""),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(repostWithoutToast["status"], .string("unknown"))
+
+        let repostWithToast = try EngramSandbox.transform(
+            module: engagePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(engagePkg.manifest.id.rawValue),
+                "params": .object([
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
+                    "action": .string("repost"),
+                ]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "focalFound": .bool(true),
+                        "successToast": .bool(true),
+                        "errorAlert": .string(""),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(repostWithToast["status"], .string("applied"))
+
+        // 4. linkedin.post.delete@1 readback must return unknown (never absent) on conflicting errorAlert + positive completion.
+        let deletePkg = BuiltInCapabilities.linkedInPostDeleteV1
+        let conflictingDelete = try EngramSandbox.transform(
+            module: deletePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(deletePkg.manifest.id.rawValue),
+                "params": .object(["postUrn": .string("urn:li:activity:7000000000000000001")]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "postStillPresent": .bool(false),
+                        "deletedToast": .bool(true),
+                        "voyagerGone": .bool(true),
+                        "errorAlert": .string("Transient network warning"),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(conflictingDelete["status"], .string("unknown"))
+
+        let cleanRedirectDelete = try EngramSandbox.transform(
+            module: deletePkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(deletePkg.manifest.id.rawValue),
+                "params": .object(["postUrn": .string("urn:li:activity:7000000000000000001")]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "postStillPresent": .bool(false),
+                        "deletedToast": .bool(false),
+                        "voyagerGone": .bool(true),
+                        "errorAlert": .string(""),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(cleanRedirectDelete["status"], .string("applied"))
+
+        // 5. linkedin.comment.create@1 readback must return unknown (never absent) when errorAlert conflicts with commentFound.
+        let commentPkg = BuiltInCapabilities.linkedInCommentCreateV1
+        let conflictingComment = try EngramSandbox.transform(
+            module: commentPkg.moduleSource,
+            input: .object([
+                "mode": .string("verify_readback"),
+                "capability": .string(commentPkg.manifest.id.rawValue),
+                "params": .object([
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
+                    "text": .string("Great notes!"),
+                ]),
+                "payload": .object([
+                    "domReadback": .object([
+                        "commentFound": .bool(true),
+                        "editorPresent": .bool(true),
+                        "editorCleared": .bool(true),
+                        "errorAlert": .string("Banner warning"),
+                    ])
+                ]),
+            ])
+        )
+        XCTAssertEqual(conflictingComment["status"], .string("unknown"))
     }
 
     func testCompilerDownRanksLinkedInFlagshipBoilerplateEndpoints() throws {

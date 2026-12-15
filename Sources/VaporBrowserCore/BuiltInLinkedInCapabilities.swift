@@ -10,7 +10,7 @@ extension BuiltInCapabilities {
 
     static let linkedInSubjectProbe = SubjectProbeSpec(
         cookieName: "li_at",
-        handleSelector: "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/'], aside a[href*='/in/']",
+        handleSelector: "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
         handleAttribute: "href",
         signedOutSelector: "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']",
         signedOutOrigins: []
@@ -86,8 +86,8 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538676492294078464"),
-                            "url": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7538676492294078464"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                            "url": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Systems Engineer at Example Labs"),
@@ -123,8 +123,8 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538676492294078464"),
-                            "url": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7538676492294078464"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                            "url": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Systems Engineer at Example Labs"),
@@ -149,8 +149,8 @@ extension BuiltInCapabilities {
                             "isSponsored": .bool(false),
                         ]),
                         .object([
-                            "activityUrn": .string("urn:li:activity:7533628956848103424"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7533628956848103424/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000002"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000002/"),
                             "authorName": .string("Example Cloud"),
                             "authorHandle": .string("example-cloud"),
                             "authorHeadline": .string("Promoted"),
@@ -176,8 +176,8 @@ extension BuiltInCapabilities {
                 rawPayload: .object([
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538673269126696960"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7538673269126696960/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000003"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"),
                             "authorName": .string("Grace Hopper"),
                             "authorHandle": .string("grace-hopper"),
                             "authorHeadline": .string("Compiler Architect"),
@@ -199,8 +199,8 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538673269126696960"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7538673269126696960/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000003"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"),
                             "authorName": .string("Grace Hopper"),
                             "authorHandle": .string("grace-hopper"),
                             "authorHeadline": .string("Compiler Architect"),
@@ -237,13 +237,13 @@ extension BuiltInCapabilities {
                     name: "postUrn",
                     type: .string,
                     required: true,
-                    summary: "LinkedIn post URN (for example urn:li:activity:7536227520174579712)."
+                    summary: "LinkedIn post URN (for example urn:li:activity:7000000000000000001)."
                 ),
                 CapabilityParamSpec(
                     name: "maxComments",
                     type: .integer,
                     required: false,
-                    summary: "Maximum number of comments to include.",
+                    summary: "Maximum number of comments to include (0 omits comments).",
                     defaultValue: .int(25)
                 ),
             ],
@@ -266,18 +266,18 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "warm_fetch_post_and_comments",
                 mode: "project_network",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712"), "maxComments": .int(10)],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001"), "maxComments": .int(10)],
                 rawPayload: linkedInPostVoyagerFixtureInput,
                 expectedInspectedCount: 2,
                 expectedOutput: .object([
                     "post": .object([
-                        "activityUrn": .string("urn:li:activity:7536227520174579712"),
-                        "url": .string("https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7536227520174579712"),
+                        "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                        "url": .string("https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7000000000000000001"),
                         "authorName": .string("Ada Lovelace"),
                         "authorHandle": .string("ada-lovelace"),
                         "authorHeadline": .string("Founder at Example Systems"),
                         "authorUrl": .string("https://www.linkedin.com/in/ada-lovelace"),
-                        "connectionDegree": .string("You"),
+                        "connectionDegree": .string("1st"),
                         "relativeTime": .string("6d"),
                         "text": .string("Excited to share that we launched Example Systems v2 today."),
                         "mediaKind": .string("text"),
@@ -290,13 +290,13 @@ extension BuiltInCapabilities {
                     ]),
                     "comments": .array([
                         .object([
-                            "commentUrn": .string("urn:li:fsd_comment:(7536285071377494018,urn:li:ugcPost:7536227519319011328)"),
+                            "commentUrn": .string("urn:li:fsd_comment:(7000000000000000201,urn:li:ugcPost:7000000000000000101)"),
                             "authorName": .string("Grace Hopper"),
                             "authorHandle": .string("grace-hopper"),
                             "authorHeadline": .string("Principal Engineer"),
                             "authorUrl": .string("https://www.linkedin.com/in/grace-hopper"),
                             "text": .string("Congratulations on the launch!"),
-                            "createdAt": .int(1796790378423),
+                            "createdAt": .int(1700000000000),
                             "isAuthor": .bool(false),
                         ])
                     ]),
@@ -305,10 +305,10 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "build_fetch_post_urn_route",
                 mode: "build_fetch",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712")],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001")],
                 rawPayload: .object(["origin": .string(linkedInOrigin)]),
                 expectedOutput: .object([
-                    "path": .string("/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7536227520174579712"),
+                    "path": .string("/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"),
                     "method": .string("GET"),
                     "headers": .object([
                         "accept": .string("application/vnd.linkedin.normalized+json+2.1"),
@@ -319,16 +319,16 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "dom_fallback_post_detail",
                 mode: "project_dom",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712"), "maxComments": .int(10)],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001"), "maxComments": .int(10)],
                 rawPayload: .object([
                     "post": .object([
-                        "activityUrn": .string("urn:li:activity:7536227520174579712"),
-                        "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7536227520174579712/"),
+                        "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                        "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"),
                         "authorName": .string("Ada Lovelace"),
                         "authorHandle": .string("ada-lovelace"),
                         "authorHeadline": .string("Founder at Example Systems"),
                         "authorUrl": .string("https://www.linkedin.com/in/ada-lovelace"),
-                        "connectionDegree": .string("You"),
+                        "connectionDegree": .string("1st"),
                         "relativeTime": .string("6d"),
                         "text": .string("Excited to share that we launched Example Systems v2 today."),
                         "mediaKind": .string("text"),
@@ -355,13 +355,13 @@ extension BuiltInCapabilities {
                 expectedInspectedCount: 2,
                 expectedOutput: .object([
                     "post": .object([
-                        "activityUrn": .string("urn:li:activity:7536227520174579712"),
-                        "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7536227520174579712/"),
+                        "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                        "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"),
                         "authorName": .string("Ada Lovelace"),
                         "authorHandle": .string("ada-lovelace"),
                         "authorHeadline": .string("Founder at Example Systems"),
                         "authorUrl": .string("https://www.linkedin.com/in/ada-lovelace"),
-                        "connectionDegree": .string("You"),
+                        "connectionDegree": .string("1st"),
                         "relativeTime": .string("6d"),
                         "text": .string("Excited to share that we launched Example Systems v2 today."),
                         "mediaKind": .string("text"),
@@ -472,6 +472,12 @@ extension BuiltInCapabilities {
                         "body": .object([
                             "included": .array([
                                 .object([
+                                    "$type": .string("com.linkedin.voyager.identity.shared.MiniProfile"),
+                                    "publicIdentifier": .string("unrelated-viewer"),
+                                    "firstName": .string("Other"),
+                                    "lastName": .string("Member"),
+                                ]),
+                                .object([
                                     "$type": .string("com.linkedin.voyager.dash.identity.profile.Profile"),
                                     "entityUrn": .string("urn:li:fsd_profile:ACoAAEXAMPLE"),
                                     "publicIdentifier": .string("ada-lovelace"),
@@ -487,7 +493,7 @@ extension BuiltInCapabilities {
                                     ]),
                                     "emailAddress": .object(["emailAddress": .string("private@example.com")]),
                                     "birthDateOn": .object(["year": .int(1990), "month": .int(10), "day": .int(11)]),
-                                ])
+                                ]),
                             ])
                         ]),
                     ])
@@ -530,13 +536,13 @@ extension BuiltInCapabilities {
                     ]),
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538673269126696960"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7538673269126696960/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000003"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Founder at Example Systems"),
                             "authorUrl": .string("https://www.linkedin.com/in/ada-lovelace"),
-                            "connectionDegree": .string("You"),
+                            "connectionDegree": .string("1st"),
                             "relativeTime": .string("1h"),
                             "text": .string("Shipping reliable site capabilities for LinkedIn."),
                             "mediaKind": .string("text"),
@@ -560,13 +566,13 @@ extension BuiltInCapabilities {
                     ]),
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7538673269126696960"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7538673269126696960/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000003"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Founder at Example Systems"),
                             "authorUrl": .string("https://www.linkedin.com/in/ada-lovelace"),
-                            "connectionDegree": .string("You"),
+                            "connectionDegree": .string("1st"),
                             "relativeTime": .string("1h"),
                             "text": .string("Shipping reliable site capabilities for LinkedIn."),
                             "mediaKind": .string("text"),
@@ -656,10 +662,11 @@ extension BuiltInCapabilities {
                 params: ["query": .string("rust systems"), "tab": .string("posts"), "maxItems": .int(10)],
                 rawPayload: .object([
                     "tab": .string("posts"),
+                    "containerFound": .bool(true),
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7536227520174579712"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7536227520174579712/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Founder at Example Systems"),
@@ -678,8 +685,8 @@ extension BuiltInCapabilities {
                     "tab": .string("posts"),
                     "items": .array([
                         .object([
-                            "activityUrn": .string("urn:li:activity:7536227520174579712"),
-                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7536227520174579712/"),
+                            "activityUrn": .string("urn:li:activity:7000000000000000001"),
+                            "url": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"),
                             "authorName": .string("Ada Lovelace"),
                             "authorHandle": .string("ada-lovelace"),
                             "authorHeadline": .string("Founder at Example Systems"),
@@ -699,6 +706,7 @@ extension BuiltInCapabilities {
                 params: ["query": .string("rust engineer"), "tab": .string("people"), "maxItems": .int(10)],
                 rawPayload: .object([
                     "tab": .string("people"),
+                    "containerFound": .bool(true),
                     "items": .array([
                         .object([
                             "handle": .string("grace-hopper"),
@@ -799,7 +807,7 @@ extension BuiltInCapabilities {
                             "category": .string("COMMENT_ON_UPDATE"),
                             "headline": .string("Grace Hopper commented on your post: Great write-up!"),
                             "actorHandle": .string("grace-hopper"),
-                            "publishedAt": .int(1796134753422),
+                            "publishedAt": .int(1700000120000),
                             "read": .bool(false),
                             "url": .string("https://www.linkedin.com/in/grace-hopper"),
                         ]),
@@ -808,7 +816,7 @@ extension BuiltInCapabilities {
                             "category": .string("SHARED_BY_YOUR_NETWORK"),
                             "headline": .string("Alan Turing shared a post about deterministic tests."),
                             "actorHandle": .string("alan-turing"),
-                            "publishedAt": .int(1796051462416),
+                            "publishedAt": .int(1700000060000),
                             "read": .bool(true),
                             "url": .string("https://www.linkedin.com/in/alan-turing"),
                         ]),
@@ -828,7 +836,7 @@ extension BuiltInCapabilities {
                             "category": .string("COMMENT_ON_UPDATE"),
                             "headline": .string("Grace Hopper commented on your post: Great write-up!"),
                             "actorHandle": .string("grace-hopper"),
-                            "publishedAt": .int(1796134753422),
+                            "publishedAt": .int(1700000120000),
                             "read": .bool(false),
                             "url": .string("https://www.linkedin.com/in/grace-hopper"),
                         ])
@@ -843,7 +851,7 @@ extension BuiltInCapabilities {
     public static let linkedInPostCreateV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("linkedin.post.create@1"),
-            summary: "Publish a new post on LinkedIn with optional local image or video attachments after explicit human confirmation.",
+            summary: "Publish a new post on LinkedIn with optional local image or video attachments after explicit confirmation.",
             allowedOrigins: [linkedInOrigin],
             entryPathTemplate: "/feed/foryou/",
             safety: .writeConfirmed,
@@ -853,7 +861,7 @@ extension BuiltInCapabilities {
                     name: "text",
                     type: .string,
                     required: true,
-                    summary: "Body text to publish in the LinkedIn post (1 to 3000 characters)."
+                    summary: "Body text to publish in the LinkedIn post (may be empty only when attaching local media; max 3000 characters)."
                 )
             ],
             rung1: nil,
@@ -915,10 +923,24 @@ extension BuiltInCapabilities {
                 ),
                 CapabilityUIStep(
                     kind: .attachFiles,
-                    locator: SemanticLocator(cssSelector: "input[type='file']"),
+                    locator: SemanticLocator(
+                        cssSelector: "input[type='file']",
+                        scopeSelector: "dialog[data-testid='dialog']"
+                    ),
                     value: "dialog[data-testid='dialog'] img[src^='blob:'], dialog[data-testid='dialog'] video",
                     settleMs: 500,
                     timeoutMs: 25_000,
+                    onlyWhenAttachmentsPresent: true
+                ),
+                CapabilityUIStep(
+                    kind: .waitFor,
+                    locator: SemanticLocator(
+                        role: "button",
+                        name: "Next",
+                        scopeSelector: "dialog[data-testid='dialog']"
+                    ),
+                    settleMs: 150,
+                    timeoutMs: 10_000,
                     onlyWhenAttachmentsPresent: true
                 ),
                 CapabilityUIStep(
@@ -943,7 +965,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button[data-view-name='share-post']",
+                        cssSelector: "button[data-view-name='share-post']:not([disabled]):not([aria-disabled='true'])",
                         scopeSelector: "dialog[data-testid='dialog']"
                     ),
                     settleMs: 1500
@@ -992,7 +1014,7 @@ extension BuiltInCapabilities {
                 ])
             ),
             CapabilityFixture(
-                name: "readback_absent_on_error_alert",
+                name: "readback_absent_on_error_alert_with_composer_open",
                 mode: "verify_readback",
                 params: ["text": .string("Sharing our engineering update.")],
                 rawPayload: .object([
@@ -1016,7 +1038,7 @@ extension BuiltInCapabilities {
     public static let linkedInCommentCreateV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("linkedin.comment.create@1"),
-            summary: "Post a comment on a LinkedIn update after explicit human confirmation.",
+            summary: "Post a comment on a LinkedIn update after explicit confirmation.",
             allowedOrigins: [linkedInOrigin],
             entryPathTemplate: "/feed/update/{{postUrn}}/",
             safety: .writeConfirmed,
@@ -1026,7 +1048,7 @@ extension BuiltInCapabilities {
                     name: "postUrn",
                     type: .string,
                     required: true,
-                    summary: "Target LinkedIn post URN (for example urn:li:activity:7536227520174579712)."
+                    summary: "Target LinkedIn post URN (for example urn:li:activity:7000000000000000001)."
                 ),
                 CapabilityParamSpec(
                     name: "text",
@@ -1078,7 +1100,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button[data-view-name='comment-post']",
+                        cssSelector: "button[data-view-name='comment-post']:not([disabled]):not([aria-disabled='true'])",
                         scopeSelector: "main"
                     ),
                     settleMs: 1500
@@ -1093,11 +1115,16 @@ extension BuiltInCapabilities {
                 name: "preflight_ready",
                 mode: "verify_preflight",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "text": .string("Helpful breakdown."),
                 ],
                 rawPayload: .object([
-                    "dom": .object(["focalFound": .bool(true), "editorFound": .bool(true), "editorDisabled": .bool(false)])
+                    "dom": .object([
+                        "pageMatchesUrn": .bool(true),
+                        "focalFound": .bool(true),
+                        "editorFound": .bool(true),
+                        "editorDisabled": .bool(false),
+                    ])
                 ]),
                 expectedOutput: .object(["ok": .bool(true)])
             ),
@@ -1109,7 +1136,12 @@ extension BuiltInCapabilities {
                     "text": .string("Helpful breakdown."),
                 ],
                 rawPayload: .object([
-                    "dom": .object(["focalFound": .bool(true), "editorFound": .bool(true), "editorDisabled": .bool(false)])
+                    "dom": .object([
+                        "pageMatchesUrn": .bool(true),
+                        "focalFound": .bool(true),
+                        "editorFound": .bool(true),
+                        "editorDisabled": .bool(false),
+                    ])
                 ]),
                 expectedOutput: .object(["ok": .bool(false), "reason": .string("postUrn must be a valid LinkedIn activity, ugcPost, or share URN.")])
             ),
@@ -1117,11 +1149,12 @@ extension BuiltInCapabilities {
                 name: "readback_applied_when_comment_clears_and_renders",
                 mode: "verify_readback",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "text": .string("Helpful breakdown."),
                 ],
                 rawPayload: .object([
                     "dom": .object([
+                        "editorPresent": .bool(true),
                         "editorCleared": .bool(true),
                         "snippetMatched": .bool(true),
                         "errorAlert": .string(""),
@@ -1130,7 +1163,7 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "status": .string("applied"),
                     "output": .object([
-                        "postUrn": .string("urn:li:activity:7536227520174579712"),
+                        "postUrn": .string("urn:li:activity:7000000000000000001"),
                         "text": .string("Helpful breakdown."),
                     ]),
                 ])
@@ -1143,7 +1176,7 @@ extension BuiltInCapabilities {
     public static let linkedInPostRepostV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("linkedin.post.repost@1"),
-            summary: "Repost a LinkedIn post with your own commentary after explicit human confirmation.",
+            summary: "Repost a LinkedIn post with your own commentary after explicit confirmation.",
             allowedOrigins: [linkedInOrigin],
             entryPathTemplate: "/feed/update/{{postUrn}}/",
             safety: .writeConfirmed,
@@ -1196,8 +1229,7 @@ extension BuiltInCapabilities {
                     kind: .fill,
                     locator: SemanticLocator(role: "textbox", scopeSelector: "dialog[data-testid='dialog']"),
                     paramName: "text",
-                    settleMs: 350,
-                    whenParam: "text"
+                    settleMs: 350
                 ),
                 CapabilityUIStep(
                     kind: .waitFor,
@@ -1220,11 +1252,16 @@ extension BuiltInCapabilities {
                 name: "preflight_ready",
                 mode: "verify_preflight",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "text": .string("Adding context for builders."),
                 ],
                 rawPayload: .object([
-                    "dom": .object(["focalFound": .bool(true), "repostFound": .bool(true), "repostDisabled": .bool(false)])
+                    "dom": .object([
+                        "pageMatchesUrn": .bool(true),
+                        "focalFound": .bool(true),
+                        "repostFound": .bool(true),
+                        "repostDisabled": .bool(false),
+                    ])
                 ]),
                 expectedOutput: .object(["ok": .bool(true)])
             ),
@@ -1232,7 +1269,7 @@ extension BuiltInCapabilities {
                 name: "readback_applied",
                 mode: "verify_readback",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "text": .string("Adding context for builders."),
                 ],
                 rawPayload: .object([
@@ -1245,7 +1282,7 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "status": .string("applied"),
                     "output": .object([
-                        "postUrn": .string("urn:li:activity:7536227520174579712"),
+                        "postUrn": .string("urn:li:activity:7000000000000000001"),
                         "text": .string("Adding context for builders."),
                     ]),
                 ])
@@ -1258,7 +1295,7 @@ extension BuiltInCapabilities {
     public static let linkedInPostEngageV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("linkedin.post.engage@1"),
-            summary: "Like, unlike, instantly repost, save, or unsave a LinkedIn post after explicit human confirmation.",
+            summary: "Like, unlike, instantly repost, save, or unsave a LinkedIn post after explicit confirmation.",
             allowedOrigins: [linkedInOrigin],
             entryPathTemplate: "/feed/update/{{postUrn}}/",
             safety: .writeConfirmed,
@@ -1282,7 +1319,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "button[aria-label^='Reaction button state:']",
+                        cssSelector: "button[aria-label^='Reaction button state:'][aria-label*='no reaction']",
                         scopeSelector: "main"
                     ),
                     settleMs: 150,
@@ -1293,7 +1330,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button[aria-label^='Reaction button state:']",
+                        cssSelector: "button[aria-label^='Reaction button state:'][aria-label*='no reaction']",
                         scopeSelector: "main"
                     ),
                     settleMs: 900,
@@ -1303,7 +1340,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .waitFor,
                     locator: SemanticLocator(
-                        cssSelector: "button[aria-label^='Reaction button state:']",
+                        cssSelector: "button[aria-label^='Reaction button state:']:not([aria-label*='no reaction'])",
                         scopeSelector: "main"
                     ),
                     settleMs: 150,
@@ -1314,7 +1351,7 @@ extension BuiltInCapabilities {
                 CapabilityUIStep(
                     kind: .click,
                     locator: SemanticLocator(
-                        cssSelector: "button[aria-label^='Reaction button state:']",
+                        cssSelector: "button[aria-label^='Reaction button state:']:not([aria-label*='no reaction'])",
                         scopeSelector: "main"
                     ),
                     settleMs: 900,
@@ -1433,11 +1470,12 @@ extension BuiltInCapabilities {
                 name: "preflight_blocks_already_liked",
                 mode: "verify_preflight",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "action": .string("like"),
                 ],
                 rawPayload: .object([
                     "dom": .object([
+                        "pageMatchesUrn": .bool(true),
                         "focalFound": .bool(true),
                         "reactionFound": .bool(true),
                         "reactionDisabled": .bool(false),
@@ -1453,11 +1491,12 @@ extension BuiltInCapabilities {
                 name: "preflight_allows_save_when_not_saved",
                 mode: "verify_preflight",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "action": .string("save"),
                 ],
                 rawPayload: .object([
                     "dom": .object([
+                        "pageMatchesUrn": .bool(true),
                         "focalFound": .bool(true),
                         "hasSave": .bool(true),
                         "hasUnsave": .bool(false),
@@ -1469,7 +1508,7 @@ extension BuiltInCapabilities {
                 name: "readback_confirms_like_applied",
                 mode: "verify_readback",
                 params: [
-                    "postUrn": .string("urn:li:activity:7536227520174579712"),
+                    "postUrn": .string("urn:li:activity:7000000000000000001"),
                     "action": .string("like"),
                 ],
                 rawPayload: .object([
@@ -1482,7 +1521,7 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "status": .string("applied"),
                     "output": .object([
-                        "postUrn": .string("urn:li:activity:7536227520174579712"),
+                        "postUrn": .string("urn:li:activity:7000000000000000001"),
                         "action": .string("like"),
                     ]),
                 ])
@@ -1495,7 +1534,7 @@ extension BuiltInCapabilities {
     public static let linkedInPostDeleteV1: CapabilityPackage = makeBuiltIn(
         manifest: CapabilityManifest(
             id: makeId("linkedin.post.delete@1"),
-            summary: "Delete one of your own LinkedIn posts after verifying ownership and receiving explicit human confirmation.",
+            summary: "Delete one of your own LinkedIn posts after verifying ownership and receiving explicit confirmation.",
             allowedOrigins: [linkedInOrigin],
             entryPathTemplate: "/feed/update/{{postUrn}}/",
             safety: .writeConfirmed,
@@ -1566,9 +1605,10 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "preflight_allows_own_post",
                 mode: "verify_preflight",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712")],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001")],
                 rawPayload: .object([
                     "dom": .object([
+                        "pageMatchesUrn": .bool(true),
                         "focalFound": .bool(true),
                         "viewerHandle": .string("ada-lovelace"),
                         "authorHandle": .string("ada-lovelace"),
@@ -1581,9 +1621,10 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "preflight_blocks_other_authors_post",
                 mode: "verify_preflight",
-                params: ["postUrn": .string("urn:li:activity:7538676492294078464")],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000002")],
                 rawPayload: .object([
                     "dom": .object([
+                        "pageMatchesUrn": .bool(true),
                         "focalFound": .bool(true),
                         "viewerHandle": .string("ada-lovelace"),
                         "authorHandle": .string("grace-hopper"),
@@ -1599,7 +1640,7 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "readback_keeps_unknown_if_post_still_present",
                 mode: "verify_readback",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712")],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001")],
                 rawPayload: .object([
                     "dom": .object([
                         "postStillPresent": .bool(true),
@@ -1618,7 +1659,7 @@ extension BuiltInCapabilities {
             CapabilityFixture(
                 name: "readback_applied_when_post_removed",
                 mode: "verify_readback",
-                params: ["postUrn": .string("urn:li:activity:7536227520174579712")],
+                params: ["postUrn": .string("urn:li:activity:7000000000000000001")],
                 rawPayload: .object([
                     "dom": .object([
                         "postStillPresent": .bool(false),
@@ -1631,7 +1672,7 @@ extension BuiltInCapabilities {
                 expectedOutput: .object([
                     "status": .string("applied"),
                     "output": .object([
-                        "postUrn": .string("urn:li:activity:7536227520174579712"),
+                        "postUrn": .string("urn:li:activity:7000000000000000001"),
                         "deleted": .bool(true),
                     ]),
                 ])
@@ -1644,6 +1685,10 @@ extension BuiltInCapabilities {
     private static let linkedInSharedHelpersJS = #"""
     function liClean(text) {
       return String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    }
+
+    function liRawTrimmedLength(text) {
+      return String(text == null ? '' : text).trim().length;
     }
 
     function liValidPostUrn(raw) {
@@ -1665,7 +1710,12 @@ extension BuiltInCapabilities {
     function liHandleFromUrl(url) {
       const s = String(url == null ? '' : url);
       const m = s.match(/\/(?:in|company|showcase)\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try {
+        return decodeURIComponent(m[1]);
+      } catch (_) {
+        return m[1];
+      }
     }
 
     function liCleanAuthorUrl(url) {
@@ -1923,7 +1973,8 @@ extension BuiltInCapabilities {
     export function transform(envelope) {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
-      const maxItems = Math.max(1, Math.min(Number(params.maxItems || 20) || 20, 50));
+      const parsedMax = Number(params.maxItems);
+      const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 20, 50));
       const includeSponsored = params.includeSponsored === true;
 
       if (mode === 'build_fetch') {
@@ -2005,7 +2056,8 @@ extension BuiltInCapabilities {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
       const postUrn = liValidPostUrn(params.postUrn);
-      const maxComments = Math.max(0, Math.min(Number(params.maxComments != null ? params.maxComments : 25) || 25, 100));
+      const rawMaxComments = params.maxComments != null ? Number(params.maxComments) : 25;
+      const maxComments = Number.isFinite(rawMaxComments) ? Math.max(0, Math.min(Math.floor(rawMaxComments), 100)) : 25;
 
       if (mode === 'build_fetch') {
         if (!postUrn) return { ok: false, reason: 'postUrn must be a valid LinkedIn activity, ugcPost, or share URN.' };
@@ -2038,6 +2090,7 @@ extension BuiltInCapabilities {
           const comments = [];
           const seenComment = Object.create(null);
           for (const inc of included) {
+            if (comments.length >= maxComments) break;
             if (!inc || inc.$type !== 'com.linkedin.voyager.feed.Comment') continue;
             const cUrn = liClean(inc.dashEntityUrn || inc.entityUrn || '');
             const text = liTextModel(inc.commentV2 || inc.comment);
@@ -2056,7 +2109,6 @@ extension BuiltInCapabilities {
               createdAt: typeof inc.createdTime === 'number' ? inc.createdTime : null,
               isAuthor: Boolean(c.author === true)
             });
-            if (comments.length >= maxComments) break;
           }
           return {
             ok: true,
@@ -2074,6 +2126,7 @@ extension BuiltInCapabilities {
         const rawComments = Array.isArray(payload.comments) ? payload.comments : [];
         const comments = [];
         for (const c of rawComments) {
+          if (comments.length >= maxComments) break;
           if (!c || typeof c !== 'object') continue;
           const text = liClean(c.text);
           if (!text) continue;
@@ -2087,7 +2140,6 @@ extension BuiltInCapabilities {
             createdAt: typeof c.createdAt === 'number' ? c.createdAt : null,
             isAuthor: Boolean(c.isAuthor === true)
           });
-          if (comments.length >= maxComments) break;
         }
         return { ok: true, inspectedCount: 1 + comments.length, output: { post, comments } };
       }
@@ -2102,7 +2154,8 @@ extension BuiltInCapabilities {
       const params = (envelope && envelope.params) || {};
       const handle = liNormalizeHandle(params.handle);
       const tab = liClean(params.tab || 'overview').toLowerCase() === 'posts' ? 'posts' : 'overview';
-      const maxItems = Math.max(1, Math.min(Number(params.maxItems || 20) || 20, 50));
+      const parsedMax = Number(params.maxItems);
+      const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 20, 50));
 
       if (mode === 'build_fetch') {
         if (!handle) return { ok: false, reason: 'Invalid LinkedIn profile handle.' };
@@ -2119,10 +2172,37 @@ extension BuiltInCapabilities {
 
       if (mode === 'project_network') {
         const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
+        const wantedLower = handle.toLowerCase();
         for (const ex of exchanges) {
           const body = ex && ex.body;
           const included = body && Array.isArray(body.included) ? body.included : [];
-          const p = included.find((inc) => inc && typeof inc.publicIdentifier === 'string' && inc.publicIdentifier.length > 0);
+          const byUrn = liIndexIncluded(included);
+          const elemUrns = body && body.data && Array.isArray(body.data['*elements']) ? body.data['*elements'] : [];
+          let p = null;
+          for (const urn of elemUrns) {
+            const candidate = byUrn[urn];
+            if (candidate && typeof candidate.publicIdentifier === 'string' && candidate.publicIdentifier.length > 0) {
+              p = candidate;
+              break;
+            }
+          }
+          if (!p && wantedLower) {
+            p = included.find((inc) => inc
+              && inc.$type === 'com.linkedin.voyager.dash.identity.profile.Profile'
+              && typeof inc.publicIdentifier === 'string'
+              && inc.publicIdentifier.toLowerCase() === wantedLower)
+              || included.find((inc) => inc
+                && typeof inc.publicIdentifier === 'string'
+                && inc.publicIdentifier.toLowerCase() === wantedLower)
+              || null;
+          }
+          if (!p) {
+            p = included.find((inc) => inc
+              && inc.$type === 'com.linkedin.voyager.dash.identity.profile.Profile'
+              && typeof inc.publicIdentifier === 'string'
+              && inc.publicIdentifier.length > 0)
+              || null;
+          }
           if (!p) continue;
           const firstName = liClean(p.firstName);
           const lastName = liClean(p.lastName);
@@ -2192,11 +2272,13 @@ extension BuiltInCapabilities {
       const params = (envelope && envelope.params) || {};
       const query = liClean(params.query);
       const tab = liClean(params.tab || 'posts').toLowerCase() === 'people' ? 'people' : 'posts';
-      const maxItems = Math.max(1, Math.min(Number(params.maxItems || 20) || 20, 50));
+      const parsedMax = Number(params.maxItems);
+      const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 20, 50));
 
       if (mode === 'project_dom') {
         const payload = (envelope && envelope.payload) || {};
         const rawItems = Array.isArray(payload.items) ? payload.items : [];
+        const containerFound = payload.containerFound === true;
         const items = [];
         const seen = Object.create(null);
 
@@ -2247,7 +2329,7 @@ extension BuiltInCapabilities {
         }
 
         return {
-          ok: items.length > 0,
+          ok: items.length > 0 || containerFound,
           inspectedCount: items.length,
           output: { query, tab, items }
         };
@@ -2261,7 +2343,8 @@ extension BuiltInCapabilities {
     export function transform(envelope) {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
-      const maxItems = Math.max(1, Math.min(Number(params.maxItems || 20) || 20, 50));
+      const parsedMax = Number(params.maxItems);
+      const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 20, 50));
       const unreadOnly = params.unreadOnly === true;
 
       if (mode === 'build_fetch') {
@@ -2278,15 +2361,23 @@ extension BuiltInCapabilities {
         const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
         const items = [];
         const seen = Object.create(null);
+        let sawRecognizedContainer = false;
+        let totalCardsSeen = 0;
         for (const ex of exchanges) {
           const body = ex && ex.body;
-          const included = body && Array.isArray(body.included) ? body.included : [];
+          if (!body || typeof body !== 'object') continue;
+          if (body.data && body.data.$type === 'com.linkedin.restli.common.CollectionResponse' && Array.isArray(body.data['*elements'])) {
+            sawRecognizedContainer = true;
+          }
+          const included = Array.isArray(body.included) ? body.included : [];
           for (const card of included) {
             if (!card || typeof card.$type !== 'string' || (!card.$type.includes('NotificationCard') && !card.$type.includes('notifications.Card'))) {
               continue;
             }
             const headline = liTextModel(card.headline);
             if (!headline) continue;
+            totalCardsSeen += 1;
+            sawRecognizedContainer = true;
             const isRead = Boolean(card.read === true);
             if (unreadOnly && isRead) continue;
             const urn = liClean(card.entityUrn || card.objectUrn || '');
@@ -2313,11 +2404,14 @@ extension BuiltInCapabilities {
           }
           if (items.length >= maxItems) break;
         }
-        return { ok: items.length > 0 || unreadOnly, inspectedCount: items.length, output: { items } };
+        const ok = items.length > 0 || (sawRecognizedContainer && (unreadOnly || totalCardsSeen === 0));
+        return { ok, inspectedCount: items.length, output: { items } };
       }
 
       if (mode === 'project_dom') {
-        const rawItems = envelope && envelope.payload && Array.isArray(envelope.payload.items) ? envelope.payload.items : [];
+        const payload = (envelope && envelope.payload) || {};
+        const containerFound = payload.containerFound === true;
+        const rawItems = Array.isArray(payload.items) ? payload.items : [];
         const items = [];
         for (const raw of rawItems) {
           if (!raw || typeof raw !== 'object') continue;
@@ -2336,7 +2430,7 @@ extension BuiltInCapabilities {
           });
           if (items.length >= maxItems) break;
         }
-        return { ok: items.length > 0 || unreadOnly, inspectedCount: items.length, output: { items } };
+        return { ok: items.length > 0 || (containerFound && unreadOnly), inspectedCount: items.length, output: { items } };
       }
 
       return { ok: false, reason: 'Unsupported mode ' + mode };
@@ -2347,16 +2441,18 @@ extension BuiltInCapabilities {
     export function transform(envelope) {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
-      const text = liClean(params.text);
+      const rawText = typeof params.text === 'string' ? params.text : '';
+      const rawLen = liRawTrimmedLength(rawText);
+      const text = liClean(rawText);
 
       if (mode === 'verify_preflight') {
         const raw = envelope && envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : {};
         const dom = liUnwrapDom(raw);
         const attachmentCount = typeof raw.attachmentCount === 'number' ? raw.attachmentCount : 0;
-        if (!text && attachmentCount === 0) {
+        if (rawLen === 0 && attachmentCount === 0) {
           return { ok: false, reason: 'Post text must not be empty.' };
         }
-        if (text.length > 3000) {
+        if (rawLen > 3000) {
           return { ok: false, reason: 'Post text exceeds LinkedIn 3000-character limit.' };
         }
         if (dom.shareTriggerFound !== true) {
@@ -2371,9 +2467,15 @@ extension BuiltInCapabilities {
       if (mode === 'verify_readback') {
         const dom = liUnwrapDom(envelope && envelope.payload);
         const err = liClean(dom.errorAlert);
-        if (err) return { status: 'absent', output: null, reason: err };
-        if (dom.composerOpen === false) {
+        const confirmed = dom.composerOpen === false || dom.successToast === true;
+        if (confirmed && !err) {
           return { status: 'applied', output: { text } };
+        }
+        if (err && dom.composerOpen === true && dom.successToast !== true) {
+          return { status: 'absent', output: null, reason: err };
+        }
+        if (err) {
+          return { status: 'unknown', output: null, reason: err };
         }
         return { status: 'unknown', output: null, reason: 'LinkedIn post composer remained open after submit.' };
       }
@@ -2387,16 +2489,18 @@ extension BuiltInCapabilities {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
       const postUrn = liValidPostUrn(params.postUrn);
-      const text = liClean(params.text);
+      const rawText = typeof params.text === 'string' ? params.text : '';
+      const rawLen = liRawTrimmedLength(rawText);
+      const text = liClean(rawText);
 
       if (mode === 'verify_preflight') {
         if (!postUrn) {
           return { ok: false, reason: 'postUrn must be a valid LinkedIn activity, ugcPost, or share URN.' };
         }
-        if (!text) return { ok: false, reason: 'Comment text must not be empty.' };
-        if (text.length > 1250) return { ok: false, reason: 'Comment text exceeds LinkedIn 1250-character limit.' };
+        if (rawLen === 0) return { ok: false, reason: 'Comment text must not be empty.' };
+        if (rawLen > 1250) return { ok: false, reason: 'Comment text exceeds LinkedIn 1250-character limit.' };
         const dom = liUnwrapDom(envelope && envelope.payload);
-        if (dom.pageMatchesUrn === false) {
+        if (dom.pageMatchesUrn !== true) {
           return { ok: false, reason: 'Open page URL does not match target postUrn.' };
         }
         if (dom.focalFound !== true) {
@@ -2411,11 +2515,17 @@ extension BuiltInCapabilities {
       if (mode === 'verify_readback') {
         const dom = liUnwrapDom(envelope && envelope.payload);
         const err = liClean(dom.errorAlert);
-        if (err) return { status: 'absent', output: null, reason: err };
-        if (dom.editorCleared === true) {
+        const confirmed = dom.snippetMatched === true || (dom.editorPresent === true && dom.editorCleared === true);
+        if (confirmed && !err) {
           return { status: 'applied', output: { postUrn, text } };
         }
-        return { status: 'unknown', output: null, reason: 'Comment editor did not clear after submission.' };
+        if (err && dom.editorPresent === true && dom.editorCleared !== true && dom.snippetMatched !== true) {
+          return { status: 'absent', output: null, reason: err };
+        }
+        if (err) {
+          return { status: 'unknown', output: null, reason: err };
+        }
+        return { status: 'unknown', output: null, reason: 'Comment readback did not observe a rendered comment or cleared editor.' };
       }
 
       return { ok: false, reason: 'Unsupported mode ' + mode };
@@ -2427,16 +2537,18 @@ extension BuiltInCapabilities {
       const mode = envelope && envelope.mode;
       const params = (envelope && envelope.params) || {};
       const postUrn = liValidPostUrn(params.postUrn);
-      const text = liClean(params.text);
+      const rawText = typeof params.text === 'string' ? params.text : '';
+      const rawLen = liRawTrimmedLength(rawText);
+      const text = liClean(rawText);
 
       if (mode === 'verify_preflight') {
         if (!postUrn) {
           return { ok: false, reason: 'postUrn must be a valid LinkedIn activity, ugcPost, or share URN.' };
         }
-        if (!text) return { ok: false, reason: 'Repost commentary text must not be empty.' };
-        if (text.length > 3000) return { ok: false, reason: 'Repost text exceeds LinkedIn 3000-character limit.' };
+        if (rawLen === 0) return { ok: false, reason: 'Repost commentary text must not be empty.' };
+        if (rawLen > 3000) return { ok: false, reason: 'Repost text exceeds LinkedIn 3000-character limit.' };
         const dom = liUnwrapDom(envelope && envelope.payload);
-        if (dom.pageMatchesUrn === false) {
+        if (dom.pageMatchesUrn !== true) {
           return { ok: false, reason: 'Open page URL does not match target postUrn.' };
         }
         if (dom.focalFound !== true || dom.repostFound !== true || dom.repostDisabled === true) {
@@ -2448,9 +2560,15 @@ extension BuiltInCapabilities {
       if (mode === 'verify_readback') {
         const dom = liUnwrapDom(envelope && envelope.payload);
         const err = liClean(dom.errorAlert);
-        if (err) return { status: 'absent', output: null, reason: err };
-        if (dom.composerOpen === false) {
+        const confirmed = dom.composerOpen === false || dom.successToast === true;
+        if (confirmed && !err) {
           return { status: 'applied', output: { postUrn, text } };
+        }
+        if (err && dom.composerOpen === true && dom.successToast !== true) {
+          return { status: 'absent', output: null, reason: err };
+        }
+        if (err) {
+          return { status: 'unknown', output: null, reason: err };
         }
         return { status: 'unknown', output: null, reason: 'Repost dialog remained open after submit.' };
       }
@@ -2475,7 +2593,7 @@ extension BuiltInCapabilities {
           return { ok: false, reason: 'action must be one of: like, unlike, repost, save, unsave.' };
         }
         const dom = liUnwrapDom(envelope && envelope.payload);
-        if (dom.pageMatchesUrn === false) {
+        if (dom.pageMatchesUrn !== true) {
           return { ok: false, reason: 'Open page URL does not match target postUrn.' };
         }
         if (dom.focalFound !== true) {
@@ -2520,31 +2638,47 @@ extension BuiltInCapabilities {
       if (mode === 'verify_readback') {
         const dom = liUnwrapDom(envelope && envelope.payload);
         const err = liClean(dom.errorAlert);
-        if (err) return { status: 'absent', output: null, reason: err };
         if (action === 'like') {
-          return dom.isLiked === true
-            ? { status: 'applied', output: { postUrn, action } }
-            : { status: 'unknown', output: null, reason: 'Reaction button did not transition to an active reaction.' };
+          if (dom.isLiked === true && !err) {
+            return { status: 'applied', output: { postUrn, action } };
+          }
+          if (err && dom.isLiked === false) {
+            return { status: 'absent', output: null, reason: err };
+          }
+          return { status: 'unknown', output: null, reason: err || 'Reaction button did not transition to an active reaction.' };
         }
         if (action === 'unlike') {
-          return dom.isLiked === false
-            ? { status: 'applied', output: { postUrn, action } }
-            : { status: 'unknown', output: null, reason: 'Reaction button remained reacted after unlike.' };
+          if (dom.isLiked === false && !err) {
+            return { status: 'applied', output: { postUrn, action } };
+          }
+          if (err && dom.isLiked === true) {
+            return { status: 'absent', output: null, reason: err };
+          }
+          return { status: 'unknown', output: null, reason: err || 'Reaction button remained reacted after unlike.' };
         }
         if (action === 'repost') {
-          return (dom.successToast === true || dom.focalFound === true)
-            ? { status: 'applied', output: { postUrn, action } }
-            : { status: 'unknown', output: null, reason: 'Repost readback could not confirm completion.' };
+          if (dom.successToast === true && !err) {
+            return { status: 'applied', output: { postUrn, action } };
+          }
+          return { status: 'unknown', output: null, reason: err || 'Repost readback did not observe a repost confirmation toast.' };
         }
         if (action === 'save') {
-          return (dom.hasUnsave === true || dom.savedToast === true)
-            ? { status: 'applied', output: { postUrn, action } }
-            : { status: 'unknown', output: null, reason: 'Post did not transition to saved state.' };
+          if ((dom.hasUnsave === true || dom.savedToast === true) && !err) {
+            return { status: 'applied', output: { postUrn, action } };
+          }
+          if (err && dom.hasSave === true && dom.hasUnsave !== true) {
+            return { status: 'absent', output: null, reason: err };
+          }
+          return { status: 'unknown', output: null, reason: err || 'Post did not transition to saved state.' };
         }
         if (action === 'unsave') {
-          return (dom.hasSave === true || dom.unsavedToast === true)
-            ? { status: 'applied', output: { postUrn, action } }
-            : { status: 'unknown', output: null, reason: 'Post did not transition to unsaved state.' };
+          if ((dom.hasSave === true || dom.unsavedToast === true) && !err) {
+            return { status: 'applied', output: { postUrn, action } };
+          }
+          if (err && dom.hasUnsave === true && dom.hasSave !== true) {
+            return { status: 'absent', output: null, reason: err };
+          }
+          return { status: 'unknown', output: null, reason: err || 'Post did not transition to unsaved state.' };
         }
         return { status: 'unknown', output: null, reason: 'Unsupported engagement action.' };
       }
@@ -2564,11 +2698,14 @@ extension BuiltInCapabilities {
           return { ok: false, reason: 'postUrn must be a valid LinkedIn activity, ugcPost, or share URN.' };
         }
         const dom = liUnwrapDom(envelope && envelope.payload);
-        if (dom.pageMatchesUrn === false) {
+        if (dom.pageMatchesUrn !== true) {
           return { ok: false, reason: 'Open page URL does not match target postUrn.' };
         }
         if (dom.focalFound !== true) {
           return { ok: false, reason: 'Target LinkedIn post did not render on the detail page.' };
+        }
+        if (dom.voyagerUrnMatched === false) {
+          return { ok: false, reason: 'Voyager update metadata did not match target postUrn.' };
         }
         const viewer = liNormalizeHandle(dom.viewerHandle).toLowerCase();
         const author = liNormalizeHandle(dom.authorHandle).toLowerCase();
@@ -2588,14 +2725,19 @@ extension BuiltInCapabilities {
       if (mode === 'verify_readback') {
         const dom = liUnwrapDom(envelope && envelope.payload);
         const err = liClean(dom.errorAlert);
-        if (err) return { status: 'absent', output: null, reason: err };
         if (dom.postStillPresent === true) {
+          if (err) {
+            return { status: 'absent', output: null, reason: err };
+          }
           return { status: 'unknown', output: null, reason: 'Post controls remained visible after delete confirmation.' };
         }
-        if (dom.postStillPresent === false && (dom.deletedToast === true || dom.notFoundBanner === true || dom.navigatedAway === true)) {
+        if (dom.postStillPresent === false && (dom.deletedToast === true || dom.notFoundBanner === true || dom.navigatedAway === true || dom.voyagerGone === true)) {
+          if (err) {
+            return { status: 'unknown', output: null, reason: err };
+          }
           return { status: 'applied', output: { postUrn, deleted: true } };
         }
-        return { status: 'unknown', output: null, reason: 'Delete readback could not confirm post removal.' };
+        return { status: 'unknown', output: null, reason: err || 'Delete readback could not confirm post removal.' };
       }
 
       return { ok: false, reason: 'Unsupported mode ' + mode };
@@ -2618,7 +2760,8 @@ extension BuiltInCapabilities {
     };
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/(?:in|company|showcase)\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
     };
     const cleanUrl = (href) => {
       const s = String(href || '').trim();
@@ -2665,7 +2808,9 @@ extension BuiltInCapabilities {
         }));
       const hasVideo = Boolean(u.querySelector('video, [data-view-name="media-video-play-pause"]'));
       const mediaKind = hasVideo ? 'video' : (images.length > 0 ? 'image' : 'text');
-      const isSponsored = /\bPromoted\b/i.test(clean(u.innerText).slice(0, 180));
+      const subDesc = u.querySelector('[data-view-name="feed-actor-sub-description"]');
+      const subLines = String((subDesc || u).innerText || '').split('\n').slice(0, 6).map(clean);
+      const isSponsored = subLines.some((line) => /^Promoted$/i.test(line));
 
       items.push({
         activityUrn,
@@ -2703,7 +2848,18 @@ extension BuiltInCapabilities {
     };
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/(?:in|company|showcase)\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+    };
+    const cleanUrl = (href) => {
+      const s = String(href || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s, window.location.origin);
+        return u.origin + u.pathname.replace(/\/+$/, '');
+      } catch (_) {
+        return s.split('?')[0].replace(/\/+$/, '');
+      }
     };
     const main = document.querySelector('main') || document.body;
     const textBoxes = Array.from(main.querySelectorAll('[data-testid="expandable-text-box"]'));
@@ -2713,9 +2869,10 @@ extension BuiltInCapabilities {
     const postUrnMatch = (location.href + ' ' + main.innerHTML).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);
     const activityUrn = postUrnMatch ? postUrnMatch[0] : '';
     const authorLink = Array.from(main.querySelectorAll('a[href*="/in/"], a[href*="/company/"]'))
+      .filter((a) => !a.closest('aside'))
       .find((a) => /[•·]\s*(?:You|1st|2nd|3rd|Following)/i.test(clean(a.innerText)))
-      || main.querySelector('a[href*="/in/"], a[href*="/company/"]');
-    const authorHref = authorLink ? String(authorLink.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') : '';
+      || Array.from(main.querySelectorAll('a[href*="/in/"], a[href*="/company/"]')).find((a) => !a.closest('aside'));
+    const authorHref = authorLink ? cleanUrl(authorLink.getAttribute('href')) : '';
     const authorRaw = authorLink ? clean(authorLink.innerText) : '';
     const authorParts = authorRaw.split(/\s*[•·]\s*/);
     const reactionAria = reactionBtn ? String(reactionBtn.getAttribute('aria-label') || '') : '';
@@ -2743,7 +2900,7 @@ extension BuiltInCapabilities {
     for (const box of textBoxes.slice(1)) {
       const container = box.closest('[role="listitem"], article') || box.parentElement?.parentElement?.parentElement;
       const cLink = container ? container.querySelector('a[href*="/in/"], a[href*="/company/"]') : null;
-      const cHref = cLink ? String(cLink.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') : '';
+      const cHref = cLink ? cleanUrl(cLink.getAttribute('href')) : '';
       const cName = cLink ? clean(cLink.innerText).split(/\s*[•·]\s*/)[0] : '';
       comments.push({
         commentUrn: '',
@@ -2773,7 +2930,18 @@ extension BuiltInCapabilities {
     };
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/in\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+    };
+    const cleanUrl = (href) => {
+      const s = String(href || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s, window.location.origin);
+        return u.origin + u.pathname.replace(/\/+$/, '');
+      } catch (_) {
+        return s.split('?')[0].replace(/\/+$/, '');
+      }
     };
     const main = document.querySelector('main') || document.body;
     const isPosts = location.pathname.includes('/recent-activity');
@@ -2793,7 +2961,7 @@ extension BuiltInCapabilities {
         const actorLink = aLinks.find((a) => /[•·]\s*(?:You|1st|2nd|3rd|Following)/i.test(clean(a.innerText)))
           || aLinks.find((a) => clean(a.innerText).length > 0)
           || aLinks[0];
-        const aHref = actorLink ? String(actorLink.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') : '';
+        const aHref = actorLink ? cleanUrl(actorLink.getAttribute('href')) : '';
         const aRaw = actorLink ? clean(actorLink.innerText) : '';
         const aParts = aRaw.split(/\s*[•·]\s*/);
         const authorName = clean(aParts[0] || '');
@@ -2879,9 +3047,22 @@ extension BuiltInCapabilities {
     };
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/(?:in|company|showcase)\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+    };
+    const cleanUrl = (href) => {
+      const s = String(href || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s, window.location.origin);
+        return u.origin + u.pathname.replace(/\/+$/, '');
+      } catch (_) {
+        return s.split('?')[0].replace(/\/+$/, '');
+      }
     };
     const main = document.querySelector('main') || document.body;
+    const lazy = main.querySelector('[data-testid="lazy-column"]');
+    const containerFound = Boolean(lazy || main.querySelector('[role="listitem"]') || /no results found/i.test(clean(main.innerText)));
     const isPeople = location.pathname.includes('/search/results/people');
 
     if (isPeople) {
@@ -2893,7 +3074,7 @@ extension BuiltInCapabilities {
         const profileLink = Array.from(card.querySelectorAll('a[href*="/in/"]')).find((a) => clean(a.innerText).length > 0)
           || card.querySelector('a[href*="/in/"]');
         if (!profileLink) continue;
-        const href = String(profileLink.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '');
+        const href = cleanUrl(profileLink.getAttribute('href'));
         const handle = handleFromUrl(href);
         if (!handle || seen.has(handle)) continue;
         seen.add(handle);
@@ -2913,12 +3094,12 @@ extension BuiltInCapabilities {
           profileUrl: href ? href + '/' : 'https://www.linkedin.com/in/' + handle + '/'
         });
       }
-      return { tab: 'people', items };
+      return { tab: 'people', containerFound, items };
     }
 
-    const lazy = main.querySelector('[data-testid="lazy-column"]') || main;
-    const cards = Array.from(lazy.querySelectorAll('[role="listitem"]'));
-    const fallbackCards = cards.length > 0 ? cards : Array.from(lazy.children).filter((c) => clean(c.innerText).length > 20);
+    const searchRoot = lazy || main;
+    const cards = Array.from(searchRoot.querySelectorAll('[role="listitem"]'));
+    const fallbackCards = cards.length > 0 ? cards : Array.from(searchRoot.children).filter((c) => clean(c.innerText).length > 20);
     const items = [];
     for (const card of fallbackCards) {
       const fullText = clean(card.innerText);
@@ -2926,7 +3107,7 @@ extension BuiltInCapabilities {
       const authorLink = Array.from(card.querySelectorAll('a[href*="/in/"], a[href*="/company/"], a[href*="/showcase/"]'))
         .find((a) => clean(a.innerText).length > 0);
       if (!authorLink) continue;
-      const authorHref = String(authorLink.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '');
+      const authorHref = cleanUrl(authorLink.getAttribute('href'));
       const authorParts = clean(authorLink.innerText).split(/\s*[•·]\s*/);
       const textBox = card.querySelector('[data-testid="expandable-text-box"]');
       const updateLink = card.querySelector('a[href*="/feed/update/"], a[href*="urn:li:activity"]');
@@ -2950,18 +3131,20 @@ extension BuiltInCapabilities {
         comments: parseCount(commentBtn ? commentBtn.innerText : '')
       });
     }
-    return { tab: 'posts', items };
+    return { tab: 'posts', containerFound, items };
     """#
 
     private static let linkedInNotificationsDomExtractorJS = #"""
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/(?:in|company)\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
     };
     const main = document.querySelector('main') || document.body;
-    const lazy = main.querySelector('[data-testid="lazy-column"]') || main;
-    const rows = Array.from(lazy.children).filter((c) => clean(c.innerText).length > 8);
+    const lazy = main.querySelector('[data-testid="lazy-column"]');
+    const containerFound = Boolean(lazy);
+    const rows = Array.from((lazy || main).children).filter((c) => clean(c.innerText).length > 8);
     const items = [];
     for (const row of rows) {
       const headline = clean(row.innerText);
@@ -2974,7 +3157,10 @@ extension BuiltInCapabilities {
         const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);
         if (m) decodedUrn = m[0];
       } catch (_) {}
-      const url = rawUrl ? (rawUrl.startsWith('http') ? rawUrl : 'https://www.linkedin.com' + rawUrl) : '';
+      let url = '';
+      if (rawUrl) {
+        try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }
+      }
       items.push({
         entityUrn: decodedUrn,
         category: 'NOTIFICATION',
@@ -2985,7 +3171,7 @@ extension BuiltInCapabilities {
         url
       });
     }
-    return { items };
+    return { containerFound, items };
     """#
 
     private static let linkedInPostCreatePreflightDomJS = #"""
@@ -3005,23 +3191,31 @@ extension BuiltInCapabilities {
 
     private static let linkedInComposerReadbackDomJS = #"""
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const st = window.getComputedStyle(el);
       if (!st || st.display === 'none' || st.visibility === 'hidden') return false;
+      if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
       const rect = el.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     };
     const isComposerOpen = () => {
-      const dialogs = Array.from(document.querySelectorAll('dialog[data-testid="dialog"], [role="dialog"]')).filter(isVisible);
-      return dialogs.some((d) => Boolean(d.querySelector('[role="textbox"], button[data-view-name="share-post"]')));
+      const dialogs = Array.from(document.querySelectorAll('dialog[data-testid="dialog"]')).filter(isVisible);
+      return dialogs.some((d) => {
+        if (d.querySelector('button[data-view-name="share-post"]')) return true;
+        const hasTextbox = Boolean(d.querySelector('[role="textbox"]'));
+        const hasRepostBtn = Array.from(d.querySelectorAll('button')).some((b) => /^Repost$/i.test(clean(b.innerText)));
+        return hasTextbox && hasRepostBtn;
+      });
     };
     for (let i = 0; i < 24; i += 1) {
       if (!isComposerOpen()) break;
       await sleep(250);
     }
     const toasts = Array.from(document.querySelectorAll('[role="alert"], [data-testid="toasts-title"]'))
-      .map((el) => String(el.innerText || '').trim())
+      .filter(isVisible)
+      .map((el) => clean(el.innerText))
       .filter(Boolean);
     const toastText = toasts.join(' | ');
     const successToast = /post successful|repost successful|view post/i.test(toastText);
@@ -3037,11 +3231,11 @@ extension BuiltInCapabilities {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     const postUrn = clean(params && params.postUrn);
-    let pageMatchesUrn = true;
+    let pageMatchesUrn = false;
     try {
-      pageMatchesUrn = !postUrn || decodeURIComponent(location.href).includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));
     } catch (_) {
-      pageMatchesUrn = !postUrn || location.href.includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));
     }
     let focal = null;
     let editor = null;
@@ -3064,22 +3258,33 @@ extension BuiltInCapabilities {
     private static let linkedInCommentReadbackDomJS = #"""
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const st = window.getComputedStyle(el);
+      if (!st || st.display === 'none' || st.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
     const snippet = clean(params && params.text).slice(0, 48).toLowerCase();
-    const main = document.querySelector('main') || document.body;
+    let editorPresent = false;
     let editorCleared = false;
     let snippetMatched = false;
     for (let i = 0; i < 20; i += 1) {
+      const main = document.querySelector('main') || document.body;
       const ed = main.querySelector('[role="textbox"][aria-label="Text editor for creating comment"]');
-      editorCleared = !ed || clean(ed.innerText).length === 0;
+      editorPresent = Boolean(ed);
+      editorCleared = Boolean(ed && clean(ed.innerText).length === 0);
       const boxes = Array.from(main.querySelectorAll('[data-testid="expandable-text-box"]')).slice(1);
       snippetMatched = Boolean(snippet && boxes.some((b) => clean(b.innerText).toLowerCase().includes(snippet)));
-      if (editorCleared && snippetMatched) break;
+      if ((editorPresent && editorCleared) && snippetMatched) break;
       await sleep(250);
     }
     const alerts = Array.from(document.querySelectorAll('[role="alert"]'))
+      .filter(isVisible)
       .map((el) => clean(el.innerText))
       .filter((t) => /error|failed|couldn.?t|unable|something went wrong|try again/i.test(t));
     return {
+      editorPresent,
       editorCleared,
       snippetMatched,
       errorAlert: alerts.join(' | ')
@@ -3090,11 +3295,11 @@ extension BuiltInCapabilities {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     const postUrn = clean(params && params.postUrn);
-    let pageMatchesUrn = true;
+    let pageMatchesUrn = false;
     try {
-      pageMatchesUrn = !postUrn || decodeURIComponent(location.href).includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));
     } catch (_) {
-      pageMatchesUrn = !postUrn || location.href.includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));
     }
     let focal = null;
     let repostBtn = null;
@@ -3117,6 +3322,21 @@ extension BuiltInCapabilities {
     private static let linkedInEngageStateDomJS = #"""
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const st = window.getComputedStyle(el);
+      if (!st || st.display === 'none' || st.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const readCsrf = () => {
+      const m = document.cookie.match(/(?:^|;\s*)JSESSIONID=([^;]+)/);
+      if (!m) return '';
+      let val = m[1].trim();
+      try { val = decodeURIComponent(val); } catch (_) {}
+      if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+      return val;
+    };
     const action = clean(params && params.action).toLowerCase();
     const postUrn = clean(params && params.postUrn);
     let main = document.querySelector('main') || document.body;
@@ -3139,8 +3359,7 @@ extension BuiltInCapabilities {
     let hasUnsave = false;
     if ((action === 'save' || action === 'unsave') && postUrn) {
       try {
-        const cm = document.cookie.match(/JSESSIONID="?([^";]+)"?/);
-        const csrf = cm ? cm[1] : '';
+        const csrf = readCsrf();
         if (csrf) {
           const res = await fetch('/voyager/api/feed/updates/' + encodeURIComponent(postUrn), {
             credentials: 'same-origin',
@@ -3153,10 +3372,28 @@ extension BuiltInCapabilities {
           if (res.ok) {
             const data = await res.json();
             const inc = Array.isArray(data && data.included) ? data.included : [];
-            const saveActions = inc.filter((x) => x && typeof x.$type === 'string' && x.$type.includes('SaveAction'));
-            const matchedSave = saveActions.find((s) => typeof s.entityUrn === 'string' && s.entityUrn.includes(postUrn))
-              || saveActions.find((s) => typeof s.entityUrn === 'string' && /urn:li:(?:activity|ugcPost|share):/.test(s.entityUrn))
-              || null;
+            const byUrn = Object.create(null);
+            for (const x of inc) {
+              if (x && typeof x.entityUrn === 'string') byUrn[x.entityUrn] = x;
+            }
+            const focalRef = data && data.data && typeof data.data['*value'] === 'string' ? data.data['*value'] : '';
+            const focalU2 = focalRef ? byUrn[focalRef] : null;
+            const actionsRef = focalU2 && focalU2.updateMetadata && (focalU2.updateMetadata['*updateActions'] || focalU2.updateMetadata.actionsUrn);
+            const focalActions = actionsRef ? byUrn[actionsRef] : null;
+            let matchedSave = null;
+            if (focalActions && Array.isArray(focalActions.actions)) {
+              for (const act of focalActions.actions) {
+                const saveRef = act && act['*saveAction'];
+                if (typeof saveRef === 'string' && byUrn[saveRef]) {
+                  matchedSave = byUrn[saveRef];
+                  break;
+                }
+              }
+            }
+            if (!matchedSave) {
+              const saveActions = inc.filter((x) => x && typeof x.$type === 'string' && x.$type.includes('SaveAction'));
+              matchedSave = saveActions.find((s) => typeof s.entityUrn === 'string' && s.entityUrn.includes(postUrn)) || null;
+            }
             if (matchedSave && typeof matchedSave.saved === 'boolean') {
               hasSave = !matchedSave.saved;
               hasUnsave = matchedSave.saved;
@@ -3167,16 +3404,17 @@ extension BuiltInCapabilities {
     }
 
     const toastText = Array.from(document.querySelectorAll('[role="alert"], [data-testid="toasts-title"]'))
+      .filter(isVisible)
       .map((el) => clean(el.innerText))
       .filter(Boolean)
       .join(' | ');
     const errorAlert = /error|failed|couldn.?t|unable|something went wrong|try again/i.test(toastText) ? toastText : '';
 
-    let pageMatchesUrn = true;
+    let pageMatchesUrn = false;
     try {
-      pageMatchesUrn = !postUrn || decodeURIComponent(location.href).includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));
     } catch (_) {
-      pageMatchesUrn = !postUrn || location.href.includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));
     }
 
     return {
@@ -3201,7 +3439,16 @@ extension BuiltInCapabilities {
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     const handleFromUrl = (href) => {
       const m = String(href || '').match(/\/in\/([^/?#]+)/i);
-      return m ? decodeURIComponent(m[1]) : '';
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+    };
+    const readCsrf = () => {
+      const m = document.cookie.match(/(?:^|;\s*)JSESSIONID=([^;]+)/);
+      if (!m) return '';
+      let val = m[1].trim();
+      try { val = decodeURIComponent(val); } catch (_) {}
+      if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+      return val;
     };
     const postUrn = clean(params && params.postUrn);
 
@@ -3214,14 +3461,14 @@ extension BuiltInCapabilities {
       await sleep(250);
     }
 
-    // Authoritatively resolve viewer handle, post author handle, and DELETE action permission from Voyager.
+    // Authoritatively resolve viewer handle, focal post author, and focal DELETE permission from Voyager.
     let viewerHandle = '';
     let voyagerAuthorHandle = '';
     let voyagerHasYou = false;
     let hasDeleteMenuItem = false;
+    let voyagerUrnMatched = false;
     try {
-      const cm = document.cookie.match(/JSESSIONID="?([^";]+)"?/);
-      const csrf = cm ? cm[1] : '';
+      const csrf = readCsrf();
       if (csrf) {
         const hdrs = {
           'csrf-token': csrf,
@@ -3241,19 +3488,31 @@ extension BuiltInCapabilities {
         if (postRes && postRes.ok) {
           const pData = await postRes.json();
           const inc = Array.isArray(pData && pData.included) ? pData.included : [];
-          const updateActions = inc.filter((x) => x && typeof x.$type === 'string' && x.$type.includes('UpdateActions'));
-          const actionTypes = updateActions.flatMap((ua) => Array.isArray(ua.actions) ? ua.actions.map((a) => String(a && a.actionType || '')) : []);
-          hasDeleteMenuItem = actionTypes.includes('DELETE');
-          const u2 = inc.find((x) => x && x.$type === 'com.linkedin.voyager.feed.render.UpdateV2');
-          if (u2 && u2.actor) {
-            const target = u2.actor.navigationContext && typeof u2.actor.navigationContext.actionTarget === 'string'
-              ? u2.actor.navigationContext.actionTarget
-              : '';
-            voyagerAuthorHandle = handleFromUrl(target);
-            const supp = u2.actor.supplementaryActorInfo && typeof u2.actor.supplementaryActorInfo.text === 'string'
-              ? u2.actor.supplementaryActorInfo.text
-              : '';
-            voyagerHasYou = /[•·]\s*You\b/i.test(supp);
+          const byUrn = Object.create(null);
+          for (const x of inc) {
+            if (x && typeof x.entityUrn === 'string') byUrn[x.entityUrn] = x;
+          }
+          const focalRef = pData && pData.data && typeof pData.data['*value'] === 'string' ? pData.data['*value'] : '';
+          const focalU2 = focalRef ? byUrn[focalRef] : null;
+          if (focalU2 && focalU2.$type === 'com.linkedin.voyager.feed.render.UpdateV2') {
+            const metaUrn = (focalU2.updateMetadata && typeof focalU2.updateMetadata.urn === 'string' ? focalU2.updateMetadata.urn : '')
+              || (pData.data && typeof pData.data.urn === 'string' ? pData.data.urn : '');
+            voyagerUrnMatched = Boolean(metaUrn && metaUrn.includes(postUrn));
+            const actionsRef = focalU2.updateMetadata && (focalU2.updateMetadata['*updateActions'] || focalU2.updateMetadata.actionsUrn);
+            const focalActions = actionsRef ? byUrn[actionsRef] : null;
+            if (focalActions && Array.isArray(focalActions.actions)) {
+              hasDeleteMenuItem = focalActions.actions.some((a) => String(a && a.actionType || '') === 'DELETE');
+            }
+            if (focalU2.actor) {
+              const target = focalU2.actor.navigationContext && typeof focalU2.actor.navigationContext.actionTarget === 'string'
+                ? focalU2.actor.navigationContext.actionTarget
+                : '';
+              voyagerAuthorHandle = handleFromUrl(target);
+              const supp = focalU2.actor.supplementaryActorInfo && typeof focalU2.actor.supplementaryActorInfo.text === 'string'
+                ? focalU2.actor.supplementaryActorInfo.text
+                : '';
+              voyagerHasYou = /[•·]\s*You\b/i.test(supp);
+            }
           }
         }
       }
@@ -3264,26 +3523,30 @@ extension BuiltInCapabilities {
       if (selfLink) viewerHandle = handleFromUrl(selfLink.getAttribute('href'));
     }
 
+    // Inspect strictly the first focal author header link in <main> (never a comment or reshared child link).
     const postAuthorLinks = Array.from(main.querySelectorAll('a[href*="/in/"]'))
       .filter((a) => !a.closest('aside'));
-    const youLink = postAuthorLinks.find((a) => /[•·]\s*You\b/i.test(clean(a.innerText)));
-    const firstDegreeLink = postAuthorLinks.find((a) => /[•·]\s*(?:You|1st|2nd|3rd|Following)\b/i.test(clean(a.innerText)));
-    const domAuthorLink = youLink || firstDegreeLink || postAuthorLinks[0] || null;
-    const domAuthorHandle = domAuthorLink ? handleFromUrl(domAuthorLink.getAttribute('href')) : '';
+    const focalAuthorLink = postAuthorLinks.find((a) => /[•·]\s*(?:You|1st|2nd|3rd|Following)\b/i.test(clean(a.innerText)))
+      || postAuthorLinks.find((a) => clean(a.innerText).length > 0)
+      || postAuthorLinks[0]
+      || null;
+    const domAuthorHandle = focalAuthorLink ? handleFromUrl(focalAuthorLink.getAttribute('href')) : '';
+    const domHasYou = Boolean(focalAuthorLink && /[•·]\s*You\b/i.test(clean(focalAuthorLink.innerText)));
     const authorHandle = (voyagerAuthorHandle && domAuthorHandle && voyagerAuthorHandle.toLowerCase() !== domAuthorHandle.toLowerCase())
       ? ''
       : (voyagerAuthorHandle || domAuthorHandle);
-    const hasYouMarker = Boolean(youLink || voyagerHasYou);
+    const hasYouMarker = Boolean(voyagerHasYou && (domHasYou || !domAuthorHandle));
 
-    let pageMatchesUrn = true;
+    let pageMatchesUrn = false;
     try {
-      pageMatchesUrn = !postUrn || decodeURIComponent(location.href).includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));
     } catch (_) {
-      pageMatchesUrn = !postUrn || location.href.includes(postUrn);
+      pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));
     }
 
     return {
       pageMatchesUrn,
+      voyagerUrnMatched,
       focalFound: Boolean(menuBtn),
       viewerHandle,
       authorHandle,
@@ -3295,24 +3558,71 @@ extension BuiltInCapabilities {
     private static let linkedInDeleteReadbackDomJS = #"""
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const isVisible = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const st = window.getComputedStyle(el);
+      if (!st || st.display === 'none' || st.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const readCsrf = () => {
+      const m = document.cookie.match(/(?:^|;\s*)JSESSIONID=([^;]+)/);
+      if (!m) return '';
+      let val = m[1].trim();
+      try { val = decodeURIComponent(val); } catch (_) {}
+      if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+      return val;
+    };
     const targetUrn = clean(params && params.postUrn);
-    const hasFocalControls = () => {
+    const urlHasTargetUrn = () => {
+      if (!targetUrn) return false;
+      try { return decodeURIComponent(location.href).includes(targetUrn); } catch (_) { return location.href.includes(targetUrn); }
+    };
+    const targetStillOnPage = () => {
       const main = document.querySelector('main') || document.body;
-      return Boolean(main.querySelector('button[aria-label^="Open control menu for post by"]'));
+      const hasMenu = Boolean(main.querySelector('button[aria-label^="Open control menu for post by"]'));
+      if (urlHasTargetUrn()) {
+        return hasMenu;
+      }
+      return Boolean(targetUrn && main.innerHTML.includes(targetUrn));
     };
     for (let i = 0; i < 20; i += 1) {
-      if (!hasFocalControls()) break;
+      if (!targetStillOnPage()) break;
       await sleep(250);
     }
-    const postStillPresent = hasFocalControls();
+
+    let voyagerGone = false;
+    let postStillPresent = targetStillOnPage();
+    if (targetUrn) {
+      try {
+        const csrf = readCsrf();
+        if (csrf) {
+          const res = await fetch('/voyager/api/feed/updates/' + encodeURIComponent(targetUrn), {
+            credentials: 'same-origin',
+            headers: {
+              'csrf-token': csrf,
+              'x-restli-protocol-version': '2.0.0',
+              accept: 'application/vnd.linkedin.normalized+json+2.1'
+            }
+          });
+          if (res.status === 404 || res.status === 410) {
+            voyagerGone = true;
+            postStillPresent = false;
+          }
+        }
+      } catch (_) {}
+    }
+
     const toastText = Array.from(document.querySelectorAll('[role="alert"], [data-testid="toasts-title"]'))
+      .filter(isVisible)
       .map((el) => clean(el.innerText))
       .filter(Boolean)
       .join(' | ');
     const bodyText = clean((document.querySelector('main') || document.body).innerText).slice(0, 400);
-    const navigatedAway = Boolean(targetUrn && !decodeURIComponent(location.href).includes(targetUrn));
+    const navigatedAway = Boolean(targetUrn && !urlHasTargetUrn());
     return {
       postStillPresent,
+      voyagerGone,
       navigatedAway,
       deletedToast: /post deleted|deleted your post|successfully deleted/i.test(toastText),
       notFoundBanner: /no longer available|post cannot be displayed|doesn.?t exist/i.test(bodyText),
@@ -3329,23 +3639,23 @@ extension BuiltInCapabilities {
             "body": .object([
                 "data": .object([
                     "*elements": .array([
-                        .string("urn:li:fs_feedUpdate:(V2,urn:li:activity:7538676492294078464)"),
-                        .string("urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7533628956848103424,urn:li:sponsoredCreative:1))"),
+                        .string("urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)"),
+                        .string("urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))"),
                     ])
                 ]),
                 "included": .array([
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.Update"),
-                        "entityUrn": .string("urn:li:fs_feedUpdate:(V2,urn:li:activity:7538676492294078464)"),
-                        "urn": .string("urn:li:activity:7538676492294078464"),
+                        "entityUrn": .string("urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)"),
+                        "urn": .string("urn:li:activity:7000000000000000001"),
                         "isSponsored": .bool(false),
-                        "*value": .string("urn:li:fs_updateV2:(urn:li:activity:7538676492294078464,MAIN_FEED)"),
+                        "*value": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
-                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7538676492294078464,MAIN_FEED)"),
-                        "updateMetadata": .object(["urn": .string("urn:li:activity:7538676492294078464")]),
-                        "socialContent": .object(["shareUrl": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7538676492294078464")]),
+                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)"),
+                        "updateMetadata": .object(["urn": .string("urn:li:activity:7000000000000000001")]),
+                        "socialContent": .object(["shareUrl": .string("https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001")]),
                         "actor": .object([
                             "name": .object(["text": .string("Ada Lovelace")]),
                             "description": .object(["text": .string("Systems Engineer at Example Labs")]),
@@ -3381,17 +3691,17 @@ extension BuiltInCapabilities {
                                 ])
                             ]),
                         ]),
-                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7538676492294078464"),
+                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000001"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.SocialDetail"),
-                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7538676492294078464"),
+                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000001"),
                         "liked": .bool(false),
-                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7538676492294078464"),
+                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.shared.SocialActivityCounts"),
-                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7538676492294078464"),
+                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001"),
                         "numLikes": .int(42),
                         "numComments": .int(5),
                         "numShares": .int(3),
@@ -3399,15 +3709,15 @@ extension BuiltInCapabilities {
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.Update"),
-                        "entityUrn": .string("urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7533628956848103424,urn:li:sponsoredCreative:1))"),
-                        "urn": .string("urn:li:sponsoredContentV2:(urn:li:activity:7533628956848103424,urn:li:sponsoredCreative:1)"),
+                        "entityUrn": .string("urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))"),
+                        "urn": .string("urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1)"),
                         "isSponsored": .bool(true),
-                        "*value": .string("urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7533628956848103424,urn:li:sponsoredCreative:1),MAIN_FEED)"),
+                        "*value": .string("urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
-                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7533628956848103424,urn:li:sponsoredCreative:1),MAIN_FEED)"),
-                        "updateMetadata": .object(["urn": .string("urn:li:activity:7533628956848103424")]),
+                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)"),
+                        "updateMetadata": .object(["urn": .string("urn:li:activity:7000000000000000002")]),
                         "actor": .object([
                             "name": .object(["text": .string("Example Cloud")]),
                             "description": .object(["text": .string("Promoted")]),
@@ -3415,17 +3725,17 @@ extension BuiltInCapabilities {
                             "navigationContext": .object(["actionTarget": .string("https://www.linkedin.com/company/example-cloud/")]),
                         ]),
                         "commentary": .object(["text": .object(["text": .string("Managed databases for high-throughput teams.")])]),
-                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7533628956848103424"),
+                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000002"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.SocialDetail"),
-                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7533628956848103424"),
+                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000002"),
                         "liked": .bool(false),
-                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7533628956848103424"),
+                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.shared.SocialActivityCounts"),
-                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7533628956848103424"),
+                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002"),
                         "numLikes": .int(10),
                         "numComments": .int(1),
                         "numShares": .int(0),
@@ -3438,41 +3748,41 @@ extension BuiltInCapabilities {
 
     private static let linkedInPostVoyagerFixtureInput: JSONValue = .array([
         .object([
-            "url": .string("https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7536227520174579712"),
+            "url": .string("https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"),
             "status": .int(200),
             "body": .object([
                 "data": .object([
                     "$type": .string("com.linkedin.voyager.feed.Update"),
-                    "urn": .string("urn:li:activity:7536227520174579712"),
-                    "permalink": .string("https://www.linkedin.com/feed/update/urn:li:activity:7536227520174579712"),
+                    "urn": .string("urn:li:activity:7000000000000000001"),
+                    "permalink": .string("https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001"),
                     "isSponsored": .bool(false),
-                    "*value": .string("urn:li:fs_updateV2:(urn:li:activity:7536227520174579712,FEED_DETAIL)"),
+                    "*value": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL)"),
                 ]),
                 "included": .array([
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.render.UpdateV2"),
-                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7536227520174579712,FEED_DETAIL)"),
-                        "updateMetadata": .object(["urn": .string("urn:li:activity:7536227520174579712")]),
-                        "socialContent": .object(["shareUrl": .string("https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7536227520174579712")]),
+                        "entityUrn": .string("urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL)"),
+                        "updateMetadata": .object(["urn": .string("urn:li:activity:7000000000000000001")]),
+                        "socialContent": .object(["shareUrl": .string("https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7000000000000000001")]),
                         "actor": .object([
                             "name": .object(["text": .string("Ada Lovelace")]),
                             "description": .object(["text": .string("Founder at Example Systems")]),
-                            "supplementaryActorInfo": .object(["text": .string("   \u{2022} You")]),
+                            "supplementaryActorInfo": .object(["text": .string("   \u{2022} 1st")]),
                             "subDescription": .object(["text": .string("6d \u{2022}   ")]),
                             "navigationContext": .object(["actionTarget": .string("https://www.linkedin.com/in/ada-lovelace")]),
                         ]),
                         "commentary": .object(["text": .object(["text": .string("Excited to share that we launched Example Systems v2 today.")])]),
-                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7536227520174579712"),
+                        "*socialDetail": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000001"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.SocialDetail"),
-                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7536227520174579712"),
+                        "entityUrn": .string("urn:li:fs_socialDetail:urn:li:activity:7000000000000000001"),
                         "liked": .bool(false),
-                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7536227520174579712"),
+                        "*totalSocialActivityCounts": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001"),
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.shared.SocialActivityCounts"),
-                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7536227520174579712"),
+                        "entityUrn": .string("urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001"),
                         "numLikes": .int(64),
                         "numComments": .int(14),
                         "numShares": .int(3),
@@ -3480,7 +3790,7 @@ extension BuiltInCapabilities {
                     ]),
                     .object([
                         "$type": .string("com.linkedin.voyager.feed.Comment"),
-                        "dashEntityUrn": .string("urn:li:fsd_comment:(7536285071377494018,urn:li:ugcPost:7536227519319011328)"),
+                        "dashEntityUrn": .string("urn:li:fsd_comment:(7000000000000000201,urn:li:ugcPost:7000000000000000101)"),
                         "commenterForDashConversion": .object([
                             "title": .object(["text": .string("Grace Hopper")]),
                             "subtitle": .string("Principal Engineer"),
@@ -3488,7 +3798,7 @@ extension BuiltInCapabilities {
                             "author": .bool(false),
                         ]),
                         "commentV2": .object(["text": .string("Congratulations on the launch!")]),
-                        "createdTime": .int(1796790378423),
+                        "createdTime": .int(1700000000000),
                     ]),
                 ]),
             ]),
@@ -3506,7 +3816,7 @@ extension BuiltInCapabilities {
                         "entityUrn": .string("urn:li:fsd_notificationCard:(COMMENT_ON_UPDATE,urn:li:uniqueSuffix:1)"),
                         "headline": .object(["text": .string("Grace Hopper commented on your post: Great write-up!")]),
                         "headerImage": .object(["actionTarget": .string("/in/grace-hopper")]),
-                        "publishedAt": .int(1796134753422),
+                        "publishedAt": .int(1700000120000),
                         "read": .bool(false),
                     ]),
                     .object([
@@ -3514,7 +3824,7 @@ extension BuiltInCapabilities {
                         "entityUrn": .string("urn:li:fsd_notificationCard:(SHARED_BY_YOUR_NETWORK,urn:li:uniqueSuffix:2)"),
                         "headline": .object(["text": .string("Alan Turing shared a post about deterministic tests.")]),
                         "headerImage": .object(["actionTarget": .string("/in/alan-turing")]),
-                        "publishedAt": .int(1796051462416),
+                        "publishedAt": .int(1700000060000),
                         "read": .bool(true),
                     ]),
                 ])

@@ -506,158 +506,183 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         attachments: [CapabilityAttachment]
     ) async throws -> Int {
         var executedCount = 0
-        for step in steps {
-            if !Self.shouldRunStep(step, params: params) {
-                continue
-            }
-            if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
-                continue
-            }
-            if step.kind != .navigate {
-                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-            }
-
-            switch step.kind {
-            case .navigate:
-                guard let template = step.pathTemplate else {
-                    throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
-                }
-                let expandedPath = try Self.expandPathTemplate(template, params: params)
-                let destination = origin + expandedPath
-                guard let destinationURL = URL(string: destination),
-                      (try? LearnedWorkflow.origin(of: destinationURL)) == origin
-                else {
-                    throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
-                }
-                _ = try await engine.navigate(tabId: tabId, url: destination)
-                if let settleMs = step.settleMs, settleMs > 0 {
-                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
-                }
-
-            case .waitFor:
-                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                    throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
-                }
-                let locator = try Self.resolveLocator(rawLocator, params: params)
-                let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
-                let locatorJSON = try Self.encodeJSONString(locator)
-                let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
-                var matched = false
-                while true {
-                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                    let found = try await engine.withBusyTab(tabId: tabId) { tab in
-                        let raw = try await tab.webView.callAsyncJavaScript(
-                            Self.uiStepActionJS,
-                            arguments: [
-                                "actionKind": "wait_for",
-                                "locatorJSON": locatorJSON,
-                                "valueText": "",
-                            ],
-                            in: nil,
-                            contentWorld: .world(name: Self.isolatedWorldName)
-                        )
-                        guard let text = raw as? String,
-                              let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
-                        else {
-                            return false
-                        }
-                        return env.ok && (env.matched == true)
-                    }
-                    if found {
-                        matched = true
-                        break
-                    }
-                    if ContinuousClock.now >= deadline {
-                        break
-                    }
-                    try await Task.sleep(for: .milliseconds(80))
-                }
-                if !matched {
-                    throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
-                }
-                if let settleMs = step.settleMs, settleMs > 0 {
-                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
-                }
-
-            case .scroll:
-                let direction = (step.value?.isEmpty == false) ? step.value! : "down"
-                let count = Self.resolveScrollCount(step: step, params: params)
-                let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
-                let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
-                let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
-                _ = try await engine.scroll(
-                    request: ScrollRequest(
-                        tabId: tabId,
-                        direction: direction,
-                        pages: pages,
-                        count: count,
-                        selector: resolvedSelector,
-                        countSelector: nil,
-                        settleMs: settleMs
-                    )
-                )
-
-            case .click:
-                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                    throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
-                }
-                let locator = try Self.resolveLocator(rawLocator, params: params)
-                try await performDOMStep(
-                    tabId: tabId,
-                    actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
-                    locator: locator,
-                    valueText: "",
-                    settleMs: step.settleMs ?? 80
-                )
-
-            case .fill:
-                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                    throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
-                }
-                let locator = try Self.resolveLocator(rawLocator, params: params)
-                let fillValue = try Self.resolveFillText(step: step, params: params)
-                try await performDOMStep(
-                    tabId: tabId,
-                    actionKind: "fill",
-                    locator: locator,
-                    valueText: fillValue,
-                    settleMs: step.settleMs ?? 50
-                )
-
-            case .press:
-                let resolvedLocator = try step.locator.map { try Self.resolveLocator($0, params: params) }
-                let keyName = Self.resolvePressKey(step: step, params: params)
-                try await performDOMStep(
-                    tabId: tabId,
-                    actionKind: "press",
-                    locator: resolvedLocator,
-                    valueText: keyName,
-                    settleMs: step.settleMs ?? 80
-                )
-
-            case .attachFiles:
-                guard !attachments.isEmpty else {
+        var usedFilePickerSuppression = false
+        do {
+            for step in steps {
+                if !Self.shouldRunStep(step, params: params) {
                     continue
                 }
-                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                    throw SiteCapabilityProblem("UI attach_files step requires a SemanticLocator.")
+                if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
+                    continue
                 }
-                let locator = try Self.resolveLocator(rawLocator, params: params)
-                try await performAttachFilesStep(
-                    tabId: tabId,
-                    origin: origin,
-                    locator: locator,
-                    attachments: attachments,
-                    readySelector: step.value,
-                    timeoutMs: step.timeoutMs ?? 20_000,
-                    settleMs: step.settleMs ?? 800
-                )
-            }
+                if step.kind != .navigate {
+                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                }
 
-            executedCount += 1
-            try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                switch step.kind {
+                case .navigate:
+                    guard let template = step.pathTemplate else {
+                        throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
+                    }
+                    let expandedPath = try Self.expandPathTemplate(template, params: params)
+                    let destination = origin + expandedPath
+                    guard let destinationURL = URL(string: destination),
+                          (try? LearnedWorkflow.origin(of: destinationURL)) == origin
+                    else {
+                        throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
+                    }
+                    _ = try await engine.navigate(tabId: tabId, url: destination)
+                    if let settleMs = step.settleMs, settleMs > 0 {
+                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                    }
+
+                case .waitFor:
+                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                        throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
+                    }
+                    let locator = try Self.resolveLocator(rawLocator, params: params)
+                    let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
+                    let locatorJSON = try Self.encodeJSONString(locator)
+                    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+                    var matched = false
+                    while true {
+                        try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                        let found = try await engine.withBusyTab(tabId: tabId) { tab in
+                            let raw = try await tab.webView.callAsyncJavaScript(
+                                Self.uiStepActionJS,
+                                arguments: [
+                                    "actionKind": "wait_for",
+                                    "locatorJSON": locatorJSON,
+                                    "valueText": "",
+                                ],
+                                in: nil,
+                                contentWorld: .world(name: Self.isolatedWorldName)
+                            )
+                            guard let text = raw as? String,
+                                  let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
+                            else {
+                                return false
+                            }
+                            return env.ok && (env.matched == true)
+                        }
+                        if found {
+                            matched = true
+                            break
+                        }
+                        if ContinuousClock.now >= deadline {
+                            break
+                        }
+                        try await Task.sleep(for: .milliseconds(80))
+                    }
+                    if !matched {
+                        throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
+                    }
+                    if let settleMs = step.settleMs, settleMs > 0 {
+                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                    }
+
+                case .scroll:
+                    let direction = (step.value?.isEmpty == false) ? step.value! : "down"
+                    let count = Self.resolveScrollCount(step: step, params: params)
+                    let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
+                    let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
+                    let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
+                    _ = try await engine.scroll(
+                        request: ScrollRequest(
+                            tabId: tabId,
+                            direction: direction,
+                            pages: pages,
+                            count: count,
+                            selector: resolvedSelector,
+                            countSelector: nil,
+                            settleMs: settleMs
+                        )
+                    )
+
+                case .click:
+                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                        throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
+                    }
+                    let locator = try Self.resolveLocator(rawLocator, params: params)
+                    if step.suppressFilePicker == true {
+                        usedFilePickerSuppression = true
+                    }
+                    try await performDOMStep(
+                        tabId: tabId,
+                        actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
+                        locator: locator,
+                        valueText: "",
+                        settleMs: step.settleMs ?? 80
+                    )
+
+                case .fill:
+                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                        throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
+                    }
+                    let locator = try Self.resolveLocator(rawLocator, params: params)
+                    let fillValue = try Self.resolveFillText(step: step, params: params)
+                    try await performDOMStep(
+                        tabId: tabId,
+                        actionKind: "fill",
+                        locator: locator,
+                        valueText: fillValue,
+                        settleMs: step.settleMs ?? 50
+                    )
+
+                case .press:
+                    let resolvedLocator = try step.locator.map { try Self.resolveLocator($0, params: params) }
+                    let keyName = Self.resolvePressKey(step: step, params: params)
+                    try await performDOMStep(
+                        tabId: tabId,
+                        actionKind: "press",
+                        locator: resolvedLocator,
+                        valueText: keyName,
+                        settleMs: step.settleMs ?? 80
+                    )
+
+                case .attachFiles:
+                    guard !attachments.isEmpty else {
+                        continue
+                    }
+                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                        throw SiteCapabilityProblem("UI attach_files step requires a SemanticLocator.")
+                    }
+                    let locator = try Self.resolveLocator(rawLocator, params: params)
+                    try await performAttachFilesStep(
+                        tabId: tabId,
+                        origin: origin,
+                        locator: locator,
+                        attachments: attachments,
+                        readySelector: step.value,
+                        timeoutMs: step.timeoutMs ?? 20_000,
+                        settleMs: step.settleMs ?? 800
+                    )
+                }
+
+                executedCount += 1
+                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+            }
+        } catch {
+            if usedFilePickerSuppression {
+                await cleanupFilePickerSuppression(tabId: tabId)
+            }
+            throw error
+        }
+        if usedFilePickerSuppression {
+            await cleanupFilePickerSuppression(tabId: tabId)
         }
         return executedCount
+    }
+
+    private func cleanupFilePickerSuppression(tabId: String) async {
+        _ = try? await engine.withBusyTab(tabId: tabId) { tab in
+            _ = try? await tab.webView.callAsyncJavaScript(
+                "if (typeof window.__vaporRestoreFilePicker === 'function') { window.__vaporRestoreFilePicker(); } return true;",
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+        }
     }
 
     private static func shouldRunStep(_ step: CapabilityUIStep, params: [String: JSONValue]) -> Bool {
@@ -985,9 +1010,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         if (segment == "u" || segment == "user" || segment == "in") && segments.count >= 2 {
             segment = segments[1]
         }
+        segment = segment.removingPercentEncoding ?? segment
 
         if isPathLike {
-            let reserved: Set<String> = ["login", "signin", "signup", "logout", "explore", "home", "settings", "i"]
+            let reserved: Set<String> = ["login", "signin", "signup", "logout", "explore", "home", "settings", "i", "in", "u", "user"]
             if reserved.contains(segment.lowercased()) {
                 return nil
             }
@@ -1453,7 +1479,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
     """
 
-    private static let uiStepActionJS = """
+    private static let uiStepActionJS = #"""
     let locator = null;
     try {
       locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
@@ -1517,6 +1543,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
         const wantedLabel = String(loc.ariaLabel || loc.name || '').trim().toLowerCase();
         if (wantedLabel.length > 0) {
+          const escapedLabel = wantedLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const wordBoundaryRe = new RegExp('(?:^|\\b|\\s)' + escapedLabel + '(?:$|\\b|\\s)', 'i');
           const exact = pool.filter((el) => {
             const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
             const text = (el.innerText || el.textContent || el.value || '').trim().toLowerCase();
@@ -1525,7 +1553,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           const partial = exact.length > 0 ? exact : pool.filter((el) => {
             const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
             const text = (el.innerText || el.textContent || el.value || '').trim().toLowerCase();
-            return aria.includes(wantedLabel) || text.includes(wantedLabel);
+            return wordBoundaryRe.test(aria) || wordBoundaryRe.test(text);
           });
           const found = pickBest(partial);
           if (found) return found;
@@ -1576,12 +1604,19 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         } catch (_) {
           return null;
         }
-        const visibleRoots = scopeRoots.filter((el) => {
+        const visibleRectRoots = scopeRoots.filter((el) => {
           if (!isVisible(el)) return false;
           const rect = el.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0;
         });
-        const orderedRoots = (visibleRoots.length > 0 ? visibleRoots : scopeRoots).slice().reverse();
+        const visibleStyleRoots = visibleRectRoots.length > 0
+          ? visibleRectRoots
+          : scopeRoots.filter((el) => {
+            if (!isVisible(el)) return false;
+            const style = window.getComputedStyle(el);
+            return style && style.display === 'contents';
+          });
+        const orderedRoots = visibleStyleRoots.slice().reverse();
         for (const root of orderedRoots) {
           const hit = resolveInRoot(loc, root);
           if (hit) return hit;
@@ -1605,29 +1640,58 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         return JSON.stringify({ ok: false, error: 'Target element for click is disabled.' });
       }
       if (actionKind === 'click_suppress_file_picker') {
-        if (!window.__vaporOrigFileInputClick) {
-          window.__vaporOrigFileInputClick = window.HTMLInputElement.prototype.click;
+        if (!window.__vaporRestoreFilePicker) {
+          const proto = window.HTMLInputElement.prototype;
+          const hadOwnClick = Object.prototype.hasOwnProperty.call(proto, 'click');
+          const origClick = proto.click;
+          const hadOwnShowPicker = Object.prototype.hasOwnProperty.call(proto, 'showPicker');
+          const origShowPicker = typeof proto.showPicker === 'function' ? proto.showPicker : null;
+          window.__vaporRestoreFilePicker = () => {
+            if (window.__vaporFilePickerRestoreTimer) {
+              clearTimeout(window.__vaporFilePickerRestoreTimer);
+              window.__vaporFilePickerRestoreTimer = null;
+            }
+            if (hadOwnClick) {
+              proto.click = origClick;
+            } else {
+              delete proto.click;
+            }
+            if (origShowPicker) {
+              if (hadOwnShowPicker) {
+                proto.showPicker = origShowPicker;
+              } else {
+                delete proto.showPicker;
+              }
+            }
+            window.__vaporLastFileInput = null;
+            window.__vaporRestoreFilePicker = null;
+          };
+          proto.click = function() {
+            if ((this.type || '').toLowerCase() === 'file') {
+              window.__vaporLastFileInput = this;
+              return;
+            }
+            return origClick.call(this);
+          };
+          if (origShowPicker) {
+            proto.showPicker = function() {
+              if ((this.type || '').toLowerCase() === 'file') {
+                window.__vaporLastFileInput = this;
+                return;
+              }
+              return origShowPicker.call(this);
+            };
+          }
         }
         window.__vaporLastFileInput = null;
         if (window.__vaporFilePickerRestoreTimer) {
           clearTimeout(window.__vaporFilePickerRestoreTimer);
         }
-        const origClick = window.__vaporOrigFileInputClick;
-        window.HTMLInputElement.prototype.click = function() {
-          if ((this.type || '').toLowerCase() === 'file') {
-            window.__vaporLastFileInput = this;
-            return;
-          }
-          return origClick.call(this);
-        };
         window.__vaporFilePickerRestoreTimer = setTimeout(() => {
-          if (window.__vaporOrigFileInputClick) {
-            window.HTMLInputElement.prototype.click = window.__vaporOrigFileInputClick;
-            window.__vaporOrigFileInputClick = null;
+          if (typeof window.__vaporRestoreFilePicker === 'function') {
+            window.__vaporRestoreFilePicker();
           }
-          window.__vaporLastFileInput = null;
-          window.__vaporFilePickerRestoreTimer = null;
-        }, 6000);
+        }, 15000);
       }
       if (typeof target.scrollIntoView === 'function') {
         target.scrollIntoView({ block: 'center', inline: 'center' });
@@ -1678,6 +1742,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         target.value = valueText;
         target.dispatchEvent(new Event('change', { bubbles: true }));
       } else if (target.isContentEditable) {
+        const normalizeEditable = (raw) => String(raw == null ? '' : raw)
+          .replace(/\u00A0/g, ' ')
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n+/g, '\n')
+          .trim();
+        const wantedNorm = normalizeEditable(valueText);
         let inserted = false;
         try {
           const sel = window.getSelection();
@@ -1685,14 +1757,20 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             sel.selectAllChildren(target);
           }
           if (typeof document.execCommand === 'function') {
-            inserted = document.execCommand('insertText', false, valueText);
+            if (wantedNorm.length === 0) {
+              inserted = document.execCommand('delete', false);
+            } else {
+              inserted = document.execCommand('insertText', false, valueText);
+            }
           }
         } catch (_) {
           inserted = false;
         }
-        const currentTrimmed = (target.textContent || '').trim();
-        const wantedTrimmed = String(valueText || '').trim();
-        if (!inserted || (wantedTrimmed.length > 0 && currentTrimmed !== wantedTrimmed)) {
+        const currentNorm = normalizeEditable(target.innerText || target.textContent || '');
+        const needsFallback = wantedNorm.length === 0
+          ? currentNorm.length > 0
+          : (!inserted || currentNorm !== wantedNorm);
+        if (needsFallback) {
           if (typeof InputEvent === 'function') {
             target.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, data: valueText }));
           }
@@ -1744,19 +1822,18 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     if (actionKind === 'attach_files') {
-      if (window.__vaporFilePickerRestoreTimer) {
-        clearTimeout(window.__vaporFilePickerRestoreTimer);
-        window.__vaporFilePickerRestoreTimer = null;
-      }
-      if (window.__vaporOrigFileInputClick) {
-        window.HTMLInputElement.prototype.click = window.__vaporOrigFileInputClick;
-        window.__vaporOrigFileInputClick = null;
-      }
       const capturedInput = window.__vaporLastFileInput;
-      window.__vaporLastFileInput = null;
-      let target = resolveSemanticLocator(locator);
-      if (!target && capturedInput && capturedInput.tagName && capturedInput.tagName.toLowerCase() === 'input' && (capturedInput.type || '').toLowerCase() === 'file') {
+      if (typeof window.__vaporRestoreFilePicker === 'function') {
+        window.__vaporRestoreFilePicker();
+      } else {
+        window.__vaporLastFileInput = null;
+      }
+      let target = null;
+      if (capturedInput && capturedInput.tagName && capturedInput.tagName.toLowerCase() === 'input' && (capturedInput.type || '').toLowerCase() === 'file') {
         target = capturedInput;
+      }
+      if (!target) {
+        target = resolveSemanticLocator(locator);
       }
       if (!target) {
         return JSON.stringify({ ok: false, error: 'No file input matched SemanticLocator for attach_files.' });
@@ -1807,7 +1884,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
-    """
+    """#
 
     private static let waitAttachmentReadyJS = """
     const isVisible = (el) => {
@@ -1817,18 +1894,21 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       const rect = el.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     };
-    let preview = null;
+    let matches = [];
     try {
-      preview = document.querySelector(readySelector);
+      matches = Array.from(document.querySelectorAll(readySelector));
     } catch (_) {
       return JSON.stringify({ ok: false, matched: false });
     }
+    const visibleMatches = matches.filter(isVisible);
+    const preview = visibleMatches[visibleMatches.length - 1] || null;
     if (!preview) {
       return JSON.stringify({ ok: true, matched: false });
     }
+    const visibleDialogs = Array.from(document.querySelectorAll('dialog[data-testid="dialog"], [role="dialog"]')).filter(isVisible);
     const dialogRoot = preview.closest('dialog[data-testid="dialog"], [role="dialog"]')
-      || (readySelector.includes('dialog') || readySelector.includes('role=')
-        ? document.querySelector('dialog[data-testid="dialog"], [role="dialog"]')
+      || ((readySelector.includes('dialog') || readySelector.includes('role='))
+        ? (visibleDialogs[visibleDialogs.length - 1] || null)
         : null);
     const scopeRoot = dialogRoot || preview;
     const progressBars = Array.from(scopeRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
@@ -1840,12 +1920,18 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return JSON.stringify({ ok: true, matched: false });
     }
     const wantedCount = (typeof expectedCount === 'number' && expectedCount > 0) ? expectedCount : 1;
-    const removeButtons = Array.from(preview.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]'));
+    const removeButtons = Array.from(scopeRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
     if (removeButtons.length > 0 && removeButtons.length < wantedCount) {
       return JSON.stringify({ ok: true, matched: false });
     }
+    if (removeButtons.length === 0 && wantedCount > 1 && dialogRoot) {
+      const mediaPreviews = Array.from(dialogRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
+      if (mediaPreviews.length < wantedCount) {
+        return JSON.stringify({ ok: true, matched: false });
+      }
+    }
     const submitSelector = '[data-testid="tweetButton"], [data-testid="tweetButtonInline"], [data-view-name="share-post"]';
-    const submitBtn = (dialogRoot || document).querySelector(submitSelector);
+    const submitBtn = Array.from((dialogRoot || document).querySelectorAll(submitSelector)).find(isVisible);
     if (submitBtn && (submitBtn.disabled || submitBtn.getAttribute('aria-disabled') === 'true')) {
       return JSON.stringify({ ok: true, matched: false });
     }
