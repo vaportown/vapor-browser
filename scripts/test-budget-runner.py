@@ -24,6 +24,10 @@ UI = 'VaporBrowserUITests'
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    # Group suggestions with the omnibar. Both use isolated histories and
+    # the same process-local nonpersistent fixture store, away from the picker.
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     # Each page wait owns a nonpersistent web view. Run them and the
     # isolated workflow document opposite the element picker journeys.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
@@ -45,7 +49,7 @@ INDEPENDENT_UI = {
 
 VIEW = 'VaporBrowserRemoteViewTests'
 # Remote view classes that open no web view: they run everywhere.
-VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests'}
+VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests', 'RemoteViewCodecTests'}
 # Measurements and the second process they start: never in the required group.
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
 VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
