@@ -101,6 +101,7 @@
       "maxItems": 10
     },
     "rawPayload": {
+      "activeTab": "all",
       "containerFound": true,
       "items": [
         {

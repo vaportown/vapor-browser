@@ -1,5 +1,6 @@
 function isCanonicalBskyHandle(raw) {
   if (typeof raw !== "string") return false;
+  if (raw.length === 0 || raw.length > 128) return false;
   const trimmed = raw.trim();
   if (trimmed !== raw) return false;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(raw);
@@ -67,11 +68,11 @@ export function transform(envelope) {
       if (!trimmed) {
         return { ok: false, reason: "Thread post #" + (i + 1) + " cannot be empty." };
       }
-      const cpLen = codepointLength(trimmed);
-      if (cpLen > 300) {
+      const rawLen = codepointLength(rawPosts[i]);
+      if (rawLen > 300) {
         return {
           ok: false,
-          reason: "Thread post #" + (i + 1) + " exceeds the 300-character Bluesky limit (" + cpLen + " chars)."
+          reason: "Thread post #" + (i + 1) + " exceeds the 300-character Bluesky limit (" + rawLen + " chars)."
         };
       }
       cleaned.push(trimmed);

@@ -56,6 +56,14 @@ function normalizeBskyActor(raw) {
   return "";
 }
 
+function decodePathname(rawPath) {
+  const s = String(rawPath || "");
+  if (!s) return "";
+  return s.split("/").map((seg) => {
+    try { return decodeURIComponent(seg); } catch (_) { return seg; }
+  }).join("/");
+}
+
 function parseQueryParams(rawUrl) {
   const out = {};
   if (typeof rawUrl !== "string") return out;
@@ -243,6 +251,7 @@ export function transform(envelope) {
     for (let i = exchanges.length - 1; i >= 0; i -= 1) {
       const ex = exchanges[i];
       if (ex.status !== null && (ex.status < 200 || ex.status >= 300)) continue;
+      if (ex.url && ex.url.indexOf("getPostThread") === -1) continue;
       const body = ex.body;
       if (!body || !body.thread) continue;
 
@@ -256,11 +265,12 @@ export function transform(envelope) {
         for (const item of body.thread) {
           inspectedCount += 1;
           if (!item || typeof item !== "object") continue;
+          if (typeof item.depth !== "number" || !Number.isFinite(item.depth)) continue;
           const postObj = item.value && typeof item.value === "object" ? item.value.post : null;
           if (!postObj) continue;
           const norm = normalizePostView(postObj, null);
           if (!norm) continue;
-          const depth = typeof item.depth === "number" ? item.depth : 0;
+          const depth = item.depth;
           if (depth === 0) {
             anchorPost = norm;
           } else if (depth < 0) {
@@ -349,7 +359,7 @@ export function transform(envelope) {
     if (!dom || typeof dom !== "object" || dom.containerFound === false) {
       return { ok: false, reason: "Missing Bluesky postThreadScreen container in DOM payload." };
     }
-    const pathname = String(dom.pathname || "").toLowerCase();
+    const pathname = decodePathname(dom.pathname || "").toLowerCase();
     const expectedPath = "/profile/" + wantedActor.toLowerCase() + "/post/" + wantedRkey.toLowerCase();
     if (pathname !== expectedPath && pathname !== expectedPath + "/") {
       return { ok: false, reason: "Bluesky tab pathname does not match requested post " + wantedActor + "/" + wantedRkey + "." };
@@ -360,25 +370,28 @@ export function transform(envelope) {
     if (!dom.anchor || typeof dom.anchor !== "object") {
       return { ok: false, reason: "Missing anchor post item in Bluesky thread DOM payload." };
     }
-    const toDomPost = (raw, fallbackHandle, fallbackRkey) => {
-      const handle = (typeof raw.authorHandle === "string" && raw.authorHandle ? raw.authorHandle.toLowerCase() : fallbackHandle) || null;
-      const rkey = (typeof raw.rkey === "string" && raw.rkey ? raw.rkey : fallbackRkey) || null;
+    const toDomPost = (raw, fallbackHandle, fallbackDid, fallbackRkey) => {
+      const obj = (raw && typeof raw === "object") ? raw : {};
+      const handle = (typeof obj.authorHandle === "string" && obj.authorHandle ? obj.authorHandle.toLowerCase() : fallbackHandle) || null;
+      const did = fallbackDid || null;
+      const rkey = (typeof obj.rkey === "string" && obj.rkey ? obj.rkey : fallbackRkey) || null;
+      const actorSeg = handle || did;
       return {
         uri: null,
         cid: null,
         rkey,
-        permalink: handle && rkey ? ("https://bsky.app/profile/" + handle + "/post/" + rkey) : "",
+        permalink: actorSeg && rkey ? ("https://bsky.app/profile/" + actorSeg + "/post/" + rkey) : "",
         authorHandle: handle,
-        authorDid: null,
-        authorDisplayName: handle || "",
-        text: typeof raw.text === "string" ? raw.text.trim() : "",
+        authorDid: did,
+        authorDisplayName: handle || did || "",
+        text: typeof obj.text === "string" ? obj.text.trim() : "",
         createdAt: "",
         metrics: {
-          replies: parseCompactInt(raw.replyCount),
-          reposts: parseCompactInt(raw.repostCount),
-          likes: parseCompactInt(raw.likeCount),
-          quotes: parseCompactInt(raw.quoteCount),
-          bookmarks: parseCompactInt(raw.bookmarkCount)
+          replies: parseCompactInt(obj.replyCount),
+          reposts: parseCompactInt(obj.repostCount),
+          likes: parseCompactInt(obj.likeCount),
+          quotes: parseCompactInt(obj.quoteCount),
+          bookmarks: parseCompactInt(obj.bookmarkCount)
         },
         isRepost: false,
         repostedByHandle: null,
@@ -388,9 +401,19 @@ export function transform(envelope) {
         media: []
       };
     };
-    const anchor = toDomPost(dom.anchor, wantedActor.startsWith("did:") ? null : wantedActor, wantedRkey);
-    const parents = (Array.isArray(dom.parents) ? dom.parents : []).map((p) => toDomPost(p, null, null));
-    const replies = (Array.isArray(dom.replies) ? dom.replies : []).map((r) => toDomPost(r, null, null)).slice(0, maxReplies);
+    const anchor = toDomPost(
+      dom.anchor,
+      wantedActor.startsWith("did:") ? null : wantedActor,
+      wantedActor.startsWith("did:") ? wantedActor : null,
+      wantedRkey
+    );
+    const parents = (Array.isArray(dom.parents) ? dom.parents : [])
+      .filter((p) => p && typeof p === "object")
+      .map((p) => toDomPost(p, null, null, null));
+    const replies = (Array.isArray(dom.replies) ? dom.replies : [])
+      .filter((r) => r && typeof r === "object")
+      .map((r) => toDomPost(r, null, null, null))
+      .slice(0, maxReplies);
     return {
       ok: true,
       inspectedCount: 1 + parents.length + (Array.isArray(dom.replies) ? dom.replies.length : 0),

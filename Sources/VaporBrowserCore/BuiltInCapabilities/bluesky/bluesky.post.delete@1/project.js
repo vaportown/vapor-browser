@@ -1,5 +1,6 @@
 function isCanonicalBskyHandle(raw) {
   if (typeof raw !== "string") return false;
+  if (raw.length === 0 || raw.length > 128) return false;
   const trimmed = raw.trim();
   if (trimmed !== raw) return false;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(raw);
@@ -124,9 +125,9 @@ export function transform(envelope) {
       };
     }
     return {
-      status: "absent",
+      status: "unknown",
       output: null,
-      reason: "Bluesky post deletion was not confirmed in readback."
+      reason: "Bluesky post deletion could not be confirmed in readback."
     };
   }
 

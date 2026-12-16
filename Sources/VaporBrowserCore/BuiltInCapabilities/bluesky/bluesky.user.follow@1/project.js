@@ -1,5 +1,6 @@
 function isCanonicalBskyHandle(raw) {
   if (typeof raw !== "string") return false;
+  if (raw.length === 0 || raw.length > 128) return false;
   const trimmed = raw.trim();
   if (trimmed !== raw) return false;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(raw);
@@ -67,14 +68,14 @@ export function transform(envelope) {
       return { ok: false, reason: "Cannot " + action + " your own Bluesky profile (@" + handle + ")." };
     }
     if (action === "follow") {
-      if (dom.unfollowBtnPresent === true && dom.followBtnPresent !== true) {
+      if (dom.unfollowBtnPresent === true) {
         return { ok: false, reason: "Already following @" + handle + " on Bluesky." };
       }
       if (dom.followBtnPresent !== true) {
         return { ok: false, reason: "Follow button was not found or is disabled on @" + handle + "'s profile." };
       }
     } else {
-      if (dom.followBtnPresent === true && dom.unfollowBtnPresent !== true) {
+      if (dom.followBtnPresent === true) {
         return { ok: false, reason: "Not currently following @" + handle + " on Bluesky." };
       }
       if (dom.unfollowBtnPresent !== true) {
@@ -122,9 +123,9 @@ export function transform(envelope) {
       };
     }
     return {
-      status: "absent",
+      status: "unknown",
       output: null,
-      reason: "Bluesky profile button did not flip to reflect '" + action + "'."
+      reason: "Bluesky profile follow state could not be confirmed as '" + action + "' after dispatch."
     };
   }
 

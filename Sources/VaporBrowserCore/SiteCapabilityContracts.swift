@@ -1019,7 +1019,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         if let matchIndex = step.locator?.matchIndex {
             guard SemanticLocator.isValidMatchIndex(matchIndex) else {
                 throw SiteCapabilityProblem(
-                    "SemanticLocator matchIndex '\(matchIndex)' on '\(id)' must be 'last', an integer 0..99, or '{{index}}'/ '{{index1}}'."
+                    "SemanticLocator matchIndex '\(matchIndex)' on '\(id)' must be 'last', an integer 0..99, '{{index}}', or '{{index1}}'."
                 )
             }
             if matchIndex.contains("{{"), allowRepeatGroup {

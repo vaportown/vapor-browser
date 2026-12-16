@@ -1211,15 +1211,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                         )
                     }
                     expanded += scalar
+                    escaped = false
                     cursor = closeRange.upperBound
                 } else {
                     let ch = rawSelector[cursor]
-                    if let q = quoteChar {
-                        if escaped {
-                            escaped = false
-                        } else if ch == "\\" {
-                            escaped = true
-                        } else if ch == q {
+                    if escaped {
+                        escaped = false
+                    } else if ch == "\\" {
+                        escaped = true
+                    } else if let q = quoteChar {
+                        if ch == q {
                             quoteChar = nil
                         }
                     } else if ch == "'" || ch == "\"" {

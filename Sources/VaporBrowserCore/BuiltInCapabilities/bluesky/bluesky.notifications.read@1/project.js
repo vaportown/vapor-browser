@@ -56,6 +56,14 @@ function normalizeBskyActor(raw) {
   return "";
 }
 
+function decodePathname(rawPath) {
+  const s = String(rawPath || "");
+  if (!s) return "";
+  return s.split("/").map((seg) => {
+    try { return decodeURIComponent(seg); } catch (_) { return seg; }
+  }).join("/");
+}
+
 function parseQueryParams(rawUrl) {
   const out = {};
   if (typeof rawUrl !== "string") return out;
@@ -302,11 +310,15 @@ export function transform(envelope) {
     if (!dom || typeof dom !== "object" || dom.containerFound === false) {
       return { ok: false, reason: "Missing Bluesky notificationsScreen container in DOM payload." };
     }
-    const pathname = String(dom.pathname || "").toLowerCase();
+    const pathname = decodePathname(dom.pathname || "").toLowerCase();
     if (!pathname.startsWith("/notifications")) {
       return { ok: false, reason: "Bluesky tab pathname is not /notifications." };
     }
-    const rawItems = Array.isArray(dom.items) ? dom.items : [];
+    const activeTab = typeof dom.activeTab === "string" ? dom.activeTab.trim().toLowerCase() : "";
+    if (filter === "mentions" && activeTab !== "mentions" && activeTab !== "replies") {
+      return { ok: false, reason: "Bluesky notifications Replies/Mentions tab was not active during DOM extraction." };
+    }
+    const rawItems = (Array.isArray(dom.items) ? dom.items : []).filter((it) => it && typeof it === "object");
     const items = rawItems.slice(0, maxItems).map((it) => ({
       uri: null,
       cid: null,

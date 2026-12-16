@@ -56,6 +56,14 @@ function normalizeBskyActor(raw) {
   return "";
 }
 
+function decodePathname(rawPath) {
+  const s = String(rawPath || "");
+  if (!s) return "";
+  return s.split("/").map((seg) => {
+    try { return decodeURIComponent(seg); } catch (_) { return seg; }
+  }).join("/");
+}
+
 function parseQueryParams(rawUrl) {
   const out = {};
   if (typeof rawUrl !== "string") return out;
@@ -275,7 +283,7 @@ export function transform(envelope) {
     if (!dom || typeof dom !== "object" || dom.containerFound === false) {
       return { ok: false, reason: "Missing Bluesky profile container in DOM payload." };
     }
-    const pathname = String(dom.pathname || "").toLowerCase();
+    const pathname = decodePathname(dom.pathname || "").toLowerCase();
     const expected = "/profile/" + wantedActor.toLowerCase();
     if (pathname !== expected && !pathname.startsWith(expected + "/")) {
       return { ok: false, reason: "Bluesky tab pathname does not match requested profile " + wantedActor + "." };

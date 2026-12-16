@@ -583,53 +583,6 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "application/json; charset=utf-8", out)
             return
 
-        if parsed.path == "/profile/ada.bsky.social/post/3ktest001":
-            html = """<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Bluesky Primitives Mock</title></head>
-<body>
-  <a aria-label="Profile" href="/profile/ada.bsky.social">Profile</a>
-  <div data-testid="postThreadScreen">
-    <div data-testid="postThreadItem-by-ada.bsky.social" role="link" tabindex="0">
-      <button type="button" data-testid="likeBtn" id="parent-decoy-like">Parent decoy</button>
-    </div>
-    <div data-testid="postThreadItem-by-ada.bsky.social">
-      <button type="button" data-testid="likeBtn" id="anchor-like">Anchor post</button>
-    </div>
-    <div data-testid="postThreadItem-by-ada.bsky.social" role="link" tabindex="0">
-      <button type="button" data-testid="likeBtn" id="reply-decoy-like">Reply decoy</button>
-    </div>
-  </div>
-  <div data-testid="composePostView">
-    <div id="pm-slots">
-      <div class="ProseMirror" contenteditable="true"></div>
-    </div>
-    <button type="button" aria-label="Add another post to thread" id="add-pm-btn">Add</button>
-    <button type="button" data-testid="composerPublishBtn" id="pub-pm-btn">Publish</button>
-  </div>
-  <div id="bsky-mock-result" data-payload="{}"></div>
-  <script>
-    const state = { anchorClicked: false, decoyClicked: false, posted: [] };
-    document.getElementById('parent-decoy-like').addEventListener('click', () => { state.decoyClicked = true; });
-    document.getElementById('reply-decoy-like').addEventListener('click', () => { state.decoyClicked = true; });
-    document.getElementById('anchor-like').addEventListener('click', () => { state.anchorClicked = true; });
-    document.getElementById('add-pm-btn').addEventListener('click', () => {
-      const ed = document.createElement('div');
-      ed.className = 'ProseMirror';
-      ed.setAttribute('contenteditable', 'true');
-      document.getElementById('pm-slots').appendChild(ed);
-    });
-    document.getElementById('pub-pm-btn').addEventListener('click', () => {
-      state.posted = Array.from(document.querySelectorAll('#pm-slots .ProseMirror')).map((el) => (el.innerText || el.textContent || '').trim());
-      document.getElementById('bsky-mock-result').setAttribute('data-payload', JSON.stringify(state));
-    });
-  </script>
-</body>
-</html>"""
-            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
-            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
-            return
-
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
 

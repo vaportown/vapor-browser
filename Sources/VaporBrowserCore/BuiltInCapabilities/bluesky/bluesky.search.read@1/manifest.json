@@ -65,7 +65,7 @@
     "tapScrollPages": 0,
     "tapUrlSubstrings": [
       "/xrpc/app.bsky.feed.searchPosts",
-      "/xrpc/app.bsky.actor.searchActors"
+      "/xrpc/app.bsky.actor.searchActors?"
     ],
     "tapWaitMs": 6000,
     "warmFetchEnabled": false

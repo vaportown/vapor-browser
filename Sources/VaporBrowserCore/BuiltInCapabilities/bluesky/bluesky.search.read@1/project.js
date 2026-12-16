@@ -56,6 +56,14 @@ function normalizeBskyActor(raw) {
   return "";
 }
 
+function decodePathname(rawPath) {
+  const s = String(rawPath || "");
+  if (!s) return "";
+  return s.split("/").map((seg) => {
+    try { return decodeURIComponent(seg); } catch (_) { return seg; }
+  }).join("/");
+}
+
 function parseQueryParams(rawUrl) {
   const out = {};
   if (typeof rawUrl !== "string") return out;
@@ -239,12 +247,14 @@ export function transform(envelope) {
       if (!body || typeof body !== "object") continue;
       const url = ex.url || "";
       const qp = parseQueryParams(url);
-      if (typeof qp.q === "string" && qp.q.trim().toLowerCase() !== query.toLowerCase()) {
-        continue;
+      if (url) {
+        if (typeof qp.q !== "string" || qp.q.trim().toLowerCase() !== query.toLowerCase()) {
+          continue;
+        }
       }
 
       if (tab === "people") {
-        if (url && url.indexOf("app.bsky.actor.searchActors") === -1) continue;
+        if (url && !/\/xrpc\/app\.bsky\.actor\.searchActors(?:$|\?)/.test(url)) continue;
         if (!Array.isArray(body.actors)) continue;
         const items = [];
         const seen = new Set();
@@ -279,7 +289,7 @@ export function transform(envelope) {
         };
       }
 
-      if (url && url.indexOf("app.bsky.feed.searchPosts") === -1) continue;
+      if (url && !/\/xrpc\/app\.bsky\.feed\.searchPosts(?:$|\?)/.test(url)) continue;
       if (!Array.isArray(body.posts)) continue;
       if (typeof qp.sort === "string" && qp.sort.trim().toLowerCase() !== tab) {
         continue;
@@ -314,12 +324,24 @@ export function transform(envelope) {
     if (!dom || typeof dom !== "object" || dom.containerFound === false) {
       return { ok: false, reason: "Missing Bluesky searchScreen container in DOM payload." };
     }
+    const pathname = decodePathname(dom.pathname || "").toLowerCase();
+    if (pathname !== "/search" && pathname !== "/search/") {
+      return { ok: false, reason: "Bluesky tab pathname is not /search." };
+    }
     const qp = parseQueryParams(String(dom.search || dom.url || ""));
-    if (typeof qp.q === "string" && qp.q.trim().toLowerCase() !== query.toLowerCase()) {
+    if (typeof qp.q !== "string" || qp.q.trim().toLowerCase() !== query.toLowerCase()) {
       return { ok: false, reason: "Bluesky search URL query does not match requested query." };
     }
+    const urlTab = typeof qp.tab === "string" ? qp.tab.trim().toLowerCase() : "";
+    const tabMatches =
+      (tab === "top" && (urlTab === "" || urlTab === "top")) ||
+      (tab === "latest" && urlTab === "latest") ||
+      (tab === "people" && (urlTab === "user" || urlTab === "profile" || urlTab === "people"));
+    if (!tabMatches) {
+      return { ok: false, reason: "Bluesky search URL tab does not match requested tab '" + tab + "'." };
+    }
     if (tab === "people") {
-      const rawPeople = Array.isArray(dom.people) ? dom.people : [];
+      const rawPeople = (Array.isArray(dom.people) ? dom.people : []).filter((p) => p && typeof p === "object");
       const items = rawPeople.slice(0, maxItems).map((p) => ({
         did: null,
         handle: typeof p.handle === "string" ? p.handle.toLowerCase() : null,
@@ -335,7 +357,7 @@ export function transform(envelope) {
         output: { query, tab, count: items.length, cursor: null, items }
       };
     }
-    const rawPosts = Array.isArray(dom.posts) ? dom.posts : [];
+    const rawPosts = (Array.isArray(dom.posts) ? dom.posts : []).filter((raw) => raw && typeof raw === "object");
     const items = rawPosts.slice(0, maxItems).map((raw) => ({
       uri: null,
       cid: null,

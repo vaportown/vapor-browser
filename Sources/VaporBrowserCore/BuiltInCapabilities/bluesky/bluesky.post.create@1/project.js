@@ -1,5 +1,6 @@
 function isCanonicalBskyHandle(raw) {
   if (typeof raw !== "string") return false;
+  if (raw.length === 0 || raw.length > 128) return false;
   const trimmed = raw.trim();
   if (trimmed !== raw) return false;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(raw);
@@ -55,11 +56,11 @@ export function transform(envelope) {
     if (!trimmed) {
       return { ok: false, reason: "Bluesky post text cannot be empty." };
     }
-    const cpLen = codepointLength(trimmed);
-    if (cpLen > 300) {
+    const rawLen = codepointLength(params.text);
+    if (rawLen > 300) {
       return {
         ok: false,
-        reason: "Bluesky post text exceeds the 300-character limit (" + cpLen + " chars)."
+        reason: "Bluesky post text exceeds the 300-character limit (" + rawLen + " chars)."
       };
     }
     if (dom.signedOut === true) {
