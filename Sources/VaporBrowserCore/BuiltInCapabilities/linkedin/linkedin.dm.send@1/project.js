@@ -112,10 +112,17 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
   }
   const m = p.match(/^\/messaging\/thread\/([^/?#]+)\/?$/);
   return Boolean(m && m[1] === threadId);
-}export function transform(envelope) {
+}function validateRecipientProfileId(raw) {
+  const s = String(raw || '').trim().replace(/^urn:li:fsd_profile:/i, '');
+  return /^[A-Za-z0-9_-]{8,120}$/.test(s) ? s : '';
+}
+export function transform(envelope) {
   if (!envelope) return { ok: false, reason: 'missing_envelope' };
   const params = envelope.params || {};
-  const threadId = validateThreadId(params.threadId);
+  const rawThread = String(params.threadId || '').trim();
+  const threadId = validateThreadId(rawThread);
+  const rawRecipient = String(params.recipientProfileId || '').trim();
+  const recipientProfileId = rawRecipient ? validateRecipientProfileId(rawRecipient) : '';
   const rawCompany = String(params.companyId || '').trim();
   const companyId = rawCompany ? validateCompanyId(rawCompany) : '';
   const mailbox = companyId ? ('company:' + companyId) : 'personal';
@@ -128,19 +135,45 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     if (text.length > 8000) {
       return { ok: false, reason: 'Direct message text exceeds the 8,000-character limit.' };
     }
-    if (!threadId) {
-      return { ok: false, reason: 'Provide a valid threadId from linkedin.dm.inbox.read@1 (without urn:li: prefix).' };
-    }
     if (rawCompany && !companyId) {
       return { ok: false, reason: 'companyId must be a numeric LinkedIn organization ID.' };
     }
+    if (rawThread && rawRecipient) {
+      return { ok: false, reason: 'Specify either threadId or recipientProfileId, not both.' };
+    }
+    if (companyId && rawRecipient) {
+      return { ok: false, reason: 'companyId inbox replies require an existing threadId; recipientProfileId is only supported for personal messages.' };
+    }
+    if (!rawThread && !rawRecipient) {
+      return { ok: false, reason: 'Provide threadId (existing thread) or recipientProfileId (new personal message).' };
+    }
+    if (rawThread && !threadId) {
+      return { ok: false, reason: 'Provide a valid threadId from linkedin.dm.inbox.read@1 (without urn:li: prefix).' };
+    }
+    if (rawRecipient && !recipientProfileId) {
+      return { ok: false, reason: 'recipientProfileId must be a valid LinkedIn profileId (for example ACoAA0000000002).' };
+    }
+
     const dom = (envelope.payload && envelope.payload.dom) || {};
     let matches = dom.pageMatchesThread === true;
-    if (typeof dom.urlPathname === 'string') {
+    if (threadId && typeof dom.urlPathname === 'string') {
       matches = matches && pathMatchesLinkedInThread(dom.urlPathname, threadId, companyId);
+    } else if (recipientProfileId && typeof dom.urlPathname === 'string') {
+      const p = safeDecode(dom.urlPathname);
+      const onCompose = p.startsWith('/messaging/compose') && (!dom.urlRecipientParam || dom.urlRecipientParam === recipientProfileId);
+      const onThread = /^\/messaging\/thread\/[^/?#]+\/?$/.test(p);
+      matches = matches && (onCompose || onThread);
     }
     if (!matches) {
-      return { ok: false, reason: 'Active LinkedIn tab does not match the requested threadId and mailbox.' };
+      return {
+        ok: false,
+        reason: recipientProfileId
+          ? 'Active LinkedIn tab does not match the requested recipient compose view.'
+          : 'Active LinkedIn tab does not match the requested threadId and mailbox.'
+      };
+    }
+    if (recipientProfileId && dom.hasMountedRecipient !== true) {
+      return { ok: false, reason: 'Recipient pill did not mount for recipientProfileId ' + recipientProfileId + '; verify you can message this member.' };
     }
     if (dom.composerFound !== true || dom.composerDisabled === true) {
       return { ok: false, reason: 'LinkedIn message composer is not ready or is disabled in this thread.' };
@@ -149,18 +182,21 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     if (attachmentCount > 0 && dom.fileInputFound !== true) {
       return { ok: false, reason: 'LinkedIn message attachment input is not available in this thread.' };
     }
-    const recipient = String(dom.recipientName || threadId).trim();
+    const recipient = String(dom.recipientName || threadId || recipientProfileId).trim();
     const companyLabel = String(dom.companyName || '').trim();
     const detail = companyId
       ? ('LinkedIn company inbox (' + (companyLabel || companyId) + ') DM to ' + recipient)
-      : ('LinkedIn DM to ' + recipient);
+      : (recipientProfileId ? ('LinkedIn new DM to ' + recipient) : ('LinkedIn DM to ' + recipient));
     const mailboxScope = companyId ? 'company' : 'personal';
     const sendMode = dom.hasSendButton === true
       ? (companyId ? 'company_button' : 'personal_button')
       : (companyId ? 'company_enter' : 'personal_enter');
+    const resolved = { mailbox, mailboxScope, sendMode };
+    if (threadId) resolved.threadId = threadId;
+    if (recipientProfileId) resolved.recipientProfileId = recipientProfileId;
     return {
       ok: true,
-      resolved: { threadId, mailbox, mailboxScope, sendMode },
+      resolved,
       summaryDetail: detail
     };
   }
@@ -189,15 +225,15 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
       };
     }
     if (confirmedMessage) {
-      return {
-        status: 'applied',
-        output: {
-          sent: true,
-          threadId: threadId || String(params.threadId || ''),
-          mailbox,
-          url: String(dom.url || '')
-        }
+      const finalThread = threadId || String(dom.resolvedThreadId || extractThreadId(dom.url || '') || params.threadId || '');
+      const out = {
+        sent: true,
+        threadId: finalThread,
+        mailbox,
+        url: String(dom.url || '')
       };
+      if (recipientProfileId) out.recipientProfileId = recipientProfileId;
+      return { status: 'applied', output: out };
     }
     if (messageFound && composerPresent && !composerCleared) {
       return {

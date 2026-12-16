@@ -4889,6 +4889,175 @@ final class SiteCapabilityTests: XCTestCase {
             }
         }
     }
+
+    func testLinkedInParityAnalyticsSavedAndNewRecipientDM() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-linkedin-parity-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let historyStore = BrowserHistoryStore(databaseURL: tempDir.appendingPathComponent("history.sqlite"))
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: tempDir.appendingPathComponent("capabilities", isDirectory: true),
+            historyStore: historyStore
+        )
+
+        // 1. Archetype discovery for analytics, saved, and org posts.
+        let analyticsCaps = try await store.list(archetype: "social.analytics")
+        XCTAssertTrue(analyticsCaps.map(\.id.rawValue).contains("linkedin.analytics.read@1"))
+        let savedCaps = try await store.list(archetype: "social.saved")
+        XCTAssertTrue(savedCaps.map(\.id.rawValue).contains("linkedin.saved.read@1"))
+        let orgPostsCaps = try await store.list(archetype: "social.org.posts")
+        XCTAssertTrue(orgPostsCaps.map(\.id.rawValue).contains("linkedin.company.posts.read@1"))
+
+        // 2. Entry path routing for personal vs company analytics, notifications, and new-recipient DMs.
+        let liAnalytics = BuiltInCapabilities.linkedInAnalyticsReadV1
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("overview")]), "/dashboard/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("content")]), "/analytics/creator/content/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("audience")]), "/analytics/creator/audience/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("visitors")]), "/company/1000001/admin/analytics/updates/")
+
+        let liNotifs = BuiltInCapabilities.linkedInNotificationsReadV1
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: [:]), "/notifications/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: ["companyId": .string("1000001")]), "/company/1000001/admin/notifications/all/")
+
+        let liDM = BuiltInCapabilities.linkedInDmSendV1
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["threadId": .string("2-abc"), "text": .string("Hi")]), "/messaging/thread/2-abc/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["companyId": .string("1000001"), "threadId": .string("2-abc"), "text": .string("Hi")]), "/company/1000001/admin/inbox/thread/2-abc/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["recipientProfileId": .string("ACoAA0000000002"), "text": .string("Hi")]), "/messaging/compose/?recipient=ACoAA0000000002")
+        XCTAssertThrowsError(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["text": .string("Hi")]))
+        XCTAssertThrowsError(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["companyId": .string("1000001"), "recipientProfileId": .string("ACoAA0000000002"), "text": .string("Hi")]))
+
+        // 3. Parallel QuickJS checks for guards and readback resolution.
+        struct CaseItem: Sendable {
+            let label: String
+            let module: String
+            let input: JSONValue
+            let expectOk: Bool?
+            let expectStatus: String?
+            let expectReasonSub: String?
+            let expectThreadId: String?
+        }
+        let cases: [CaseItem] = [
+            CaseItem(
+                label: "dm_rejects_both_thread_and_recipient",
+                module: liDM.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("linkedin.dm.send@1"),
+                    "params": .object(["threadId": .string("2-abc123"), "recipientProfileId": .string("ACoAA0000000002"), "text": .string("Hi")]),
+                    "payload": .object(["dom": .object([:])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "not both",
+                expectThreadId: nil
+            ),
+            CaseItem(
+                label: "dm_readback_extracts_new_thread_id",
+                module: liDM.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("linkedin.dm.send@1"),
+                    "params": .object(["recipientProfileId": .string("ACoAA0000000002"), "text": .string("Hello Ada")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "url": .string("https://www.linkedin.com/messaging/thread/2-NEWTHREAD==/"),
+                            "resolvedThreadId": .string("2-NEWTHREAD=="),
+                            "messageFound": .bool(true),
+                            "composerPresent": .bool(true),
+                            "composerCleared": .bool(true),
+                            "errorAlert": .string(""),
+                        ]),
+                    ]),
+                ]),
+                expectOk: nil,
+                expectStatus: "applied",
+                expectReasonSub: nil,
+                expectThreadId: "2-NEWTHREAD=="
+            ),
+            CaseItem(
+                label: "notifications_company_skips_personal_warm_fetch",
+                module: liNotifs.moduleSource,
+                input: .object([
+                    "mode": .string("build_fetch"),
+                    "capability": .string("linkedin.notifications.read@1"),
+                    "params": .object(["companyId": .string("1000001"), "tab": .string("mentions")]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectThreadId: nil
+            ),
+            CaseItem(
+                label: "analytics_company_followers_ok",
+                module: liAnalytics.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("linkedin.analytics.read@1"),
+                    "params": .object(["companyId": .string("1000001"), "tab": .string("followers")]),
+                    "payload": .object([
+                        "url": .string("https://www.linkedin.com/company/1000001/admin/analytics/followers/"),
+                        "pageMatches": .bool(true),
+                        "containerFound": .bool(true),
+                        "mainText": .string("Nov 15, 2026 - Dec 14, 2026 80 Total followers 38 New followers in the last 30 days Sponsored 0 Organic 38"),
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectThreadId: nil
+            ),
+            CaseItem(
+                label: "company_posts_rejects_non_numeric_company_id",
+                module: BuiltInCapabilities.linkedInCompanyPostsReadV1.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("linkedin.company.posts.read@1"),
+                    "params": .object(["companyId": .string("vaportown")]),
+                    "payload": .object(["pageMatches": .bool(true), "containerFound": .bool(true), "items": .array([])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "numeric",
+                expectThreadId: nil
+            ),
+        ]
+
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            var map: [String: Result<JSONValue, Error>] = [:]
+            func set(_ k: String, _ v: Result<JSONValue, Error>) {
+                lock.lock()
+                map[k] = v
+                lock.unlock()
+            }
+        }
+        let box = Box()
+        DispatchQueue.concurrentPerform(iterations: cases.count) { idx in
+            let c = cases[idx]
+            do {
+                box.set(c.label, .success(try EngramSandbox.transform(module: c.module, input: c.input)))
+            } catch {
+                box.set(c.label, .failure(error))
+            }
+        }
+        for c in cases {
+            let res = try XCTUnwrap(box.map[c.label]).get()
+            if let expectOk = c.expectOk {
+                XCTAssertEqual(res["ok"], .bool(expectOk), "\(c.label): \(res)")
+            }
+            if let expectStatus = c.expectStatus {
+                XCTAssertEqual(res["status"], .string(expectStatus), "\(c.label): \(res)")
+            }
+            if let sub = c.expectReasonSub {
+                XCTAssertTrue((res["reason"]?.stringValue ?? "").contains(sub), "\(c.label): \(res)")
+            }
+            if let tid = c.expectThreadId {
+                XCTAssertEqual(res["output"]?["threadId"], .string(tid), "\(c.label): \(res)")
+            }
+        }
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver

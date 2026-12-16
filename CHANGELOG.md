@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.1
+
+- Add LinkedIn analytics, company posts, and saved-items capabilities: `linkedin.analytics.read@1` (personal creator overview, content, and audience analytics plus administered company page content, visitor, and follower analytics via `companyId`), `linkedin.company.posts.read@1` (published organic company page posts and engagement metrics, excluding in-app promo banners), and `linkedin.saved.read@1` (saved posts and articles from `/my-items/saved-posts/`).
+- Extend `linkedin.notifications.read@1` with optional `companyId` and `tab` (`all`, `comments`, `mentions`, and `reactions`) for administered company page notifications, extend `linkedin.dm.send@1` with optional `recipientProfileId` to initiate new personal direct messages via `/messaging/compose/?recipient=<profileId>` after recipient-pill verification, and expose `profileId` in `linkedin.profile.read@1`.
+
 ## 0.10.0
 
 - Point to an element when your agent asks which one you mean. Review the selection before you share it. Picking a button leaves it unpressed.

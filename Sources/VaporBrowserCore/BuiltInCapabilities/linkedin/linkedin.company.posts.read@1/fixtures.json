@@ -1,0 +1,85 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "items": [
+        {
+          "companyId": "1000001",
+          "id": "urn:li:activity:7500000000000000001",
+          "metrics": {
+            "comments": 5,
+            "impressions": 1420,
+            "reactions": 38,
+            "reposts": 4
+          },
+          "postUrn": "urn:li:activity:7500000000000000001",
+          "relativeTime": "2d",
+          "text": "Shipping v0.9.12 with LinkedIn analytics.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7500000000000000001/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "company_posts_published_ok",
+    "params": {
+      "companyId": "1000001",
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "comments": "5",
+          "impressions": "1,420",
+          "postUrn": "urn:li:activity:7500000000000000001",
+          "reactions": "38",
+          "relativeTime": "2d",
+          "reposts": "4",
+          "text": "Shipping v0.9.12 with LinkedIn analytics."
+        },
+        {
+          "postUrn": "urn:li:inAppPromotedContent:26801",
+          "text": "Hire top talent"
+        }
+      ],
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/company/1000001/admin/page-posts/published/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "company_posts_empty_valid",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/company/1000001/admin/page-posts/published/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on the requested company page posts view."
+    },
+    "mode": "project_dom",
+    "name": "company_posts_wrong_company_rejected",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatches": false,
+      "url": "https://www.linkedin.com/company/9999999/admin/page-posts/published/"
+    }
+  }
+]

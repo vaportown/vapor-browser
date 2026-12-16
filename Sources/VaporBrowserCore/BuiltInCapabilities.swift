@@ -73,6 +73,9 @@ public enum BuiltInCapabilities {
     public static var linkedInNetworkInvitationsReadV1: CapabilityPackage { requirePackage("linkedin.network.invitations.read@1") }
     public static var linkedInNetworkConnectV1: CapabilityPackage { requirePackage("linkedin.network.connect@1") }
     public static var linkedInNetworkInvitationRespondV1: CapabilityPackage { requirePackage("linkedin.network.invitation.respond@1") }
+    public static var linkedInAnalyticsReadV1: CapabilityPackage { requirePackage("linkedin.analytics.read@1") }
+    public static var linkedInCompanyPostsReadV1: CapabilityPackage { requirePackage("linkedin.company.posts.read@1") }
+    public static var linkedInSavedReadV1: CapabilityPackage { requirePackage("linkedin.saved.read@1") }
 
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }

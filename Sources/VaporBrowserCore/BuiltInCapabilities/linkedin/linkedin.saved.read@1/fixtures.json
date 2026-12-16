@@ -1,0 +1,60 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Compiler Architect",
+          "authorName": "Grace Hopper",
+          "connectionDegree": "1st",
+          "id": "urn:li:activity:7400000000000000001",
+          "kind": "post",
+          "postUrn": "urn:li:activity:7400000000000000001",
+          "relativeTime": "2w",
+          "text": "Deterministic builds save hours of debugging.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7400000000000000001/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "saved_posts_dom_ok",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Compiler Architect",
+          "authorName": "Grace Hopper",
+          "connectionDegree": "1st",
+          "id": "urn:li:activity:7400000000000000001",
+          "kind": "post",
+          "postUrn": "urn:li:activity:7400000000000000001",
+          "relativeTime": "2w",
+          "text": "Deterministic builds save hours of debugging.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7400000000000000001/"
+        }
+      ],
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/my-items/saved-posts/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on /my-items/saved-posts/."
+    },
+    "mode": "project_dom",
+    "name": "saved_posts_wrong_page_rejected",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatches": false,
+      "url": "https://www.linkedin.com/feed/"
+    }
+  }
+]

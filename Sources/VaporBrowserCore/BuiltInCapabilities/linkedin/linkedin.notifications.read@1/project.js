@@ -285,8 +285,24 @@ function liUnwrapDom(payload) {
   const parsedMax = Number(params.maxItems);
   const maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 20, 50));
   const unreadOnly = params.unreadOnly === true;
+  const rawCompany = liClean(params.companyId || '');
+  const companyId = /^[0-9]{1,20}$/.test(rawCompany) ? rawCompany : '';
+  const tab = liClean(params.tab || 'all').toLowerCase();
+
+  if (rawCompany && !companyId) {
+    return { ok: false, reason: 'companyId must be a numeric LinkedIn organization ID.' };
+  }
+  if (!['all', 'comments', 'mentions', 'reactions'].includes(tab)) {
+    return { ok: false, reason: 'tab must be all, comments, mentions, or reactions.' };
+  }
+  if (!companyId && tab !== 'all') {
+    return { ok: false, reason: 'Notification tab filters (comments, mentions, reactions) require companyId.' };
+  }
 
   if (mode === 'build_fetch') {
+    if (companyId) {
+      return { ok: false };
+    }
     const fetchCount = Math.max(5, Math.min(unreadOnly ? maxItems * 2 : maxItems, 50));
     return {
       ok: true,
@@ -297,6 +313,9 @@ function liUnwrapDom(payload) {
   }
 
   if (mode === 'project_network') {
+    if (companyId) {
+      return { ok: false, reason: 'company_notifications_uses_dom' };
+    }
     const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
     const items = [];
     const seen = Object.create(null);
@@ -349,6 +368,9 @@ function liUnwrapDom(payload) {
 
   if (mode === 'project_dom') {
     const payload = (envelope && envelope.payload) || {};
+    if (companyId && payload.pageMatches !== true) {
+      return { ok: false, reason: 'Active LinkedIn tab is not on the requested company notifications page.' };
+    }
     const containerFound = payload.containerFound === true;
     const rawItems = Array.isArray(payload.items) ? payload.items : [];
     const items = [];
@@ -358,18 +380,21 @@ function liUnwrapDom(payload) {
       if (!headline) continue;
       const isRead = Boolean(raw.read === true);
       if (unreadOnly && isRead) continue;
-      items.push({
+      const entry = {
         entityUrn: liClean(raw.entityUrn || raw.activityUrn || ''),
-        category: liClean(raw.category || 'NOTIFICATION'),
+        category: liClean(raw.category || (companyId ? 'COMPANY_NOTIFICATION' : 'NOTIFICATION')),
         headline,
         actorHandle: liNormalizeHandle(raw.actorHandle || liHandleFromUrl(raw.url || '')),
         publishedAt: typeof raw.publishedAt === 'number' ? raw.publishedAt : null,
         read: isRead,
         url: liClean(raw.url || '')
-      });
+      };
+      if (companyId) entry.companyId = companyId;
+      items.push(entry);
       if (items.length >= maxItems) break;
     }
-    return { ok: items.length > 0 || (containerFound && unreadOnly), inspectedCount: items.length, output: { items } };
+    const out = companyId ? { companyId, tab, items } : { items };
+    return { ok: items.length > 0 || (containerFound && (unreadOnly || Boolean(companyId))), inspectedCount: items.length, output: out };
   }
 
   return { ok: false, reason: 'Unsupported mode ' + mode };

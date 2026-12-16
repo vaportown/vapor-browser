@@ -340,6 +340,8 @@ function liUnwrapDom(payload) {
       const verified = Array.isArray(p.displayBadges)
         && p.displayBadges.some((b) => b && String(b.badgeType || '').toUpperCase().includes('VERIFIED'));
       const pub = liNormalizeHandle(p.publicIdentifier) || handle;
+      const pidMatch = String(p.entityUrn || '').match(/:([A-Za-z0-9_-]{8,120})$/);
+      const profileId = pidMatch ? pidMatch[1] : '';
       const profile = {
         handle: pub,
         name,
@@ -351,6 +353,7 @@ function liUnwrapDom(payload) {
         verified,
         url: 'https://www.linkedin.com/in/' + pub + '/'
       };
+      if (profileId) profile.profileId = profileId;
       return {
         ok: true,
         inspectedCount: 1,
@@ -370,6 +373,7 @@ function liUnwrapDom(payload) {
       headline: liClean(rawProfile.headline),
       url: liClean(rawProfile.url || (pub ? 'https://www.linkedin.com/in/' + pub + '/' : ''))
     };
+    if (typeof rawProfile.profileId === 'string' && liClean(rawProfile.profileId)) profile.profileId = liClean(rawProfile.profileId);
     if (typeof rawProfile.location === 'string' && liClean(rawProfile.location)) profile.location = liClean(rawProfile.location);
     if (typeof rawProfile.about === 'string' && liClean(rawProfile.about)) profile.about = liClean(rawProfile.about);
     if (typeof rawProfile.website === 'string' && liClean(rawProfile.website)) profile.website = liClean(rawProfile.website);

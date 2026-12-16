@@ -706,6 +706,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "linkedin.network.invitations.read@1",
             "linkedin.network.connect@1",
             "linkedin.network.invitation.respond@1",
+            "linkedin.analytics.read@1",
+            "linkedin.company.posts.read@1",
+            "linkedin.saved.read@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:

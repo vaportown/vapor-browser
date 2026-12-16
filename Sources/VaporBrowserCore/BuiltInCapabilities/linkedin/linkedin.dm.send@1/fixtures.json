@@ -97,5 +97,79 @@
         "messageFound": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "mailbox": "personal",
+        "mailboxScope": "personal",
+        "recipientProfileId": "ACoAA0000000002",
+        "sendMode": "personal_enter"
+      },
+      "summaryDetail": "LinkedIn new DM to Ada Lovelace"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_new_recipient_profile_id",
+    "params": {
+      "recipientProfileId": "ACoAA0000000002",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "companyName": "",
+        "composerDisabled": false,
+        "composerFound": true,
+        "fileInputFound": true,
+        "hasMountedRecipient": true,
+        "hasSendButton": false,
+        "pageMatchesThread": true,
+        "recipientName": "Ada Lovelace",
+        "urlPathname": "/messaging/compose/",
+        "urlRecipientParam": "ACoAA0000000002"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Recipient pill did not mount for recipientProfileId ACoAA0000000002; verify you can message this member."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_unmounted_recipient_pill",
+    "params": {
+      "recipientProfileId": "ACoAA0000000002",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "composerDisabled": false,
+        "composerFound": true,
+        "hasMountedRecipient": false,
+        "pageMatchesThread": true,
+        "recipientName": "",
+        "urlPathname": "/messaging/compose/",
+        "urlRecipientParam": "ACoAA0000000002"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "companyId inbox replies require an existing threadId; recipientProfileId is only supported for personal messages."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_company_with_recipient_profile_id",
+    "params": {
+      "companyId": "1000001",
+      "recipientProfileId": "ACoAA0000000002",
+      "text": "Hi"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {}
+    }
   }
 ]

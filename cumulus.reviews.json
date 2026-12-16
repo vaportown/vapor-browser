@@ -80,7 +80,7 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed AgentSetupTests and SnapshotTests, including default and custom roots, prior releases, blocked paths, symlinks, hard links, and user edits. The embedded skill matched SKILL.md. Upgrading the 0.9.11 skill in a disposable home kept dry runs read-only and put the context and pick commands in all three rule files. Verified the Antigravity trigger, preservation of edited files, and removal of managed files.",
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.1 LinkedIn analytics, company posts, saved posts, and new-recipient DM capabilities while keeping setup-agents install/uninstall rules unchanged.",
     "fingerprint": "a4b6c9abfe14c71e03421d5ceac207ec693ae57e43c2d14af9ed4e13adf00363"
   },
   "browser.tab-limits": {
