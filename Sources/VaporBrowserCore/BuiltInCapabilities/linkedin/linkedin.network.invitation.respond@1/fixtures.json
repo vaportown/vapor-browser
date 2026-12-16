@@ -49,6 +49,25 @@
   },
   {
     "expectedOutput": {
+      "ok": false,
+      "reason": "senderHandle must be a valid LinkedIn profile handle."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_empty_normalized_sender_handle",
+    "params": {
+      "action": "accept",
+      "senderHandle": "https://www.linkedin.com/in/"
+    },
+    "rawPayload": {
+      "dom": {
+        "match": null,
+        "matchCount": 0,
+        "pageMatches": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
       "output": {
         "action": "accept",
         "invitationId": "7500000000000000001",
@@ -57,16 +76,41 @@
       "status": "applied"
     },
     "mode": "verify_readback",
-    "name": "readback_applied_when_card_gone",
+    "name": "readback_applied_propagates_resolved_id_from_dom",
     "params": {
       "action": "accept",
-      "resolvedInvitationId": "7500000000000000001",
       "senderHandle": "grace-hopper"
     },
     "rawPayload": {
       "domReadback": {
         "cardGone": true,
         "errorAlert": "",
+        "invitationId": "7500000000000000001",
+        "pageMatches": true,
+        "senderHandle": "grace-hopper",
+        "toastText": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active LinkedIn tab navigated away from the invitations manager before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_on_off_page_redirect",
+    "params": {
+      "action": "accept",
+      "invitationId": "7500000000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "cardGone": true,
+        "errorAlert": "",
+        "invitationId": "7500000000000000001",
+        "pageMatches": false,
+        "senderHandle": "",
         "toastText": ""
       }
     }

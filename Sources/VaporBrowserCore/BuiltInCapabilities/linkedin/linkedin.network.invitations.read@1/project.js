@@ -17,7 +17,7 @@ export function transform(envelope) {
     return { ok: false, reason: 'linkedin_invitations_dom_unavailable' };
   }
   const rawItems = Array.isArray(raw.items) ? raw.items : [];
-  const items = rawItems.slice(0, maxItems).map((it) => ({
+  const items = rawItems.map((it) => ({
     invitationId: String((it && it.invitationId) || '').trim(),
     handle: String((it && it.handle) || '').trim(),
     name: String((it && it.name) || '').trim(),
@@ -25,7 +25,7 @@ export function transform(envelope) {
     profileUrl: String((it && it.profileUrl) || '').trim(),
     mutualConnections: String((it && it.mutualConnections) || '').trim(),
     direction
-  })).filter((it) => it.invitationId || it.handle);
+  })).filter((it) => it.invitationId || it.handle).slice(0, maxItems);
   return {
     ok: true,
     inspectedCount: items.length,

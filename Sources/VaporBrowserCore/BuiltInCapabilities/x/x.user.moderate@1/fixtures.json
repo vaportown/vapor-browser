@@ -106,5 +106,28 @@
         "url": "https://x.com/grace_hopper"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether mute succeeded for @grace_hopper.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_mute_rejects_unmuted_toast",
+    "params": {
+      "action": "mute",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "hasFollowButton": false,
+        "isBlockedControl": false,
+        "isMutedBanner": false,
+        "toastText": "Unmuted @grace_hopper",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
   }
 ]

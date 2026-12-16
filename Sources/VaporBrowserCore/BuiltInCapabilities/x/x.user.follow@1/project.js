@@ -17,11 +17,13 @@ export function transform(envelope) {
     if (action !== 'follow' && action !== 'unfollow') {
       return { ok: false, reason: 'action must be follow or unfollow.' };
     }
-    const dom = (envelope.payload && envelope.payload.dom) || {};
+    const payload = envelope.payload || {};
+    const dom = payload.dom || {};
+    const viewerHandle = cleanHandle(payload.viewerHandle || '');
     if (dom.pageMatchesHandle !== true) {
       return { ok: false, reason: 'Active X tab does not match the requested profile handle.' };
     }
-    if (dom.isSelf === true) {
+    if (dom.isSelf === true || (viewerHandle && viewerHandle.toLowerCase() === handle.toLowerCase())) {
       return { ok: false, reason: 'Cannot follow or unfollow your own X profile.' };
     }
     if (dom.emptyState === true) {
@@ -31,7 +33,7 @@ export function transform(envelope) {
     if (!/^[0-9]{1,32}$/.test(userId)) {
       return { ok: false, reason: 'Could not locate the profile header follow control for @' + handle + '.' };
     }
-    if (dom.buttonAriaMatchesHandle === false) {
+    if (dom.buttonAriaMatchesHandle !== true) {
       return { ok: false, reason: 'Profile header follow button does not match @' + handle + '.' };
     }
     const state = String(dom.currentState || 'unknown');

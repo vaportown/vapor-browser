@@ -114,5 +114,54 @@
         "url": "https://www.linkedin.com/in/grace-hopper/"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn rejected connect: You've reached the weekly invitation limit",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_rejects_weekly_limit_toast",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": false,
+        "toastText": "You've reached the weekly invitation limit",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unfollow",
+        "handle": "grace-hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_no_longer_following_toast",
+    "params": {
+      "action": "unfollow",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": false,
+        "toastText": "You're no longer following Grace Hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
   }
 ]

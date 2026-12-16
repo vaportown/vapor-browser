@@ -1,13 +1,24 @@
+function cleanHandle(raw) {
+  return String(raw || '').trim()
+    .replace(/^https?:\/\/(?:www\.)?linkedin\.com\/in\//i, '')
+    .replace(/^\/?in\//i, '')
+    .replace(/\/+$/, '')
+    .split(/[/?#]/)[0] || '';
+}
 export function transform(envelope) {
   if (!envelope) return { ok: false, reason: 'missing_envelope' };
   const params = envelope.params || {};
   const action = String(params.action || '').trim().toLowerCase();
   const reqId = String(params.invitationId || '').trim().replace(/^urn:li:invitation:/i, '');
-  const reqHandle = String(params.senderHandle || '').trim();
+  const rawSender = String(params.senderHandle || '').trim();
+  const reqHandle = cleanHandle(rawSender);
 
   if (envelope.mode === 'verify_preflight') {
     if (action !== 'accept' && action !== 'ignore') {
       return { ok: false, reason: 'action must be accept or ignore.' };
+    }
+    if (rawSender && !/^[A-Za-z0-9._-]{1,120}$/.test(reqHandle)) {
+      return { ok: false, reason: 'senderHandle must be a valid LinkedIn profile handle.' };
     }
     if (!reqId && !reqHandle) {
       return { ok: false, reason: 'Provide invitationId or senderHandle from linkedin.network.invitations.read@1.' };
@@ -49,7 +60,10 @@ export function transform(envelope) {
   if (envelope.mode === 'verify_readback') {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
-    const cardGone = dom.cardGone === true;
+    const pageMatches = dom.pageMatches === true;
+    const invId = String(dom.invitationId || params.resolvedInvitationId || reqId || '').trim();
+    const validId = /^[0-9]{1,32}$/.test(invId);
+    const cardGone = pageMatches && validId && dom.cardGone === true;
     if (errorAlert) {
       if (cardGone) {
         return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while the invitation card also disappeared: ' + errorAlert };
@@ -60,11 +74,14 @@ export function transform(envelope) {
       return {
         status: 'applied',
         output: {
-          invitationId: String(params.resolvedInvitationId || reqId),
-          senderHandle: String(params.senderHandle || ''),
+          invitationId: invId,
+          senderHandle: String(dom.senderHandle || reqHandle || ''),
           action
         }
       };
+    }
+    if (!pageMatches) {
+      return { status: 'unknown', output: null, reason: 'Active LinkedIn tab navigated away from the invitations manager before readback completed.' };
     }
     return { status: 'unknown', output: null, reason: 'Invitation card remained visible after ' + action + '.' };
   }

@@ -13,7 +13,7 @@ export function transform(envelope) {
   const note = String(params.note || '').trim();
 
   if (envelope.mode === 'verify_preflight') {
-    if (!/^[A-Za-z0-9_-]{2,120}$/.test(handle)) {
+    if (!/^[A-Za-z0-9._-]{1,120}$/.test(handle)) {
       return { ok: false, reason: 'Provide a valid LinkedIn public profile handle.' };
     }
     if (!['connect', 'follow', 'unfollow'].includes(action)) {
@@ -25,12 +25,17 @@ export function transform(envelope) {
     if (note.length > 300) {
       return { ok: false, reason: 'LinkedIn invitation note exceeds the 300-character limit.' };
     }
-    const dom = (envelope.payload && envelope.payload.dom) || {};
+    const payload = envelope.payload || {};
+    const dom = payload.dom || {};
+    const viewerHandle = cleanHandle(payload.viewerHandle || '');
     if (dom.pageMatchesHandle !== true) {
       return { ok: false, reason: 'Active LinkedIn tab does not match /in/' + handle + '/.' };
     }
-    if (dom.isSelf === true) {
+    if (dom.isSelf === true || (viewerHandle && viewerHandle.toLowerCase() === handle.toLowerCase())) {
       return { ok: false, reason: 'Cannot connect with or follow your own LinkedIn profile.' };
+    }
+    if (dom.topCardFound === false) {
+      return { ok: false, reason: 'LinkedIn profile top card was not found on /in/' + handle + '/.' };
     }
     const name = String(dom.profileName || handle).trim();
     let uiFlow = '';
@@ -71,14 +76,18 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const toast = String(dom.toastText || '').trim();
-    const applied = (action === 'connect' && (dom.isPending === true || /invitation|sent/i.test(toast)))
-      || (action === 'follow' && (dom.isFollowing === true || /following/i.test(toast)))
-      || (action === 'unfollow' && (dom.isFollowButton === true || /unfollowed/i.test(toast)));
-    if (errorAlert) {
+    const isErrorToast = /\b(?:error|failed|could not|cannot|unable|weekly invitation|invitation limit|limit reached|invalid|try again|unavailable)\b/i.test(toast);
+    const applied = !isErrorToast && (
+      (action === 'connect' && (dom.isPending === true || /\b(?:invitation\s+sent|sent\s+(?:an?\s+)?invitation|invitation\s+to\s+connect\s+sent)\b/i.test(toast)))
+      || (action === 'follow' && (dom.isFollowing === true || (/\bfollowing\b/i.test(toast) && !/\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast))))
+      || (action === 'unfollow' && (dom.isFollowButton === true || /\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast)))
+    );
+    const effectiveError = errorAlert || (isErrorToast ? toast : '');
+    if (effectiveError) {
       if (applied) {
-        return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while positive signals were also observed: ' + errorAlert };
+        return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while positive signals were also observed: ' + effectiveError };
       }
-      return { status: 'absent', output: null, reason: 'LinkedIn rejected ' + action + ': ' + errorAlert };
+      return { status: 'absent', output: null, reason: 'LinkedIn rejected ' + action + ': ' + effectiveError };
     }
     if (applied) {
       return {

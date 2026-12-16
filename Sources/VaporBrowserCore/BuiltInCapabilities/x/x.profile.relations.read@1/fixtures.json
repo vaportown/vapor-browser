@@ -160,5 +160,50 @@
       ],
       "pageMatches": true
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "x_profile_relations_schema_drift"
+    },
+    "mode": "project_network",
+    "name": "network_item_schema_drift",
+    "params": {
+      "handle": "ada_lovelace",
+      "tab": "followers"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "timeline": {
+                  "timeline": {
+                    "instructions": [
+                      {
+                        "entries": [
+                          {
+                            "content": {
+                              "itemContent": {
+                                "renamed_user_field": {
+                                  "handle": "ghost"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/Followers"
+      }
+    ]
   }
 ]

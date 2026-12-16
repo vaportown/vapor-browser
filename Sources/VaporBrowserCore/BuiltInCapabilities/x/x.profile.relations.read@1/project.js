@@ -11,9 +11,13 @@ function toIntOrNull(v) {
   return Number.isFinite(n) ? Math.floor(n) : null;
 }
 function extractTimeline(body) {
-  const userResult = body && body.data && body.data.user && body.data.user.result;
+  let userResult = body && body.data && body.data.user && body.data.user.result;
+  if (userResult && userResult.__typename === 'UserWithVisibilityResults' && userResult.user) {
+    userResult = userResult.user;
+  }
   if (!userResult || typeof userResult !== 'object') return null;
-  const tl = userResult.timeline && userResult.timeline.timeline;
+  const tl = (userResult.timeline && userResult.timeline.timeline)
+    || (userResult.timeline_v2 && userResult.timeline_v2.timeline);
   if (tl && Array.isArray(tl.instructions)) return tl.instructions;
   return null;
 }
@@ -67,6 +71,7 @@ export function transform(envelope) {
     const expectedOp = EXPECTED_OPS[tab];
     const opPattern = new RegExp(expectedOp.replace('/', '\\/') + '(?:[/?#]|$)');
     let sawContainer = false;
+    let sawUserItem = false;
     let nextCursor = '';
     const byHandle = new Map();
 
@@ -86,15 +91,20 @@ export function transform(envelope) {
             nextCursor = content.value;
             continue;
           }
-          const userRes = content.itemContent && content.itemContent.user_results && content.itemContent.user_results.result;
-          const mapped = mapGraphQLUser(userRes);
-          if (mapped && !byHandle.has(mapped.handle.toLowerCase())) {
-            byHandle.set(mapped.handle.toLowerCase(), mapped);
+          if (content.itemContent && typeof content.itemContent === 'object') {
+            const userRes = content.itemContent.user_results && content.itemContent.user_results.result;
+            if (!userRes || userRes.__typename !== 'UserUnavailable') {
+              sawUserItem = true;
+            }
+            const mapped = mapGraphQLUser(userRes);
+            if (mapped && !byHandle.has(mapped.handle.toLowerCase())) {
+              byHandle.set(mapped.handle.toLowerCase(), mapped);
+            }
           }
         }
       }
     }
-    if (!sawContainer) {
+    if (!sawContainer || (sawUserItem && byHandle.size === 0)) {
       return { ok: false, reason: 'x_profile_relations_schema_drift' };
     }
     const items = Array.from(byHandle.values()).slice(0, maxItems);
@@ -119,7 +129,7 @@ export function transform(envelope) {
       return { ok: false, reason: 'x_profile_relations_dom_unavailable' };
     }
     const rawItems = Array.isArray(raw.items) ? raw.items : [];
-    const items = rawItems.slice(0, maxItems).map((it) => ({
+    const items = rawItems.map((it) => ({
       id: String((it && it.id) || ''),
       handle: String((it && it.handle) || '').trim(),
       name: String((it && it.name) || '').trim(),
@@ -131,7 +141,7 @@ export function transform(envelope) {
       followedBy: Boolean(it && it.followedBy),
       followersCount: toIntOrNull(it && it.followersCount),
       followingCount: toIntOrNull(it && it.followingCount)
-    })).filter((it) => it.handle);
+    })).filter((it) => it.handle).slice(0, maxItems);
     return {
       ok: true,
       inspectedCount: items.length,

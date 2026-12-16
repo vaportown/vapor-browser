@@ -50,6 +50,9 @@ export function transform(envelope) {
     const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
     let sawValid = false;
     let sawExpectedElements = false;
+    let rawElementCount = 0;
+    let pagingTotal = null;
+    let pagingCount = null;
     const items = [];
     const seen = new Set();
 
@@ -60,7 +63,15 @@ export function transform(envelope) {
       const included = Array.isArray(body.included) ? body.included : null;
       if (!starElements || !included) continue;
       sawValid = true;
+      rawElementCount += starElements.length;
       if (starElements.length > 0) sawExpectedElements = true;
+      const paging = body.data && body.data.paging;
+      if (paging && typeof paging === 'object') {
+        const tot = toIntOrNull(paging.total);
+        if (tot !== null && tot >= 0) pagingTotal = tot;
+        const cnt = toIntOrNull(paging.count);
+        if (cnt !== null && cnt > 0) pagingCount = cnt;
+      }
 
       const profilesByUrn = {};
       const connectionsByUrn = {};
@@ -102,7 +113,11 @@ export function transform(envelope) {
       return { ok: false, reason: 'linkedin_connections_schema_drift' };
     }
     const clipped = items.slice(0, maxItems);
-    const hasMore = clipped.length >= maxItems;
+    const consumed = items.length > maxItems ? maxItems : rawElementCount;
+    const effectivePageSize = pagingCount ? Math.min(pagingCount, maxItems) : maxItems;
+    const hasMore = pagingTotal !== null
+      ? (consumed > 0 && (start + consumed) < pagingTotal)
+      : (rawElementCount > 0 && rawElementCount >= effectivePageSize);
     return {
       ok: true,
       inspectedCount: clipped.length,
@@ -110,7 +125,7 @@ export function transform(envelope) {
         sort: sortKey,
         query,
         items: clipped,
-        nextCursor: hasMore ? String(start + clipped.length) : null,
+        nextCursor: hasMore ? String(start + consumed) : null,
         hasMore
       }
     };
@@ -123,6 +138,9 @@ export function transform(envelope) {
     }
     if (raw.containerFound !== true) {
       return { ok: false, reason: 'linkedin_connections_dom_unavailable' };
+    }
+    if (start > 0) {
+      return { ok: false, reason: 'Cursor pagination requires LinkedIn Voyager REST; DOM fallback only supports offset 0.' };
     }
     const rawItems = Array.isArray(raw.items) ? raw.items : [];
     let items = rawItems.map((it) => ({

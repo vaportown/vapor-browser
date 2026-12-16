@@ -17,11 +17,13 @@ export function transform(envelope) {
     if (!['mute', 'unmute', 'block', 'unblock'].includes(action)) {
       return { ok: false, reason: 'action must be mute, unmute, block, or unblock.' };
     }
-    const dom = (envelope.payload && envelope.payload.dom) || {};
+    const payload = envelope.payload || {};
+    const dom = payload.dom || {};
+    const viewerHandle = cleanHandle(payload.viewerHandle || '');
     if (dom.pageMatchesHandle !== true) {
       return { ok: false, reason: 'Active X tab does not match the requested profile handle.' };
     }
-    if (dom.isSelf === true) {
+    if (dom.isSelf === true || (viewerHandle && viewerHandle.toLowerCase() === handle.toLowerCase())) {
       return { ok: false, reason: 'Cannot mute or block your own X profile.' };
     }
     if (dom.emptyState === true) {
@@ -34,8 +36,9 @@ export function transform(envelope) {
     if (action === 'block' && isBlocked) return { ok: false, reason: '@' + handle + ' is already blocked.' };
     if (action === 'unblock' && !isBlocked) return { ok: false, reason: '@' + handle + ' is not currently blocked.' };
 
-    const userId = String(dom.userId || '').trim();
-    const useHeaderUnblock = action === 'unblock' && dom.hasHeaderUnblock === true && /^[0-9]{1,32}$/.test(userId);
+    const rawUserId = String(dom.userId || '').trim();
+    const userId = /^[0-9]{1,32}$/.test(rawUserId) ? rawUserId : '';
+    const useHeaderUnblock = action === 'unblock' && dom.hasHeaderUnblock === true && Boolean(userId);
     if (!useHeaderUnblock && dom.userActionsFound !== true) {
       return { ok: false, reason: 'Profile actions menu was not found for @' + handle + '.' };
     }
@@ -56,13 +59,14 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const toast = String(dom.toastText || '').trim();
+    const strippedToast = toast.replace(/@[A-Za-z0-9_]{1,30}/g, '');
     const isMuted = dom.isMutedBanner === true;
     const isBlocked = dom.isBlockedControl === true;
     const hasFollowButton = dom.hasFollowButton === true;
-    const applied = (action === 'mute' && (isMuted || /muted/i.test(toast)))
-      || (action === 'unmute' && !isMuted && /unmuted/i.test(toast))
-      || (action === 'block' && (isBlocked || /blocked/i.test(toast)))
-      || (action === 'unblock' && !isBlocked && (/unblocked/i.test(toast) || hasFollowButton));
+    const applied = (action === 'mute' && (isMuted || (/\bmuted\b/i.test(strippedToast) && !/\bunmuted\b/i.test(strippedToast))))
+      || (action === 'unmute' && !isMuted && /\bunmuted\b/i.test(strippedToast))
+      || (action === 'block' && (isBlocked || (/\bblocked\b/i.test(strippedToast) && !/\bunblocked\b/i.test(strippedToast))))
+      || (action === 'unblock' && !isBlocked && (/\bunblocked\b/i.test(strippedToast) || hasFollowButton));
     if (errorAlert) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'X reported an error while moderation signals were also seen: ' + errorAlert };
