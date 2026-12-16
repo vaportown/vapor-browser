@@ -15,7 +15,7 @@ final class BrowserElementPickerTests: XCTestCase {
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: .zero, configuration: config)
         let url = try XCTUnwrap(URL(string: "https://example.invalid/reports?day=1"))
         let footer = installHandoffContentView(in: window, webView: page, profile: "work",
@@ -228,7 +228,7 @@ final class BrowserElementPickerTests: XCTestCase {
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: .zero, configuration: config)
         let url = try XCTUnwrap(URL(string: "https://example.invalid/reports"))
         let footer = installHandoffContentView(in: window, webView: page, profile: "work",

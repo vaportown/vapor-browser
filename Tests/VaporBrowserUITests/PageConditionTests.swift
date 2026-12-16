@@ -10,7 +10,7 @@ final class PageConditionTests: XCTestCase {
     private func page() async throws -> WKWebView {
         NativeTestApplication.start()
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let view = WKWebView(frame: .zero, configuration: config)
         view.loadHTMLString("<p>Processing</p><input type=checkbox>", baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(5)

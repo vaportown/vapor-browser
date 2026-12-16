@@ -60,7 +60,7 @@ final class HandoffLayoutTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: .zero, configuration: config)
         let footer = installHandoffContentView(
             in: window, webView: page, profile: "fixture",
@@ -164,7 +164,7 @@ final class HandoffLayoutTests: XCTestCase {
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: .zero, configuration: config)
         let footer = installHandoffContentView(
             in: window, webView: page, profile: "fixture",
@@ -437,7 +437,7 @@ final class HandoffLayoutTests: XCTestCase {
     @MainActor
     private func nonPersistentConfiguration() -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         return config
     }
 

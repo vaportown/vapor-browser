@@ -13,6 +13,12 @@ import XCTest
 enum NativeTestApplication {
     private static let launched: Void = NSApplication.shared.finishLaunching()
     static func start() { _ = launched }
+
+    // These simulated HTML pages write no website data. Each window keeps
+    // its own web view and script handlers, but WebKit can reuse one network
+    // process per XCTest shard. Profile, cookie and credential tests need
+    // their own stores.
+    static let statelessPages = WKWebsiteDataStore.nonPersistent()
 }
 
 /// Visible to AppKit while remaining offscreen and unable to take keyboard focus.

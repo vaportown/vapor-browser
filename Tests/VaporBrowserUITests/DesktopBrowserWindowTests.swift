@@ -9,10 +9,6 @@ import XCTest
 @testable import VaporBrowserUI
 
 final class DesktopBrowserWindowTests: XCTestCase {
-    // Both journeys use distinct synthetic origins and never write site data. Sharing the
-    // ephemeral store lets WebKit reuse its network process while every window starts fresh.
-    @MainActor private static let fixtureStore = WKWebsiteDataStore.nonPersistent()
-
     @MainActor
     private func controls(in view: NSView) -> [NSButton] {
         if let button = view as? NSButton { return [button] }
@@ -55,7 +51,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         ]
         var requests: [URL] = []
 
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true) { webView, request in
             if request.url == unavailable { return nil }
             guard let url = request.url, let html = pages[url] else {
                 XCTFail("The journey requested an unexpected address.")
@@ -206,7 +202,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let secondURL = try XCTUnwrap(URL(string: "https://atlas.example.invalid/stations"))
         try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas",
                                       at: visit.addingTimeInterval(120))
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { webView, request in
             guard let target = request.url, target.host == url.host else {
                 XCTFail("Only the rail fixture may be opened")
                 return nil
@@ -363,7 +359,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await history.recordVisit(session: session, id: "1", url: train, title: "Train times")
         try await history.recordVisit(session: session, id: "2", url: rail, title: "Rail map")
         await history.waitForIndex()
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { _, _ in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { _, _ in
             XCTFail("Suggestions must stay local")
             return nil
         }
@@ -462,7 +458,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         let invalid = BrowserOmnibar.options(text: "file:///tmp/example", preferHistory: true, visits: visits)
         XCTAssertTrue(invalid.isEmpty, "An invalid address must not quietly select the first history match")
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true)
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
         defer { controller.window.close() }
         controller.show()
         controller.window.setContentSize(NSSize(width: 420, height: 280))
@@ -541,21 +537,8 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
         let start = Date(timeIntervalSince1970: 1_735_732_800)
         let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/"))
-        for index in 0..<115 {
-            let id = String(format: "%03d", index)
-            let agent = !index.isMultiple(of: 2)
-            let session = HistorySession(id: id, profile: agent ? "research" : HistorySession.desktopProfile,
-                                         source: agent ? .agent : .human, reason: agent ? "Check connections" : nil)
-            try await history.recordVisit(session: session, id: id, url: url.appendingPathComponent(id),
-                                          title: "Route \(id)", at: start)
-            if index == 114 {
-                for stop in 1...52 {
-                    try await history.recordVisit(session: session, id: "stop-\(stop)", url: url.appendingPathComponent("stop/\(stop)"),
-                                                  title: "Stop \(stop)", at: start.addingTimeInterval(-Double(stop)))
-                }
-            }
-        }
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { _, _ in
+        try await history.seedRoutes(url: url, start: start)
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { _, _ in
             XCTFail("Browsing past sessions must stay local")
             return nil
         }
@@ -759,6 +742,27 @@ private enum DesktopFixtureError: LocalizedError {
         switch self {
         case .timeout(let operation): "Timed out while \(operation)."
         case .navigation(let detail): "Fixture navigation failed. \(detail)"
+        }
+    }
+}
+
+private extension BrowserHistoryStore {
+    /// Keep setup on the store actor, so indexing sees one batch instead of
+    /// racing the main actor for each of the 167 synthetic visits.
+    func seedRoutes(url: URL, start: Date) throws {
+        for index in 0..<115 {
+            let id = String(format: "%03d", index)
+            let agent = !index.isMultiple(of: 2)
+            let session = HistorySession(id: id, profile: agent ? "research" : HistorySession.desktopProfile,
+                                         source: agent ? .agent : .human, reason: agent ? "Check connections" : nil)
+            try recordVisit(session: session, id: id, url: url.appendingPathComponent(id),
+                            title: "Route \(id)", at: start)
+            if index == 114 {
+                for stop in 1...52 {
+                    try recordVisit(session: session, id: "stop-\(stop)", url: url.appendingPathComponent("stop/\(stop)"),
+                                    title: "Stop \(stop)", at: start.addingTimeInterval(-Double(stop)))
+                }
+            }
         }
     }
 }

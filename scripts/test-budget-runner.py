@@ -24,6 +24,9 @@ UI = 'VaporBrowserUITests'
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    # One private database, no website open, and no filenames in common
+    # with the address journey. Keep the two list captures beside History.
+    UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     # Group suggestions with the omnibar. Both use isolated histories and
     # the same process-local nonpersistent fixture store, away from the picker.
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
