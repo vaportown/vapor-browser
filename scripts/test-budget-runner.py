@@ -34,12 +34,15 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
-    # These reads own nonpersistent WebKit stores and simulated pages.
-    # Run them opposite the editor checks and phone cancellation sheet.
+    # Each social page owns its nonpersistent WebKit store. Run the Substack
+    # editor checks opposite Reddit and the phone cancellation sheet.
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
     UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',
     UI + '.SocialCapabilityDOMTests/testSubstackHomeRequiresOneSelectedFeed',
+    UI + '.SocialCapabilityDOMTests/testSubstackComparesApprovedTextAcrossFillAndPost',
+    UI + '.SocialCapabilityDOMTests/testSubstackRequiresFreshNotesWithTheApprovedText',
+    UI + '.SocialCapabilityDOMTests/testSubstackPreservesDraftsAndRejectsAmbiguousQuotes',
     # Keep the element picker and the independent file picker on separate
     # workers. The latter owns its windows, temporary files, and WebKit store.
     UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',

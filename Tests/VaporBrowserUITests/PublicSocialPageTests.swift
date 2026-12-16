@@ -23,10 +23,10 @@ final class PublicSocialPageTests: XCTestCase {
         let loaded = expectation(description: "Both offscreen profiles loaded")
         loaded.expectedFulfillmentCount = origins.count
         let navigation = PageLoad(loaded)
-        var pages: [String: WKWebView] = [:]
+        var views: [String: WKWebView] = [:]
         defer {
             withExtendedLifetime(navigation) {
-                for view in pages.values {
+                for view in views.values {
                     view.navigationDelegate = nil
                     view.stopLoading()
                 }
@@ -36,7 +36,7 @@ final class PublicSocialPageTests: XCTestCase {
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), configuration: config)
-            pages[origin] = view
+            views[origin] = view
             view.navigationDelegate = navigation
             view.loadSimulatedRequest(URLRequest(url: try XCTUnwrap(URL(string: origin))), responseHTML: """
                 <!doctype html><meta charset="utf-8">
@@ -45,9 +45,10 @@ final class PublicSocialPageTests: XCTestCase {
                 """)
         }
         await fulfillment(of: [loaded], timeout: 5)
+        let pages = views
         XCTAssertEqual(pages.count, 2)
 
-        func check(_ package: CapabilityPackage, _ name: String, _ html: String) async throws {
+        @MainActor @Sendable func check(_ package: CapabilityPackage, _ name: String, _ html: String) async throws {
             let manifest = package.manifest
             let id = manifest.id.rawValue
             let sample = try XCTUnwrap(package.fixtures.first { $0.name == name }, id)
@@ -76,10 +77,13 @@ final class PublicSocialPageTests: XCTestCase {
             if name == "needs_sign_in" || name == "unavailable" {
                 XCTAssertEqual(Set(payload.objectValue?.keys.map { $0 } ?? []), ["origin", "pathname", "availability"], id)
             }
-            let result = try EngramSandbox.transform(module: package.moduleSource, input: .object([
+            let input = JSONValue.object([
                 "mode": .string("project_dom"), "capability": .string(id),
                 "params": .object(sample.params), "payload": payload,
-            ]))
+            ])
+            let result = try await Task.detached {
+                try EngramSandbox.transform(module: package.moduleSource, input: input)
+            }.value
             XCTAssertEqual(result["output"], sample.expectedOutput, "\(id) \(name)")
         }
 
@@ -99,24 +103,8 @@ final class PublicSocialPageTests: XCTestCase {
             """
         let date = "2026-03-12T10:00:00.000Z"
         let caption = "We published the release notes."
-        try await check(BuiltInCapabilities.instagramProfileReadV1, "profile", grid)
-        try await check(BuiltInCapabilities.instagramFeedReadV1, "visible_grid", grid)
-        try await check(BuiltInCapabilities.instagramPostReadV1, "short_post_id", """
-            <main><article>
-              <header><a href="/ada.dev/">ada.dev</a></header><h1>\(caption)</h1>
-              <a href="/ada.dev/p/C/"><time datetime="\(date)">March 12</time></a>
-            </article></main>
-            """)
-
         let login = #"<div role="dialog" aria-modal="true">Sign in to continue</div>"#
         let overlay = #"<div role="dialog" aria-modal="true" style="display:contents"><div>Sign in to continue</div></div>"#
-        try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + login)
-        try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + overlay)
-
-        try await check(BuiltInCapabilities.instagramFeedReadV1, "unavailable", """
-            <main><h2>This account is private</h2></main>
-            """)
-
         func card(_ handle: String, _ code: String) -> String {
             """
             <article><a href="/@\(handle)">\(handle)</a>
@@ -132,16 +120,41 @@ final class PublicSocialPageTests: XCTestCase {
               <div style="opacity:0">\(card("ada.dev", "StalePost"))</div>
             </div>
             """
-        try await check(BuiltInCapabilities.threadsProfileReadV1, "profile", region)
-        try await check(BuiltInCapabilities.threadsFeedReadV1, "profile_feed_excludes_another_author", region)
-        try await check(BuiltInCapabilities.threadsPostReadV1, "anchor_among_replies", region)
-        try await check(BuiltInCapabilities.threadsFeedReadV1, "home_feed", """
-            <div role="region">\(card("ada.dev", "Bx9_"))</div>
-            """)
 
-        try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + login)
-        try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + overlay)
-        let notice = #"<div role="dialog" aria-modal="true">Please review your preferences</div>"#
-        try await check(BuiltInCapabilities.threadsProfileReadV1, "unavailable", region + notice)
+        // Keep each site's navigation in order while the other WebKit process
+        // extracts its own fixtures. Both tasks finish before the views close.
+        @MainActor @Sendable func instagram() async throws {
+            try await check(BuiltInCapabilities.instagramProfileReadV1, "profile", grid)
+            try await check(BuiltInCapabilities.instagramFeedReadV1, "visible_grid", grid)
+            try await check(BuiltInCapabilities.instagramPostReadV1, "short_post_id", """
+                <main><article>
+                  <header><a href="/ada.dev/">ada.dev</a></header><h1>\(caption)</h1>
+                  <a href="/ada.dev/p/C/"><time datetime="\(date)">March 12</time></a>
+                </article></main>
+                """)
+
+            try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + login)
+            try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + overlay)
+
+            try await check(BuiltInCapabilities.instagramFeedReadV1, "unavailable", """
+                <main><h2>This account is private</h2></main>
+                """)
+        }
+        @MainActor @Sendable func threads() async throws {
+            try await check(BuiltInCapabilities.threadsProfileReadV1, "profile", region)
+            try await check(BuiltInCapabilities.threadsFeedReadV1, "profile_feed_excludes_another_author", region)
+            try await check(BuiltInCapabilities.threadsPostReadV1, "anchor_among_replies", region)
+            try await check(BuiltInCapabilities.threadsFeedReadV1, "home_feed", """
+                <div role="region">\(card("ada.dev", "Bx9_"))</div>
+                """)
+
+            try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + login)
+            try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + overlay)
+            let notice = #"<div role="dialog" aria-modal="true">Please review your preferences</div>"#
+            try await check(BuiltInCapabilities.threadsProfileReadV1, "unavailable", region + notice)
+        }
+        async let first: Void = instagram()
+        async let second: Void = threads()
+        _ = try await (first, second)
     }
 }
