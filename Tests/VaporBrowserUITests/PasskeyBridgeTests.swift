@@ -711,6 +711,74 @@ final class PasskeyBridgeTests: XCTestCase {
             XCTAssertEqual(value as? Bool, allowed, policy)
         }
 
+        // A delegated sign-in frame can load without ever requesting a
+        // credential or asking the browser about platform support.
+        func silentFrame(_ change: String) async throws -> Bool {
+            let result = try await webView.callAsyncJavaScript("""
+                \(change)
+                \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
+                """, arguments: ["targetOrigin": NSNull()], in: nil, contentWorld: .defaultClient)
+            return try XCTUnwrap(result as? Bool)
+        }
+        let waiting = try await silentFrame("""
+            const f = document.createElement('iframe');
+            f.id = 'silent';
+            f.width = 1;
+            f.height = 1;
+            f.allow = 'publickey-credentials-get *';
+            f.srcdoc = '<p>sign-in</p>';
+            document.body.appendChild(f);
+            """)
+        XCTAssertTrue(waiting, "A page with no visible choices must offer recovery for a silent delegated frame")
+        let helpWindow = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
+                                           styleMask: [.titled], backing: .buffered, defer: false)
+        helpWindow.isReleasedWhenClosed = false
+        let helperFooter = HandoffFooterView(profile: "fixture", initialMessage: "Sign in.")
+        let handoff = HandoffSession(window: helpWindow, footer: helperFooter) { status in
+            HandoffResult(status: status, tabId: "test", url: "", title: "")
+        }
+        defer { handoff.tearDown(); helpWindow.close() }
+        await handoff.refreshEmbeddedSignIn(on: webView)
+        XCTAssertFalse(helperFooter.noticeLabel.isHidden)
+        XCTAssertNil(helperFooter.webAuthnNotice)
+        let choice = try await silentFrame("document.body.appendChild(document.createElement('button'));")
+        XCTAssertFalse(choice, "An ordinary page with its own controls should stay quiet")
+        await handoff.refreshEmbeddedSignIn(on: webView)
+        XCTAssertTrue(helperFooter.noticeLabel.isHidden)
+        let hiddenChoice = try await silentFrame("document.querySelector('button').hidden = true;")
+        XCTAssertTrue(hiddenChoice)
+        // Keep the delegated frame in place as the page changes its choices.
+        for (markup, needsHelp) in [
+            ("<div inert><button>Continue</button></div>", true),
+            ("<div style='opacity:0'><button>Continue</button></div>", true),
+            ("<button style='width:0;height:0;padding:0;border:0'>Continue</button>", true),
+            ("<button disabled>Continue</button>", true),
+            ("<details><summary>Other sign-in options</summary></details>", false),
+            ("<textarea></textarea>", false),
+            ("<div role='textbox' contenteditable>Verification code</div>", false),
+            ("<div contenteditable='false'>Wait for sign-in</div>", true),
+            ("<span role='link' tabindex='0'>Try another way</span>", false)
+        ] {
+            let result = try await silentFrame("""
+                document.getElementById('option')?.remove();
+                const option = document.createElement('div');
+                option.id = 'option';
+                option.innerHTML = "\(markup)";
+                document.body.appendChild(option);
+                """)
+            XCTAssertEqual(result, needsHelp, markup)
+        }
+        _ = try await webView.evaluateJavaScript("document.getElementById('option').remove()")
+        handoff.returnToAgent()
+        await handoff.refreshEmbeddedSignIn(on: webView)
+        XCTAssertTrue(helperFooter.noticeLabel.isHidden)
+        let refused = try await silentFrame("document.getElementById('silent').allow = \"publickey-credentials-get 'none'\";")
+        XCTAssertFalse(refused)
+        let gone = try await silentFrame("document.getElementById('silent').remove();")
+        XCTAssertFalse(gone)
+        XCTAssertEqual(phone.seenRequests.count, 1)
+        XCTAssertTrue(notices.isEmpty, "Markup alone cannot prove that a request failed")
+
         // Plain iframe capability checks stay silent.
         _ = try await run(webView, """
             const plain = await document.getElementById('plain').contentWindow

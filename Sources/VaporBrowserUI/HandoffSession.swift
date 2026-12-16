@@ -35,6 +35,8 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     private var waiters: [CheckedContinuation<HandoffResult, Never>] = []
     private var isTornDown = false
     private var historyObserver: NSKeyValueObservation?
+    private weak var navigationPage: WKWebView?
+    private var signInHelp: Task<Void, Never>?
     private var showingSheet = false
     package var navigationSuspended = false {
         didSet { footer.navigationSuspended = navigationSuspended || showingSheet }
@@ -63,6 +65,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     // spec[impl ui.button.effect]
     package func connectNavigation(to page: WKWebView, onActivity: @escaping () -> Void) {
         guard let window = window as? HandoffWindow else { return }
+        navigationPage = page
         historyObserver = page.observe(\.canGoBack, options: [.initial, .new]) { [weak self] page, _ in
             Task { @MainActor [weak self] in
                 guard let self, !isTornDown else { return }
@@ -109,6 +112,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         guard !isTornDown, !isPickingElement, waiters.isEmpty, !isActive || onCompletion == nil else {
             throw WorkflowProblem("Finish the request in this tab before opening a link.")
         }
+        stopWatchingEmbeddedSignIn()
         isActive = false
         result = nil
         pickedElement = nil
@@ -162,6 +166,38 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         } else if let trimmed, !trimmed.isEmpty {
             footer.updateMessage(trimmed)
         }
+        watchEmbeddedSignIn()
+    }
+
+    // A delegated frame may never call WebAuthn. Only check during a person's
+    // handoff, including when the site changes its view without navigating.
+    private func watchEmbeddedSignIn() {
+        guard signInHelp == nil, let page = navigationPage else { return }
+        signInHelp = Task { @MainActor [weak self, weak page] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, let page, isActive, !isTornDown else { return }
+                guard window.isVisible, !window.isMiniaturized else { continue }
+                await refreshEmbeddedSignIn(on: page)
+            }
+        }
+    }
+
+    private func stopWatchingEmbeddedSignIn() {
+        signInHelp?.cancel()
+        signInHelp = nil
+    }
+
+    func refreshEmbeddedSignIn(on page: WKWebView) async {
+        guard isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,
+              !page.isLoading, let url = page.url, url.scheme == "https" else { return }
+        let result = try? await page.callAsyncJavaScript(
+            PasskeyBridge.delegatedPasskeyIframeCheckJS, arguments: ["targetOrigin": NSNull()],
+            in: nil, contentWorld: .defaultClient
+        )
+        guard !Task.isCancelled, isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,
+              !page.isLoading, page.url == url else { return }
+        footer.showEmbeddedSignInHelp(result as? Bool == true)
     }
 
     public func waitForCompletion() async -> HandoffResult {
@@ -213,6 +249,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
 
     private func complete(status: String) {
         guard isActive else { return }
+        stopWatchingEmbeddedSignIn()
         picker?.stop()
         picker = nil
         onEndSharing?()

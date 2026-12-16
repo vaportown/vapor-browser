@@ -26,7 +26,7 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "0.11.0 on eeaa1c0. Pinned vlint 0.9.2 passed all 16 journeys and 67 steps. Compared 49 checkpoints across 15 desktop and 33 handoff tests. After reading 53 visits in the last of 115 sessions, Back restored the same row. Arrow selection survived a live insertion. Search skipped no matches during indexing. A 101-cookie list retained its place across the profile chooser.",
+    "evidence": "0.11.0 build 39 on cb665db. Pinned vlint 0.9.2 passed all 16 journeys and 69 steps. Compared 51 checkpoints across 15 desktop and 33 handoff tests. After reading 53 visits in the last of 115 sessions, Back restored the same row. Arrow selection survived a live insertion. Search skipped no matches during indexing. A 101-cookie list retained its place across the profile chooser. The passkey recovery action is visible at both widths.",
     "fingerprint": "c5fd11b679465068dd2877992cb586e82ee2544b7c889063a4c4dafcce65841b"
   },
   "browser.mcp-config": {
@@ -86,8 +86,8 @@
   "browser.tab-limits": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed LifecycleTests on capacity, failures, idle expiry, both pressure levels, and zero and positive timeouts. Serve and the skill agree with the engine on loopback port 7846, 16 tabs, and 30 minutes. Reviewed the active and minimized handoff paths. Confirming a pick and resolving a reference refresh activity. A passive preview and a session list leave idle time alone.",
-    "fingerprint": "4673fdc06de8f97b426bfcb84aca7f7eeb33e8280e224d1936cdcb61e049c7be"
+    "evidence": "0.10.8 on eeaa1c0. HttpServer and main keep 127.0.0.1:7846, 16 tabs, and 30m. WebKitEngine counts in-flight work through its defer on success and failure. Visible, minimized, busy, and active handoff tabs stay protected. HandoffSession stops checking for embedded sign-in before clearing isActive. All 15 LifecycleTests passed, including capacity, idle expiry, and warning and critical pressure with and without the timer. All 7 HandoffSessionTests passed.",
+    "fingerprint": "927b93a1229702c46910e89d88ff6df84f90ff4f44155c299823e2a73e474733"
   },
   "browser.tools": {
     "assessment": "supported",
