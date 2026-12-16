@@ -34,7 +34,7 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
-    # Each social page owns its nonpersistent WebKit store. Run the Substack
+    # Each site uses a nonpersistent WebKit store. Run the Substack
     # editor checks opposite Reddit and the phone cancellation sheet.
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',

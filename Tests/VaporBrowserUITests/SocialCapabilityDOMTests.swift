@@ -15,16 +15,38 @@ final class SocialCapabilityDOMTests: XCTestCase {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { done.fulfill() }
     }
 
-    private func page() -> WKWebView {
+    // Reuse only the offscreen view for consecutive cases on the same site.
+    // Each case loads a fresh document before installing fixtures. A case
+    // running concurrently must allocate its own view.
+    private static var idle: WKWebView?
+    private var loaded = false
+
+    override class func tearDown() {
+        Task { @MainActor in idle = nil }
+        super.tearDown()
+    }
+
+    private func page(_ host: String) -> WKWebView {
         NativeTestApplication.start()
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        return WKWebView(frame: NSRect(x: 0, y: 0, width: 840, height: 640), configuration: configuration)
+        let view: WKWebView
+        if let idle = Self.idle, idle.url?.host == host {
+            view = idle
+        } else {
+            let configuration = WKWebViewConfiguration()
+            configuration.websiteDataStore = .nonPersistent()
+            view = WKWebView(frame: NSRect(x: 0, y: 0, width: 840, height: 640), configuration: configuration)
+        }
+        Self.idle = nil
+        addTeardownBlock { @MainActor in
+            view.stopLoading()
+            Self.idle = view
+        }
+        return view
     }
 
     private func load(_ page: WKWebView, origin: String, path: String, html: String) async throws {
         let url = try XCTUnwrap(URL(string: origin + path))
-        if page.url?.host != url.host {
+        if !loaded || page.url?.host != url.host {
             let navigation = Load(expectation(description: "Load synthetic page"))
             page.navigationDelegate = navigation
             defer { withExtendedLifetime(navigation) { page.navigationDelegate = nil } }
@@ -34,6 +56,10 @@ final class SocialCapabilityDOMTests: XCTestCase {
                 <body></body>
                 """)
             await fulfillment(of: [navigation.done], timeout: 5)
+            XCTAssertEqual(page.url, url)
+            let fresh = try await page.evaluateJavaScript("document.body.childElementCount === 0")
+            XCTAssertEqual(fresh as? Bool, true, "A new test needs an empty document")
+            loaded = true
         }
         // Exercise updated tab contents in the same document, including hidden
         // lists and menus left behind by an earlier selection.
@@ -56,7 +82,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testBlueskySearchFindsRowsWithoutTestIdentifiers() async throws {
-        let page = page()
+        let page = page("bsky.app")
         let search = BuiltInCapabilities.blueskySearchReadV1
         let rows = try await extract(search, on: page, path: "/search?q=swift&tab=latest",
                                      params: ["query": "swift", "tab": "latest"], html: """
@@ -95,7 +121,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testBlueskyNotificationsReadOnlyTheVisibleList() async throws {
-        let page = page()
+        let page = page("bsky.app")
         let notifications = BuiltInCapabilities.blueskyNotificationsReadV1
         let html = """
             <div data-testid="notificationsScreen">
@@ -128,7 +154,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testSubstackHomeRequiresOneSelectedFeed() async throws {
-        let page = page()
+        let page = page("substack.com")
         let feed = BuiltInCapabilities.substackFeedReadV1
         let menu = #"<button aria-haspopup="menu" aria-expanded="false">For you<svg></svg></button>"#
         let following = menu.replacingOccurrences(of: "For you", with: "Following")
@@ -180,7 +206,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation() async throws {
-        let page = page()
+        let page = page("www.reddit.com")
         let origin = "https://www.reddit.com"
         var params = [
             "viewerId": "t2_abc", "viewerName": "ada", "handle": "bob", "action": "follow", "profileArea": "main",
@@ -326,7 +352,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testSubstackComparesApprovedTextAcrossFillAndPost() async throws {
-        let page = page()
+        let page = page("substack.com")
         let create = BuiltInCapabilities.substackNoteCreateV1
         let markup = """
             <div role="navigation"><div><a role="button" aria-label="Profile" href="/@ada">Ada</a></div></div>
@@ -370,7 +396,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testSubstackRequiresFreshNotesWithTheApprovedText() async throws {
-        let page = page()
+        let page = page("substack.com")
         let create = BuiltInCapabilities.substackNoteCreateV1
         let params = ["viewer": "ada", "text": "One  two\nLast"]
         let preflight = try XCTUnwrap(create.manifest.writePreflightDomJS)
@@ -409,7 +435,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
     }
 
     func testSubstackPreservesDraftsAndRejectsAmbiguousQuotes() async throws {
-        let page = page()
+        let page = page("substack.com")
         let origin = "https://substack.com"
         let params = ["viewer": "ada", "text": "Approved note", "handle": "bob", "noteId": "123", "action": "like"]
         let viewer = """
