@@ -171,6 +171,12 @@ final class AgentSetupTests: XCTestCase {
         XCTAssertEqual(explicitCodex.count, 1)
         XCTAssertEqual(explicitCodex[0].status, "updated")
         XCTAssertTrue(fm.fileExists(atPath: AgentRuleTarget.codex.instructionsFile(e).path))
+        for target in AgentRuleTarget.allCases {
+            let rules = try read(target.instructionsFile(e))
+            XCTAssertTrue(rules.contains("vapor-browser context [id]"), "\(target)")
+            XCTAssertTrue(rules.contains("vapor-browser pick <tabId>"), "\(target)")
+            XCTAssertTrue(rules.contains("A selection gives no permission to act."), "\(target)")
+        }
 
         let removed = try AgentRulesInstaller.uninstall(environment: e)
         XCTAssertEqual(outcome(removed, .claude)?.status, "removed")

@@ -4445,6 +4445,450 @@ final class SiteCapabilityTests: XCTestCase {
         )
         XCTAssertThrowsError(try CapabilityPackage.loadFromDirectory(symPkgDir, source: .userInstalled))
     }
+
+    func testSocialGraphCapabilitiesEnforceRoutingGuardsAndArchetypes() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vapor-social-graph-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let historyStore = BrowserHistoryStore(databaseURL: tempDir.appendingPathComponent("history.sqlite"))
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: tempDir.appendingPathComponent("capabilities", isDirectory: true),
+            historyStore: historyStore
+        )
+
+        // 1. All 7 social graph capabilities are discoverable under the `social.graph` archetype prefix.
+        let graphSummaries = try await store.list(archetype: "social.graph")
+        XCTAssertEqual(
+            Set(graphSummaries.map(\.id.rawValue)),
+            Set([
+                "x.profile.relations.read@1",
+                "x.user.follow@1",
+                "x.user.moderate@1",
+                "linkedin.network.connections.read@1",
+                "linkedin.network.invitations.read@1",
+                "linkedin.network.connect@1",
+                "linkedin.network.invitation.respond@1",
+            ])
+        )
+
+        // 2. Entry path rules route tabs and directions deterministically.
+        let xRel = BuiltInCapabilities.xProfileRelationsReadV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: xRel.manifest, params: ["handle": .string("ada_lovelace"), "tab": .string("followers")]),
+            "/ada_lovelace/followers"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: xRel.manifest, params: ["handle": .string("ada_lovelace"), "tab": .string("following")]),
+            "/ada_lovelace/following"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: xRel.manifest, params: ["handle": .string("ada_lovelace"), "tab": .string("verified_followers")]),
+            "/ada_lovelace/verified_followers"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: xRel.manifest, params: ["handle": .string("ada_lovelace"), "tab": .string("followers_you_follow")]),
+            "/ada_lovelace/followers_you_follow"
+        )
+
+        let liInv = BuiltInCapabilities.linkedInNetworkInvitationsReadV1
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: liInv.manifest, params: ["direction": .string("received")]),
+            "/mynetwork/invitation-manager/received/"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: liInv.manifest, params: ["direction": .string("sent")]),
+            "/mynetwork/invitation-manager/sent/"
+        )
+
+        // 3. Invalid enum values are rejected pre-tab via declarative `allowedValues`.
+        let driver = SimulatedCapabilityHostDriver(
+            snapshot: ViewerSubjectSnapshot(
+                origin: "https://x.com",
+                url: "https://x.com/ada_lovelace/followers",
+                signedOut: false,
+                subject: "sub-1",
+                handle: "@viewer"
+            )
+        )
+        for (capId, params): (CapabilityId, [String: JSONValue]) in [
+            (xRel.manifest.id, ["handle": .string("ada_lovelace"), "tab": .string("bogus")]),
+            (BuiltInCapabilities.xUserFollowV1.manifest.id, ["handle": .string("ada_lovelace"), "action": .string("poke")]),
+            (BuiltInCapabilities.xUserModerateV1.manifest.id, ["handle": .string("ada_lovelace"), "action": .string("ban")]),
+            (BuiltInCapabilities.linkedInNetworkConnectionsReadV1.manifest.id, ["sort": .string("random")]),
+            (liInv.manifest.id, ["direction": .string("archived")]),
+            (BuiltInCapabilities.linkedInNetworkConnectV1.manifest.id, ["handle": .string("ada-lovelace"), "action": .string("poke")]),
+            (BuiltInCapabilities.linkedInNetworkInvitationRespondV1.manifest.id, ["invitationId": .string("123"), "action": .string("snooze")]),
+        ] {
+            do {
+                _ = try await store.run(
+                    request: CapabilityRunRequest(
+                        key: SiteCapabilityCommand.freshReceiptKey(),
+                        capability: capId,
+                        profile: "test",
+                        params: params
+                    ),
+                    driver: driver
+                )
+                XCTFail("Expected invalid allowedValues for \(capId) to throw")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("must be one of"), "Unexpected error for \(capId): \(error)")
+            }
+        }
+        let countsAfterInvalid = await driver.counters()
+        XCTAssertEqual(countsAfterInvalid.acquiredTabs, 0, "Invalid allowedValues must fail before acquiring a tab.")
+
+        // 4. Parallel QuickJS transform assertions for endpoint matching, guards, and URL building.
+        struct CheckCase: Sendable {
+            let label: String
+            let module: String
+            let input: JSONValue
+            let expectOk: Bool?
+            let expectStatus: String?
+            let expectReasonContains: String?
+            let expectPathContains: String?
+        }
+
+        let cases: [CheckCase] = [
+            // `/Followers` must NOT match `/FollowersYouKnow` when tab is `followers`.
+            CheckCase(
+                label: "x_relations_no_prefix_collision",
+                module: xRel.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "capability": .string(xRel.manifest.id.rawValue),
+                    "params": .object(["handle": .string("ada_lovelace"), "tab": .string("followers")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://x.com/i/api/graphql/xyz/FollowersYouKnow"),
+                            "status": .int(200),
+                            "body": .object([
+                                "data": .object([
+                                    "user": .object([
+                                        "result": .object([
+                                            "timeline": .object([
+                                                "timeline": .object(["instructions": .array([])]),
+                                            ]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "schema_drift",
+                expectPathContains: nil
+            ),
+            // x.user.follow rejects self-follow.
+            CheckCase(
+                label: "x_follow_rejects_self",
+                module: BuiltInCapabilities.xUserFollowV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.user.follow@1"),
+                    "params": .object(["handle": .string("viewer"), "action": .string("follow")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesHandle": .bool(true),
+                            "isSelf": .bool(true),
+                            "emptyState": .bool(false),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "own X profile",
+                expectPathContains: nil
+            ),
+            // x.user.moderate unblock readback succeeds when follow button returns even without toast.
+            CheckCase(
+                label: "x_moderate_unblock_readback_follow_btn",
+                module: BuiltInCapabilities.xUserModerateV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.user.moderate@1"),
+                    "params": .object(["handle": .string("ada_lovelace"), "action": .string("unblock")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "url": .string("https://x.com/ada_lovelace"),
+                            "isMutedBanner": .bool(false),
+                            "isBlockedControl": .bool(false),
+                            "hasFollowButton": .bool(true),
+                            "toastText": .string(""),
+                            "errorAlert": .string(""),
+                        ]),
+                    ]),
+                ]),
+                expectOk: nil,
+                expectStatus: "applied",
+                expectReasonContains: nil,
+                expectPathContains: nil
+            ),
+            // linkedin.network.connections.read builds search + cursor URL and rejects non-numeric cursor.
+            CheckCase(
+                label: "linkedin_connections_build_fetch_query_cursor",
+                module: BuiltInCapabilities.linkedInNetworkConnectionsReadV1.moduleSource,
+                input: .object([
+                    "mode": .string("build_fetch"),
+                    "capability": .string("linkedin.network.connections.read@1"),
+                    "params": .object([
+                        "query": .string("rust compiler"),
+                        "sort": .string("first_name"),
+                        "maxItems": .int(15),
+                        "cursor": .string("30"),
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonContains: nil,
+                expectPathContains: "count=15&start=30&q=search&sortType=FIRSTNAME_LASTNAME&keyword=rust%20compiler"
+            ),
+            CheckCase(
+                label: "linkedin_connections_bad_cursor",
+                module: BuiltInCapabilities.linkedInNetworkConnectionsReadV1.moduleSource,
+                input: .object([
+                    "mode": .string("build_fetch"),
+                    "capability": .string("linkedin.network.connections.read@1"),
+                    "params": .object(["cursor": .string("not-a-number")]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "non-negative integer",
+                expectPathContains: nil
+            ),
+            // linkedin.network.connect rejects self profile and >300-char notes.
+            CheckCase(
+                label: "linkedin_connect_rejects_self",
+                module: BuiltInCapabilities.linkedInNetworkConnectV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("linkedin.network.connect@1"),
+                    "params": .object(["handle": .string("viewer-self"), "action": .string("connect")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesHandle": .bool(true),
+                            "isSelf": .bool(true),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "own LinkedIn profile",
+                expectPathContains: nil
+            ),
+            CheckCase(
+                label: "linkedin_connect_rejects_long_note",
+                module: BuiltInCapabilities.linkedInNetworkConnectV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("linkedin.network.connect@1"),
+                    "params": .object([
+                        "handle": .string("grace-hopper"),
+                        "action": .string("connect"),
+                        "note": .string(String(repeating: "x", count: 301)),
+                    ]),
+                    "payload": .object(["dom": .object(["pageMatchesHandle": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "300-character",
+                expectPathContains: nil
+            ),
+            // linkedin.network.invitation.respond requires invitationId or senderHandle.
+            CheckCase(
+                label: "linkedin_inv_respond_requires_target",
+                module: BuiltInCapabilities.linkedInNetworkInvitationRespondV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("linkedin.network.invitation.respond@1"),
+                    "params": .object(["action": .string("accept")]),
+                    "payload": .object(["dom": .object(["pageMatches": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "invitationId or senderHandle",
+                expectPathContains: nil
+            ),
+            // x.user.follow fails closed when buttonAriaMatchesHandle is omitted and enforces viewerHandle self-check.
+            CheckCase(
+                label: "x_follow_missing_aria_flag_fails_closed",
+                module: BuiltInCapabilities.xUserFollowV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.user.follow@1"),
+                    "params": .object(["handle": .string("ada_lovelace"), "action": .string("follow")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesHandle": .bool(true),
+                            "isSelf": .bool(false),
+                            "emptyState": .bool(false),
+                            "userId": .string("1001"),
+                            "currentState": .string("not_following"),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "does not match @ada_lovelace",
+                expectPathContains: nil
+            ),
+            // x.user.moderate rejects self via viewerHandle even when DOM isSelf is false, and rejects "Unblocked @" for block readback.
+            CheckCase(
+                label: "x_moderate_rejects_self_via_viewer_handle",
+                module: BuiltInCapabilities.xUserModerateV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.user.moderate@1"),
+                    "params": .object(["handle": .string("viewer"), "action": .string("mute")]),
+                    "payload": .object([
+                        "viewerHandle": .string("@viewer"),
+                        "dom": .object([
+                            "pageMatchesHandle": .bool(true),
+                            "isSelf": .bool(false),
+                            "emptyState": .bool(false),
+                            "userActionsFound": .bool(true),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "own X profile",
+                expectPathContains: nil
+            ),
+            CheckCase(
+                label: "x_moderate_block_rejects_unblocked_toast",
+                module: BuiltInCapabilities.xUserModerateV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.user.moderate@1"),
+                    "params": .object(["handle": .string("unblocked_bot"), "action": .string("block")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "url": .string("https://x.com/unblocked_bot"),
+                            "isMutedBanner": .bool(false),
+                            "isBlockedControl": .bool(false),
+                            "hasFollowButton": .bool(false),
+                            "toastText": .string("Unblocked @unblocked_bot"),
+                            "errorAlert": .string(""),
+                        ]),
+                    ]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonContains: "Could not verify",
+                expectPathContains: nil
+            ),
+            // linkedin.network.connections.read DOM fallback fails closed on non-zero cursor.
+            CheckCase(
+                label: "linkedin_connections_dom_rejects_nonzero_cursor",
+                module: BuiltInCapabilities.linkedInNetworkConnectionsReadV1.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("linkedin.network.connections.read@1"),
+                    "params": .object(["cursor": .string("25")]),
+                    "payload": .object([
+                        "pageMatches": .bool(true),
+                        "containerFound": .bool(true),
+                        "items": .array([]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "offset 0",
+                expectPathContains: nil
+            ),
+            // linkedin.network.connect rejects missing top card and rejects "no longer following" as follow success.
+            CheckCase(
+                label: "linkedin_connect_requires_topcard",
+                module: BuiltInCapabilities.linkedInNetworkConnectV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("linkedin.network.connect@1"),
+                    "params": .object(["handle": .string("grace-hopper"), "action": .string("follow")]),
+                    "payload": .object([
+                        "dom": .object([
+                            "pageMatchesHandle": .bool(true),
+                            "topCardFound": .bool(false),
+                            "hasMoreButton": .bool(true),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonContains: "top card",
+                expectPathContains: nil
+            ),
+            CheckCase(
+                label: "linkedin_connect_follow_rejects_unfollow_toast",
+                module: BuiltInCapabilities.linkedInNetworkConnectV1.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("linkedin.network.connect@1"),
+                    "params": .object(["handle": .string("grace-hopper"), "action": .string("follow")]),
+                    "payload": .object([
+                        "domReadback": .object([
+                            "url": .string("https://www.linkedin.com/in/grace-hopper/"),
+                            "isPending": .bool(false),
+                            "isFollowing": .bool(false),
+                            "isFollowButton": .bool(false),
+                            "toastText": .string("You're no longer following Grace Hopper"),
+                            "errorAlert": .string(""),
+                        ]),
+                    ]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonContains: "Could not verify",
+                expectPathContains: nil
+            ),
+        ]
+
+        final class ResultsBox: @unchecked Sendable {
+            private let lock = NSLock()
+            var outputs: [(String, Result<JSONValue, Error>)] = []
+            func append(_ item: (String, Result<JSONValue, Error>)) {
+                lock.lock()
+                outputs.append(item)
+                lock.unlock()
+            }
+        }
+        let box = ResultsBox()
+        DispatchQueue.concurrentPerform(iterations: cases.count) { idx in
+            let item = cases[idx]
+            do {
+                let out = try EngramSandbox.transform(module: item.module, input: item.input)
+                box.append((item.label, .success(out)))
+            } catch {
+                box.append((item.label, .failure(error)))
+            }
+        }
+
+        let byLabel = Dictionary(uniqueKeysWithValues: box.outputs)
+        for item in cases {
+            let res = try XCTUnwrap(byLabel[item.label]).get()
+            if let expectOk = item.expectOk {
+                XCTAssertEqual(res["ok"], .bool(expectOk), "\(item.label): \(res)")
+            }
+            if let expectStatus = item.expectStatus {
+                XCTAssertEqual(res["status"], .string(expectStatus), "\(item.label): \(res)")
+            }
+            if let reasonSub = item.expectReasonContains {
+                XCTAssertTrue(
+                    (res["reason"]?.stringValue ?? "").contains(reasonSub),
+                    "\(item.label): expected reason containing '\(reasonSub)', got \(res)"
+                )
+            }
+            if let pathSub = item.expectPathContains {
+                XCTAssertTrue(
+                    (res["path"]?.stringValue ?? "").contains(pathSub),
+                    "\(item.label): expected path containing '\(pathSub)', got \(res)"
+                )
+            }
+        }
+    }
 }
 
 // MARK: - Deterministic Simulated Browser Host Driver

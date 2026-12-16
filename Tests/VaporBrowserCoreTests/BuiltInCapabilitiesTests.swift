@@ -6,9 +6,9 @@ import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
-    func testCatalogContainsThirtyFourValidatedStarterCapabilities() throws {
+    func testCatalogContainsFortyOneValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 34)
+        XCTAssertEqual(packages.count, 41)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -25,6 +25,9 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "x.dm.inbox.read@1",
             "x.dm.thread.read@1",
             "x.dm.send@1",
+            "x.profile.relations.read@1",
+            "x.user.follow@1",
+            "x.user.moderate@1",
             "linkedin.feed.read@1",
             "linkedin.post.read@1",
             "linkedin.profile.read@1",
@@ -43,6 +46,10 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "linkedin.company.invitable.read@1",
             "linkedin.company.invite_followers@1",
             "linkedin.company.post.create@1",
+            "linkedin.network.connections.read@1",
+            "linkedin.network.invitations.read@1",
+            "linkedin.network.connect@1",
+            "linkedin.network.invitation.respond@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]

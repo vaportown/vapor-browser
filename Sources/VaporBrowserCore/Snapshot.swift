@@ -712,7 +712,7 @@ public enum VaporSkillDocument {
 
     Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-    Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, and `linkedin.company.post.create@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
+    Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, `x.dm.send@1`, `x.profile.relations.read@1`, `x.user.follow@1`, and `x.user.moderate@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, `linkedin.company.post.create@1`, `linkedin.network.connections.read@1`, `linkedin.network.invitations.read@1`, `linkedin.network.connect@1`, and `linkedin.network.invitation.respond@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
 
     ```bash
     vapor-browser op list [--domain x | --domain linkedin] [--archetype social.dm]
@@ -726,6 +726,7 @@ public enum VaporSkillDocument {
     vapor-browser op run x.notifications.read@1 --profile x --params '{"filter":"mentions"}'
     vapor-browser op run x.dm.inbox.read@1 --profile x --params '{"maxItems":20}'
     vapor-browser op run x.dm.thread.read@1 --profile x --params '{"conversationId":"100000001-200000002"}'
+    vapor-browser op run x.profile.relations.read@1 --profile x --params '{"handle":"vaportownco","tab":"followers","maxItems":25}'
     vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
     vapor-browser op run linkedin.search.read@1 --profile linkedin --params '{"query":"rust engineer","tab":"people"}'
     vapor-browser op run linkedin.profile.read@1 --profile linkedin --params '{"handle":"ada-lovelace","tab":"posts"}'
@@ -733,16 +734,22 @@ public enum VaporSkillDocument {
     vapor-browser op run linkedin.company.list@1 --profile linkedin
     vapor-browser op run linkedin.company.followers.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":20}'
     vapor-browser op run linkedin.company.invitable.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":25}'
+    vapor-browser op run linkedin.network.connections.read@1 --profile linkedin --params '{"maxItems":25,"sort":"recent"}'
+    vapor-browser op run linkedin.network.invitations.read@1 --profile linkedin --params '{"direction":"received","maxItems":25}'
     vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
     vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
     vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png
     vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"ada_lovelace","text":"Hi there"}'
+    vapor-browser op prepare x.user.follow@1 --profile x --params '{"handle":"ada_lovelace","action":"follow"}'
+    vapor-browser op prepare x.user.moderate@1 --profile x --params '{"handle":"ada_lovelace","action":"mute"}'
     vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Ship notes"}' --attach ./demo.png
     vapor-browser op prepare linkedin.comment.create@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","text":"Details below"}'
     vapor-browser op prepare linkedin.post.engage@1 --profile linkedin --params '{"postUrn":"urn:li:activity:123","action":"save"}'
     vapor-browser op prepare linkedin.dm.send@1 --profile linkedin --params '{"threadId":"2-MTcwMDAwMDAwMDAwMA==","text":"Hi there"}'
     vapor-browser op prepare linkedin.company.invite_followers@1 --profile linkedin --params '{"companyId":"1000001","profileIds":"ACoAA0000000002"}'
     vapor-browser op prepare linkedin.company.post.create@1 --profile linkedin --params '{"companyId":"1000001","text":"Release update"}' --attach ./demo.png
+    vapor-browser op prepare linkedin.network.connect@1 --profile linkedin --params '{"handle":"grace-hopper","action":"connect","note":"Enjoyed your compiler notes"}'
+    vapor-browser op prepare linkedin.network.invitation.respond@1 --profile linkedin --params '{"invitationId":"7500000000000000001","action":"accept"}'
     vapor-browser op confirm <planId>
     ```
 

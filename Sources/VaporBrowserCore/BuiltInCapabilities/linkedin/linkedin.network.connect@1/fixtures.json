@@ -1,0 +1,193 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "connectModalFlow": "send_without_note",
+        "handle": "grace-hopper",
+        "uiFlow": "direct_connect"
+      },
+      "summaryDetail": "Connect with Grace Hopper (/in/grace-hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_connect_direct_ok",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "hasDirectConnect": true,
+        "hasMoreButton": true,
+        "isConnected": false,
+        "isPending": false,
+        "pageMatchesHandle": true,
+        "profileName": "Grace Hopper",
+        "topCardFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "connectModalFlow": "send_with_note",
+        "handle": "grace-hopper",
+        "uiFlow": "more_connect"
+      },
+      "summaryDetail": "Connect with Grace Hopper (/in/grace-hopper) with note: \"Enjoyed your compiler talk!\""
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_connect_with_note_ok",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper",
+      "note": "Enjoyed your compiler talk!"
+    },
+    "rawPayload": {
+      "dom": {
+        "hasDirectConnect": false,
+        "hasMoreButton": true,
+        "isConnected": false,
+        "isPending": false,
+        "pageMatchesHandle": true,
+        "profileName": "Grace Hopper",
+        "topCardFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "note is only supported when action is connect."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_note_rejected_for_follow",
+    "params": {
+      "action": "follow",
+      "handle": "grace-hopper",
+      "note": "Hi"
+    },
+    "rawPayload": {
+      "dom": {
+        "pageMatchesHandle": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A connection invitation to Grace Hopper is already pending."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_already_pending_rejected",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "isPending": true,
+        "pageMatchesHandle": true,
+        "profileName": "Grace Hopper",
+        "topCardFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "connect",
+        "handle": "grace-hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_connect_applied",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isPending": true,
+        "toastText": "",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn rejected connect: You've reached the weekly invitation limit",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_rejects_weekly_limit_toast",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": false,
+        "toastText": "You've reached the weekly invitation limit",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unfollow",
+        "handle": "grace-hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_no_longer_following_toast",
+    "params": {
+      "action": "unfollow",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": false,
+        "toastText": "You're no longer following Grace Hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn reported an error while positive signals were also observed: You've reached the weekly invitation limit",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflict_dom_and_error_toast_returns_unknown",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "You've reached the weekly invitation limit",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": true,
+        "toastText": "You've reached the weekly invitation limit",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  }
+]

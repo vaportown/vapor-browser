@@ -26,7 +26,7 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At 5cdea53, vlint 0.9.2 mapped 16 journeys and 54 steps. Both replay commands passed offscreen. The two sets of 21 PNGs matched the map exactly. The native picker tested initial hover, review at 560 points, a replaced control, and cancellation. The tab and handoff checks retained their prior captures.",
+    "evidence": "Tree 4160ca32 passed all 16 offscreen journeys under vlint 0.9.2 with Xcode. Compared all 54 steps, the seven desktop and nine handoff commands, and the specification bindings. All 42 expected images were present in their respective fresh output directories. The picker exercised keyboard navigation, review, changes to the page, and cancellation.",
     "fingerprint": "a55c5198df13081d1404ac16bf983b5772b49ce3fc7009db6d238aa6c350e28e"
   },
   "browser.mcp-config": {
@@ -56,7 +56,7 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At 5cdea53, LoginHandoff opens a persistent tab and passes the returned ID to show. The private login fixture, StoreIdTests, LifecycleTests, and dispatcher tests passed. Three synthetic WebKit tabs confirmed that work and padded work share a UUIDv5 while staging has its own. A fresh ref and epoch updated the second tab. Both diagrams and the skill match WebKitEngine and the per-tab temporary store.",
+    "evidence": "Tree 4160ca32 passed StoreIdTests, LoginHandoffTests, and the ephemeral ledger and dispatcher cases. The private CLI fixture exercised local startup and the login route. Three synthetic WebKit tabs gave distinct IDs. Work and the padded name shared the expected UUIDv5 and staging had its own. A fresh snapshot and its ref and epoch changed only the second tab. Compared CLI and MCP open, show, the diagrams, and the skill with the profile configuration.",
     "fingerprint": "22e9d3ec1f5a6d81439ba24f6ac6e7ff8ede911316b6b017ac0243d540960ba8"
   },
   "browser.review": {
@@ -80,19 +80,19 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At 5cdea53, AgentSetupTests and SnapshotTests passed, including blocked paths, prior skills, edited rules, symlinks, and hard links. The embedded skill matched SKILL.md. In an isolated home with custom Claude and Codex paths, preview left all files alone, setup replaced the previous skill, Antigravity used always_on, and uninstall preserved manual edits. A second run removed the unedited copies.",
-    "fingerprint": "5a316865e00a447372c235bf0eaee987e414685ed6bd751ff0e53ba2976d5bb4"
+    "evidence": "Tree 4160ca32 passed AgentSetupTests and SnapshotTests, including default and custom roots, prior releases, blocked paths, symlinks, hard links, and user edits. The embedded skill matched SKILL.md. Upgrading the 0.9.11 skill in a disposable home kept dry runs read-only and put the context and pick commands in all three rule files. Verified the Antigravity trigger, preservation of edited files, and removal of managed files.",
+    "fingerprint": "a4b6c9abfe14c71e03421d5ceac207ec693ae57e43c2d14af9ed4e13adf00363"
   },
   "browser.tab-limits": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At a69a55d, serve, TabReaperPolicy, and the skill agree on 127.0.0.1 port 7846, 16 tabs, and a 30-minute idle timeout. LifecycleTests covered idle expiry, zero timeout, capacity, minimized and busy tabs, and both pressure levels. Hiding the window, confirming a pick, and resolving one reference refresh activity. Listing tabs and polling previews leave it alone. The picker tests passed on three native runs, including a replacement after confirmation and cancellation.",
+    "evidence": "Tree 4160ca32 passed LifecycleTests on capacity, failures, idle expiry, both pressure levels, and zero and positive timeouts. Serve and the skill agree with the engine on loopback port 7846, 16 tabs, and 30 minutes. Reviewed the active and minimized handoff paths. Confirming a pick and resolving a reference refresh activity. A passive preview and a session list leave idle time alone.",
     "fingerprint": "4673fdc06de8f97b426bfcb84aca7f7eeb33e8280e224d1936cdcb61e049c7be"
   },
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At 5cdea53, McpDispatcherTests passed. An isolated daemon returned the same 29 names for tools/list over stdio and HTTP, matching the README table, count, and FAQ. Both transports listed the two synthetic work tabs. Local browser_context resolved the linked document over stdio after a provider change and refused a different session.",
+    "evidence": "Tree 4160ca32 passed McpDispatcherTests. An isolated WebKit fixture reported the same 29 names in tools/list on both stdio and HTTP, matching the README table and FAQ. Both transports listed the sample work tabs. The local stdio context command resolved the same document after a provider change and refused an unrelated wrapper.",
     "fingerprint": "5b2ec1b3c874b884436005cedcb26e6033f5100414daf50de099956735f2ab0f"
   },
   "browser.update-idle": {

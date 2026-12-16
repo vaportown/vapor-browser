@@ -1,0 +1,73 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "direction": "received",
+      "items": [
+        {
+          "direction": "received",
+          "handle": "grace-hopper",
+          "headline": "Compiler Architect",
+          "invitationId": "7500000000000000001",
+          "mutualConnections": "Ada Lovelace and 4 other mutual connections",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "received_invitations_ok",
+    "params": {
+      "direction": "received",
+      "maxItems": 25
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "direction": "received",
+          "handle": "grace-hopper",
+          "headline": "Compiler Architect",
+          "invitationId": "7500000000000000001",
+          "mutualConnections": "Ada Lovelace and 4 other mutual connections",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ],
+      "pageMatches": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "direction": "sent",
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "sent_invitations_empty_ok",
+    "params": {
+      "direction": "sent"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatches": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on the requested invitation manager view."
+    },
+    "mode": "project_dom",
+    "name": "wrong_page_fails_closed",
+    "params": {
+      "direction": "received"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatches": false
+    }
+  }
+]

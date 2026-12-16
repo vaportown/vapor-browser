@@ -1,0 +1,133 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "dispatchMode": "menu_mute",
+        "handle": "grace_hopper",
+        "needsConfirm": "false",
+        "userId": "20001"
+      },
+      "summaryDetail": "Mute @grace_hopper (Grace Hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_mute_ok",
+    "params": {
+      "action": "mute",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "displayName": "Grace Hopper",
+        "emptyState": false,
+        "hasHeaderUnblock": false,
+        "isBlocked": false,
+        "isMuted": false,
+        "isSelf": false,
+        "pageMatchesHandle": true,
+        "userActionsFound": true,
+        "userId": "20001"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "dispatchMode": "header_unblock",
+        "handle": "grace_hopper",
+        "needsConfirm": "true",
+        "userId": "20001"
+      },
+      "summaryDetail": "Unblock @grace_hopper (Grace Hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_unblock_header_ok",
+    "params": {
+      "action": "unblock",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "displayName": "Grace Hopper",
+        "emptyState": false,
+        "hasHeaderUnblock": true,
+        "isBlocked": true,
+        "isMuted": false,
+        "isSelf": false,
+        "pageMatchesHandle": true,
+        "userActionsFound": true,
+        "userId": "20001"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "@grace_hopper is already muted."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_already_muted_rejected",
+    "params": {
+      "action": "mute",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "emptyState": false,
+        "isBlocked": false,
+        "isMuted": true,
+        "isSelf": false,
+        "pageMatchesHandle": true,
+        "userActionsFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "block",
+        "handle": "grace_hopper",
+        "url": "https://x.com/grace_hopper"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_block_applied",
+    "params": {
+      "action": "block",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "isBlockedControl": true,
+        "toastText": "Blocked @grace_hopper",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether mute succeeded for @grace_hopper.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_mute_rejects_unmuted_toast",
+    "params": {
+      "action": "mute",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "hasFollowButton": false,
+        "isBlockedControl": false,
+        "isMutedBanner": false,
+        "toastText": "Unmuted @grace_hopper",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
+  }
+]
