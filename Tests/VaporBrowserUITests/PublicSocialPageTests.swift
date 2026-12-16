@@ -16,30 +16,45 @@ final class PublicSocialPageTests: XCTestCase {
 
     func testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs() async throws {
         NativeTestApplication.start()
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), configuration: config)
-        defer { view.stopLoading() }
+        // Start the two independent pages together. Keeping one view per origin
+        // avoids a WebKit process swap part way through the fixture sequence.
+        let origins = try [BuiltInCapabilities.instagramProfileReadV1, BuiltInCapabilities.threadsProfileReadV1]
+            .map { try XCTUnwrap($0.manifest.allowedOrigins.first) }
+        let loaded = expectation(description: "Both offscreen profiles loaded")
+        loaded.expectedFulfillmentCount = origins.count
+        let navigation = PageLoad(loaded)
+        var pages: [String: WKWebView] = [:]
+        defer {
+            withExtendedLifetime(navigation) {
+                for view in pages.values {
+                    view.navigationDelegate = nil
+                    view.stopLoading()
+                }
+            }
+        }
+        for origin in origins {
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), configuration: config)
+            pages[origin] = view
+            view.navigationDelegate = navigation
+            view.loadSimulatedRequest(URLRequest(url: try XCTUnwrap(URL(string: origin))), responseHTML: """
+                <!doctype html><meta charset="utf-8">
+                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+                <link rel="canonical" href="/"><body></body>
+                """)
+        }
+        await fulfillment(of: [loaded], timeout: 5)
+        XCTAssertEqual(pages.count, 2)
 
         func check(_ package: CapabilityPackage, _ name: String, _ html: String) async throws {
             let manifest = package.manifest
             let id = manifest.id.rawValue
             let sample = try XCTUnwrap(package.fixtures.first { $0.name == name }, id)
             let path = try XCTUnwrap(SiteCapabilityStore.resolveEntryPath(manifest: manifest, params: sample.params))
-            let url = try XCTUnwrap(URL(string: manifest.allowedOrigins[0] + path))
-            // Only the first page per site needs a navigation. Subsequent fixtures exercise in-place route changes.
-            if view.url?.host != url.host {
-                let loaded = expectation(description: id)
-                let navigation = PageLoad(loaded)
-                view.navigationDelegate = navigation
-                defer { withExtendedLifetime(navigation) { view.navigationDelegate = nil } }
-                view.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
-                    <!doctype html><meta charset="utf-8">
-                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-                    <link rel="canonical" href="\(url.absoluteString)"><body></body>
-                    """)
-                await fulfillment(of: [loaded], timeout: 5)
-            }
+            let origin = try XCTUnwrap(manifest.allowedOrigins.first)
+            let view = try XCTUnwrap(pages[origin])
+            XCTAssertEqual(view.url?.host, URL(string: origin)?.host)
             let selector = try XCTUnwrap(manifest.rung2Steps.first?.locator?.cssSelector)
             let ready = try await view.callAsyncJavaScript("""
                 history.replaceState(null, '', path);
