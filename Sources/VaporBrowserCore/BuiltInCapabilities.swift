@@ -7,7 +7,9 @@ import Foundation
 /// Loaded from bundled 3-file packages (`manifest.json`, `project.js`, `fixtures.json`)
 /// indexed by `BuiltInCapabilities/catalog.json`.
 public enum BuiltInCapabilities {
+    #if canImport(Darwin)
     private final class BundleMarker: NSObject {}
+    #endif
 
     private struct CatalogIndex: Decodable {
         let schemaVersion: Int
@@ -114,7 +116,11 @@ public enum BuiltInCapabilities {
             searchCandidates.append(contentsOf: candidates(in: parentResources))
         }
         #if canImport(Darwin)
-        let markerBundleDir = Bundle(for: BundleMarker.self).bundleURL.deletingLastPathComponent()
+        let markerBundle = Bundle(for: BundleMarker.self)
+        if let markerResourceURL = markerBundle.resourceURL {
+            searchCandidates.append(contentsOf: candidates(in: markerResourceURL))
+        }
+        let markerBundleDir = markerBundle.bundleURL.deletingLastPathComponent()
         searchCandidates.append(contentsOf: candidates(in: markerBundleDir))
         #endif
 

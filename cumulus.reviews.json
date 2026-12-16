@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated shippedSkillDigests for 0.9.9 with byte-identical SKILL.md and VaporSkillDocument.markdown; AgentSetupTests passed.",
-    "fingerprint": "cd555a0b49680ff10759e188f7cb4dacd48e4dc1ea0215cec27410b37d765864"
+    "evidence": "Updated shippedSkillDigests for 0.9.10 with byte-identical SKILL.md and VaporSkillDocument.markdown; AgentSetupTests passed.",
+    "fingerprint": "dd8706587ed9fa6e6634b0b5462be7faa410181333e613bbd5d3d5bb5e80b0ef"
   },
   "browser.tab-limits": {
     "assessment": "supported",

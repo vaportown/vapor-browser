@@ -503,264 +503,288 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         origin: String,
         steps: [CapabilityUIStep],
         params: [String: JSONValue],
-        attachments: [CapabilityAttachment],
-        allowRepeatGroup: Bool = true
+        attachments: [CapabilityAttachment]
     ) async throws -> Int {
-        var executedCount = 0
         var usedFilePickerSuppression = false
         do {
-            for step in steps {
-                if !Self.shouldRunStep(step, params: params) {
-                    continue
-                }
-                if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
-                    continue
-                }
-                let presentSel = step.whenSelectorPresent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let absentSel = step.whenSelectorAbsent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if step.kind != .navigate || !presentSel.isEmpty || !absentSel.isEmpty {
-                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                }
-                if !presentSel.isEmpty {
-                    let isPresent = try await hasVisibleSelector(tabId: tabId, selector: presentSel)
-                    if !isPresent {
-                        continue
-                    }
-                }
-                if !absentSel.isEmpty {
-                    let isPresent = try await hasVisibleSelector(tabId: tabId, selector: absentSel)
-                    if isPresent {
-                        continue
-                    }
-                }
-
-                switch step.kind {
-                case .navigate:
-                    guard allowRepeatGroup else {
-                        throw SiteCapabilityProblem("Navigate UI step is not permitted inside a repeat_group.")
-                    }
-                    guard let template = step.pathTemplate else {
-                        throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
-                    }
-                    let expandedPath = try Self.expandPathTemplate(template, params: params)
-                    let destination = origin + expandedPath
-                    guard let destinationURL = URL(string: destination),
-                          (try? LearnedWorkflow.origin(of: destinationURL)) == origin
-                    else {
-                        throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
-                    }
-                    _ = try await engine.navigate(tabId: tabId, url: destination)
-                    if let settleMs = step.settleMs, settleMs > 0 {
-                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
-                    }
-
-                case .waitFor:
-                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                        throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
-                    }
-                    let locator = try Self.resolveLocator(rawLocator, params: params)
-                    let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
-                    let locatorJSON = try Self.encodeJSONString(locator)
-                    let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
-                    var matched = false
-                    while true {
-                        try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                        let found = try await engine.withBusyTab(tabId: tabId) { tab in
-                            let raw = try await tab.webView.callAsyncJavaScript(
-                                Self.uiStepActionJS,
-                                arguments: [
-                                    "actionKind": "wait_for",
-                                    "locatorJSON": locatorJSON,
-                                    "valueText": "",
-                                ],
-                                in: nil,
-                                contentWorld: .world(name: Self.isolatedWorldName)
-                            )
-                            guard let text = raw as? String,
-                                  let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
-                            else {
-                                return false
-                            }
-                            return env.ok && (env.matched == true)
-                        }
-                        if found {
-                            matched = true
-                            break
-                        }
-                        if ContinuousClock.now >= deadline {
-                            break
-                        }
-                        try await Task.sleep(for: .milliseconds(80))
-                    }
-                    if !matched {
-                        throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
-                    }
-                    if let settleMs = step.settleMs, settleMs > 0 {
-                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
-                    }
-
-                case .scroll:
-                    let direction = (step.value?.isEmpty == false) ? step.value! : "down"
-                    let count = Self.resolveScrollCount(step: step, params: params)
-                    let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
-                    let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
-                    let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
-                    _ = try await engine.scroll(
-                        request: ScrollRequest(
-                            tabId: tabId,
-                            direction: direction,
-                            pages: pages,
-                            count: count,
-                            selector: resolvedSelector,
-                            countSelector: nil,
-                            settleMs: settleMs
-                        )
-                    )
-
-                case .click:
-                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                        throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
-                    }
-                    let usesItemPlaceholder = Self.locatorUsesItemPlaceholder(rawLocator)
-                    if let rawParamName = step.paramName {
-                        let paramName = rawParamName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard (1...48).contains(paramName.utf8.count),
-                              paramName.utf8.allSatisfy({
-                                  (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
-                              })
-                        else {
-                            throw SiteCapabilityProblem("Invalid paramName '\(rawParamName)' for multi-item UI click step.")
-                        }
-                        guard usesItemPlaceholder else {
-                            throw SiteCapabilityProblem("UI click step with paramName '\(paramName)' requires a {{item}} placeholder in its SemanticLocator.")
-                        }
-                        let items = try Self.resolveMultiClickItems(paramName: paramName, params: params)
-                        let actionKind = step.suppressFilePicker == true ? "click_suppress_file_picker" : "click"
-                        if step.suppressFilePicker == true {
-                            usedFilePickerSuppression = true
-                        }
-                        for item in items {
-                            var itemParams = params
-                            itemParams["item"] = .string(item)
-                            let itemLocator = try Self.resolveLocator(rawLocator, params: itemParams)
-                            try await performDOMStep(
-                                tabId: tabId,
-                                actionKind: actionKind,
-                                locator: itemLocator,
-                                valueText: "",
-                                settleMs: step.settleMs ?? 80
-                            )
-                            try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                        }
-                    } else {
-                        guard !usesItemPlaceholder || !allowRepeatGroup else {
-                            throw SiteCapabilityProblem("UI click locator uses {{item}} placeholder without paramName.")
-                        }
-                        let locator = try Self.resolveLocator(rawLocator, params: params)
-                        if step.suppressFilePicker == true {
-                            usedFilePickerSuppression = true
-                        }
-                        try await performDOMStep(
-                            tabId: tabId,
-                            actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
-                            locator: locator,
-                            valueText: "",
-                            settleMs: step.settleMs ?? 80
-                        )
-                    }
-
-                case .fill:
-                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                        throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
-                    }
-                    let locator = try Self.resolveLocator(rawLocator, params: params)
-                    let fillValue = try Self.resolveFillText(step: step, params: params)
-                    try await performDOMStep(
-                        tabId: tabId,
-                        actionKind: "fill",
-                        locator: locator,
-                        valueText: fillValue,
-                        settleMs: step.settleMs ?? 50
-                    )
-
-                case .press:
-                    let resolvedLocator = try step.locator.map { try Self.resolveLocator($0, params: params) }
-                    let keyName = Self.resolvePressKey(step: step, params: params)
-                    try await performDOMStep(
-                        tabId: tabId,
-                        actionKind: "press",
-                        locator: resolvedLocator,
-                        valueText: keyName,
-                        settleMs: step.settleMs ?? 80
-                    )
-
-                case .attachFiles:
-                    guard !attachments.isEmpty else {
-                        continue
-                    }
-                    guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
-                        throw SiteCapabilityProblem("UI attach_files step requires a SemanticLocator.")
-                    }
-                    let locator = try Self.resolveLocator(rawLocator, params: params)
-                    try await performAttachFilesStep(
-                        tabId: tabId,
-                        origin: origin,
-                        locator: locator,
-                        attachments: attachments,
-                        readySelector: step.value,
-                        timeoutMs: step.timeoutMs ?? 20_000,
-                        settleMs: step.settleMs ?? 800
-                    )
-
-                case .repeatGroup:
-                    guard allowRepeatGroup else {
-                        throw SiteCapabilityProblem("Nested repeat_group UI steps are not permitted.")
-                    }
-                    guard let rawParamName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                          (1...48).contains(rawParamName.utf8.count),
-                          rawParamName.utf8.allSatisfy({
-                              (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
-                          })
-                    else {
-                        throw SiteCapabilityProblem("UI repeat_group step requires a valid alphanumeric/underscore paramName.")
-                    }
-                    guard let childSteps = step.steps, (1...8).contains(childSteps.count) else {
-                        throw SiteCapabilityProblem("UI repeat_group step requires between 1 and 8 child steps.")
-                    }
-                    let items = try Self.resolveRepeatGroupItems(paramName: rawParamName, params: params)
-                    for (idx, item) in items.enumerated() {
-                        var iterParams = params
-                        iterParams["item"] = .string(item)
-                        iterParams["index"] = .string("\(idx)")
-                        iterParams["index1"] = .string("\(idx + 1)")
-                        iterParams["isFirst"] = .string(idx == 0 ? "true" : "false")
-                        iterParams["isLast"] = .string(idx == items.count - 1 ? "true" : "false")
-                        _ = try await executeSteps(
-                            tabId: tabId,
-                            origin: origin,
-                            steps: childSteps,
-                            params: iterParams,
-                            attachments: attachments,
-                            allowRepeatGroup: false
-                        )
-                        try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                    }
-                    if let settleMs = step.settleMs, settleMs > 0 {
-                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
-                    }
-                }
-
-                executedCount += 1
-                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+            let executedCount = try await executeStepsLoop(
+                tabId: tabId,
+                origin: origin,
+                steps: steps,
+                params: params,
+                attachments: attachments,
+                usedFilePickerSuppression: &usedFilePickerSuppression,
+                allowRepeatGroup: true
+            )
+            if usedFilePickerSuppression {
+                await cleanupFilePickerSuppression(tabId: tabId)
             }
+            return executedCount
         } catch {
             if usedFilePickerSuppression {
                 await cleanupFilePickerSuppression(tabId: tabId)
             }
             throw error
         }
-        if usedFilePickerSuppression {
-            await cleanupFilePickerSuppression(tabId: tabId)
+    }
+
+    private func executeStepsLoop(
+        tabId: String,
+        origin: String,
+        steps: [CapabilityUIStep],
+        params: [String: JSONValue],
+        attachments: [CapabilityAttachment],
+        usedFilePickerSuppression: inout Bool,
+        allowRepeatGroup: Bool
+    ) async throws -> Int {
+        var executedCount = 0
+        for step in steps {
+            if !Self.shouldRunStep(step, params: params) {
+                continue
+            }
+            if step.onlyWhenAttachmentsPresent == true && attachments.isEmpty {
+                continue
+            }
+            let presentSel = step.whenSelectorPresent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let absentSel = step.whenSelectorAbsent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if step.kind != .navigate || !presentSel.isEmpty || !absentSel.isEmpty {
+                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+            }
+            if !presentSel.isEmpty {
+                let isPresent = try await hasVisibleSelector(tabId: tabId, selector: presentSel)
+                if !isPresent {
+                    continue
+                }
+            }
+            if !absentSel.isEmpty {
+                let isPresent = try await hasVisibleSelector(tabId: tabId, selector: absentSel)
+                if isPresent {
+                    continue
+                }
+            }
+
+            switch step.kind {
+            case .navigate:
+                guard allowRepeatGroup else {
+                    throw SiteCapabilityProblem("Navigate UI step is not permitted inside a repeat_group.")
+                }
+                guard let template = step.pathTemplate else {
+                    throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
+                }
+                let expandedPath = try Self.expandPathTemplate(template, params: params)
+                let destination = origin + expandedPath
+                guard let destinationURL = URL(string: destination),
+                      (try? LearnedWorkflow.origin(of: destinationURL)) == origin
+                else {
+                    throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
+                }
+                _ = try await engine.navigate(tabId: tabId, url: destination)
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
+
+            case .waitFor:
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI wait_for step requires a SemanticLocator.")
+                }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
+                let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
+                let locatorJSON = try Self.encodeJSONString(locator)
+                let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
+                var matched = false
+                while true {
+                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                    let found = try await engine.withBusyTab(tabId: tabId) { tab in
+                        let raw = try await tab.webView.callAsyncJavaScript(
+                            Self.uiStepActionJS,
+                            arguments: [
+                                "actionKind": "wait_for",
+                                "locatorJSON": locatorJSON,
+                                "valueText": "",
+                            ],
+                            in: nil,
+                            contentWorld: .world(name: Self.isolatedWorldName)
+                        )
+                        guard let text = raw as? String,
+                              let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
+                        else {
+                            return false
+                        }
+                        return env.ok && (env.matched == true)
+                    }
+                    if found {
+                        matched = true
+                        break
+                    }
+                    if ContinuousClock.now >= deadline {
+                        break
+                    }
+                    try await Task.sleep(for: .milliseconds(80))
+                }
+                if !matched {
+                    throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
+                }
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
+
+            case .scroll:
+                let direction = (step.value?.isEmpty == false) ? step.value! : "down"
+                let count = Self.resolveScrollCount(step: step, params: params)
+                let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
+                let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
+                let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
+                _ = try await engine.scroll(
+                    request: ScrollRequest(
+                        tabId: tabId,
+                        direction: direction,
+                        pages: pages,
+                        count: count,
+                        selector: resolvedSelector,
+                        countSelector: nil,
+                        settleMs: settleMs
+                    )
+                )
+
+            case .click:
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
+                }
+                let usesItemPlaceholder = Self.locatorUsesItemPlaceholder(rawLocator)
+                if let rawParamName = step.paramName {
+                    guard allowRepeatGroup else {
+                        throw SiteCapabilityProblem("Multi-item click step with paramName is not permitted inside a repeat_group.")
+                    }
+                    let paramName = rawParamName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard (1...48).contains(paramName.utf8.count),
+                          paramName.utf8.allSatisfy({
+                              (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
+                          })
+                    else {
+                        throw SiteCapabilityProblem("Invalid paramName '\(rawParamName)' for multi-item UI click step.")
+                    }
+                    guard usesItemPlaceholder else {
+                        throw SiteCapabilityProblem("UI click step with paramName '\(paramName)' requires a {{item}} placeholder in its SemanticLocator.")
+                    }
+                    let items = try Self.resolveMultiClickItems(paramName: paramName, params: params)
+                    let actionKind = step.suppressFilePicker == true ? "click_suppress_file_picker" : "click"
+                    if step.suppressFilePicker == true {
+                        usedFilePickerSuppression = true
+                    }
+                    for item in items {
+                        var itemParams = params
+                        itemParams["item"] = .string(item)
+                        let itemLocator = try Self.resolveLocator(rawLocator, params: itemParams)
+                        try await performDOMStep(
+                            tabId: tabId,
+                            actionKind: actionKind,
+                            locator: itemLocator,
+                            valueText: "",
+                            settleMs: step.settleMs ?? 80
+                        )
+                        try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                    }
+                } else {
+                    guard !usesItemPlaceholder || !allowRepeatGroup else {
+                        throw SiteCapabilityProblem("UI click locator uses {{item}} placeholder without paramName.")
+                    }
+                    let locator = try Self.resolveLocator(rawLocator, params: params)
+                    if step.suppressFilePicker == true {
+                        usedFilePickerSuppression = true
+                    }
+                    try await performDOMStep(
+                        tabId: tabId,
+                        actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
+                        locator: locator,
+                        valueText: "",
+                        settleMs: step.settleMs ?? 80
+                    )
+                }
+
+            case .fill:
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI fill step requires a SemanticLocator.")
+                }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
+                let fillValue = try Self.resolveFillText(step: step, params: params)
+                try await performDOMStep(
+                    tabId: tabId,
+                    actionKind: "fill",
+                    locator: locator,
+                    valueText: fillValue,
+                    settleMs: step.settleMs ?? 50
+                )
+
+            case .press:
+                let resolvedLocator = try step.locator.map { try Self.resolveLocator($0, params: params) }
+                let keyName = Self.resolvePressKey(step: step, params: params)
+                try await performDOMStep(
+                    tabId: tabId,
+                    actionKind: "press",
+                    locator: resolvedLocator,
+                    valueText: keyName,
+                    settleMs: step.settleMs ?? 80
+                )
+
+            case .attachFiles:
+                guard !attachments.isEmpty else {
+                    continue
+                }
+                guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
+                    throw SiteCapabilityProblem("UI attach_files step requires a SemanticLocator.")
+                }
+                let locator = try Self.resolveLocator(rawLocator, params: params)
+                try await performAttachFilesStep(
+                    tabId: tabId,
+                    origin: origin,
+                    locator: locator,
+                    attachments: attachments,
+                    readySelector: step.value,
+                    timeoutMs: step.timeoutMs ?? 20_000,
+                    settleMs: step.settleMs ?? 800
+                )
+
+            case .repeatGroup:
+                guard allowRepeatGroup else {
+                    throw SiteCapabilityProblem("Nested repeat_group UI steps are not permitted.")
+                }
+                guard let rawParamName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      (1...48).contains(rawParamName.utf8.count),
+                      rawParamName.utf8.allSatisfy({
+                          (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
+                      })
+                else {
+                    throw SiteCapabilityProblem("UI repeat_group step requires a valid alphanumeric/underscore paramName.")
+                }
+                guard let childSteps = step.steps, (1...8).contains(childSteps.count) else {
+                    throw SiteCapabilityProblem("UI repeat_group step requires between 1 and 8 child steps.")
+                }
+                let items = try Self.resolveRepeatGroupItems(paramName: rawParamName, params: params)
+                for (idx, item) in items.enumerated() {
+                    var iterParams = params
+                    iterParams["item"] = .string(item)
+                    iterParams["index"] = .string("\(idx)")
+                    iterParams["index1"] = .string("\(idx + 1)")
+                    iterParams["isFirst"] = .string(idx == 0 ? "true" : "false")
+                    iterParams["isLast"] = .string(idx == items.count - 1 ? "true" : "false")
+                    _ = try await executeStepsLoop(
+                        tabId: tabId,
+                        origin: origin,
+                        steps: childSteps,
+                        params: iterParams,
+                        attachments: attachments,
+                        usedFilePickerSuppression: &usedFilePickerSuppression,
+                        allowRepeatGroup: false
+                    )
+                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                }
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
+            }
+
+            executedCount += 1
+            try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
         }
         return executedCount
     }
@@ -802,7 +826,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         else {
             return true
         }
-        guard let rawVal = params[whenParam], let actual = scalarString(from: rawVal) else {
+        guard let rawVal = params[whenParam] else {
+            return false
+        }
+        if case .array(let items) = rawVal {
+            guard step.whenEquals == nil else {
+                return false
+            }
+            return !items.isEmpty
+        }
+        guard let actual = scalarString(from: rawVal) else {
             return false
         }
         if let expected = step.whenEquals {

@@ -89,9 +89,9 @@ fi
 
 CORE_CAPS_DIR=""
 for candidate in \
+    "$REPO_ROOT/Sources/VaporBrowserCore/BuiltInCapabilities" \
     "$(dirname "$BINARY_PATH")/vapor-browser_VaporBrowserCore.bundle/Contents/Resources/BuiltInCapabilities" \
-    "$(dirname "$BINARY_PATH")/vapor-browser_VaporBrowserCore.bundle/BuiltInCapabilities" \
-    "$REPO_ROOT/Sources/VaporBrowserCore/BuiltInCapabilities"; do
+    "$(dirname "$BINARY_PATH")/vapor-browser_VaporBrowserCore.bundle/BuiltInCapabilities"; do
     if [[ -f "$candidate/catalog.json" ]]; then
         CORE_CAPS_DIR="$candidate"
         break
@@ -142,7 +142,8 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$FRAMEWORKS_DIR"
 install -m 755 "$BINARY_PATH" "$MACOS_DIR/vapor-browser"
 install -m 755 "$WORKER_PATH" "$MACOS_DIR/vapor-engram-worker"
 install -m 755 "$PHONE_PASSKEY_BINARY" "$MACOS_DIR/vapor-phone-passkey"
-ditto "$CORE_CAPS_DIR" "$RESOURCES_DIR/BuiltInCapabilities"
+ditto --norsrc "$CORE_CAPS_DIR" "$RESOURCES_DIR/BuiltInCapabilities"
+find "$RESOURCES_DIR/BuiltInCapabilities" -name '.DS_Store' -delete
 PHONE_PASSKEY_RES="$RESOURCES_DIR/PhonePasskeys"
 mkdir -p "$PHONE_PASSKEY_RES"
 install -m 644 "$REPO_ROOT/PhonePasskeys/README.md" "$PHONE_PASSKEY_RES/SOURCE.md"

@@ -2224,7 +2224,87 @@ public actor SiteCapabilityStore {
                 capability: manifest.id
             )
         }
+
+        try validateRepeatGroupParameters(manifest: manifest, resolved: resolved)
         return resolved
+    }
+
+    private nonisolated static func validateRepeatGroupParameters(
+        manifest: CapabilityManifest,
+        resolved: [String: JSONValue]
+    ) throws {
+        var repeatSteps: [CapabilityUIStep] = []
+        if let pre = manifest.rung1?.tapPreSteps {
+            repeatSteps.append(contentsOf: pre.filter { $0.kind == .repeatGroup })
+        }
+        repeatSteps.append(contentsOf: manifest.rung2Steps.filter { $0.kind == .repeatGroup })
+
+        for step in repeatSteps {
+            guard let paramName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !paramName.isEmpty
+            else {
+                continue
+            }
+            let hasGuard = (step.whenParam?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            if hasGuard, let whenParam = step.whenParam?.trimmingCharacters(in: .whitespacesAndNewlines) {
+                // If the guard targets a declared parameter and evaluates false right now, skip enforcing bounds.
+                let isDeclared = manifest.parameters.contains { $0.name == whenParam }
+                if isDeclared && !parameterMatchesGuard(params: resolved, whenParam: whenParam, whenEquals: step.whenEquals) {
+                    continue
+                }
+            }
+            guard let rawVal = resolved[paramName] else {
+                if !hasGuard {
+                    throw SiteCapabilityProblem(
+                        "Missing required array parameter '\(paramName)' for repeat_group on '\(manifest.id)'."
+                    )
+                }
+                continue
+            }
+            guard case .array(let items) = rawVal else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(paramName)' on '\(manifest.id)' must be a JSON array of strings for repeat_group."
+                )
+            }
+            guard (1...25).contains(items.count) else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(paramName)' on '\(manifest.id)' must contain between 1 and 25 items for repeat_group (got \(items.count))."
+                )
+            }
+            for item in items {
+                guard case .string(let s) = item else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(paramName)' on '\(manifest.id)' must contain only strings for repeat_group."
+                    )
+                }
+                guard s.utf8.count <= 8_192 else {
+                    throw SiteCapabilityProblem(
+                        "Item in parameter '\(paramName)' on '\(manifest.id)' exceeds the 8,192-byte repeat_group ceiling."
+                    )
+                }
+            }
+        }
+    }
+
+    private nonisolated static func parameterMatchesGuard(
+        params: [String: JSONValue],
+        whenParam: String,
+        whenEquals: String?
+    ) -> Bool {
+        guard let val = params[whenParam] else { return false }
+        if case .array(let items) = val {
+            guard whenEquals == nil else { return false }
+            return !items.isEmpty
+        }
+        guard let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !scalar.isEmpty
+        else {
+            return false
+        }
+        if let expected = whenEquals {
+            return scalar.lowercased() == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        return true
     }
 
     private nonisolated static func coerceParameter(
@@ -2354,15 +2434,11 @@ public actor SiteCapabilityStore {
         params: [String: JSONValue]
     ) throws -> String? {
         for rule in manifest.entryPathRules {
-            if let val = params[rule.whenParamPresent],
-               let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !scalar.isEmpty
-            {
-                if let expected = rule.whenParamEquals {
-                    guard scalar.lowercased() == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-                        continue
-                    }
-                }
+            if parameterMatchesGuard(
+                params: params,
+                whenParam: rule.whenParamPresent,
+                whenEquals: rule.whenParamEquals
+            ) {
                 return try interpolatePathTemplate(rule.pathTemplate, params: params)
             }
         }

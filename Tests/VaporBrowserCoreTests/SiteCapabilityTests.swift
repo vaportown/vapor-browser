@@ -4188,6 +4188,10 @@ final class SiteCapabilityTests: XCTestCase {
             summary: "Nested repeat_group rejected.",
             allowedOrigins: ["https://example.com"],
             safety: .read,
+            parameters: [
+                CapabilityParamSpec(name: "posts", type: .array, summary: "Posts"),
+                CapabilityParamSpec(name: "inner", type: .array, summary: "Inner"),
+            ],
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .repeatGroup,
@@ -4209,6 +4213,9 @@ final class SiteCapabilityTests: XCTestCase {
             summary: "Navigate inside repeat_group rejected.",
             allowedOrigins: ["https://example.com"],
             safety: .read,
+            parameters: [
+                CapabilityParamSpec(name: "posts", type: .array, summary: "Posts"),
+            ],
             rung2Steps: [
                 CapabilityUIStep(
                     kind: .repeatGroup,
@@ -4309,6 +4316,134 @@ final class SiteCapabilityTests: XCTestCase {
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("array of strings"))
         }
+
+        // 6. Regression checks for Blocking #1-#4 and Non-blocking #5-#6:
+        // Invalid repeat_group array bounds (empty, >25 items, >8192 bytes) fail pre-dispatch before acquiring a tab.
+        for badPosts: [JSONValue] in [
+            [],
+            (1...26).map { .string("post-\($0)") },
+            [.string(String(repeating: "a", count: 8_193))],
+        ] {
+            do {
+                _ = try await customStore.run(
+                    request: CapabilityRunRequest(
+                        key: SiteCapabilityCommand.freshReceiptKey(),
+                        capability: goodManifest.id,
+                        profile: "test",
+                        params: ["posts": .array(badPosts)]
+                    ),
+                    driver: driver
+                )
+                XCTFail("Expected repeat_group pre-dispatch validation to reject invalid array")
+            } catch {
+                XCTAssertTrue(
+                    error.localizedDescription.contains("repeat_group"),
+                    "Unexpected error: \(error.localizedDescription)"
+                )
+            }
+        }
+
+        // Undeclared or non-array repeat_group paramName rejected by manifest.validate()
+        let undeclaredRepeat = CapabilityManifest(
+            id: try CapabilityId(validating: "local.bad.undeclared@1"),
+            summary: "Undeclared repeat_group paramName rejected.",
+            allowedOrigins: ["https://example.com"],
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(name: "posts", type: .string, summary: "Wrong type"),
+            ],
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .repeatGroup,
+                    paramName: "posts",
+                    steps: [CapabilityUIStep(kind: .press, value: "Enter")]
+                ),
+            ]
+        )
+        XCTAssertThrowsError(try undeclaredRepeat.validate())
+
+        // Multi-item .click inside repeat_group rejected by manifest.validate()
+        let multiClickInRepeat = CapabilityManifest(
+            id: try CapabilityId(validating: "local.bad.multiclick@1"),
+            summary: "Multi-item click inside repeat_group rejected.",
+            allowedOrigins: ["https://example.com"],
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(name: "posts", type: .array, summary: "Posts"),
+            ],
+            rung2Steps: [
+                CapabilityUIStep(
+                    kind: .repeatGroup,
+                    paramName: "posts",
+                    steps: [
+                        CapabilityUIStep(
+                            kind: .click,
+                            locator: SemanticLocator(elementId: "btn-{{item}}"),
+                            paramName: "posts"
+                        ),
+                    ]
+                ),
+            ]
+        )
+        XCTAssertThrowsError(try multiClickInRepeat.validate())
+
+        // Array defaultValue validated against allowedValues and string-array type
+        let badArrayDefault = CapabilityManifest(
+            id: try CapabilityId(validating: "local.bad.arrdef@1"),
+            summary: "Bad array defaultValue rejected.",
+            allowedOrigins: ["https://example.com"],
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(
+                    name: "tags",
+                    type: .array,
+                    summary: "Tags",
+                    defaultValue: .array([.string("bogus")]),
+                    allowedValues: ["public", "followers"]
+                ),
+            ],
+            rung2DomExtractorJS: "return {};"
+        )
+        XCTAssertThrowsError(try badArrayDefault.validate())
+
+        // entryPathRules.whenParamPresent accepts non-empty .array and rejects empty .array
+        let arrayRuleManifest = CapabilityManifest(
+            id: try CapabilityId(validating: "local.arr.rule@1"),
+            summary: "Array entryPathRule presence check.",
+            allowedOrigins: ["https://example.com"],
+            entryPathTemplate: "/default",
+            entryPathRules: [
+                CapabilityEntryPathRule(whenParamPresent: "posts", pathTemplate: "/thread-composer"),
+            ],
+            safety: .read,
+            parameters: [
+                CapabilityParamSpec(name: "posts", type: .array, summary: "Posts"),
+            ],
+            rung2DomExtractorJS: "return {};"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: arrayRuleManifest, params: ["posts": .array([.string("hi")])]),
+            "/thread-composer"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: arrayRuleManifest, params: ["posts": .array([])]),
+            "/default"
+        )
+
+        // MCP op_list rejects non-string archetype or domain
+        XCTAssertThrowsError(try SiteCapabilityCommand.opList.command(["archetype": .int(123)]))
+        XCTAssertThrowsError(try SiteCapabilityCommand.opList.command(["domain": .bool(true)]))
+
+        // CapabilityPackage.loadFromDirectory rejects symlinked manifest.json
+        let symPkgDir = tempDir.appendingPathComponent("sym-pkg", isDirectory: true)
+        try FileManager.default.createDirectory(at: symPkgDir, withIntermediateDirectories: true)
+        let realTarget = tempDir.appendingPathComponent("real-manifest.json")
+        try "{}".write(to: realTarget, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: symPkgDir.appendingPathComponent("manifest.json"),
+            withDestinationURL: realTarget
+        )
+        XCTAssertThrowsError(try CapabilityPackage.loadFromDirectory(symPkgDir, source: .userInstalled))
     }
 }
 

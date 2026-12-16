@@ -880,14 +880,12 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard rung1.tapPreSteps.count <= 16 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 16-step tapPreSteps ceiling.")
             }
-            for step in rung1.tapPreSteps {
-                try Self.validateStep(step, capability: id)
-            }
         }
         let paramNames = parameters.map(\.name)
         guard Set(paramNames).count == paramNames.count else {
             throw SiteCapabilityProblem("Capability '\(id)' has duplicate parameter names.")
         }
+        let parametersByName = Dictionary(uniqueKeysWithValues: parameters.map { ($0.name, $0) })
         for param in parameters {
             guard (1...48).contains(param.name.utf8.count),
                   param.name.utf8.allSatisfy({ (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == 95 })
@@ -916,6 +914,27 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                     }
                 }
             }
+            if let defaultValue = param.defaultValue, param.type == .array {
+                guard case .array(let items) = defaultValue, items.count <= 50 else {
+                    throw SiteCapabilityProblem("Default value for array parameter '\(param.name)' on '\(id)' must be an array of at most 50 strings.")
+                }
+                for item in items {
+                    guard case .string(let itemStr) = item else {
+                        throw SiteCapabilityProblem("Default value for array parameter '\(param.name)' on '\(id)' must contain only strings.")
+                    }
+                    if let allowedValues = param.allowedValues {
+                        let trimmed = itemStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard allowedValues.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+                            throw SiteCapabilityProblem("Default array element '\(itemStr)' for parameter '\(param.name)' on '\(id)' must be in allowedValues.")
+                        }
+                    }
+                }
+            }
+        }
+        if let rung1 {
+            for step in rung1.tapPreSteps {
+                try Self.validateStep(step, capability: id, parametersByName: parametersByName)
+            }
         }
         let hasExecutableRung = (rung0ToolName?.isEmpty == false)
             || (rung1 != nil && (!rung1!.tapUrlSubstrings.isEmpty || rung1!.warmFetchEnabled))
@@ -928,7 +947,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             throw SiteCapabilityProblem("Capability '\(id)' exceeds the 32-step UI macro ceiling.")
         }
         for step in rung2Steps {
-            try Self.validateStep(step, capability: id)
+            try Self.validateStep(step, capability: id, parametersByName: parametersByName)
         }
     }
 
@@ -957,6 +976,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     private static func validateStep(
         _ step: CapabilityUIStep,
         capability id: CapabilityId,
+        parametersByName: [String: CapabilityParamSpec],
         allowRepeatGroup: Bool = true
     ) throws {
         switch step.kind {
@@ -967,7 +987,14 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
                 throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
             }
-        case .click, .fill, .waitFor, .attachFiles:
+        case .click:
+            guard step.locator?.isNonEmpty == true else {
+                throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
+            }
+            if !allowRepeatGroup, step.paramName != nil {
+                throw SiteCapabilityProblem("Multi-item click step with paramName is not permitted inside a repeat_group on '\(id)'.")
+            }
+        case .fill, .waitFor, .attachFiles:
             guard step.locator?.isNonEmpty == true else {
                 throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
             }
@@ -983,11 +1010,14 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             else {
                 throw SiteCapabilityProblem("repeat_group UI step on '\(id)' needs a valid alphanumeric/underscore paramName.")
             }
+            guard let declared = parametersByName[rawParam], declared.type == .array else {
+                throw SiteCapabilityProblem("repeat_group UI step on '\(id)' must reference a declared array parameter '\(rawParam)'.")
+            }
             guard let childSteps = step.steps, (1...8).contains(childSteps.count) else {
                 throw SiteCapabilityProblem("repeat_group UI step on '\(id)' needs between 1 and 8 child steps.")
             }
             for child in childSteps {
-                try Self.validateStep(child, capability: id, allowRepeatGroup: false)
+                try Self.validateStep(child, capability: id, parametersByName: parametersByName, allowRepeatGroup: false)
             }
         }
     }
@@ -1107,16 +1137,41 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
         _ directoryURL: URL,
         source: CapabilitySource = .userInstalled
     ) throws -> CapabilityPackage {
+        let dirValues = try? directoryURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+        guard dirValues?.isSymbolicLink != true, dirValues?.isDirectory == true else {
+            throw SiteCapabilityProblem("Capability directory '\(directoryURL.lastPathComponent)' must be a regular directory (symlinks are refused).")
+        }
+
+        func readSafeRegularFile(_ url: URL, label: String, maxBytes: Int) throws -> Data {
+            let values: URLResourceValues
+            do {
+                values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
+            } catch {
+                throw SiteCapabilityProblem("Cannot inspect '\(label)': \(error.localizedDescription)")
+            }
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw SiteCapabilityProblem("Capability file '\(label)' must be a regular file (symlinks are refused).")
+            }
+            if let size = values.fileSize, size > maxBytes {
+                throw SiteCapabilityProblem("Capability file '\(label)' exceeds the \(maxBytes)-byte ceiling.")
+            }
+            let data: Data
+            do {
+                data = try Data(contentsOf: url)
+            } catch {
+                throw SiteCapabilityProblem("Cannot read '\(label)': \(error.localizedDescription)")
+            }
+            guard data.count <= maxBytes else {
+                throw SiteCapabilityProblem("Capability file '\(label)' exceeds the \(maxBytes)-byte ceiling.")
+            }
+            return data
+        }
+
         let manifestURL = directoryURL.appendingPathComponent("manifest.json", isDirectory: false)
         let moduleURL = directoryURL.appendingPathComponent("project.js", isDirectory: false)
         let fixturesURL = directoryURL.appendingPathComponent("fixtures.json", isDirectory: false)
 
-        let manifestData: Data
-        do {
-            manifestData = try Data(contentsOf: manifestURL)
-        } catch {
-            throw SiteCapabilityProblem("Cannot read '\(manifestURL.path)': \(error.localizedDescription)")
-        }
+        let manifestData = try readSafeRegularFile(manifestURL, label: manifestURL.path, maxBytes: 2 * 1024 * 1024)
         let manifest: CapabilityManifest
         do {
             manifest = try JSONDecoder().decode(CapabilityManifest.self, from: manifestData)
@@ -1124,31 +1179,39 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
             throw SiteCapabilityProblem("Invalid manifest.json in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
         }
 
-        let moduleSource: String
-        do {
-            moduleSource = try String(contentsOf: moduleURL, encoding: .utf8)
-        } catch {
-            throw SiteCapabilityProblem("Cannot read '\(moduleURL.path)': \(error.localizedDescription)")
+        let moduleData = try readSafeRegularFile(moduleURL, label: moduleURL.path, maxBytes: EngramSandbox.maxModuleBytes)
+        guard let moduleSource = String(data: moduleData, encoding: .utf8) else {
+            throw SiteCapabilityProblem("Capability module '\(moduleURL.path)' must be valid UTF-8.")
         }
 
         var fixtures: [CapabilityFixture] = []
         if FileManager.default.fileExists(atPath: fixturesURL.path) {
+            let fixData = try readSafeRegularFile(fixturesURL, label: fixturesURL.path, maxBytes: 4 * 1024 * 1024)
             do {
-                let fixData = try Data(contentsOf: fixturesURL)
                 fixtures = try JSONDecoder().decode([CapabilityFixture].self, from: fixData)
             } catch {
                 throw SiteCapabilityProblem("Invalid fixtures.json in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
             }
         } else {
             let subDir = directoryURL.appendingPathComponent("fixtures", isDirectory: true)
-            if let files = try? FileManager.default.contentsOfDirectory(at: subDir, includingPropertiesForKeys: nil) {
+            let subVals = try? subDir.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+            if subVals?.isSymbolicLink == true {
+                throw SiteCapabilityProblem("Fixtures directory in '\(directoryURL.lastPathComponent)' must not be a symbolic link.")
+            }
+            if subVals?.isDirectory == true,
+               let files = try? FileManager.default.contentsOfDirectory(at: subDir, includingPropertiesForKeys: nil)
+            {
                 for file in files.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                    let data = try Data(contentsOf: file)
+                    let data = try readSafeRegularFile(file, label: file.path, maxBytes: 4 * 1024 * 1024)
                     if let single = try? JSONDecoder().decode(CapabilityFixture.self, from: data) {
                         fixtures.append(single)
                     } else {
-                        let list = try JSONDecoder().decode([CapabilityFixture].self, from: data)
-                        fixtures.append(contentsOf: list)
+                        do {
+                            let list = try JSONDecoder().decode([CapabilityFixture].self, from: data)
+                            fixtures.append(contentsOf: list)
+                        } catch {
+                            throw SiteCapabilityProblem("Invalid fixture file '\(file.lastPathComponent)' in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
+                        }
                     }
                 }
             }

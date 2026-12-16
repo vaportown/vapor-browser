@@ -2395,6 +2395,20 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         )
         assert bad_enum.returncode != 0 and "must be one of" in (bad_enum.stderr + bad_enum.stdout), (bad_enum.returncode, bad_enum.stdout, bad_enum.stderr)
 
+        bad_empty = cli(
+            "op",
+            "prepare",
+            "local.thread.repeat@1",
+            "--profile",
+            "ops",
+            "--key",
+            make_key("repeat-bad-empty"),
+            "--params",
+            json.dumps({"posts": []}),
+            expect_ok=False,
+        )
+        assert bad_empty.returncode != 0 and "repeat_group" in (bad_empty.stderr + bad_empty.stdout), (bad_empty.returncode, bad_empty.stdout, bad_empty.stderr)
+
         repeat_prep = json.loads(
             cli(
                 "op",

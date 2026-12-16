@@ -29,10 +29,11 @@ for wf in sorted(root.glob(".github/workflows/*.y*ml")):
             if not re.search(r"@[0-9a-f]{40}$", ref):
                 errors.append(f"{wf}:{idx}: action `{ref}` is not pinned to a 40-char commit SHA")
 
-for swift_file in sorted((root / "Sources").rglob("*.swift")):
-    text = swift_file.read_text(encoding="utf-8")
-    if "/Users/" in text:
-        errors.append(f"{swift_file}: contains hardcoded `/Users/` path")
+for pattern in ("*.swift", "*.json", "*.js"):
+    for src_file in sorted((root / "Sources").rglob(pattern)):
+        text = src_file.read_text(encoding="utf-8", errors="ignore")
+        if "/Users/" in text:
+            errors.append(f"{src_file}: contains hardcoded `/Users/` path")
 
 if errors:
     print("verify-repo FAILED:", file=sys.stderr)

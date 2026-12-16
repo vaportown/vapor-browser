@@ -264,12 +264,27 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             return .scroll(req)
 
         case .opList:
-            let domain = args["domain"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let archetype = args["archetype"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .opList(
-                domain: domain?.isEmpty == true ? nil : domain,
-                archetype: archetype?.isEmpty == true ? nil : archetype
-            )
+            let domain: String?
+            if let rawDomain = args["domain"], rawDomain != .null {
+                guard let str = rawDomain.stringValue else {
+                    throw WorkflowArgumentError(detail: "'domain' must be a string.")
+                }
+                let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                domain = trimmed.isEmpty ? nil : trimmed
+            } else {
+                domain = nil
+            }
+            let archetype: String?
+            if let rawArchetype = args["archetype"], rawArchetype != .null {
+                guard let str = rawArchetype.stringValue else {
+                    throw WorkflowArgumentError(detail: "'archetype' must be a string.")
+                }
+                let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                archetype = trimmed.isEmpty ? nil : trimmed
+            } else {
+                archetype = nil
+            }
+            return .opList(domain: domain, archetype: archetype)
 
         case .opRun:
             let capId = try CapabilityId(validating: requireNonEmpty("capability"))
