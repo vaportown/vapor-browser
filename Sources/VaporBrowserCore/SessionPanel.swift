@@ -15,12 +15,16 @@ public struct SessionPanel {
         guard endpoint.port == 7846,
               SessionBrowserClient.headerValue(for: endpoint, environment: environment) != nil,
               environment["VAPOR_SESSION_ID"] != nil,
-              ["VAPOR_SESSION_TOKEN", "VAPOR_SESSION_CREDENTIAL"].contains(where: {
+              Self.credentials.contains(where: {
                   environment[$0]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
               }) else { return nil }
         task = environment["VAPOR_TASK_ID"]
         self.call = call
     }
+
+    // Only the installed Vapor client resolves a wrapper's current access.
+    // The link is opaque and is never sent to the browser daemon.
+    package static let credentials = ["VAPOR_SESSION_TOKEN", "VAPOR_SESSION_CREDENTIAL", "VAPOR_SESSION_LINK_CREDENTIAL"]
 
     private func panel() throws -> [String: JSONValue] {
         let result = try call(["panel", "read"], nil)

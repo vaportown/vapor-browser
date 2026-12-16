@@ -7,6 +7,18 @@ import XCTest
 @testable import VaporBrowserCore
 
 final class SessionPanelTests: XCTestCase {
+    func testWrapperLinkWorksOnlyWithItsSessionAndNeverGoesToBrowser() throws {
+        var environment = ["VAPOR_SESSION_LINK_CREDENTIAL": "opaque-link"]
+        XCTAssertNil(SessionPanel(endpoint: endpoint, environment: environment) { _, _ in .null })
+        environment["VAPOR_SESSION_ID"] = "wrapper"
+        XCTAssertNotNil(SessionPanel(endpoint: endpoint, environment: environment) { _, _ in .null })
+        let header = try XCTUnwrap(SessionBrowserClient.headerValue(for: endpoint, environment: environment))
+        let data = try XCTUnwrap(Data(base64Encoded: header))
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: data), ["sessionId": "wrapper"])
+        environment["VAPOR_SESSION_LINK_CREDENTIAL"] = " "
+        XCTAssertNil(SessionPanel(endpoint: endpoint, environment: environment) { _, _ in .null })
+    }
+
     func testTitleByteLimitAfterURLNormalization() throws {
         let address = try XCTUnwrap(URL(string: "https://example.org/article"))
         let title = "https://example.org/" + String(repeating: "海", count: 100)

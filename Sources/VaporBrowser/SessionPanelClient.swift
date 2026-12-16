@@ -17,8 +17,8 @@ extension SessionPanel {
                 .appendingPathComponent(".local/bin/vapor")
             client.arguments = args
             client.environment = environment.filter {
-                ["HOME", "TMPDIR", "VAPOR_SESSION_ID", "VAPOR_SESSION_TOKEN", "VAPOR_SESSION_CREDENTIAL",
-                 "VAPOR_DAEMON_URL", "VAPOR_TASK_ID"].contains($0.key)
+                ["HOME", "TMPDIR", "VAPOR_SESSION_ID", "VAPOR_DAEMON_URL", "VAPOR_TASK_ID"].contains($0.key)
+                    || Self.credentials.contains($0.key)
             }
             let input = Pipe(), output = Pipe()
             client.standardInput = input
