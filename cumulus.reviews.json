@@ -56,8 +56,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed StoreIdTests, LoginHandoffTests, and the ephemeral ledger and dispatcher cases. The private CLI fixture exercised local startup and the login route. Three synthetic WebKit tabs gave distinct IDs. Work and the padded name shared the expected UUIDv5 and staging had its own. A fresh snapshot and its ref and epoch changed only the second tab. Compared CLI and MCP open, show, the diagrams, and the skill with the profile configuration.",
-    "fingerprint": "22e9d3ec1f5a6d81439ba24f6ac6e7ff8ede911316b6b017ac0243d540960ba8"
+    "evidence": "On cdd6a6f with article export, 91 focused tests passed. LoginHandoffTests and the private CLI replay verified retry and cancellation on the selected listener. A local daemon starts only on the default loopback address. The quickstart reads the second tab ID and snapshot before passing its ref and epoch to click, then the same ID to show. The linked CLI and MCP dispatcher tests opened two work tabs, omitted a private tab and a mismatched job from panel results, and kept new IDs distinct. StoreIdTests, LifecycleTests, and a synthetic ledger confirm work and padded work map to de2a5a12 while staging maps to 9dca83de in the shared UUIDv5 namespace. WebKit caches stores by normalized name and uses nonPersistent for temporary tabs, matching both architecture themes and the skill.",
+    "fingerprint": "79924e17e0542a865baf1e4b788faed1fa7fb3d96c23041f0af2ef0aa14e63ef"
   },
   "browser.review": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Compared 0.10.4 at 78f539b with 0.10.5. AgentSetupTests and SnapshotTests passed. In disposable default and custom roots, preview, upgrade and removal preserved edited skills, shared and unrelated hard links and a blocked destination. Antigravity starts with always_on.",
-    "fingerprint": "0f658352262c62cd37bf3f7f1d5f21b8aff87981e1d2abdbdf95faca77ca9baf"
+    "evidence": "The 38 AgentSetupTests and 9 SnapshotTests passed with temporary homes. The 0.10.6 skill matches the embedded document and adds one shipped digest while preserving prior releases. Checked preview, install, removal, and migration for default and custom roots. The Antigravity rule starts with the always_on trigger. Claude Code and Codex keep surrounding text. Fixtures cover blocked writes, edited skills, independent dotfiles, linked directories, shared paths, and hard links across earlier and current paths, including names, link counts, and content.",
+    "fingerprint": "bd6462db5313362cfa91f842b2770884ecc659d79919353bd374423fc96e6777"
   },
   "browser.tab-limits": {
     "assessment": "supported",

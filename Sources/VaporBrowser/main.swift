@@ -58,6 +58,7 @@ private func printHelp() {
       handoff status <id>                    Check whether the person has finished
       pick <tabId> --message "..."           Ask the person to point to an element on this Mac
       context [id]                           List this session's tabs or resolve a prompt attachment
+      article <documentId> [--save]          Export a loaded page as Markdown or save it to Links
       open [url] [--profile <name> | --ephemeral] [--agent-session <id>] [--reason "..."]
                                             Open a new tab (default: about:blank, profile: default)
       read --json <object>                  Read a table function and return its keyed receipt
@@ -954,6 +955,9 @@ func ensureLocalDaemonRunning(daemonURL: String) {
     let process = Process()
     process.executableURL = resolveCurrentExecutableURL()
     process.arguments = ["serve", "--listen", "\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"]
+    process.environment = ProcessInfo.processInfo.environment.filter {
+        !$0.key.hasPrefix("VAPOR_SESSION_") && $0.key != "VAPOR_TASK_ID"
+    }
     process.standardInput = FileHandle.nullDevice
     process.standardOutput = FileHandle.nullDevice
     process.standardError = FileHandle.nullDevice
@@ -1217,6 +1221,40 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             let fields = try JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8))
             return executeRPC(daemonURL: base, command: try BrowserReadCommand.command(fields))
         } catch { logStderr(error.localizedDescription); return 2 }
+    case "article":
+        guard let raw = args.first, let id = UUID(uuidString: raw)?.uuidString,
+              args.count == 1 || args == [raw, "--save"] else {
+            logStderr("Usage: vapor-browser article <documentId> [--save]")
+            return 2
+        }
+        let save = args.count == 2
+        let articleEndpoint = "\(base)/rpc"
+        let panel = SessionPanel.local(articleEndpoint)
+        let environment = ProcessInfo.processInfo.environment
+        guard let route = URL(string: articleEndpoint), isLocalDefaultDaemonURL(base),
+              environment["VAPOR_SESSION_ID"] != nil,
+              SessionBrowserClient.headerValue(for: route, environment: environment) != nil,
+              !save || panel != nil else {
+            logStderr("Run this command in the Vapor session that opened the page on this Mac.")
+            return 1
+        }
+        guard case .success(let result) = sendDaemonRPC(daemonURL: base, command: .article(documentId: id)),
+              result.ok, let data = result.data, data["documentId"] == .string(id),
+              let address = data["url"]?.stringValue.flatMap(URL.init(string:)),
+              let extraction = formatPrettyJSON(data),
+              let article = SessionArticle(documentId: id, address: address, extraction: extraction) else {
+            logStderr("Choose a loaded HTML article in vapor-browser context. Leave out query parameters and fragments.")
+            return 1
+        }
+        if save, let panel {
+            do { printPrettyJSON(try panel.save(article)) }
+            catch { logStderr("Could not verify the saved page. Check Links before trying again."); return 1 }
+        } else {
+            guard let value = try? JSONValue.fromEncodable(article) else { return 1 }
+            return printCappedJSON(value, label: "article", outPath: nil)
+        }
+        return 0
+
     case "history", "handoff", "pick", "context":
         do {
             let operation = try SessionCommand.parseCLI(group: command, args: args)
@@ -2028,6 +2066,9 @@ private func executeRPC(
         guard result.ok else {
             logStderr("Error: \(result.error ?? "Unknown error")")
             return 1
+        }
+        if case .openTab = command, let target = result.panelTabId, result.data?["tabId"] == .string(target) {
+            SessionPanel.local("\(daemonURL)/rpc")?.reportOpen(target)
         }
         if let data = result.data {
             printPrettyJSON(data)

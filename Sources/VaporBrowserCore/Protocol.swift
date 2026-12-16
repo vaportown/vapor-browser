@@ -272,10 +272,12 @@ public struct McpContentBlock: Codable, Equatable, Sendable {
 public struct McpCallToolResult: Codable, Equatable, Sendable {
     public let content: [McpContentBlock]
     public let isError: Bool?
+    public let structuredContent: [String: JSONValue]?
 
-    public init(content: [McpContentBlock], isError: Bool? = nil) {
+    public init(content: [McpContentBlock], isError: Bool? = nil, structuredContent: [String: JSONValue]? = nil) {
         self.content = content
         self.isError = isError
+        self.structuredContent = structuredContent
     }
 
     public static func text(_ text: String, isError: Bool = false) -> McpCallToolResult {
@@ -625,6 +627,7 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case sessionTabAction(tabId: String, documentId: String, link: BrowserSessionLink, action: SessionTabAction, requestId: String? = nil)
     case pickElement(tabId: String, message: String)
     case sessionContext(id: String?)
+    case article(documentId: String)
     case handoffStatus(id: String)
     case teachWorkflow(tabId: String, name: String)
     case browserRead(key: String, request: BrowserRead, recover: Bool)
@@ -700,11 +703,13 @@ public struct DaemonResult: Codable, Equatable, Sendable {
     public let ok: Bool
     public let data: JSONValue?
     public let error: String?
+    public let panelTabId: String?
 
-    public init(ok: Bool, data: JSONValue? = nil, error: String? = nil) {
+    public init(ok: Bool, data: JSONValue? = nil, error: String? = nil, panelTabId: String? = nil) {
         self.ok = ok
         self.data = data
         self.error = error
+        self.panelTabId = panelTabId
     }
 
     public static func success(_ data: JSONValue) -> DaemonResult {
@@ -1116,6 +1121,15 @@ public struct McpDispatcher: Sendable {
         return try? encoder.encode(response)
     }
 
+    // The native caller owns the session credential. The browser reports
+    // only which persistent tab it opened for this session, never its URL.
+    private func panelTab(_ tab: BrowserTabInfo, agentSessionID: String?) -> String? {
+        guard let session = sessionClient?.link?.sessionId, tab.sessionId != nil,
+              !StoreId.isEphemeralProfile(tab.profile), tab.warning == nil,
+              agentSessionID == nil || agentSessionID == session else { return nil }
+        return tab.tabId
+    }
+
     /// Dispatches a typed `DaemonCommand` directly against the configured `BrowserEngine`.
     public func dispatchDaemonCommand(_ command: DaemonCommand) async -> DaemonResult {
         do {
@@ -1176,6 +1190,11 @@ public struct McpDispatcher: Sendable {
                     return .failure("Run vapor-browser context inside the Vapor session that opened the tab.")
                 }
                 return .success(try await JSONValue.fromEncodable(localSessionEngine().sessionContext(link: link, id: id)))
+            case .article(let documentId):
+                guard let link = sessionClient?.link, link.sessionId != nil, let id = UUID(uuidString: documentId) else {
+                    return .failure("Choose the page with vapor-browser context in its original session.")
+                }
+                return .success(try await JSONValue.fromEncodable(localSessionEngine().article(link: link, documentId: id.uuidString)))
             case .handoffStatus(let id):
                 guard UUID(uuidString: id) != nil else { return .failure("Invalid handoff request ID.") }
                 return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))
@@ -1204,7 +1223,8 @@ public struct McpDispatcher: Sendable {
                     keepOpenOnTimeout: keepOpenOnTimeout ?? false, agentSessionID: agentSessionID, reason: reason,
                     link: sessionClient?.link
                 )
-                return .success(try JSONValue.fromEncodable(tab))
+                return DaemonResult(ok: true, data: try JSONValue.fromEncodable(tab),
+                                    panelTabId: panelTab(tab, agentSessionID: agentSessionID))
             case .navigate(let tabId, let url):
                 let tab = try await engine.navigate(tabId: tabId, url: url)
                 return .success(try JSONValue.fromEncodable(tab))
@@ -1386,7 +1406,9 @@ public struct McpDispatcher: Sendable {
             }
             let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: false, agentSessionID: args["agentSessionID"]?.stringValue, reason: args["reason"]?.stringValue, link: sessionClient?.link)
             let opened = "Opened \(tab.tabId) (profile: \(tab.profile), epoch: \(tab.epoch)) -> \(tab.url)"
-            return .text(tab.warning.map { "\(opened)\nWarning: \($0)" } ?? opened)
+            let target = panelTab(tab, agentSessionID: args["agentSessionID"]?.stringValue)
+            return McpCallToolResult(content: [.text(tab.warning.map { "\(opened)\nWarning: \($0)" } ?? opened)],
+                                     structuredContent: target.map { ["panelTabId": .string($0)] })
 
         case "browser_navigate":
             let tabId = try requireString(args, "tabId")

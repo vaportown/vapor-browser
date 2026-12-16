@@ -242,6 +242,32 @@ extension WebKitEngine {
         return BrowserPickResult(tabId: tabId, selection: selection)
     }
 
+    public func article(link: BrowserSessionLink, documentId: String) async throws -> SessionArticle {
+        let selection = try await sessionContext(link: link, id: documentId)
+        guard let page = selection.first, page.documentId == documentId, page.canPreview,
+              let session = link.sessionId, session == page.link.sessionId else { throw Self.contextChanged }
+        let unreadable = WorkflowProblem("Choose a public HTML article without query parameters or a fragment.")
+        return try await withWorkflow(tabId: page.tabId) { tab, url, _ in
+            guard SessionArticle.source(url) != nil else { throw unreadable }
+            @MainActor func current() -> Bool {
+                tab.observeSessionPage()
+                return self.tabs[page.tabId] === tab && tab.sessionPage.document.id == documentId &&
+                    tab.sessionPage.link == page.link && tab.profile == page.profile && tab.webView.url == url &&
+                    !tab.webView.isLoading && !tab.delegate.isLoading && !tab.workflowCancelled &&
+                    !tab.hasActiveHandoff && !tab.phoneHeld && tab.window.attachedSheet == nil
+            }
+            guard current() else { throw Self.contextChanged }
+            let result = try? await tab.webView.callAsyncJavaScript(SessionArticle.script,
+                arguments: ["expected": url.absoluteString], in: nil, contentWorld: .world(name: "VaporReader"))
+            guard current() else { throw Self.contextChanged }
+            guard let text = result as? String,
+                  let article = SessionArticle(documentId: documentId, address: url, extraction: text) else {
+                throw unreadable
+            }
+            return article
+        }
+    }
+
     public func sessionContext(link: BrowserSessionLink, id: String?) async throws -> [SessionBrowserTab] {
         let reference = id.flatMap { UUID(uuidString: $0)?.uuidString }
         var current = [SessionBrowserTab]()
