@@ -478,6 +478,32 @@ protocol TabNetworkTapAttachment: AnyObject {
     func uninstall(from controller: WKUserContentController)
 }
 
+/// Handoff window that handles Back (`⌘[`), Forward (`⌘]`), and Reload (`⌘R`) locally
+/// when the tab is interactive and not leased to iPhone sharing, workflows, or element picking.
+@MainActor
+private final class HandoffWindow: NSWindow {
+    var onBackShortcut: (() -> Bool)?
+    var onForwardShortcut: (() -> Bool)?
+    var onReloadShortcut: (() -> Bool)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if mods == .command, let key = event.charactersIgnoringModifiers?.lowercased() {
+            switch key {
+            case "[":
+                if onBackShortcut?() == true { return true }
+            case "]":
+                if onForwardShortcut?() == true { return true }
+            case "r":
+                if onReloadShortcut?() == true { return true }
+            default:
+                break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 /// Live WebKit tab container pairing a `WKWebView` with an offscreen/hidden `NSWindow`.
 @MainActor
 final class TabHandle {
@@ -497,6 +523,7 @@ final class TabHandle {
     var passiveWaiters = 0
     var phoneHeld = false {
         didSet {
+            updateLocalNavigationAccess()
             guard phoneHeld else { return }
             committedVisit = nil
             committedDocumentURL = nil
@@ -506,7 +533,9 @@ final class TabHandle {
     var onWindowHidden: (() -> Void)?
     /// Set when the window is handed to a person; cleared when it is hidden.
     let workflowPrompt = WorkflowPrompt()
-    var workflowActive = false
+    var workflowActive = false {
+        didSet { updateLocalNavigationAccess() }
+    }
     var workflowCancelled = false
     var handoffPresented = false
     let historySession: HistorySession?
@@ -516,6 +545,7 @@ final class TabHandle {
     private var committedVisit: (id: String, url: URL, at: Date, write: Task<Void, Never>)?
     private var committedDocumentURL: URL?
     private var locationObserver: NSKeyValueObservation?
+    private var canGoBackObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
     #if compiler(>=6.2)
@@ -536,7 +566,7 @@ final class TabHandle {
         self.lastActiveAtMs = lastActiveAtMs
 
         let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.minimumHeight))
-        let window = NSWindow(
+        let window = HandoffWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -578,6 +608,7 @@ final class TabHandle {
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
 
         let webView = WKWebView(frame: rect, configuration: config)
+        webView.allowsBackForwardNavigationGestures = true
 
         let delegate = TabNavigationDelegate()
         webView.navigationDelegate = delegate
@@ -620,6 +651,7 @@ final class TabHandle {
         }
         delegate.onMainFrameNavigationStart = { [weak self, weak passkeyBridge] in
             passkeyBridge?.cancelAll()
+            self?.footerView.clearWebAuthnNotice()
             self?.invalidateSessionPage()
             self?.networkTapExchanges.removeAll()
         }
@@ -627,22 +659,59 @@ final class TabHandle {
             self?.observeSessionPage()
             self?.footerView.updateLocation(url: url)
         }
+        canGoBackObserver = webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] view, _ in
+            Task { @MainActor [weak self] in
+                self?.footerView.canGoBack = view.canGoBack
+            }
+        }
+        footerView.onBack = { [weak self] in
+            guard let self, self.allowsLocalNavigation, self.webView.canGoBack else { return }
+            self.lastActiveAtMs = WebKitEngine.nowMs()
+            self.webView.goBack()
+        }
+        window.onBackShortcut = { [weak self] in
+            guard let self, self.allowsLocalNavigation, self.webView.canGoBack else { return false }
+            self.lastActiveAtMs = WebKitEngine.nowMs()
+            self.webView.goBack()
+            return true
+        }
+        window.onForwardShortcut = { [weak self] in
+            guard let self, self.allowsLocalNavigation, self.webView.canGoForward else { return false }
+            self.lastActiveAtMs = WebKitEngine.nowMs()
+            self.webView.goForward()
+            return true
+        }
+        window.onReloadShortcut = { [weak self] in
+            guard let self, self.allowsLocalNavigation else { return false }
+            self.lastActiveAtMs = WebKitEngine.nowMs()
+            self.webView.reload()
+            return true
+        }
         if historySession != nil {
             CookieObservations.shared.track(store: dataStore, profile: profile)
             delegate.onDocumentLeaving = { CookieObservations.shared.leave(profile: profile, tabID: tabId) }
             delegate.onPageCommit = { [weak self] view in self?.recordCommit(view) }
             delegate.onPageFinish = { [weak self] view in self?.enrichVisit(view) }
-            // History API navigation has no navigation-delegate commit. Observe only after a
-            // document has committed, excluding provisional URLs and fragment-only changes.
-            locationObserver = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
-                Task { @MainActor [weak self] in
-                    self?.observeSessionPage()
-                    guard let self, let last = self.committedDocumentURL, let url = self.webView.url,
-                          !self.webView.isLoading, url != last,
-                          BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
-                    self.recordCommit(self.webView)
-                    self.enrichVisit(self.webView)
+        }
+        // History API navigation has no navigation-delegate commit. Observe URL changes to clear
+        // stale passkey notices on SPA route transitions and, for persistent tabs, record history.
+        locationObserver = webView.observe(\.url, options: [.old, .new]) { [weak self] _, change in
+            let oldURL = change.oldValue ?? nil
+            let newURL = change.newValue ?? nil
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let oldURL, let newURL, oldURL != newURL,
+                   BrowserHistoryPrivacy.location(oldURL) != BrowserHistoryPrivacy.location(newURL) {
+                    self.footerView.clearWebAuthnNotice()
+                    self.footerView.updateLocation(url: newURL)
                 }
+                guard self.historySession != nil else { return }
+                self.observeSessionPage()
+                guard let last = self.committedDocumentURL, let url = self.webView.url,
+                      !self.webView.isLoading, url != last,
+                      BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
+                self.recordCommit(self.webView)
+                self.enrichVisit(self.webView)
             }
         }
         footerView.onOpenExternal = { [weak webView] in
@@ -684,6 +753,14 @@ final class TabHandle {
             self?.handoffPresented = false
             self?.onWindowHidden?()
         }
+    }
+
+    private var allowsLocalNavigation: Bool {
+        !phoneHeld && !workflowActive && !handoffSession.isPickingElement && !footerView.isLinkEntryVisible
+    }
+
+    func updateLocalNavigationAccess() {
+        webView.allowsBackForwardNavigationGestures = !phoneHeld && !workflowActive && !handoffSession.isPickingElement
     }
 
     private func recordCommit(_ view: WKWebView) {
@@ -774,6 +851,12 @@ final class TabHandle {
         webView.uiDelegate = nil
         delegate.onDiagnostic = nil
         locationObserver = nil
+        canGoBackObserver = nil
+        if let handoffWindow = window as? HandoffWindow {
+            handoffWindow.onBackShortcut = nil
+            handoffWindow.onForwardShortcut = nil
+            handoffWindow.onReloadShortcut = nil
+        }
         if historySession != nil { CookieObservations.shared.leave(profile: profile, tabID: tabId) }
         delegate.onDocumentLeaving = nil
         delegate.onPageCommit = nil

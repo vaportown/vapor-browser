@@ -11,6 +11,9 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
 
     package let operation: Operation
     package let rpID: String
+    /// The top-level origin requesting the ceremony when it is a validated related origin
+    /// outside `rpID`'s registrable domain (nil for same-site ceremonies). Never sent to the worker.
+    package let relatedOrigin: String?
     package let clientDataHash: String
     private let user: PasskeyCreationOptions.User?
     private let excludeCredentials: [PasskeyCredentialDescriptor]?
@@ -23,7 +26,7 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         case operation, rpID = "rpId", clientDataHash, user, excludeCredentials, allowCredentials
     }
 
-    package init(_ options: PasskeyCreationOptions, origin: PasskeyOrigin) throws {
+    package init(_ options: PasskeyCreationOptions, origin: PasskeyOrigin, relatedOriginValidated: Bool = false) throws {
         guard options.authenticatorSelection?.authenticatorAttachment != "platform" else {
             throw PasskeyError.notAllowed("This site asked for a passkey on this Mac.")
         }
@@ -34,7 +37,10 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
             throw PasskeyError.type("user.id must be 1 to 64 bytes.")
         }
         operation = .create
-        rpID = try PasskeyRelyingParty.resolveRPID(options.rp.id, origin: origin)
+        rpID = try PasskeyRelyingParty.resolveRPID(
+            options.rp.id, origin: origin, allowValidatedRelatedOrigin: relatedOriginValidated
+        )
+        relatedOrigin = PasskeyRelyingParty.isRegistrableSuffix(rpID, of: origin.host) ? nil : origin.serialized
         clientDataJSON = try Self.clientData(.create, challenge: options.challenge, origin: origin)
         clientDataHash = Self.hash(clientDataJSON)
         user = .init(id: Base64URL.encode(id), name: options.user.name, displayName: options.user.displayName)
@@ -44,9 +50,12 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         credProps = options.credProps == true
     }
 
-    package init(_ options: PasskeyRequestOptions, origin: PasskeyOrigin) throws {
+    package init(_ options: PasskeyRequestOptions, origin: PasskeyOrigin, relatedOriginValidated: Bool = false) throws {
         operation = .get
-        rpID = try PasskeyRelyingParty.resolveRPID(options.rpId, origin: origin)
+        rpID = try PasskeyRelyingParty.resolveRPID(
+            options.rpId, origin: origin, allowValidatedRelatedOrigin: relatedOriginValidated
+        )
+        relatedOrigin = PasskeyRelyingParty.isRegistrableSuffix(rpID, of: origin.host) ? nil : origin.serialized
         clientDataJSON = try Self.clientData(.get, challenge: options.challenge, origin: origin)
         clientDataHash = Self.hash(clientDataJSON)
         user = nil

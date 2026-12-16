@@ -11,8 +11,12 @@ enum PhonePasskeyPreference {
     static let didDisable = Notification.Name("town.vapor.browser.phonePasskeysDisabled")
     static var isAvailable: Bool { PhonePasskeyWorker.bundledExecutable() != nil }
 
+    static func isEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: key) as? Bool ?? true
+    }
+
     static var isEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: key) }
+        get { isEnabled(in: .standard) }
         set {
             UserDefaults.standard.set(newValue, forKey: key)
             if !newValue, let identifier = Bundle.main.bundleIdentifier {
@@ -120,7 +124,17 @@ package final class WindowPhonePasskeys: PhonePasskeySession {
     private func present(_ request: PhonePasskeyRequest, in window: NSWindow, approved: Bool, id: UUID) async {
         let site = WindowPasskeyPresence.display(request.rpID, limit: 120)
         let title = request.operation == .create ? "Save a passkey on your phone" : "Sign in with your phone"
-        let detail = request.operation == .create ? "Create a passkey for \(site) on your phone." : "Use a passkey for \(site) from your phone."
+        let detail: String
+        if let relatedOrigin = request.relatedOrigin {
+            let requester = WindowPasskeyPresence.display(relatedOrigin, limit: 160)
+            detail = request.operation == .create
+                ? "\(requester) wants to create a passkey for \(site) on your phone."
+                : "\(requester) wants to sign in to \(site) using a passkey on your phone."
+        } else {
+            detail = request.operation == .create
+                ? "Create a passkey for \(site) on your phone."
+                : "Use a passkey for \(site) from your phone."
+        }
         if !approved {
             let accepted = await prompt.ask(in: window, title: title, detail: detail, accept: "Use phone", armAfter: armDelay)
             guard ceremony?.id == id, !Task.isCancelled else { return }

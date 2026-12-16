@@ -134,6 +134,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         footer.onDone = nil
         footer.onCancel = nil
         footer.onHide = nil
+        footer.onBack = nil
         footer.onOpenExternal = nil
         footer.onOpenLink = nil
         window.delegate = nil

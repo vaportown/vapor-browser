@@ -505,6 +505,125 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(finished, "cancelled")
     }
 
+    // spec[verify view.browser.profile-isolated]
+    @MainActor
+    func testRelatedOriginAndDelegatedFrameProbeAndDefaultPhonePreference() async throws {
+        NativeTestApplication.start()
+        let suiteName = "town.vapor.browser.passkey.test.\(UUID().uuidString)"
+        let isolatedDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+        XCTAssertTrue(PhonePasskeyPreference.isEnabled(in: isolatedDefaults), "Phone QR passkeys default to enabled when unset.")
+        isolatedDefaults.set(false, forKey: PhonePasskeyPreference.key)
+        XCTAssertFalse(PhonePasskeyPreference.isEnabled(in: isolatedDefaults), "Explicit opt-out persists.")
+
+        let controller = WKUserContentController()
+        let store = InMemoryPasskeyStore()
+        let bridge = PasskeyBridge(profile: "fixture", store: store, presence: ApprovingPresence())
+        var notices: [PasskeyNotice] = []
+        bridge.onNotice = { notices.append($0) }
+
+        @MainActor final class RelatedPhone: PhonePasskeySession {
+            var isAvailable = true
+            var seenRequests: [PhonePasskeyRequest] = []
+            let key = P256.Signing.PrivateKey()
+            let credentialID = Data([10, 20, 30])
+            let userHandle = Data([40, 50])
+            func perform(_ request: PhonePasskeyRequest, approved: Bool, deadline: ContinuousClock.Instant) async throws -> PhonePasskeyReply {
+                seenRequests.append(request)
+                let flags = WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified
+                let authData = WebAuthnEncoding.authenticatorData(rpID: request.rpID, flags: flags, signCount: 0)
+                let hash = try XCTUnwrap(Base64URL.decode(request.clientDataHash))
+                let signature = try key.signature(for: authData + hash)
+                return .assertion(
+                    id: Base64URL.encode(credentialID),
+                    authenticatorData: Base64URL.encode(authData),
+                    signature: Base64URL.encode(signature.derRepresentation),
+                    userHandle: Base64URL.encode(userHandle)
+                )
+            }
+        }
+        let phone = RelatedPhone()
+        bridge.phonePasskeys = phone
+        bridge.relatedOriginsFetcher = { rpID in
+            guard rpID == "accounts.meta.test" else { return nil }
+            return Data(#"{"origins":["https://login.example.test"]}"#.utf8)
+        }
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+
+        let delegatedPage = """
+        <!doctype html><meta charset="utf-8"><title>Delegated frame fixture</title>
+        <script>
+        window.b64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
+          .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+        window.errorName = async (promise) => { try { await promise; return 'resolved'; } catch (e) { return e.name; } };
+        </script>
+        <iframe id="plain" srcdoc="<p>plain</p>"></iframe>
+        """
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController = controller
+        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: config)
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        let url = try XCTUnwrap(URL(string: "https://login.example.test/signin"))
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "text/html; charset=utf-8"]
+        ))
+        webView.loadSimulatedRequest(URLRequest(url: url), response: response, responseData: Data(delegatedPage.utf8))
+        try await waiter.wait()
+        webView.navigationDelegate = nil
+
+        // Related Origin Request succeeds for an allowlisted rpId and fails closed for an unlisted one.
+        let ror = try await run(webView, """
+            const caps = typeof PublicKeyCredential.getClientCapabilities === 'function'
+              ? await PublicKeyCredential.getClientCapabilities()
+              : { relatedOrigins: true };
+            const cred = await navigator.credentials.get({ publicKey: {
+              rpId: 'accounts.meta.test', challenge: new Uint8Array([7, 8, 9]), userVerification: 'preferred'
+            } });
+            const denied = await errorName(navigator.credentials.get({ publicKey: {
+              rpId: 'unlisted.other.test', challenge: new Uint8Array([7, 8, 9])
+            } }));
+            return {
+              relatedOrigins: caps.relatedOrigins,
+              id: cred.id,
+              denied,
+              clientData: b64(cred.response.clientDataJSON),
+            };
+            """, arguments: [:])
+        XCTAssertEqual(ror["relatedOrigins"] as? Bool, true)
+        XCTAssertEqual(ror["id"] as? String, Base64URL.encode(phone.credentialID))
+        XCTAssertEqual(ror["denied"] as? String, "SecurityError")
+        XCTAssertEqual(phone.seenRequests.first?.rpID, "accounts.meta.test")
+        XCTAssertEqual(phone.seenRequests.first?.relatedOrigin, "https://login.example.test")
+        try assertClientData(decoded(ror["clientData"]), type: "webauthn.get", challenge: Data([7, 8, 9]))
+
+        // Plain iframe capability check stays silent; delegated passkey iframe surfaces `.frame` notice immediately.
+        _ = try await run(webView, """
+            const plain = await document.getElementById('plain').contentWindow
+              .PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+            return { plain };
+            """, arguments: [:])
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(notices, [], "Non-delegated iframes must not trigger spurious passkey notices.")
+
+        let delegatedProbe = try await run(webView, """
+            const frame = document.createElement('iframe');
+            frame.id = 'delegated';
+            frame.setAttribute('allow', 'publickey-credentials-get *;');
+            frame.setAttribute('srcdoc', '<p>delegated</p>');
+            await new Promise((resolve) => { frame.onload = resolve; document.body.appendChild(frame); });
+            const delegated = await frame.contentWindow
+              .PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+            return { delegated };
+            """, arguments: [:])
+        XCTAssertEqual(delegatedProbe["delegated"] as? Bool, false)
+        for _ in 0..<40 where notices.isEmpty { try await Task.sleep(for: .milliseconds(15)) }
+        XCTAssertEqual(notices, [.frame], "A delegated passkey iframe probe must surface the footer notice.")
+    }
+
     // MARK: Helpers
 
     /// Runs one create() in the page and returns its error name, or "resolved".

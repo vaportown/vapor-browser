@@ -563,4 +563,46 @@ final class PasskeyTests: XCTestCase {
         let decodedLegacy = try JSONDecoder().decode(PasskeyRecord.self, from: Data(legacyJSON.utf8))
         XCTAssertEqual(decodedLegacy.algorithm, -7)
     }
+
+    func testRelatedOriginRequestsRespectWebAuthnLabelLimitAndHttpsRules() throws {
+        let instagram = PasskeyOrigin(scheme: "https", host: "www.instagram.com", port: nil)
+        let threads = PasskeyOrigin(scheme: "https", host: "www.threads.net", port: nil)
+        let sixthLabel = PasskeyOrigin(scheme: "https", host: "www.sixthbrand.example", port: nil)
+        let httpOrigin = PasskeyOrigin(scheme: "http", host: "www.instagram.com", port: nil)
+
+        XCTAssertEqual(PasskeyRelyingParty.candidateRelatedRPID("accounts.meta.com", origin: instagram), "accounts.meta.com")
+        XCTAssertNil(PasskeyRelyingParty.candidateRelatedRPID("instagram.com", origin: instagram), "Same-site suffix needs no ROR fetch")
+        XCTAssertNil(PasskeyRelyingParty.candidateRelatedRPID("com", origin: instagram), "Public suffix never qualifies for ROR")
+        XCTAssertNil(PasskeyRelyingParty.candidateRelatedRPID("accounts.meta.com", origin: httpOrigin), "HTTP origin never qualifies for ROR")
+
+        let doc = Data("""
+        {
+          "origins": [
+            "http://insecure.example.com",
+            "https://www.facebook.com/path-rejected",
+            "https://www.messenger.com",
+            "https://www.facebook.com",
+            "https://www.instagram.com",
+            "https://accounts.meta.com",
+            "https://www.threads.net",
+            "https://www.sixthbrand.example"
+          ]
+        }
+        """.utf8)
+        XCTAssertTrue(PasskeyRelyingParty.validateRelatedOrigins(origin: instagram, rpID: "accounts.meta.com", documentData: doc))
+        XCTAssertTrue(PasskeyRelyingParty.validateRelatedOrigins(origin: threads, rpID: "accounts.meta.com", documentData: doc))
+        XCTAssertFalse(
+            PasskeyRelyingParty.validateRelatedOrigins(origin: sixthLabel, rpID: "accounts.meta.com", documentData: doc),
+            "The 6th distinct eTLD+1 label exceeds WebAuthn Level 3's 5-label budget."
+        )
+        XCTAssertFalse(PasskeyRelyingParty.validateRelatedOrigins(origin: httpOrigin, rpID: "accounts.meta.com", documentData: doc))
+        XCTAssertFalse(PasskeyRelyingParty.validateRelatedOrigins(origin: instagram, rpID: "com", documentData: doc))
+
+        XCTAssertEqual(
+            try PasskeyRelyingParty.resolveRPID("accounts.meta.com", origin: instagram, allowValidatedRelatedOrigin: true),
+            "accounts.meta.com"
+        )
+        XCTAssertThrowsError(try PasskeyRelyingParty.resolveRPID("accounts.meta.com", origin: instagram, allowValidatedRelatedOrigin: false))
+        XCTAssertThrowsError(try PasskeyRelyingParty.resolveRPID("com", origin: instagram, allowValidatedRelatedOrigin: true))
+    }
 }

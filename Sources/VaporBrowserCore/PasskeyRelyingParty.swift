@@ -117,16 +117,95 @@ public enum PasskeyRelyingParty {
     /// The relying party ID to use: the page's effective domain when the page names none, or the
     /// ID it names when that is the effective domain or a registrable domain suffix of it
     /// (HTML's "is a registrable domain suffix of or is equal to"). A public suffix is never one.
-    public static func resolveRPID(_ requested: String?, origin: PasskeyOrigin) throws -> String {
+    /// When `allowValidatedRelatedOrigin` is true, the caller has already verified `origin` against
+    /// `https://<rpID>/.well-known/webauthn` (WebAuthn Level 3 §5.1.3).
+    public static func resolveRPID(
+        _ requested: String?, origin: PasskeyOrigin, allowValidatedRelatedOrigin: Bool = false
+    ) throws -> String {
         let domain = try effectiveDomain(of: origin)
         guard let requested else { return domain }
         guard let rpID = normalize(requested), isValidDomain(rpID) else {
             throw PasskeyError.security("The relying party ID is not a valid domain.")
         }
-        guard isRegistrableSuffix(rpID, of: domain) else {
-            throw PasskeyError.security("The relying party ID \(rpID) is not valid for \(domain).")
+        if isRegistrableSuffix(rpID, of: domain) {
+            return rpID
         }
+        if allowValidatedRelatedOrigin, origin.scheme == "https", !PublicSuffixList.isPublicSuffix(rpID) {
+            return rpID
+        }
+        throw PasskeyError.security("The relying party ID \(rpID) is not valid for \(domain).")
+    }
+
+    /// Returns a normalized relying party ID only when `origin` is `https`, `requested` is a valid
+    /// non-public-suffix domain, and `requested` is not already a registrable suffix of `origin`:
+    /// the exact case where a Related Origin Requests lookup (`/.well-known/webauthn`) applies.
+    public static func candidateRelatedRPID(_ requested: String?, origin: PasskeyOrigin) -> String? {
+        guard origin.scheme == "https",
+              let domain = try? effectiveDomain(of: origin),
+              let requested,
+              let rpID = normalize(requested),
+              isValidDomain(rpID),
+              !PublicSuffixList.isPublicSuffix(rpID),
+              !isRegistrableSuffix(rpID, of: domain)
+        else { return nil }
         return rpID
+    }
+
+    /// WebAuthn Level 3 §5.1.3 Related Origin Requests validation over a `/.well-known/webauthn`
+    /// JSON document (`{"origins": ["https://..."]}`). Pure and zero-I/O: enforces the 5-label
+    /// distinct eTLD+1 budget and strict HTTPS origin matching.
+    public static func validateRelatedOrigins(
+        origin: PasskeyOrigin, rpID: String, documentData: Data
+    ) -> Bool {
+        guard origin.scheme == "https",
+              (try? effectiveDomain(of: origin)) != nil,
+              let normalizedRPID = normalize(rpID),
+              isValidDomain(normalizedRPID),
+              !PublicSuffixList.isPublicSuffix(normalizedRPID)
+        else { return false }
+
+        struct Document: Decodable {
+            let origins: [String]
+        }
+        guard let document = try? JSONDecoder().decode(Document.self, from: documentData) else {
+            return false
+        }
+
+        let maxLabels = 5
+        let maxEntries = 256
+        var seenLabels: Set<String> = []
+        let target = origin.serialized
+
+        for rawOrigin in document.origins.prefix(maxEntries) {
+            guard let parsed = parseRelatedOriginEntry(rawOrigin),
+                  let registrable = PublicSuffixList.registrableDomain(of: parsed.host),
+                  let label = registrable.split(separator: ".").first.map(String.init),
+                  !label.isEmpty
+            else { continue }
+            if !seenLabels.contains(label) {
+                guard seenLabels.count < maxLabels else { continue }
+                seenLabels.insert(label)
+            }
+            if parsed.serialized == target {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Parses one entry of a `/.well-known/webauthn` `origins` array as a strict `https://` origin
+    /// with no userinfo, path beyond `/`, query, or fragment.
+    private static func parseRelatedOriginEntry(_ raw: String) -> PasskeyOrigin? {
+        guard !raw.isEmpty, raw.utf8.count <= 512,
+              let components = URLComponents(string: raw),
+              components.scheme?.lowercased() == "https",
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil,
+              components.path.isEmpty || components.path == "/",
+              let host = components.host?.lowercased(),
+              isValidDomain(host)
+        else { return nil }
+        return PasskeyOrigin(scheme: "https", host: host, port: components.port)
     }
 
     public static func isRegistrableSuffix(_ suffix: String, of host: String) -> Bool {

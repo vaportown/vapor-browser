@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.3 Bluesky social suite capabilities while keeping setup-agents install/uninstall rules unchanged; AgentSetupTests and SnapshotTests passed.",
-    "fingerprint": "d748c3864d3d16b69d812d8935e24544a0a94b663fddbfe76d1547b655bae3f3"
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift managed rules and shippedSkillDigests for v0.10.4 default-on phone QR passkeys, top-level WebAuthn Related Origin Requests, and handoff navigation controls; AgentSetupTests, SnapshotTests, PasskeyTests, PasskeyBridgeTests, and HandoffLayoutTests passed.",
+    "fingerprint": "1e03f262e1c8e7921a3977328f807f9cb212115b7593332957a97ab96570a478"
   },
   "browser.tab-limits": {
     "assessment": "supported",

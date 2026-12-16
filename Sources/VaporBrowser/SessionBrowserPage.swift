@@ -217,6 +217,7 @@ extension WebKitEngine {
                 NSApp.yieldActivation(to: app)
                 app.activate()
             }
+            handle.updateLocalNavigationAccess()
             return handle.sessionPage.document.startPick(forPrompt: forPrompt)
         } catch {
             handle.handoffSession.cancelAndHide()
@@ -226,6 +227,7 @@ extension WebKitEngine {
 
     private static func finishPick(_ handle: TabHandle, _ token: String) async -> SessionBrowserSelection? {
         let element = await handle.handoffSession.waitForElementPick()
+        handle.updateLocalNavigationAccess()
         handle.observeSessionPage()
         let selection = handle.sessionPage.document.finishPick(token, element)
         if selection != nil { handle.lastActiveAtMs = Self.nowMs() }

@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.4
+
+- Enable bundled phone QR passkeys by default in visible handoff windows (preserving the 500 ms-armed confirmation sheet and desktop Settings disable toggle), so sites asking for a passkey not saved in the profile offer **Use phone** without hidden setup.
+- Add top-level WebAuthn Level 3 Related Origin Requests (`relatedOrigins: true`, uncredentialed `/.well-known/webauthn` lookup with redirects refused and a 5-label registrable-domain budget) across local and phone passkey ceremonies, showing both the requesting site and relying party on the confirmation sheet.
+- Detect WebAuthn capability probes from embedded iframes delegated `publickey-credentials-get` or `publickey-credentials-create` so sites that stall silently inside a passkey iframe immediately surface the handoff footer notice and recovery actions.
+- Add Back (`⌘[`), Forward (`⌘]`), Reload (`⌘R`), trackpad back/forward swipes, a compact Back footer button, and automatic clearing of stale passkey notices on navigation in handoff windows.
+
 ## 0.10.3
 
 - Add a 10-capability Bluesky (`bsky.app`) social suite following the shared 7-surface archetype catalog (59 bundled capabilities total): `bluesky.feed.read@1` (home timeline and author feeds via passive ATProto XRPC tap with DID-actor resolution and DOM fallback), `bluesky.post.read@1` (post threads across both `getPostThreadV2` and `getPostThread` with record-key parity and DOM fallback), `bluesky.profile.read@1`, `bluesky.search.read@1` (`top`, `latest`, and `people` tabs), `bluesky.notifications.read@1` (`all` and `mentions`), `bluesky.post.create@1` (300-character preflight and toast/feed readback), `bluesky.thread.create@1` (2 to 25 posts under a single confirmation using `repeat_group` and ordinal `matchIndex`), `bluesky.post.engage@1` (`like`, `unlike`, `repost`, and `unrepost` scoped to the non-link thread anchor item), `bluesky.user.follow@1` (`follow` and `unfollow` with self-profile guard), and `bluesky.post.delete@1` (author-ownership guard and modal confirmation readback).

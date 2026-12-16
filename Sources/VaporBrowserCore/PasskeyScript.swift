@@ -324,19 +324,31 @@ public let passkeyUserScriptJS = #"""
   const lock = (object, key, value) => {
     try { defineProperty(object, key, { value, writable: false, configurable: false, enumerable: true }); } catch (_) {}
   };
+  let reportedFrameProbe = false;
+  const reportFrameProbe = () => {
+    if (!inFrame || reportedFrameProbe) return;
+    reportedFrameProbe = true;
+    try { post({ op: 'frame-probe', id: 'frame-probe' }); } catch (_) {}
+  };
   lock(CC.prototype, 'create', createCredential);
   lock(CC.prototype, 'get', getCredential);
-  lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() { return resolved(!inFrame); });
+  lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() {
+    if (inFrame) reportFrameProbe();
+    return resolved(!inFrame);
+  });
   lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() { return resolved(false); });
   if (typeof PKC.getClientCapabilities === 'function') {
     lock(PKC, 'getClientCapabilities', function getClientCapabilities() {
       const capabilities = (hybridTransport) => ({
         conditionalCreate: false, conditionalGet: false, hybridTransport,
         passkeyPlatformAuthenticator: !inFrame, userVerifyingPlatformAuthenticator: !inFrame,
-        relatedOrigins: false, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
+        relatedOrigins: !inFrame, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
         signalUnknownCredential: false, 'extension:credProps': true,
       });
-      if (inFrame) return resolved(capabilities(false));
+      if (inFrame) {
+        reportFrameProbe();
+        return resolved(capabilities(false));
+      }
       return apply(then, post({ op: 'hybrid-capability', id: 'hybrid-capability' }), [
         (answer) => capabilities(!!(answer && answer.available === true)),
         () => capabilities(false),

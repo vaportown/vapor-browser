@@ -335,6 +335,52 @@ final class HandoffLayoutTests: XCTestCase {
     }
 
     @MainActor
+    func testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let footer = installHandoffContentView(
+            in: window, webView: page, profile: "fixture",
+            initialMessage: "Sign in, then choose Return to agent.",
+            initialURL: URL(string: "https://example.invalid/two-factor")
+        )
+        var backClicks = 0
+        footer.onBack = { backClicks += 1 }
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.backButton.isHidden, "Back stays hidden when there is no history entry.")
+
+        footer.canGoBack = true
+        footer.showWebAuthnBlockedNotice(.frame)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.backButton.isHidden)
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        XCTAssertFalse(footer.hasAmbiguousLayout)
+
+        footer.backButton.performClick(nil)
+        XCTAssertEqual(backClicks, 1)
+
+        footer.showLinkEntry()
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.backButton.isHidden, "Link entry owns the action row.")
+        footer.hideLinkEntry()
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.backButton.isHidden)
+
+        footer.clearWebAuthnNotice()
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+    }
+
+    @MainActor
     private func nonPersistentConfiguration() -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
