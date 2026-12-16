@@ -51,7 +51,7 @@ extension WebKitEngine {
         handle.footerView.onPhone = { [weak self, weak handle] in
             guard let handle, let self, handle.requestID == id else { return }
             PhoneSharing.present(handoff: handoff, window: handle.window, view: handle.webView,
-                                 footer: handle.footerView, matches: { [weak handle] in
+                                 document: handle.phoneDocument, footer: handle.footerView, matches: { [weak handle] in
                 guard let handle else { return false }
                 return handle.requestID == id && handle.hasActiveHandoff && !handle.workflowActive
                     && handle.inFlightCount == handle.passiveWaiters

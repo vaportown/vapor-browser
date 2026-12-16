@@ -75,6 +75,9 @@ final class PhonePageTests: ProbeTestCase {
         window.animationBehavior = .none
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        let document = PhonePageBridge()
+        document.install(in: configuration.userContentController)
+        defer { document.uninstall(from: configuration.userContentController) }
         let bridge = PasskeyBridge(profile: "fixture", store: InMemoryPasskeyStore(), presence: NoNativePrompts())
         bridge.install(in: configuration.userContentController)
         defer { bridge.uninstall(from: configuration.userContentController) }
@@ -97,7 +100,8 @@ final class PhonePageTests: ProbeTestCase {
         let content = """
         <body style="height:200vh;margin:0">
         <button type="button" style="width:100%;height:70vh"
-        onclick="this.textContent = event.isTrusted ? 'Unexpected' : 'Ready'">Next</button>
+        onclick="this.textContent = !event.isTrusted && !navigator.userActivation.isActive &&
+                 this.textContent === 'Next' ? 'Ready' : 'Unexpected'">Next</button>
         </body>
         """
         view.loadSimulatedRequest(URLRequest(url: url), responseHTML: content)
@@ -126,7 +130,7 @@ final class PhonePageTests: ProbeTestCase {
         session.onEndSharing = { PhoneSharing.withdraw(from: window) }
         let offer: () -> Void = { [weak session, weak footer] in
             guard let footer, let session else { return }
-            PhoneSharing.present(handoff: id, window: window, view: view, footer: footer,
+            PhoneSharing.present(handoff: id, window: window, view: view, document: document, footer: footer,
                                  matches: { session.isActive }, hold: { held = $0; bridge.suspendedForPhone = $0 },
                                  complete: { session.returnToAgent() }, services: services)
         }
@@ -174,10 +178,15 @@ final class PhonePageTests: ProbeTestCase {
         }
         guard case .frame(let first) = try await command(.poll) else { return XCTFail("No first frame") }
         XCTAssertEqual(first.origin, "https://site.example")
+        // A poll must not grant the page transient activation or expose the isolated handler.
+        guard case .unchanged = try await command(.poll) else { return XCTFail("The static page changed") }
         XCTAssertTrue(held)
         guard case .frame(let changed) = try await command(.tap(x: 0.3, y: 0.25, revision: first.revision))
         else { return XCTFail("No change after tap") }
-        let text = try await view.evaluateJavaScript("document.querySelector('button').textContent")
+        let text = try await view.evaluateJavaScript("""
+            typeof window.webkit?.messageHandlers?.vaporPhonePage === 'undefined'
+                ? document.querySelector('button').textContent : 'Exposed handler'
+            """)
         XCTAssertEqual(text as? String, "Ready")
         XCTAssertTrue(NSApplication.shared.keyWindow === previousKey)
         XCTAssertTrue(PhoneSharing.allowsNavigation(from: window, to: url))
@@ -231,12 +240,15 @@ final class PhonePageTests: ProbeTestCase {
         window.isReleasedWhenClosed = false
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        let document = PhonePageBridge()
+        document.install(in: configuration.userContentController)
+        defer { document.uninstall(from: configuration.userContentController) }
         let view = WKWebView(frame: frame, configuration: configuration)
         window.contentView = view
         window.center()
         window.orderFrontRegardless()
         let origin = "https://site.example"
-        let page = PhoneWebPage(view: view, origin: origin)
+        let page = PhoneWebPage(view: view, document: document, origin: origin)
         defer { page.stop(); window.orderOut(nil); window.close() }
         let request = try XCTUnwrap(URL(string: origin + "/first"))
         view.loadSimulatedRequest(URLRequest(url: request), responseHTML: "<body style='height:250vh'>First</body>")

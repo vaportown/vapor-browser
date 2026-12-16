@@ -28,12 +28,13 @@ final class PhoneWebPage {
     private var session = UUID().uuidString
     private var loading = false
     private var bound = false
-    private let world = WKContentWorld.world(name: "town.vapor.browser.iphone")
+    private let document: PhonePageBridge
     private var size: CGSize?
     private var scale: CGFloat?
     private var closed = false
 
-    init(view: WKWebView, origin: String) {
+    init(view: WKWebView, document: PhonePageBridge, origin: String) {
+        self.document = document
         self.view = view
         self.origin = origin
     }
@@ -58,10 +59,12 @@ final class PhoneWebPage {
 
     private func bind() async throws {
         let token = session
-        let installed = try await view.callAsyncJavaScript(
-            Self.install, arguments: ["session": session, "origin": origin], in: nil, contentWorld: world)
+        let installed = try await document.begin(view, key: token, origin: origin) {
+            try self.check()
+            guard token == self.session else { throw TabLinkError.expired }
+        }
         try check()
-        guard token == session, installed as? Bool == true else { throw Failure.unsupported }
+        guard token == session, installed else { throw Failure.unsupported }
         bound = true
     }
 
@@ -79,10 +82,9 @@ final class PhoneWebPage {
 
     private func stamp() async throws -> String {
         try check()
-        let stamp = try await view.callAsyncJavaScript(
-            "return globalThis.iphonePage?.stamp(session)", arguments: ["session": session], in: nil, contentWorld: world)
+        let value = try await document.call("stamp", key: session)
         try check()
-        guard let value = stamp as? String else { throw Failure.unsupported }
+        guard value.hasPrefix(session + "/") else { throw Failure.unsupported }
         return value
     }
 
@@ -138,7 +140,7 @@ final class PhoneWebPage {
         guard !loading, bound, picture.stamp.hasPrefix(session + "/") else { return }
         try check()
         let token = session
-        var args: [String: Any] = ["session": session, "expected": picture.stamp,
+        var args: [String: Any] = ["expected": picture.stamp,
                                    "expiry": Date().addingTimeInterval(0.75).timeIntervalSince1970 * 1000]
         switch command {
         case .tap(let x, let y, _):
@@ -153,12 +155,10 @@ final class PhoneWebPage {
             throw TabLinkError.invalid
         }
         do {
-            let ok = try await view.callAsyncJavaScript(
-                "return globalThis.iphonePage?.apply(session, expected, x, y, scroll, expiry)",
-                arguments: args, in: nil, contentWorld: world)
+            let ok = try await document.call("apply", key: token, arguments: args)
             if token != session || view.isLoading { return }
             try check()
-            guard ok as? Bool == true else { throw Failure.unsupported }
+            guard ok == "ok" else { throw Failure.unsupported }
         } catch where !closed && (token != session || loading) {
             // A same-origin navigation consumed the click. Never send it twice.
             return
@@ -171,70 +171,99 @@ final class PhoneWebPage {
     }
 
     private func retireDocument() {
-        let view = view, world = world, session = session
-        Task { @MainActor in
-            _ = try? await view.callAsyncJavaScript(
-                "globalThis.iphonePage?.stop(session)", arguments: ["session": session], in: nil, contentWorld: world)
-        }
+        document.stop(session)
     }
 
-    // The world records document replacement and layout changes without copying page
-    // text or field values. A site receives ordinary, untrusted DOM clicks only.
-    private static let install = #"""
-    const doc = document;
-    if (globalThis.iphonePage || location.origin !== origin || !doc.body ||
-        !['text/html', 'application/xhtml+xml'].includes(doc.contentType)) return false;
-    let address = location.href, version = 0, closed = false;
-    const sensitive = [
-        'input[type="password" i]', 'input[autocomplete~="one-time-code" i]',
-        'input[autocomplete*="cc-" i]', 'input[autocomplete*="password" i]',
-        'input[autocomplete~="username" i]', 'input[autocomplete~="webauthn" i]',
-        'input[type="file" i]', 'iframe', 'frame', 'embed', 'object'
-    ].join(',');
-    const observer = new MutationObserver(() => { ++version });
-    const stamp = token => {
-        if (closed || token !== session || doc !== document ||
-            location.origin !== origin || doc.visibilityState !== "visible" ||
-            doc.querySelector(sensitive) || doc.fullscreenElement || doc.pictureInPictureElement) return null;
-        if (address !== location.href) { address = location.href; ++version; }
-        if (observer.takeRecords().length) ++version;
-        return [session, version, innerWidth, innerHeight, scrollX, scrollY, devicePixelRatio].join('/');
-    };
-    if (stamp(session) === null) return false;
-    observer.observe(doc, {subtree:true, attributes:true, characterData:true, childList:true});
-    const leave = () => { closed = true; observer.disconnect(); delete globalThis.iphonePage; };
-    addEventListener("pagehide", leave, {once:true});
-    globalThis.iphonePage = {
-        stamp,
-        async apply(token, expected, x, y, scroll, expiry) {
-            await new Promise(resolve => requestAnimationFrame(resolve));
-            if (Date.now() > expiry || stamp(token) !== expected) return true;
-            if (scroll) {
-                if (!Number.isFinite(scroll) || Math.abs(scroll) > 1) return false;
-                scrollBy({top: scroll * innerHeight, behavior: 'instant'});
-                return true;
+    // Only the isolated main frame waits for commands. It starts observing layout
+    // after the Mac approves the origin and never reads text or field values.
+    static let script = #"""
+    (() => {
+        if (location.protocol !== "https:") return;
+        const bind = (session, origin) => {
+            const doc = document;
+            if (location.origin !== origin || !doc.body ||
+                !['text/html', 'application/xhtml+xml'].includes(doc.contentType)) return null;
+            let address = location.href, version = 0;
+            const sensitive = [
+                'input[type="password" i]', 'input[autocomplete~="one-time-code" i]',
+                'input[autocomplete*="cc-" i]', 'input[autocomplete*="password" i]',
+                'input[autocomplete~="username" i]', 'input[autocomplete~="webauthn" i]',
+                'input[type="file" i]', 'iframe', 'frame', 'embed', 'object'
+            ].join(',');
+            const observer = new MutationObserver(() => { ++version });
+            const stamp = token => {
+                if (token !== session || doc !== document ||
+                    location.origin !== origin || doc.visibilityState !== "visible" ||
+                    doc.querySelector(sensitive) || doc.fullscreenElement || doc.pictureInPictureElement) return null;
+                if (address !== location.href) { address = location.href; ++version; }
+                if (observer.takeRecords().length) ++version;
+                return [session, version, innerWidth, innerHeight, scrollX, scrollY, devicePixelRatio].join('/');
+            };
+            if (stamp(session) === null) return null;
+            observer.observe(doc, {subtree:true, attributes:true, characterData:true, childList:true});
+            return {
+                stamp,
+                apply(token, expected, x, y, scroll, expiry) {
+                    if (Date.now() > expiry || stamp(token) !== expected) return true;
+                    if (scroll) {
+                        if (!Number.isFinite(scroll) || Math.abs(scroll) > 1) return false;
+                        scrollBy({top: scroll * innerHeight, behavior: 'instant'});
+                        return true;
+                    }
+                    if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return false;
+                    const hit = doc.elementFromPoint(x * innerWidth, y * innerHeight);
+                    if (!hit || hit.closest('input,textarea,select,label,form,[contenteditable],dialog,video,audio')) return false;
+                    const el = hit.closest('button,a[href],summary,[role="button"]');
+                    if (!el) return true;
+                    if (!(el instanceof HTMLElement) || el.shadowRoot || el.closest('[inert],[hidden],[aria-disabled=true]') ||
+                        el.matches(':disabled,[download],[popovertarget],[form],[formaction]') ||
+                        !el.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) return false;
+                    if (el.localName === 'a' && (el.origin !== origin || (el.target && el.target !== '_self'))) return false;
+                    if (stamp(token) !== expected) return true;
+                    if (!navigator.userActivation || navigator.userActivation.isActive) return false;
+                    el.click();
+                    return true;
+                },
+                stop() { observer.disconnect(); }
+            };
+        };
+        let page = null, generation = 0;
+        const stop = () => {
+            page?.stop();
+            page = null;
+        };
+        const run = async () => {
+            const current = ++generation;
+            const channel = window.webkit.messageHandlers.vaporPhonePage;
+            let id = "", value = "ready";
+            try {
+                for (;;) {
+                    const command = await channel.postMessage({id, value});
+                    if (current !== generation || !command) return;
+                    id = command.id;
+                    const {op, session} = command;
+                    value = "unsupported";
+                    if (op === "stop") {
+                        stop();
+                        value = "stopped";
+                    } else if (op === "begin" && !page) {
+                        page = bind(session, command.origin);
+                        if (page) value = "ok";
+                    } else if (op === "stamp" && page) {
+                        value = page.stamp(session) ?? "unsupported";
+                    } else if (op === "apply" && page) {
+                        const {expected, x, y, scroll, expiry} = command;
+                        if (page.apply(session, expected, x, y, scroll, expiry)) value = "ok";
+                    }
+                }
+            } finally {
+                if (current === generation) stop();
             }
-            if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return false;
-            const hit = doc.elementFromPoint(x * innerWidth, y * innerHeight);
-            if (!hit || hit.closest('input,textarea,select,label,form,[contenteditable],dialog,video,audio')) return false;
-            const el = hit.closest('button,a[href],summary,[role="button"]');
-            if (!el) return true;
-            if (!(el instanceof HTMLElement) || el.shadowRoot || el.closest('[inert],[hidden],[aria-disabled=true]') ||
-                el.matches(':disabled,[download],[popovertarget],[form],[formaction]') ||
-                !el.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) return false;
-            if (el.localName === 'a' && (el.origin !== origin || (el.target && el.target !== '_self'))) return false;
-            if (stamp(token) !== expected) return true;
-            if (!navigator.userActivation || navigator.userActivation.isActive) return false;
-            el.click();
-            return true;
-        },
-        stop(token) {
-            if (token !== session) return;
-            removeEventListener("pagehide", leave);
-            leave();
-        }
-    };
-    return true;
+        };
+        addEventListener("pagehide", () => { ++generation; stop(); });
+        addEventListener("pageshow", e => { if (e.persisted) void run(); });
+        void run();
+    })();
     """#
 }
 

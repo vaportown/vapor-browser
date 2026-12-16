@@ -37,6 +37,7 @@ package final class PhoneSharing: NSObject {
     private let handoff: UUID
     private let window: NSWindow
     private let view: WKWebView
+    private let document: PhonePageBridge
     private let footer: HandoffFooterView
     private let matches: () -> Bool
     private let hold: (Bool) -> Void
@@ -50,12 +51,14 @@ package final class PhoneSharing: NSObject {
     private var timer: Task<Void, Never>?
     private var origin: String?
 
-    private init(handoff: UUID, window: NSWindow, view: WKWebView, footer: HandoffFooterView,
+    private init(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
+                 footer: HandoffFooterView,
                  matches: @escaping () -> Bool, hold: @escaping (Bool) -> Void, complete: @escaping () -> Void,
                  services: PhoneServices) {
         self.handoff = handoff
         self.window = window
         self.view = view
+        self.document = document
         self.footer = footer
         self.matches = matches
         self.hold = hold
@@ -63,7 +66,8 @@ package final class PhoneSharing: NSObject {
         self.services = services
     }
 
-    package static func present(handoff: UUID, window: NSWindow, view: WKWebView, footer: HandoffFooterView,
+    package static func present(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
+                                footer: HandoffFooterView,
                                 matches: @escaping () -> Bool, hold: @escaping (Bool) -> Void,
                                 complete: @escaping () -> Void, services: PhoneServices = .live) {
         if let active = current {
@@ -74,7 +78,8 @@ package final class PhoneSharing: NSObject {
             footer.showPhoneMessage("Wait for the tab to finish loading, then choose iPhone.")
             return
         }
-        let controller = PhoneSharing(handoff: handoff, window: window, view: view, footer: footer,
+        let controller = PhoneSharing(handoff: handoff, window: window, view: view, document: document,
+                                      footer: footer,
                                       matches: matches, hold: hold, complete: complete, services: services)
         current = controller
         hold(true)
@@ -157,7 +162,7 @@ package final class PhoneSharing: NSObject {
             try installTakeover()
             footer.showPhoneStatus("Preparing tab · \(origin)")
             window.contentView?.layoutSubtreeIfNeeded()
-            let page = PhoneWebPage(view: view, origin: origin)
+            let page = PhoneWebPage(view: view, document: document, origin: origin)
             self.page = page
             try await page.begin()
             guard valid else { stop(); return }

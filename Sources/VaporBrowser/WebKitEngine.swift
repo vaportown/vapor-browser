@@ -517,6 +517,9 @@ final class TabHandle {
     private var locationObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
     let handoffSession: HandoffSession
+    #if compiler(>=6.2)
+    let phoneDocument = PhonePageBridge()
+    #endif
     let passkeyBridge: PasskeyBridge
     /// Set for an ephemeral tab: its passkeys live in memory and go with the tab.
     private let ephemeralPasskeys: InMemoryPasskeyStore?
@@ -562,6 +565,11 @@ final class TabHandle {
         )
         passkeyBridge.phonePasskeys = WindowPhonePasskeys(window: window)
         passkeyBridge.install(in: userContentController)
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), dataStore.isPersistent {
+            phoneDocument.install(in: userContentController)
+        }
+        #endif
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
@@ -746,6 +754,11 @@ final class TabHandle {
         networkTapAttachment?.uninstall(from: webView.configuration.userContentController)
         networkTapAttachment = nil
         networkTapExchanges.removeAll()
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), historySession != nil {
+            phoneDocument.uninstall(from: webView.configuration.userContentController)
+        }
+        #endif
         passkeyBridge.uninstall(from: webView.configuration.userContentController)
         ephemeralPasskeys?.removeAll()
         delegate.onMainFrameNavigationStart = nil
