@@ -446,6 +446,48 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
+        if parsed.path == "/graphql-multi":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>GraphQL Tap and Multi-Click Test</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <div id="invite-modal">
+    <ul>
+      <li><input type="checkbox" id="invitee-item-alpha_1-checkbox" /> Alpha</li>
+      <li><input type="checkbox" id="invitee-item-beta_2-checkbox" /> Beta</li>
+      <li><input type="checkbox" id="invitee-item-gamma_3-checkbox" disabled /> Gamma</li>
+    </ul>
+    <button id="invite-submit" type="button">Invite</button>
+  </div>
+  <div id="invite-result" data-payload="{}"></div>
+  <script>
+    fetch('/api/graphql-inbox', { credentials: 'include' }).then((r) => r.text()).catch(() => {});
+    document.getElementById('invite-submit').addEventListener('click', () => {
+      const checked = Array.from(document.querySelectorAll('#invite-modal input[type="checkbox"]:checked')).map((el) => el.id);
+      document.getElementById('invite-result').setAttribute('data-payload', JSON.stringify({
+        submitted: true,
+        checked
+      }));
+    });
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/api/graphql-inbox":
+            body = json.dumps({
+                "data": {
+                    "messengerConversationsBySyncToken": {
+                        "elements": [{"id": "gql-thread-1", "title": "GraphQL MIME Thread"}]
+                    }
+                }
+            }).encode("utf-8")
+            self._send(200, "application/graphql; charset=UTF-8", body)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -615,6 +657,14 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "linkedin.post.repost@1",
             "linkedin.post.engage@1",
             "linkedin.post.delete@1",
+            "linkedin.dm.inbox.read@1",
+            "linkedin.dm.thread.read@1",
+            "linkedin.dm.send@1",
+            "linkedin.company.list@1",
+            "linkedin.company.followers.read@1",
+            "linkedin.company.invitable.read@1",
+            "linkedin.company.invite_followers@1",
+            "linkedin.company.post.create@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -1969,7 +2019,234 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert bad_sel_res["reason"] == "all_eligible_rungs_failed", bad_sel_res
         assert bad_sel_res["degradedFrom"] == ["ui_macro"], bad_sel_res
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 16. Verify application/graphql passive NetworkTap capture and multi-item {{item}} .click expansion.
+        gql_tap_dir = Path(home) / "pkg-graphql-tap"
+        gql_tap_dir.mkdir(parents=True, exist_ok=True)
+        (gql_tap_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.graphql.tap@1",
+                    "summary": "Verify application/graphql passive tap capture.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/graphql-multi",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "rung1": {
+                        "tapUrlSubstrings": ["/api/graphql-inbox"],
+                        "warmFetchEnabled": False,
+                        "tapWaitMs": 3000,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (gql_tap_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode !== 'project_network') return { ok: false, reason: 'unsupported' };
+              const ex = (envelope.payload || []).find((e) => e && e.status === 200 && e.body && e.body.data);
+              const elems = ex && ex.body.data.messengerConversationsBySyncToken && ex.body.data.messengerConversationsBySyncToken.elements;
+              if (!Array.isArray(elems) || elems.length === 0) return { ok: false, reason: 'missing_graphql_payload' };
+              return { ok: true, inspectedCount: elems.length, output: { items: elems } };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (gql_tap_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "gql_ok",
+                        "mode": "project_network",
+                        "rawPayload": [
+                            {
+                                "url": "http://127.0.0.1/api/graphql-inbox",
+                                "status": 200,
+                                "body": {"data": {"messengerConversationsBySyncToken": {"elements": [{"id": "gql-1"}]}}},
+                            }
+                        ],
+                        "expectedOutput": {"items": [{"id": "gql-1"}]},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(gql_tap_dir))
+        gql_res = json.loads(
+            cli("op", "run", "local.graphql.tap@1", "--profile", "ops", "--key", make_key("gql-tap-1")).stdout
+        )
+        assert gql_res["state"] == "ok" and gql_res["rungUsed"] == "network_tap", gql_res
+        assert gql_res["output"]["items"][0]["id"] == "gql-thread-1", gql_res
+
+        multi_click_dir = Path(home) / "pkg-multi-click"
+        multi_click_dir.mkdir(parents=True, exist_ok=True)
+        (multi_click_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.multi.click@1",
+                    "summary": "Verify multi-item {{item}} checkbox click expansion.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/graphql-multi",
+                    "safety": "write_confirmed",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "ids", "type": "string", "required": True, "summary": "Comma-separated IDs"}
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "click",
+                            "locator": {"elementId": "invitee-item-{{item}}-checkbox", "scopeSelector": "#invite-modal"},
+                            "paramName": "ids",
+                            "settleMs": 50,
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {"elementId": "invite-submit", "scopeSelector": "#invite-modal"},
+                            "settleMs": 100,
+                        },
+                    ],
+                    "writeReadbackDomJS": "return JSON.parse(document.getElementById('invite-result').getAttribute('data-payload') || '{}');",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (multi_click_dir / "project.js").write_text(
+            """
+            export function transform(envelope) {
+              if (envelope.mode === 'verify_readback') {
+                const dom = (envelope.payload && envelope.payload.domReadback) || envelope.payload || {};
+                if (dom.submitted === true) return { status: 'applied', output: dom };
+                return { status: 'unknown', output: null, reason: 'not_submitted' };
+              }
+              return { ok: false, reason: 'unsupported' };
+            }
+            """,
+            encoding="utf-8",
+        )
+        (multi_click_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "multi_ok",
+                        "mode": "verify_readback",
+                        "params": {"ids": "alpha_1,beta_2"},
+                        "rawPayload": {"domReadback": {"submitted": True, "checked": ["invitee-item-alpha_1-checkbox"]}},
+                        "expectedOutput": {"status": "applied", "output": {"submitted": True, "checked": ["invitee-item-alpha_1-checkbox"]}},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(multi_click_dir))
+        mc_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.multi.click@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("multi-click-1"),
+                "--params",
+                json.dumps({"ids": "alpha_1, beta_2, alpha_1"}),
+            ).stdout
+        )
+        assert mc_prep["state"] == "confirm_required", mc_prep
+        mc_res = json.loads(cli("op", "confirm", mc_prep["planId"], "--no-prompt").stdout)
+        assert mc_res["state"] == "ok", mc_res
+        assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
+
+        # 16b. Negative multi-item click checks: disabled target in write_confirmed never submits (settles unknown),
+        # and missing target, invalid identifier characters, and >25 items fail closed.
+        neg_disabled_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.multi.click@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("multi-click-neg-disabled"),
+                "--params",
+                json.dumps({"ids": "alpha_1,gamma_3"}),
+            ).stdout
+        )
+        assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
+        neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
+        assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+
+        neg_multi_dir = Path(home) / "pkg-multi-click-neg"
+        neg_multi_dir.mkdir(parents=True, exist_ok=True)
+        (neg_multi_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.multi.click.neg@1",
+                    "summary": "Verify invalid multi-item click inputs fail closed.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/graphql-multi",
+                    "safety": "read",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "ids", "type": "string", "required": True, "summary": "Comma-separated IDs"}
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "click",
+                            "locator": {"elementId": "invitee-item-{{ item }}-checkbox", "scopeSelector": "#invite-modal"},
+                            "paramName": "ids",
+                            "settleMs": 30,
+                        }
+                    ],
+                    "rung2DomExtractorJS": "return { ok: true };",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (neg_multi_dir / "project.js").write_text(
+            "export function transform(e) { return { ok: true, inspectedCount: 1, output: { ok: true } }; }",
+            encoding="utf-8",
+        )
+        (neg_multi_dir / "fixtures.json").write_text(
+            json.dumps([{"name": "ok", "mode": "project_dom", "params": {"ids": "alpha_1"}, "rawPayload": {"ok": True}, "expectedOutput": {"ok": True}}]),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(neg_multi_dir))
+        for label, bad_ids in [
+            ("missing", "missing_9"),
+            ("invalid-chars", "alpha_1;bad"),
+            ("too-many", ",".join(f"id_{i}" for i in range(26))),
+        ]:
+            neg_res = json.loads(
+                cli(
+                    "op",
+                    "run",
+                    "local.multi.click.neg@1",
+                    "--profile",
+                    "ops",
+                    "--key",
+                    make_key(f"multi-click-neg-{label}"),
+                    "--params",
+                    json.dumps({"ids": bad_ids}),
+                ).stdout
+            )
+            assert neg_res["state"] == "failed" and neg_res["degradedFrom"] == ["ui_macro"], (label, neg_res)
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()

@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.8
+
+- Add LinkedIn direct message capabilities (`linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, and `linkedin.dm.send@1` with optional `--attach` local media upload) supporting both personal messaging and administered company page inboxes via an optional `companyId` parameter.
+- Add LinkedIn Company Page administration capabilities (`linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1` for batch-inviting 1 to 25 connections after monthly credit and target verification, and `linkedin.company.post.create@1` with optional `--attach` media upload).
+- Extend `WebKitNetworkTap` to capture `application/graphql` responses passively alongside JSON and JavaScript responses, and extend `WebKitCapabilities` with safe `{{item}}` multi-item `.click` expansion and `elementId` interpolation.
+
 ## 0.9.7
 
 - Add X direct message capabilities (`x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1` with optional `--attach` local image and video upload). Read capabilities combine v1.1 DM REST endpoints (working even when X Chat is PIN-locked) with open Shadow DOM inspection of X Chat for encrypted group threads, while `x.dm.send@1` verifies DM permissions, resolves `@handle` recipients before confirmation, and fails closed if X Chat is PIN-locked.

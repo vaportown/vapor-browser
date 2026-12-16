@@ -196,7 +196,7 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, and `linkedin.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, and `linkedin.company.post.create@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
 vapor-browser op list
@@ -205,9 +205,13 @@ vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","max
 vapor-browser op run x.search.read@1 --profile x --params '{"query":"vapor browser","tab":"latest"}'
 vapor-browser op run x.dm.inbox.read@1 --profile x --params '{"maxItems":20}'
 vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
+vapor-browser op run linkedin.dm.inbox.read@1 --profile linkedin --params '{"maxItems":20}'
+vapor-browser op run linkedin.company.list@1 --profile linkedin
+vapor-browser op run linkedin.company.followers.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":20}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Release notes"}' --attach ./demo.png
 vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"ada_lovelace","text":"Hi there"}'
 vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Release notes"}' --attach ./demo.png
+vapor-browser op prepare linkedin.company.invite_followers@1 --profile linkedin --params '{"companyId":"1000001","profileIds":"ACoAA0000000002"}'
 vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
