@@ -40,15 +40,18 @@ final class PhonePasskeyRequestTests: XCTestCase {
     }
 
     func testRelatedOriginRequestSetsRequesterWithoutLeakingItToWorker() throws {
-        let origin = PasskeyOrigin(scheme: "https", host: "www.instagram.com", port: nil)
-        XCTAssertThrowsError(try PhonePasskeyRequest(.init(challenge: "AQ", rpId: "accounts.meta.com"), origin: origin))
+        let origin = PasskeyOrigin(scheme: "https", host: "login.example.com", port: nil)
+        XCTAssertThrowsError(try PhonePasskeyRequest(.init(challenge: "AQ", rpId: "sign-in.test"), origin: origin))
+        let approval = try XCTUnwrap(PasskeyRelyingParty.validateRelatedOrigins(
+            origin: origin, rpID: "sign-in.test", documentData: Data(#"{"origins":["https://login.example.com"]}"#.utf8)
+        ))
         let request = try PhonePasskeyRequest(
-            .init(challenge: "AQ", rpId: "accounts.meta.com"), origin: origin, relatedOriginValidated: true
+            .init(challenge: "AQ", rpId: "sign-in.test"), origin: origin, approval: approval
         )
-        XCTAssertEqual(request.rpID, "accounts.meta.com")
-        XCTAssertEqual(request.relatedOrigin, "https://www.instagram.com")
+        XCTAssertEqual(request.rpID, "sign-in.test")
+        XCTAssertEqual(request.relatedOrigin, "https://login.example.com")
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
-        XCTAssertEqual(json["rpId"] as? String, "accounts.meta.com")
+        XCTAssertEqual(json["rpId"] as? String, "sign-in.test")
         XCTAssertNil(json["relatedOrigin"], "Worker JSON stays minimal and never includes UI display fields.")
     }
 }

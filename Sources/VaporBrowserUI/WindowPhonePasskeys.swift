@@ -12,7 +12,7 @@ enum PhonePasskeyPreference {
     static var isAvailable: Bool { PhonePasskeyWorker.bundledExecutable() != nil }
 
     static func isEnabled(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: key) as? Bool ?? true
+        defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)
     }
 
     static var isEnabled: Bool {

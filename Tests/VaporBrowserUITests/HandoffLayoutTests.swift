@@ -349,6 +349,8 @@ final class HandoffLayoutTests: XCTestCase {
             initialMessage: "Sign in, then choose Return to agent.",
             initialURL: URL(string: "https://example.invalid/two-factor")
         )
+        XCTAssertEqual(footer.backButton.frame.width, footer.backButton.intrinsicContentSize.width,
+                       "Hidden Back needs its symbol width before the first layout pass.")
         var backClicks = 0
         footer.onBack = { backClicks += 1 }
         window.contentView?.layoutSubtreeIfNeeded()
@@ -363,6 +365,13 @@ final class HandoffLayoutTests: XCTestCase {
         assertActionsInside(footer)
         XCTAssertFalse(footer.hasAmbiguousLayout)
 
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("⌘["))
+        try captureFooter(footer, name: "footer-frame-back-560.png")
+        window.setContentSize(NSSize(width: 1100, height: 700))
+        window.contentView?.layoutSubtreeIfNeeded()
+        assertTextFullyVisible(footer)
+        assertActionsInside(footer)
+        try captureFooter(footer, name: "footer-frame-back-1100.png")
         footer.backButton.performClick(nil)
         XCTAssertEqual(backClicks, 1)
 

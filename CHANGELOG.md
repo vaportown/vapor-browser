@@ -4,10 +4,10 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## 0.10.4
 
-- Enable bundled phone QR passkeys by default in visible handoff windows (preserving the 500 ms-armed confirmation sheet and desktop Settings disable toggle), so sites asking for a passkey not saved in the profile offer **Use phone** without hidden setup.
-- Add top-level WebAuthn Level 3 Related Origin Requests (`relatedOrigins: true`, uncredentialed `/.well-known/webauthn` lookup with redirects refused and a 5-label registrable-domain budget) across local and phone passkey ceremonies, showing both the requesting site and relying party on the confirmation sheet.
-- Detect WebAuthn capability probes from embedded iframes delegated `publickey-credentials-get` or `publickey-credentials-create` so sites that stall silently inside a passkey iframe immediately surface the handoff footer notice and recovery actions.
-- Add Back (`⌘[`), Forward (`⌘]`), Reload (`⌘R`), trackpad back/forward swipes, a compact Back footer button, and automatic clearing of stale passkey notices on navigation in handoff windows.
+- Choose **Use phone** in a visible tab and scan the QR code to use a nearby phone's passkey. Builds with phone support enable it by default and keep your Settings choice.
+- Use a passkey on a related HTTPS site when the issuing site lists it in `/.well-known/webauthn`. Approval sheets name both sites.
+- See recovery options when an embedded sign-in checks for delegated passkey support. Passkeys remain available to the main page only.
+- Use Back (`⌘[`), Forward (`⌘]`), Reload (`⌘R`), or trackpad swipes while you control the handoff. Moving to a new page dismisses the previous passkey notice.
 
 ## 0.10.3
 

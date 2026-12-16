@@ -41,4 +41,29 @@ final class BrowserPickedElementTests: XCTestCase {
         }
         XCTAssertThrowsError(try BrowserPickedElement(tag: "div", selector: "body>div", label: "Save"))
     }
+
+    func testReactContextSurvivesOnlyWithReviewedNamesAndSource() throws {
+        let original = try BrowserPickedElement(tag: "button", selector: "body>button")
+        let dom = try JSONEncoder().encode(original)
+        XCTAssertFalse(String(decoding: dom, as: UTF8.self).contains("react"))
+        func selection(_ components: [String], source: String? = nil) throws -> BrowserPickedElement {
+            var context: [String: Any] = ["components": components]
+            context["source"] = source
+            let encoded = try JSONSerialization.data(withJSONObject: ["tag": "button", "selector": "body>button", "react": context])
+            return try JSONDecoder().decode(BrowserPickedElement.self, from: encoded)
+        }
+        let withStack = try selection(["ExportButton", "Report"], source: "ExportButton.tsx:14:6")
+        XCTAssertNotEqual(original, withStack)
+        let output = try JSONEncoder().encode(withStack)
+        XCTAssertTrue(String(decoding: output, as: UTF8.self).contains("ExportButton.tsx:14:6"))
+        XCTAssertEqual(try JSONDecoder().decode(BrowserPickedElement.self, from: output), withStack)
+        for stack in [[], ["A"], ["main"], ["Button\n"], ["\u{202E}Export"], ["Export()"], ["Export now"],
+                      [String(repeating: "B", count: 49)], Array(repeating: "Button", count: 8)] {
+            XCTAssertThrowsError(try selection(stack))
+        }
+        for source in ["", "private/Export.tsx:1", "https://example.org/ui.js:4:9", "Export.tsx:0",
+                       "Export.jsx:2?query", "Export.js:3:01", "Export.txt:3:4", "Report.ts:4\n"] {
+            XCTAssertThrowsError(try selection(["Report"], source: source))
+        }
+    }
 }

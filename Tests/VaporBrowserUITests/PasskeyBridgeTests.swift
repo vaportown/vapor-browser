@@ -40,6 +40,37 @@ private final class LoadWaiter: NSObject, WKNavigationDelegate {
     }
 }
 
+/// Supplies well-known documents without a network connection.
+private final class RelatedOriginProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url, url.scheme == "https", url.path == "/.well-known/webauthn",
+              request.httpMethod == "GET", request.value(forHTTPHeaderField: "Accept") == "application/json",
+              request.value(forHTTPHeaderField: "Referer") == nil,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Authorization") == nil else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        var headers = ["Content-Type": "application/json; charset=UTF-8"]
+        let status: Int
+        switch url.host {
+        case "redirect.test": status = 302; headers["Location"] = "https://valid.test/.well-known/webauthn"
+        case "wrong.test": status = 200; headers["Content-Type"] = "text/plain; x=application/json"
+        case "failed.test": status = 503
+        default: status = 200
+        }
+        guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
+        else { client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse)); return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        let size = url.host == "oversized.test" ? 65_537 : 65_536
+        client?.urlProtocol(self, didLoad: Data(repeating: 32, count: size))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 final class PasskeyBridgeTests: XCTestCase {
     private static let page = """
     <!doctype html><meta charset="utf-8"><title>Passkey fixture</title>
@@ -212,6 +243,13 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(text.title, "Save a passkey for example.com?")
         XCTAssertEqual(text.detail, "Agents using profile claude:work can then sign in to example.com as ada@example.com. "
                        + "The passkey stays on this Mac. This profile already has a passkey for this user; it stays until you delete it.")
+        let related = PasskeyCreationRequest(rpID: "sign-in.test", origin: "https://login.example.com",
+                                              userName: "Ada", userDisplayName: "", profile: "work")
+        for choosingLocation in [true, false] {
+            let sheet = WindowPasskeyPresence.consentText(related, choosingLocation: choosingLocation)
+            XCTAssertTrue(sheet.detail.contains("https://login.example.com"))
+            XCTAssertTrue(sheet.detail.contains("sign-in.test"))
+        }
         let long = PasskeyCreationRequest(rpID: String(repeating: "a", count: 90) + ".example.com", userName: "", userDisplayName: "",
                                           profile: "p")
         XCTAssertEqual(WindowPasskeyPresence.consentText(long).title, "Save a passkey?")
@@ -505,9 +543,59 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(finished, "cancelled")
     }
 
-    // spec[verify view.browser.profile-isolated]
     @MainActor
-    func testRelatedOriginAndDelegatedFrameProbeAndDefaultPhonePreference() async throws {
+    func testRelatedOriginFetchRequiresJSONAndBoundsTheResponse() async throws {
+        for invalid in [nil, "", ";application/json", "text/plain; x=application/json", "application/json-patch+json"] {
+            XCTAssertFalse(PasskeyBridge.isJSONMimeEssence(invalid))
+        }
+        XCTAssertTrue(PasskeyBridge.isJSONMimeEssence("Application/JSON ; charset=utf-8"))
+        for host in ["valid.test", "wrong.test", "failed.test", "redirect.test", "oversized.test"] {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [RelatedOriginProtocol.self]
+            let data = await PasskeyBridge.fetchRelatedOriginsDocument(rpID: host, configuration: configuration)
+            XCTAssertEqual(data?.count, host == "valid.test" ? 65_536 : nil, host)
+            XCTAssertNil(configuration.httpCookieStorage)
+            XCTAssertNil(configuration.urlCredentialStorage)
+            XCTAssertNil(configuration.urlCache)
+        }
+    }
+
+    @MainActor
+    func testRelatedOriginCacheSurvivesCancellationAndRejectsUnrelatedPages() async throws {
+        let bridge = PasskeyBridge(profile: "sample", store: InMemoryPasskeyStore(), presence: ApprovingPresence())
+        let origin = PasskeyOrigin(scheme: "https", host: "login.example.test", port: nil)
+        let document = Data(#"{"origins":["https://login.example.test"]}"#.utf8)
+        let rpID = "sign-in.test"
+        bridge.relatedOriginsFetcher = { _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return document
+        }
+        let cancelled = Task { try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: origin) }
+        do {
+            _ = try await cancelled.value
+            XCTFail("A cancelled fetch cannot approve a request.")
+        } catch is CancellationError {}
+        bridge.relatedOriginsFetcher = { _ in nil }
+        let failure = try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: origin)
+        XCTAssertNil(failure)
+        bridge.relatedOriginsFetcher = { _ in document }
+        let retry = try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: origin)
+        XCTAssertNotNil(retry)
+        bridge.relatedOriginsFetcher = { _ in nil }
+        let cached = try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: origin)
+        XCTAssertNotNil(cached)
+        let other = PasskeyOrigin(scheme: "https", host: "login.example.test", port: 9443)
+        let unrelated = try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: other)
+        XCTAssertNil(unrelated)
+        bridge.presence = WindowPasskeyPresence(window: nil)
+        do {
+            _ = try await bridge.validateRelatedOriginIfNeeded(requestedRPID: rpID, origin: origin)
+            XCTFail("A hidden tab cannot use a related origin.")
+        } catch let error as PasskeyError { XCTAssertEqual(error.notice, .needsPerson) }
+    }
+
+    @MainActor
+    func testPhonePasskeyPreferenceRetainsAnExplicitOptOut() throws {
         NativeTestApplication.start()
         let suiteName = "town.vapor.browser.passkey.test.\(UUID().uuidString)"
         let isolatedDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -515,7 +603,13 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertTrue(PhonePasskeyPreference.isEnabled(in: isolatedDefaults), "Phone QR passkeys default to enabled when unset.")
         isolatedDefaults.set(false, forKey: PhonePasskeyPreference.key)
         XCTAssertFalse(PhonePasskeyPreference.isEnabled(in: isolatedDefaults), "Explicit opt-out persists.")
+        isolatedDefaults.set("false", forKey: PhonePasskeyPreference.key)
+        XCTAssertFalse(PhonePasskeyPreference.isEnabled(in: isolatedDefaults))
+    }
 
+    @MainActor
+    func testRelatedOriginPhoneSignInAndDelegatedFrameRecovery() async throws {
+        NativeTestApplication.start()
         let controller = WKUserContentController()
         let store = InMemoryPasskeyStore()
         let bridge = PasskeyBridge(profile: "fixture", store: store, presence: ApprovingPresence())
@@ -577,9 +671,7 @@ final class PasskeyBridgeTests: XCTestCase {
 
         // Related Origin Request succeeds for an allowlisted rpId and fails closed for an unlisted one.
         let ror = try await run(webView, """
-            const caps = typeof PublicKeyCredential.getClientCapabilities === 'function'
-              ? await PublicKeyCredential.getClientCapabilities()
-              : { relatedOrigins: true };
+            const caps = await PublicKeyCredential.getClientCapabilities();
             const cred = await navigator.credentials.get({ publicKey: {
               rpId: 'accounts.meta.test', challenge: new Uint8Array([7, 8, 9]), userVerification: 'preferred'
             } });
@@ -600,14 +692,33 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(phone.seenRequests.first?.relatedOrigin, "https://login.example.test")
         try assertClientData(decoded(ror["clientData"]), type: "webauthn.get", challenge: Data([7, 8, 9]))
 
-        // Plain iframe capability check stays silent; delegated passkey iframe surfaces `.frame` notice immediately.
+        // Inspect a detached document so the test never loads an external frame.
+        for (policy, allowed) in [
+            ("publickey-credentials-get 'self'", false),
+            ("publickey-credentials-get 'none'", false),
+            ("publickey-credentials-get https://different.test", false),
+            ("publickey-credentials-get https://identity.test/path", false),
+            ("publickey-credentials-create", true),
+            ("publickey-credentials-get 'src'", true),
+            ("camera 'none'; publickey-credentials-get https://identity.test", true),
+            ("publickey-credentials-get *", true)
+        ] {
+            let value = try await webView.callAsyncJavaScript("""
+                const document = new DOMParser().parseFromString('<iframe src="https://identity.test/login"></iframe>', 'text/html');
+                document.querySelector('iframe').setAttribute('allow', policy);
+                \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
+                """, arguments: ["targetOrigin": "https://identity.test", "policy": policy], in: nil, contentWorld: .defaultClient)
+            XCTAssertEqual(value as? Bool, allowed, policy)
+        }
+
+        // Plain iframe capability checks stay silent.
         _ = try await run(webView, """
             const plain = await document.getElementById('plain').contentWindow
               .PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
             return { plain };
             """, arguments: [:])
-        try await Task.sleep(for: .milliseconds(80))
-        XCTAssertEqual(notices, [], "Non-delegated iframes must not trigger spurious passkey notices.")
+        _ = try await webView.evaluateJavaScript("document.readyState")
+        XCTAssertEqual(notices, [], "Non-delegated frames must not produce passkey notices.")
 
         let delegatedProbe = try await run(webView, """
             const frame = document.createElement('iframe');
@@ -621,7 +732,28 @@ final class PasskeyBridgeTests: XCTestCase {
             """, arguments: [:])
         XCTAssertEqual(delegatedProbe["delegated"] as? Bool, false)
         for _ in 0..<40 where notices.isEmpty { try await Task.sleep(for: .milliseconds(15)) }
-        XCTAssertEqual(notices, [.frame], "A delegated passkey iframe probe must surface the footer notice.")
+        XCTAssertEqual(notices, [.frame], "A delegated frame must show the passkey notice.")
+        let footer = HandoffFooterView(profile: "sample", initialMessage: "Sign in.")
+        footer.showWebAuthnBlockedNotice(.frame)
+        let signIn = try XCTUnwrap(URL(string: "https://login.example.test/oauth/passkey"))
+        let code = try XCTUnwrap(URL(string: "https://login.example.test/oauth/code"))
+        bridge.pageURLChanged(from: signIn, to: try XCTUnwrap(URL(string: signIn.absoluteString + "#help")), footer: footer)
+        XCTAssertTrue(footer.isWebAuthnBlocked)
+        bridge.pageURLChanged(from: signIn, to: code, footer: footer)
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+        let probeAgain = """
+            const capabilities = await document.getElementById('delegated').contentWindow.PublicKeyCredential.getClientCapabilities();
+            return { related: capabilities.relatedOrigins };
+            """
+        bridge.suspendedForPhone = true
+        let suspended = try await run(webView, probeAgain, arguments: [:])
+        XCTAssertEqual(suspended["related"] as? Bool, false)
+        XCTAssertEqual(notices, [.frame])
+        bridge.suspendedForPhone = false
+        bridge.pageURLChanged(from: code, to: signIn, footer: footer)
+        _ = try await run(webView, probeAgain, arguments: [:])
+        for _ in 0..<50 where notices.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(notices, [.frame, .frame])
     }
 
     // MARK: Helpers

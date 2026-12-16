@@ -154,15 +154,23 @@ vapor-browser show <tabId> --hide   # conceal without closing the tab
 
 `login` and `show --wait` display a native action footer (`Return to agent` and `Cancel`) below the page. They return JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Choosing **Return to agent** completes the wait and leaves the page open with inactive **Returned** and **Hide** controls. Choosing **Cancel** or closing an active handoff hides the window and returns `cancelled`. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
 
-When a site requires a WebAuthn hardware security key and offers no one-time code, the WebKit view fails with `NotAllowedError`. Vapor Browser logs a `webauthn_blocked` diagnostic and shows an **Open in Browser** button in the footer. Report this limit to the person instead of retrying.
-
-The footer shows your whole message, wrapping to more lines in a narrow window. **Open link** (`⌘L`) lets the person paste a link, such as a sign-in link from an email, and opens it in the same tab and profile, so the sign-in is saved there. Handoff windows also support **Back** (`⌘[`), **Forward** (`⌘]`), **Reload** (`⌘R`), and trackpad back/forward swipes so the person can step back from a stalled verification screen.
+The handoff footer wraps long instructions. **Open link** (`⌘L`) lets the person paste an emailed sign-in link in the same profile. To leave a stalled page, use **Back** (`⌘[`) when available. Forward (`⌘]`), Reload (`⌘R`), and trackpad swipes work while the person controls the tab.
 
 ## Passkeys
 
-Vapor Browser is the page's passkey provider, one set of passkeys per profile. Signing in needs nobody when the profile holds one passkey for the site and the page that asks has the same origin as the page that saved it: click the site's passkey button and continue. Vapor Browser marks those sign-ins as user-verified on purpose: the person's approval when the passkey was saved, plus an unlocked Mac, stands in for a check at each sign-in. Top-level HTTPS pages also support WebAuthn Related Origin Requests (`/.well-known/webauthn`). A different page of the same site, a related origin, or a choice among several passkeys needs the person at the visible window. Saving a new passkey needs the person, because it changes how the site signs in: open the window, for example `vapor-browser show <tabId> --message "Choose Save on the passkey sheet, then choose Return to agent" --wait`, and let the person approve it. With the window hidden, the site receives `NotAllowedError`, and after the person cancels, the tab refuses saves for 10 seconds. Frames get no passkeys, only the main page. List or delete a profile's passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+Each profile has its own passkeys. When one passkey matches and the page that saved it asks again, the agent can sign in without a click. Vapor Browser reports user verification based on the approval at save time and an unlocked Mac.
 
-In a visible handoff window, Vapor Browser offers phone QR passkeys by default when a passkey is not saved in the profile (after the person approves **Use phone** and scans the QR code with Bluetooth on). When a site asks for a hardware security key, runs passkey sign-in inside an embedded frame, or requires macOS iCloud Keychain directly without a phone fallback, the footer adds a notice under your message suggesting Back (`⌘[`), a code, or an emailed link, and the tab's `logs` show `webauthn_blocked`. Report that limit instead of retrying.
+Open the tab for the person to save a new passkey, choose among several, or approve a sign-in from a different origin.
+
+```bash
+vapor-browser show <tabId> --message "Review the site and choose where to save the passkey, then choose Return to agent" --wait
+```
+
+A hidden window cannot save a passkey. After cancellation the tab refuses saves for 10 seconds. Related sites need a visible HTTPS page and a matching entry in the other site's `/.well-known/webauthn` document. Manage local passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+
+Builds with phone support offer **Use phone** by default in visible tabs. The person approves the request and scans the QR code with Bluetooth on. They can disable phone passkeys in desktop Settings.
+
+Only the main page can use passkeys. A delegated frame that checks passkey support can trigger a footer notice before sign-in starts. For an embedded prompt, a hardware security key, or direct access to iCloud Keychain, suggest a code or an emailed link. Check `logs` for `webauthn_blocked`. Report an unavailable sign-in method instead of retrying. **Open externally** opens a different browser and leaves this profile signed out.
 
 ## Session history and polling handoffs
 

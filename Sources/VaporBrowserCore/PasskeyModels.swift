@@ -248,6 +248,8 @@ public struct PasskeyAssertionResult: Codable, Equatable, Sendable {
 /// What the consent sheet shows before a passkey is saved.
 public struct PasskeyCreationRequest: Equatable, Sendable {
     public let rpID: String
+    /// The serialized origin of the page requesting creation (used to surface related origins on the sheet).
+    public let origin: String?
     public let userName: String
     public let userDisplayName: String
     public let profile: String
@@ -258,9 +260,10 @@ public struct PasskeyCreationRequest: Equatable, Sendable {
     /// person answers, the page learns it is already registered and nothing is saved.
     public let alreadyRegistered: Bool
 
-    public init(rpID: String, userName: String, userDisplayName: String, profile: String,
+    public init(rpID: String, origin: String? = nil, userName: String, userDisplayName: String, profile: String,
                 hasExisting: Bool = false, alreadyRegistered: Bool = false) {
         self.rpID = rpID
+        self.origin = origin
         self.userName = userName
         self.userDisplayName = userDisplayName
         self.profile = profile

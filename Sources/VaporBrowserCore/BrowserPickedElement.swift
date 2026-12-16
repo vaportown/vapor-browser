@@ -10,6 +10,7 @@ public struct BrowserPickedElement: Codable, Equatable, Sendable {
     public let role: String?
     public let selector: String
     public let label: String?
+    public let react: BrowserReactContext?
 
     // A page can put a name or an entire prompt in a custom tag, attribute, or
     // caption. Use a closed vocabulary at the WebKit boundary and on decode.
@@ -35,7 +36,8 @@ public struct BrowserPickedElement: Codable, Equatable, Sendable {
     package static let selectorLimit = 192
     package static let depthLimit = 32
 
-    public init(tag: String, role: String? = nil, selector: String, label: String? = nil) throws {
+    public init(tag: String, role: String? = nil, selector: String, label: String? = nil,
+                react: BrowserReactContext? = nil) throws {
         guard selector.utf8.count <= Self.selectorLimit, tag.utf8.count <= 16,
               role.map({ $0.utf8.count <= 16 && Self.roles.contains($0) }) ?? true,
               label.map({ $0.utf8.count <= 32 && Self.labels.contains($0) }) ?? true,
@@ -47,6 +49,7 @@ public struct BrowserPickedElement: Codable, Equatable, Sendable {
         self.role = role
         self.selector = selector
         self.label = label
+        self.react = react
     }
 
     public init(from decoder: Decoder) throws {
@@ -54,7 +57,8 @@ public struct BrowserPickedElement: Codable, Equatable, Sendable {
         try self.init(tag: fields.decode(String.self, forKey: .tag),
                       role: fields.decodeIfPresent(String.self, forKey: .role),
                       selector: fields.decode(String.self, forKey: .selector),
-                      label: fields.decodeIfPresent(String.self, forKey: .label))
+                      label: fields.decodeIfPresent(String.self, forKey: .label),
+                      react: fields.decodeIfPresent(BrowserReactContext.self, forKey: .react))
     }
 
     private static func validPath(_ selector: String, tag: String) -> Bool {

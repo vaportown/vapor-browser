@@ -26,7 +26,7 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         case operation, rpID = "rpId", clientDataHash, user, excludeCredentials, allowCredentials
     }
 
-    package init(_ options: PasskeyCreationOptions, origin: PasskeyOrigin, relatedOriginValidated: Bool = false) throws {
+    package init(_ options: PasskeyCreationOptions, origin: PasskeyOrigin, approval: PasskeyRelyingParty.RelatedOrigin? = nil) throws {
         guard options.authenticatorSelection?.authenticatorAttachment != "platform" else {
             throw PasskeyError.notAllowed("This site asked for a passkey on this Mac.")
         }
@@ -38,7 +38,7 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         }
         operation = .create
         rpID = try PasskeyRelyingParty.resolveRPID(
-            options.rp.id, origin: origin, allowValidatedRelatedOrigin: relatedOriginValidated
+            options.rp.id, origin: origin, relatedOrigin: approval
         )
         relatedOrigin = PasskeyRelyingParty.isRegistrableSuffix(rpID, of: origin.host) ? nil : origin.serialized
         clientDataJSON = try Self.clientData(.create, challenge: options.challenge, origin: origin)
@@ -50,10 +50,10 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         credProps = options.credProps == true
     }
 
-    package init(_ options: PasskeyRequestOptions, origin: PasskeyOrigin, relatedOriginValidated: Bool = false) throws {
+    package init(_ options: PasskeyRequestOptions, origin: PasskeyOrigin, approval: PasskeyRelyingParty.RelatedOrigin? = nil) throws {
         operation = .get
         rpID = try PasskeyRelyingParty.resolveRPID(
-            options.rpId, origin: origin, allowValidatedRelatedOrigin: relatedOriginValidated
+            options.rpId, origin: origin, relatedOrigin: approval
         )
         relatedOrigin = PasskeyRelyingParty.isRegistrableSuffix(rpID, of: origin.host) ? nil : origin.serialized
         clientDataJSON = try Self.clientData(.get, challenge: options.challenge, origin: origin)

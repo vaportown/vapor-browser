@@ -101,6 +101,24 @@
         {
           "action": "Start a selection for a draft, try an input field, then press Escape.",
           "expect": "Use in prompt ignores input fields. Cancellation leaves the draft without a selection."
+        },
+        {
+          "action": "Try Add React on a page without named components.",
+          "expect": "The person can send the element alone."
+        },
+        {
+          "action": "Choose Add React on Export report in a narrow window.",
+          "expect": "Review the nearest component, its parent, and a filename without a directory.",
+          "image": "react-review-560.png"
+        },
+        {
+          "action": "Remove the components, widen the window, and add them again.",
+          "expect": "The preview follows the choice without moving the page.",
+          "image": "react-review-1040.png"
+        },
+        {
+          "action": "Change the element or its owner during review, then choose Use in prompt.",
+          "expect": "The selection needs another review. The draft receives only the approved version."
         }
       ],
       "run": [
@@ -109,6 +127,8 @@
       ],
       "sources": [
         "Sources/VaporBrowserCore/BrowserPickedElement.swift",
+        "Sources/VaporBrowserCore/BrowserReactContext.swift",
+        "Sources/VaporBrowserUI/ReactElementContext.swift",
         "Sources/VaporBrowserUI/BrowserElementPicker.swift",
         "Sources/VaporBrowserUI/ElementPickDocument.swift",
         "Sources/VaporBrowserUI/HandoffFooter.swift",
@@ -419,6 +439,20 @@
           "action": "Ask for a passkey missing from this profile.",
           "expect": "The notice identifies the missing passkey and suggests other ways to sign in.",
           "image": "footer-passkey-missing-560.png"
+        },
+        {
+          "action": "Open a page with a delegated passkey frame after a previous page.",
+          "expect": "The notice explains the main page requirement. Back fits beside the handoff controls.",
+          "image": "footer-frame-back-560.png"
+        },
+        {
+          "action": "Widen the window to 1100 points and choose Back.",
+          "expect": "The notice stays visible and the button requests the previous page once.",
+          "image": "footer-frame-back-1100.png"
+        },
+        {
+          "action": "Navigate through history. Edit a link, share the tab, show a sheet, select an element, or return the tab.",
+          "expect": "Back, Forward, Reload, and history gestures follow local control. They stop during each interruption."
         }
       ],
       "run": [
@@ -427,7 +461,9 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/HandoffFooter.swift",
-        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
+        "Sources/VaporBrowserUI/HandoffSession.swift",
+        "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
       ]
     },
     "choose-passkey": {
