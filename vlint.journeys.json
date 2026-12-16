@@ -249,7 +249,7 @@
       "steps": [
         {
           "action": "Open the main window with an agent request and two recorded sessions.",
-          "expect": "Needs you appears above chronological human and agent sessions.",
+          "expect": "Needs you appears above chronological human and agent sessions. The rail site has a cached icon, page title, URL, project and stated reason. Station atlas has an offline initial.",
           "image": "05-needs-you-and-history.png"
         },
         {
@@ -265,6 +265,16 @@
         {
           "action": "Type train and select Train times with the arrow keys while the sentence model is busy.",
           "expect": "Train times appears before the model finishes. The selection stays on Train times when Rail map arrives or another window records matching visits. Entering an unsupported address clears the list, even if a search finishes later."
+        },
+        {
+          "action": "Scroll through 115 sessions with identical timestamps. Read all 53 visits in the last session and go back after a new visit arrives.",
+          "expect": "The list loads on approach to its end, reuses visible rows and returns to the same visit. Home reveals the new visit. Arrow down and Return open the selected session even as another row arrives.",
+          "image": "08-scroll-history.png"
+        },
+        {
+          "action": "Choose Agents, scroll to the oldest result, search for Route and scroll through more matches. Return with Back.",
+          "expect": "The filtered list reaches all 57 agent sessions. A visit arriving during ranking appears once without dropping older matches. Back restores the filter and the same place. No website opens.",
+          "image": "09-agent-history.png"
         }
       ],
       "run": [
@@ -273,6 +283,11 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/BrowserHistoryView.swift",
+        "Sources/VaporBrowserUI/BrowserHistoryFeed.swift",
+        "Sources/VaporBrowserUI/BrowserHistoryRows.swift",
+        "Sources/VaporBrowserUI/HistorySiteIcon.swift",
+        "Sources/VaporBrowserCore/HistoryIcon.swift",
+        "Sources/VaporBrowserCore/HistorySessionContext.swift",
         "Sources/VaporBrowserCore/BrowserHistorySearch.swift",
         "Sources/VaporBrowserUI/BrowserOmnibar.swift",
         "Sources/VaporBrowserUI/HistoryPageMetadata.swift",
@@ -303,6 +318,11 @@
           "action": "Search for a missing cookie and reset the filter.",
           "expect": "The empty state offers recovery. Reset filter or Escape brings back the full list.",
           "image": "cookies-no-results.png"
+        },
+        {
+          "action": "Scroll to the last of 101 synthetic cookies, open it, and return after another cookie disappears.",
+          "expect": "The last cookie stays in view. Resetting the filter returns to the top and reused rows open the correct cookie.",
+          "image": "cookies-end.png"
         }
       ],
       "run": [
@@ -311,6 +331,8 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/CookieSettingsView.swift",
+        "Sources/VaporBrowserUI/CookieList.swift",
+        "Sources/VaporBrowserUI/BrowserTable.swift",
         "Sources/VaporBrowserUI/CookieInventory.swift",
         "Sources/VaporBrowserUI/BrowserSurface.swift",
         "Tests/VaporBrowserUITests/CookieSettingsTests.swift"

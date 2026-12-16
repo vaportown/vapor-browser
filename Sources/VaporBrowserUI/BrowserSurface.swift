@@ -2,23 +2,29 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import AppKit
-import SwiftUI
-import VaporUI
+import VaporUITokens
+import VaporViewport
 
 /// Bridges Vapor's shared theme into layer-backed AppKit surfaces.
 @MainActor
 enum BrowserSurface {
-    static let panel = NSColor(VaporTheme.panelBg)
-    static let field = NSColor(VaporTheme.fieldBg)
-    static let raised = NSColor(VaporTheme.menuBg)
-    static let ink = NSColor(VaporTheme.ink)
-    static let muted = NSColor(VaporTheme.inkMuted)
-    static let rule = NSColor(VaporTheme.rule)
-    static let hover = NSColor(VaporTheme.rowHover)
-    static let selected = NSColor(VaporTheme.tabActiveBg)
-    static let tint = NSColor(VaporTheme.accent)
-    static let error = NSColor(VaporTheme.err)
-    static let warning = NSColor(VaporTheme.warn)
+    // spec[impl ui.surfaces.shared]
+    private static func color(_ role: VaporColorRole) -> NSColor {
+        let mode: VaporAppearance = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? .darkContrast : .dark
+        return NSColor(cgColor: role.color(in: mode).cgColor) ?? .labelColor
+    }
+
+    static let panel = color(.surfacePanel)
+    static let field = color(.surfaceField)
+    static let ink = color(.inkPrimary)
+    static let muted = color(.inkSecondary).blended(withFraction: 0.3, of: ink) ?? ink
+    static let rule = ink.withAlphaComponent(0.10)
+    static let hover = panel.blended(withFraction: 0.065, of: ink) ?? field
+    static let selected = panel.blended(withFraction: 0.105, of: ink) ?? field
+    static let raised = field
+    static let tint = color(.statusNeutral).blended(withFraction: 0.18, of: ink) ?? ink
+    static let error = color(.statusError)
+    static let warning = color(.statusWarning)
     static let chrome = NSColor(srgbRed: 30 / 255, green: 31 / 255, blue: 34 / 255, alpha: 1)
 
     static func layer(_ view: NSView, color: NSColor? = nil, radius: CGFloat = 0) {
@@ -39,39 +45,18 @@ enum BrowserSurface {
         return label
     }
 
+    static func textWidth(_ label: NSTextField) -> CGFloat {
+        let attributes: [NSAttributedString.Key: Any] = [.font: label.font ?? NSFont.systemFont(ofSize: 12)]
+        return ceil((label.stringValue as NSString).size(withAttributes: attributes).width) + 8
+    }
+
     static func scrollView() -> NSScrollView {
-        let scroll = NSScrollView()
-        let clip = BrowserFlippedClip()
-        layer(scroll)
-        layer(clip)
-        clip.drawsBackground = false
-        scroll.contentView = clip
-        scroll.drawsBackground = false
-        scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = false
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.verticalScroller = BrowserOverlayScroller()
-        scroll.horizontalScrollElasticity = .none
-        return scroll
+        BrowserScrollView(frame: .zero)
     }
 }
 
-private final class BrowserFlippedClip: NSClipView {
-    override var isFlipped: Bool { true }
-}
-
-private final class BrowserOverlayScroller: NSScroller {
-    override class var isCompatibleWithOverlayScrollers: Bool { true }
-    override func draw(_ dirtyRect: NSRect) { drawKnob() }
-    override func drawKnob() {
-        let knob = rect(for: .knob)
-        guard !knob.isEmpty else { return }
-        let thumb = NSRect(x: knob.midX - 2, y: knob.minY + 2, width: 4, height: max(1, knob.height - 4))
-        NSColor(white: 0.8, alpha: 0.38).setFill()
-        NSBezierPath(roundedRect: thumb, xRadius: 2, yRadius: 2).fill()
-    }
+private final class BrowserScrollView: VaporOverlayScrollView {
+    override var indicatorInk: NSColor { BrowserSurface.ink }
 }
 
 /// Vertically centered, inset text cell for single-line Browser fields.
@@ -173,15 +158,24 @@ final class BrowserInputField: NSTextField {
 /// spec[impl ui.design.shared-language]
 @MainActor
 final class BrowserActionButton: NSButton {
-    let variant: VaporButtonVariant
+    enum Variant { case inverted, secondary, accent, destructive, filter }
+    let variant: Variant
     private let compact: Bool
     private let showsSymbol: Bool
     private var tracking: NSTrackingArea?
     private var focused = false
     private var hovered = false
     private var label = ""
+    var selected = false {
+        didSet {
+            guard selected != oldValue else { return }
+            setAccessibilitySelected(selected)
+            setLabel(label)
+            updateSurface()
+        }
+    }
 
-    init(title: String, variant: VaporButtonVariant = .secondary, compact: Bool = false, symbol: String? = nil) {
+    init(title: String, variant: Variant = .secondary, compact: Bool = false, symbol: String? = nil) {
         self.variant = variant
         self.compact = compact
         let glyph = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
@@ -227,6 +221,7 @@ final class BrowserActionButton: NSButton {
         switch variant {
         case .inverted: BrowserSurface.panel
         case .secondary: BrowserSurface.ink
+        case .filter: selected ? BrowserSurface.ink : BrowserSurface.muted
         case .accent: BrowserSurface.tint.blended(withFraction: 0.35, of: BrowserSurface.ink) ?? BrowserSurface.ink
         case .destructive: BrowserSurface.error.blended(withFraction: 0.35, of: BrowserSurface.ink) ?? BrowserSurface.ink
         }
@@ -286,8 +281,11 @@ final class BrowserActionButton: NSButton {
             case .inverted:
                 color = BrowserSurface.ink.withAlphaComponent(isHighlighted ? 0.80 : hovered ? 0.92 : 1)
             case .secondary:
-                color = isHighlighted ? NSColor(VaporTheme.pressFill) : hovered ? BrowserSurface.hover : BrowserSurface.field
-                border = NSColor(hovered ? VaporTheme.focusRing : VaporTheme.menuRim)
+                color = isHighlighted ? BrowserSurface.ink.withAlphaComponent(0.11) : hovered ? BrowserSurface.hover : BrowserSurface.field
+                border = BrowserSurface.ink.withAlphaComponent(hovered ? 0.24 : 0.14)
+            case .filter:
+                color = isHighlighted || selected ? BrowserSurface.selected : hovered ? BrowserSurface.hover : .clear
+                border = selected ? BrowserSurface.rule : .clear
             case .accent, .destructive:
                 let tint = variant == .destructive ? BrowserSurface.error : BrowserSurface.tint
                 color = tint.withAlphaComponent(isHighlighted ? 0.22 : hovered ? 0.16 : 0.10)
@@ -306,9 +304,10 @@ final class BrowserActionButton: NSButton {
 
 /// A keyboard- and VoiceOver-operable matte row shared by history, handoffs and suggestions.
 @MainActor
-final class BrowserListRow: NSButton {
+class BrowserListRow: NSButton {
     static let compactHeight: CGFloat = 40
-    private var compactLabels: (glyph: NSImageView, title: NSTextField, detail: NSTextField)?
+    private(set) var rowHeight: CGFloat = 54
+    private var lineLabels: (glyph: NSImageView, title: NSTextField, detail: NSTextField)?
     var activate: () -> Void
     var selected = false {
         didSet {
@@ -320,8 +319,7 @@ final class BrowserListRow: NSButton {
     private var tracking: NSTrackingArea?
     override var isHighlighted: Bool { didSet { updateSurface() } }
 
-    init(icon: String, title: String, subtitle: String? = nil, trailing: String? = nil,
-         accent: Bool = false, compact: Bool = false, description: String? = nil, activate: @escaping () -> Void) {
+    init(activate: @escaping () -> Void) {
         self.activate = activate
         super.init(frame: .zero)
         setButtonType(.momentaryChange)
@@ -331,6 +329,12 @@ final class BrowserListRow: NSButton {
         self.title = ""
         target = self
         action = #selector(performAction)
+    }
+
+    convenience init(icon: String, title: String, subtitle: String? = nil, trailing: String? = nil,
+                     accent: Bool = false, compact: Bool = false, description: String? = nil, activate: @escaping () -> Void) {
+        self.init(activate: activate)
+        rowHeight = description == nil ? (compact ? Self.compactHeight : 54) : 70
         toolTip = [title, subtitle, description].compactMap { $0 }.joined(separator: "\n")
         setAccessibilityLabel([title, subtitle, description, trailing].compactMap { $0 }.joined(separator: ", "))
         let glyph = NSImageView(image: NSImage(systemSymbolName: icon, accessibilityDescription: nil) ?? NSImage())
@@ -345,9 +349,9 @@ final class BrowserListRow: NSButton {
             let secondary = BrowserSurface.label(subtitle ?? "", size: 11, color: BrowserSurface.muted, mono: true)
             lines.addArrangedSubview(secondary)
             secondary.widthAnchor.constraint(lessThanOrEqualTo: lines.widthAnchor).isActive = true
-            if compact {
+            if compact || description == nil {
                 secondary.isHidden = subtitle?.isEmpty != false
-                compactLabels = (glyph, leading, secondary)
+                lineLabels = (glyph, leading, secondary)
             }
         }
         if let description {
@@ -380,14 +384,15 @@ final class BrowserListRow: NSButton {
             glyph.widthAnchor.constraint(equalToConstant: 20),
             lines.leadingAnchor.constraint(equalTo: glyph.trailingAnchor, constant: 11),
             lines.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(equalToConstant: description == nil ? (compact ? Self.compactHeight : 54) : 70),
+            heightAnchor.constraint(equalToConstant: rowHeight),
         ])
     }
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func updateSuggestion(icon: String, title: String, subtitle: String?) {
-        guard let labels = compactLabels else { return }
+    func updateLabels(icon: String, title: String, subtitle: String?) {
+        guard let labels = lineLabels else { return }
+        labels.glyph.contentTintColor = BrowserSurface.muted
         labels.glyph.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         if labels.title.stringValue != title { labels.title.stringValue = title }
         let detail = subtitle ?? ""
@@ -397,11 +402,21 @@ final class BrowserListRow: NSButton {
         setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
     }
 
+    func setSiteIcon(_ image: NSImage) {
+        lineLabels?.glyph.contentTintColor = nil
+        lineLabels?.glyph.image = image
+    }
+
     @objc private func performAction() { activate() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    func resetHover() {
+        if hovered { hovered = false; updateSurface() }
+    }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
+        // Scrolling a tracked row out of the clip view can skip mouseExited.
+        if let window, !visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) { resetHover() }
         let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInActiveApp], owner: self, userInfo: nil)
         addTrackingArea(area)
         tracking = area

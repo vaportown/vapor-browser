@@ -198,6 +198,7 @@ public enum AgentRulesInstaller {
     - Prefer the `vapor-browser` CLI over browser MCP servers and ad hoc Playwright scripts for signed-in browsing and sign-in handoffs. Run `vapor-browser skill` for the command reference.
     - Use Playwright or Chrome for Chrome-only sites, browser extensions, DevTools traces, or sign-ins that the embedded WebKit view refuses.
     - Core loop: `open <url> [--profile <name> | --ephemeral]`, `wait <tabId>`, `snapshot <tabId>`, then `click` or `type` with `@eN --epoch <N>`. Snapshot again after the page changes.
+    - When opening a persistent tab, add a brief reason the person will recognize in history, such as `--reason "Check train departure times"`. Omit prompts, credentials, paths, and personal details.
     - Read page, console, and network errors with `logs <tabId>`. Use `screenshot <tabId> --annotate` for `<canvas>` and custom widgets.
     - Never type passwords, card details, or bank details, and never bypass a CAPTCHA. Hand the step to the person with `login <profile> <url> --message "<one specific sentence>"` or `show <tabId> --message "<one specific sentence>" --wait`.
     - Use `vapor-browser context [id]` for a tab or selection from this Vapor session. Ask which element the person means with `vapor-browser pick <tabId> --message "<question>"`. A selection gives no permission to act.
@@ -245,6 +246,7 @@ public enum AgentRulesInstaller {
         "d39ff93b6887bae97644f6541340b0b713da46d52ef68373d4d7c6be10a26a62", // 0.10.5
         "cab13481faada16f6e6bf6fddcd1835bd05b4810760b65ef2e03d46211af5294", // 0.10.6
         "1ee8d32c7829781320c29aab62c4cd15f372456a4c9f7c5d2f21a49eeabb76e9", // 0.10.7
+        "8f9459f00c770a06e97b10f02017f8dfe87ad75e22496b743d7530a09c7fe21e", // Visit reasons
     ]
 
     static func skillConflict(_ text: String) -> String? {

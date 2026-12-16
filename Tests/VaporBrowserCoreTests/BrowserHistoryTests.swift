@@ -15,6 +15,35 @@ final class BrowserHistoryTests: XCTestCase {
         BrowserHistoryStore(databaseURL: dir.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
     }
 
+    func testVisitorAndVisitCursorsSurviveInsertionsAndTiedTimestamps() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let reader = store(dir), writer = store(dir)
+        let agent = HistorySession(id: "b", profile: "work", source: .agent)
+        let human = HistorySession(id: "a", profile: HistorySession.desktopProfile, source: .human)
+        for id in ["1", "2", "3", "4"] {
+            try await writer.recordVisit(session: agent, id: id, url: url, title: "Guide", at: epoch)
+        }
+        try await writer.recordVisit(session: human, id: "5", url: url, title: "Guide", at: epoch)
+        let first = try await reader.timeline(limit: 1)
+        XCTAssertEqual(first.map(\.id), ["a"])
+        let next = try await reader.visits(sessionID: agent.id, profile: nil, limit: 2)
+        XCTAssertEqual(next.map(\.id), ["1", "2"])
+        let fresh = HistorySession(id: "c", profile: "other", source: .agent)
+        try await writer.recordVisit(session: fresh, id: "6", url: url, title: "Guide", at: epoch.addingTimeInterval(1))
+        let rest = try await reader.timeline(after: first.last)
+        XCTAssertEqual(rest.map(\.id), ["b"])
+        try await writer.recordVisit(session: agent, id: "new", url: url, title: "Guide", at: epoch.addingTimeInterval(2))
+        let remaining = try await reader.visits(sessionID: agent.id, profile: "work", limit: 2, after: next.last)
+        XCTAssertEqual(remaining.map(\.id), ["3", "4"])
+        let humans = try await reader.timeline(source: .human)
+        XCTAssertEqual(humans.map(\.id), ["a"])
+        let agents = try await reader.timeline(profile: "work", source: .agent)
+        XCTAssertEqual(agents.map(\.id), ["b"])
+        let results = try await reader.localResults(query: "Guide", source: .human, limit: 50, offset: 0)
+        XCTAssertEqual(results.map(\.id), ["5"])
+    }
+
     func testVisitEnrichmentRepetitionProvenanceAndReopen() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }

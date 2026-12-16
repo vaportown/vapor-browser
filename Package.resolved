@@ -1,5 +1,5 @@
 {
-  "originHash" : "896655a22885fb9cf9c8e78d43074e84ae1acf5aeb155f3819591d94821a5759",
+  "originHash" : "a26ac5139761b345368256e0cf69a172db5b0adafa2ba10b9e3789e3aced3baa",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -11,11 +11,12 @@
       }
     },
     {
-      "identity" : "vapor-mac",
+      "identity" : "vapor-ui",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/vaportown/vapor-mac.git",
+      "location" : "https://github.com/vaportown/vapor-ui",
       "state" : {
-        "revision" : "d0d3a5680f4f20ddf6b19a0d740b7986194fda8b"
+        "revision" : "1f0f068947f6d1f4fa4e52db8818663b2f172c4c",
+        "version" : "0.1.13"
       }
     }
   ],

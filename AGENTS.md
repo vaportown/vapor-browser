@@ -178,7 +178,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 ## Cookie settings and session history journeys
 
 - Map and walk `inspect-site-cookies` with the pinned `vlint` command. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion, and store-scoped clear-all.
-- Map and walk `browse-session-history` with the same pinned `vlint` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 07.
+- Map and walk `browse-session-history` with the same pinned `vlint` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 09, including the project and icon, arrival of a new visit during drill-down, and scroll position after Back. To isolate the scroll and recovery path, use `bash scripts/replay-desktop-browser.sh testContinuousHistoryAndReturnToPlace` with full Xcode on macOS. The fixture uses synthetic records and never opens a site.
 
 ## Workflow confirmation journey
 
@@ -187,7 +187,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 ## README and site images
 
 - `docs/images/handoff-*.png` are rendered by the shipping window code, not drawn by hand. `vapor-browser render-marketing <dir>` (`Sources/VaporBrowser/MarketingRenderer.swift`) builds the handoff window offscreen with a nonpersistent website store and a synthetic sign-in page, and writes `2080×1400` PNGs. The fixture stays offline and offscreen and uses a synthetic profile.
-- After changing the handoff footer or window chrome, regenerate them: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash scripts/render-marketing.sh`, inspect each image, and commit them with the change. `vapor.town` serves copies of the same files from `apps/web/public/product/` in `vaportown/vaportown`; update those too.
+- After changing the handoff footer or window chrome, regenerate them: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash scripts/render-marketing.sh`, inspect each image, and commit them with the change. Check `apps/web/public/product/` in `vaportown/vaportown` and update any copies there too. The interactive handoff demo lives in `apps/web/src/components/BrowserHandoffDemo.tsx`.
 - Keep README claims to what ships. It is WebKit, macOS only, and Google sign-in may be refused; state these limits where the README compares it with Chrome.
 
 ## Required test execution budgets

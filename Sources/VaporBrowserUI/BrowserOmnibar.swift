@@ -18,6 +18,7 @@ enum BrowserOmnibar {
         let title: String
         let detail: String?
         let destination: Destination
+        var site: HistoryIcon.Scope?
     }
 
     static func destination(for raw: String, preferHistory: Bool) -> Destination {
@@ -78,7 +79,8 @@ enum BrowserOmnibar {
         }
         for visit in visits {
             guard let url = URL(string: visit.url), accepts(url), seen.insert(url).inserted else { continue }
-            result.append(Suggestion(icon: "clock", title: visit.title.isEmpty ? visit.url : visit.title, detail: visit.url, destination: .page(url)))
+            result.append(Suggestion(icon: "clock", title: visit.title.isEmpty ? visit.url : visit.title,
+                                     detail: visit.url, destination: .page(url), site: HistoryIcon.Scope(visit)))
             if result.count >= suggestionLimit { break }
         }
         return result
@@ -177,7 +179,7 @@ final class BrowserSuggestionView: NSView {
                 row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
                 rows.append(row)
             } else if !old.indices.contains(index) || old[index] != option {
-                rows[index].updateSuggestion(icon: option.icon, title: option.title, subtitle: option.detail)
+                rows[index].updateLabels(icon: option.icon, title: option.title, subtitle: option.detail)
                 rows[index].isHidden = false
             }
         }
@@ -196,6 +198,12 @@ final class BrowserSuggestionView: NSView {
         }
         fitRows()
         isHidden = options.isEmpty
+    }
+
+    func showIcons(_ icons: [HistoryIcon.Scope: HistoryIcon]) {
+        for (index, option) in options.enumerated() {
+            if let site = option.site, let image = icons[site]?.image() { rows[index].setSiteIcon(image) }
+        }
     }
 
     func move(_ delta: Int) {

@@ -51,7 +51,9 @@ extension SessionPanel {
         }
     }
 
-    func reportOpen(_ id: String) {
-        if !pinBrowser(tabId: id) { logStderr("Tab opened. Check the session panel in Vapor.") }
+    func reportOpen(_ id: String, historySessionID: String?) {
+        if !pinBrowser(tabId: id, historySessionID: historySessionID, databaseURL: BrowserHistoryStore.defaultDatabaseURL) {
+            logStderr("Tab opened. Check the session panel in Vapor.")
+        }
     }
 }

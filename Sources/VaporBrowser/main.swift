@@ -2068,7 +2068,8 @@ private func executeRPC(
             return 1
         }
         if case .openTab = command, let target = result.panelTabId, result.data?["tabId"] == .string(target) {
-            SessionPanel.local("\(daemonURL)/rpc")?.reportOpen(target)
+            let historyID = SessionPanel.historyID(result.data?["sessionId"]?.stringValue, address: result.data?["url"]?.stringValue)
+            SessionPanel.local("\(daemonURL)/rpc")?.reportOpen(target, historySessionID: historyID)
         }
         if let data = result.data {
             printPrettyJSON(data)

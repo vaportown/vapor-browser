@@ -19,6 +19,7 @@ public actor BrowserHistoryStore {
     let embedding: @Sendable (String) async -> HistoryVector?
     var indexTask: Task<Void, Never>?
     var checkedModels: Set<String> = []
+    var iconAttempts: [HistoryIcon.Scope: Date] = [:]
 
     public init(databaseURL: URL) {
         self.databaseURL = databaseURL
@@ -150,17 +151,43 @@ public actor BrowserHistoryStore {
             agentSessionID: r.optional(start + 5), url: r.string(start + 6), title: r.string(start + 7),
             metadata: fields(r.data(start + 8)), visitedAt: date(r.number(start + 9)))
     }
-    public func visits(sessionID: String, profile: String?, limit: Int = 50, offset: Int = 0) throws -> [HistoryVisit] {
+    public func visits(sessionID: String, profile: String?, limit: Int = 50, offset: Int = 0,
+                       after cursor: HistoryVisit? = nil) throws -> [HistoryVisit] {
         let scope = profile == nil ? "" : "AND s.profile=?"
+        let position = cursor == nil ? "" : "AND v.at<=? AND (v.at<? OR v.id>?)"
+        var parameters: [HistorySQLite.Value] = [.text(sessionID)]
+        if let profile { parameters.append(.text(profile)) }
+        if let cursor {
+            let stamp = Self.ms(cursor.visitedAt)
+            parameters += [.int(stamp), .int(stamp), .text(cursor.id)]
+        }
         return try db().rows(
             """
-            SELECT \(Self.visitColumns) \(Self.visitJoin) WHERE v.session=? \(scope)
+            SELECT \(Self.visitColumns) \(Self.visitJoin) WHERE v.session=? \(scope) \(position)
             ORDER BY v.at DESC,v.id LIMIT ? OFFSET ?
-            """, [.text(sessionID)] + (profile.map { [.text($0)] } ?? []) + Self.pageBounds(limit, offset)
+            """, parameters + Self.pageBounds(limit, offset)
         ) { Self.visit($0) }
     }
-    public func timeline(profile: String? = nil, limit: Int = 50, offset: Int = 0) throws -> [HistorySessionSummary] {
-        let scope = profile == nil ? "" : "WHERE s.profile=?"
+    public func timeline(profile: String? = nil, limit: Int = 50, offset: Int = 0,
+                         source: HistorySource? = nil, after cursor: HistorySessionSummary? = nil) throws -> [HistorySessionSummary] {
+        var predicates: [String] = []
+        var parameters: [HistorySQLite.Value] = []
+        if let profile {
+            predicates.append("s.profile=?")
+            parameters.append(.text(profile))
+        }
+        if let source {
+            predicates.append("s.source=?")
+            parameters.append(.text(source.rawValue))
+        }
+        // Sessions can appear at the head while the person scrolls. Continue
+        // past the last visible (timestamp, ID), including ties to the millisecond.
+        if let cursor {
+            predicates.append("s.updated<=? AND (s.updated<? OR s.id>?)")
+            let stamp = Self.ms(cursor.lastActivity)
+            parameters += [.int(stamp), .int(stamp), .text(cursor.id)]
+        }
+        let scope = predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND ")
         return try db().rows(
             """
             SELECT s.id,s.profile,s.source,s.tab,s.agent,s.reason,s.started,s.updated,
@@ -168,7 +195,7 @@ public actor BrowserHistoryStore {
             FROM sessions s LEFT JOIN visits v ON v.id=(
                 SELECT id FROM visits WHERE session=s.id ORDER BY at DESC,id LIMIT 1)
             LEFT JOIN pages p ON p.id=v.page \(scope) ORDER BY s.updated DESC,s.id LIMIT ? OFFSET ?
-            """, (profile.map { [.text($0)] } ?? []) + Self.pageBounds(limit, offset)
+            """, parameters + Self.pageBounds(limit, offset)
         ) { r in
             let session = HistorySession(
                 id: r.string(0), profile: r.string(1), source: HistorySource(rawValue: r.string(2)) ?? .human,
