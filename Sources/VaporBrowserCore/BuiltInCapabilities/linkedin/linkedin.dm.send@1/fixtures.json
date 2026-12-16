@@ -171,5 +171,72 @@
       "attachmentCount": 0,
       "dom": {}
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on /messaging/compose/?recipient=ACoAA0000000002; pass an existing threadId from linkedin.dm.inbox.read@1 if a thread already exists."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_wrong_thread_in_recipient_mode",
+    "params": {
+      "recipientProfileId": "ACoAA0000000002",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "composerFound": true,
+        "hasMountedRecipient": true,
+        "pageMatchesThread": true,
+        "recipientName": "Wrong Person",
+        "urlPathname": "/messaging/thread/2-WRONG_PERSON==/",
+        "urlRecipientParam": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "recipientProfileId must be a valid LinkedIn profileId without urn:li: prefix (for example ACoAA0000000002)."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_urn_prefix_in_recipient_profile_id",
+    "params": {
+      "recipientProfileId": "urn:li:fsd_profile:ACoAA0000000002",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {}
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "mailbox": "personal",
+        "recipientProfileId": "ACoAA0000000002",
+        "sent": true,
+        "threadId": "",
+        "url": "https://www.linkedin.com/messaging/thread/new/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_ignores_placeholder_new_thread_id",
+    "params": {
+      "recipientProfileId": "ACoAA0000000002",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "messageFound": true,
+        "resolvedThreadId": "new",
+        "url": "https://www.linkedin.com/messaging/thread/new/"
+      }
+    }
   }
 ]

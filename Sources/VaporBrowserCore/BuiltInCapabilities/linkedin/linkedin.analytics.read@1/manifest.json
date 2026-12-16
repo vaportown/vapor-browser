@@ -5,6 +5,24 @@
   "archetype": "social.analytics.read",
   "entryPathRules": [
     {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/visitors/",
+      "whenAlsoParamEquals": "visitors",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
+      "whenAlsoParamEquals": "followers",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
+      "whenAlsoParamEquals": "audience",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
       "pathTemplate": "/company/{{companyId}}/admin/analytics/updates/",
       "whenParamPresent": "companyId"
     },
@@ -48,46 +66,14 @@
       "type": "string"
     }
   ],
-  "rung2DomExtractorJS": "const safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst cleanText = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst companyId = String((params && params.companyId) || '').trim();\nconst tab = String((params && params.tab) || 'overview').trim().toLowerCase();\nconst decodedPath = safeDecodePath();\nconst main = document.querySelector('main');\nconst mainText = main ? cleanText(main.innerText) : '';\nconst lines = main ? String(main.innerText || '').split(/\\n+/).map(cleanText).filter(Boolean) : [];\n\nlet pageMatches = false;\nif (companyId) {\n  const expectedSub = tab === 'visitors' ? 'visitors' : ((tab === 'followers' || tab === 'audience') ? 'followers' : 'updates');\n  pageMatches = new RegExp('^/company/' + companyId + '/admin/analytics/' + expectedSub + '(?:/|$)').test(decodedPath);\n} else {\n  if (tab === 'overview') pageMatches = decodedPath.startsWith('/dashboard');\n  else if (tab === 'content') pageMatches = decodedPath.startsWith('/analytics/creator/content');\n  else if (tab === 'audience' || tab === 'followers') pageMatches = decodedPath.startsWith('/analytics/creator/audience');\n  else pageMatches = false;\n}\n\nconst kpiLinks = main\n  ? Array.from(main.querySelectorAll('a[href*=\"/analytics/\"]')).map((a) => ({\n      href: String(a.getAttribute('href') || ''),\n      text: cleanText(a.innerText)\n    })).filter((x) => x.text)\n  : [];\n\nreturn {\n  url: location.href,\n  pathname: decodedPath,\n  pageMatches,\n  containerFound: Boolean(main && mainText.length > 20),\n  kpiLinks,\n  lines: lines.slice(0, 200),\n  mainText: mainText.slice(0, 6000)\n};\n",
+  "rung2DomExtractorJS": "const safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst cleanText = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst companyId = String((params && params.companyId) || '').trim();\nconst tab = String((params && params.tab) || 'overview').trim().toLowerCase();\nconst decodedPath = safeDecodePath();\nconst main = document.querySelector('main');\nconst mainText = main ? cleanText(main.innerText) : '';\n\nlet pageMatches = false;\nif (companyId) {\n  if (/^[0-9]{1,20}$/.test(companyId)) {\n    const expectedSub = tab === 'visitors' ? 'visitors' : ((tab === 'followers' || tab === 'audience') ? 'followers' : 'updates');\n    const pm = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin\\/analytics\\/(updates|visitors|followers)(?:\\/|$)/);\n    pageMatches = Boolean(pm && pm[1] === companyId && pm[2] === expectedSub);\n  }\n} else {\n  if (tab === 'overview') pageMatches = /^\\/dashboard(?:\\/|$)/.test(decodedPath);\n  else if (tab === 'content') pageMatches = /^\\/analytics\\/creator\\/content(?:\\/|$)/.test(decodedPath);\n  else if (tab === 'audience' || tab === 'followers') pageMatches = /^\\/analytics\\/creator\\/audience(?:\\/|$)/.test(decodedPath);\n  else pageMatches = false;\n}\n\nreturn {\n  url: location.href,\n  pathname: decodedPath,\n  pageMatches,\n  containerFound: Boolean(main && mainText.length > 20),\n  mainText: mainText.slice(0, 6000)\n};\n",
   "rung2Steps": [
     {
       "kind": "wait_for",
       "locator": {
         "cssSelector": "main a[href*='/analytics/'], main a[href*='/admin/analytics/'], main h1, main h2"
       },
-      "settleMs": 600,
-      "timeoutMs": 10000
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/analytics/visitors/",
-      "settleMs": 1200,
-      "whenEquals": "visitors",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/analytics/visitors']"
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
-      "settleMs": 1200,
-      "whenEquals": "followers",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/analytics/followers']"
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
-      "settleMs": 1200,
-      "whenEquals": "audience",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/analytics/followers']"
-    },
-    {
-      "kind": "wait_for",
-      "locator": {
-        "cssSelector": "main h1, main h2, main a[href*='/analytics/']"
-      },
-      "settleMs": 500,
+      "settleMs": 700,
       "timeoutMs": 10000
     }
   ],

@@ -374,17 +374,21 @@ function liUnwrapDom(payload) {
     const containerFound = payload.containerFound === true;
     const rawItems = Array.isArray(payload.items) ? payload.items : [];
     const items = [];
+    const seenDom = Object.create(null);
     for (const raw of rawItems) {
       if (!raw || typeof raw !== 'object') continue;
       const headline = liClean(raw.headline || raw.text);
       if (!headline) continue;
       const isRead = Boolean(raw.read === true);
       if (unreadOnly && isRead) continue;
+      const dkey = liClean(raw.entityUrn || raw.activityUrn || raw.url || '') + '|' + headline.slice(0, 80);
+      if (seenDom[dkey]) continue;
+      seenDom[dkey] = true;
       const entry = {
         entityUrn: liClean(raw.entityUrn || raw.activityUrn || ''),
         category: liClean(raw.category || (companyId ? 'COMPANY_NOTIFICATION' : 'NOTIFICATION')),
         headline,
-        actorHandle: liNormalizeHandle(raw.actorHandle || liHandleFromUrl(raw.url || '')),
+        actorHandle: liNormalizeHandle(raw.actorHandle || (/\/in\//i.test(String(raw.url || '')) ? liHandleFromUrl(raw.url || '') : '')),
         publishedAt: typeof raw.publishedAt === 'number' ? raw.publishedAt : null,
         read: isRead,
         url: liClean(raw.url || '')

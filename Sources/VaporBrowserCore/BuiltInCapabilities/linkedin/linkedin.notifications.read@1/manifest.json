@@ -6,6 +6,24 @@
   "archetype": "social.notifications.read",
   "entryPathRules": [
     {
+      "pathTemplate": "/company/{{companyId}}/admin/notifications/comments/",
+      "whenAlsoParamEquals": "comments",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/notifications/mentions/",
+      "whenAlsoParamEquals": "mentions",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/notifications/reactions/",
+      "whenAlsoParamEquals": "reactions",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
       "pathTemplate": "/company/{{companyId}}/admin/notifications/all/",
       "whenParamPresent": "companyId"
     }
@@ -70,46 +88,14 @@
     "tapWaitMs": 0,
     "warmFetchEnabled": true
   },
-  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst safeDecodePath = () => { try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); } };\nconst handleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/(?:in|company)\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst companyId = clean(params && params.companyId);\nconst decodedPath = safeDecodePath();\nconst main = document.querySelector('main') || document.body;\n\nif (companyId) {\n  const pageMatches = /^[0-9]{1,20}$/.test(companyId)\n    && new RegExp('^/company/' + companyId + '/admin/notifications(?:/|$)').test(decodedPath);\n  const cards = pageMatches ? Array.from(main.querySelectorAll('article.nt-card, .org-notifications-card, [role=\"listitem\"]')) : [];\n  const items = [];\n  for (const card of cards) {\n    const headline = clean(card.innerText);\n    if (headline.length < 6) continue;\n    const isUnread = card.classList.contains('nt-card--unread') || /^Unread notification\\./i.test(headline);\n    const linkEl = card.querySelector('a[href*=\"/feed/update/\"], a[href*=\"/admin/analytics/\"], a[href*=\"/in/\"], a[href]');\n    const rawUrl = linkEl ? String(linkEl.getAttribute('href') || '') : '';\n    let decodedUrn = '';\n    try {\n      const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n      if (m) decodedUrn = m[0];\n    } catch (_) {}\n    let url = '';\n    if (rawUrl) {\n      try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }\n    }\n    const actorLink = card.querySelector('a[href*=\"/in/\"]');\n    items.push({\n      entityUrn: decodedUrn,\n      category: 'COMPANY_NOTIFICATION',\n      headline: headline.replace(/^Unread notification\\.\\s*/i, ''),\n      actorHandle: actorLink ? handleFromUrl(actorLink.getAttribute('href')) : '',\n      publishedAt: null,\n      read: !isUnread,\n      url\n    });\n  }\n  return { pageMatches, containerFound: Boolean(main && pageMatches), items };\n}\n\nconst lazy = main.querySelector('[data-testid=\"lazy-column\"]');\nconst containerFound = Boolean(lazy);\nconst rows = Array.from((lazy || main).children).filter((c) => clean(c.innerText).length > 8);\nconst items = [];\nfor (const row of rows) {\n  const headline = clean(row.innerText);\n  if (!headline) continue;\n  const actorLink = row.querySelector('a[href*=\"/in/\"], a[href*=\"/company/\"]');\n  const postLink = row.querySelector('a[href*=\"highlightedUpdateUrn\"], a[href*=\"/feed/update/\"]');\n  const rawUrl = postLink ? String(postLink.getAttribute('href') || '') : (actorLink ? String(actorLink.getAttribute('href') || '') : '');\n  let decodedUrn = '';\n  try {\n    const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n    if (m) decodedUrn = m[0];\n  } catch (_) {}\n  let url = '';\n  if (rawUrl) {\n    try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }\n  }\n  items.push({\n    entityUrn: decodedUrn,\n    category: 'NOTIFICATION',\n    headline,\n    actorHandle: actorLink ? handleFromUrl(actorLink.getAttribute('href')) : '',\n    publishedAt: null,\n    read: false,\n    url\n  });\n}\nreturn { pageMatches: true, containerFound, items };",
+  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst safeDecodePath = () => { try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); } };\nconst memberHandleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/in\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst companyId = clean(params && params.companyId);\nconst tab = clean((params && params.tab) || 'all').toLowerCase();\nconst decodedPath = safeDecodePath();\nconst main = document.querySelector('main');\n\nif (companyId) {\n  const validCid = /^[0-9]{1,20}$/.test(companyId);\n  const pm = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin\\/notifications(?:\\/(all|comments|mentions|reactions))?(?:\\/|$)/);\n  const sub = pm ? (pm[2] || 'all') : '';\n  const pageMatches = Boolean(validCid && pm && pm[1] === companyId && sub === tab);\n  const rawCards = (main && pageMatches) ? Array.from(main.querySelectorAll('article.nt-card, .org-notifications-card')) : [];\n  const cardSet = new Set(rawCards);\n  const cards = rawCards.filter((el) => {\n    let p = el.parentElement;\n    while (p && p !== main) {\n      if (cardSet.has(p)) return false;\n      p = p.parentElement;\n    }\n    return true;\n  });\n  const items = [];\n  const seenKeys = new Set();\n  for (const card of cards) {\n    const rawHeadline = clean(card.innerText);\n    if (rawHeadline.length < 6) continue;\n    const isUnread = card.classList.contains('nt-card--unread') || /^Unread notification\\./i.test(rawHeadline);\n    const headline = rawHeadline.replace(/^Unread notification\\.\\s*/i, '');\n    const linkEl = card.querySelector('a[href*=\"/feed/update/\"], a[href*=\"/admin/analytics/\"], a[href*=\"/in/\"], a[href]');\n    const rawUrl = linkEl ? String(linkEl.getAttribute('href') || '') : '';\n    let decodedUrn = '';\n    try {\n      const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n      if (m) decodedUrn = m[0];\n    } catch (_) {}\n    let url = '';\n    if (rawUrl) {\n      try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }\n    }\n    const dedupeKey = (decodedUrn || url) + '|' + headline.slice(0, 80);\n    if (seenKeys.has(dedupeKey)) continue;\n    seenKeys.add(dedupeKey);\n    const actorLink = card.querySelector('a[href*=\"/in/\"]');\n    items.push({\n      entityUrn: decodedUrn,\n      category: 'COMPANY_NOTIFICATION',\n      headline,\n      actorHandle: actorLink ? memberHandleFromUrl(actorLink.getAttribute('href')) : '',\n      publishedAt: null,\n      read: !isUnread,\n      url\n    });\n  }\n  const mainText = main ? clean(main.innerText) : '';\n  const hasEmptyState = /no notifications|all caught up|no activity|nothing new|no (?:comments|mentions|reactions)/i.test(mainText);\n  return { pageMatches, containerFound: Boolean(main && pageMatches && (items.length > 0 || hasEmptyState)), items };\n}\n\nif (!main) {\n  return { pageMatches: false, containerFound: false, items: [] };\n}\nconst lazy = main.querySelector('[data-testid=\"lazy-column\"]');\nconst containerFound = Boolean(lazy);\nconst rows = Array.from((lazy || main).children).filter((c) => clean(c.innerText).length > 8);\nconst items = [];\nfor (const row of rows) {\n  const headline = clean(row.innerText);\n  if (!headline) continue;\n  const actorLink = row.querySelector('a[href*=\"/in/\"]');\n  const postLink = row.querySelector('a[href*=\"highlightedUpdateUrn\"], a[href*=\"/feed/update/\"]');\n  const rawUrl = postLink ? String(postLink.getAttribute('href') || '') : (actorLink ? String(actorLink.getAttribute('href') || '') : '');\n  let decodedUrn = '';\n  try {\n    const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n    if (m) decodedUrn = m[0];\n  } catch (_) {}\n  let url = '';\n  if (rawUrl) {\n    try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }\n  }\n  items.push({\n    entityUrn: decodedUrn,\n    category: 'NOTIFICATION',\n    headline,\n    actorHandle: actorLink ? memberHandleFromUrl(actorLink.getAttribute('href')) : '',\n    publishedAt: null,\n    read: false,\n    url\n  });\n}\nreturn { pageMatches: /^\\/notifications(?:\\/|$)/.test(decodedPath), containerFound, items };",
   "rung2Steps": [
     {
       "kind": "wait_for",
       "locator": {
-        "cssSelector": "main [data-testid='lazy-column'] a[href], main article.nt-card, main h1, main h2"
+        "cssSelector": "main [data-testid='lazy-column'] a[href], main article.nt-card, main .org-notifications-card, main h1, main h2"
       },
-      "settleMs": 450,
-      "timeoutMs": 10000
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/notifications/comments/",
-      "settleMs": 900,
-      "whenEquals": "comments",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/']"
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/notifications/mentions/",
-      "settleMs": 900,
-      "whenEquals": "mentions",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/']"
-    },
-    {
-      "kind": "navigate",
-      "pathTemplate": "/company/{{companyId}}/admin/notifications/reactions/",
-      "settleMs": 900,
-      "whenEquals": "reactions",
-      "whenParam": "tab",
-      "whenSelectorPresent": "a[href*='/admin/']"
-    },
-    {
-      "kind": "wait_for",
-      "locator": {
-        "cssSelector": "main [data-testid='lazy-column'] a[href], main article.nt-card, main h1, main h2"
-      },
-      "settleMs": 350,
+      "settleMs": 500,
       "timeoutMs": 10000
     },
     {

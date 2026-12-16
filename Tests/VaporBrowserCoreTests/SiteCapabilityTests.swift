@@ -4910,16 +4910,34 @@ final class SiteCapabilityTests: XCTestCase {
         let orgPostsCaps = try await store.list(archetype: "social.org.posts")
         XCTAssertTrue(orgPostsCaps.map(\.id.rawValue).contains("linkedin.company.posts.read@1"))
 
-        // 2. Entry path routing for personal vs company analytics, notifications, and new-recipient DMs.
+        // 2. Multi-param entry path routing (`whenAlsoParamPresent`/`whenAlsoParamEquals`) for personal vs company analytics, notifications, and new-recipient DMs.
         let liAnalytics = BuiltInCapabilities.linkedInAnalyticsReadV1
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("overview")]), "/dashboard/")
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("content")]), "/analytics/creator/content/")
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["tab": .string("audience")]), "/analytics/creator/audience/")
-        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("visitors")]), "/company/1000001/admin/analytics/updates/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("overview")]), "/company/1000001/admin/analytics/updates/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("visitors")]), "/company/1000001/admin/analytics/visitors/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("followers")]), "/company/1000001/admin/analytics/followers/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liAnalytics.manifest, params: ["companyId": .string("1000001"), "tab": .string("audience")]), "/company/1000001/admin/analytics/followers/")
 
         let liNotifs = BuiltInCapabilities.linkedInNotificationsReadV1
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: [:]), "/notifications/")
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: ["companyId": .string("1000001")]), "/company/1000001/admin/notifications/all/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: ["companyId": .string("1000001"), "tab": .string("mentions")]), "/company/1000001/admin/notifications/mentions/")
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liNotifs.manifest, params: ["companyId": .string("1000001"), "tab": .string("comments")]), "/company/1000001/admin/notifications/comments/")
+
+        // Invalid entryPathRule with whenAlsoParamEquals without whenAlsoParamPresent fails validation.
+        let badRuleManifest = CapabilityManifest(
+            id: try CapabilityId(validating: "local.bad.rule@1"),
+            summary: "Rejects orphan whenAlsoParamEquals.",
+            allowedOrigins: ["https://example.com"],
+            entryPathRules: [
+                CapabilityEntryPathRule(whenParamPresent: "companyId", whenAlsoParamEquals: "visitors", pathTemplate: "/x"),
+            ],
+            safety: .read,
+            rung2DomExtractorJS: "return {};"
+        )
+        XCTAssertThrowsError(try badRuleManifest.validate())
 
         let liDM = BuiltInCapabilities.linkedInDmSendV1
         XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: liDM.manifest, params: ["threadId": .string("2-abc"), "text": .string("Hi")]), "/messaging/thread/2-abc/")

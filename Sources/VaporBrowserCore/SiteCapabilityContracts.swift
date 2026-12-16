@@ -486,31 +486,39 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     }
 }
 
-/// Conditional entry path selected when a specific optional parameter is supplied
-/// (and optionally matches an expected value case-insensitively).
+/// Conditional entry path selected when one or two optional parameters are supplied
+/// (and optionally match expected values case-insensitively).
 public struct CapabilityEntryPathRule: Codable, Equatable, Sendable {
     public let whenParamPresent: String
     public let whenParamEquals: String?
+    public let whenAlsoParamPresent: String?
+    public let whenAlsoParamEquals: String?
     public let pathTemplate: String
 
     public init(
         whenParamPresent: String,
         whenParamEquals: String? = nil,
+        whenAlsoParamPresent: String? = nil,
+        whenAlsoParamEquals: String? = nil,
         pathTemplate: String
     ) {
         self.whenParamPresent = whenParamPresent
         self.whenParamEquals = whenParamEquals
+        self.whenAlsoParamPresent = whenAlsoParamPresent
+        self.whenAlsoParamEquals = whenAlsoParamEquals
         self.pathTemplate = pathTemplate
     }
 
     private enum CodingKeys: String, CodingKey {
-        case whenParamPresent, whenParamEquals, pathTemplate
+        case whenParamPresent, whenParamEquals, whenAlsoParamPresent, whenAlsoParamEquals, pathTemplate
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.whenParamPresent = try c.decode(String.self, forKey: .whenParamPresent)
         self.whenParamEquals = try c.decodeIfPresent(String.self, forKey: .whenParamEquals)
+        self.whenAlsoParamPresent = try c.decodeIfPresent(String.self, forKey: .whenAlsoParamPresent)
+        self.whenAlsoParamEquals = try c.decodeIfPresent(String.self, forKey: .whenAlsoParamEquals)
         self.pathTemplate = try c.decode(String.self, forKey: .pathTemplate)
     }
 }
@@ -834,6 +842,13 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                   rule.pathTemplate.utf8.count <= 512
             else {
                 throw SiteCapabilityProblem("entryPathRule on '\(id)' needs a parameter name and safe relative pathTemplate starting with '/'.")
+            }
+            if let alsoParam = rule.whenAlsoParamPresent {
+                guard !alsoParam.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw SiteCapabilityProblem("entryPathRule on '\(id)' cannot specify an empty whenAlsoParamPresent.")
+                }
+            } else if rule.whenAlsoParamEquals != nil {
+                throw SiteCapabilityProblem("entryPathRule on '\(id)' requires whenAlsoParamPresent whenever whenAlsoParamEquals is set.")
             }
         }
         if let subjectProbe {

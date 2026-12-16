@@ -2510,11 +2510,22 @@ public actor SiteCapabilityStore {
         params: [String: JSONValue]
     ) throws -> String? {
         for rule in manifest.entryPathRules {
-            if parameterMatchesGuard(
+            let primaryMatches = parameterMatchesGuard(
                 params: params,
                 whenParam: rule.whenParamPresent,
                 whenEquals: rule.whenParamEquals
-            ) {
+            )
+            let secondaryMatches: Bool
+            if let alsoParam = rule.whenAlsoParamPresent {
+                secondaryMatches = parameterMatchesGuard(
+                    params: params,
+                    whenParam: alsoParam,
+                    whenEquals: rule.whenAlsoParamEquals
+                )
+            } else {
+                secondaryMatches = true
+            }
+            if primaryMatches && secondaryMatches {
                 return try interpolatePathTemplate(rule.pathTemplate, params: params)
             }
         }

@@ -113,14 +113,20 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
   const m = p.match(/^\/messaging\/thread\/([^/?#]+)\/?$/);
   return Boolean(m && m[1] === threadId);
 }function validateRecipientProfileId(raw) {
-  const s = String(raw || '').trim().replace(/^urn:li:fsd_profile:/i, '');
+  const s = String(raw || '').trim();
+  if (!s || /^urn:/i.test(s)) return '';
   return /^[A-Za-z0-9_-]{8,120}$/.test(s) ? s : '';
+}
+function validateResolvedThreadId(raw) {
+  const tid = validateThreadId(raw);
+  if (!tid || tid.toLowerCase() === 'new') return '';
+  return tid;
 }
 export function transform(envelope) {
   if (!envelope) return { ok: false, reason: 'missing_envelope' };
   const params = envelope.params || {};
   const rawThread = String(params.threadId || '').trim();
-  const threadId = validateThreadId(rawThread);
+  const threadId = validateResolvedThreadId(rawThread);
   const rawRecipient = String(params.recipientProfileId || '').trim();
   const recipientProfileId = rawRecipient ? validateRecipientProfileId(rawRecipient) : '';
   const rawCompany = String(params.companyId || '').trim();
@@ -151,24 +157,23 @@ export function transform(envelope) {
       return { ok: false, reason: 'Provide a valid threadId from linkedin.dm.inbox.read@1 (without urn:li: prefix).' };
     }
     if (rawRecipient && !recipientProfileId) {
-      return { ok: false, reason: 'recipientProfileId must be a valid LinkedIn profileId (for example ACoAA0000000002).' };
+      return { ok: false, reason: 'recipientProfileId must be a valid LinkedIn profileId without urn:li: prefix (for example ACoAA0000000002).' };
     }
 
     const dom = (envelope.payload && envelope.payload.dom) || {};
     let matches = dom.pageMatchesThread === true;
     if (threadId && typeof dom.urlPathname === 'string') {
       matches = matches && pathMatchesLinkedInThread(dom.urlPathname, threadId, companyId);
-    } else if (recipientProfileId && typeof dom.urlPathname === 'string') {
-      const p = safeDecode(dom.urlPathname);
-      const onCompose = p.startsWith('/messaging/compose') && (!dom.urlRecipientParam || dom.urlRecipientParam === recipientProfileId);
-      const onThread = /^\/messaging\/thread\/[^/?#]+\/?$/.test(p);
-      matches = matches && (onCompose || onThread);
+    } else if (recipientProfileId) {
+      const p = safeDecode(typeof dom.urlPathname === 'string' ? dom.urlPathname : '');
+      const onCompose = /^\/messaging\/compose\/?$/.test(p) && String(dom.urlRecipientParam || '').trim() === recipientProfileId;
+      matches = matches && onCompose;
     }
     if (!matches) {
       return {
         ok: false,
         reason: recipientProfileId
-          ? 'Active LinkedIn tab does not match the requested recipient compose view.'
+          ? 'Active LinkedIn tab is not on /messaging/compose/?recipient=' + recipientProfileId + '; pass an existing threadId from linkedin.dm.inbox.read@1 if a thread already exists.'
           : 'Active LinkedIn tab does not match the requested threadId and mailbox.'
       };
     }
@@ -207,6 +212,13 @@ export function transform(envelope) {
     const messageFound = dom.messageFound === true;
     const composerPresent = dom.composerPresent === true;
     const composerCleared = composerPresent && dom.composerCleared === true;
+    if (threadId && typeof dom.urlPathname === 'string' && dom.urlPathname && !pathMatchesLinkedInThread(dom.urlPathname, threadId, companyId)) {
+      return {
+        status: 'unknown',
+        output: null,
+        reason: 'Active LinkedIn tab navigated away from the requested thread before readback completed.'
+      };
+    }
     const confirmedMessage = messageFound && (!composerPresent || composerCleared);
     const positive = confirmedMessage || composerCleared;
 
@@ -225,7 +237,8 @@ export function transform(envelope) {
       };
     }
     if (confirmedMessage) {
-      const finalThread = threadId || String(dom.resolvedThreadId || extractThreadId(dom.url || '') || params.threadId || '');
+      const fromDom = validateResolvedThreadId(dom.resolvedThreadId || extractThreadId(dom.url || ''));
+      const finalThread = threadId || fromDom;
       const out = {
         sent: true,
         threadId: finalThread,

@@ -11,12 +11,12 @@ function parseCompactInt(raw) {
   return Math.round(n);
 }
 function matchCountBeforeLabel(text, labelPattern) {
-  const re = new RegExp('([0-9][0-9,.]*(?:[KkMmBb]\\b)?)\\s+' + labelPattern, 'i');
+  const re = new RegExp('(?:^|[^0-9.,])([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!%)\\s+' + labelPattern + '\\b', 'i');
   const m = String(text || '').match(re);
   return m ? parseCompactInt(m[1]) : null;
 }
 function matchCountAfterLabel(text, labelPattern) {
-  const re = new RegExp(labelPattern + '\\s+([0-9][0-9,.]*(?:[KkMmBb]\\b)?)', 'i');
+  const re = new RegExp('\\b' + labelPattern + '\\b(?:\\s+[0-9]+(?:\\.[0-9]+)?%)?\\s+([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!%)', 'i');
   const m = String(text || '').match(re);
   return m ? parseCompactInt(m[1]) : null;
 }
@@ -26,10 +26,11 @@ function extractDateRange(text) {
   return m ? m[1] : null;
 }
 function extractDemographics(text) {
-  const out = [];
   const raw = String(text || '');
   const idx = raw.search(/\b(?:Visitor|Follower|Top)\s+demographics\b/i);
-  const slice = idx >= 0 ? raw.slice(idx).replace(/^(?:Visitor|Follower|Top)\s+demographics\s*/i, '') : raw;
+  if (idx < 0) return [];
+  const slice = raw.slice(idx).replace(/^(?:Visitor|Follower|Top)\s+demographics\s*/i, '');
+  const out = [];
   const re = /([A-Z][A-Za-z0-9 &\/,.-]{1,60}?)\s+([0-9][0-9,]*)\s*\(([0-9]+(?:\.[0-9]+)?%)\)/g;
   let m;
   const seen = new Set();

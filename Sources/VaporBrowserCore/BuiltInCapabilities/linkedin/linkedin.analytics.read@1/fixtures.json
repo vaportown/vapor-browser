@@ -134,5 +134,34 @@
       "pageMatches": true,
       "url": "https://www.linkedin.com/dashboard/"
     }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "dateRange": "Nov 15, 2026 - Dec 14, 2026",
+      "metrics": {
+        "customButtonClicks": null,
+        "desktopViews": 367,
+        "mobileViews": 2500,
+        "pageViews": 794,
+        "uniqueVisitors": 496
+      },
+      "scope": "company:1000001",
+      "tab": "visitors",
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    },
+    "mode": "project_dom",
+    "name": "percentages_and_spaced_units_parsed_accurately",
+    "params": {
+      "companyId": "1000001",
+      "tab": "visitors"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Analytics Nov 15, 2026 - Dec 14, 2026 794 Page views (12%) 496 Unique visitors Desktop 46.2% 367 Mobile 53.8% 2.5 K",
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    }
   }
 ]

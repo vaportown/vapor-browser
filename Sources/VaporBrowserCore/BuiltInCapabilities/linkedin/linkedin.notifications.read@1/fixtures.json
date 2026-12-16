@@ -182,5 +182,47 @@
       "tab": "mentions"
     },
     "rawPayload": {}
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "items": [
+        {
+          "actorHandle": "",
+          "category": "COMPANY_NOTIFICATION",
+          "companyId": "1000001",
+          "entityUrn": "",
+          "headline": "Your company has 45 new visitors",
+          "publishedAt": null,
+          "read": true,
+          "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors"
+        }
+      ],
+      "tab": "all"
+    },
+    "mode": "project_dom",
+    "name": "company_digest_does_not_leak_company_id_as_actor_handle",
+    "params": {
+      "companyId": "1000001",
+      "maxItems": 10,
+      "tab": "all",
+      "unreadOnly": false
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "actorHandle": "",
+          "category": "COMPANY_NOTIFICATION",
+          "entityUrn": "",
+          "headline": "Your company has 45 new visitors",
+          "publishedAt": null,
+          "read": true,
+          "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors"
+        }
+      ],
+      "pageMatches": true
+    }
   }
 ]
