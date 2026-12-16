@@ -29,10 +29,26 @@ final class PhonePageTests: ProbeTestCase {
         }
     }
 
-    @MainActor private func until(_ check: () -> Bool) async throws {
+    @MainActor private func until(_ view: WKWebView, _ condition: String,
+                                  file: StaticString = #filePath, line: UInt = #line,
+                                  _ check: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !check() {
-            guard ContinuousClock.now < deadline else { throw TabLinkError.unavailable }
+            // XCTest does not run the app's main event loop. Let AppKit deliver
+            // actual window visibility changes without dispatching any input.
+            for _ in 0..<32 {
+                guard let event = NSApp.nextEvent(matching: .appKitDefined, until: .distantPast,
+                                                  inMode: .default, dequeue: true) else { break }
+                NSApp.sendEvent(event)
+            }
+            guard ContinuousClock.now < deadline else {
+                let window = view.window
+                XCTFail("Waiting for \(condition). Loading \(view.isLoading), URL \(view.url?.absoluteString ?? "none"), "
+                        + "visible \(window?.isVisible == true), on screen \(window?.screen != nil), "
+                        + "uncovered \(window?.occlusionState.contains(.visible) == true), sheet \(window?.attachedSheet != nil)",
+                        file: file, line: line)
+                throw TabLinkError.unavailable
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
     }
@@ -85,7 +101,7 @@ final class PhonePageTests: ProbeTestCase {
         </body>
         """
         view.loadSimulatedRequest(URLRequest(url: url), responseHTML: content)
-        try await until { !view.isLoading && view.url == url && window.occlusionState.contains(.visible) }
+        try await until(view, "visible fixture page") { !view.isLoading && view.url == url && window.occlusionState.contains(.visible) }
         let keys = P256.Signing.PrivateKey(), phone = P256.Signing.PrivateKey()
         let host = try TabHost(hostPublicKey: keys.publicKey.x963Representation, peer: nil) {
             try keys.signature(for: $0).derRepresentation
@@ -123,13 +139,13 @@ final class PhonePageTests: ProbeTestCase {
         }
         let previousKey = NSApplication.shared.keyWindow
         footer.phoneButton.performClick(nil)
-        try await until { self.button(in: window.attachedSheet?.contentView)?.isEnabled == true }
+        try await until(view, "Share tab button") { self.button(in: window.attachedSheet?.contentView)?.isEnabled == true }
         XCTAssertTrue(held)
         XCTAssertNil(receive)
         let share = try XCTUnwrap(button(in: window.attachedSheet?.contentView))
         XCTAssertEqual(share.keyEquivalent, "")
         share.performClick(nil)
-        try await until { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
+        try await until(view, "approved tab offer") { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
         let send = try XCTUnwrap(receive)
         func request(_ envelope: Data) async throws -> Data {
             let bytes = try JSONEncoder().encode(["account_id":"owner", "host_id":"home", "host_device_id":"mac",
@@ -165,9 +181,9 @@ final class PhonePageTests: ProbeTestCase {
         session.begin(message: "Choose a different page.")
         footer.onPhone = offer
         footer.phoneButton.performClick(nil)
-        try await until { self.button(in: window.attachedSheet?.contentView)?.isEnabled == true }
+        try await until(view, "Share tab button") { self.button(in: window.attachedSheet?.contentView)?.isEnabled == true }
         try XCTUnwrap(button(in: window.attachedSheet?.contentView)).performClick(nil)
-        try await until { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
+        try await until(view, "approved tab offer") { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
         XCTAssertTrue(held)
         let rejected = try await view.callAsyncJavaScript("""
             const reply = await window.webkit.messageHandlers.vaporPasskey.postMessage({op:'get',id:'fixture'});
@@ -198,7 +214,7 @@ final class PhonePageTests: ProbeTestCase {
         defer { page.stop(); window.orderOut(nil); window.close() }
         let request = try XCTUnwrap(URL(string: origin + "/first"))
         view.loadSimulatedRequest(URLRequest(url: request), responseHTML: "<body>First</body>")
-        try await until { !view.isLoading && view.url == request && window.occlusionState.contains(.visible) }
+        try await until(view, "visible fixture page") { !view.isLoading && view.url == request && window.occlusionState.contains(.visible) }
         try await page.begin()
         let sample = try await page.capture()
         let first = try XCTUnwrap(sample)
@@ -207,7 +223,7 @@ final class PhonePageTests: ProbeTestCase {
         XCTAssertNil(paused)
         let secondURL = try XCTUnwrap(URL(string: origin + "/second"))
         view.loadSimulatedRequest(URLRequest(url: secondURL), responseHTML: "<body>Second</body>")
-        try await until { !view.isLoading && view.url == secondURL }
+        try await until(view, "visible fixture page") { !view.isLoading && view.url == secondURL }
         page.navigationFinished()
         let updated = try await page.capture()
         let second = try XCTUnwrap(updated)
