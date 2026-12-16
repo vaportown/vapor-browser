@@ -30,6 +30,8 @@ final class BrowserElementPicker: NSView {
     private var generation = 0
     private var pinning = false
     private var approving = false
+    private var inspecting = false
+    private(set) var react: BrowserReactContext?
     private var keyboardPoint: CGPoint?
     private(set) var hovered: ElementPickDocument.Hit?
     private(set) var selected: ElementPickDocument.Hit?
@@ -76,6 +78,7 @@ final class BrowserElementPicker: NSView {
         ])
         parent.layoutSubtreeIfNeeded()
         window?.makeFirstResponder(self)
+        footer.onReact = { [weak self] in self?.toggleReact() }
         Task { @MainActor [weak self] in
             guard let self, onFinish != nil else { return }
             do {
@@ -88,6 +91,7 @@ final class BrowserElementPicker: NSView {
     }
 
     func stop() {
+        footer.onReact = nil
         onFinish = nil
         pending = nil
         document.stop()
@@ -217,8 +221,34 @@ final class BrowserElementPicker: NSView {
         return onFinish != nil
     }
 
+    private func toggleReact() {
+        guard !approving, !pinning, !inspecting, let selected, canApprove else { return }
+        if react != nil {
+            react = nil
+            footer.observeSelection(selected.element)
+            return
+        }
+        let request = generation
+        inspecting = true
+        footer.reactButton.isEnabled = false
+        footer.doneButton.isEnabled = false
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let result = try await document.inspectReact(for: selected)
+                guard onFinish != nil, request == generation else { return }
+                guard canApprove else { reset(); return }
+                inspecting = false
+                react = result
+                footer.observeSelection(selected.element, react: result, unavailable: result == nil)
+            } catch {
+                failedInspection(error, request: request)
+            }
+        }
+    }
+
     func approve() {
-        guard !approving, !pinning, let selected, canApprove else { return }
+        guard !approving, !pinning, !inspecting, let selected, canApprove else { return }
         approving = true
         footer.doneButton.isEnabled = false
         let request = generation
@@ -226,20 +256,44 @@ final class BrowserElementPicker: NSView {
             guard let self else { return }
             defer { approving = false }
             do {
+                let reviewed = react
+                if let reviewed {
+                    let latest = try await document.inspectReact(for: selected)
+                    guard onFinish != nil, request == generation else { return }
+                    guard latest == reviewed else {
+                        reset(hint: "The React components changed. Select the element again.")
+                        return
+                    }
+                }
                 let current = try await document.approved()
                 guard onFinish != nil, request == generation else { return }
                 guard canApprove, current == selected else {
                     reset(hint: "The element changed. Select it again.")
                     return
                 }
-                onFinish?(selected.element)
-            } catch { onFinish?(nil) }
+                let element = selected.element
+                onFinish?(try BrowserPickedElement(tag: element.tag, role: element.role, selector: element.selector,
+                                                   label: element.label, react: reviewed))
+            } catch {
+                failedInspection(error, request: request)
+            }
+        }
+    }
+
+    private func failedInspection(_ error: Error, request: Int) {
+        guard onFinish != nil, request == generation else { return }
+        if error is ElementPickDocument.StaleSelection {
+            reset(hint: "The element changed. Select it again.")
+        } else {
+            onFinish?(nil)
         }
     }
 
     private func reset(hint: String? = nil) {
         generation &+= 1
         pinning = false
+        inspecting = false
+        react = nil
         pending = nil
         if selected != nil {
             selected = nil
