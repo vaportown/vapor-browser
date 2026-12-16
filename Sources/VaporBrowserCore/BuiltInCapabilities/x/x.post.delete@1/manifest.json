@@ -1,0 +1,78 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.delete",
+  "entryPathRules": [],
+  "entryPathTemplate": "/i/status/{{tweetId}}",
+  "id": "x.post.delete@1",
+  "parameters": [
+    {
+      "name": "tweetId",
+      "required": true,
+      "summary": "Numeric status identifier of the signed-in viewer's own X post.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='caret']"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time) [data-testid='caret']"
+      },
+      "settleMs": 500
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Delete",
+        "role": "menuitem"
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Delete",
+        "role": "menuitem"
+      },
+      "settleMs": 500
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "testId": "confirmationSheetConfirm"
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "testId": "confirmationSheetConfirm"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Delete one of the signed-in viewer's own X posts after ownership verification and human confirmation.",
+  "writePreflightDomJS": "const inputParams = (typeof params === \"object\" && params !== null) ? params : {};\nconst wantedId = typeof inputParams.tweetId === \"string\" ? inputParams.tweetId.trim() : \"\";\nfunction canonicalStatusLinkForArticle(art) {\n  if (!art) return null;\n  const links = Array.from(art.querySelectorAll('a[href^=\"/\"][href*=\"/status/\"]'));\n  for (const a of links) {\n    if (a.closest('[data-testid=\"tweetText\"], div[role=\"link\"]')) continue;\n    const href = a.getAttribute(\"href\") || \"\";\n    const m = href.match(/^\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)$/);\n    if (m && a.querySelector(\"time\")) {\n      return { handle: m[1], id: m[2], anchor: a };\n    }\n  }\n  return null;\n}\nfunction findFocalArticle(targetId) {\n  if (!targetId) return null;\n  const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]'));\n  for (const art of articles) {\n    const canonical = canonicalStatusLinkForArticle(art);\n    if (canonical && canonical.id === targetId) {\n      return art;\n    }\n  }\n  return null;\n}\nasync function waitForFocalArticle(targetId, maxWaitMs) {\n  const deadline = Date.now() + maxWaitMs;\n  while (Date.now() < deadline) {\n    const found = findFocalArticle(targetId);\n    if (found) return found;\n    await new Promise((r) => setTimeout(r, 100));\n  }\n  return findFocalArticle(targetId);\n}const deadline = Date.now() + 5000;\nlet focal = null;\nwhile (Date.now() < deadline) {\n  focal = findFocalArticle(wantedId);\n  if (focal && focal.querySelector('[data-testid=\"caret\"]')) break;\n  await new Promise((r) => setTimeout(r, 100));\n}\nif (!focal) {\n  return { tweetFound: false, canonicalTweetId: \"\", authorHandle: \"\", userNameHandle: \"\", hasCaret: false };\n}\nconst canonical = canonicalStatusLinkForArticle(focal);\nlet userNameHandle = \"\";\nconst userBoxes = Array.from(focal.querySelectorAll('[data-testid=\"User-Name\"]'))\n  .filter((el) => !el.closest('div[role=\"link\"]'));\nif (userBoxes[0]) {\n  const atSpan = Array.from(userBoxes[0].querySelectorAll(\"span\"))\n    .map((s) => (s.textContent || \"\").trim())\n    .find((t) => /^@[A-Za-z0-9_]{1,30}$/.test(t));\n  if (atSpan) userNameHandle = atSpan.slice(1);\n}\nreturn {\n  tweetFound: true,\n  canonicalTweetId: canonical ? canonical.id : \"\",\n  authorHandle: canonical ? canonical.handle : \"\",\n  userNameHandle,\n  hasCaret: Boolean(focal.querySelector('[data-testid=\"caret\"]'))\n};",
+  "writeReadbackDomJS": "await new Promise((resolve) => setTimeout(resolve, 450));const inputParams = (typeof params === \"object\" && params !== null) ? params : {};\nconst wantedId = typeof inputParams.tweetId === \"string\" ? inputParams.tweetId.trim() : \"\";\nfunction canonicalStatusLinkForArticle(art) {\n  if (!art) return null;\n  const links = Array.from(art.querySelectorAll('a[href^=\"/\"][href*=\"/status/\"]'));\n  for (const a of links) {\n    if (a.closest('[data-testid=\"tweetText\"], div[role=\"link\"]')) continue;\n    const href = a.getAttribute(\"href\") || \"\";\n    const m = href.match(/^\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)$/);\n    if (m && a.querySelector(\"time\")) {\n      return { handle: m[1], id: m[2], anchor: a };\n    }\n  }\n  return null;\n}\nfunction findFocalArticle(targetId) {\n  if (!targetId) return null;\n  const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]'));\n  for (const art of articles) {\n    const canonical = canonicalStatusLinkForArticle(art);\n    if (canonical && canonical.id === targetId) {\n      return art;\n    }\n  }\n  return null;\n}\nasync function waitForFocalArticle(targetId, maxWaitMs) {\n  const deadline = Date.now() + maxWaitMs;\n  while (Date.now() < deadline) {\n    const found = findFocalArticle(targetId);\n    if (found) return found;\n    await new Promise((r) => setTimeout(r, 100));\n  }\n  return findFocalArticle(targetId);\n}const focal = findFocalArticle(wantedId);\nconst alerts = Array.from(document.querySelectorAll('[data-testid=\"toast\"], [role=\"alert\"], [role=\"status\"]'));\nlet toastText = \"\";\nlet errorText = \"\";\nfor (const box of alerts) {\n  const msg = (box.textContent || \"\").trim();\n  if (!msg) continue;\n  if (!toastText) toastText = msg;\n  if (/failed|error|whoops|try again|something went wrong/i.test(msg)) {\n    errorText = msg;\n  }\n}\nconst bodyText = document.body ? (document.body.innerText || \"\") : \"\";\nconst deletedNotice = /this post was deleted|hmm\\.\\.\\.this page doesn|page doesn't exist|post is unavailable/i.test(bodyText);\nreturn {\n  tweetStillPresent: Boolean(focal),\n  toastText,\n  currentPath: window.location ? String(window.location.pathname || \"\") : \"\",\n  deletedNotice,\n  errorText\n};"
+}

@@ -63,13 +63,17 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
         case .opList:
             return McpToolDefinition(
                 name: toolName,
-                description: "List built-in and installed versioned site capabilities, optionally filtered by domain prefix.",
+                description: "List built-in and installed versioned site capabilities, optionally filtered by domain prefix or cross-platform archetype.",
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([
                         "domain": .object([
                             "type": .string("string"),
-                            "description": .string("Optional domain prefix filter such as 'x', 'ahrefs', or 'gsc'."),
+                            "description": .string("Optional domain prefix filter such as 'x', 'linkedin', 'ahrefs', or 'gsc'."),
+                        ]),
+                        "archetype": .object([
+                            "type": .string("string"),
+                            "description": .string("Optional cross-platform archetype or prefix filter such as 'social.dm' or 'social.post.create'."),
                         ]),
                     ]),
                     "additionalProperties": .bool(false),
@@ -261,7 +265,11 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
 
         case .opList:
             let domain = args["domain"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .opList(domain: domain?.isEmpty == true ? nil : domain)
+            let archetype = args["archetype"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .opList(
+                domain: domain?.isEmpty == true ? nil : domain,
+                archetype: archetype?.isEmpty == true ? nil : archetype
+            )
 
         case .opRun:
             let capId = try CapabilityId(validating: requireNonEmpty("capability"))
@@ -467,58 +475,6 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
     public static func loadPackageDirectory(at path: String) throws -> CapabilityPackage {
         let expanded = (path as NSString).expandingTildeInPath
         let dirURL = URL(fileURLWithPath: expanded, isDirectory: true)
-        let manifestURL = dirURL.appendingPathComponent("manifest.json", isDirectory: false)
-        let moduleURL = dirURL.appendingPathComponent("project.js", isDirectory: false)
-        let fixturesURL = dirURL.appendingPathComponent("fixtures.json", isDirectory: false)
-
-        let manifestData: Data
-        do {
-            manifestData = try Data(contentsOf: manifestURL)
-        } catch {
-            throw SiteCapabilityProblem("Cannot read '\(manifestURL.path)': \(error.localizedDescription)")
-        }
-        let manifest: CapabilityManifest
-        do {
-            manifest = try JSONDecoder().decode(CapabilityManifest.self, from: manifestData)
-        } catch {
-            throw SiteCapabilityProblem("Invalid manifest.json: \(error.localizedDescription)")
-        }
-
-        let moduleSource: String
-        do {
-            moduleSource = try String(contentsOf: moduleURL, encoding: .utf8)
-        } catch {
-            throw SiteCapabilityProblem("Cannot read '\(moduleURL.path)': \(error.localizedDescription)")
-        }
-
-        var fixtures: [CapabilityFixture] = []
-        if FileManager.default.fileExists(atPath: fixturesURL.path) {
-            do {
-                let fixData = try Data(contentsOf: fixturesURL)
-                fixtures = try JSONDecoder().decode([CapabilityFixture].self, from: fixData)
-            } catch {
-                throw SiteCapabilityProblem("Invalid fixtures.json: \(error.localizedDescription)")
-            }
-        } else {
-            let subDir = dirURL.appendingPathComponent("fixtures", isDirectory: true)
-            if let files = try? FileManager.default.contentsOfDirectory(at: subDir, includingPropertiesForKeys: nil) {
-                for file in files.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                    let data = try Data(contentsOf: file)
-                    if let single = try? JSONDecoder().decode(CapabilityFixture.self, from: data) {
-                        fixtures.append(single)
-                    } else {
-                        let list = try JSONDecoder().decode([CapabilityFixture].self, from: data)
-                        fixtures.append(contentsOf: list)
-                    }
-                }
-            }
-        }
-
-        return try CapabilityPackage(
-            manifest: manifest,
-            moduleSource: moduleSource,
-            fixtures: fixtures,
-            source: .userInstalled
-        )
+        return try CapabilityPackage.loadFromDirectory(dirURL, source: .userInstalled)
     }
 }

@@ -1,0 +1,402 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "authorThread": [
+        {
+          "article": null,
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "conversationId": null,
+          "createdAt": "2026-12-14T10:02:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/network-tap",
+            "https://example.com/rung-bailout"
+          ],
+          "id": "1900200000000000002",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000001",
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 18,
+            "likes": 64,
+            "replies": 3,
+            "reposts": 7,
+            "views": 2900
+          },
+          "permalink": "https://x.com/builder_a/status/1900200000000000002",
+          "quotedPost": null,
+          "text": "2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction."
+        }
+      ],
+      "externalUrls": [
+        "https://docs.example.com/network-tap",
+        "https://example.com/rung-bailout"
+      ],
+      "rootPost": {
+        "article": null,
+        "authorHandle": "builder_a",
+        "authorName": "Builder A",
+        "conversationId": null,
+        "createdAt": "2026-12-14T10:00:00.000Z",
+        "externalUrls": [
+          "https://docs.example.com/network-tap"
+        ],
+        "id": "1900200000000000001",
+        "inReplyToHandle": null,
+        "inReplyToId": null,
+        "media": [],
+        "mediaKind": "text",
+        "metrics": {
+          "bookmarks": 34,
+          "likes": 120,
+          "replies": 8,
+          "reposts": 15,
+          "views": 5100
+        },
+        "permalink": "https://x.com/builder_a/status/1900200000000000001",
+        "quotedPost": null,
+        "text": "1/ Designing passive network taps for signed-in WebKit tabs."
+      },
+      "topReplies": [
+        {
+          "article": null,
+          "authorHandle": "ops_lead",
+          "authorName": "Ops Lead",
+          "conversationId": null,
+          "createdAt": "2026-12-14T10:15:00.000Z",
+          "externalUrls": [],
+          "id": "1900200000000000003",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000002",
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 4,
+            "likes": 22,
+            "replies": 1,
+            "reposts": 2,
+            "views": 900
+          },
+          "permalink": "https://x.com/ops_lead/status/1900200000000000003",
+          "quotedPost": null,
+          "text": "Keeping cookies inside WebKit avoids token exfiltration risks."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_tweet_detail",
+    "params": {
+      "maxReplies": 10,
+      "tweetId": "1900200000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "threaded_conversation_with_injections_v2": {
+              "instructions": [
+                {
+                  "entries": [
+                    {
+                      "content": {
+                        "entryType": "TimelineTimelineItem",
+                        "itemContent": {
+                          "itemType": "TimelineTweet",
+                          "tweet_results": {
+                            "result": {
+                              "__typename": "Tweet",
+                              "core": {
+                                "user_results": {
+                                  "result": {
+                                    "legacy": {
+                                      "name": "Builder A",
+                                      "screen_name": "builder_a"
+                                    }
+                                  }
+                                }
+                              },
+                              "legacy": {
+                                "bookmark_count": 34,
+                                "created_at": "2026-12-14T10:00:00.000Z",
+                                "entities": {
+                                  "urls": [
+                                    {
+                                      "expanded_url": "https://docs.example.com/network-tap"
+                                    }
+                                  ]
+                                },
+                                "favorite_count": 120,
+                                "full_text": "1/ Designing passive network taps for signed-in WebKit tabs.",
+                                "reply_count": 8,
+                                "retweet_count": 15
+                              },
+                              "rest_id": "1900200000000000001",
+                              "views": {
+                                "count": "5100"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "entryId": "tweet-1900200000000000001"
+                    },
+                    {
+                      "content": {
+                        "entryType": "TimelineTimelineModule",
+                        "items": [
+                          {
+                            "entryId": "conversationthread-1-tweet-1900200000000000002",
+                            "item": {
+                              "itemContent": {
+                                "itemType": "TimelineTweet",
+                                "tweet_results": {
+                                  "result": {
+                                    "__typename": "Tweet",
+                                    "core": {
+                                      "user_results": {
+                                        "result": {
+                                          "legacy": {
+                                            "name": "Builder A",
+                                            "screen_name": "builder_a"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "legacy": {
+                                      "bookmark_count": 18,
+                                      "created_at": "2026-12-14T10:02:00.000Z",
+                                      "entities": {
+                                        "urls": [
+                                          {
+                                            "expanded_url": "https://docs.example.com/network-tap"
+                                          },
+                                          {
+                                            "expanded_url": "https://example.com/rung-bailout"
+                                          }
+                                        ]
+                                      },
+                                      "favorite_count": 64,
+                                      "full_text": "2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction.",
+                                      "in_reply_to_screen_name": "builder_a",
+                                      "in_reply_to_status_id_str": "1900200000000000001",
+                                      "reply_count": 3,
+                                      "retweet_count": 7
+                                    },
+                                    "rest_id": "1900200000000000002",
+                                    "views": {
+                                      "count": "2900"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "entryId": "conversationthread-1-tweet-1900200000000000003",
+                            "item": {
+                              "itemContent": {
+                                "itemType": "TimelineTweet",
+                                "tweet_results": {
+                                  "result": {
+                                    "__typename": "Tweet",
+                                    "core": {
+                                      "user_results": {
+                                        "result": {
+                                          "legacy": {
+                                            "name": "Ops Lead",
+                                            "screen_name": "ops_lead"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "legacy": {
+                                      "bookmark_count": 4,
+                                      "created_at": "2026-12-14T10:15:00.000Z",
+                                      "entities": {
+                                        "urls": []
+                                      },
+                                      "favorite_count": 22,
+                                      "full_text": "Keeping cookies inside WebKit avoids token exfiltration risks.",
+                                      "in_reply_to_screen_name": "builder_a",
+                                      "in_reply_to_status_id_str": "1900200000000000002",
+                                      "reply_count": 1,
+                                      "retweet_count": 2
+                                    },
+                                    "rest_id": "1900200000000000003",
+                                    "views": {
+                                      "count": "900"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "entryId": "conversationthread-1"
+                    }
+                  ],
+                  "type": "TimelineAddEntries"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/xyz987/TweetDetail"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "authorThread": [
+        {
+          "article": null,
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "conversationId": null,
+          "createdAt": "2026-12-14T10:02:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/network-tap",
+            "https://example.com/rung-bailout"
+          ],
+          "id": "1900200000000000002",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000001",
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 18,
+            "likes": 64,
+            "replies": 3,
+            "reposts": 7,
+            "views": 2900
+          },
+          "permalink": "https://x.com/builder_a/status/1900200000000000002",
+          "quotedPost": null,
+          "text": "2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction."
+        }
+      ],
+      "externalUrls": [
+        "https://docs.example.com/network-tap",
+        "https://example.com/rung-bailout"
+      ],
+      "rootPost": {
+        "article": null,
+        "authorHandle": "builder_a",
+        "authorName": "Builder A",
+        "conversationId": null,
+        "createdAt": "2026-12-14T10:00:00.000Z",
+        "externalUrls": [
+          "https://docs.example.com/network-tap"
+        ],
+        "id": "1900200000000000001",
+        "inReplyToHandle": null,
+        "inReplyToId": null,
+        "media": [],
+        "mediaKind": "text",
+        "metrics": {
+          "bookmarks": 34,
+          "likes": 120,
+          "replies": 8,
+          "reposts": 15,
+          "views": 5100
+        },
+        "permalink": "https://x.com/builder_a/status/1900200000000000001",
+        "quotedPost": null,
+        "text": "1/ Designing passive network taps for signed-in WebKit tabs."
+      },
+      "topReplies": [
+        {
+          "article": null,
+          "authorHandle": "ops_lead",
+          "authorName": "Ops Lead",
+          "conversationId": null,
+          "createdAt": "2026-12-14T10:15:00.000Z",
+          "externalUrls": [],
+          "id": "1900200000000000003",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000002",
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 4,
+            "likes": 22,
+            "replies": 1,
+            "reposts": 2,
+            "views": 900
+          },
+          "permalink": "https://x.com/ops_lead/status/1900200000000000003",
+          "quotedPost": null,
+          "text": "Keeping cookies inside WebKit avoids token exfiltration risks."
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_thread_fallback",
+    "params": {
+      "maxReplies": 10,
+      "tweetId": "1900200000000000001"
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "bookmarkCount": "34",
+          "createdAt": "2026-12-14T10:00:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/network-tap"
+          ],
+          "id": "1900200000000000001",
+          "likeCount": "120",
+          "permalink": "https://x.com/builder_a/status/1900200000000000001",
+          "replyCount": "8",
+          "repostCount": "15",
+          "text": "1/ Designing passive network taps for signed-in WebKit tabs.",
+          "viewCount": "5.1K"
+        },
+        {
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "bookmarkCount": "18",
+          "createdAt": "2026-12-14T10:02:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/network-tap",
+            "https://example.com/rung-bailout"
+          ],
+          "id": "1900200000000000002",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000001",
+          "likeCount": "64",
+          "permalink": "https://x.com/builder_a/status/1900200000000000002",
+          "replyCount": "3",
+          "repostCount": "7",
+          "text": "2/ When an upstream payload shifts schema, Rung 1 bails out to semantic DOM extraction.",
+          "viewCount": "2.9K"
+        },
+        {
+          "authorHandle": "ops_lead",
+          "authorName": "Ops Lead",
+          "bookmarkCount": "4",
+          "createdAt": "2026-12-14T10:15:00.000Z",
+          "externalUrls": [],
+          "id": "1900200000000000003",
+          "inReplyToHandle": "builder_a",
+          "inReplyToId": "1900200000000000002",
+          "likeCount": "22",
+          "permalink": "https://x.com/ops_lead/status/1900200000000000003",
+          "replyCount": "1",
+          "repostCount": "2",
+          "text": "Keeping cookies inside WebKit avoids token exfiltration risks.",
+          "viewCount": "900"
+        }
+      ],
+      "containerFound": true
+    }
+  }
+]

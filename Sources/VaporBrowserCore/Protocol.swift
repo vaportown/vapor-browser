@@ -649,7 +649,7 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     /// Scrolls an open tab or scrollable container while pumping animation frames for offscreen feeds.
     case scroll(ScrollRequest)
     /// Lists built-in and user-installed site capabilities.
-    case opList(domain: String?)
+    case opList(domain: String?, archetype: String? = nil)
     /// Inspects a site capability package by identifier.
     case opInspect(id: CapabilityId)
     /// Grades a site capability package's offline fixtures in QuickJS.
@@ -855,7 +855,7 @@ public protocol BrowserEngine: Sendable {
     func listPasskeys(profile: String) async throws -> [PasskeySummary]
     func deletePasskey(profile: String, credentialId: String) async throws -> Bool
     func scroll(request: ScrollRequest) async throws -> ScrollResult
-    func opList(domain: String?) async throws -> [CapabilitySummary]
+    func opList(domain: String?, archetype: String?) async throws -> [CapabilitySummary]
     func opInspect(id: CapabilityId) async throws -> CapabilityPackage
     func opTest(id: CapabilityId?, package: CapabilityPackage?) async throws -> CapabilityGradeReport
     func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary
@@ -890,7 +890,7 @@ public extension BrowserEngine {
         throw BrowserEngineError.unsupported("scroll")
     }
 
-    func opList(domain: String?) async throws -> [CapabilitySummary] {
+    func opList(domain: String?, archetype: String?) async throws -> [CapabilitySummary] {
         throw BrowserEngineError.unsupported("op list")
     }
 
@@ -1207,9 +1207,9 @@ public struct McpDispatcher: Sendable {
             case .scroll(let request):
                 let res = try await engine.scroll(request: request)
                 return .success(try JSONValue.fromEncodable(res))
-            case .opList(let domain):
+            case .opList(let domain, let archetype):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
-                let items = try await engine.opList(domain: domain)
+                let items = try await engine.opList(domain: domain, archetype: archetype)
                 return .success(try JSONValue.fromEncodable(items))
             case .opInspect(let id):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }

@@ -60,9 +60,29 @@ vapor-browser op install --dir ./caps/stripe-invoices
 
 The daemon scrubs every captured URL (removing credentials and redacting sensitive query keys and JWTs) and recursively redacts sensitive JSON fields before returning a `CapabilityCaptureSnapshot`. The CLI runs `SiteCapabilityCompiler` locally so the daemon never writes caller-chosen paths. Every scaffolded package includes positive, empty-match, and schema-drift fixtures graded offline inside `CQuickJS`.
 
-### Site expansion roadmap
+### Bundled 3-file catalog and site expansion roadmap
 
-Starter built-in packages stay generic and small; user and project packages install under `~/.config/vapor-browser/capabilities/<domain>/<capability-id>/`.
+Starter built-in capabilities ship in the same 3-file package layout (`manifest.json`, `project.js`, and `fixtures.json`) as user-installed capabilities, stored under `Sources/VaporBrowserCore/BuiltInCapabilities/<domain>/<capability-id>/`, indexed by `catalog.json`, and bundled into `VaporBrowser.app/Contents/Resources/BuiltInCapabilities`. User and project overrides install under `~/.config/vapor-browser/capabilities/<domain>/<capability-id>/`.
+
+### Social platform matrix and modeling precedents
+
+Every social platform added to Vapor Browser follows one modeling contract so agents and multi-platform tools can operate across sites without per-site translation tables:
+
+1. **Seven canonical surface areas and `archetype` tags:** Every capability manifest declares an optional `archetype` (`vapor-browser op list --archetype <prefix>` and `browser_op_list`) mapping platform-specific identifiers onto shared traits:
+   - **Feed and discovery:** `social.feed.read`, `social.search.read`
+   - **Detail and discussion:** `social.post.read`
+   - **Publishing:** `social.post.create`, `social.thread.create`, `social.reply.create`, `social.post.quote`, `social.post.repost`, `social.post.delete`
+   - **Engagement:** `social.post.engage` (one capability with an `allowedValues` action enum and preflight state verification instead of separate per-reaction capabilities)
+   - **Social graph and relationships:** `social.profile.read`, `social.graph.read`, `social.graph.follow`, `social.graph.moderate`, `social.graph.invitations.read`, `social.graph.invitation.respond`
+   - **Direct messaging:** `social.dm.inbox.read`, `social.dm.thread.read`, `social.dm.send`, `social.dm.request.respond`
+   - **Analytics, curation, and organization pages:** `social.notifications.read`, `social.analytics.read`, `social.saved.read`, `social.lists.read`, `social.org.list`, `social.org.posts.read`, `social.org.followers.read`, `social.org.invitable.read`, `social.org.invite_followers`, `social.org.post.create`
+2. **Parameter and pagination conventions:**
+   - Declare closed string options with `allowedValues` on `CapabilityParamSpec` (normalized case-insensitively before opening a tab) and structured string lists with `type: "array"` rather than comma-delimited strings where values may contain prose.
+   - Use `maxItems` for list ceilings, `unreadOnly` for inbox and notification filters, `tab` for tabbed views, and `cursor` input with `nextCursor` / `hasMore` output where APIs support resumable pagination.
+   - Use bounded `repeat_group` steps (`item`, `index`, `index1`, `isFirst`, and `isLast` loop variables, max 25 iterations, no nested loops or navigation) for multi-part mutations such as thread publishing under a single human confirmation.
+3. **Multi-identity and actor scoping:** Shared verbs (`dm.*`, `notifications.read`, `analytics.read`, `comment.create`, `post.engage`, `post.delete`) accept an explicit optional actor or container parameter (`companyId` on LinkedIn, `publication` on Substack, `channelId` on YouTube, `subreddit` on Reddit). Sub-namespaces (`linkedin.company.*`) are reserved for organization-only resources with no personal equivalent (`company.list`, `company.invitable.read`, `company.invite_followers`). Whenever an actor scope is active, `verify_preflight` must assert the visible page or modal actor and include that identity in `summaryDetail`.
+4. **Canonical output fields alongside platform extras:** Social projections expose consistent core fields (`id`, `url`, `author`, `text`, `createdAt`, `metrics`, and `media` on posts; `messageId`, `threadId`, `sender`, `text`, and `deliveredAtMs` on DMs) alongside additive platform-specific identifiers (`tweetId`, `postUrn`, `atUri`).
+5. **Onboarding and write-safety checklist:** New capabilities prefer Rung 1a passive `network_tap` (JSON and `application/graphql`) with zero hardcoded rotating query hashes, scope Rung 2 DOM selectors strictly away from floating docks and overlays, freeze resolved targets and UI branch selectors in `verify_preflight` (`resolved` + `summaryDetail`), verify post-dispatch readback (`applied`, `absent`, or `unknown`), and include offline QuickJS fixtures covering positive, empty, schema-drift, wrong-target, and conflicting-signal cases.
 
 | Wave | Target sites | Representative capabilities | Primary transport pattern |
 | :--- | :--- | :--- | :--- |

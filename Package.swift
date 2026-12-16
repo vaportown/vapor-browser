@@ -20,7 +20,10 @@ var packageTargets: [Target] = [
         cSettings: [.define("_GNU_SOURCE"), .define("QUICKJS_NG_BUILD")]
     ),
     .executableTarget(name: "VaporEngramWorker", dependencies: ["CQuickJS"]),
-    .target(name: "VaporBrowserCore"),
+    .target(
+        name: "VaporBrowserCore",
+        resources: [.copy("BuiltInCapabilities")]
+    ),
     .testTarget(
         name: "VaporBrowserCoreTests",
         dependencies: ["VaporBrowserCore"]

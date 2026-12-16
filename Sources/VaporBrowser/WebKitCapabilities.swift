@@ -503,7 +503,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         origin: String,
         steps: [CapabilityUIStep],
         params: [String: JSONValue],
-        attachments: [CapabilityAttachment]
+        attachments: [CapabilityAttachment],
+        allowRepeatGroup: Bool = true
     ) async throws -> Int {
         var executedCount = 0
         var usedFilePickerSuppression = false
@@ -535,6 +536,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
                 switch step.kind {
                 case .navigate:
+                    guard allowRepeatGroup else {
+                        throw SiteCapabilityProblem("Navigate UI step is not permitted inside a repeat_group.")
+                    }
                     guard let template = step.pathTemplate else {
                         throw SiteCapabilityProblem("UI navigate step requires a pathTemplate.")
                     }
@@ -649,7 +653,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                             try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
                         }
                     } else {
-                        guard !usesItemPlaceholder else {
+                        guard !usesItemPlaceholder || !allowRepeatGroup else {
                             throw SiteCapabilityProblem("UI click locator uses {{item}} placeholder without paramName.")
                         }
                         let locator = try Self.resolveLocator(rawLocator, params: params)
@@ -707,6 +711,43 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                         timeoutMs: step.timeoutMs ?? 20_000,
                         settleMs: step.settleMs ?? 800
                     )
+
+                case .repeatGroup:
+                    guard allowRepeatGroup else {
+                        throw SiteCapabilityProblem("Nested repeat_group UI steps are not permitted.")
+                    }
+                    guard let rawParamName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          (1...48).contains(rawParamName.utf8.count),
+                          rawParamName.utf8.allSatisfy({
+                              (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
+                          })
+                    else {
+                        throw SiteCapabilityProblem("UI repeat_group step requires a valid alphanumeric/underscore paramName.")
+                    }
+                    guard let childSteps = step.steps, (1...8).contains(childSteps.count) else {
+                        throw SiteCapabilityProblem("UI repeat_group step requires between 1 and 8 child steps.")
+                    }
+                    let items = try Self.resolveRepeatGroupItems(paramName: rawParamName, params: params)
+                    for (idx, item) in items.enumerated() {
+                        var iterParams = params
+                        iterParams["item"] = .string(item)
+                        iterParams["index"] = .string("\(idx)")
+                        iterParams["index1"] = .string("\(idx + 1)")
+                        iterParams["isFirst"] = .string(idx == 0 ? "true" : "false")
+                        iterParams["isLast"] = .string(idx == items.count - 1 ? "true" : "false")
+                        _ = try await executeSteps(
+                            tabId: tabId,
+                            origin: origin,
+                            steps: childSteps,
+                            params: iterParams,
+                            attachments: attachments,
+                            allowRepeatGroup: false
+                        )
+                        try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                    }
+                    if let settleMs = step.settleMs, settleMs > 0 {
+                        try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                    }
                 }
 
                 executedCount += 1
@@ -975,9 +1016,34 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     private static func locatorUsesItemPlaceholder(_ locator: SemanticLocator) -> Bool {
-        templateContainsItemPlaceholder(locator.elementId)
+        templateContainsItemPlaceholder(locator.testId)
+            || templateContainsItemPlaceholder(locator.elementId)
             || templateContainsItemPlaceholder(locator.cssSelector)
             || templateContainsItemPlaceholder(locator.scopeSelector)
+    }
+
+    private static func resolveRepeatGroupItems(
+        paramName: String,
+        params: [String: JSONValue]
+    ) throws -> [String] {
+        guard let rawVal = params[paramName] else {
+            throw SiteCapabilityProblem("Missing parameter '\(paramName)' for repeat_group UI step.")
+        }
+        guard case .array(let arr) = rawVal else {
+            throw SiteCapabilityProblem("Parameter '\(paramName)' for repeat_group must be a JSON string array.")
+        }
+        guard (1...25).contains(arr.count) else {
+            throw SiteCapabilityProblem("Parameter '\(paramName)' for repeat_group must contain between 1 and 25 items (got \(arr.count)).")
+        }
+        return try arr.map { elem in
+            guard case .string(let s) = elem else {
+                throw SiteCapabilityProblem("Parameter '\(paramName)' array for repeat_group must contain only strings.")
+            }
+            guard s.utf8.count <= 8_192 else {
+                throw SiteCapabilityProblem("Item in parameter '\(paramName)' exceeds the 8,192-byte repeat_group ceiling.")
+            }
+            return s
+        }
     }
 
     private static func resolveMultiClickItems(
@@ -1032,10 +1098,11 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         _ locator: SemanticLocator,
         params: [String: JSONValue]
     ) throws -> SemanticLocator {
+        let needsTestId = locator.testId?.contains("{{") == true
         let needsElementId = locator.elementId?.contains("{{") == true
         let needsCss = locator.cssSelector?.contains("{{") == true
         let needsScope = locator.scopeSelector?.contains("{{") == true
-        guard needsElementId || needsCss || needsScope else {
+        guard needsTestId || needsElementId || needsCss || needsScope else {
             return locator
         }
         let expand: (String) throws -> String = { rawSelector in
@@ -1070,7 +1137,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             return expanded
         }
         return SemanticLocator(
-            testId: locator.testId,
+            testId: try locator.testId.map(expand),
             elementId: try locator.elementId.map(expand),
             role: locator.role,
             name: locator.name,
@@ -2209,8 +2276,8 @@ extension WebKitEngine {
         WebKitNetworkTap.installHook()
     }
 
-    public func opList(domain: String? = nil) async throws -> [CapabilitySummary] {
-        try await SiteCapabilityStore.shared.list(domain: domain)
+    public func opList(domain: String? = nil, archetype: String? = nil) async throws -> [CapabilitySummary] {
+        try await SiteCapabilityStore.shared.list(domain: domain, archetype: archetype)
     }
 
     public func opInspect(id: CapabilityId) async throws -> CapabilityPackage {

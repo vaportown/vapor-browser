@@ -1,0 +1,215 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.engage",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/update/{{postUrn}}/",
+  "id": "linkedin.post.engage@1",
+  "parameters": [
+    {
+      "name": "postUrn",
+      "required": true,
+      "summary": "Target LinkedIn post URN.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "like",
+        "unlike",
+        "repost",
+        "save",
+        "unsave"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Engagement action: like, unlike, repost, save, or unsave.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[aria-label^='Reaction button state:'][aria-label*='no reaction']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 150,
+      "timeoutMs": 10000,
+      "whenEquals": "like",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label^='Reaction button state:'][aria-label*='no reaction']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 900,
+      "whenEquals": "like",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[aria-label^='Reaction button state:']:not([aria-label*='no reaction'])",
+        "scopeSelector": "main"
+      },
+      "settleMs": 150,
+      "timeoutMs": 10000,
+      "whenEquals": "unlike",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label^='Reaction button state:']:not([aria-label*='no reaction'])",
+        "scopeSelector": "main"
+      },
+      "settleMs": 900,
+      "whenEquals": "unlike",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "ariaLabel": "Repost",
+        "role": "button",
+        "scopeSelector": "main"
+      },
+      "settleMs": 150,
+      "timeoutMs": 10000,
+      "whenEquals": "repost",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "ariaLabel": "Repost",
+        "role": "button",
+        "scopeSelector": "main"
+      },
+      "settleMs": 600,
+      "whenEquals": "repost",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Repost instantly",
+        "role": "button"
+      },
+      "settleMs": 150,
+      "timeoutMs": 8000,
+      "whenEquals": "repost",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Repost instantly",
+        "role": "button"
+      },
+      "settleMs": 1200,
+      "whenEquals": "repost",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[aria-label^='Open control menu for post by']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 150,
+      "timeoutMs": 10000,
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label^='Open control menu for post by']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 600,
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Save",
+        "role": "menuitem"
+      },
+      "settleMs": 150,
+      "timeoutMs": 8000,
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Save",
+        "role": "menuitem"
+      },
+      "settleMs": 1000,
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[aria-label^='Open control menu for post by']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 150,
+      "timeoutMs": 10000,
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label^='Open control menu for post by']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 600,
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Unsave",
+        "role": "menuitem"
+      },
+      "settleMs": 150,
+      "timeoutMs": 8000,
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Unsave",
+        "role": "menuitem"
+      },
+      "settleMs": 1000,
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Like, unlike, instantly repost, save, or unsave a LinkedIn post after explicit confirmation.",
+  "writePreflightDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst isVisible = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst readCsrf = () => {\n  const m = document.cookie.match(/(?:^|;\\s*)JSESSIONID=([^;]+)/);\n  if (!m) return '';\n  let val = m[1].trim();\n  try { val = decodeURIComponent(val); } catch (_) {}\n  if (val.length >= 2 && val.startsWith('\"') && val.endsWith('\"')) val = val.slice(1, -1);\n  return val;\n};\nconst action = clean(params && params.action).toLowerCase();\nconst postUrn = clean(params && params.postUrn);\nlet main = document.querySelector('main') || document.body;\nlet reactionBtn = null;\nlet repostBtn = null;\nlet menuBtn = null;\nfor (let i = 0; i < 20; i += 1) {\n  main = document.querySelector('main') || document.body;\n  reactionBtn = main.querySelector('button[aria-label^=\"Reaction button state:\"]');\n  repostBtn = main.querySelector('button[aria-label=\"Repost\"]');\n  menuBtn = main.querySelector('button[aria-label^=\"Open control menu for post by\"]');\n  if (reactionBtn || repostBtn || menuBtn) break;\n  await sleep(250);\n}\n\nconst reactionAria = reactionBtn ? String(reactionBtn.getAttribute('aria-label') || '') : '';\nconst isLiked = Boolean(reactionBtn && reactionAria && !/no reaction/i.test(reactionAria));\n\nlet hasSave = false;\nlet hasUnsave = false;\nif ((action === 'save' || action === 'unsave') && postUrn) {\n  try {\n    const csrf = readCsrf();\n    if (csrf) {\n      const res = await fetch('/voyager/api/feed/updates/' + encodeURIComponent(postUrn), {\n        credentials: 'same-origin',\n        headers: {\n          'csrf-token': csrf,\n          'x-restli-protocol-version': '2.0.0',\n          accept: 'application/vnd.linkedin.normalized+json+2.1'\n        }\n      });\n      if (res.ok) {\n        const data = await res.json();\n        const inc = Array.isArray(data && data.included) ? data.included : [];\n        const byUrn = Object.create(null);\n        for (const x of inc) {\n          if (x && typeof x.entityUrn === 'string') byUrn[x.entityUrn] = x;\n        }\n        const focalRef = data && data.data && typeof data.data['*value'] === 'string' ? data.data['*value'] : '';\n        const focalU2 = focalRef ? byUrn[focalRef] : null;\n        const actionsRef = focalU2 && focalU2.updateMetadata && (focalU2.updateMetadata['*updateActions'] || focalU2.updateMetadata.actionsUrn);\n        const focalActions = actionsRef ? byUrn[actionsRef] : null;\n        let matchedSave = null;\n        if (focalActions && Array.isArray(focalActions.actions)) {\n          for (const act of focalActions.actions) {\n            const saveRef = act && act['*saveAction'];\n            if (typeof saveRef === 'string' && byUrn[saveRef]) {\n              matchedSave = byUrn[saveRef];\n              break;\n            }\n          }\n        }\n        if (!matchedSave) {\n          const saveActions = inc.filter((x) => x && typeof x.$type === 'string' && x.$type.includes('SaveAction'));\n          matchedSave = saveActions.find((s) => typeof s.entityUrn === 'string' && s.entityUrn.includes(postUrn)) || null;\n        }\n        if (matchedSave && typeof matchedSave.saved === 'boolean') {\n          hasSave = !matchedSave.saved;\n          hasUnsave = matchedSave.saved;\n        }\n      }\n    }\n  } catch (_) {}\n}\n\nconst toastText = Array.from(document.querySelectorAll('[role=\"alert\"], [data-testid=\"toasts-title\"]'))\n  .filter(isVisible)\n  .map((el) => clean(el.innerText))\n  .filter(Boolean)\n  .join(' | ');\nconst errorAlert = /error|failed|couldn.?t|unable|something went wrong|try again/i.test(toastText) ? toastText : '';\n\nlet pageMatchesUrn = false;\ntry {\n  pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));\n} catch (_) {\n  pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));\n}\n\nreturn {\n  pageMatchesUrn,\n  focalFound: Boolean(reactionBtn || repostBtn || menuBtn),\n  reactionFound: Boolean(reactionBtn),\n  reactionDisabled: reactionBtn ? Boolean(reactionBtn.disabled || reactionBtn.getAttribute('aria-disabled') === 'true') : false,\n  isLiked,\n  repostFound: Boolean(repostBtn),\n  repostDisabled: repostBtn ? Boolean(repostBtn.disabled || repostBtn.getAttribute('aria-disabled') === 'true') : false,\n  hasSave,\n  hasUnsave,\n  successToast: /repost successful/i.test(toastText),\n  savedToast: /item saved|saved to your/i.test(toastText),\n  unsavedToast: /removed from saved|unsaved/i.test(toastText),\n  errorAlert\n};",
+  "writeReadbackDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst isVisible = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst readCsrf = () => {\n  const m = document.cookie.match(/(?:^|;\\s*)JSESSIONID=([^;]+)/);\n  if (!m) return '';\n  let val = m[1].trim();\n  try { val = decodeURIComponent(val); } catch (_) {}\n  if (val.length >= 2 && val.startsWith('\"') && val.endsWith('\"')) val = val.slice(1, -1);\n  return val;\n};\nconst action = clean(params && params.action).toLowerCase();\nconst postUrn = clean(params && params.postUrn);\nlet main = document.querySelector('main') || document.body;\nlet reactionBtn = null;\nlet repostBtn = null;\nlet menuBtn = null;\nfor (let i = 0; i < 20; i += 1) {\n  main = document.querySelector('main') || document.body;\n  reactionBtn = main.querySelector('button[aria-label^=\"Reaction button state:\"]');\n  repostBtn = main.querySelector('button[aria-label=\"Repost\"]');\n  menuBtn = main.querySelector('button[aria-label^=\"Open control menu for post by\"]');\n  if (reactionBtn || repostBtn || menuBtn) break;\n  await sleep(250);\n}\n\nconst reactionAria = reactionBtn ? String(reactionBtn.getAttribute('aria-label') || '') : '';\nconst isLiked = Boolean(reactionBtn && reactionAria && !/no reaction/i.test(reactionAria));\n\nlet hasSave = false;\nlet hasUnsave = false;\nif ((action === 'save' || action === 'unsave') && postUrn) {\n  try {\n    const csrf = readCsrf();\n    if (csrf) {\n      const res = await fetch('/voyager/api/feed/updates/' + encodeURIComponent(postUrn), {\n        credentials: 'same-origin',\n        headers: {\n          'csrf-token': csrf,\n          'x-restli-protocol-version': '2.0.0',\n          accept: 'application/vnd.linkedin.normalized+json+2.1'\n        }\n      });\n      if (res.ok) {\n        const data = await res.json();\n        const inc = Array.isArray(data && data.included) ? data.included : [];\n        const byUrn = Object.create(null);\n        for (const x of inc) {\n          if (x && typeof x.entityUrn === 'string') byUrn[x.entityUrn] = x;\n        }\n        const focalRef = data && data.data && typeof data.data['*value'] === 'string' ? data.data['*value'] : '';\n        const focalU2 = focalRef ? byUrn[focalRef] : null;\n        const actionsRef = focalU2 && focalU2.updateMetadata && (focalU2.updateMetadata['*updateActions'] || focalU2.updateMetadata.actionsUrn);\n        const focalActions = actionsRef ? byUrn[actionsRef] : null;\n        let matchedSave = null;\n        if (focalActions && Array.isArray(focalActions.actions)) {\n          for (const act of focalActions.actions) {\n            const saveRef = act && act['*saveAction'];\n            if (typeof saveRef === 'string' && byUrn[saveRef]) {\n              matchedSave = byUrn[saveRef];\n              break;\n            }\n          }\n        }\n        if (!matchedSave) {\n          const saveActions = inc.filter((x) => x && typeof x.$type === 'string' && x.$type.includes('SaveAction'));\n          matchedSave = saveActions.find((s) => typeof s.entityUrn === 'string' && s.entityUrn.includes(postUrn)) || null;\n        }\n        if (matchedSave && typeof matchedSave.saved === 'boolean') {\n          hasSave = !matchedSave.saved;\n          hasUnsave = matchedSave.saved;\n        }\n      }\n    }\n  } catch (_) {}\n}\n\nconst toastText = Array.from(document.querySelectorAll('[role=\"alert\"], [data-testid=\"toasts-title\"]'))\n  .filter(isVisible)\n  .map((el) => clean(el.innerText))\n  .filter(Boolean)\n  .join(' | ');\nconst errorAlert = /error|failed|couldn.?t|unable|something went wrong|try again/i.test(toastText) ? toastText : '';\n\nlet pageMatchesUrn = false;\ntry {\n  pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));\n} catch (_) {\n  pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));\n}\n\nreturn {\n  pageMatchesUrn,\n  focalFound: Boolean(reactionBtn || repostBtn || menuBtn),\n  reactionFound: Boolean(reactionBtn),\n  reactionDisabled: reactionBtn ? Boolean(reactionBtn.disabled || reactionBtn.getAttribute('aria-disabled') === 'true') : false,\n  isLiked,\n  repostFound: Boolean(repostBtn),\n  repostDisabled: repostBtn ? Boolean(repostBtn.disabled || repostBtn.getAttribute('aria-disabled') === 'true') : false,\n  hasSave,\n  hasUnsave,\n  successToast: /repost successful/i.test(toastText),\n  savedToast: /item saved|saved to your/i.test(toastText),\n  unsavedToast: /removed from saved|unsaved/i.test(toastText),\n  errorAlert\n};"
+}

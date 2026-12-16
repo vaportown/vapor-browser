@@ -61,14 +61,31 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         for package in packages {
             XCTAssertEqual(package.source, .builtIn)
             XCTAssertNoThrow(try package.manifest.validate())
+            XCTAssertNotNil(package.manifest.archetype, "Expected archetype on \(package.manifest.id)")
             XCTAssertFalse(package.fixtures.isEmpty, "Expected offline fixtures for \(package.manifest.id)")
             XCTAssertEqual(package.revisionDigest.utf8.count, 64)
+            XCTAssertEqual(BuiltInCapabilities.package(id: package.manifest.id.rawValue), package)
             XCTAssertEqual(
                 package.manifest.allowsAttachments,
                 expectedAttachmentCaps.contains(package.manifest.id.rawValue),
                 "Unexpected allowsAttachments flag on \(package.manifest.id)"
             )
         }
+
+        // Verify the bundled 3-file catalog has no unindexed orphaned capability directories.
+        let bundledRoot = try XCTUnwrap(BuiltInCapabilities.bundledRootURL())
+        let fm = FileManager.default
+        var discoveredIds: Set<String> = []
+        for domainURL in try fm.contentsOfDirectory(at: bundledRoot, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: domainURL.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            for pkgURL in try fm.contentsOfDirectory(at: domainURL, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+                var pkgIsDir: ObjCBool = false
+                guard fm.fileExists(atPath: pkgURL.path, isDirectory: &pkgIsDir), pkgIsDir.boolValue else { continue }
+                discoveredIds.insert(pkgURL.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(discoveredIds, Set(expectedIds))
     }
 
     func testEveryStarterPackagePassesOfflineFixtureGrading() throws {

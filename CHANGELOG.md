@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.10
+
+- Migrate all 34 starter site capabilities from inline Swift strings to bundled 3-file capability packages (`manifest.json`, `project.js`, and `fixtures.json`) indexed by `BuiltInCapabilities/catalog.json`, packaged into `VaporBrowser.app/Contents/Resources/BuiltInCapabilities` by `scripts/bundle-app.sh`.
+- Extend `SiteCapabilityContracts` and `SiteCapabilityStore` with cross-platform capability `archetype` tags (`vapor-browser op list --archetype <prefix>` and `browser_op_list`), `CapabilityParamType.array` string-array parameters, and declarative `allowedValues` enum validation with canonical case normalization.
+- Add bounded `repeat_group` UI macro steps (`item`, `index`, `index1`, `isFirst`, and `isLast` loop variables) and `testId` placeholder interpolation in `WebKitCapabilities` for multi-step workflows such as multi-post thread publishing under a single confirmation.
+- Document the 7-surface social platform matrix, multi-identity actor-scope rule, canonical output envelope, and site onboarding checklist in `docs/site-capabilities-and-platforms.md`.
+
 ## 0.9.9
 
 - Choose iPhone in a handoff window to pair your phone and share one HTTPS tab. You can tap a button, scroll, and return the tab to your agent. Use your Mac for typing, sign-in forms, and embedded pages.

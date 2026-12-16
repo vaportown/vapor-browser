@@ -1,0 +1,87 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_allows_own_post",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "authorHandle": "ada-lovelace",
+        "focalFound": true,
+        "hasDeleteMenuItem": true,
+        "hasYouMarker": true,
+        "pageMatchesUrn": true,
+        "viewerHandle": "ada-lovelace"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Refusing to delete post not owned by the active viewer."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_other_authors_post",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000002"
+    },
+    "rawPayload": {
+      "dom": {
+        "authorHandle": "grace-hopper",
+        "focalFound": true,
+        "hasDeleteMenuItem": false,
+        "hasYouMarker": false,
+        "pageMatchesUrn": true,
+        "viewerHandle": "ada-lovelace"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Post controls remained visible after delete confirmation.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_keeps_unknown_if_post_still_present",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "deletedToast": false,
+        "errorAlert": "",
+        "navigatedAway": true,
+        "notFoundBanner": false,
+        "postStillPresent": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "deleted": true,
+        "postUrn": "urn:li:activity:7000000000000000001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_post_removed",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "deletedToast": true,
+        "errorAlert": "",
+        "navigatedAway": false,
+        "notFoundBanner": false,
+        "postStillPresent": false
+      }
+    }
+  }
+]

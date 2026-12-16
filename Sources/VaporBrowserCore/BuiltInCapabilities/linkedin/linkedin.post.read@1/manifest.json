@@ -1,0 +1,62 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/update/{{postUrn}}/",
+  "id": "linkedin.post.read@1",
+  "parameters": [
+    {
+      "name": "postUrn",
+      "required": true,
+      "summary": "LinkedIn post URN (for example urn:li:activity:7000000000000000001).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxComments",
+      "required": false,
+      "summary": "Maximum number of comments to include (0 omits comments).",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [
+      {
+        "cookieName": "JSESSIONID",
+        "headerName": "csrf-token",
+        "stripQuotes": true
+      }
+    ],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [],
+    "tapWaitMs": 0,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst parseCount = (s) => {\n  const m = clean(s).replace(/,/g, '').match(/([0-9]+(?:\\.[0-9]+)?)\\s*([KkMm])?/);\n  if (!m) return 0;\n  const n = parseFloat(m[1]);\n  if (!Number.isFinite(n)) return 0;\n  const suffix = (m[2] || '').toLowerCase();\n  if (suffix === 'k') return Math.round(n * 1000);\n  if (suffix === 'm') return Math.round(n * 1000000);\n  return Math.round(n);\n};\nconst handleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/(?:in|company|showcase)\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst cleanUrl = (href) => {\n  const s = String(href || '').trim();\n  if (!s) return '';\n  try {\n    const u = new URL(s, window.location.origin);\n    return u.origin + u.pathname.replace(/\\/+$/, '');\n  } catch (_) {\n    return s.split('?')[0].replace(/\\/+$/, '');\n  }\n};\nconst main = document.querySelector('main') || document.body;\nconst textBoxes = Array.from(main.querySelectorAll('[data-testid=\"expandable-text-box\"]'));\nconst reactionBtn = main.querySelector('button[aria-label^=\"Reaction button state:\"]');\nconst commentBtn = main.querySelector('button[aria-label=\"Comment\"]');\nconst repostBtn = main.querySelector('button[aria-label=\"Repost\"]');\nconst postUrnMatch = (location.href + ' ' + main.innerHTML).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\nconst activityUrn = postUrnMatch ? postUrnMatch[0] : '';\nconst authorLink = Array.from(main.querySelectorAll('a[href*=\"/in/\"], a[href*=\"/company/\"]'))\n  .filter((a) => !a.closest('aside'))\n  .find((a) => /[•·]\\s*(?:You|1st|2nd|3rd|Following)/i.test(clean(a.innerText)))\n  || Array.from(main.querySelectorAll('a[href*=\"/in/\"], a[href*=\"/company/\"]')).find((a) => !a.closest('aside'));\nconst authorHref = authorLink ? cleanUrl(authorLink.getAttribute('href')) : '';\nconst authorRaw = authorLink ? clean(authorLink.innerText) : '';\nconst authorParts = authorRaw.split(/\\s*[•·]\\s*/);\nconst reactionAria = reactionBtn ? String(reactionBtn.getAttribute('aria-label') || '') : '';\n\nconst post = {\n  activityUrn,\n  url: activityUrn ? 'https://www.linkedin.com/feed/update/' + activityUrn + '/' : location.href,\n  authorName: clean(authorParts[0] || ''),\n  authorHandle: handleFromUrl(authorHref),\n  authorHeadline: '',\n  authorUrl: authorHref,\n  connectionDegree: clean(authorParts[1] || ''),\n  relativeTime: '',\n  text: textBoxes[0] ? clean(textBoxes[0].innerText) : '',\n  mediaKind: main.querySelector('video') ? 'video' : 'text',\n  media: [],\n  likes: parseCount(reactionBtn ? reactionBtn.innerText : ''),\n  comments: parseCount(commentBtn ? commentBtn.innerText : ''),\n  reposts: parseCount(repostBtn ? repostBtn.innerText : ''),\n  liked: Boolean(reactionAria && !/no reaction/i.test(reactionAria)),\n  isSponsored: false\n};\n\nconst comments = [];\nfor (const box of textBoxes.slice(1)) {\n  const container = box.closest('[role=\"listitem\"], article') || box.parentElement?.parentElement?.parentElement;\n  const cLink = container ? container.querySelector('a[href*=\"/in/\"], a[href*=\"/company/\"]') : null;\n  const cHref = cLink ? cleanUrl(cLink.getAttribute('href')) : '';\n  const cName = cLink ? clean(cLink.innerText).split(/\\s*[•·]\\s*/)[0] : '';\n  comments.push({\n    commentUrn: '',\n    authorName: clean(cName),\n    authorHandle: handleFromUrl(cHref),\n    authorHeadline: '',\n    authorUrl: cHref,\n    text: clean(box.innerText),\n    createdAt: null,\n    isAuthor: false\n  });\n}\nreturn { post, comments };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main [data-testid='expandable-text-box'], main button[aria-label^='Reaction button state:']"
+      },
+      "settleMs": 300,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read a single LinkedIn post and its comments by activity, ugcPost, or share URN."
+}

@@ -1,0 +1,849 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "conversationId": null,
+          "createdAt": "2026-12-14T14:20:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/webkit-isolation"
+          ],
+          "id": "1900100200300400001",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 42,
+            "likes": 195,
+            "replies": 14,
+            "reposts": 28,
+            "views": 8400
+          },
+          "permalink": "https://x.com/builder_a/status/1900100200300400001",
+          "quotedPost": null,
+          "text": "Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."
+        },
+        {
+          "article": null,
+          "authorHandle": "research_lab",
+          "authorName": "Research Lab",
+          "conversationId": null,
+          "createdAt": "2026-12-14T13:05:00.000Z",
+          "externalUrls": [
+            "https://example.com/scroll-benchmarks"
+          ],
+          "id": "1900100200300400002",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 19,
+            "likes": 89,
+            "replies": 6,
+            "reposts": 11,
+            "views": 3200
+          },
+          "permalink": "https://x.com/research_lab/status/1900100200300400002",
+          "quotedPost": null,
+          "text": "Benchmark notes for offscreen scroll pacing across virtualized feeds."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_graphql_timeline",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entry": {
+                      "content": {
+                        "entryType": "TimelineTimelineItem",
+                        "itemContent": {
+                          "itemType": "TimelineTweet",
+                          "tweet_results": {
+                            "result": {
+                              "__typename": "TweetWithVisibilityResults",
+                              "tweet": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "Builder A",
+                                        "screen_name": "builder_a"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "bookmark_count": 42,
+                                  "created_at": "2026-12-14T14:20:00.000Z",
+                                  "entities": {
+                                    "urls": []
+                                  },
+                                  "favorite_count": 195,
+                                  "full_text": "Shipped deterministic WebKit tab isolation...",
+                                  "reply_count": 14,
+                                  "retweet_count": 28
+                                },
+                                "note_tweet": {
+                                  "note_tweet_results": {
+                                    "result": {
+                                      "entity_set": {
+                                        "urls": [
+                                          {
+                                            "expanded_url": "https://docs.example.com/webkit-isolation"
+                                          },
+                                          {
+                                            "expanded_url": "https://x.com/builder_a/status/1900100200300400001"
+                                          }
+                                        ]
+                                      },
+                                      "text": "Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."
+                                    }
+                                  }
+                                },
+                                "rest_id": "1900100200300400001",
+                                "views": {
+                                  "count": "8400"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "entryId": "tweet-1900100200300400001"
+                    },
+                    "type": "TimelinePinEntry"
+                  },
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineItem",
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "__typename": "Tweet",
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "Research Lab",
+                                        "screen_name": "research_lab"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "bookmark_count": 19,
+                                  "created_at": "2026-12-14T13:05:00.000Z",
+                                  "entities": {
+                                    "urls": [
+                                      {
+                                        "expanded_url": "https://example.com/scroll-benchmarks"
+                                      }
+                                    ]
+                                  },
+                                  "favorite_count": 89,
+                                  "full_text": "Benchmark notes for offscreen scroll pacing across virtualized feeds.",
+                                  "reply_count": 6,
+                                  "retweet_count": 11
+                                },
+                                "rest_id": "1900100200300400002",
+                                "views": {
+                                  "count": "3200"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400002"
+                      },
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineItem",
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "promotedMetadata": {
+                              "impressionId": "ad_99"
+                            },
+                            "tweet_results": {
+                              "result": {
+                                "__typename": "Tweet",
+                                "rest_id": "1900999999999999999"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "promoted-tweet-99"
+                      },
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineItem",
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "__typename": "Tweet",
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "Builder A",
+                                        "screen_name": "builder_a"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "full_text": "Duplicate"
+                                },
+                                "rest_id": "1900100200300400001"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-duplicate-1900100200300400001"
+                      },
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineCursor",
+                          "value": "DAABCgAB"
+                        },
+                        "entryId": "cursor-bottom-0"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc123/HomeTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "conversationId": null,
+          "createdAt": "2026-12-14T14:20:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/webkit-isolation"
+          ],
+          "id": "1900100200300400001",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 42,
+            "likes": 195,
+            "replies": 14,
+            "reposts": 28,
+            "views": 8400
+          },
+          "permalink": "https://x.com/builder_a/status/1900100200300400001",
+          "quotedPost": null,
+          "text": "Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading."
+        },
+        {
+          "article": null,
+          "authorHandle": "research_lab",
+          "authorName": "Research Lab",
+          "conversationId": null,
+          "createdAt": "2026-12-14T13:05:00.000Z",
+          "externalUrls": [
+            "https://example.com/scroll-benchmarks"
+          ],
+          "id": "1900100200300400002",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 19,
+            "likes": 89,
+            "replies": 6,
+            "reposts": 11,
+            "views": 3200
+          },
+          "permalink": "https://x.com/research_lab/status/1900100200300400002",
+          "quotedPost": null,
+          "text": "Benchmark notes for offscreen scroll pacing across virtualized feeds."
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_timeline",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "authorHandle": "@builder_a",
+          "authorName": "Builder A",
+          "bookmarkCount": "42",
+          "createdAt": "2026-12-14T14:20:00.000Z",
+          "externalUrls": [
+            "https://docs.example.com/webkit-isolation",
+            "https://x.com/builder_a/status/1900100200300400001"
+          ],
+          "id": "1900100200300400001",
+          "likeCount": "195",
+          "permalink": "https://x.com/builder_a/status/1900100200300400001",
+          "replyCount": "14",
+          "repostCount": "28",
+          "text": "Shipped deterministic WebKit tab isolation with offline QuickJS fixture grading.",
+          "viewCount": "8.4K"
+        },
+        {
+          "authorHandle": "research_lab",
+          "authorName": "Research Lab",
+          "bookmarkCount": "19",
+          "createdAt": "2026-12-14T13:05:00.000Z",
+          "externalUrls": [
+            "https://example.com/scroll-benchmarks"
+          ],
+          "id": "1900100200300400002",
+          "likeCount": "89",
+          "permalink": "https://x.com/research_lab/status/1900100200300400002",
+          "replyCount": "6",
+          "repostCount": "11",
+          "text": "Benchmark notes for offscreen scroll pacing across virtualized feeds.",
+          "viewCount": "3.2K"
+        }
+      ],
+      "containerFound": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "items": []
+    },
+    "mode": "project_network",
+    "name": "network_empty_timeline",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineCursor"
+                        },
+                        "entryId": "cursor-bottom-0"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc123/HomeLatestTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "following_author",
+          "authorName": "Following Author",
+          "conversationId": null,
+          "createdAt": "2026-12-15T11:00:00.000Z",
+          "externalUrls": [],
+          "id": "1900100200300400020",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/following_author/status/1900100200300400020",
+          "quotedPost": null,
+          "text": "Chronological post from Following."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_following_filters_for_you_and_handles_null_legacy",
+    "params": {
+      "feed": "following",
+      "maxItems": 5
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "For You Author",
+                                        "screen_name": "for_you_author"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "created_at": "2026-12-15T10:00:00.000Z",
+                                  "full_text": "Algorithmic recommendation post."
+                                },
+                                "rest_id": "1900100200300400010"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400010"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc123/HomeTimeline"
+      },
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "core": {
+                                        "name": "Following Author",
+                                        "screen_name": "following_author"
+                                      },
+                                      "legacy": null
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "created_at": "2026-12-15T11:00:00.000Z",
+                                  "full_text": "Chronological post from Following."
+                                },
+                                "rest_id": "1900100200300400020"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400020"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/def456/HomeLatestTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "fy_one",
+          "authorName": "FY One",
+          "conversationId": null,
+          "createdAt": "2026-12-15T10:00:00.000Z",
+          "externalUrls": [],
+          "id": "1900100200300400031",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/fy_one/status/1900100200300400031",
+          "quotedPost": null,
+          "text": "First For You item."
+        },
+        {
+          "article": null,
+          "authorHandle": "fl_one",
+          "authorName": "FL One",
+          "conversationId": null,
+          "createdAt": "2026-12-15T10:30:00.000Z",
+          "externalUrls": [],
+          "id": "1900100200300400041",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/fl_one/status/1900100200300400041",
+          "quotedPost": null,
+          "text": "First Following item."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_both_balances_for_you_and_following",
+    "params": {
+      "feed": "both",
+      "maxItems": 2
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "FY One",
+                                        "screen_name": "fy_one"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "created_at": "2026-12-15T10:00:00.000Z",
+                                  "full_text": "First For You item."
+                                },
+                                "rest_id": "1900100200300400031"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400031"
+                      },
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "FY Two",
+                                        "screen_name": "fy_two"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "created_at": "2026-12-15T09:50:00.000Z",
+                                  "full_text": "Second For You item."
+                                },
+                                "rest_id": "1900100200300400032"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400032"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc123/HomeTimeline"
+      },
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "FL One",
+                                        "screen_name": "fl_one"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "created_at": "2026-12-15T10:30:00.000Z",
+                                  "full_text": "First Following item."
+                                },
+                                "rest_id": "1900100200300400041"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400041"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/def456/HomeLatestTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": {
+            "id": "art-42",
+            "previewText": "Four rungs from WebMCP to human handoff.",
+            "title": "Inside Site Capabilities"
+          },
+          "authorHandle": "demo_builder",
+          "authorName": "Demo Builder",
+          "conversationId": "1900100200300400099",
+          "createdAt": "2026-12-15T12:00:00.000Z",
+          "externalUrls": [],
+          "id": "1900100200300400099",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [
+            {
+              "altText": "Upload demo video",
+              "height": 720,
+              "type": "video",
+              "url": "https://video.twimg.com/demo-hd.mp4",
+              "width": 1280
+            }
+          ],
+          "mediaKind": "demo",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/demo_builder/status/1900100200300400099",
+          "quotedPost": {
+            "authorHandle": "quoted_dev",
+            "authorName": "Quoted Dev",
+            "id": "1900100200300400088",
+            "permalink": "https://x.com/quoted_dev/status/1900100200300400088",
+            "text": "Original release notes."
+          },
+          "text": "Quick demo of local media attachment upload."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_rich_media_quote_and_article",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "home": {
+              "home_timeline_urt": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "article": {
+                                  "article_results": {
+                                    "result": {
+                                      "preview_text": "Four rungs from WebMCP to human handoff.",
+                                      "rest_id": "art-42",
+                                      "title": "Inside Site Capabilities"
+                                    }
+                                  }
+                                },
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "core": {
+                                        "name": "Demo Builder",
+                                        "screen_name": "demo_builder"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "conversation_id_str": "1900100200300400099",
+                                  "created_at": "2026-12-15T12:00:00.000Z",
+                                  "extended_entities": {
+                                    "media": [
+                                      {
+                                        "ext_alt_text": "Upload demo video",
+                                        "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/thumb.jpg",
+                                        "original_info": {
+                                          "height": 720,
+                                          "width": 1280
+                                        },
+                                        "type": "video",
+                                        "video_info": {
+                                          "variants": [
+                                            {
+                                              "bitrate": 832000,
+                                              "content_type": "video/mp4",
+                                              "url": "https://video.twimg.com/demo-hd.mp4"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "full_text": "Quick demo of local media attachment upload."
+                                },
+                                "quoted_status_result": {
+                                  "result": {
+                                    "core": {
+                                      "user_results": {
+                                        "result": {
+                                          "core": {
+                                            "name": "Quoted Dev",
+                                            "screen_name": "quoted_dev"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "legacy": {
+                                      "full_text": "Original release notes."
+                                    },
+                                    "rest_id": "1900100200300400088"
+                                  }
+                                },
+                                "rest_id": "1900100200300400099"
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900100200300400099"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/rich123/HomeTimeline"
+      }
+    ]
+  }
+]

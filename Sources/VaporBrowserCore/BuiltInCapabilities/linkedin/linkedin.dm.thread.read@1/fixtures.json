@@ -1,0 +1,110 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "mailbox": "personal",
+      "messages": [
+        {
+          "deliveredAtMs": 1700000100000,
+          "messageId": "urn:li:msg_message:(urn:li:fsd_profile:ACoAA0000000002,2-msg-1)",
+          "senderHandle": "grace-hopper",
+          "senderName": "Grace Hopper",
+          "senderProfileUrl": "https://www.linkedin.com/in/grace-hopper/",
+          "senderUrn": "urn:li:fsd_profile:ACoAA0000000002",
+          "subject": "",
+          "text": "Ready for review?"
+        },
+        {
+          "deliveredAtMs": 1700000200000,
+          "messageId": "urn:li:msg_message:(urn:li:fsd_profile:ACoAA0000000001,2-msg-2)",
+          "senderHandle": "ada-lovelace",
+          "senderName": "Ada Lovelace",
+          "senderProfileUrl": "https://www.linkedin.com/in/ada-lovelace/",
+          "senderUrn": "urn:li:fsd_profile:ACoAA0000000001",
+          "subject": "",
+          "text": "Sounds good, pushing now."
+        }
+      ],
+      "source": "graphql",
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "mode": "project_network",
+    "name": "thread_network_tap_ok",
+    "params": {
+      "maxItems": 10,
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "messengerMessagesBySyncToken": {
+              "elements": [
+                {
+                  "body": {
+                    "text": "Sounds good, pushing now."
+                  },
+                  "deliveredAt": 1700000200000,
+                  "entityUrn": "urn:li:msg_message:(urn:li:fsd_profile:ACoAA0000000001,2-msg-2)",
+                  "sender": {
+                    "hostIdentityUrn": "urn:li:fsd_profile:ACoAA0000000001",
+                    "participantType": {
+                      "member": {
+                        "firstName": {
+                          "text": "Ada"
+                        },
+                        "lastName": {
+                          "text": "Lovelace"
+                        },
+                        "profileUrl": "https://www.linkedin.com/in/ada-lovelace/"
+                      }
+                    }
+                  }
+                },
+                {
+                  "body": {
+                    "text": "Ready for review?"
+                  },
+                  "deliveredAt": 1700000100000,
+                  "entityUrn": "urn:li:msg_message:(urn:li:fsd_profile:ACoAA0000000002,2-msg-1)",
+                  "sender": {
+                    "hostIdentityUrn": "urn:li:fsd_profile:ACoAA0000000002",
+                    "participantType": {
+                      "member": {
+                        "firstName": {
+                          "text": "Grace"
+                        },
+                        "lastName": {
+                          "text": "Hopper"
+                        },
+                        "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerMessages.abc123&variables=(conversationUrn:urn%3Ali%3Amsg_conversation%3A(urn%3Ali%3Afsd_profile%3AACoAA0000000001%2C2-MTcwMDAwMDAwMDAwMA%3D%3D))"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab does not match the requested threadId."
+    },
+    "mode": "project_dom",
+    "name": "thread_dom_fallback_fails_closed_on_page_mismatch",
+    "params": {
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "messages": [],
+      "pageMatchesThread": false
+    }
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.org.invitable.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/company/{{companyId}}/admin/analytics/followers/?invite=true",
+  "id": "linkedin.company.invitable.read@1",
+  "parameters": [
+    {
+      "name": "companyId",
+      "required": true,
+      "summary": "Numeric LinkedIn company ID from linkedin.company.list@1.",
+      "type": "string"
+    },
+    {
+      "name": "query",
+      "required": false,
+      "summary": "Optional name search filter inside the invite connections dialog.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "connections",
+        "similar_pages"
+      ],
+      "defaultValue": "connections",
+      "name": "filter",
+      "required": false,
+      "summary": "Connection pool filter: connections or similar_pages.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of connections to return (1-100).",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 1,
+      "name": "loadMoreClicks",
+      "required": false,
+      "summary": "Maximum number of Show more results clicks inside the invite modal (0-10).",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {\n  if (!/^[0-9]{1,20}$/.test(companyId)) return false;\n  const m = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin(\\/.*)?$/);\n  if (!m || m[1] !== companyId) return false;\n  if (!requiredSubpath) return true;\n  const rest = m[2] || '';\n  return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');\n};\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = String(el.innerText || '').trim();\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\nconst setReactOrEmberInput = (input, val) => {\n  input.focus();\n  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');\n  if (desc && desc.set) {\n    desc.set.call(input, val);\n  } else {\n    input.value = val;\n  }\n  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));\n  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));\n};const companyId = String((params && params.companyId) || '').trim();\nconst query = String((params && params.query) || '').trim();\nconst filterParam = String((params && params.filter) || 'connections').trim().toLowerCase();\nconst parsedMax = Number((params && params.maxItems) || 25);\nconst maxItems = Math.max(1, Math.min(Number.isFinite(parsedMax) ? Math.floor(parsedMax) : 25, 100));\nconst rawClicks = (params && params.loadMoreClicks !== undefined && params.loadMoreClicks !== null && params.loadMoreClicks !== '')\n  ? Number(params.loadMoreClicks)\n  : 1;\nconst loadMoreClicks = Math.max(0, Math.min(Number.isFinite(rawClicks) ? Math.floor(rawClicks) : 1, 10));\n\nconst decodedPath = safeDecodePath();\nconst pageMatchesCompany = matchesCompanyAdminPath(decodedPath, companyId, '/analytics/followers');\n\nlet modal = null;\nfor (let i = 0; i < 20; i += 1) {\n  modal = document.querySelector('.org-invite-to-follow-picker__modal');\n  if (modal && isVisibleEl(modal)) break;\n  await new Promise((r) => setTimeout(r, 250));\n}\nconst modalFound = Boolean(modal && isVisibleEl(modal));\n\nlet companyName = '';\nconst pageTitleEl = document.querySelector('.org-top-card-summary__title, .org-page-navigation__title');\nif (pageTitleEl) companyName = String(pageTitleEl.innerText || '').split(/\\n+/)[0].trim();\n\nlet creditsAvailable = null;\nlet creditsTotal = null;\nlet creditRefillDate = '';\nlet filterApplied = filterParam !== 'similar_pages';\nlet searchInputFound = !query;\nconst items = [];\n\nif (pageMatchesCompany && modalFound) {\n  if (filterParam === 'similar_pages') {\n    const pill = Array.from(modal.querySelectorAll('button')).find(\n      (b) => /followers of similar pages/i.test(String(b.innerText || '')) && isVisibleEl(b)\n    );\n    if (pill) {\n      filterApplied = true;\n      pill.click();\n      await new Promise((r) => setTimeout(r, 900));\n    } else {\n      filterApplied = false;\n    }\n  }\n  if (query) {\n    const searchInput = modal.querySelector('input[placeholder=\"Search connections by name\"], input[aria-label*=\"Search connections\" i]');\n    if (searchInput) {\n      searchInputFound = true;\n      setReactOrEmberInput(searchInput, query);\n      await new Promise((r) => setTimeout(r, 1000));\n    } else {\n      searchInputFound = false;\n    }\n  }\n  for (let i = 0; i < 12; i += 1) {\n    if (modal.querySelectorAll('li.artdeco-typeahead__result, input[id^=\"invitee-picker-connection-item-\"]').length > 0) break;\n    await new Promise((r) => setTimeout(r, 250));\n  }\n  for (let clickIdx = 0; clickIdx < loadMoreClicks; clickIdx += 1) {\n    const currentCount = modal.querySelectorAll('input[id^=\"invitee-picker-connection-item-\"]').length;\n    if (currentCount >= maxItems) break;\n    const moreBtn = Array.from(modal.querySelectorAll('button')).find(\n      (b) => /show more results/i.test(String(b.innerText || '')) && !b.disabled && isVisibleEl(b)\n    );\n    if (!moreBtn) break;\n    moreBtn.click();\n    for (let w = 0; w < 12; w += 1) {\n      await new Promise((r) => setTimeout(r, 250));\n      if (modal.querySelectorAll('input[id^=\"invitee-picker-connection-item-\"]').length > currentCount) break;\n    }\n  }\n\n  const modalText = String(modal.innerText || '');\n  const creditMatch = modalText.match(/(\\d+)\\s*\\/\\s*(\\d+)\\s*credits available/i);\n  if (creditMatch) {\n    creditsAvailable = parseInt(creditMatch[1], 10);\n    creditsTotal = parseInt(creditMatch[2], 10);\n  }\n  const refillMatch = modalText.match(/Credit refill:\\s*([^\\n·]+)/i);\n  if (refillMatch && refillMatch[1]) {\n    creditRefillDate = refillMatch[1].trim();\n  }\n  if (!companyName) {\n    const hMatch = modalText.match(/Invite connections to follow\\s+([^\\n]+)/i);\n    if (hMatch && hMatch[1]) companyName = hMatch[1].trim();\n  }\n\n  const checkboxes = Array.from(modal.querySelectorAll('input[id^=\"invitee-picker-connection-item-\"][id$=\"-checkbox-right\"]'));\n  const seen = new Set();\n  for (const cb of checkboxes) {\n    const checkboxId = String(cb.id || '');\n    const m = checkboxId.match(/^invitee-picker-connection-item-([A-Za-z0-9_-]+)-checkbox-right$/);\n    if (!m || !m[1] || seen.has(m[1])) continue;\n    seen.add(m[1]);\n    const row = cb.closest('li') || cb.parentElement;\n    const lines = row\n      ? String(row.innerText || '').split(/\\n+/).map((s) => s.trim()).filter(Boolean)\n      : [];\n    const name = lines[0] || '';\n    const statusLine = lines.find((l) => /^(Following|Invited|Pending|Already invited)$/i.test(l)) || '';\n    const headline = lines.slice(1).find((l) => l !== statusLine) || '';\n    items.push({\n      profileId: m[1],\n      checkboxId,\n      name,\n      headline,\n      eligible: !cb.disabled,\n      checked: Boolean(cb.checked),\n      statusLabel: statusLine\n    });\n  }\n}\n\nreturn {\n  url: location.href,\n  pageMatchesCompany,\n  modalFound,\n  companyName,\n  creditsAvailable,\n  creditsTotal,\n  creditRefillDate,\n  filterApplied,\n  searchInputFound,\n  items\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": ".org-invite-to-follow-picker__modal, body"
+      },
+      "settleMs": 1200,
+      "timeoutMs": 12000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "List 1st-degree connections eligible to be invited to follow an administered LinkedIn Company Page along with monthly invite credit balance."
+}

@@ -1,0 +1,231 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "groupChat": false,
+          "lastActivityMs": 1700000100000,
+          "lastMessage": {
+            "deliveredAtMs": 1700000100000,
+            "senderName": "Grace Hopper",
+            "text": "Let us review the compiler release."
+          },
+          "mailbox": "personal",
+          "participants": [
+            {
+              "distance": "1st",
+              "handle": "grace-hopper",
+              "headline": "Compiler Architect",
+              "isCompany": false,
+              "name": "Grace Hopper",
+              "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+            }
+          ],
+          "threadId": "2-MTcwMDAwMDAwMDAwMA==",
+          "threadUrn": "urn:li:messagingThread:2-MTcwMDAwMDAwMDAwMA==",
+          "title": "Grace Hopper",
+          "unread": true,
+          "unreadCount": 2,
+          "url": "https://www.linkedin.com/messaging/thread/2-MTcwMDAwMDAwMDAwMA%3D%3D/"
+        }
+      ],
+      "mailbox": "personal"
+    },
+    "mode": "project_network",
+    "name": "personal_inbox_network_tap_ok",
+    "params": {
+      "maxItems": 10,
+      "unreadOnly": false
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "messengerConversationsBySyncToken": {
+              "elements": [
+                {
+                  "backendUrn": "urn:li:messagingThread:2-MTcwMDAwMDAwMDAwMA==",
+                  "conversationParticipants": [
+                    {
+                      "hostIdentityUrn": "urn:li:fsd_profile:ACoAA0000000002",
+                      "participantType": {
+                        "member": {
+                          "distance": "DISTANCE_1",
+                          "firstName": {
+                            "text": "Grace"
+                          },
+                          "headline": {
+                            "text": "Compiler Architect"
+                          },
+                          "lastName": {
+                            "text": "Hopper"
+                          },
+                          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+                        }
+                      }
+                    }
+                  ],
+                  "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAA0000000001,2-MTcwMDAwMDAwMDAwMA==)",
+                  "groupChat": false,
+                  "lastActivityAt": 1700000100000,
+                  "messages": {
+                    "elements": [
+                      {
+                        "body": {
+                          "text": "Let us review the compiler release."
+                        },
+                        "deliveredAt": 1700000100000,
+                        "sender": {
+                          "participantType": {
+                            "member": {
+                              "firstName": {
+                                "text": "Grace"
+                              },
+                              "lastName": {
+                                "text": "Hopper"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "read": false,
+                  "unreadCount": 2
+                }
+              ]
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.abc123&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAA0000000001)"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "groupChat": false,
+          "lastActivityMs": 1700000200000,
+          "lastMessage": {
+            "deliveredAtMs": 1700000200000,
+            "senderName": "",
+            "text": "Question about your company page."
+          },
+          "mailbox": "company:1000001",
+          "participants": [
+            {
+              "distance": "",
+              "handle": "alan-turing",
+              "headline": "",
+              "isCompany": false,
+              "name": "Alan Turing",
+              "profileUrl": "https://www.linkedin.com/in/alan-turing/"
+            }
+          ],
+          "threadId": "2-MTcwMDAwMDAwMDAwMQ==",
+          "threadUrn": "urn:li:messagingThread:2-MTcwMDAwMDAwMDAwMQ==",
+          "title": "Alan Turing",
+          "unread": false,
+          "unreadCount": 0,
+          "url": "https://www.linkedin.com/company/1000001/admin/inbox/thread/2-MTcwMDAwMDAwMDAwMQ%3D%3D/"
+        }
+      ],
+      "mailbox": "company:1000001"
+    },
+    "mode": "project_network",
+    "name": "company_inbox_network_tap_ok",
+    "params": {
+      "companyId": "1000001",
+      "maxItems": 10,
+      "unreadOnly": false
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "messengerConversationsByCategoryQuery": {
+              "elements": [
+                {
+                  "backendUrn": "urn:li:messagingThread:2-MTcwMDAwMDAwMDAwMQ==",
+                  "conversationParticipants": [
+                    {
+                      "participantType": {
+                        "member": {
+                          "firstName": {
+                            "text": "Alan"
+                          },
+                          "lastName": {
+                            "text": "Turing"
+                          },
+                          "profileUrl": "https://www.linkedin.com/in/alan-turing/"
+                        }
+                      }
+                    }
+                  ],
+                  "groupChat": false,
+                  "lastActivityAt": 1700000200000,
+                  "messages": {
+                    "elements": [
+                      {
+                        "body": {
+                          "text": "Question about your company page."
+                        },
+                        "deliveredAt": 1700000200000
+                      }
+                    ]
+                  },
+                  "read": true,
+                  "unreadCount": 0
+                }
+              ]
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.abc123&variables=(mailboxUrn:urn%3Ali%3Afsd_pageMailbox%3A9000001)"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_dm_inbox_schema_drift"
+    },
+    "mode": "project_network",
+    "name": "schema_drift_fails_closed_even_when_unread_only",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "unexpectedField": []
+          }
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerMessagingGraphQL/graphql?queryId=messengerConversations.abc123&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAA0000000001)"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab does not match the requested messaging mailbox."
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_fails_closed_on_mailbox_mismatch",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pageMatchesMailbox": false
+    }
+  }
+]

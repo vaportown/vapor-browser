@@ -1,0 +1,119 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "compiler_dev",
+          "authorName": "Compiler Dev",
+          "conversationId": null,
+          "createdAt": "2026-12-13T18:45:00.000Z",
+          "externalUrls": [
+            "https://example.com/quickjs-sandbox"
+          ],
+          "id": "1900300000000000010",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 112,
+            "likes": 240,
+            "replies": 9,
+            "reposts": 31,
+            "views": 11200
+          },
+          "permalink": "https://x.com/compiler_dev/status/1900300000000000010",
+          "quotedPost": null,
+          "text": "Zero-dependency QuickJS worker reference with bounded memory and CPU timers."
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_bookmarks",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "bookmark_timeline_v2": {
+              "timeline": {
+                "instructions": [
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "entryType": "TimelineTimelineItem",
+                          "itemContent": {
+                            "itemType": "TimelineTweet",
+                            "tweet_results": {
+                              "result": {
+                                "__typename": "Tweet",
+                                "core": {
+                                  "user_results": {
+                                    "result": {
+                                      "legacy": {
+                                        "name": "Compiler Dev",
+                                        "screen_name": "compiler_dev"
+                                      }
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "bookmark_count": 112,
+                                  "created_at": "2026-12-13T18:45:00.000Z",
+                                  "entities": {
+                                    "urls": [
+                                      {
+                                        "expanded_url": "https://example.com/quickjs-sandbox"
+                                      }
+                                    ]
+                                  },
+                                  "favorite_count": 240,
+                                  "full_text": "Zero-dependency QuickJS worker reference with bounded memory and CPU timers.",
+                                  "reply_count": 9,
+                                  "retweet_count": 31
+                                },
+                                "rest_id": "1900300000000000010",
+                                "views": {
+                                  "count": "11200"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "tweet-1900300000000000010"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/bmk321/Bookmarks"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "dom_bookmarks_empty",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true
+    }
+  }
+]

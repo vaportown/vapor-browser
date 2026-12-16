@@ -1,0 +1,94 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": true,
+  "archetype": "social.reply.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/i/status/{{tweetId}}",
+  "id": "x.reply.create@1",
+  "parameters": [
+    {
+      "name": "tweetId",
+      "required": true,
+      "summary": "Numeric status identifier of the target X post.",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Reply text (may be empty only when attaching local media).",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "article[data-testid='tweet']:has(a[href^='/'][href$='/status/{{tweetId}}'] time)"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='tweetTextarea_0']",
+        "role": "textbox",
+        "testId": "tweetTextarea_0"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-testid='tweetTextarea_0']",
+        "role": "textbox",
+        "testId": "tweetTextarea_0"
+      },
+      "settleMs": 650
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": "[data-testid='tweetTextarea_0']",
+        "role": "textbox",
+        "testId": "tweetTextarea_0"
+      },
+      "paramName": "text",
+      "settleMs": 300,
+      "whenParam": "text"
+    },
+    {
+      "kind": "attach_files",
+      "locator": {
+        "cssSelector": "input[type='file'][data-testid='fileInput'], input[type='file']",
+        "testId": "fileInput"
+      },
+      "settleMs": 1000,
+      "timeoutMs": 25000,
+      "value": "[data-testid='attachments']"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-testid='tweetButtonInline'], [data-testid='tweetButton']",
+        "testId": "tweetButtonInline"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Reply to an X post with text and optional local media attachments after human confirmation, then verify via readback.",
+  "writePreflightDomJS": "const inputParams = (typeof params === \"object\" && params !== null) ? params : {};\nconst wantedId = typeof inputParams.tweetId === \"string\" ? inputParams.tweetId.trim() : \"\";\nfunction canonicalStatusLinkForArticle(art) {\n  if (!art) return null;\n  const links = Array.from(art.querySelectorAll('a[href^=\"/\"][href*=\"/status/\"]'));\n  for (const a of links) {\n    if (a.closest('[data-testid=\"tweetText\"], div[role=\"link\"]')) continue;\n    const href = a.getAttribute(\"href\") || \"\";\n    const m = href.match(/^\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)$/);\n    if (m && a.querySelector(\"time\")) {\n      return { handle: m[1], id: m[2], anchor: a };\n    }\n  }\n  return null;\n}\nfunction findFocalArticle(targetId) {\n  if (!targetId) return null;\n  const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]'));\n  for (const art of articles) {\n    const canonical = canonicalStatusLinkForArticle(art);\n    if (canonical && canonical.id === targetId) {\n      return art;\n    }\n  }\n  return null;\n}\nasync function waitForFocalArticle(targetId, maxWaitMs) {\n  const deadline = Date.now() + maxWaitMs;\n  while (Date.now() < deadline) {\n    const found = findFocalArticle(targetId);\n    if (found) return found;\n    await new Promise((r) => setTimeout(r, 100));\n  }\n  return findFocalArticle(targetId);\n}const deadline = Date.now() + 5000;\nlet focal = null;\nlet replyBox = null;\nwhile (Date.now() < deadline) {\n  focal = findFocalArticle(wantedId);\n  replyBox = document.querySelector('[data-testid=\"tweetTextarea_0\"]');\n  if (focal && replyBox) break;\n  await new Promise((r) => setTimeout(r, 100));\n}\nreturn {\n  tweetFound: Boolean(focal),\n  replyComposerPresent: Boolean(replyBox)\n};",
+  "writeReadbackDomJS": "await new Promise((resolve) => setTimeout(resolve, 350));\nconst inputParams = (typeof params === \"object\" && params !== null) ? params : {};\nconst targetTweetId = typeof inputParams.tweetId === \"string\" ? inputParams.tweetId.trim() : \"\";\nconst wantedText = typeof inputParams.text === \"string\" ? inputParams.text.trim() : \"\";\nconst snippet = wantedText.slice(0, 64);\nconst alerts = Array.from(document.querySelectorAll('[data-testid=\"toast\"], [role=\"alert\"], [role=\"status\"]'));\nlet toastText = \"\";\nlet toastStatusUrl = \"\";\nlet composerError = \"\";\nfor (const box of alerts) {\n  const msg = (box.textContent || \"\").trim();\n  if (!msg) continue;\n  if (!toastText) toastText = msg;\n  const statusAnchor = box.querySelector('a[href*=\"/status/\"]');\n  if (statusAnchor && !toastStatusUrl) {\n    const rawHref = statusAnchor.getAttribute(\"href\") || \"\";\n    toastStatusUrl = rawHref.startsWith(\"http\") ? rawHref : (\"https://x.com\" + rawHref);\n  }\n  if (/failed|error|duplicate|whoops|try again|exceeds|limit|cannot reply/i.test(msg)) {\n    composerError = msg;\n  }\n}\nlet matchingArticleId = \"\";\nlet matchingPermalink = \"\";\nlet matchingSnippet = \"\";\nif (snippet.length > 0) {\n  const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]')).slice(0, 30);\n  for (const article of articles) {\n    const anchor = article.querySelector('a[href*=\"/status/\"]');\n    const href = anchor ? (anchor.getAttribute(\"href\") || \"\") : \"\";\n    const m = href.match(/\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)/);\n    if (m && m[2] === targetTweetId) continue;\n    const textEl = article.querySelector('[data-testid=\"tweetText\"]');\n    const body = textEl ? (textEl.innerText || textEl.textContent || \"\").trim() : \"\";\n    if (body && body.includes(snippet)) {\n      matchingSnippet = body;\n      if (m) {\n        matchingArticleId = m[2];\n        matchingPermalink = \"https://x.com/\" + m[1] + \"/status/\" + m[2];\n      }\n      break;\n    }\n  }\n}\nconst composerField = document.querySelector('[data-testid=\"tweetTextarea_0\"]');\nconst composerStillFilled = Boolean(\n  composerField && snippet.length > 0 && ((composerField.innerText || composerField.textContent || \"\").includes(snippet))\n);\nreturn {\n  toastText,\n  toastStatusUrl,\n  matchingArticleId,\n  matchingPermalink,\n  matchingSnippet,\n  composerOpen: composerStillFilled,\n  composerError\n};"
+}

@@ -1,0 +1,108 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_own_post_allowed",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "authorHandle": "builder_a",
+        "canonicalTweetId": "1900100200300400001",
+        "hasCaret": true,
+        "tweetFound": true,
+        "userNameHandle": "builder_a"
+      },
+      "viewerHandle": "@builder_a"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Refusing to delete post 1900100200300400001 authored by @someone_else; signed-in viewer is @builder_a."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_other_author_rejected",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "authorHandle": "someone_else",
+        "canonicalTweetId": "1900100200300400001",
+        "hasCaret": true,
+        "tweetFound": true,
+        "userNameHandle": "someone_else"
+      },
+      "viewerHandle": "@builder_a"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Canonical status link did not match target post 1900100200300400001."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_mismatched_canonical_id_rejected",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "authorHandle": "builder_a",
+        "canonicalTweetId": "1900100200300400999",
+        "hasCaret": true,
+        "tweetFound": true,
+        "userNameHandle": "builder_a"
+      },
+      "viewerHandle": "@builder_a"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "deleted": true,
+        "tweetId": "1900100200300400001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_deleted_applied",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentPath": "/home",
+        "deletedNotice": false,
+        "errorText": "",
+        "toastText": "Your post was deleted",
+        "tweetStillPresent": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_still_present_on_non_status_path_absent",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentPath": "/home",
+        "deletedNotice": false,
+        "errorText": "Something went wrong.",
+        "toastText": "",
+        "tweetStillPresent": true
+      }
+    }
+  }
+]

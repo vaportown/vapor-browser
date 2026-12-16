@@ -1,0 +1,202 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "conversationId": "100000001-200000002",
+      "messages": [
+        {
+          "edited": false,
+          "id": "9000000000000000010",
+          "senderHandle": "grace_hopper",
+          "senderId": "200000002",
+          "senderName": "Grace Hopper",
+          "text": "Ready for review?",
+          "timestampMs": 1700000010000
+        },
+        {
+          "edited": false,
+          "id": "9000000000000000011",
+          "senderHandle": "ada_lovelace",
+          "senderId": "100000001",
+          "senderName": "Ada Lovelace",
+          "text": "Yes, pushing now.",
+          "timestampMs": 1700000020000
+        }
+      ],
+      "participants": [
+        {
+          "handle": "ada_lovelace",
+          "id": "100000001",
+          "name": "Ada Lovelace",
+          "verified": false
+        },
+        {
+          "handle": "grace_hopper",
+          "id": "200000002",
+          "name": "Grace Hopper",
+          "verified": true
+        }
+      ],
+      "source": "rest",
+      "status": "AT_END"
+    },
+    "mode": "project_dom",
+    "name": "rest_thread_ok",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "maxItems": 10,
+      "source": "auto"
+    },
+    "rawPayload": {
+      "conversationId": "100000001-200000002",
+      "rest": {
+        "conversation_timeline": {
+          "entries": [
+            {
+              "message": {
+                "conversation_id": "100000001-200000002",
+                "id": "9000000000000000010",
+                "message_data": {
+                  "edit_count": 0,
+                  "id": "9000000000000000010",
+                  "recipient_id": "100000001",
+                  "sender_id": "200000002",
+                  "text": "Ready for review?",
+                  "time": "1700000010000"
+                },
+                "time": "1700000010000"
+              }
+            },
+            {
+              "message": {
+                "conversation_id": "100000001-200000002",
+                "id": "9000000000000000011",
+                "message_data": {
+                  "edit_count": 0,
+                  "id": "9000000000000000011",
+                  "recipient_id": "200000002",
+                  "sender_id": "100000001",
+                  "text": "Yes, pushing now.",
+                  "time": "1700000020000"
+                },
+                "time": "1700000020000"
+              }
+            }
+          ],
+          "status": "AT_END",
+          "users": {
+            "100000001": {
+              "id_str": "100000001",
+              "name": "Ada Lovelace",
+              "screen_name": "ada_lovelace",
+              "verified": false
+            },
+            "200000002": {
+              "id_str": "200000002",
+              "name": "Grace Hopper",
+              "screen_name": "grace_hopper",
+              "verified": true
+            }
+          }
+        }
+      },
+      "restStatus": 200,
+      "xchat": null,
+      "xchatPinLocked": false
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "conversationId": "g300000001",
+      "headerHandle": "",
+      "headerName": "Systems Group",
+      "messages": [
+        {
+          "id": "msg-uuid-1",
+          "text": "All checks green.",
+          "timestampLabel": "10:15 AM"
+        }
+      ],
+      "participants": [],
+      "source": "xchat",
+      "status": "XCHAT_DOM"
+    },
+    "mode": "project_dom",
+    "name": "xchat_group_thread_fallback_ok",
+    "params": {
+      "conversationId": "g300000001",
+      "maxItems": 10,
+      "source": "auto"
+    },
+    "rawPayload": {
+      "conversationId": "g300000001",
+      "rest": null,
+      "restStatus": 0,
+      "xchat": {
+        "containerFound": true,
+        "headerHandle": "",
+        "headerName": "Systems Group",
+        "messages": [
+          {
+            "id": "msg-uuid-1",
+            "text": "All checks green.",
+            "timestampLabel": "10:15 AM"
+          }
+        ],
+        "pageMatchesConversation": true
+      },
+      "xchatPinLocked": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "xchat_pin_locked: Unlock your X Chat PIN in a visible Vapor Browser window first."
+    },
+    "mode": "project_dom",
+    "name": "xchat_group_thread_fails_closed_when_pin_locked",
+    "params": {
+      "conversationId": "g300000001",
+      "source": "auto"
+    },
+    "rawPayload": {
+      "conversationId": "g300000001",
+      "rest": null,
+      "restStatus": 0,
+      "xchat": null,
+      "xchatPinLocked": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active X Chat tab does not match the requested conversationId."
+    },
+    "mode": "project_dom",
+    "name": "xchat_thread_fails_closed_on_page_mismatch",
+    "params": {
+      "conversationId": "g300000001",
+      "source": "xchat"
+    },
+    "rawPayload": {
+      "conversationId": "g300000001",
+      "rest": null,
+      "restStatus": 0,
+      "xchat": {
+        "containerFound": true,
+        "headerHandle": "",
+        "headerName": "Different Group",
+        "messages": [
+          {
+            "id": "msg-wrong-1",
+            "text": "Should never be returned.",
+            "timestampLabel": "10:15 AM"
+          }
+        ],
+        "pageMatchesConversation": false
+      },
+      "xchatPinLocked": false
+    }
+  }
+]

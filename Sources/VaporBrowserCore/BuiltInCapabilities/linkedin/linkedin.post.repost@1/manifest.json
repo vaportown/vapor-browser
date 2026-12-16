@@ -1,0 +1,111 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.repost",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/update/{{postUrn}}/",
+  "id": "linkedin.post.repost@1",
+  "parameters": [
+    {
+      "name": "postUrn",
+      "required": true,
+      "summary": "Target LinkedIn post URN to repost with thoughts.",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Commentary text to include with the repost (1 to 3000 characters).",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "ariaLabel": "Repost",
+        "role": "button",
+        "scopeSelector": "main"
+      },
+      "settleMs": 200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "ariaLabel": "Repost",
+        "role": "button",
+        "scopeSelector": "main"
+      },
+      "settleMs": 600
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Repost with thoughts",
+        "role": "button"
+      },
+      "settleMs": 200,
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Repost with thoughts",
+        "role": "button"
+      },
+      "settleMs": 900
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "role": "textbox",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 250,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "role": "textbox",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "paramName": "text",
+      "settleMs": 350
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Repost",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 200,
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Repost",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Repost a LinkedIn post with your own commentary after explicit confirmation.",
+  "writePreflightDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst postUrn = clean(params && params.postUrn);\nlet pageMatchesUrn = false;\ntry {\n  pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));\n} catch (_) {\n  pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));\n}\nlet focal = null;\nlet repostBtn = null;\nfor (let i = 0; i < 20; i += 1) {\n  const main = document.querySelector('main') || document.body;\n  focal = main.querySelector('button[aria-label^=\"Reaction button state:\"], [data-testid=\"expandable-text-box\"]');\n  repostBtn = main.querySelector('button[aria-label=\"Repost\"]');\n  if (focal && repostBtn) break;\n  await sleep(250);\n}\nconst disabled = repostBtn ? Boolean(repostBtn.disabled || repostBtn.getAttribute('aria-disabled') === 'true') : false;\nreturn {\n  pageMatchesUrn,\n  focalFound: Boolean(focal),\n  repostFound: Boolean(repostBtn),\n  repostDisabled: disabled\n};",
+  "writeReadbackDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst isVisible = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst isComposerOpen = () => {\n  const dialogs = Array.from(document.querySelectorAll('dialog[data-testid=\"dialog\"]')).filter(isVisible);\n  return dialogs.some((d) => {\n    if (d.querySelector('button[data-view-name=\"share-post\"]')) return true;\n    const hasTextbox = Boolean(d.querySelector('[role=\"textbox\"]'));\n    const hasRepostBtn = Array.from(d.querySelectorAll('button')).some((b) => /^Repost$/i.test(clean(b.innerText)));\n    return hasTextbox && hasRepostBtn;\n  });\n};\nfor (let i = 0; i < 24; i += 1) {\n  if (!isComposerOpen()) break;\n  await sleep(250);\n}\nconst toasts = Array.from(document.querySelectorAll('[role=\"alert\"], [data-testid=\"toasts-title\"]'))\n  .filter(isVisible)\n  .map((el) => clean(el.innerText))\n  .filter(Boolean);\nconst toastText = toasts.join(' | ');\nconst successToast = /post successful|repost successful|view post/i.test(toastText);\nconst errorAlert = /error|failed|couldn.?t|unable|something went wrong|try again/i.test(toastText) ? toastText : '';\nreturn {\n  composerOpen: isComposerOpen(),\n  successToast,\n  errorAlert\n};"
+}

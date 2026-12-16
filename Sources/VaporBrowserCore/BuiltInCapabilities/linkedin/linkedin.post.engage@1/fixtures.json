@@ -1,0 +1,64 @@
+[
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post is already reacted to."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_already_liked",
+    "params": {
+      "action": "like",
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "focalFound": true,
+        "isLiked": true,
+        "pageMatchesUrn": true,
+        "reactionDisabled": false,
+        "reactionFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_allows_save_when_not_saved",
+    "params": {
+      "action": "save",
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "focalFound": true,
+        "hasSave": true,
+        "hasUnsave": false,
+        "pageMatchesUrn": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "like",
+        "postUrn": "urn:li:activity:7000000000000000001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_confirms_like_applied",
+    "params": {
+      "action": "like",
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "errorAlert": "",
+        "focalFound": true,
+        "isLiked": true
+      }
+    }
+  }
+]

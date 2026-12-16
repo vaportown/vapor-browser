@@ -1,0 +1,125 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.profile.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/{{handle}}/with_replies",
+      "whenParamEquals": "replies",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/{{handle}}/media",
+      "whenParamEquals": "media",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/{{handle}}/likes",
+      "whenParamEquals": "likes",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/{{handle}}",
+  "id": "x.profile.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "X handle without a leading @ (for example vaportownco).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "posts",
+        "replies",
+        "media",
+        "likes"
+      ],
+      "defaultValue": "posts",
+      "name": "tab",
+      "required": false,
+      "summary": "Profile timeline tab: posts, replies, media, or likes.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of profile posts to return.",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 2,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations to run when collecting profile posts.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [
+      "https://api.x.com"
+    ],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [
+      "webpackChunk_twitter_responsive_web"
+    ],
+    "graphqlOperationName": "UserOriginalsTimeline",
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[data-testid='UserName'], article[data-testid='tweet'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
+        },
+        "settleMs": 1200,
+        "timeoutMs": 8000
+      }
+    ],
+    "tapScrollPages": 2,
+    "tapScrollPagesParam": "scrollPages",
+    "tapUrlSubstrings": [
+      "/UserByScreenName",
+      "/UserOriginalsTimeline",
+      "/UserTweets",
+      "/UserRepliesTimeline",
+      "/UserTweetsAndReplies",
+      "/UserVideoTimeline",
+      "/UserMedia",
+      "/Likes"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const tweetSlice = (() => {const container = document.querySelector('[data-testid=\"primaryColumn\"], main[role=\"main\"], article[data-testid=\"tweet\"]');\nconst nodes = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]')).slice(0, 200);\nfunction metricFromControl(root, selector) {\n  const el = root.querySelector(selector);\n  if (!el) return \"0\";\n  const aria = el.getAttribute(\"aria-label\") || \"\";\n  const ariaMatch = aria.match(/(\\d[\\d,.]*\\s*[KkMmBb]?)/);\n  if (ariaMatch) return ariaMatch[1].trim();\n  return (el.textContent || \"\").trim() || \"0\";\n}\nconst articles = [];\nfor (const article of nodes) {\n  const badgeSpans = Array.from(article.querySelectorAll(\"span\"));\n  const isPromoted = Boolean(article.closest('[data-testid=\"placementTracking\"]')) ||\n    badgeSpans.some((sp) => (sp.textContent || \"\").trim() === \"Ad\");\n  const quoteCard = Array.from(article.querySelectorAll('div[role=\"link\"]')).find(\n    (box) => box.querySelector('[data-testid=\"User-Name\"]') && box.querySelector('[data-testid=\"tweetText\"]')\n  ) || null;\n  const inQuote = (el) => Boolean(quoteCard && quoteCard.contains(el));\n  const anchors = Array.from(article.querySelectorAll('a[href*=\"/status/\"]')).filter((a) => !inQuote(a));\n  let chosenHref = \"\";\n  for (const a of anchors) {\n    const href = a.getAttribute(\"href\") || \"\";\n    if (/^\\/[A-Za-z0-9_]{1,30}\\/status\\/\\d+$/.test(href) && a.querySelector(\"time\")) {\n      chosenHref = href;\n      break;\n    }\n  }\n  if (!chosenHref) {\n    for (const a of anchors) {\n      const href = a.getAttribute(\"href\") || \"\";\n      if (/^\\/[A-Za-z0-9_]{1,30}\\/status\\/\\d+/.test(href)) {\n        chosenHref = href;\n        break;\n      }\n    }\n  }\n  const match = chosenHref.match(/\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)/);\n  const authorHandle = match ? match[1] : \"\";\n  const id = match ? match[2] : \"\";\n  const userNameBox = Array.from(article.querySelectorAll('[data-testid=\"User-Name\"]')).find((el) => !inQuote(el)) || null;\n  let authorName = authorHandle;\n  if (userNameBox) {\n    const nameSpan = userNameBox.querySelector(\"span\");\n    const candidate = nameSpan ? (nameSpan.textContent || \"\").trim() : \"\";\n    if (candidate && !candidate.startsWith(\"@\")) authorName = candidate;\n  }\n  const timeEl = Array.from(article.querySelectorAll(\"time\")).find((el) => !inQuote(el)) || null;\n  const createdAt = timeEl ? (timeEl.getAttribute(\"datetime\") || \"\") : \"\";\n  const textEl = Array.from(article.querySelectorAll('[data-testid=\"tweetText\"]')).find((el) => !inQuote(el)) || null;\n  const text = textEl ? (textEl.innerText || textEl.textContent || \"\").trim() : \"\";\n  const externalUrls = [];\n  const linkScopes = Array.from(article.querySelectorAll('[data-testid=\"tweetText\"] a[href], [data-testid=\"card.wrapper\"] a[href]')).filter((el) => !inQuote(el));\n  for (const link of linkScopes) {\n    const titleUrl = link.getAttribute(\"title\") || \"\";\n    const hrefUrl = link.href || link.getAttribute(\"href\") || \"\";\n    const picked = /^https?:\\/\\//i.test(titleUrl) ? titleUrl : hrefUrl;\n    if (/^https?:\\/\\//i.test(picked)) externalUrls.push(picked);\n  }\n  const media = [];\n  const seenMedia = new Set();\n  const videoNodes = Array.from(article.querySelectorAll('[data-testid=\"videoPlayer\"] video, video')).filter((el) => !inQuote(el));\n  for (const vid of videoNodes) {\n    const src = (vid.currentSrc || vid.getAttribute(\"src\") || vid.getAttribute(\"poster\") || \"\").trim();\n    const key = \"video:\" + src;\n    if (seenMedia.has(key)) continue;\n    seenMedia.add(key);\n    media.push({\n      type: vid.hasAttribute(\"loop\") ? \"animated_gif\" : \"video\",\n      url: src,\n      altText: null,\n      width: vid.videoWidth || null,\n      height: vid.videoHeight || null\n    });\n  }\n  const photoImgs = Array.from(article.querySelectorAll('[data-testid=\"tweetPhoto\"] img')).filter((el) => !inQuote(el));\n  for (const img of photoImgs) {\n    const src = (img.currentSrc || img.src || img.getAttribute(\"src\") || \"\").trim();\n    if (!src || seenMedia.has(\"photo:\" + src)) continue;\n    seenMedia.add(\"photo:\" + src);\n    const alt = (img.getAttribute(\"alt\") || \"\").trim();\n    media.push({\n      type: \"photo\",\n      url: src,\n      altText: alt && alt !== \"Image\" ? alt : null,\n      width: img.naturalWidth || null,\n      height: img.naturalHeight || null\n    });\n  }\n  let quotedPost = null;\n  if (quoteCard) {\n    const qTextEl = quoteCard.querySelector('[data-testid=\"tweetText\"]');\n    const qText = qTextEl ? (qTextEl.innerText || qTextEl.textContent || \"\").trim() : \"\";\n    const qUserBox = quoteCard.querySelector('[data-testid=\"User-Name\"]');\n    const qSpans = qUserBox ? Array.from(qUserBox.querySelectorAll(\"span\")).map((s) => (s.textContent || \"\").trim()).filter(Boolean) : [];\n    const qHandleSpan = qSpans.find((s) => /^@[A-Za-z0-9_]{1,30}$/.test(s)) || \"\";\n    const qAuthorHandle = qHandleSpan.replace(/^@/, \"\");\n    const qAuthorName = qSpans.find((s) => !s.startsWith(\"@\") && s !== \"·\") || qAuthorHandle;\n    const qAnchor = quoteCard.querySelector('a[href*=\"/status/\"]');\n    const qHref = qAnchor ? (qAnchor.getAttribute(\"href\") || \"\") : \"\";\n    const qMatch = qHref.match(/\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)/);\n    const qId = qMatch ? qMatch[2] : \"\";\n    const resolvedQHandle = qAuthorHandle || (qMatch ? qMatch[1] : \"\");\n    if (resolvedQHandle || qText) {\n      quotedPost = {\n        id: qId || null,\n        authorHandle: resolvedQHandle || null,\n        authorName: qAuthorName || resolvedQHandle || null,\n        text: qText,\n        permalink: resolvedQHandle && qId ? (\"https://x.com/\" + resolvedQHandle + \"/status/\" + qId) : null\n      };\n    }\n  }\n  let articlePreview = null;\n  const artNode = article.querySelector('[data-testid=\"twitterArticleReadView\"], [data-testid=\"article-read-view\"], a[href*=\"/i/articles/\"]');\n  if (artNode) {\n    const artTitle = (artNode.innerText || artNode.textContent || \"\").trim().split(\"\\n\")[0] || \"\";\n    if (artTitle) {\n      articlePreview = { id: null, title: artTitle, previewText: null };\n    }\n  }\n  const permalink = authorHandle && id ? (\"https://x.com/\" + authorHandle + \"/status/\" + id) : \"\";\n  articles.push({\n    id,\n    authorHandle,\n    authorName,\n    createdAt,\n    text,\n    permalink,\n    externalUrls,\n    media,\n    quotedPost,\n    article: articlePreview,\n    isPromoted,\n    replyCount: metricFromControl(article, '[data-testid=\"reply\"]'),\n    repostCount: metricFromControl(article, '[data-testid=\"retweet\"], [data-testid=\"unretweet\"]'),\n    likeCount: metricFromControl(article, '[data-testid=\"like\"], [data-testid=\"unlike\"]'),\n    bookmarkCount: metricFromControl(article, '[data-testid=\"bookmark\"], [data-testid=\"removeBookmark\"]'),\n    viewCount: metricFromControl(article, 'a[href$=\"/analytics\"]')\n  });\n}\nreturn {\n  containerFound: Boolean(container),\n  articles\n};})();\nconst nameBox = document.querySelector('[data-testid=\"UserName\"]');\nlet profile = null;\nif (nameBox) {\n  const lines = (nameBox.innerText || \"\").split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n  const atLine = lines.find((l) => /^@[A-Za-z0-9_]{1,30}$/.test(l)) || \"\";\n  const handle = atLine.replace(/^@/, \"\");\n  const name = lines.find((l) => !l.startsWith(\"@\")) || handle;\n  const bioEl = document.querySelector('[data-testid=\"UserDescription\"]');\n  const locEl = document.querySelector('[data-testid=\"UserLocation\"]');\n  const urlEl = document.querySelector('[data-testid=\"UserUrl\"]');\n  const joinEl = document.querySelector('[data-testid=\"UserJoinDate\"]');\n  const followingLink = document.querySelector('a[href$=\"/following\"]');\n  const followersLink = document.querySelector('a[href$=\"/verified_followers\"], a[href$=\"/followers\"]');\n  const extractCount = (el) => {\n    if (!el) return \"0\";\n    const m = (el.innerText || \"\").match(/(\\d[\\d,.]*\\s*[KkMmBb]?)/);\n    return m ? m[1].trim() : \"0\";\n  };\n  if (handle) {\n    profile = {\n      id: null,\n      handle,\n      name,\n      bio: bioEl ? (bioEl.innerText || \"\").trim() : \"\",\n      location: locEl ? (locEl.innerText || \"\").trim() : null,\n      website: urlEl ? ((urlEl.getAttribute(\"href\") || urlEl.innerText || \"\").trim() || null) : null,\n      createdAt: joinEl ? (joinEl.innerText || \"\").trim() : \"\",\n      followersCount: extractCount(followersLink),\n      followingCount: extractCount(followingLink),\n      postCount: 0,\n      mediaPostCount: 0,\n      verified: false,\n      blueVerified: Boolean(nameBox.querySelector('[data-testid=\"icon-verified\"]')),\n      pinnedTweetId: null,\n      avatarUrl: null,\n      bannerUrl: null,\n      permalink: \"https://x.com/\" + handle\n    };\n  }\n}\nconst hasEmpty = Boolean(document.querySelector('[data-testid=\"emptyState\"]'));\nreturn {\n  containerFound: Boolean(tweetSlice.containerFound || profile || hasEmpty),\n  profile,\n  articles: tweetSlice.articles\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='UserName'], article[data-testid='tweet'], li[role='listitem'] a[href*='/status/'], [data-testid='emptyState']"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "count": 2,
+      "kind": "scroll",
+      "pages": 1.4,
+      "paramName": "scrollPages",
+      "settleMs": 350,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Read an X user profile's bio, counts, and posts, replies, media, or likes timeline."
+}

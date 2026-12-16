@@ -319,7 +319,7 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `teach` | `browser_teach` | Record a demonstrated UI workflow of clicks and text edits in an open tab. | `<tabId> --as <name>` |
 | `capabilities` | `browser_capabilities` | List demonstrated workflows matching an open tab and their named string inputs. | `<tabId>` |
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |
-| `op list` | `browser_op_list` | List built-in and user-installed versioned site capabilities. | `--domain <prefix>` |
+| `op list` | `browser_op_list` | List built-in and user-installed versioned site capabilities. | `--domain <prefix>`, `--archetype <prefix>` |
 | `op run` | `browser_op_run` | Execute a read capability across the 4-rung ladder with keyed SQLite receipt replay. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach`, `--max-rung`, `--recover` |
 | `op prepare` | `browser_op_prepare` | Prepare a two-phase confirmed write plan after checking preflight guards, viewer subject parity, and write fences. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach` |
 | `op test` | `browser_op_test` | Grade capability fixtures offline in the isolated QuickJS sandbox. | `[<id>]`, `--dir <path>` |

@@ -347,7 +347,7 @@ public actor SiteCapabilityStore {
 
     // MARK: - Catalog Management (`list`, `inspect`, `install`)
 
-    public func list(domain: String? = nil) throws -> [CapabilitySummary] {
+    public func list(domain: String? = nil, archetype: String? = nil) throws -> [CapabilitySummary] {
         var merged = builtInPackagesById
         for userPackage in try loadAllUserPackages() {
             merged[userPackage.manifest.id] = userPackage
@@ -356,16 +356,28 @@ public actor SiteCapabilityStore {
         let normalizedFilter = domain?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+        let normalizedArchetype = archetype?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
         let filtered = merged.values.filter { package in
-            guard let filter = normalizedFilter, !filter.isEmpty else {
-                return true
+            if let filter = normalizedFilter, !filter.isEmpty {
+                let matchesDomain = package.manifest.id.domain == filter
+                    || package.manifest.allowedOrigins.contains { origin in
+                        Self.originMatchesDomain(origin, filter: filter)
+                    }
+                if !matchesDomain {
+                    return false
+                }
             }
-            if package.manifest.id.domain == filter {
-                return true
+            if let archFilter = normalizedArchetype, !archFilter.isEmpty {
+                guard let pkgArch = package.manifest.archetype?.lowercased() else {
+                    return false
+                }
+                if pkgArch != archFilter && !pkgArch.hasPrefix(archFilter + ".") {
+                    return false
+                }
             }
-            return package.manifest.allowedOrigins.contains { origin in
-                Self.originMatchesDomain(origin, filter: filter)
-            }
+            return true
         }
 
         return filtered
@@ -2222,10 +2234,21 @@ public actor SiteCapabilityStore {
     ) throws -> JSONValue {
         switch spec.type {
         case .string:
-            guard case .string = value else {
+            guard case .string(let rawString) = value else {
                 throw SiteCapabilityProblem(
                     "Parameter '\(spec.name)' on '\(capability)' expects a string."
                 )
+            }
+            if let allowedValues = spec.allowedValues, !allowedValues.isEmpty {
+                let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let canonical = allowedValues.first(where: {
+                    $0.caseInsensitiveCompare(trimmed) == .orderedSame
+                }) else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(spec.name)' on '\(capability)' must be one of: \(allowedValues.joined(separator: ", "))."
+                    )
+                }
+                return .string(canonical)
             }
             return value
         case .integer:
@@ -2257,6 +2280,40 @@ public actor SiteCapabilityStore {
                 )
             }
             return value
+        case .array:
+            guard case .array(let elements) = value else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects an array of strings."
+                )
+            }
+            guard elements.count <= 50 else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' exceeds the 50-item array ceiling."
+                )
+            }
+            var normalized: [JSONValue] = []
+            normalized.reserveCapacity(elements.count)
+            for element in elements {
+                guard case .string(let itemStr) = element else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(spec.name)' on '\(capability)' expects an array of strings."
+                    )
+                }
+                if let allowedValues = spec.allowedValues, !allowedValues.isEmpty {
+                    let trimmed = itemStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let canonical = allowedValues.first(where: {
+                        $0.caseInsensitiveCompare(trimmed) == .orderedSame
+                    }) else {
+                        throw SiteCapabilityProblem(
+                            "Element '\(itemStr)' in parameter '\(spec.name)' on '\(capability)' must be one of: \(allowedValues.joined(separator: ", "))."
+                        )
+                    }
+                    normalized.append(.string(canonical))
+                } else {
+                    normalized.append(.string(itemStr))
+                }
+            }
+            return .array(normalized)
         }
     }
 

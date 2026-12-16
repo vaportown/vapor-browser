@@ -1,0 +1,66 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "companyName": "Example Labs",
+      "creditRefillDate": "January 1, 2027",
+      "creditsAvailable": 180,
+      "creditsTotal": 250,
+      "filter": "connections",
+      "items": [
+        {
+          "checkboxId": "invitee-picker-connection-item-ACoAA0000000002-checkbox-right",
+          "checked": false,
+          "eligible": true,
+          "headline": "Compiler Architect",
+          "name": "Grace Hopper",
+          "profileId": "ACoAA0000000002",
+          "statusLabel": ""
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "invitable_connections_and_credits_ok",
+    "params": {
+      "companyId": "1000001",
+      "filter": "connections",
+      "maxItems": 25
+    },
+    "rawPayload": {
+      "companyName": "Example Labs",
+      "creditRefillDate": "January 1, 2027",
+      "creditsAvailable": 180,
+      "creditsTotal": 250,
+      "items": [
+        {
+          "checkboxId": "invitee-picker-connection-item-ACoAA0000000002-checkbox-right",
+          "checked": false,
+          "eligible": true,
+          "headline": "Compiler Architect",
+          "name": "Grace Hopper",
+          "profileId": "ACoAA0000000002",
+          "statusLabel": ""
+        }
+      ],
+      "modalFound": true,
+      "pageMatchesCompany": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "LinkedIn invite-to-follow dialog did not open for this company page."
+    },
+    "mode": "project_dom",
+    "name": "invitable_fails_closed_when_modal_missing",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "items": [],
+      "modalFound": false,
+      "pageMatchesCompany": true
+    }
+  }
+]

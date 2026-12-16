@@ -1,0 +1,88 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000001",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Founder at Example Systems",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 4,
+          "connectionDegree": "1st",
+          "likes": 31,
+          "relativeTime": "3d",
+          "text": "Writing deterministic Rust systems services.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"
+        }
+      ],
+      "query": "rust systems",
+      "tab": "posts"
+    },
+    "mode": "project_dom",
+    "name": "dom_search_posts",
+    "params": {
+      "maxItems": 10,
+      "query": "rust systems",
+      "tab": "posts"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000001",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Founder at Example Systems",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 4,
+          "connectionDegree": "1st",
+          "likes": 31,
+          "relativeTime": "3d",
+          "text": "Writing deterministic Rust systems services.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"
+        }
+      ],
+      "tab": "posts"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "degree": "2nd",
+          "handle": "grace-hopper",
+          "headline": "Staff Rust Engineer at Example Corp",
+          "location": "San Francisco, CA",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ],
+      "query": "rust engineer",
+      "tab": "people"
+    },
+    "mode": "project_dom",
+    "name": "dom_search_people",
+    "params": {
+      "maxItems": 10,
+      "query": "rust engineer",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "degree": "2nd",
+          "handle": "grace-hopper",
+          "headline": "Staff Rust Engineer at Example Corp",
+          "location": "San Francisco, CA",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ],
+      "tab": "people"
+    }
+  }
+]

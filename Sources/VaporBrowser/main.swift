@@ -1690,14 +1690,15 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
         switch action {
         case "list":
             let domain = flagValue("--domain", in: sub)
+            let archetype = flagValue("--archetype", in: sub)
             if !hasExplicitDaemonURL {
                 let items = try runAsyncCLI {
-                    try await SiteCapabilityStore.shared.list(domain: domain)
+                    try await SiteCapabilityStore.shared.list(domain: domain, archetype: archetype)
                 }
                 printPrettyJSON(try JSONValue.fromEncodable(items))
                 return 0
             }
-            return executeRPC(daemonURL: daemonURL, command: .opList(domain: domain))
+            return executeRPC(daemonURL: daemonURL, command: .opList(domain: domain, archetype: archetype))
 
         case "inspect":
             let pos = positionalArgs(in: sub, valueFlags: ["--url"])

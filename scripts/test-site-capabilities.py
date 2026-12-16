@@ -488,6 +488,40 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "application/graphql; charset=UTF-8", body)
             return
 
+        if parsed.path == "/thread-repeat":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Repeat Group Thread Composer</title></head>
+<body>
+  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <div id="thread-composer">
+    <div id="slots">
+      <textarea data-testid="slot-0" placeholder="Post 1"></textarea>
+    </div>
+    <button type="button" data-testid="add-slot-btn">Add post</button>
+    <button type="button" data-testid="publish-thread-btn">Post all</button>
+  </div>
+  <div id="thread-published" data-payload="{}"></div>
+  <script>
+    let slotCount = 1;
+    document.querySelector('[data-testid="add-slot-btn"]').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.setAttribute('data-testid', 'slot-' + slotCount);
+      ta.placeholder = 'Post ' + (slotCount + 1);
+      document.getElementById('slots').appendChild(ta);
+      slotCount += 1;
+    });
+    document.querySelector('[data-testid="publish-thread-btn"]').addEventListener('click', () => {
+      const values = Array.from(document.querySelectorAll('#slots textarea')).map((el) => el.value);
+      document.getElementById('thread-published').setAttribute('data-payload', JSON.stringify({ posted: values }));
+    });
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -2246,7 +2280,143 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             )
             assert neg_res["state"] == "failed" and neg_res["degradedFrom"] == ["ui_macro"], (label, neg_res)
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 17. Verify repeat_group, array parameters, allowedValues enum normalization, testId interpolation, and --archetype filtering.
+        repeat_dir = Path(home) / "pkg-thread-repeat"
+        repeat_dir.mkdir(parents=True, exist_ok=True)
+        (repeat_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.thread.repeat@1",
+                    "archetype": "social.thread.create",
+                    "summary": "Verify repeat_group multi-post thread composition under one confirmation.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/thread-repeat",
+                    "safety": "write_confirmed",
+                    "subjectProbe": {
+                        "cookieName": "viewer_sid",
+                        "handleSelector": "#self-profile",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "posts", "type": "array", "required": True, "summary": "Ordered list of post texts."},
+                        {
+                            "name": "visibility",
+                            "type": "string",
+                            "required": False,
+                            "summary": "Audience scope.",
+                            "defaultValue": "public",
+                            "allowedValues": ["public", "followers"],
+                        },
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "repeat_group",
+                            "paramName": "posts",
+                            "steps": [
+                                {
+                                    "kind": "click",
+                                    "locator": {"testId": "add-slot-btn", "scopeSelector": "#thread-composer"},
+                                    "settleMs": 30,
+                                    "whenParam": "isFirst",
+                                    "whenEquals": "false",
+                                },
+                                {
+                                    "kind": "wait_for",
+                                    "locator": {"testId": "slot-{{index}}", "scopeSelector": "#thread-composer"},
+                                    "timeoutMs": 3000,
+                                },
+                                {
+                                    "kind": "fill",
+                                    "locator": {"testId": "slot-{{index}}", "scopeSelector": "#thread-composer"},
+                                    "paramName": "item",
+                                    "settleMs": 30,
+                                },
+                            ],
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {"testId": "publish-thread-btn", "scopeSelector": "#thread-composer"},
+                            "settleMs": 80,
+                        },
+                    ],
+                    "writeReadbackDomJS": "return JSON.parse(document.getElementById('thread-published').getAttribute('data-payload') || '{}');",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (repeat_dir / "project.js").write_text(
+            """export function transform(e) {
+  if (e.mode === 'verify_readback') {
+    const dom = (e.payload && e.payload.domReadback) || {};
+    const posted = Array.isArray(dom.posted) ? dom.posted : [];
+    if (posted.length > 0) {
+      return { status: 'applied', output: { posted, visibility: e.params.visibility } };
+    }
+    return { status: 'absent', output: null, reason: 'nothing posted' };
+  }
+  return { ok: false, reason: 'unsupported_mode' };
+}
+""",
+            encoding="utf-8",
+        )
+        (repeat_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "readback_ok",
+                        "mode": "verify_readback",
+                        "params": {"posts": ["A", "B"], "visibility": "public"},
+                        "rawPayload": {"domReadback": {"posted": ["A", "B"]}},
+                        "expectedOutput": {"status": "applied", "output": {"posted": ["A", "B"], "visibility": "public"}},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(repeat_dir))
+
+        arch_list = json.loads(cli("op", "list", "--archetype", "social.thread").stdout)
+        assert [c["id"] for c in arch_list] == ["local.thread.repeat@1"], arch_list
+        dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
+        assert len(dm_arch_list) == 6 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+
+        bad_enum = cli(
+            "op",
+            "prepare",
+            "local.thread.repeat@1",
+            "--profile",
+            "ops",
+            "--key",
+            make_key("repeat-bad-enum"),
+            "--params",
+            json.dumps({"posts": ["A"], "visibility": "secret"}),
+            expect_ok=False,
+        )
+        assert bad_enum.returncode != 0 and "must be one of" in (bad_enum.stderr + bad_enum.stdout), (bad_enum.returncode, bad_enum.stdout, bad_enum.stderr)
+
+        repeat_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.thread.repeat@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("repeat-ok"),
+                "--params",
+                json.dumps({"posts": ["First post, with comma", "Second post", "Third post"], "visibility": "FOLLOWERS"}),
+            ).stdout
+        )
+        assert repeat_prep["state"] == "confirm_required", repeat_prep
+        repeat_res = json.loads(cli("op", "confirm", repeat_prep["planId"], "--no-prompt").stdout)
+        assert repeat_res["state"] == "ok", repeat_res
+        assert repeat_res["output"] == {
+            "posted": ["First post, with comma", "Second post", "Third post"],
+            "visibility": "followers",
+        }, repeat_res
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, repeat_group + array/allowedValues/archetype, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()

@@ -1,0 +1,105 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_like_ok",
+    "params": {
+      "action": "like",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "hasLikeControl": true,
+        "liked": false,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post 1900100200300400001 is already liked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_already_liked_rejected",
+    "params": {
+      "action": "like",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "hasLikeControl": true,
+        "liked": true,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "action must be one of: like, unlike, repost, unrepost, bookmark, unbookmark."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_invalid_action_rejected",
+    "params": {
+      "action": "mute",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "dom": {
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "like",
+        "bookmarked": false,
+        "liked": true,
+        "reposted": false,
+        "tweetId": "1900100200300400001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_like_applied",
+    "params": {
+      "action": "like",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bookmarked": false,
+        "errorText": "",
+        "liked": true,
+        "reposted": false,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_repost_absent",
+    "params": {
+      "action": "repost",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bookmarked": false,
+        "errorText": "Something went wrong.",
+        "liked": false,
+        "reposted": false,
+        "tweetFound": true
+      }
+    }
+  }
+]

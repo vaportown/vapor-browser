@@ -1,0 +1,78 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.notifications.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/notifications/",
+  "id": "linkedin.notifications.read@1",
+  "parameters": [
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of notifications to return.",
+      "type": "integer"
+    },
+    {
+      "defaultValue": false,
+      "name": "unreadOnly",
+      "required": false,
+      "summary": "Return only unread notifications when true.",
+      "type": "boolean"
+    },
+    {
+      "defaultValue": 1,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations when falling back to Flagship DOM extraction.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [
+      {
+        "cookieName": "JSESSIONID",
+        "headerName": "csrf-token",
+        "stripQuotes": true
+      }
+    ],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [],
+    "tapWaitMs": 0,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst handleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/(?:in|company)\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst main = document.querySelector('main') || document.body;\nconst lazy = main.querySelector('[data-testid=\"lazy-column\"]');\nconst containerFound = Boolean(lazy);\nconst rows = Array.from((lazy || main).children).filter((c) => clean(c.innerText).length > 8);\nconst items = [];\nfor (const row of rows) {\n  const headline = clean(row.innerText);\n  if (!headline) continue;\n  const actorLink = row.querySelector('a[href*=\"/in/\"], a[href*=\"/company/\"]');\n  const postLink = row.querySelector('a[href*=\"highlightedUpdateUrn\"], a[href*=\"/feed/update/\"]');\n  const rawUrl = postLink ? String(postLink.getAttribute('href') || '') : (actorLink ? String(actorLink.getAttribute('href') || '') : '');\n  let decodedUrn = '';\n  try {\n    const m = decodeURIComponent(rawUrl).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n    if (m) decodedUrn = m[0];\n  } catch (_) {}\n  let url = '';\n  if (rawUrl) {\n    try { url = new URL(rawUrl, window.location.origin).href; } catch (_) { url = rawUrl; }\n  }\n  items.push({\n    entityUrn: decodedUrn,\n    category: 'NOTIFICATION',\n    headline,\n    actorHandle: actorLink ? handleFromUrl(actorLink.getAttribute('href')) : '',\n    publishedAt: null,\n    read: false,\n    url\n  });\n}\nreturn { containerFound, items };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main [data-testid='lazy-column'] a[href]"
+      },
+      "settleMs": 350,
+      "timeoutMs": 10000
+    },
+    {
+      "count": 1,
+      "kind": "scroll",
+      "pages": 1.2,
+      "paramName": "scrollPages",
+      "settleMs": 500,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read LinkedIn notifications including post interactions, mentions, and network activity."
+}

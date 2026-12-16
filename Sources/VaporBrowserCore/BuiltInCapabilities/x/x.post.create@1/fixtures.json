@@ -1,0 +1,88 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_media_only_ok",
+    "params": {
+      "text": ""
+    },
+    "rawPayload": {
+      "attachmentCount": 1,
+      "dom": {
+        "composerPresent": true,
+        "fileInputPresent": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Provide non-empty post text or at least one local media attachment."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_empty_post_rejected",
+    "params": {
+      "text": "   "
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "composerPresent": true,
+        "fileInputPresent": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "permalink": "https://x.com/builder_a/status/1900400000000000099",
+        "text": "Shipping deterministic site capabilities for isolated WebKit profiles.",
+        "tweetId": "1900400000000000099"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied",
+    "params": {
+      "text": "Shipping deterministic site capabilities for isolated WebKit profiles."
+    },
+    "rawPayload": {
+      "dispatchResponse": null,
+      "domReadback": {
+        "composerError": "",
+        "composerOpen": false,
+        "matchingArticleId": "1900400000000000099",
+        "matchingPermalink": "https://x.com/builder_a/status/1900400000000000099",
+        "matchingSnippet": "Shipping deterministic site capabilities for isolated WebKit profiles.",
+        "toastStatusUrl": "https://x.com/builder_a/status/1900400000000000099",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created status link or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown",
+    "params": {
+      "text": "Shipping deterministic site capabilities for isolated WebKit profiles."
+    },
+    "rawPayload": {
+      "dispatchResponse": null,
+      "domReadback": {
+        "composerError": "",
+        "composerOpen": false,
+        "matchingArticleId": "",
+        "matchingPermalink": "",
+        "matchingSnippet": "",
+        "toastStatusUrl": "",
+        "toastText": ""
+      }
+    }
+  }
+]

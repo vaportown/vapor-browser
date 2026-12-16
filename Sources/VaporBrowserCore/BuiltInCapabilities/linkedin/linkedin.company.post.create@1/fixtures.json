@@ -1,0 +1,67 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "companyId": "1000001"
+      },
+      "summaryDetail": "Publish company post as Example Labs (company 1000001)"
+    },
+    "mode": "verify_preflight",
+    "name": "company_post_preflight_ok",
+    "params": {
+      "companyId": "1000001",
+      "text": "Shipping our latest engineering update."
+    },
+    "rawPayload": {
+      "dom": {
+        "companyName": "Example Labs",
+        "pageMatchesCompany": true,
+        "shareTriggerFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on the requested company page admin dashboard."
+    },
+    "mode": "verify_preflight",
+    "name": "company_post_preflight_blocks_wrong_page",
+    "params": {
+      "companyId": "1000001",
+      "text": "Update"
+    },
+    "rawPayload": {
+      "dom": {
+        "companyName": "",
+        "pageMatchesCompany": false,
+        "shareTriggerFound": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "companyId": "1000001",
+        "postUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000099/",
+        "posted": true
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "company_post_readback_applied",
+    "params": {
+      "companyId": "1000001",
+      "text": "Shipping our latest engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "modalClosed": true,
+        "postUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000099/",
+        "successToast": true
+      }
+    }
+  }
+]

@@ -79,9 +79,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.9.8 LinkedIn DM and company capabilities; SnapshotTests and AgentSetupTests verify byte parity and digest registration.",
-    "fingerprint": "1de60e9ac3d908c57933ad20956da4fecc017c045c5ec4521977cb4d3f93ae0b"
+    "date": "2026-12-16",
+    "evidence": "Updated shippedSkillDigests for 0.9.9 with byte-identical SKILL.md and VaporSkillDocument.markdown; AgentSetupTests passed.",
+    "fingerprint": "cd555a0b49680ff10759e188f7cb4dacd48e4dc1ea0215cec27410b37d765864"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -91,9 +91,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "All nine McpDispatcherTests passed with the 27-tool catalog including optional attachments on browser_op_run and browser_op_prepare. Isolated stdio vapor-browser mcp --standalone tools/list returned the exact 27 tool names matching the README table and verified strict attachment schema validation.",
-    "fingerprint": "e52b8114f833c169c4fbb32a7611ce3d208151d600629873b5eb6f8d0641fe0c"
+    "date": "2026-12-16",
+    "evidence": "Added optional archetype filter to browser_op_list and updated README commands table; 27 MCP tools unchanged; SiteCapabilityTests passed.",
+    "fingerprint": "039f625e9c0727b98352e78cd0aac943855838c8ee603cdd65641b5f37c43b32"
   },
   "browser.update-idle": {
     "assessment": "supported",

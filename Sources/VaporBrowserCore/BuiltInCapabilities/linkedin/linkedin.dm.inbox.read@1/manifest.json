@@ -1,0 +1,98 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.dm.inbox.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/inbox/",
+      "whenParamPresent": "companyId"
+    }
+  ],
+  "entryPathTemplate": "/messaging/",
+  "id": "linkedin.dm.inbox.read@1",
+  "parameters": [
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of message conversations to return (1-50).",
+      "type": "integer"
+    },
+    {
+      "defaultValue": false,
+      "name": "unreadOnly",
+      "required": false,
+      "summary": "Return only unread conversations when true.",
+      "type": "boolean"
+    },
+    {
+      "name": "companyId",
+      "required": false,
+      "summary": "Optional numeric LinkedIn company ID from linkedin.company.list@1 to read that company page's inbox.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "main .msg-conversations-container__conversations-list, main .msg-conversation-listitem, .org-inbox-scaffold__list, .org-inbox-thread__container"
+        },
+        "settleMs": 1000,
+        "timeoutMs": 10000
+      },
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": ".org-inbox-scaffold__list, .org-inbox-thread__container"
+        },
+        "settleMs": 100,
+        "timeoutMs": 8000,
+        "whenParam": "companyId"
+      },
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "a[href*='/company/{{companyId}}/admin/inbox']"
+        },
+        "settleMs": 100,
+        "timeoutMs": 8000,
+        "whenParam": "companyId"
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "messengerConversations",
+      "/voyagerMessagingGraphQL/graphql"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {\n  if (!/^[0-9]{1,20}$/.test(companyId)) return false;\n  const m = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin(\\/.*)?$/);\n  if (!m || m[1] !== companyId) return false;\n  if (!requiredSubpath) return true;\n  const rest = m[2] || '';\n  return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');\n};\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = String(el.innerText || '').trim();\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\nconst setReactOrEmberInput = (input, val) => {\n  input.focus();\n  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');\n  if (desc && desc.set) {\n    desc.set.call(input, val);\n  } else {\n    input.value = val;\n  }\n  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));\n  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));\n};const companyId = String((params && params.companyId) || '').trim();\nconst decodedPath = safeDecodePath();\nconst pageMatchesMailbox = companyId\n  ? matchesCompanyAdminPath(decodedPath, companyId, '/inbox')\n  : /^\\/messaging(?:\\/|$)/.test(decodedPath);\n\nconst scopeRoot = companyId\n  ? (document.querySelector('.org-inbox-scaffold, .org-inbox-scaffold__list, .org-inbox-thread__container') || document.querySelector('main'))\n  : document.querySelector('main');\nconst notOverlay = (el) => Boolean(el && !el.closest('#msg-overlay'));\nconst listEl = scopeRoot\n  ? (Array.from(scopeRoot.querySelectorAll(\n      companyId\n        ? '.org-inbox-scaffold__list, .org-inbox-thread__container, ul[aria-label*=\"Messaging\" i], .msg-conversation-listitem'\n        : '.msg-conversations-container__conversations-list, ul[aria-label*=\"Messaging\" i], .msg-conversation-listitem'\n    )).find(notOverlay) || null)\n  : null;\nconst containerFound = Boolean(\n  listEl || (scopeRoot && Array.from(scopeRoot.querySelectorAll(\n    companyId ? '.org-inbox-thread__container' : '.msg-s-message-list'\n  )).some(notOverlay))\n);\nconst rows = scopeRoot\n  ? Array.from(scopeRoot.querySelectorAll('li.msg-conversation-listitem')).filter(notOverlay)\n  : [];\nconst items = [];\nfor (const row of rows) {\n  const nameEl = row.querySelector('.msg-conversation-listitem__participant-names, h3');\n  const snippetEl = row.querySelector('.msg-conversation-card__message-snippet, p');\n  const timeEl = row.querySelector('time.msg-conversation-listitem__time-stamp, time');\n  const unreadBadge = row.querySelector('.notification-badge__count, .msg-conversation-card__unread-count');\n  const linkEl = row.querySelector('a[href*=\"/thread/\"]');\n  const href = linkEl ? String(linkEl.getAttribute('href') || '') : '';\n  let threadId = '';\n  const hm = href.match(/\\/thread\\/([^/?#]+)/);\n  if (hm && hm[1]) {\n    try { threadId = decodeURIComponent(hm[1]); } catch (_) { threadId = hm[1]; }\n  }\n  const unreadCount = unreadBadge ? (parseInt(String(unreadBadge.innerText || '0').trim(), 10) || 1) : 0;\n  const isUnread = unreadCount > 0 || row.classList.contains('msg-conversation-listitem--unread');\n  items.push({\n    threadId,\n    title: nameEl ? String(nameEl.innerText || '').trim() : '',\n    snippet: snippetEl ? String(snippetEl.innerText || '').trim() : '',\n    timeLabel: timeEl ? String(timeEl.innerText || '').trim() : '',\n    unread: isUnread,\n    unreadCount\n  });\n}\nreturn {\n  url: location.href,\n  pageMatchesMailbox,\n  containerFound,\n  items\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": ".msg-conversations-container__conversations-list, .msg-conversation-listitem, .org-inbox-scaffold__list, .org-inbox-thread__container, .msg-s-message-list, .msg-form__contenteditable, textarea.org-inbox-thread-footer__contenteditable, body"
+      },
+      "settleMs": 1200,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read LinkedIn direct message conversations from the personal messaging inbox or an administered company page inbox."
+}
