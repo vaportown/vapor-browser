@@ -355,15 +355,23 @@ struct HostFocus: Equatable {
 /// Reads the probe's 16-cell marker from a frame.
 enum ProbeMarker {
     static func decode(_ frame: RemoteViewFrame) -> Int? {
-        let buffer = frame.pixelBuffer
-        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        decode(frame.pixelBuffer, points: frame.pointSize)
+    }
+
+    static func decode(_ buffer: CVPixelBuffer, points: CGSize) -> Int? {
+        guard points.width >= 128, points.height >= 8,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        let scale = frame.pixelSize.width / frame.pointSize.width
+        let scale = CGFloat(CVPixelBufferGetWidth(buffer)) / points.width
+        let y = Int(4 * scale)
+        guard scale > 0, y < CVPixelBufferGetHeight(buffer) else { return nil }
         let row = CVPixelBufferGetBytesPerRow(buffer)
         var value = 0
         for cell in 0..<16 {
-            let x = Int((CGFloat(cell) * 8 + 4) * scale), y = Int(4 * scale)
+            let x = Int((CGFloat(cell) * 8 + 4) * scale)
+            guard x < CVPixelBufferGetWidth(buffer) else { return nil }
             let offset = y * row + x * 4
             let luminance = (Int(base[offset]) + Int(base[offset + 1]) + Int(base[offset + 2])) / 3
             value = value << 1 | (luminance < 128 ? 1 : 0)

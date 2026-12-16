@@ -208,6 +208,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
   (cd ../vapor && cargo build -p vapor-view-peers --example view_lab)
   VAPOR_VIEW_LAB_BRIDGE="$PWD/../vapor/target/debug/examples/view_lab" swift test --filter RemoteViewCodecTests
   ```
+- The required macOS CI job builds `view_lab` from the public Vapor commit pinned in `.github/workflows/ci.yml`. When updating the pin, check the record format against `ViewLabPeer.swift` and replay the codec tests above. Only a GitHub-hosted runner can run `RemoteViewPeerTests`. It sends a hidden WebKit page through both peers, applies the returned click and text, reads the updated marker from the decoded video, and rejects stale and disconnected input. Look for `webrtc_webkit` in the `remote-view-functional` artifact.
 - The required group runs the functional cases, with no timing assertion. `RemoteViewMeasurementTests` runs only in the `Remote view measurements` workflow (not required), which starts after CI completes or by hand, never beside CI; it runs three times, combined by `scripts/remote-view-measurements.py`, which checks the `view_*` budgets and uploads the results. `RemoteViewQualification.table` needs a row for each macOS the measurements run on; results are in `docs/remote-view-qualification.md`.
 
 ## Daemon safety rules

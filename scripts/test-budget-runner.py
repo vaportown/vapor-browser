@@ -50,6 +50,7 @@ INDEPENDENT_UI = {
 VIEW = 'VaporBrowserRemoteViewTests'
 # Remote view classes that open no web view: they run everywhere.
 VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests', 'RemoteViewCodecTests'}
+VIEW_PEER_CASE = VIEW + '.RemoteViewPeerTests/testWebKitInputChangesTheDecodedWebRTCFrame'
 # Measurements and the second process they start: never in the required group.
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
 VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
@@ -68,6 +69,17 @@ def required_view_cases(cases, environ):
     if not kept:
         raise ValueError('No remote view cases left to run')
     return kept
+
+def view_bridge(cases, environ):
+    """Require the combined test and its helper only in the hosted remote view process."""
+    if not view_host_tests(environ):
+        return {}
+    if VIEW_PEER_CASE not in cases:
+        raise ValueError('The hosted WebRTC test was not discovered')
+    path = Path(environ.get('VAPOR_VIEW_LAB_BRIDGE', ''))
+    if not path.is_absolute() or path.name != 'view_lab' or not path.is_file() or not os.access(path, os.X_OK):
+        raise ValueError('The hosted WebRTC test requires the pinned view_lab executable')
+    return {'VAPOR_VIEW_LAB_BRIDGE': str(path)}
 
 def discover(text):
     groups = {name: [] for name in GROUPS}
@@ -353,6 +365,7 @@ def run(package, active, test_list):
                 if not view_host_tests(os.environ):
                     print(VIEW_SKIP_REASON)
                 cases = required_view_cases(cases, os.environ)
+                runtime.update(view_bridge(cases, os.environ))
             shards = partition(module, cases)
             # Keep timing real work if a shard misses the budget, but terminate a hung XCTest.
             hang = NATIVE_HANG_TIMEOUT_S if summed else max(30, 3 * maximum / 1000)

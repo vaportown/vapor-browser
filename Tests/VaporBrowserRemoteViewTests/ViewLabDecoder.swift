@@ -96,7 +96,7 @@ final class ViewLabDecoder {
         var result: Result<CVPixelBuffer, Failure>?
     }
 
-    func check(_ bytes: Data, light: Bool) throws {
+    func decode(_ bytes: Data) throws -> CVPixelBuffer {
         let packet = try sample(bytes, keyframe: nextTime == 1)
         nextTime += 1
         let output = Decoded()
@@ -109,8 +109,13 @@ final class ViewLabDecoder {
         guard status == noErr else { throw Failure.codec(status) }
         guard output.ready.wait(timeout: .now() + 5) == .success else { throw Failure.timeout }
         let image = try XCTUnwrap(output.result).get()
+        guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA else { throw Failure.invalidFrame }
+        return image
+    }
+
+    func check(_ bytes: Data, light: Bool) throws {
+        let image = try decode(bytes)
         guard CVPixelBufferGetWidth(image) == 320, CVPixelBufferGetHeight(image) == 192,
-              CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
               CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { throw Failure.invalidFrame }
         defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
         let pixels = try XCTUnwrap(CVPixelBufferGetBaseAddress(image))

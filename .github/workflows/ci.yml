@@ -95,12 +95,31 @@ jobs:
           key: ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved', 'PhonePasskeys/Cargo.toml', 'PhonePasskeys/Cargo.lock', 'PhonePasskeys/webauthn-authenticator-rs.patch', 'scripts/build-phone-passkeys.sh') }}
           restore-keys: |
             ${{ runner.os }}-macos-v2-${{ steps.toolchain.outputs.id }}-
+      - name: Build the pinned WebRTC test peers
+        id: view_lab
+        timeout-minutes: 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Fetch the public source anonymously outside the Browser checkout.
+          # Never take a helper binary, branch, or URL from the pull request payload.
+          revision=0d5cf949c0ed8d90aadce74056b136d850041e3c
+          source_dir="$(mktemp -d "$RUNNER_TEMP/view-peers.XXXXXX")"
+          cd "$source_dir"
+          git init -q
+          env -i PATH="$PATH" HOME="$source_dir" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+            git -c credential.helper= fetch --depth=1 --no-tags https://github.com/vaportown/vapor.git "$revision"
+          test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = "$revision"
+          git checkout --quiet --detach "$revision"
+          cargo build --locked --target-dir "$source_dir/target" -p vapor-view-peers --example view_lab
+          echo "bridge=$source_dir/target/debug/examples/view_lab" >> "$GITHUB_OUTPUT"
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
           VLINT_WALK_DIR: ${{ runner.temp }}/handoff-preview
           VAPOR_VIEW_RESULTS: ${{ runner.temp }}/remote-view-qualification.json
           # The remote view's web-view cases run only with this switch, under GitHub Actions.
           VAPOR_VIEW_HOST_TESTS: "1"
+          VAPOR_VIEW_LAB_BRIDGE: ${{ steps.view_lab.outputs.bridge }}
         run: bash scripts/check-budgets.sh
       - name: Show remote view functional results
         if: always()

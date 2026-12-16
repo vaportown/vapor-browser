@@ -6,6 +6,22 @@ import Foundation
 import XCTest
 @testable import VaporBrowserRemoteView
 
+/// Only the two kinds of input used by the synthetic page. A pointer
+/// carries the geometry epoch of the frame the viewer received.
+enum ViewLabInput: Codable {
+    case pointer(CGPoint, down: Bool, epoch: UInt64)
+    case text(String)
+
+    var message: RemoteViewInputMessage {
+        switch self {
+        case let .pointer(point, down, epoch):
+            .pointer(x: point.x, y: point.y, button: 0, modifiers: [],
+                     phase: down ? .down : .up, clickCount: 1, epoch: epoch)
+        case let .text(value): .text(value)
+        }
+    }
+}
+
 /// Optional cross-repository fixture. The Rust example runs both WebRTC
 /// peers on a simulated link and replies with the receiving peer's bytes.
 final class ViewLabPeer {
@@ -86,16 +102,19 @@ final class ViewLabPeer {
         return try receive("F", size: bytes.count)
     }
 
-    func input(_ event: String) throws {
-        let bytes = Data(event.utf8)
+    func input(_ event: ViewLabInput) throws -> RemoteViewInputMessage {
+        let bytes = try JSONEncoder().encode(event)
+        guard bytes.count <= 12 * 1024 else { throw Failure.record }
         try send("I", bytes)
-        XCTAssertEqual(try receive("I", size: bytes.count), bytes)
+        let received = try receive("I", size: bytes.count)
+        guard received == bytes else { throw Failure.record }
+        return try JSONDecoder().decode(ViewLabInput.self, from: received).message
     }
 
     func checkDisconnect(frame: Data) throws {
         try send("D", Data())
         try receive("D", size: 0)
-        try send("I", Data("late".utf8))
+        try send("I", JSONEncoder().encode(ViewLabInput.text("late")))
         try receive("X", size: 0)
         try send("F", frame)
         try receive("X", size: 0)
