@@ -11,7 +11,7 @@ package struct HistorySessionContext: Equatable, Sendable {
     package let title: String?
 
     package init?(sessionID: String, project: String?, title: String?) {
-        guard (1...256).contains(sessionID.utf8.count), !Self.containsCredential(sessionID), sessionID.utf8.allSatisfy({
+        guard (1...256).contains(sessionID.utf8.count), !Self.containsPrivateText(sessionID), sessionID.utf8.allSatisfy({
             (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || "-_.:".utf8.contains($0)
         }) else { return nil }
         self.sessionID = sessionID
@@ -19,13 +19,12 @@ package struct HistorySessionContext: Equatable, Sendable {
         self.title = Self.label(title)
     }
 
-    private static func containsCredential(_ value: String) -> Bool {
-        TelemetryScrubber.scrub(value) != value ||
-            ["vapor-session-", "vapor-wrapper-", "vapor-fuel-", "vapor-view-"].contains(where: value.contains)
+    private static func containsPrivateText(_ value: String) -> Bool {
+        TelemetryScrubber.scrub(value) != value || BrowserHistoryPrivacy.containsVaporKey(value)
     }
 
     private static func label(_ value: String?) -> String? {
-        guard let value, value.utf16.count <= 96, !containsCredential(value),
+        guard let value, value.utf16.count <= 96, !containsPrivateText(value),
               BrowserHistoryPrivacy.text(value, max: 384) == value,
               value.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\?@#=").union(.newlines)) == nil
         else { return nil }
@@ -56,6 +55,20 @@ package struct HistorySessionContext: Equatable, Sendable {
             ) { $0.string(0) }
             if !added.isEmpty { try db.bump() }
         }
+    }
+}
+
+extension BrowserHistoryPrivacy {
+    fileprivate static func containsVaporKey(_ value: String) -> Bool {
+        ["vapor-session-", "vapor-wrapper-", "vapor-fuel-", "vapor-view-"].contains(where: value.contains)
+    }
+
+    /// Reasons may include a public link. Strip URL credentials and queries
+    /// first, then omit labels containing secrets before writing the FTS row.
+    static func agentLabel(_ raw: String?, max: Int) -> String? {
+        guard let text = text(raw, max: max), !containsVaporKey(text),
+              !TelemetryScrubber.containsCredential(text) else { return nil }
+        return text
     }
 }
 

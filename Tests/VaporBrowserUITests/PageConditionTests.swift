@@ -6,16 +6,18 @@ import WebKit
 import XCTest
 
 @MainActor
-final class PageConditionTests: XCTestCase {
+final class PageConditionTests: StatelessPageTestCase {
     private func page() async throws -> WKWebView {
-        NativeTestApplication.start()
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = NativeTestApplication.statelessPages
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.loadHTMLString("<p>Processing</p><input type=checkbox>", baseURL: nil)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while view.isLoading, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        let ready = try await view.evaluateJavaScript("!!document.querySelector('input')")
+        let view = takePage()
+        let generation = UUID().uuidString
+        try await loadPage(view, description: "Fresh condition fixture loaded") {
+            view.loadHTMLString("<body data-generation='\(generation)'><p>Processing</p><input type=checkbox>", baseURL: nil)
+        }
+        let ready = try await view.evaluateJavaScript("""
+            document.body.dataset.generation === '\(generation)' &&
+                !!document.querySelector('input') && !document.querySelector('input').checked &&
+                document.querySelector('p').textContent === 'Processing'
+            """)
         XCTAssertEqual(ready as? Bool, true)
         return view
     }

@@ -19,6 +19,26 @@ final class HistoryIconTests: XCTestCase {
         XCTAssertNil(HistoryIcon.Scope(url: url, source: .agent, profile: "ephemeral:1"))
     }
 
+    func testDottedHostsKeepTheirOriginAndPrivateRoutesStayExcluded() throws {
+        let dotted = try XCTUnwrap(URL(string: "https://Rail.Example.invalid.:443/trips?token=omit#details"))
+        let ordinary = try XCTUnwrap(URL(string: "https://rail.example.invalid/trips"))
+        let stored = try XCTUnwrap(BrowserHistoryPrivacy.location(dotted))
+        XCTAssertEqual(stored, "https://rail.example.invalid./trips")
+        let scope = try XCTUnwrap(HistoryIcon.Scope(url: dotted, source: .agent, profile: "work"))
+        let reopened = try XCTUnwrap(URL(string: stored))
+        XCTAssertEqual(scope, HistoryIcon.Scope(url: reopened, source: .agent, profile: "work"))
+        XCTAssertNotEqual(scope, HistoryIcon.Scope(url: ordinary, source: .agent, profile: "work"))
+        for address in [
+            "https://protonmail.com./messages", "https://mail.example.invalid./messages",
+            "https://example.invalid./oauth/callback", "https://example.invalid./app/#/inbox/42",
+            "https://user:password@example.invalid./trips",
+        ] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertNil(BrowserHistoryPrivacy.location(url))
+            XCTAssertNil(HistoryIcon.Scope(url: url, source: .agent, profile: "work"))
+        }
+    }
+
     func testCacheIsLocalScopedAndRequiresTheSameCommittedVisit() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -37,6 +37,7 @@ struct BrowserHistoryFeed: Sendable {
     }
 
     static let batchSize = 48
+    static let rebuildChunkSize = 192 // Includes room for a lookahead under the store's 200-row limit.
     var entries: [Entry] = []
     var pending: [HistoryHandoff] = []
     var context: [String: HistorySessionContext] = [:]
@@ -57,7 +58,8 @@ extension BrowserHistoryStore {
     /// exactly one page. Rebuild a changed snapshot in bounded chunks so a
     /// new visit can't shift a ranked search past a result.
     func readFeed(_ screen: BrowserHistoryFeed.Screen, source: HistorySource?, depth: Int,
-                  continuation: BrowserHistoryFeed.Entry?, revision previous: Int64?) async throws -> BrowserHistoryFeed {
+                  continuation: BrowserHistoryFeed.Entry?, revision previous: Int64?,
+                  through visibleID: String? = nil) async throws -> BrowserHistoryFeed {
         typealias Feed = BrowserHistoryFeed
         let current = try revision()
         var batch = Feed(revision: current)
@@ -65,10 +67,17 @@ extension BrowserHistoryStore {
         let extending = continuation != nil && current == previous
         var cursor = extending ? continuation : nil
         let target = extending ? Feed.batchSize : max(Feed.batchSize, depth + (continuation == nil ? 0 : Feed.batchSize))
+        let chunk = Feed.rebuildChunkSize
         var seen = Set<String>()
         repeat {
             try Task.checkCancellation()
-            let size = min(192, target - batch.entries.count)
+            // New visits may have pushed the saved viewport past the old
+            // prefix. Look one chunk farther, even if the result disappeared.
+            let extra = batch.entries.count >= target
+            if extra {
+                guard !extending, let visibleID, !seen.contains(visibleID) else { break }
+            }
+            let size = extra ? chunk : min(chunk, target - batch.entries.count)
             let list: [Feed.Entry]
             switch screen {
             case .timeline:
@@ -87,14 +96,15 @@ extension BrowserHistoryStore {
             batch.entries += additions
             batch.more = list.count > size && !additions.isEmpty
             cursor = additions.last
-        } while batch.more && batch.entries.count < target
+            if extra { break }
+        } while batch.more
         try Task.checkCancellation()
         // Ranking can yield to an index update or a new visit. An offset
         // from the previous revision cannot be appended to the old list.
         // Rebuild once from zero, even when writes are continuous.
         if extending, try revision() != current {
             return try await readFeed(screen, source: source, depth: depth + Feed.batchSize,
-                                      continuation: nil, revision: nil)
+                                      continuation: nil, revision: nil, through: visibleID)
         }
         batch.context = (try? localContext(sessionIDs: batch.entries.map(\.sessionID))) ?? [:]
         batch.icons = (try? localIcons(for: batch.entries.compactMap(\.page))) ?? [:]

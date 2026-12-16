@@ -134,7 +134,8 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                (package/'list.txt').write_text('\n'.join([CORE, *ui, view]))
+                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE]
+                (package/'list.txt').write_text('\n'.join([CORE, *capability, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
@@ -310,10 +311,26 @@ class BudgetRunnerTests(unittest.TestCase):
                          independent)
         cases = [independent[0], original, unknown, *independent[1:]]
         self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
-        self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])
         for incomplete in (cases[1:], independent):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
+
+    def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
+        suites = ['BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+                  'SubstackCapabilityTests', 'PublicSocialCapabilityTests']
+        capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
+        other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
+        cases = [CORE, *capability, other]
+        shards = runner.partition('VaporBrowserCoreTests', cases)
+        self.assertEqual(shards, [[CORE, other], capability])
+        results = [(self.shard_log(shard, True), 0) for shard in shards]
+        self.assertTrue(runner.verified_shards(cases, shards, results))
+        self.assertFalse(runner.verified_shards(cases, shards, results[:1]))
+        self.assertFalse(runner.verified_shards(cases, shards, [results[0], (results[1][0], 1)]))
+        for missing in (capability, cases[2:], [CORE]):
+            with self.assertRaises(ValueError):
+                runner.partition('VaporBrowserCoreTests', missing)
+        self.assertEqual(runner.partition('VaporBrowserRemoteViewTests', [VIEW]), [[VIEW]])
 
     def test_each_shard_and_combined_identities_must_match(self):
         expected, shards = [CORE, UI], [[CORE], [UI]]

@@ -20,6 +20,12 @@ CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
+# The offline capability suites use bundled input or UUID-named temporary
+# stores. Keep them together, apart from the browser database and service tests.
+INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
+    'BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+    'SubstackCapabilityTests', 'PublicSocialCapabilityTests',
+)}
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
@@ -135,6 +141,16 @@ def bundle_for(active, module, package):
     return bundle
 
 def partition(module, cases):
+    if module == 'VaporBrowserCoreTests':
+        suites = {case.partition('/')[0] for case in cases}
+        missing = INDEPENDENT_CORE - suites
+        if missing:
+            raise ValueError(f'Missing independent core suites: {sorted(missing)}')
+        capability = [case for case in cases if case.partition('/')[0] in INDEPENDENT_CORE]
+        original = [case for case in cases if case.partition('/')[0] not in INDEPENDENT_CORE]
+        if not original:
+            raise ValueError('Missing original core XCTest cases')
+        return [original, capability]
     if module != UI:
         return [cases]
     missing = INDEPENDENT_UI.difference(cases)

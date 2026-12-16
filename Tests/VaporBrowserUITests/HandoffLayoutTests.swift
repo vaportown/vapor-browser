@@ -92,7 +92,7 @@ final class HandoffLayoutTests: XCTestCase {
         <button type="submit">Verify</button></form><p id="result">Waiting for your confirmation</p></main></html>
         """, baseURL: nil)
         let deadline = Date().addingTimeInterval(5)
-        while page.isLoading && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        while page.isLoading && Date() < deadline { serviceWebKit(until: deadline) }
         XCTAssertFalse(page.isLoading)
         let initialText = try evaluate("document.querySelector('h1').textContent", page: page) as? String
         XCTAssertEqual(initialText, "Verify your sign-in")
@@ -106,16 +106,16 @@ final class HandoffLayoutTests: XCTestCase {
         XCTAssertEqual(page.frame.height, 388 - footer.frame.height, accuracy: 0.5)
         XCTAssertGreaterThan(page.frame.height, 388 * 0.65)
         assertTextFullyVisible(footer)
-        _ = try evaluate("document.querySelector('button').click()", page: page)
-        let result = try evaluate("document.querySelector('#result').textContent", page: page) as? String
-        XCTAssertEqual(result, "Verification complete")
-        let visible = try evaluate("""
+        let verification = try XCTUnwrap(try evaluate("""
         (() => {
-          const result = document.querySelector('#result').getBoundingClientRect()
-          return result.top >= 0 && result.bottom <= window.innerHeight
+          document.querySelector('button').click()
+          const result = document.querySelector('#result')
+          const rect = result.getBoundingClientRect()
+          return {text: result.textContent, visible: rect.top >= 0 && rect.bottom <= window.innerHeight}
         })()
-        """, page: page)
-        XCTAssertEqual(visible as? Bool, true, "The compact preview must show the outcome above the footer")
+        """, page: page) as? [String: Any])
+        XCTAssertEqual(verification["text"] as? String, "Verification complete")
+        XCTAssertEqual(verification["visible"] as? Bool, true, "The compact preview must show the outcome above the footer")
         try capture(page: page, footer: footer, name: "02-small-window-verified.png")
 
         let done = try XCTUnwrap(buttons(in: footer).first { $0.title == "Return to agent" })
@@ -548,7 +548,7 @@ final class HandoffLayoutTests: XCTestCase {
                 if let error { snapshot = .failure(error) }
                 else if let image { snapshot = .success(image) }
             }
-            while snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+            while snapshot == nil && Date() < deadline { serviceWebKit(until: deadline) }
             let image = try XCTUnwrap(snapshot).get()
             pagePixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
             let sample = CGRect(x: floor(point[0] * Double(pagePixels.width)),
@@ -579,6 +579,13 @@ final class HandoffLayoutTests: XCTestCase {
     }
 
     @MainActor
+    private func serviceWebKit(until deadline: Date) {
+        // Recheck the callback immediately after each event. Keep a short
+        // upper bound for callbacks that do not wake a run-loop source.
+        _ = RunLoop.current.run(mode: .default, before: min(deadline, Date().addingTimeInterval(0.01)))
+    }
+
+    @MainActor
     private func evaluate(_ script: String, page: WKWebView) throws -> Any? {
         var result: Result<Any?, Error>?
         page.evaluateJavaScript(script) { value, error in
@@ -586,7 +593,7 @@ final class HandoffLayoutTests: XCTestCase {
             else { result = .success(value) }
         }
         let deadline = Date().addingTimeInterval(5)
-        while result == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        while result == nil && Date() < deadline { serviceWebKit(until: deadline) }
         return try XCTUnwrap(result).get()
     }
 }

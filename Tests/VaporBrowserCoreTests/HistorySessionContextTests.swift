@@ -61,6 +61,23 @@ final class HistorySessionContextTests: XCTestCase {
         }
     }
 
+    func testManualLabelsKeepReadableReasonsButNeverIndexCredentialAssignments() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = history
+        for (index, label) in ["Compare routes token=hiddenvalue", "vapor-session-hiddenvalue",
+                               "Check https://example.org/route?token=hiddenvalue"].enumerated() {
+            let record = HistorySession(id: "manual\(index)", profile: "work", source: .agent,
+                                        tabID: "tab_\(index)", agentSessionID: "vapor-wrapper-hiddenvalue", reason: label)
+            try await store.recordVisit(session: record, id: "visit\(index)", url: page, title: "Trains")
+        }
+        let timeline = try await store.timeline(profile: "work")
+        XCTAssertEqual(timeline.count, 3)
+        XCTAssertTrue(timeline.allSatisfy { $0.lastVisit?.agentSessionID == nil })
+        XCTAssertEqual(timeline.compactMap { $0.lastVisit?.reason }, ["Check https://example.org/route"])
+        let leaked = try await store.agentSearch(query: "hiddenvalue", profile: "work")
+        XCTAssertTrue(leaked.isEmpty)
+    }
+
     func testLabelsCannotCreateHistoryOrCrossSessionsOrTabs() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let context = try XCTUnwrap(HistorySessionContext(sessionID: "wrap-7", project: "Atlas", title: nil))

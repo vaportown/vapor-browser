@@ -618,6 +618,29 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("scrolling search results") { home.loadedCount == 2 * size }
         controller.goBack()
         try await waitUntil("returning to the selected visitor") { home.source == .agent && visible("Route 113") != nil }
+        XCTAssertTrue(home.navigate(keyCode: 119))
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        try await waitUntil("opening the last agent by keyboard") { home.screen == .session("113") && home.loadedCount == 1 }
+        // New sessions push the entire previous viewport past the loaded prefix.
+        try await history.seedArrivals(url: url, at: start.addingTimeInterval(3))
+        controller.goBack()
+        try await waitUntil("keeping the last agent visible and selected after a burst of new sessions") {
+            home.source == .agent && visible("Route 113")?.isAccessibilitySelected() == true
+        }
+
+        let newest = HistorySession(id: "newest", profile: "research", source: .agent)
+        try await history.recordVisit(session: newest, id: newest.id, url: url,
+                                      title: "Latest transfer", at: start.addingTimeInterval(4))
+        home.display(.timeline, monitor: false, resetPosition: false)
+        XCTAssertTrue(home.navigate(keyCode: 115))
+        try await waitUntil("respecting Home while the previous document reloads") {
+            visible("Latest transfer") != nil && visible("Route 113") == nil
+        }
+
+        let missing = try await history.readFeed(.results(""), source: nil, depth: size,
+                                                 continuation: nil, revision: nil, through: "removed")
+        XCTAssertEqual(missing.entries.count, size + BrowserHistoryFeed.rebuildChunkSize)
+        XCTAssertTrue(missing.more)
     }
 
     @MainActor
@@ -747,6 +770,13 @@ private enum DesktopFixtureError: LocalizedError {
 }
 
 private extension BrowserHistoryStore {
+    func seedArrivals(url: URL, at: Date) throws {
+        for index in 0..<72 {
+            let session = HistorySession(id: "arrival-\(index)", profile: "research", source: .agent)
+            try recordVisit(session: session, id: session.id, url: url, title: "Transfer \(index)", at: at)
+        }
+    }
+
     /// Keep setup on the store actor, so indexing sees one batch instead of
     /// racing the main actor for each of the 167 synthetic visits.
     func seedRoutes(url: URL, start: Date) throws {

@@ -167,10 +167,10 @@ Choose **You** or **Agents** to filter sessions and search results. Scroll to re
 
 Browser records a site icon during an eligible visit. It can use an embedded image or request a small image from the same HTTPS origin without cookies. History and suggestions read the local cache. A site initial stands in for a missing icon in History.
 
-For persistent tabs opened from a linked Vapor session, History can show a verified project name and the session title. These labels stay out of agent searches. Use `--reason` to say why a page matters. Agents can tag persistent tabs with their session ID and reason, search profile or desktop history, and poll handoffs across disconnects.
+For persistent tabs opened from a linked Vapor session, History can show a verified project name and the session title. These labels stay out of agent searches. Use `--reason` to say why a page matters. Leave `--agent-session` unset to use the invoking session. A different ID groups visits under that ID without attaching the invoking session’s project or title.
 
 ```sh
-vapor-browser open https://example.org/garden --profile research --agent-session job-47 --reason "Find the planting guide"
+vapor-browser open https://example.org/garden --profile research --reason "Find the planting guide"
 vapor-browser history search "planting guide" --profile research --limit 10
 vapor-browser history search "planting guide" --desktop
 vapor-browser handoff request tab_1 --message "Verify the planting dates, then choose Return to agent"

@@ -10,30 +10,41 @@ import Foundation
 public enum TelemetryScrubber {
     public static let maxMessageBytes = 1024
 
-    private static let rules: [(NSRegularExpression, String)] = {
-        let patterns: [(String, String)] = [
-            // Any URL, userinfo included
-            (#"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>()]*"#, "[url]"),
-            // Any absolute or home-relative path
-            (#"(?<![A-Za-z0-9_.\-])~?/[^\s"'<>():;,]*"#, "[path]"),
-            // Emails
-            (#"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#, "[email]"),
-            // JWTs
-            (#"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+"#, "[jwt]"),
-            // Bearer tokens
-            (#"(?i)bearer\s+[A-Za-z0-9._~+/=\-]+"#, "Bearer [redacted]"),
-            // API keys shaped like sk-..., sk_live_...
-            (#"\bsk[-_][A-Za-z0-9_\-]{8,}"#, "[key]"),
-            // AWS access keys and secret assignments
-            (#"\b(AKIA|ASIA)[A-Z0-9]{16}\b"#, "[aws-key]"),
-            (#"(?i)(aws_secret_access_key|aws_session_token)\s*[=:]\s*\S+"#, "$1=[redacted]"),
-            // token=..., password=..., secret=..., api_key=...
-            (#"(?i)\b(token|access_token|refresh_token|password|passwd|pwd|secret|api_key|apikey)\s*[=:]\s*[^\s&;,]+"#, "$1=[redacted]"),
-        ]
-        return patterns.compactMap { pattern, template in
+    private static func compile(_ patterns: [(String, String)]) -> [(NSRegularExpression, String)] {
+        patterns.compactMap { pattern, template in
             (try? NSRegularExpression(pattern: pattern)).map { ($0, template) }
         }
-    }()
+    }
+
+    private static let rules = compile([
+        // Any URL, userinfo included
+        (#"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>()]*"#, "[url]"),
+        // Any absolute or home-relative path
+        (#"(?<![A-Za-z0-9_.\-])~?/[^\s"'<>():;,]*"#, "[path]"),
+        // Emails
+        (#"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#, "[email]"),
+    ]) + credentials
+
+    private static let credentials = compile([
+        // JWTs
+        (#"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+"#, "[jwt]"),
+        // Bearer tokens
+        (#"(?i)bearer\s+[A-Za-z0-9._~+/=\-]+"#, "Bearer [redacted]"),
+        // API keys shaped like sk-..., sk_live_...
+        (#"\bsk[-_][A-Za-z0-9_\-]{8,}"#, "[key]"),
+        // AWS access keys and secret assignments
+        (#"\b(AKIA|ASIA)[A-Z0-9]{16}\b"#, "[aws-key]"),
+        (#"(?i)(aws_secret_access_key|aws_session_token)\s*[=:]\s*\S+"#, "$1=[redacted]"),
+        // token=..., password=..., secret=..., api_key=...
+        (#"(?i)\b(token|access_token|refresh_token|password|passwd|pwd|secret|api_key|apikey)\s*[=:]\s*[^\s&;,]+"#, "$1=[redacted]"),
+    ])
+
+    static func containsCredential(_ text: String) -> Bool {
+        let range = NSRange(text.startIndex..., in: text)
+        return credentials.contains { regex, _ in
+            regex.firstMatch(in: text, range: range) != nil
+        }
+    }
 
     public static func scrub(_ text: String) -> String {
         var result = text

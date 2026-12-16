@@ -73,8 +73,8 @@ public actor BrowserHistoryStore {
                 "INSERT INTO sessions(id,profile,source,tab,agent,reason,started,updated) VALUES(?,?,?,?,?,?,?,?)",
                 [
                     .text(session.id), .text(session.profile), .text(session.source.rawValue),
-                    .optional(session.tabID), .optional(BrowserHistoryPrivacy.text(session.agentSessionID, max: 256)),
-                    .optional(BrowserHistoryPrivacy.text(session.reason, max: 1024)), .int(Self.ms(session.startedAt)),
+                    .optional(session.tabID), .optional(BrowserHistoryPrivacy.agentLabel(session.agentSessionID, max: 256)),
+                    .optional(BrowserHistoryPrivacy.agentLabel(session.reason, max: 1024)), .int(Self.ms(session.startedAt)),
                     .int(at),
                 ])
         }

@@ -7,30 +7,78 @@ import WebKit
 import XCTest
 @testable import VaporBrowserUI
 
+/// Keep one offscreen view per suite of stateless, same-origin fixtures.
+/// A concurrent test checks out a separate view. Only a matching new
+/// navigation can make the fixture ready, even when the URL is unchanged.
 @MainActor
-final class BrowserElementPickerTests: XCTestCase {
-    func testSelectionNeedsNativeApprovalAndStaysInOneRequest() async throws {
+class StatelessPageTestCase: XCTestCase {
+    private static var idle: [ObjectIdentifier: WKWebView] = [:]
+
+    override class func tearDown() {
+        let suite = ObjectIdentifier(self)
+        Task { @MainActor in idle[suite] = nil }
+        super.tearDown()
+    }
+
+    func takePage() -> WKWebView {
         NativeTestApplication.start()
+        let suite = ObjectIdentifier(type(of: self))
+        let page: WKWebView
+        if let existing = Self.idle.removeValue(forKey: suite) {
+            page = existing
+        } else {
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = NativeTestApplication.statelessPages
+            page = WKWebView(frame: .zero, configuration: config)
+        }
+        addTeardownBlock { @MainActor in
+            page.stopLoading()
+            page.removeFromSuperview()
+            Self.idle[suite] = page
+        }
+        return page
+    }
+
+    func loadPage(_ page: WKWebView, description: String, navigate: @escaping @MainActor () -> WKNavigation?) async throws {
+        let loaded = expectation(description: description)
+        let observer = PageLoad(loaded)
+        page.navigationDelegate = observer
+        defer { page.navigationDelegate = nil }
+        observer.expected = try XCTUnwrap(navigate())
+        await fulfillment(of: [loaded], timeout: 5)
+        XCTAssertTrue(observer.finished, description)
+    }
+
+    private final class PageLoad: NSObject, WKNavigationDelegate {
+        let loaded: XCTestExpectation
+        var expected: WKNavigation?
+        var finished = false
+        init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard let navigation, navigation === expected else { return }
+            finished = true
+            loaded.fulfill()
+        }
+    }
+}
+
+@MainActor
+final class BrowserElementPickerTests: StatelessPageTestCase {
+    func testSelectionNeedsNativeApprovalAndStaysInOneRequest() async throws {
+        let page = takePage()
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 414),
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = NativeTestApplication.statelessPages
-        let page = WKWebView(frame: .zero, configuration: config)
         let url = try XCTUnwrap(URL(string: "https://example.invalid/reports?day=1"))
         let footer = installHandoffContentView(in: window, webView: page, profile: "work",
                                               initialMessage: "Select a control.", initialURL: url)
         let session = HandoffSession(window: window, footer: footer) {
             HandoffResult(status: $0, tabId: "tab_fixture", url: "", title: "")
         }
-        defer { session.tearDown(); page.stopLoading(); window.close() }
+        defer { session.tearDown(); window.close() }
         window.showOffscreen()
         let parent = try XCTUnwrap(window.contentView)
-        let loaded = expectation(description: "Local report loaded")
-        let navigation = PageLoad(loaded)
-        page.navigationDelegate = navigation
-        page.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.html)
-        await fulfillment(of: [loaded], timeout: 5)
+        try await loadReport(page, url: url, description: "Local report loaded")
         let instruction = "Which button should export the weekly report?"
         var returnsToDraft = 0
         func open(forPrompt: Bool = false) throws -> BrowserElementPicker {
@@ -223,27 +271,20 @@ final class BrowserElementPickerTests: XCTestCase {
     }
 
     func testReactNamesAreReviewedAndCannotSurviveAChangedOwner() async throws {
-        NativeTestApplication.start()
+        let page = takePage()
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 442),
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = NativeTestApplication.statelessPages
-        let page = WKWebView(frame: .zero, configuration: config)
         let url = try XCTUnwrap(URL(string: "https://example.invalid/reports"))
         let footer = installHandoffContentView(in: window, webView: page, profile: "work",
                                               initialMessage: "Select a control.", initialURL: url)
         let session = HandoffSession(window: window, footer: footer) {
             HandoffResult(status: $0, tabId: "tab_fixture", url: "", title: "")
         }
-        defer { session.tearDown(); page.stopLoading(); window.close() }
+        defer { session.tearDown(); window.close() }
         window.showOffscreen()
         let parent = try XCTUnwrap(window.contentView)
-        let loaded = expectation(description: "Report loaded")
-        let navigation = PageLoad(loaded)
-        page.navigationDelegate = navigation
-        page.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.html)
-        await fulfillment(of: [loaded], timeout: 5)
+        try await loadReport(page, url: url, description: "Report loaded")
         _ = try await page.evaluateJavaScript(#"""
             const button = document.getElementById('export');
             window.reads = 0;
@@ -420,10 +461,13 @@ final class BrowserElementPickerTests: XCTestCase {
         try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
     }
 
-    private final class PageLoad: NSObject, WKNavigationDelegate {
-        let loaded: XCTestExpectation
-        init(_ loaded: XCTestExpectation) { self.loaded = loaded }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
+    private func loadReport(_ page: WKWebView, url: URL, description: String) async throws {
+        try await loadPage(page, description: description) {
+            page.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.html)
+        }
+        XCTAssertEqual(page.url, url)
+        let fresh = try await page.evaluateJavaScript("window.clicks === 0 && typeof window.reads === 'undefined'")
+        XCTAssertEqual(fresh as? Bool, true)
     }
 
     private static let html = """

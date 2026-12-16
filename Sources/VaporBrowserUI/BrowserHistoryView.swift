@@ -36,6 +36,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
 
     private struct Place {
         var anchors: [(id: String, inset: CGFloat)] = []
+        var lastVisibleID: String?
         var selected: Selection?
         var top: CGFloat
         var depth: Int
@@ -166,12 +167,14 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         let top = scroll.documentVisibleRect.minY
         var result = Place(top: top, depth: loadedCount, source: source)
         if let selection, rows.indices.contains(selection) { result.selected = identity(rows[selection]) }
-        let row = table.row(at: NSPoint(x: 1, y: top + 1))
-        if top > 1, rows.indices.contains(row) {
-            for index in row..<rows.count {
+        if top > 1, let visible = Range(table.rows(in: scroll.documentVisibleRect)) {
+            for index in visible where rows.indices.contains(index) {
                 guard case .page(let offset) = rows[index] else { continue }
-                result.anchors.append((feed.entries[offset].id, top - table.rect(ofRow: index).minY))
-                if result.anchors.count == 3 { break }
+                let id = feed.entries[offset].id
+                result.lastVisibleID = id
+                if result.anchors.count < 3 {
+                    result.anchors.append((id, top - table.rect(ofRow: index).minY))
+                }
             }
         }
         return result
@@ -208,22 +211,26 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             return
         }
         let continuation = extend ? feed.entries.last : nil
-        let depth = restore?.depth ?? loadedCount
+        let initial = place()
+        let saved = restore ?? initial
         let revision = feed.revision, screen = screen, source = source
         refreshTask = Task { [weak self] in
             do {
-                let batch = try await history.readFeed(screen, source: source, depth: depth,
-                                                       continuation: continuation, revision: revision)
+                let batch = try await history.readFeed(screen, source: source, depth: saved.depth,
+                                                       continuation: continuation, revision: revision,
+                                                       through: saved.lastVisibleID)
                 guard let self, token == generation, !Task.isCancelled else { return }
-                let before = restore ?? place()
                 let appending = extend && batch.revision == revision && batch.pending == feed.pending
                 if appending {
                     let start = loadedCount
                     feed.append(batch)
                     appendRows(from: start)
                 } else {
+                    // The user may already have moved in a resumed document.
+                    let live = place()
+                    let moved = live.top != initial.top || live.selected != initial.selected
                     feed = batch
-                    render(preserving: before)
+                    render(preserving: moved ? live : saved)
                 }
                 restore = nil
                 refreshTask = nil
