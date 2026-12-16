@@ -89,56 +89,21 @@ final class BuiltInCapabilitiesTests: XCTestCase {
     }
 
     func testEveryStarterPackagePassesOfflineFixtureGrading() throws {
-        final class LockedOutcomes: @unchecked Sendable {
-            private let lock = NSLock()
-            private var items: [(CapabilityId, CapabilityGradeReport)] = []
-            private var firstError: Error?
-
-            func append(_ item: (CapabilityId, CapabilityGradeReport)) {
-                lock.lock()
-                items.append(item)
-                lock.unlock()
-            }
-
-            func recordError(_ error: Error) {
-                lock.lock()
-                if firstError == nil { firstError = error }
-                lock.unlock()
-            }
-
-            func finish() throws -> [(CapabilityId, CapabilityGradeReport)] {
-                lock.lock()
-                defer { lock.unlock() }
-                if let firstError { throw firstError }
-                return items
-            }
-        }
-
         let packages = BuiltInCapabilities.all
-        let collector = LockedOutcomes()
+        let reports = try SiteCapabilityStore.grade(packages: packages)
 
-        DispatchQueue.concurrentPerform(iterations: packages.count) { index in
-            let package = packages[index]
-            do {
-                collector.append((package.manifest.id, try SiteCapabilityStore.grade(package: package)))
-            } catch {
-                collector.recordError(error)
-            }
-        }
-        let outcomes = try collector.finish()
-
-        XCTAssertEqual(outcomes.count, packages.count)
-        for (id, report) in outcomes {
+        XCTAssertEqual(reports.count, packages.count)
+        for report in reports {
             XCTAssertTrue(
                 report.passed,
-                "Capability \(id) failed grading: \(report.results)"
+                "Capability \(report.id) failed grading: \(report.results)"
             )
             XCTAssertGreaterThan(report.totalFixtures, 0)
             XCTAssertEqual(report.passedFixtures, report.totalFixtures)
             for fixtureResult in report.results {
                 XCTAssertTrue(
                     fixtureResult.passed,
-                    "Fixture \(fixtureResult.name) on \(id) failed: \(fixtureResult.detail ?? "")"
+                    "Fixture \(fixtureResult.name) on \(report.id) failed: \(fixtureResult.detail ?? "")"
                 )
             }
         }

@@ -247,20 +247,30 @@ public actor SiteCapabilityStore {
         }
     }
 
+    /// Grades multiple capability packages concurrently at individual fixture granularity, preserving package and fixture order.
+    public nonisolated static func grade(packages: [CapabilityPackage]) throws -> [CapabilityGradeReport] {
+        try grade(packages: packages) { module, input in
+            try EngramSandbox.transform(
+                module: module,
+                input: input,
+                maxInputBytes: EngramSandbox.maxInputJSONBytes
+            )
+        }
+    }
+
     nonisolated static func grade(
         package: CapabilityPackage,
-        transformEvaluator: (String, JSONValue) throws -> JSONValue
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
     ) throws -> CapabilityGradeReport {
-        try package.manifest.validate()
-        guard !package.fixtures.isEmpty else {
-            return CapabilityGradeReport(
-                id: package.manifest.id,
-                revisionDigest: package.revisionDigest,
-                passed: false,
-                totalFixtures: 0,
-                passedFixtures: 0,
-                results: []
-            )
+        try grade(packages: [package], transformEvaluator: transformEvaluator)[0]
+    }
+
+    nonisolated static func grade(
+        packages: [CapabilityPackage],
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) throws -> [CapabilityGradeReport] {
+        for package in packages {
+            try package.manifest.validate()
         }
 
         let supportedModes: Set<String> = [
@@ -271,21 +281,64 @@ public actor SiteCapabilityStore {
             "verify_readback",
         ]
 
-        var results: [CapabilityFixtureResult] = []
-        results.reserveCapacity(package.fixtures.count)
-        var passedCount = 0
+        struct WorkItem: Sendable {
+            let packageIndex: Int
+            let fixtureIndex: Int
+        }
 
-        for fixture in package.fixtures {
+        let workItems: [WorkItem] = packages.enumerated().flatMap { pkgIdx, pkg in
+            pkg.fixtures.indices.map { fixIdx in
+                WorkItem(packageIndex: pkgIdx, fixtureIndex: fixIdx)
+            }
+        }
+
+        final class LockedResults: @unchecked Sendable {
+            private let lock = NSLock()
+            private var results: [[CapabilityFixtureResult?]]
+            private var fatalError: Error?
+
+            init(counts: [Int]) {
+                self.results = counts.map { Array(repeating: nil, count: $0) }
+            }
+
+            func store(_ result: CapabilityFixtureResult, pkg: Int, fix: Int) {
+                lock.lock()
+                results[pkg][fix] = result
+                lock.unlock()
+            }
+
+            func recordFatal(_ error: Error) {
+                lock.lock()
+                if fatalError == nil { fatalError = error }
+                lock.unlock()
+            }
+
+            func finish() throws -> [[CapabilityFixtureResult]] {
+                lock.lock()
+                defer { lock.unlock() }
+                if let fatalError { throw fatalError }
+                return results.map { $0.compactMap { $0 } }
+            }
+        }
+
+        let collector = LockedResults(counts: packages.map { $0.fixtures.count })
+
+        let evaluateOne: @Sendable (Int) -> Void = { flatIndex in
+            let item = workItems[flatIndex]
+            let package = packages[item.packageIndex]
+            let fixture = package.fixtures[item.fixtureIndex]
             guard supportedModes.contains(fixture.mode) else {
-                results.append(
+                collector.store(
                     CapabilityFixtureResult(
                         name: fixture.name,
                         mode: fixture.mode,
                         passed: false,
                         detail: "Unsupported fixture mode '\(fixture.mode)'."
-                    )
+                    ),
+                    pkg: item.packageIndex,
+                    fix: item.fixtureIndex
                 )
-                continue
+                return
             }
 
             let mergedParams = mergedFixtureParameters(
@@ -303,17 +356,20 @@ public actor SiteCapabilityStore {
             do {
                 evaluated = try transformEvaluator(package.moduleSource, envelope)
             } catch let sandboxError as EngramSandboxError where sandboxError == .unavailable {
-                throw sandboxError
+                collector.recordFatal(sandboxError)
+                return
             } catch {
-                results.append(
+                collector.store(
                     CapabilityFixtureResult(
                         name: fixture.name,
                         mode: fixture.mode,
                         passed: false,
                         detail: error.localizedDescription
-                    )
+                    ),
+                    pkg: item.packageIndex,
+                    fix: item.fixtureIndex
                 )
-                continue
+                return
             }
 
             let check = verifyFixtureOutput(
@@ -322,27 +378,47 @@ public actor SiteCapabilityStore {
                 expectedOutput: fixture.expectedOutput,
                 expectedInspectedCount: fixture.expectedInspectedCount
             )
-            if check.passed {
-                passedCount += 1
-            }
-            results.append(
+            collector.store(
                 CapabilityFixtureResult(
                     name: fixture.name,
                     mode: fixture.mode,
                     passed: check.passed,
                     detail: check.detail
-                )
+                ),
+                pkg: item.packageIndex,
+                fix: item.fixtureIndex
             )
         }
 
-        return CapabilityGradeReport(
-            id: package.manifest.id,
-            revisionDigest: package.revisionDigest,
-            passed: passedCount == package.fixtures.count,
-            totalFixtures: package.fixtures.count,
-            passedFixtures: passedCount,
-            results: results
-        )
+        if workItems.count > 1 {
+            DispatchQueue.concurrentPerform(iterations: workItems.count, execute: evaluateOne)
+        } else if workItems.count == 1 {
+            evaluateOne(0)
+        }
+
+        let perPackageResults = try collector.finish()
+        return packages.enumerated().map { idx, package in
+            let results = perPackageResults[idx]
+            guard !package.fixtures.isEmpty else {
+                return CapabilityGradeReport(
+                    id: package.manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    passed: false,
+                    totalFixtures: 0,
+                    passedFixtures: 0,
+                    results: []
+                )
+            }
+            let passedCount = results.filter(\.passed).count
+            return CapabilityGradeReport(
+                id: package.manifest.id,
+                revisionDigest: package.revisionDigest,
+                passed: passedCount == package.fixtures.count,
+                totalFixtures: package.fixtures.count,
+                passedFixtures: passedCount,
+                results: results
+            )
+        }
     }
 
     // MARK: - Catalog Management (`list`, `inspect`, `install`)

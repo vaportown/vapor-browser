@@ -156,29 +156,65 @@ public enum BuiltInCapabilities {
             preconditionFailure("Invalid BuiltInCapabilities/catalog.json schemaVersion or empty catalog.")
         }
 
-        var ordered: [CapabilityPackage] = []
-        ordered.reserveCapacity(index.capabilities.count)
-        var byId: [String: CapabilityPackage] = [:]
-        byId.reserveCapacity(index.capabilities.count)
+        final class LockedSlots: @unchecked Sendable {
+            private let lock = NSLock()
+            private var slots: [CapabilityPackage?]
+            private var firstFailure: String?
 
-        for rawId in index.capabilities {
+            init(count: Int) {
+                self.slots = Array(repeating: nil, count: count)
+            }
+
+            func store(_ pkg: CapabilityPackage, at idx: Int) {
+                lock.lock()
+                slots[idx] = pkg
+                lock.unlock()
+            }
+
+            func recordFailure(_ message: String) {
+                lock.lock()
+                if firstFailure == nil { firstFailure = message }
+                lock.unlock()
+            }
+
+            func finish() -> [CapabilityPackage] {
+                lock.lock()
+                defer { lock.unlock() }
+                if let firstFailure {
+                    preconditionFailure(firstFailure)
+                }
+                return slots.compactMap { $0 }
+            }
+        }
+
+        let rawIds = index.capabilities
+        let collector = LockedSlots(count: rawIds.count)
+        DispatchQueue.concurrentPerform(iterations: rawIds.count) { idx in
+            let rawId = rawIds[idx]
             do {
                 let capId = try CapabilityId(validating: rawId)
-                guard byId[capId.rawValue] == nil else {
-                    preconditionFailure("Duplicate built-in capability '\(capId.rawValue)' in catalog.json.")
-                }
                 let pkgDir = rootURL
                     .appendingPathComponent(capId.domain, isDirectory: true)
                     .appendingPathComponent(capId.rawValue, isDirectory: true)
                 let pkg = try CapabilityPackage.loadFromDirectory(pkgDir, source: .builtIn)
                 guard pkg.manifest.id == capId else {
-                    preconditionFailure("Built-in capability directory '\(capId.rawValue)' contains manifest id '\(pkg.manifest.id.rawValue)'.")
+                    collector.recordFailure("Built-in capability directory '\(capId.rawValue)' contains manifest id '\(pkg.manifest.id.rawValue)'.")
+                    return
                 }
-                ordered.append(pkg)
-                byId[capId.rawValue] = pkg
+                collector.store(pkg, at: idx)
             } catch {
-                preconditionFailure("Failed loading built-in capability '\(rawId)': \(error)")
+                collector.recordFailure("Failed loading built-in capability '\(rawId)': \(error)")
             }
+        }
+
+        let ordered = collector.finish()
+        var byId: [String: CapabilityPackage] = [:]
+        byId.reserveCapacity(ordered.count)
+        for pkg in ordered {
+            guard byId[pkg.manifest.id.rawValue] == nil else {
+                preconditionFailure("Duplicate built-in capability '\(pkg.manifest.id.rawValue)' in catalog.json.")
+            }
+            byId[pkg.manifest.id.rawValue] = pkg
         }
 
         return LoadedCatalog(ordered: ordered, byId: byId)
