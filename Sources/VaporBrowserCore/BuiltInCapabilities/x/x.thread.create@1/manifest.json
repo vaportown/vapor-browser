@@ -1,0 +1,115 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.thread.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/home",
+  "id": "x.thread.create@1",
+  "parameters": [
+    {
+      "name": "posts",
+      "required": true,
+      "summary": "Ordered JSON string array of 2 to 25 post texts to publish sequentially as an X thread.",
+      "type": "array"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "testId": "SideNav_NewTweet_Button"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "testId": "SideNav_NewTweet_Button"
+      },
+      "settleMs": 900
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "scopeSelector": "[aria-modal='true']",
+        "testId": "tweetTextarea_0"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "repeat_group",
+      "paramName": "posts",
+      "steps": [
+        {
+          "kind": "wait_for",
+          "locator": {
+            "scopeSelector": "[aria-modal='true']",
+            "testId": "tweetTextarea_{{index}}"
+          },
+          "timeoutMs": 6000
+        },
+        {
+          "kind": "fill",
+          "locator": {
+            "scopeSelector": "[aria-modal='true']",
+            "testId": "tweetTextarea_{{index}}"
+          },
+          "paramName": "item",
+          "settleMs": 350
+        },
+        {
+          "kind": "wait_for",
+          "locator": {
+            "scopeSelector": "[aria-modal='true']",
+            "testId": "addButton"
+          },
+          "timeoutMs": 4000,
+          "whenEquals": "false",
+          "whenParam": "isLast"
+        },
+        {
+          "kind": "click",
+          "locator": {
+            "scopeSelector": "[aria-modal='true']",
+            "testId": "addButton"
+          },
+          "settleMs": 500,
+          "whenEquals": "false",
+          "whenParam": "isLast"
+        }
+      ]
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "scopeSelector": "[aria-modal='true']",
+        "testId": "tweetButton"
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "scopeSelector": "[aria-modal='true']",
+        "testId": "tweetButton"
+      },
+      "settleMs": 2000
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Compose and publish a multi-post thread (2 to 25 posts) on X under a single human confirmation, then verify publication via readback.",
+  "writePreflightDomJS": "const deadline = Date.now() + 5000;\nwhile (Date.now() < deadline) {\n  if (document.querySelector('[data-testid=\"SideNav_NewTweet_Button\"]')) break;\n  await new Promise((r) => setTimeout(r, 120));\n}\nconst sideNavBtn = document.querySelector('[data-testid=\"SideNav_NewTweet_Button\"]');\nconst inlineComposer = document.querySelector('[data-testid=\"primaryColumn\"] [data-testid=\"tweetTextarea_0\"]');\nreturn {\n  url: location.href,\n  sideNavPostButtonPresent: Boolean(sideNavBtn),\n  inlineComposerPresent: Boolean(inlineComposer)\n};\n",
+  "writeReadbackDomJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst posts = Array.isArray(params && params.posts) ? params.posts : [];\nconst firstText = typeof posts[0] === 'string' ? posts[0].trim() : '';\nconst snippet = firstText.slice(0, 64);\nlet toastText = '';\nlet toastStatusUrl = '';\nlet composerError = '';\nlet matchingArticleId = '';\nlet matchingPermalink = '';\nlet matchingSnippet = '';\nlet modalStillOpen = false;\n\nconst errRe = /\\b(?:failed|error|duplicate|whoops|try again|exceeds|limit|character|something went wrong|could not|cannot|unable)\\b/i;\n\nfor (let attempt = 0; attempt < 8; attempt += 1) {\n  toastText = '';\n  toastStatusUrl = '';\n  composerError = '';\n  const alerts = Array.from(document.querySelectorAll('[data-testid=\"toast\"], [role=\"alert\"], [role=\"status\"]')).filter(isVisibleEl);\n  for (const box of alerts) {\n    const msg = String(box.innerText || box.textContent || '').trim();\n    if (!msg) continue;\n    if (!toastText) toastText = msg.slice(0, 240);\n    const statusAnchor = box.querySelector('a[href*=\"/status/\"]');\n    if (statusAnchor && !toastStatusUrl) {\n      const rawHref = statusAnchor.getAttribute('href') || '';\n      toastStatusUrl = rawHref.startsWith('http') ? rawHref : ('https://x.com' + rawHref);\n    }\n    if (!/\\byour posts? (?:was|were) sent\\b/i.test(msg) && errRe.test(msg)) {\n      composerError = msg.slice(0, 240);\n    }\n  }\n  const modalEditor = document.querySelector('[aria-modal=\"true\"] [data-testid=\"tweetTextarea_0\"]');\n  modalStillOpen = Boolean(modalEditor && isVisibleEl(modalEditor));\n\n  matchingArticleId = '';\n  matchingPermalink = '';\n  matchingSnippet = '';\n  if (snippet.length > 0) {\n    const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]')).slice(0, 25);\n    for (const article of articles) {\n      const textEl = article.querySelector('[data-testid=\"tweetText\"]');\n      const body = textEl ? String(textEl.innerText || textEl.textContent || '').trim() : '';\n      if (body && body.includes(snippet)) {\n        matchingSnippet = body.slice(0, 200);\n        const anchor = article.querySelector('a[href*=\"/status/\"]');\n        const href = anchor ? String(anchor.getAttribute('href') || '') : '';\n        const m = href.match(/\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)/);\n        if (m) {\n          matchingArticleId = m[2];\n          matchingPermalink = 'https://x.com/' + m[1] + '/status/' + m[2];\n        }\n        break;\n      }\n    }\n  }\n\n  if (composerError || toastStatusUrl || matchingArticleId || (/\\byour posts? (?:was|were) sent\\b/i.test(toastText) && !modalStillOpen)) {\n    break;\n  }\n  await new Promise((r) => setTimeout(r, 250));\n}\n\nreturn {\n  url: location.href,\n  toastText,\n  toastStatusUrl,\n  composerError,\n  modalStillOpen,\n  matchingArticleId,\n  matchingPermalink,\n  matchingSnippet\n};\n"
+}

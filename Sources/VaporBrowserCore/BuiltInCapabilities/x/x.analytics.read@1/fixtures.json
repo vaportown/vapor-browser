@@ -1,0 +1,358 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "dailySeries": [
+        {
+          "bookmarks": 3,
+          "date": "2026-12-10",
+          "engagements": 24,
+          "follows": 4,
+          "impressions": 1200,
+          "likes": 12,
+          "postsCreated": 1,
+          "profileVisits": 5,
+          "quotes": 0,
+          "replies": 2,
+          "repliesCreated": 2,
+          "reposts": 2,
+          "shares": 0,
+          "unfollows": 1
+        },
+        {
+          "bookmarks": 2,
+          "date": "2026-12-11",
+          "engagements": 26,
+          "follows": 3,
+          "impressions": 800,
+          "likes": 18,
+          "postsCreated": 0,
+          "profileVisits": 2,
+          "quotes": 1,
+          "replies": 2,
+          "repliesCreated": 1,
+          "reposts": 0,
+          "shares": 1,
+          "unfollows": 0
+        }
+      ],
+      "metrics": {
+        "activeFollowers": 1150,
+        "activeVerifiedFollowers": 420,
+        "bookmarks": 5,
+        "engagementRatePercent": 2.5,
+        "engagements": 50,
+        "followersCount": 1400,
+        "follows": 7,
+        "impressions": 2000,
+        "likes": 30,
+        "mediaViews": 310,
+        "postsCreated": 1,
+        "profileVisits": 7,
+        "quotes": 1,
+        "quotesCreated": 0,
+        "replies": 4,
+        "repliesCreated": 3,
+        "reposts": 2,
+        "shares": 1,
+        "unfollows": 1,
+        "verifiedFollowerCount": 510,
+        "videoViews": 190
+      },
+      "previousMetrics": {
+        "bookmarks": 2,
+        "engagementRatePercent": 1.6,
+        "engagements": 16,
+        "follows": 5,
+        "impressions": 1000,
+        "likes": 10,
+        "mediaViews": 150,
+        "postsCreated": 1,
+        "profileVisits": 2,
+        "quotes": 0,
+        "quotesCreated": 0,
+        "replies": 1,
+        "repliesCreated": 0,
+        "reposts": 1,
+        "shares": 0,
+        "unfollows": 2,
+        "videoViews": 90
+      },
+      "range": "7d",
+      "source": "graphql"
+    },
+    "mode": "project_network",
+    "name": "graphql_overview_ok",
+    "params": {
+      "range": "7d"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "viewer_v2": {
+              "user_results": {
+                "result": {
+                  "__typename": "User",
+                  "author_follower_metrics": {
+                    "active_followers": "1140",
+                    "active_verified_followers": "420"
+                  },
+                  "current_time_series": [
+                    {
+                      "count": 1200,
+                      "engagement_type": "Displayed",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 12,
+                      "engagement_type": "Fav",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Reply",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Retweet",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 3,
+                      "engagement_type": "Bookmark",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 5,
+                      "engagement_type": "ProfilePic",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 4,
+                      "engagement_type": "Follow",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "Unfollow",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "TweetCreate",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "ReplyCreate",
+                      "timestamp": 1796860800000
+                    },
+                    {
+                      "count": 800,
+                      "engagement_type": "Displayed",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 18,
+                      "engagement_type": "Fav",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Reply",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "QuoteTweet",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Bookmark",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "Share",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "ProfilePic",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 3,
+                      "engagement_type": "Follow",
+                      "timestamp": 1796947200000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "ReplyCreate",
+                      "timestamp": 1796947200000
+                    }
+                  ],
+                  "legacy_current_metrics": [
+                    {
+                      "metric_values": [
+                        {
+                          "metric_type": "VideoViews",
+                          "metric_value": 190
+                        },
+                        {
+                          "metric_type": "MediaViews",
+                          "metric_value": 310
+                        }
+                      ]
+                    }
+                  ],
+                  "legacy_previous_metrics": [
+                    {
+                      "metric_values": [
+                        {
+                          "metric_type": "VideoViews",
+                          "metric_value": 90
+                        },
+                        {
+                          "metric_type": "MediaViews",
+                          "metric_value": 150
+                        }
+                      ]
+                    }
+                  ],
+                  "previous_totals": [
+                    {
+                      "count": 1000,
+                      "engagement_type": "Displayed",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 10,
+                      "engagement_type": "Fav",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "Reply",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "Retweet",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Bookmark",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "ProfilePic",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 5,
+                      "engagement_type": "Follow",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 2,
+                      "engagement_type": "Unfollow",
+                      "timestamp": 1796256000000
+                    },
+                    {
+                      "count": 1,
+                      "engagement_type": "TweetCreate",
+                      "timestamp": 1796256000000
+                    }
+                  ],
+                  "realtime_active_followers": {
+                    "active_count": 1150,
+                    "is_approximate": false
+                  },
+                  "relationship_counts": {
+                    "followers": 1400
+                  },
+                  "verified_follower_count": 510
+                }
+              }
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/hash/accountOverviewDailyQuery"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "schema_drift: Missing viewer_v2.user_results.result in accountOverviewDailyQuery."
+    },
+    "mode": "project_network",
+    "name": "graphql_schema_drift_bailout",
+    "params": {
+      "range": "7d"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "unexpected": true
+          }
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/hash/accountOverviewDailyQuery"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "dailySeries": [],
+      "metrics": {
+        "engagementRatePercent": 1.6,
+        "engagements": 366,
+        "impressions": 21800,
+        "profileVisits": 77
+      },
+      "previousMetrics": null,
+      "range": "7d",
+      "source": "dom"
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_odometer_strip_ok",
+    "params": {
+      "range": "7d"
+    },
+    "rawPayload": {
+      "hasPaywall": false,
+      "onAnalyticsPath": true,
+      "pageText": "Account overview 7D Impressions 21.8K 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 Engagement rate 1.6% 0 1 2 3 4 5 6 7 8 9 Engagements 366 0 1 2 3 4 5 6 7 8 9 Profile visits 77",
+      "pathname": "/i/account_analytics",
+      "url": "https://x.com/i/account_analytics"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "x_analytics_premium_required"
+    },
+    "mode": "project_dom",
+    "name": "dom_paywall_fails_closed",
+    "params": {
+      "range": "7d"
+    },
+    "rawPayload": {
+      "hasPaywall": true,
+      "onAnalyticsPath": true,
+      "pageText": "Upgrade to Premium to view analytics.",
+      "pathname": "/i/account_analytics",
+      "url": "https://x.com/i/account_analytics"
+    }
+  }
+]

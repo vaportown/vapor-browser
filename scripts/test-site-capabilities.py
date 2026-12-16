@@ -505,11 +505,13 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
   <script>
     let slotCount = 1;
     document.querySelector('[data-testid="add-slot-btn"]').addEventListener('click', () => {
-      const ta = document.createElement('textarea');
-      ta.setAttribute('data-testid', 'slot-' + slotCount);
-      ta.placeholder = 'Post ' + (slotCount + 1);
-      document.getElementById('slots').appendChild(ta);
-      slotCount += 1;
+      window.requestAnimationFrame(() => {
+        const ta = document.createElement('textarea');
+        ta.setAttribute('data-testid', 'slot-' + slotCount);
+        ta.placeholder = 'Post ' + (slotCount + 1);
+        document.getElementById('slots').appendChild(ta);
+        slotCount += 1;
+      });
     });
     document.querySelector('[data-testid="publish-thread-btn"]').addEventListener('click', () => {
       const values = Array.from(document.querySelectorAll('#slots textarea')).map((el) => el.value);
@@ -684,6 +686,11 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "x.profile.relations.read@1",
             "x.user.follow@1",
             "x.user.moderate@1",
+            "x.thread.create@1",
+            "x.analytics.read@1",
+            "x.lists.read@1",
+            "x.list.timeline.read@1",
+            "x.dm.request.respond@1",
             "linkedin.feed.read@1",
             "linkedin.post.read@1",
             "linkedin.profile.read@1",
@@ -2387,9 +2394,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         cli("op", "install", "--dir", str(repeat_dir))
 
         arch_list = json.loads(cli("op", "list", "--archetype", "social.thread").stdout)
-        assert [c["id"] for c in arch_list] == ["local.thread.repeat@1"], arch_list
+        assert [c["id"] for c in arch_list] == ["local.thread.repeat@1", "x.thread.create@1"], arch_list
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 6 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 7 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",

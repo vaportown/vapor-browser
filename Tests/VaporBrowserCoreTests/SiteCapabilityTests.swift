@@ -4098,7 +4098,7 @@ final class SiteCapabilityTests: XCTestCase {
             historyStore: historyStore
         )
         let allDm = try await store.list(domain: nil, archetype: "social.dm")
-        XCTAssertEqual(allDm.count, 6)
+        XCTAssertEqual(allDm.count, 7)
         XCTAssertTrue(allDm.allSatisfy { ($0.archetype ?? "").hasPrefix("social.dm.") })
 
         let xDmSend = try await store.list(domain: "x", archetype: "social.dm.send")
@@ -5073,6 +5073,203 @@ final class SiteCapabilityTests: XCTestCase {
             }
             if let tid = c.expectThreadId {
                 XCTAssertEqual(res["output"]?["threadId"], .string(tid), "\(c.label): \(res)")
+            }
+        }
+    }
+
+    func testXThreadsListsAnalyticsAndDmRequestRespondContracts() throws {
+        // Verify entryPath resolution and manifest contracts for the 5 new X capabilities.
+        let threadCap = BuiltInCapabilities.xThreadCreateV1
+        XCTAssertEqual(threadCap.manifest.archetype, "social.thread.create")
+        XCTAssertEqual(threadCap.manifest.safety, .writeConfirmed)
+        XCTAssertEqual(threadCap.manifest.parameters.first(where: { $0.name == "posts" })?.type, .array)
+
+        let analyticsCap = BuiltInCapabilities.xAnalyticsReadV1
+        XCTAssertEqual(analyticsCap.manifest.archetype, "social.analytics.read")
+        XCTAssertEqual(analyticsCap.manifest.parameters.first(where: { $0.name == "range" })?.allowedValues, ["7d", "2w", "4w", "3m", "1y"])
+
+        let listsCap = BuiltInCapabilities.xListsReadV1
+        XCTAssertEqual(listsCap.manifest.archetype, "social.lists.read")
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: listsCap.manifest, params: [:]),
+            "/i/lists"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: listsCap.manifest, params: ["handle": .string("example_org")]),
+            "/example_org/lists"
+        )
+
+        let listTlCap = BuiltInCapabilities.xListTimelineReadV1
+        XCTAssertEqual(listTlCap.manifest.archetype, "social.feed.read")
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: listTlCap.manifest, params: ["listId": .string("84839422")]),
+            "/i/lists/84839422"
+        )
+
+        let reqCap = BuiltInCapabilities.xDmRequestRespondV1
+        XCTAssertEqual(reqCap.manifest.archetype, "social.dm.request.respond")
+        XCTAssertEqual(reqCap.manifest.parameters.first(where: { $0.name == "action" })?.allowedValues, ["accept", "delete"])
+
+        // Batch QuickJS regression checks in parallel across all 5 capabilities + x.dm.inbox.read requests fix.
+        struct CaseItem: Sendable {
+            let label: String
+            let module: String
+            let input: JSONValue
+            let expectOk: Bool?
+            let expectStatus: String?
+            let expectReasonSub: String?
+            let expectIntField: (keyPath: [String], value: Int64)?
+        }
+
+        let cases: [CaseItem] = [
+            CaseItem(
+                label: "thread_rejects_over_25_posts",
+                module: threadCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.thread.create@1"),
+                    "params": .object(["posts": .array(Array(repeating: .string("Post"), count: 26))]),
+                    "payload": .object(["dom": .object(["sideNavPostButtonPresent": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "between 2 and 25",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "thread_readback_unknown_when_no_toast_or_match",
+                module: threadCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.thread.create@1"),
+                    "params": .object(["posts": .array([.string("One"), .string("Two")])]),
+                    "payload": .object(["domReadback": .object(["modalStillOpen": .bool(false), "toastText": .string(""), "composerError": .string("")])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "neither a confirmation toast",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "analytics_dom_does_not_treat_following_word_M_as_millions",
+                module: analyticsCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("x.analytics.read@1"),
+                    "params": .object(["range": .string("7d")]),
+                    "payload": .object([
+                        "onAnalyticsPath": .bool(true),
+                        "hasPaywall": .bool(false),
+                        "pageText": .string("Impressions 12.5K Engagements 366 Media Profile visits 42"),
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectIntField: (["output", "metrics", "engagements"], 366)
+            ),
+            CaseItem(
+                label: "lists_owned_scope_fails_closed_when_rest_unavailable",
+                module: listsCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("x.lists.read@1"),
+                    "params": .object(["scope": .string("owned")]),
+                    "payload": .object([
+                        "restOk": .bool(false),
+                        "restStatus": .int(429),
+                        "domContainerFound": .bool(true),
+                        "domCells": .array([.object(["text": .string("Subscribed List\n·10 members"), "href": .string("/i/lists/99")])]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "x_lists_owned_rest_unavailable",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "list_timeline_rejects_mismatched_page_list_id",
+                module: listTlCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("x.list.timeline.read@1"),
+                    "params": .object(["listId": .string("84839422")]),
+                    "payload": .object([
+                        "pageListId": .string("99999999"),
+                        "containerFound": .bool(true),
+                        "articles": .array([]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "list_page_mismatch",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "dm_request_rejects_colon_separated_conversation_id",
+                module: reqCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.dm.request.respond@1"),
+                    "params": .object(["conversationId": .string("100000001:400000004"), "action": .string("accept")]),
+                    "payload": .object(["dom": .object(["pageMatchesRequest": .bool(true), "promptPresent": .bool(true), "acceptButtonFound": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "hyphenated",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "dm_request_delete_unknown_when_still_listed",
+                module: reqCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.dm.request.respond@1"),
+                    "params": .object(["conversationId": .string("100000001-400000004"), "action": .string("delete"), "actionMode": .string("delete")]),
+                    "payload": .object(["domReadback": .object(["promptStillPresent": .bool(false), "requestItemStillListed": .bool(true), "emptyStatePresent": .bool(false), "onRequestConversationUrl": .bool(true)])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "could not be confirmed",
+                expectIntField: nil
+            ),
+        ]
+
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            var map: [String: Result<JSONValue, Error>] = [:]
+            func set(_ k: String, _ v: Result<JSONValue, Error>) {
+                lock.lock()
+                map[k] = v
+                lock.unlock()
+            }
+        }
+        let box = Box()
+        DispatchQueue.concurrentPerform(iterations: cases.count) { idx in
+            let c = cases[idx]
+            do {
+                box.set(c.label, .success(try EngramSandbox.transform(module: c.module, input: c.input)))
+            } catch {
+                box.set(c.label, .failure(error))
+            }
+        }
+        for c in cases {
+            let res = try XCTUnwrap(box.map[c.label]).get()
+            if let expectOk = c.expectOk {
+                XCTAssertEqual(res["ok"], .bool(expectOk), "\(c.label): \(res)")
+            }
+            if let expectStatus = c.expectStatus {
+                XCTAssertEqual(res["status"], .string(expectStatus), "\(c.label): \(res)")
+            }
+            if let sub = c.expectReasonSub {
+                XCTAssertTrue((res["reason"]?.stringValue ?? "").contains(sub), "\(c.label): \(res)")
+            }
+            if let intCheck = c.expectIntField {
+                var cur: JSONValue? = res
+                for key in intCheck.keyPath {
+                    cur = cur?[key]
+                }
+                XCTAssertEqual(cur, .int(intCheck.value), "\(c.label): \(res)")
             }
         }
     }

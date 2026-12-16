@@ -506,6 +506,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         attachments: [CapabilityAttachment]
     ) async throws -> Int {
         var usedFilePickerSuppression = false
+        await installOffscreenAnimationPump(tabId: tabId, incrementDepth: true)
         do {
             let executedCount = try await executeStepsLoop(
                 tabId: tabId,
@@ -519,11 +520,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             if usedFilePickerSuppression {
                 await cleanupFilePickerSuppression(tabId: tabId)
             }
+            await cleanupOffscreenAnimationPump(tabId: tabId)
             return executedCount
         } catch {
             if usedFilePickerSuppression {
                 await cleanupFilePickerSuppression(tabId: tabId)
             }
+            await cleanupOffscreenAnimationPump(tabId: tabId)
             throw error
         }
     }
@@ -579,6 +582,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
                 }
                 _ = try await engine.navigate(tabId: tabId, url: destination)
+                await installOffscreenAnimationPump(tabId: tabId, incrementDepth: false)
                 if let settleMs = step.settleMs, settleMs > 0 {
                     try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
                 }
@@ -787,6 +791,28 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
         }
         return executedCount
+    }
+
+    private func installOffscreenAnimationPump(tabId: String, incrementDepth: Bool) async {
+        _ = try? await engine.withBusyTab(tabId: tabId) { tab in
+            _ = try? await tab.webView.callAsyncJavaScript(
+                Self.installOffscreenAnimationPumpJS,
+                arguments: ["incrementDepth": incrementDepth],
+                in: nil,
+                contentWorld: .page
+            )
+        }
+    }
+
+    private func cleanupOffscreenAnimationPump(tabId: String) async {
+        _ = try? await engine.withBusyTab(tabId: tabId) { tab in
+            _ = try? await tab.webView.callAsyncJavaScript(
+                Self.cleanupOffscreenAnimationPumpJS,
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            )
+        }
     }
 
     private func cleanupFilePickerSuppression(tabId: String) async {
@@ -1453,6 +1479,75 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     // MARK: - JavaScript Payloads
+
+    private static let installOffscreenAnimationPumpJS = """
+    if (window.__vaporOffscreenRaf) {
+      if (incrementDepth) {
+        window.__vaporOffscreenRaf.depth += 1;
+      }
+      return true;
+    }
+    const origRAF = window.requestAnimationFrame.bind(window);
+    const origCAF = window.cancelAnimationFrame.bind(window);
+    const pending = new Map();
+    let nextId = 800000000;
+    const nowTs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+    window.requestAnimationFrame = function(cb) {
+      if (typeof cb !== 'function') return 0;
+      const id = ++nextId;
+      let fired = false;
+      const run = (ts) => {
+        if (fired) return;
+        fired = true;
+        const entry = pending.get(id);
+        pending.delete(id);
+        if (entry && entry.timerId !== null) {
+          clearTimeout(entry.timerId);
+        }
+        cb(typeof ts === 'number' ? ts : nowTs());
+      };
+      const nativeId = origRAF(run);
+      const timerId = (document.visibilityState === 'hidden' && pending.size < 256)
+        ? setTimeout(() => {
+            if (!fired) {
+              try { origCAF(nativeId); } catch (_) {}
+              run(nowTs());
+            }
+          }, 20)
+        : null;
+      pending.set(id, { nativeId, timerId });
+      return id;
+    };
+    window.cancelAnimationFrame = function(id) {
+      const entry = pending.get(id);
+      if (entry) {
+        pending.delete(id);
+        if (entry.timerId !== null) clearTimeout(entry.timerId);
+        try { origCAF(entry.nativeId); } catch (_) {}
+        return;
+      }
+      origCAF(id);
+    };
+    window.__vaporOffscreenRaf = { depth: 1, origRAF, origCAF, pending };
+    return true;
+    """
+
+    private static let cleanupOffscreenAnimationPumpJS = """
+    const state = window.__vaporOffscreenRaf;
+    if (!state) return true;
+    state.depth -= 1;
+    if (state.depth > 0) return true;
+    for (const entry of state.pending.values()) {
+      if (entry.timerId !== null) clearTimeout(entry.timerId);
+    }
+    state.pending.clear();
+    window.requestAnimationFrame = state.origRAF;
+    window.cancelAnimationFrame = state.origCAF;
+    delete window.__vaporOffscreenRaf;
+    return true;
+    """
 
     private static let subjectProbeJS = """
     const isVisible = (el) => {

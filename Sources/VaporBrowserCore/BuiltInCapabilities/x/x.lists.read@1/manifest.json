@@ -1,0 +1,64 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.lists.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/{{handle}}/lists",
+      "whenParamPresent": "handle"
+    }
+  ],
+  "entryPathTemplate": "/i/lists",
+  "id": "x.lists.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": false,
+      "summary": "Optional X handle without @ whose lists to inspect; omit for the signed-in user's lists.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "all",
+        "owned"
+      ],
+      "defaultValue": "all",
+      "name": "scope",
+      "required": false,
+      "summary": "Whether to return all owned and subscribed lists (all) or only owned lists (owned).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 50,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of lists to return (1-100).",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const readCookie = (name) => {\n  const m = document.cookie.match(new RegExp('(?:^|;\\\\s*)' + name + '=([^;]+)'));\n  if (!m || !m[1]) return '';\n  let raw = m[1];\n  if (raw.length >= 2 && raw.startsWith('\"') && raw.endsWith('\"')) {\n    raw = raw.slice(1, -1);\n  }\n  try { return decodeURIComponent(raw); } catch (_) { return raw; }\n};\nconst resolveXPublicClientHeader = async () => {\n  try {\n    const scripts = Array.from(document.querySelectorAll('script[src]'))\n      .map((s) => s.src || '')\n      .filter((u) => /^https:\\/\\/abs\\.twimg\\.com\\/responsive-web\\/client-web\\/main\\.[a-z0-9]+\\.js/i.test(u));\n    for (const src of scripts.slice(0, 3)) {\n      const resp = await fetch(src, { credentials: 'omit' });\n      if (!resp.ok) continue;\n      const body = await resp.text();\n      const match = body.match(/Bearer\\s+(AAAAA[A-Za-z0-9%_=-]{60,160})/)\n        || body.match(/[\"'`](AAAAA[A-Za-z0-9%_=-]{60,160})[\"'`]/);\n      if (match && match[1]) {\n        return 'Bearer ' + match[1];\n      }\n    }\n  } catch (_) {}\n  return '';\n};\nconst buildXApiHeaders = async () => {\n  const ct0 = readCookie('ct0');\n  const auth = await resolveXPublicClientHeader();\n  if (!ct0 || !auth) return null;\n  return {\n    'authorization': auth,\n    'x-csrf-token': ct0,\n    'x-twitter-auth-type': 'OAuth2Session',\n    'x-twitter-active-user': 'yes',\n    'accept': '*/*'\n  };\n};\nconst cleanHandle = (raw) => String(raw || '').trim()\n  .replace(/^https?:\\/\\/(?:www\\.)?(?:x|twitter)\\.com\\//i, '')\n  .replace(/^@+/, '')\n  .split(/[/?#]/)[0] || '';\nconst rawHandle = String((params && params.handle) || '').trim();\nconst handle = rawHandle ? cleanHandle(rawHandle) : '';\nif (rawHandle && !/^[A-Za-z0-9_]{1,30}$/.test(handle)) {\n  return { invalidHandle: true, handle: rawHandle };\n}\nconst scope = String((params && params.scope) || 'all').trim().toLowerCase();\nlet restOk = false;\nlet restStatus = 0;\nlet restLists = [];\nlet nextCursor = null;\n\nconst headers = await buildXApiHeaders();\nif (headers) {\n  try {\n    const endpoint = scope === 'owned'\n      ? ('/i/api/1.1/lists/ownerships.json?count=100' + (handle ? ('&screen_name=' + encodeURIComponent(handle)) : ''))\n      : ('/i/api/1.1/lists/list.json' + (handle ? ('?screen_name=' + encodeURIComponent(handle)) : ''));\n    const resp = await fetch(endpoint, { credentials: 'include', headers });\n    restStatus = resp.status;\n    if (resp.ok) {\n      const data = await resp.json().catch(() => null);\n      const rawArr = Array.isArray(data)\n        ? data\n        : (data && Array.isArray(data.lists) ? data.lists : null);\n      if (rawArr) {\n        restOk = true;\n        if (data && !Array.isArray(data) && data.next_cursor_str && data.next_cursor_str !== '0') {\n          nextCursor = String(data.next_cursor_str);\n        }\n        restLists = rawArr.slice(0, 150).map((item) => {\n          const u = (item && item.user && typeof item.user === 'object') ? item.user : {};\n          return {\n            id_str: String((item && (item.id_str || item.id)) || '').trim(),\n            name: String((item && item.name) || '').trim(),\n            description: String((item && item.description) || '').trim(),\n            mode: String((item && item.mode) || 'public').trim().toLowerCase(),\n            member_count: Number((item && item.member_count) || 0),\n            subscriber_count: Number((item && item.subscriber_count) || 0),\n            following: Boolean(item && item.following),\n            created_at: String((item && item.created_at) || '').trim(),\n            owner_handle: String(u.screen_name || '').trim(),\n            owner_name: String(u.name || '').trim(),\n            owner_id: String(u.id_str || u.id || '').trim()\n          };\n        });\n      }\n    }\n  } catch (_) {}\n}\n\nconst col = document.querySelector('[data-testid=\"primaryColumn\"], main[role=\"main\"]');\nconst domCells = col ? Array.from(col.querySelectorAll('[data-testid=\"listCell\"]')).slice(0, 100).map((cell) => {\n  const link = cell.querySelector('a[href*=\"/i/lists/\"]') || cell.closest('a[href*=\"/i/lists/\"]');\n  return {\n    href: link ? String(link.getAttribute('href') || '') : '',\n    text: String(cell.innerText || cell.textContent || '').trim().slice(0, 240)\n  };\n}) : [];\n\nreturn {\n  url: location.href,\n  handle,\n  scope,\n  restOk,\n  restStatus,\n  restLists,\n  nextCursor,\n  domContainerFound: Boolean(col),\n  domEmptyState: Boolean(col && col.querySelector('[data-testid=\"emptyState\"]')),\n  domCells\n};\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'], main[role='main'], body"
+      },
+      "settleMs": 1200,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Read owned and subscribed X Lists for the signed-in user or a specified handle via same-origin X Lists REST with DOM fallback."
+}

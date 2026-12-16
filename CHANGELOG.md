@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.2
+
+- Add X threads, analytics, lists, and DM request capabilities: `x.thread.create@1` (multi-post threads of 2 to 25 posts under a single confirmation via `repeat_group`), `x.analytics.read@1` (overview metrics, daily time series, and follower counts for `7d`, `2w`, `4w`, `3m`, and `1y` via passive GraphQL tap with odometer-cleaned DOM fallback), `x.lists.read@1` (owned and subscribed lists via same-origin Lists REST with DOM fallback), `x.list.timeline.read@1` (posts from a specific X List via GraphQL tap and DOM fallback), and `x.dm.request.respond@1` (`accept` or `delete` a pending XChat message request after PIN and prompt verification).
+- Fix `x.dm.inbox.read@1` with `tab: "requests"` to scope XChat Shadow DOM extraction strictly to `dm-message-requests` (`dm-message-request-item-*`) and emit `/i/chat/requests/<id>` URLs instead of reading trusted inbox items.
+- Pump `requestAnimationFrame` on hidden offscreen tabs during site capability UI macro execution in `WebKitCapabilities` so animated route modals hydrate reliably without showing a window.
+
 ## 0.10.1
 
 - Add LinkedIn analytics, company posts, and saved-items capabilities: `linkedin.analytics.read@1` (personal creator overview, content, and audience analytics plus administered company page content, visitor, and follower analytics via `companyId`), `linkedin.company.posts.read@1` (published organic company page posts and engagement metrics, excluding in-app promo banners), and `linkedin.saved.read@1` (saved posts and articles from `/my-items/saved-posts/`).

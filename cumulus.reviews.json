@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.1 LinkedIn analytics, company posts, saved posts, and new-recipient DM capabilities while keeping setup-agents install/uninstall rules unchanged; AgentSetupTests and SnapshotTests passed.",
-    "fingerprint": "9dd31ce3ceea7300e7b27cb92769ee32ab45c3984f1bbf216995a907b9126cb6"
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.2 X threads, analytics, lists, and DM request capabilities while keeping setup-agents install/uninstall rules unchanged; AgentSetupTests and SnapshotTests passed.",
+    "fingerprint": "90c6b764b173713a0c4a5b46ab8b6c1f47af47b0268f3e190ece0b8d8a813548"
   },
   "browser.tab-limits": {
     "assessment": "supported",
