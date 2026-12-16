@@ -747,6 +747,26 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertTrue(helperFooter.noticeLabel.isHidden)
         let hiddenChoice = try await silentFrame("document.querySelector('button').hidden = true;")
         XCTAssertTrue(hiddenChoice)
+        // Keep the delegated frame in place as the page changes its choices.
+        for (markup, needsHelp) in [
+            ("<div inert><button>Continue</button></div>", true),
+            ("<div style='opacity:0'><button>Continue</button></div>", true),
+            ("<button style='width:0;height:0;padding:0;border:0'>Continue</button>", true),
+            ("<button disabled>Continue</button>", true),
+            ("<details><summary>Other sign-in options</summary></details>", false),
+            ("<textarea></textarea>", false),
+            ("<span role='link' tabindex='0'>Try another way</span>", false)
+        ] {
+            let result = try await silentFrame("""
+                document.getElementById('option')?.remove();
+                const option = document.createElement('div');
+                option.id = 'option';
+                option.innerHTML = "\(markup)";
+                document.body.appendChild(option);
+                """)
+            XCTAssertEqual(result, needsHelp, markup)
+        }
+        _ = try await webView.evaluateJavaScript("document.getElementById('option').remove()")
         handoff.returnToAgent()
         await handoff.refreshEmbeddedSignIn(on: webView)
         XCTAssertTrue(helperFooter.noticeLabel.isHidden)

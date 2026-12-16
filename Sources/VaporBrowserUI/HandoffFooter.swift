@@ -583,7 +583,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let editing = isLinkEntryVisible
         let sharing = phoneStatus != nil
         let active = isHandoffActive && !editing && !sharing
-        let showNotice = active && !isPicking && (isWebAuthnBlocked || embeddedSignIn)
+        let showNotice = active && !isPicking && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation))
         if showNotice, let webAuthnNotice {
             let back = canGoBack && onBack != nil && allowsNavigation && webAuthnNotice == .frame
                 ? " Choose Back (⌘[) to return to the previous page." : ""

@@ -407,10 +407,15 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     })();
     if (!hint || !delegated) return delegated;
     // A page offering other sign-in choices needs no extra prompt.
-    for (const action of document.querySelectorAll('a[href],button,[role="button"],input:not([type="hidden"]),select')) {
-      if (action.matches(':disabled,[aria-disabled="true"]') || !action.getClientRects().length) continue;
-      const style = getComputedStyle(action);
-      if (style.visibility === 'visible' && style.opacity !== '0') return false;
+    const choices = 'a[href],button,summary,textarea,select,input:not([type="hidden"]),[role="button"],[role="link"]';
+    for (const action of document.querySelectorAll(choices)) {
+      if (action.matches(':disabled') || action.closest('[inert],[aria-disabled="true"]')) continue;
+      const bounds = action.getBoundingClientRect();
+      if (!bounds.width || !bounds.height || getComputedStyle(action).visibility !== 'visible') continue;
+      // Opacity applies to the whole subtree without being inherited.
+      let el = action;
+      while (el && getComputedStyle(el).opacity !== '0') el = el.parentElement;
+      if (!el) return false;
     }
     return true;
     """

@@ -294,6 +294,12 @@ final class HandoffLayoutTests: XCTestCase {
             window.contentView?.layoutSubtreeIfNeeded()
             XCTAssertFalse(footer.backButton.isHidden)
             XCTAssertTrue(footer.noticeLabel.stringValue.contains("Back (⌘[)"))
+            footer.navigationSuspended = true
+            XCTAssertTrue(footer.backButton.isHidden)
+            XCTAssertTrue(footer.noticeLabel.isHidden)
+            footer.navigationSuspended = false
+            XCTAssertFalse(footer.noticeLabel.isHidden)
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("Back (⌘[)"))
             assertTextFullyVisible(footer)
             assertActionsInside(footer)
             try captureFooter(footer, name: "footer-embedded-\(width).png")
@@ -318,6 +324,9 @@ final class HandoffLayoutTests: XCTestCase {
         window.contentView?.layoutSubtreeIfNeeded()
         footer.showEmbeddedSignInHelp(true)
         XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
+        footer.navigationSuspended = true
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        footer.navigationSuspended = false
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("isn't saved in this profile"))
         XCTAssertFalse(footer.openExternalButton.isHidden)
         assertTextFullyVisible(footer)
