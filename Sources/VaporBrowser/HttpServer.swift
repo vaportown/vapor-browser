@@ -450,6 +450,8 @@ final class VaporHttpServer: @unchecked Sendable {
     // MARK: - Routing
 
     private func route(_ request: HTTPRequest) async -> HTTPResponse {
+        let dispatcher = self.dispatcher.forClient(
+            SessionBrowserClient(loopback: admission.isLoopbackOnly, headers: request.headers))
         let cleanPath = request.path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? request.path
 
         if request.method == "OPTIONS" {

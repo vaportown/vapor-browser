@@ -8,6 +8,8 @@ public enum SessionCommand: String, CaseIterable, Sendable {
     case search = "history_search"
     case request = "request_handoff"
     case status = "handoff_status"
+    case pick
+    case context
 
     var toolName: String { "browser_" + rawValue }
 
@@ -17,6 +19,14 @@ public enum SessionCommand: String, CaseIterable, Sendable {
         let required: [String]
         let description: String
         switch self {
+        case .pick:
+            description = "Ask the person to point to an element on this Mac. Wait for a reviewed selector or cancellation. Selection does not authorize a click."
+            required = ["tabId", "message"]
+            properties = ["tabId": string, "message": string]
+        case .context:
+            description = "List tabs linked to this Vapor session or resolve the document or selection ID from a prompt. Confirm the page before acting."
+            required = []
+            properties = ["id": string]
         case .search:
             description = "Search local visits by words or meaning. Supply one named agent profile, or desktop: true for human browsing. Results include page metadata and session provenance."
             required = ["query"]
@@ -64,6 +74,11 @@ public enum SessionCommand: String, CaseIterable, Sendable {
             return try .searchHistory(query: text("query"), profile: profile, desktop: desktop,
                                       limit: integer("limit", fallback: 30, range: 1...100),
                                       offset: integer("offset", fallback: 0, range: 0...Int.max))
+        case .pick: return try .pickElement(tabId: text("tabId", max: 128), message: text("message"))
+        case .context:
+            let id = try args["id"].map { _ in try text("id", max: 36) }
+            if let id, UUID(uuidString: id) == nil { throw error("Expected a Browser context ID.") }
+            return .sessionContext(id: id)
         case .request: return try .requestHandoff(tabId: text("tabId", max: 128), message: text("message"))
         case .status:
             let id = try text("id", max: 64)
@@ -76,18 +91,24 @@ public enum SessionCommand: String, CaseIterable, Sendable {
 extension SessionCommand {
     public static func parseCLI(group: String, args: [String]) throws -> DaemonCommand {
         let operation: Self
-        let usage = WorkflowArgumentError(detail: group == "history"
-            ? "Usage: vapor-browser history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]"
-            : "Usage: vapor-browser handoff request <tabId> --message <instruction> | handoff status <id>")
+        let help = switch group {
+        case "pick": "Usage: vapor-browser pick <tabId> --message <question>"
+        case "context": "Usage: vapor-browser context [id]"
+        case "history": "Usage: vapor-browser history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]"
+        default: "Usage: vapor-browser handoff request <tabId> --message <instruction> | handoff status <id>"
+        }
+        let usage = WorkflowArgumentError(detail: help)
         switch (group, args.first) {
         case ("history", "search"): operation = .search
         case ("handoff", "request"): operation = .request
         case ("handoff", "status"): operation = .status
+        case ("pick", _): operation = .pick
+        case ("context", _): operation = .context
         default: throw usage
         }
         var fields: [String: JSONValue] = [:]
         var positional: [String] = []
-        var options = args.dropFirst()
+        var options = args.dropFirst(operation == .pick || operation == .context ? 0 : 1)
         while let token = options.popFirst() {
             guard token.hasPrefix("--") else { positional.append(token); continue }
             let parts = token.dropFirst(2).split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -103,8 +124,9 @@ extension SessionCommand {
                 fields[key] = .int(n)
             } else { fields[key] = .string(value) }
         }
+        if operation == .context, positional.isEmpty && fields.isEmpty { return .sessionContext(id: nil) }
         guard positional.count == 1 else { throw usage }
-        let key = operation == .search ? "query" : (operation == .request ? "tabId" : "id")
+        let key = operation == .search ? "query" : (operation == .request || operation == .pick ? "tabId" : "id")
         guard fields[key] == nil else { throw usage }
         fields[key] = .string(positional[0])
         return try operation.command(fields)

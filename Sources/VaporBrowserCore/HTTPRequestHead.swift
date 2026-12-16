@@ -26,7 +26,7 @@ public struct HTTPRequestHead: Sendable, Equatable {
     /// Headers whose value drives admission or framing. A second copy is how one parser is made
     /// to disagree with another, so a duplicate is refused instead of resolved.
     static let singletonHeaders: Set<String> = [
-        "host", "origin", "authorization", "content-length", "transfer-encoding", "sec-fetch-site",
+        "host", "origin", "authorization", "content-length", "transfer-encoding", "sec-fetch-site", SessionBrowserClient.header.lowercased(),
     ]
 
     private static let delimiter = Data("\r\n\r\n".utf8)

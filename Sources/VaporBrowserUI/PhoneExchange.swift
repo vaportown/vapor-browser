@@ -22,6 +22,7 @@ final class PhoneExchange {
     private(set) var stopped = false
     private(set) var returnedToAgent = false
     var isOpen: Bool { offer?.isOpen == true }
+    var hasOffer: Bool { !stopped && offer?.valid(at: now()) == true }
     var pairing: Bool { invitationUntil != nil }
 
     init(host: TabHost, wall: @escaping () -> Date = Date.init,

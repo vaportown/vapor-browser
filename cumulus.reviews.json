@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Replayed the 15 mapped goals using the verified vlint 0.9.2 package. On the 0.9.2 Browser sources at e06b405, the desktop and handoff commands passed 10 and 22 tests, covering 49 steps and 40 PNGs. Inspected the cookie details and session history beside the preceding captures. Separate fixture dates preserve visit order. A second desktop run matched 20 of 21 PNGs, including all three history states. The cookie detail shows WebKit expiry and the time of the first observation.",
-    "fingerprint": "0053e08a5af74fc49bfdd4e222a18bd69fc369f1de3c6896c3b026644b2ba376"
+    "date": "2026-12-16",
+    "evidence": "At 5cdea53, vlint 0.9.2 mapped 16 journeys and 54 steps. Both replay commands passed offscreen. The two sets of 21 PNGs matched the map exactly. The native picker tested initial hover, review at 560 points, a replaced control, and cancellation. The tab and handoff checks retained their prior captures.",
+    "fingerprint": "a55c5198df13081d1404ac16bf983b5772b49ce3fc7009db6d238aa6c350e28e"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -55,9 +55,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At e3d9845, open and browser_open reach the ledger and WebKitEngine. It caches named stores by profile and creates a nonpersistent store per temporary tab. Both diagram themes and the skill agree. Swift matched UUIDv5 for 262 synthetic names, including work, padded work, and staging. Eleven store, handoff, ledger, and dispatcher tests and the private login fixture passed. The default local address can start the daemon. Service installation configures a LaunchAgent. In Bash and Zsh, a loopback fixture received login for tab_37 and snapshot, click (@e7, epoch 3), and show for tab_94. After separating the large snapshot example, the 0.9.3 CLI repeated all six calls in each shell.",
-    "fingerprint": "53dc72576adb4a07cf884c72e93180ccd80770d4f971760223d02d4401fd5326"
+    "date": "2026-12-16",
+    "evidence": "At 5cdea53, LoginHandoff opens a persistent tab and passes the returned ID to show. The private login fixture, StoreIdTests, LifecycleTests, and dispatcher tests passed. Three synthetic WebKit tabs confirmed that work and padded work share a UUIDv5 while staging has its own. A fresh ref and epoch updated the second tab. Both diagrams and the skill match WebKitEngine and the per-tab temporary store.",
+    "fingerprint": "22e9d3ec1f5a6d81439ba24f6ac6e7ff8ede911316b6b017ac0243d540960ba8"
   },
   "browser.review": {
     "assessment": "supported",
@@ -80,20 +80,20 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated shippedSkillDigests for 0.9.10 with byte-identical SKILL.md and VaporSkillDocument.markdown; AgentSetupTests passed.",
-    "fingerprint": "dd8706587ed9fa6e6634b0b5462be7faa410181333e613bbd5d3d5bb5e80b0ef"
+    "evidence": "At 5cdea53, AgentSetupTests and SnapshotTests passed, including blocked paths, prior skills, edited rules, symlinks, and hard links. The embedded skill matched SKILL.md. In an isolated home with custom Claude and Codex paths, preview left all files alone, setup replaced the previous skill, Antigravity used always_on, and uninstall preserved manual edits. A second run removed the unedited copies.",
+    "fingerprint": "5a316865e00a447372c235bf0eaee987e414685ed6bd751ff0e53ba2976d5bb4"
   },
   "browser.tab-limits": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "Compared main.swift, HttpServer.swift, Lifecycle.swift, WebKitEngine.swift, and HandoffSession.swift with README, skill, and AGENTS at 11b7c04 plus the phone handoff changes. Defaults match loopback port 7846, 16 tabs, and 30 minutes. All 15 LifecycleTests passed, including capacity, minimized tabs, handoffs, and both pressure levels with zero and positive timeouts. In an isolated replay the engine refused a held tab, then released both busy counts and refreshed activity after a nested command failed.",
-    "fingerprint": "330522020c897cc1846b498d57818b5774be40ebfb864db0f5dafdcfc9cc5b59"
+    "date": "2026-12-16",
+    "evidence": "At 5cdea53, serve, TabReaperPolicy, and the embedded skill agree on 127.0.0.1 port 7846, 16 tabs, and a 30-minute timeout. LifecycleTests passed for capacity, idle expiry, zero timeout, minimized and busy tabs, and both pressure levels. WebKitEngine tracks a selection as an active handoff until completion or cancellation. The picker tests also covered interruption.",
+    "fingerprint": "4f3ced432944c15c3ab05acda80a555414372f230846dbaecc3b73614730c7a7"
   },
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Added optional archetype filter to browser_op_list and updated README commands table; 27 MCP tools unchanged; SiteCapabilityTests passed.",
-    "fingerprint": "039f625e9c0727b98352e78cd0aac943855838c8ee603cdd65641b5f37c43b32"
+    "evidence": "At 5cdea53, McpDispatcherTests passed. An isolated daemon returned the same 29 names for tools/list over stdio and HTTP, matching the README table, count, and FAQ. Both transports listed the two synthetic work tabs. Local browser_context resolved the linked document over stdio after a provider change and refused a different session.",
+    "fingerprint": "5b2ec1b3c874b884436005cedcb26e6033f5100414daf50de099956735f2ab0f"
   },
   "browser.update-idle": {
     "assessment": "supported",

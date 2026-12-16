@@ -112,6 +112,12 @@ vapor-browser screenshot <tabId> --annotate --out /tmp/page.png
 vapor-browser click <tabId> --xy 420 260
 ```
 
+## Ask which element the person means
+
+Run `vapor-browser pick <tabId> --message "Which chart should I update?"` on the Mac. Wait for the person to confirm a selection. A selection identifies an element. Ask separately before taking an action that needs permission. If they cancel, stop.
+
+For a Browser reference in a Vapor prompt, run `vapor-browser context <id>` in that session. After an agent switch, run `vapor-browser context` to find its open tabs. Check the page with a fresh snapshot. If the page changed or the reference expired, ask the person to select again.
+
 ## Handoff to the person (SSO, 2FA, and CAPTCHAs)
 
 Open the native WebKit window for the person to sign in, complete 2FA, solve a CAPTCHA, or review the page. Always pass `--message "<one specific sentence naming the action and account>"`, and add `--wait` on `show` to wait for completion:

@@ -29,7 +29,10 @@ enum McpStdio {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 3600
         config.timeoutIntervalForResource = 3600
-        let session = URLSession(configuration: config)
+        var template = URLRequest(url: url)
+        let delegate = SessionBrowserRequest.attach(to: &template)
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
 
         logStderr("MCP stdio bridge started (forwarding to \(mcpEndpoint))")
 
@@ -43,7 +46,7 @@ enum McpStdio {
             let toolName = ToolOutputCap.extractToolName(from: requestData)
             // A screenshot `path` is written here, on the agent's machine, never by the daemon.
             let localScreenshot = McpClientScreenshot.extractPath(from: requestData)
-            var request = URLRequest(url: url)
+            var request = template
             request.timeoutInterval = config.timeoutIntervalForRequest
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -93,7 +96,7 @@ enum McpStdio {
         app.setActivationPolicy(.accessory)
 
         let engine = WebKitEngine()
-        let dispatcher = McpDispatcher(engine: engine)
+        let dispatcher = McpDispatcher(engine: engine).forClient(SessionBrowserClient(loopback: true, headers: [:]))
 
         logStderr("MCP stdio standalone server started (in-process WebKitEngine)")
 

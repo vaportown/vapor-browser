@@ -294,7 +294,7 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 27 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 29 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
@@ -314,6 +314,8 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `close` | `browser_close` | Close an open tab and release its WebKit view. | `<tabId>` |
 | `show` | `browser_show_window` | Show or hide the native window for blocking sign-in, 2FA handoff, or visual inspection. | `[tabId]`, `--wait`, `--message <text>`, `--hide` |
 | `handoff request` / `status` | `browser_request_handoff` / `browser_handoff_status` | Start a reconnectable persistent-profile handoff and poll its durable status. | `<tabId> --message <text>` / `<request-id>` |
+| `pick` | `browser_pick` | Ask the person to point to an element on this Mac. Wait for a confirmed selector or cancellation. | `<tabId> --message <question>` |
+| `context` | `browser_context` | Find the live tabs for this Vapor session or resolve a reference from a prompt. Use the local CLI or stdio from the session. | `[id]` |
 | `history search` | `browser_history_search` | Search local full-text and semantic browsing history for a profile or desktop store. | `<query>`, `--profile <name>`, `--desktop`, `--limit <N>`, `--offset <N>` |
 | `read` | `browser_read` | Return matching table rows, a total, and a keyed receipt. | `--json <object>` |
 | `teach` | `browser_teach` | Record a demonstrated UI workflow of clicks and text edits in an open tab. | `<tabId> --as <name>` |
@@ -461,7 +463,7 @@ Headless browsers start unauthenticated or lock one persistent Chrome profile to
 
 ### Does Vapor Browser work as a browser automation MCP server?
 
-Yes. Vapor Browser exposes 27 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
+Yes. Vapor Browser exposes 29 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
 
 ### How does snapshot-epoch clicking prevent stale agent clicks?
 

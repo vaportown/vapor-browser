@@ -922,7 +922,7 @@
     },
     "tools.count": {
       "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-      "before": "XCTAssertEqual(tools.count, 27)",
+      "before": "XCTAssertEqual(tools.count, 29)",
       "after": "XCTAssertEqual(tools.count, 28)",
       "expect": [
         "browser.tools"
@@ -1444,7 +1444,7 @@
     "docs.catalog-command-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "27 MCP tools across",
+      "before": "29 MCP tools across",
       "after": "28 MCP tools across",
       "expect": [
         "browser.tools"
@@ -1453,7 +1453,7 @@
     "docs.catalog-faq-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "27 MCP tools over both",
+      "before": "29 MCP tools over both",
       "after": "26 MCP tools over both",
       "expect": [
         "browser.tools"
@@ -2867,7 +2867,7 @@
     },
     "tab-limits.handoff-complete": {
       "path": "Sources/VaporBrowserUI/HandoffSession.swift",
-      "before": "isActive = false",
+      "before": "isActive = false\n        footer.finishHandoff(status: status)",
       "after": "isActive = true",
       "expect": [
         "browser.tab-limits"

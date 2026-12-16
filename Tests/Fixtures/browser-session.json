@@ -1,0 +1,11 @@
+{
+  "launch": {
+    "VAPOR_SESSION_ID": "wrap-7",
+    "VAPOR_TASK_ID": "run-2",
+    "VAPOR_ACCOUNT_ID": "claude:work"
+  },
+  "rotation": { "VAPOR_ACCOUNT_ID": "codex:team" },
+  "other": { "VAPOR_TASK_ID": "run-3" },
+  "link": { "sessionId": "wrap-7", "taskId": "run-2" },
+  "unrelated": { "taskId": "run-3" }
+}

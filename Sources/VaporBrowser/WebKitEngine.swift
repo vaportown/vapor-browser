@@ -512,6 +512,7 @@ final class TabHandle {
     let historySession: HistorySession?
     var requestID: String?
     var previousReceipt: DurableHandoffReceipt?
+    let sessionPage = SessionBrowserPage()
     private var committedVisit: (id: String, url: URL, at: Date, write: Task<Void, Never>)?
     private var committedDocumentURL: URL?
     private var locationObserver: NSKeyValueObservation?
@@ -619,9 +620,11 @@ final class TabHandle {
         }
         delegate.onMainFrameNavigationStart = { [weak self, weak passkeyBridge] in
             passkeyBridge?.cancelAll()
+            self?.invalidateSessionPage()
             self?.networkTapExchanges.removeAll()
         }
         delegate.onURLChange = { [weak self] url in
+            self?.observeSessionPage()
             self?.footerView.updateLocation(url: url)
         }
         if historySession != nil {
@@ -633,6 +636,7 @@ final class TabHandle {
             // document has committed, excluding provisional URLs and fragment-only changes.
             locationObserver = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in
+                    self?.observeSessionPage()
                     guard let self, let last = self.committedDocumentURL, let url = self.webView.url,
                           !self.webView.isLoading, url != last,
                           BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
@@ -745,6 +749,7 @@ final class TabHandle {
     }
 
     func tearDown() {
+        invalidateSessionPage()
         delegate.filePicker.cancel()
         cancelWorkflow()
         handoffSession.tearDown()
@@ -808,11 +813,11 @@ private final class EngineMonitorHolder: @unchecked Sendable {
 /// - Keeps windows hidden/offscreen by default so agents never steal focus unless
 ///   `showWindow(tabId:visible:true)` is explicitly requested.
 @MainActor
-public final class WebKitEngine: BrowserEngine {
+public final class WebKitEngine: SessionBrowserEngine {
     var hasVisibleDesktopWindow: (() -> Bool)?
     private var ledger = BrowserSessionLedger(recordTrace: false)
-    private var tabs: [String: TabHandle] = [:]
-    private var tabOrder: [String] = []
+    private(set) var tabs: [String: TabHandle] = [:]
+    private(set) var tabOrder: [String] = []
     private var dataStores: [String: WKWebsiteDataStore] = [:]
     private var knownProfiles: Set<String> = [StoreId.defaultProfile]
     private let reaperPolicy: TabReaperPolicy
@@ -935,7 +940,7 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     public func openTab(url rawURL: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool,
-                        agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo {
+                        agentSessionID: String?, reason: String?, link: BrowserSessionLink? = nil) async throws -> BrowserTabInfo {
         guard (agentSessionID?.utf8.count ?? 0) <= 256, (reason?.utf8.count ?? 0) <= 2048 else {
             throw WorkflowProblem("Session ID or reason is too long.")
         }
@@ -987,6 +992,7 @@ public final class WebKitEngine: BrowserEngine {
             lastActiveAtMs: now, agentSessionID: agentSessionID, reason: reason,
             passkeyStore: passkeyStore
         )
+        handle.sessionPage.link = link
         handle.onWindowHidden = { [weak self] in
             self?.updateActivationPolicyIfNoWindowsVisible()
         }
@@ -1497,6 +1503,10 @@ public final class WebKitEngine: BrowserEngine {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && !handle.hasActiveHandoff && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
         try SessionHandoffs.shared.begin(handle, message: instruction, claim: claim)
+        if !handle.hasActiveHandoff { handle.sessionPage.request = nil }
+        if claim || trimmed?.isEmpty == false {
+            handle.sessionPage.request = handle.requestID ?? handle.sessionPage.request ?? UUID().uuidString
+        }
         handle.handoffPresented = true
         handle.hiddenForQuit = false
         handle.handoffSession.begin(message: instruction)
@@ -1640,7 +1650,7 @@ public final class WebKitEngine: BrowserEngine {
         throw SessionError.tabNotFound(tabId: tabId)
     }
 
-    private func requireTabHandle(tabId: String) throws -> TabHandle {
+    func requireTabHandle(tabId: String) throws -> TabHandle {
         guard let handle = tabs[tabId] else {
             if ledger.closedTabs.contains(tabId) {
                 throw SessionError.tabClosed(tabId: tabId)

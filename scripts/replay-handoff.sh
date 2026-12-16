@@ -11,6 +11,6 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]
 fi
 # Hand off, respond to a passkey request, or review a workflow in the same tab.
 # A test identifier remains available for a focused edit.
-filter='VaporBrowserUITests\.(HandoffLayout|HandoffSession|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'
+filter='VaporBrowserUITests\.(HandoffLayout|HandoffSession|BrowserElementPicker|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'
 if [[ -n "${1:-}" ]]; then filter="$1"; fi
 swift test --package-path "$ROOT_DIR" --disable-sandbox -j 2 --filter "$filter"

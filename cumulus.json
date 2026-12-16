@@ -512,7 +512,7 @@
     },
     "browser.tools": {
       "maxAgeDays": 365,
-      "statement": "The MCP catalog exposes 27 tools over stdio and Streamable HTTP.",
+      "statement": "The MCP catalog exposes 29 tools over stdio and Streamable HTTP.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
@@ -568,7 +568,7 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-          "line": "XCTAssertEqual(tools.count, 27)"
+          "line": "XCTAssertEqual(tools.count, 29)"
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
@@ -598,6 +598,7 @@
       "statement": "The documented vlint journeys replay the browser tests with offscreen fixtures.",
       "sources": [
         {"path": "vlint.journeys.json", "pointer": "/journeys/inspect-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/point-to-an-element/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/complete-browser-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/confirm-workflow-step/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/browse-from-address/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
@@ -630,12 +631,12 @@
         {
           "path": "scripts/replay-handoff.sh",
           "range": {
-            "start": "filter='VaporBrowserUITests\\.(HandoffLayout|HandoffSession|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'",
+            "start": "filter='VaporBrowserUITests\\.(HandoffLayout|HandoffSession|BrowserElementPicker|PasskeyBridge|WorkflowPrompt|WorkflowDocument)Tests/'",
             "end": "swift test --package-path \"$ROOT_DIR\" --disable-sandbox -j 2 --filter \"$filter\""
           }
         }
       ],
-      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
+      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "point-to-an-element", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
       "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."
     },
     "browser.output": {
@@ -1135,7 +1136,7 @@
         },
         {
           "path": "Sources/VaporBrowserUI/HandoffSession.swift",
-          "range": {"start": "private func complete(status: String) {", "end": "isActive = false"}
+          "range": {"start": "private func complete(status: String) {", "end": "footer.finishHandoff(status: status)"}
         },
         {
           "path": "Sources/VaporBrowserCore/Snapshot.swift",

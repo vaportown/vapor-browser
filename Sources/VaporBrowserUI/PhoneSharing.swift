@@ -34,6 +34,13 @@ package struct PhoneServices {
 @MainActor
 package final class PhoneSharing: NSObject {
     private static var current: PhoneSharing?
+
+    /// Pairing and the local review sheet never count as an offer.
+    package static func isOffering(_ handoff: UUID, in window: NSWindow) -> Bool {
+        guard let current, current.window === window, current.handoff == handoff,
+              !current.stopping else { return false }
+        return current.channel?.hasOffer == true
+    }
     private let handoff: UUID
     private let window: NSWindow
     private let view: WKWebView

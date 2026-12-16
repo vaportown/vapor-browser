@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.0
+
+- Point to an element when your agent asks which one you mean. Review the selection before you share it. Picking a button leaves it unpressed.
+- With a compatible Vapor app, open a tab from a session and add a page or selection to your draft. The next agent can find the same tab after a switch with `vapor-browser context`.
+
 ## 0.9.10
 
 - Migrate all 34 starter site capabilities from inline Swift strings to bundled 3-file capability packages (`manifest.json`, `project.js`, and `fixtures.json`) indexed by `BuiltInCapabilities/catalog.json`, packaged into `VaporBrowser.app/Contents/Resources/BuiltInCapabilities` by `scripts/bundle-app.sh`.

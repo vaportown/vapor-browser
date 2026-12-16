@@ -76,6 +76,46 @@
         "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
       ]
     },
+    "point-to-an-element": {
+      "title": "Select a page element for an agent or a prompt",
+      "start": "A session opens a sample report in an offscreen WebKit tab with a nonpersistent profile. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Enter a link from the session, correct an invalid address, and hide the tab.",
+          "expect": "The tab accepts a web link without creating a request for the agent."
+        },
+        {
+          "action": "Point to Export report in the agent’s tab.",
+          "expect": "A highlight follows the button. The page receives no click, and Send selection waits for a choice.",
+          "image": "element-hover.png"
+        },
+        {
+          "action": "Select the button, replace it on the page, and choose Send selection.",
+          "expect": "The request stays open. Even an identical replacement needs another selection."
+        },
+        {
+          "action": "Choose Export report again at the minimum window size and send the selection.",
+          "expect": "The review shows the button and its CSS path. Only this request receives the selection.",
+          "image": "element-review-560.png"
+        },
+        {
+          "action": "Start a selection for a draft, try an input field, then press Escape.",
+          "expect": "Use in prompt ignores input fields. Cancellation leaves the draft without a selection."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserCore/BrowserPickedElement.swift",
+        "Sources/VaporBrowserUI/BrowserElementPicker.swift",
+        "Sources/VaporBrowserUI/ElementPickDocument.swift",
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Sources/VaporBrowserUI/HandoffSession.swift",
+        "Tests/VaporBrowserUITests/BrowserElementPickerTests.swift"
+      ]
+    },
     "confirm-workflow-step": {
       "title": "Review and approve one recorded workflow action",
       "start": "Open a workflow confirmation on a synthetic offscreen tab window. Requires full Xcode.",

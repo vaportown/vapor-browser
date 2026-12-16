@@ -82,6 +82,9 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public private(set) var webAuthnNotice: PasskeyNotice?
     public private(set) var isLinkEntryVisible = false
     private var isShowingLinkError = false
+    private var isBrowsing = false
+    private var isPicking = false
+    private var hasSelection = false
 
     public var onDone: (() -> Void)?
     public var onCancel: (() -> Void)?
@@ -237,7 +240,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let below = candidate(width: width, besideActions: false,
                               textWidth: max(80, width - textX - Metrics.horizontalPadding))
         let besideWidth = width - textX - Metrics.horizontalPadding - actionsWidth - Metrics.columnGap
-        guard besideWidth >= Metrics.minimumTextWidthBesideActions else { return below }
+        guard besideWidth >= (isPicking ? 510 : Metrics.minimumTextWidthBesideActions) else { return below }
         let beside = candidate(width: width, besideActions: true, textWidth: besideWidth)
         // Never take the shorter arrangement because it cuts text the other one shows whole.
         if beside.truncates != below.truncates { return beside.truncates ? below : beside }
@@ -257,13 +260,23 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         var block = message
         if notice > 0 { block += Metrics.lineGap + notice }
         if !subtitleInRow { block += Metrics.lineGap + subtitle }
+        // Reserve the space for a path before the click. Changing the viewport
+        // height could move the element between selection and review.
+        let measured = block
+        if isPicking, let font = noticeLabel.font {
+            let column = ("M" as NSString).size(withAttributes: [.font: font]).width
+            let lineCount = 1 + ceil(CGFloat(BrowserPickedElement.selectorLimit) * column / textWidth)
+            let lines = min(CGFloat(Self.maxNoticeLines), lineCount)
+            let reserve = ceil(NSLayoutManager().defaultLineHeight(for: font) * lines) + 4
+            block += max(0, reserve - notice)
+        }
         let linkRow = isLinkEntryVisible ? Metrics.linkRowGap + Metrics.linkRowHeight : 0
         let height = besideActions
             ? Metrics.verticalPadding * 2 + max(block, Metrics.buttonHeight) + linkRow
             : Metrics.verticalPadding * 2 + block + linkRow + Metrics.stackGap + Metrics.buttonHeight
         return Plan(height: ceil(max(Self.minimumHeight, height)), actionsBesideText: besideActions,
                     subtitleInActionRow: subtitleInRow, textWidth: textWidth, messageHeight: message,
-                    noticeHeight: notice, subtitleHeight: subtitle, textBlockHeight: block,
+                    noticeHeight: notice, subtitleHeight: subtitle, textBlockHeight: measured,
                     truncates: messageCut || noticeCut)
     }
 
@@ -309,8 +322,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         place(hairline, NSRect(x: 0, y: 0, width: width, height: 1))
 
-        let topRegion = plan.actionsBesideText ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
-        var y = Metrics.verticalPadding + (plan.actionsBesideText ? (topRegion - plan.textBlockHeight) / 2 : 0)
+        var topRegion = plan.actionsBesideText ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
+        if isPicking {
+            topRegion = plan.height - 2 * Metrics.verticalPadding
+                - (plan.actionsBesideText ? 0 : Metrics.stackGap + Metrics.buttonHeight)
+        }
+        var y = Metrics.verticalPadding + (topRegion - plan.textBlockHeight) / 2
         let firstLine = messageLabel.font.map { NSLayoutManager().defaultLineHeight(for: $0) } ?? 16
         place(statusDot, NSRect(x: pad, y: y + (firstLine - Metrics.dotSize) / 2,
                                  width: Metrics.dotSize, height: Metrics.dotSize))
@@ -392,7 +409,44 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         contentChanged()
     }
 
+    func beginBrowsing() {
+        isHandoffActive = false
+        isBrowsing = true
+        webAuthnNotice = nil
+        hideLinkEntry()
+        updateMessage("Session tab")
+        cancelButton.setLabel("Hide")
+        cancelButton.toolTip = "Hide this window (Esc)"
+        updateActions()
+        contentChanged()
+    }
+
+    func beginPicking(message: String?, forPrompt: Bool) {
+        hideLinkEntry()
+        isPicking = true
+        updateMessage(message ?? "Select an element")
+        noticeLabel.lineBreakMode = .byCharWrapping
+        doneButton.setLabel(forPrompt ? "Use in prompt" : "Send selection")
+        doneButton.keyEquivalent = ""
+        doneButton.toolTip = forPrompt ? "Add this element to your draft in Vapor" : "Send this element to the agent"
+        observeSelection(nil)
+    }
+
+    func observeSelection(_ selection: BrowserPickedElement?, hint: String? = nil) {
+        guard isPicking else { return }
+        hasSelection = selection != nil
+        noticeLabel.textColor = selection == nil ? BrowserSurface.muted : BrowserSurface.ink
+        if let selection {
+            noticeLabel.stringValue = "\(selection.summary)\n\(selection.selector)"
+        } else {
+            noticeLabel.stringValue = hint ?? "Click an element to review it.\nUse the arrow keys to move and Space to select."
+        }
+        updateActions()
+        contentChanged()
+    }
+
     public func beginHandoff(message: String) {
+        isBrowsing = false
         isHandoffActive = true
         webAuthnNotice = nil
         updateMessage(message)
@@ -406,6 +460,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     public func finishHandoff(status: String) {
         isHandoffActive = false
+        isBrowsing = false
+        if isPicking {
+            isPicking = false
+            hasSelection = false
+            noticeLabel.stringValue = Self.webAuthnNotice
+            noticeLabel.lineBreakMode = .byWordWrapping
+            noticeLabel.textColor = Self.amberText
+            doneButton.keyEquivalent = "\r"
+        }
         webAuthnNotice = nil
         onPhone = nil
         showPhoneStatus(nil)
@@ -423,6 +486,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// Shows why a passkey or security-key request failed, below the agent's instruction so the
     /// instruction stays visible, and points to sign-in methods that work here.
     public func showWebAuthnBlockedNotice(_ notice: PasskeyNotice = .otherDevice) {
+        guard !isPicking else { return }
         noticeLabel.stringValue = Self.noticeText(notice)
         webAuthnNotice = notice
         updateActions()
@@ -435,16 +499,16 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let editing = isLinkEntryVisible
         let sharing = phoneStatus != nil
         let active = isHandoffActive && !editing && !sharing
-        let showNotice = active && isWebAuthnBlocked
-        noticeLabel.isHidden = !showNotice
+        let showNotice = active && !isPicking && isWebAuthnBlocked
+        noticeLabel.isHidden = !showNotice && !isPicking
         openExternalButton.isHidden = !showNotice || webAuthnNotice == .needsPerson
-        phoneButton.isHidden = onPhone == nil || !isHandoffActive || editing || !openExternalButton.isHidden
+        phoneButton.isHidden = onPhone == nil || !isHandoffActive || isPicking || editing || !openExternalButton.isHidden
         phoneButton.keyEquivalent = sharing ? "\u{1b}" : ""
         phoneButton.keyEquivalentModifierMask = []
-        openLinkButton.isHidden = !active
-        openLinkButton.isEnabled = active
-        doneButton.isHidden = editing || sharing
-        doneButton.isEnabled = active
+        openLinkButton.isHidden = isPicking || (!active && !isBrowsing) || editing
+        openLinkButton.isEnabled = !openLinkButton.isHidden
+        doneButton.isHidden = editing || sharing || isBrowsing
+        doneButton.isEnabled = active && (!isPicking || hasSelection)
         cancelButton.isHidden = editing || sharing
         cancelButton.keyEquivalent = editing || sharing ? "" : "\u{1b}"
         linkCloseButton.keyEquivalent = editing ? "\u{1b}" : ""
@@ -458,7 +522,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// Shows the link field and focuses it, ready for ⌘V. It reads the clipboard only when the
     /// person pastes, so macOS never asks for clipboard access. `prefill` fills in a web link.
     public func showLinkEntry(prefill: String? = nil) {
-        guard isHandoffActive, phoneStatus == nil else { return }
+        guard (isHandoffActive || isBrowsing), !isPicking, phoneStatus == nil else { return }
         if !isLinkEntryVisible {
             isLinkEntryVisible = true
             linkField.stringValue = prefill.flatMap {
@@ -485,7 +549,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// Opens the typed link in this window. Returns `false` and explains when it is not a web link.
     @discardableResult
     public func submitLink() -> Bool {
-        guard isHandoffActive, isLinkEntryVisible else { return false }
+        guard isHandoffActive || isBrowsing, isLinkEntryVisible else { return false }
         guard let url = HandoffLink.parse(linkField.stringValue) else {
             isShowingLinkError = true
             linkField.isInvalid = true
@@ -550,7 +614,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     @objc private func handleDoneClick() {
-        guard isHandoffActive, !isLinkEntryVisible, phoneStatus == nil else { return }
+        guard isHandoffActive, !isLinkEntryVisible, phoneStatus == nil, doneButton.isEnabled else { return }
         onDone?()
     }
 
