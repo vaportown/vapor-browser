@@ -254,15 +254,16 @@ class BudgetRunnerTests(unittest.TestCase):
 
     def test_remote_view_web_view_cases_need_the_workflow_switch(self):
         pure = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        codec = 'VaporBrowserRemoteViewTests.RemoteViewCodecTests/testSyntheticKeyAndDeltaFramesReachTheDecoder'
         web = 'VaporBrowserRemoteViewTests.RemoteViewInputTests/testB'
         measure = 'VaporBrowserRemoteViewTests.RemoteViewMeasurementTests/testC'
         child = 'VaporBrowserRemoteViewTests.RemoteViewSecureInputChild/testD'
-        cases = [pure, web, measure, child]
+        cases = [pure, codec, web, measure, child]
         ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
-        self.assertEqual(runner.required_view_cases(cases, ci), [pure, web])
+        self.assertEqual(runner.required_view_cases(cases, ci), [pure, codec, web])
         missing_one = [{k: v for k, v in ci.items() if k != key} for key in ci]
         for environ in ({}, {'CI': 'true'}, dict(ci, RUNNER_ENVIRONMENT='self-hosted'), *missing_one):
-            self.assertEqual(runner.required_view_cases(cases, environ), [pure], environ)
+            self.assertEqual(runner.required_view_cases(cases, environ), [pure, codec], environ)
         with self.assertRaises(ValueError):
             runner.required_view_cases([measure, web], {})
 

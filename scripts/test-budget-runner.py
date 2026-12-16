@@ -45,7 +45,7 @@ INDEPENDENT_UI = {
 
 VIEW = 'VaporBrowserRemoteViewTests'
 # Remote view classes that open no web view: they run everywhere.
-VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests'}
+VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests', 'RemoteViewCodecTests'}
 # Measurements and the second process they start: never in the required group.
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
 VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
