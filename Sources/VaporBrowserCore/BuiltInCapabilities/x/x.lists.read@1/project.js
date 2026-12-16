@@ -76,7 +76,7 @@ export function transform(envelope) {
     };
   }
 
-  if (dom.domContainerFound === true) {
+  if (dom.onListsPath === true && dom.domContainerFound === true) {
     if (scope === 'owned') {
       return { ok: false, reason: 'x_lists_owned_rest_unavailable' };
     }
@@ -88,8 +88,8 @@ export function transform(envelope) {
       if (lines.length === 0) continue;
       const name = lines[0];
       const joined = lines.join(' ');
-      const memMatch = joined.match(/(\d[\d.,]*\s*[KkMmBb]?)\s+members?\b/i);
-      const subMatch = joined.match(/(\d[\d.,]*\s*[KkMmBb]?)\s+followers?\b/i);
+      const memMatch = joined.match(/(\d[\d.,]*[KkMmBb]?)\s+members?\b/i);
+      const subMatch = joined.match(/(\d[\d.,]*[KkMmBb]?)\s+followers?\b/i);
       const href = String(cell.href || '');
       const idMatch = href.match(/\/i\/lists\/(\d+)/);
       const listId = idMatch ? idMatch[1] : '';
@@ -109,8 +109,8 @@ export function transform(envelope) {
       });
       if (items.length >= maxItems) break;
     }
-    if (items.length === 0 && dom.domEmptyState !== true && Number(dom.restStatus || 0) >= 400) {
-      return { ok: false, reason: 'x_lists_rest_error_' + String(dom.restStatus) };
+    if (items.length === 0 && dom.domEmptyState !== true) {
+      return { ok: false, reason: 'x_lists_rest_unavailable_' + String(dom.restStatus || 0) };
     }
     return {
       ok: true,

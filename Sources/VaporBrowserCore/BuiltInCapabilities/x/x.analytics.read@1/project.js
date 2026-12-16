@@ -1,24 +1,25 @@
-function unwrapNetworkBodies(payload) {
+function unwrapNetworkExchanges(payload) {
   if (!payload || typeof payload !== 'object') return [];
   function decodeEntry(entry) {
     if (!entry || typeof entry !== 'object') return null;
+    const url = typeof entry.url === 'string' ? entry.url : '';
     if (typeof entry.responseBody === 'string') {
       try {
         const parsed = JSON.parse(entry.responseBody);
-        return parsed && typeof parsed === 'object' ? parsed : null;
+        return parsed && typeof parsed === 'object' ? { url, body: parsed } : null;
       } catch (_) { return null; }
     }
     if ('body' in entry && ('url' in entry || 'status' in entry || 'sequence' in entry)) {
-      if (entry.body && typeof entry.body === 'object') return entry.body;
+      if (entry.body && typeof entry.body === 'object') return { url, body: entry.body };
       if (typeof entry.body === 'string') {
         try {
           const parsed = JSON.parse(entry.body);
-          return parsed && typeof parsed === 'object' ? parsed : null;
+          return parsed && typeof parsed === 'object' ? { url, body: parsed } : null;
         } catch (_) { return null; }
       }
       return null;
     }
-    return entry;
+    return { url, body: entry };
   }
   if (Array.isArray(payload)) {
     const out = [];
@@ -28,9 +29,52 @@ function unwrapNetworkBodies(payload) {
     }
     return out;
   }
-  if (Array.isArray(payload.exchanges)) return unwrapNetworkBodies(payload.exchanges);
+  if (Array.isArray(payload.exchanges)) return unwrapNetworkExchanges(payload.exchanges);
   const single = decodeEntry(payload);
   return single ? [single] : [];
+}
+
+function parseQueryVariables(url) {
+  if (typeof url !== 'string' || !url.includes('variables=')) return null;
+  const idx = url.indexOf('?');
+  if (idx === -1) return null;
+  const query = url.slice(idx + 1).split('#')[0];
+  for (const part of query.split('&')) {
+    const eq = part.indexOf('=');
+    const k = eq >= 0 ? part.slice(0, eq) : part;
+    if (k !== 'variables') continue;
+    const rawVal = eq >= 0 ? part.slice(eq + 1) : '';
+    try {
+      const decoded = decodeURIComponent(rawVal.replace(/\+/g, ' '));
+      const parsed = JSON.parse(decoded);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
+const RANGE_DAY_BOUNDS = {
+  '7d': [5, 9],
+  '2w': [12, 17],
+  '4w': [25, 33],
+  '3m': [75, 105],
+  '1y': [340, 390]
+};
+
+function exchangeMatchesRequestedRange(url, range) {
+  const vars = parseQueryVariables(url);
+  if (!vars) return true;
+  const fromMs = Number(vars.current_from);
+  const toMs = Number(vars.current_to);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
+    return true;
+  }
+  const spanDays = (toMs - fromMs) / 86400000;
+  const bounds = RANGE_DAY_BOUNDS[range];
+  if (!bounds) return true;
+  return spanDays >= bounds[0] && spanDays <= bounds[1];
 }
 
 function toSafeInt(raw) {
@@ -168,8 +212,8 @@ function aggregateEngagementRows(rows) {
   };
 }
 
-function sumLegacyMetrics(rows) {
-  const out = { follows: 0, unfollows: 0, videoViews: 0, mediaViews: 0 };
+function sumLegacyMediaMetrics(rows) {
+  const out = { videoViews: 0, mediaViews: 0 };
   const list = Array.isArray(rows) ? rows : [];
   for (const row of list) {
     const vals = row && Array.isArray(row.metric_values) ? row.metric_values : [];
@@ -178,9 +222,7 @@ function sumLegacyMetrics(rows) {
       const t = String(mv.metric_type || '').trim();
       const v = toSafeInt(mv.metric_value);
       if (v === null) continue;
-      if (t === 'Follows') out.follows += v;
-      else if (t === 'Unfollows') out.unfollows += v;
-      else if (t === 'VideoViews') out.videoViews += v;
+      if (t === 'VideoViews') out.videoViews += v;
       else if (t === 'MediaViews') out.mediaViews += v;
     }
   }
@@ -213,28 +255,37 @@ export function transform(envelope) {
   }
 
   if (mode === 'project_network') {
-    const bodies = unwrapNetworkBodies(envelope.payload);
+    const exchanges = unwrapNetworkExchanges(envelope.payload);
+    let sawOverviewShape = false;
     let chosen = null;
-    for (let i = bodies.length - 1; i >= 0; i -= 1) {
-      const b = bodies[i];
+    for (let i = exchanges.length - 1; i >= 0; i -= 1) {
+      const ex = exchanges[i];
+      const b = ex && ex.body;
       const res = b && b.data && b.data.viewer_v2 && b.data.viewer_v2.user_results && b.data.viewer_v2.user_results.result;
       if (res && typeof res === 'object' && (
         Array.isArray(res.current_time_series)
         || Array.isArray(res.legacy_current_metrics)
         || (res.relationship_counts && typeof res.relationship_counts === 'object')
       )) {
+        sawOverviewShape = true;
+        if (!exchangeMatchesRequestedRange(ex.url, range)) {
+          continue;
+        }
         chosen = res;
         break;
       }
     }
     if (!chosen) {
+      if (sawOverviewShape) {
+        return { ok: false, reason: 'range_mismatch: No accountOverviewDailyQuery exchange matched requested range ' + range + '.' };
+      }
       return { ok: false, reason: 'schema_drift: Missing viewer_v2.user_results.result in accountOverviewDailyQuery.' };
     }
 
     const currAgg = aggregateEngagementRows(chosen.current_time_series);
-    const currLegacy = sumLegacyMetrics(chosen.legacy_current_metrics);
+    const currLegacy = sumLegacyMediaMetrics(chosen.legacy_current_metrics);
     const prevAgg = aggregateEngagementRows(chosen.previous_totals);
-    const prevLegacy = sumLegacyMetrics(chosen.legacy_previous_metrics);
+    const prevLegacy = sumLegacyMediaMetrics(chosen.legacy_previous_metrics);
 
     const followersCount = toSafeInt(chosen.relationship_counts && chosen.relationship_counts.followers);
     const verifiedFollowerCount = toSafeInt(chosen.verified_follower_count);
@@ -279,7 +330,6 @@ export function transform(envelope) {
       return { ok: false, reason: 'x_analytics_premium_required' };
     }
     const rawText = String(dom.pageText || '');
-    // Strip X animated odometer digit strips ("0 1 2 3 4 5 6 7 8 9")
     const cleaned = rawText
       .replace(/(?:\b0\s+1\s+2\s+3\s+4\s+5\s+6\s+7\s+8\s+9\b\s*)+/g, ' ')
       .replace(/\s+/g, ' ')

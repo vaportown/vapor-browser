@@ -74,7 +74,24 @@ export function transform(envelope) {
     const dom = (payload && (payload.domReadback || payload.dom)) || payload || {};
     const cid = normalizeConvId(params.normalizedConversationId || params.conversationId || dom.conversationId);
     const errorAlert = String(dom.errorAlert || '').trim();
+    const mountedAndUnlocked = dom.xchatPinLocked !== true && dom.xchatMounted === true;
+    const appliedAccept = mountedAndUnlocked
+      && dom.promptStillPresent === false
+      && (dom.composerPresent === true || dom.movedToChatUrl === true);
+    const appliedDelete = mountedAndUnlocked
+      && dom.promptStillPresent === false
+      && dom.requestItemStillListed === false
+      && (dom.emptyStatePresent === true || (dom.onXChatUrl === true && dom.onRequestConversationUrl === false));
+    const applied = action === 'accept' ? appliedAccept : (action === 'delete' ? appliedDelete : false);
+
     if (errorAlert) {
+      if (applied) {
+        return {
+          status: 'unknown',
+          output: null,
+          reason: 'X Chat reported an error while state also transitioned for ' + cid + ': ' + errorAlert
+        };
+      }
       return {
         status: 'absent',
         output: null,
@@ -88,8 +105,15 @@ export function transform(envelope) {
         reason: 'Message request prompt remained visible after clicking ' + action + ' on conversation ' + cid + '.'
       };
     }
+    if (!mountedAndUnlocked) {
+      return {
+        status: 'unknown',
+        output: null,
+        reason: 'X Chat was not mounted or became PIN-locked during readback for conversation ' + cid + '.'
+      };
+    }
     if (action === 'accept') {
-      if (dom.composerPresent === true || dom.movedToChatUrl === true) {
+      if (appliedAccept) {
         return {
           status: 'applied',
           output: {
@@ -106,7 +130,7 @@ export function transform(envelope) {
       };
     }
     if (action === 'delete') {
-      if (dom.requestItemStillListed !== true && (dom.emptyStatePresent === true || dom.onRequestConversationUrl !== true)) {
+      if (appliedDelete) {
         return {
           status: 'applied',
           output: {

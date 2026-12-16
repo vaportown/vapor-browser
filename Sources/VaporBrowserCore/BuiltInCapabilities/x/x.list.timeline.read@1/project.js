@@ -4,27 +4,28 @@ function clampInt(value, fallback, minVal, maxVal) {
   return Math.max(minVal, Math.min(maxVal, Math.trunc(n)));
 }
 
-function unwrapNetworkBodies(payload) {
+function unwrapNetworkExchanges(payload) {
   if (!payload || typeof payload !== 'object') return [];
   function decodeEntry(entry) {
     if (!entry || typeof entry !== 'object') return null;
+    const url = typeof entry.url === 'string' ? entry.url : '';
     if (typeof entry.responseBody === 'string') {
       try {
         const parsed = JSON.parse(entry.responseBody);
-        return parsed && typeof parsed === 'object' ? parsed : null;
+        return parsed && typeof parsed === 'object' ? { url, body: parsed } : null;
       } catch (_) { return null; }
     }
     if ('body' in entry && ('url' in entry || 'status' in entry || 'sequence' in entry)) {
-      if (entry.body && typeof entry.body === 'object') return entry.body;
+      if (entry.body && typeof entry.body === 'object') return { url, body: entry.body };
       if (typeof entry.body === 'string') {
         try {
           const parsed = JSON.parse(entry.body);
-          return parsed && typeof parsed === 'object' ? parsed : null;
+          return parsed && typeof parsed === 'object' ? { url, body: parsed } : null;
         } catch (_) { return null; }
       }
       return null;
     }
-    return entry;
+    return { url, body: entry };
   }
   if (Array.isArray(payload)) {
     const out = [];
@@ -34,9 +35,30 @@ function unwrapNetworkBodies(payload) {
     }
     return out;
   }
-  if (Array.isArray(payload.exchanges)) return unwrapNetworkBodies(payload.exchanges);
+  if (Array.isArray(payload.exchanges)) return unwrapNetworkExchanges(payload.exchanges);
   const single = decodeEntry(payload);
   return single ? [single] : [];
+}
+
+function parseQueryVariables(url) {
+  if (typeof url !== 'string' || !url.includes('variables=')) return null;
+  const idx = url.indexOf('?');
+  if (idx === -1) return null;
+  const query = url.slice(idx + 1).split('#')[0];
+  for (const part of query.split('&')) {
+    const eq = part.indexOf('=');
+    const k = eq >= 0 ? part.slice(0, eq) : part;
+    if (k !== 'variables') continue;
+    const rawVal = eq >= 0 ? part.slice(eq + 1) : '';
+    try {
+      const decoded = decodeURIComponent(rawVal.replace(/\+/g, ' '));
+      const parsed = JSON.parse(decoded);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
 }
 
 function parseCompactInt(raw) {
@@ -154,6 +176,8 @@ function normalizeGraphQLTweet(raw) {
     externalUrls,
     media,
     mediaKind: classifyMediaKind(media, text),
+    quotedPost: null,
+    article: null,
     replyCount: parseCompactInt(legacy.reply_count),
     repostCount: parseCompactInt(legacy.retweet_count),
     likeCount: parseCompactInt(legacy.favorite_count),
@@ -175,22 +199,36 @@ export function transform(envelope) {
   const maxItems = clampInt(params.maxItems, 30, 1, 100);
 
   if (mode === 'project_network') {
-    const bodies = unwrapNetworkBodies(envelope.payload);
-    let sawTimeline = false;
+    const exchanges = unwrapNetworkExchanges(envelope.payload);
+    let sawAnyTimeline = false;
+    let sawMatchingTimeline = false;
     let nextCursor = null;
     let listName = null;
     const items = [];
     const seen = new Set();
 
-    for (const body of bodies) {
+    for (const ex of exchanges) {
+      const body = ex && ex.body;
       const listObj = body && body.data && body.data.list;
-      if (listObj && typeof listObj.name === 'string' && listObj.name.trim() && !listName) {
-        listName = listObj.name.trim();
-      }
       const tl = listObj && listObj.tweets_timeline && listObj.tweets_timeline.timeline;
       const instructions = tl && Array.isArray(tl.instructions) ? tl.instructions : null;
       if (!instructions) continue;
-      sawTimeline = true;
+      sawAnyTimeline = true;
+
+      // Verify listId parity against query variables and response payload when present.
+      const vars = parseQueryVariables(ex.url);
+      if (vars && vars.listId !== undefined && String(vars.listId).trim() !== listId) {
+        continue;
+      }
+      const respListId = String(listObj.id_str || listObj.id || '').trim();
+      if (respListId && respListId !== listId) {
+        continue;
+      }
+      sawMatchingTimeline = true;
+      if (typeof listObj.name === 'string' && listObj.name.trim() && !listName) {
+        listName = listObj.name.trim();
+      }
+
       for (const inst of instructions) {
         if (!inst || typeof inst !== 'object') continue;
         const entries = Array.isArray(inst.entries) ? inst.entries : (inst.entry ? [inst.entry] : []);
@@ -223,7 +261,10 @@ export function transform(envelope) {
       }
     }
 
-    if (!sawTimeline) {
+    if (!sawMatchingTimeline) {
+      if (sawAnyTimeline) {
+        return { ok: false, reason: 'list_id_mismatch: Captured ListLatestTweetsTimeline did not match requested listId ' + listId + '.' };
+      }
       return { ok: false, reason: 'schema_drift: Missing data.list.tweets_timeline.timeline.instructions.' };
     }
     const sliced = items.slice(0, maxItems);
@@ -269,6 +310,8 @@ export function transform(envelope) {
         externalUrls: dedupeExternalUrls(a.externalUrls),
         media,
         mediaKind: classifyMediaKind(media, text),
+        quotedPost: (a.quotedPost && typeof a.quotedPost === 'object') ? a.quotedPost : null,
+        article: (a.article && typeof a.article === 'object') ? a.article : null,
         replyCount: parseCompactInt(a.replyCount),
         repostCount: parseCompactInt(a.repostCount),
         likeCount: parseCompactInt(a.likeCount),

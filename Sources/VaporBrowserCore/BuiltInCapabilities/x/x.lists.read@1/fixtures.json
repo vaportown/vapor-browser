@@ -53,6 +53,7 @@
       "domEmptyState": false,
       "handle": "example_org",
       "nextCursor": null,
+      "onListsPath": true,
       "restLists": [
         {
           "created_at": "Wed Dec 18 17:37:41 +0000 2024",
@@ -132,6 +133,7 @@
       "domEmptyState": false,
       "handle": "example_org",
       "nextCursor": null,
+      "onListsPath": true,
       "restLists": [],
       "restOk": false,
       "restStatus": 429,

@@ -1487,50 +1487,59 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       }
       return true;
     }
-    const origRAF = window.requestAnimationFrame.bind(window);
-    const origCAF = window.cancelAnimationFrame.bind(window);
+    const origRAF = window.requestAnimationFrame;
+    const origCAF = window.cancelAnimationFrame;
     const pending = new Map();
-    let nextId = 800000000;
     const nowTs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function')
       ? performance.now()
       : Date.now();
-    window.requestAnimationFrame = function(cb) {
+    const wrappedRAF = function(cb) {
       if (typeof cb !== 'function') return 0;
-      const id = ++nextId;
+      if (document.visibilityState !== 'hidden') {
+        return origRAF.call(window, cb);
+      }
       let fired = false;
+      let nativeId = 0;
       const run = (ts) => {
         if (fired) return;
         fired = true;
-        const entry = pending.get(id);
-        pending.delete(id);
+        const entry = pending.get(nativeId);
+        pending.delete(nativeId);
         if (entry && entry.timerId !== null) {
           clearTimeout(entry.timerId);
         }
         cb(typeof ts === 'number' ? ts : nowTs());
       };
-      const nativeId = origRAF(run);
-      const timerId = (document.visibilityState === 'hidden' && pending.size < 256)
+      nativeId = origRAF.call(window, run);
+      if (fired) {
+        return nativeId;
+      }
+      const timerId = pending.size < 256
         ? setTimeout(() => {
             if (!fired) {
-              try { origCAF(nativeId); } catch (_) {}
+              try { origCAF.call(window, nativeId); } catch (_) {}
               run(nowTs());
             }
           }, 20)
         : null;
-      pending.set(id, { nativeId, timerId });
-      return id;
+      pending.set(nativeId, {
+        timerId,
+        cancel: () => { fired = true; }
+      });
+      return nativeId;
     };
-    window.cancelAnimationFrame = function(id) {
+    const wrappedCAF = function(id) {
       const entry = pending.get(id);
       if (entry) {
         pending.delete(id);
+        entry.cancel();
         if (entry.timerId !== null) clearTimeout(entry.timerId);
-        try { origCAF(entry.nativeId); } catch (_) {}
-        return;
       }
-      origCAF(id);
+      return origCAF.call(window, id);
     };
-    window.__vaporOffscreenRaf = { depth: 1, origRAF, origCAF, pending };
+    window.requestAnimationFrame = wrappedRAF;
+    window.cancelAnimationFrame = wrappedCAF;
+    window.__vaporOffscreenRaf = { depth: 1, origRAF, origCAF, wrappedRAF, wrappedCAF, pending };
     return true;
     """
 
@@ -1543,8 +1552,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       if (entry.timerId !== null) clearTimeout(entry.timerId);
     }
     state.pending.clear();
-    window.requestAnimationFrame = state.origRAF;
-    window.cancelAnimationFrame = state.origCAF;
+    if (window.requestAnimationFrame === state.wrappedRAF) {
+      window.requestAnimationFrame = state.origRAF;
+    }
+    if (window.cancelAnimationFrame === state.wrappedCAF) {
+      window.cancelAnimationFrame = state.origCAF;
+    }
     delete window.__vaporOffscreenRaf;
     return true;
     """

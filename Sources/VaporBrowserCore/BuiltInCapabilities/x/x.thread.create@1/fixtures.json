@@ -20,7 +20,7 @@
     },
     "rawPayload": {
       "dom": {
-        "inlineComposerPresent": true,
+        "modalAlreadyOpen": false,
         "sideNavPostButtonPresent": true,
         "url": "https://x.com/home"
       }
@@ -40,6 +40,7 @@
     },
     "rawPayload": {
       "dom": {
+        "modalAlreadyOpen": false,
         "sideNavPostButtonPresent": true,
         "url": "https://x.com/home"
       }
@@ -60,6 +61,7 @@
     },
     "rawPayload": {
       "dom": {
+        "modalAlreadyOpen": false,
         "sideNavPostButtonPresent": true,
         "url": "https://x.com/home"
       }
@@ -68,7 +70,7 @@
   {
     "expectedOutput": {
       "ok": false,
-      "reason": "X navigation composer button (SideNav_NewTweet_Button) was not found on /home."
+      "reason": "X navigation composer button (SideNav_NewTweet_Button) was not found or is disabled on /home."
     },
     "mode": "verify_preflight",
     "name": "preflight_missing_sidenav_button",
@@ -80,6 +82,7 @@
     },
     "rawPayload": {
       "dom": {
+        "modalAlreadyOpen": false,
         "sideNavPostButtonPresent": false,
         "url": "https://x.com/home"
       }
@@ -136,6 +139,32 @@
         "modalStillOpen": true,
         "toastStatusUrl": "",
         "toastText": "Whoops! You already said that.",
+        "url": "https://x.com/compose/post"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X thread composer modal remained open after clicking Post all.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_modal_open_blocks_feed_false_positive",
+    "params": {
+      "posts": [
+        "Thread:",
+        "Part 2"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "",
+        "matchingArticleId": "2000000000000000999",
+        "matchingPermalink": "https://x.com/someone_else/status/2000000000000000999",
+        "modalStillOpen": true,
+        "toastStatusUrl": "",
+        "toastText": "",
         "url": "https://x.com/compose/post"
       }
     }

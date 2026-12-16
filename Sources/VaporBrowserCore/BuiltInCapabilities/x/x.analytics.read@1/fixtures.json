@@ -284,7 +284,41 @@
           }
         },
         "status": 200,
-        "url": "https://x.com/i/api/graphql/hash/accountOverviewDailyQuery"
+        "url": "https://x.com/i/api/graphql/hash/accountOverviewDailyQuery?variables=%7B%22current_from%22%3A1796860800000%2C%22current_to%22%3A1797465600000%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "range_mismatch: No accountOverviewDailyQuery exchange matched requested range 4w."
+    },
+    "mode": "project_network",
+    "name": "graphql_stale_range_mismatch_fails_closed",
+    "params": {
+      "range": "4w"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "viewer_v2": {
+              "user_results": {
+                "result": {
+                  "current_time_series": [
+                    {
+                      "count": 1200,
+                      "engagement_type": "Displayed",
+                      "timestamp": 1796860800000
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/hash/accountOverviewDailyQuery?variables=%7B%22current_from%22%3A1796860800000%2C%22current_to%22%3A1797465600000%7D"
       }
     ]
   },

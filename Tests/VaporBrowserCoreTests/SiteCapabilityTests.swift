@@ -5176,6 +5176,7 @@ final class SiteCapabilityTests: XCTestCase {
                     "capability": .string("x.lists.read@1"),
                     "params": .object(["scope": .string("owned")]),
                     "payload": .object([
+                        "onListsPath": .bool(true),
                         "restOk": .bool(false),
                         "restStatus": .int(429),
                         "domContainerFound": .bool(true),
@@ -5185,6 +5186,27 @@ final class SiteCapabilityTests: XCTestCase {
                 expectOk: false,
                 expectStatus: nil,
                 expectReasonSub: "x_lists_owned_rest_unavailable",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "lists_dom_off_path_and_rest_zero_fail_closed",
+                module: listsCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "capability": .string("x.lists.read@1"),
+                    "params": .object(["scope": .string("all")]),
+                    "payload": .object([
+                        "onListsPath": .bool(false),
+                        "restOk": .bool(false),
+                        "restStatus": .int(0),
+                        "domContainerFound": .bool(true),
+                        "domEmptyState": .bool(false),
+                        "domCells": .array([]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "x_lists_unavailable",
                 expectIntField: nil
             ),
             CaseItem(
@@ -5206,6 +5228,48 @@ final class SiteCapabilityTests: XCTestCase {
                 expectIntField: nil
             ),
             CaseItem(
+                label: "list_timeline_network_rejects_mismatched_url_list_id",
+                module: listTlCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "capability": .string("x.list.timeline.read@1"),
+                    "params": .object(["listId": .string("84839422")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://x.com/i/api/graphql/hash/ListLatestTweetsTimeline?variables=%7B%22listId%22%3A%2299999999%22%7D"),
+                            "status": .int(200),
+                            "body": .object([
+                                "data": .object([
+                                    "list": .object([
+                                        "tweets_timeline": .object([
+                                            "timeline": .object(["instructions": .array([])]),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "list_id_mismatch",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "thread_preflight_rejects_already_open_modal",
+                module: threadCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "capability": .string("x.thread.create@1"),
+                    "params": .object(["posts": .array([.string("Part 1"), .string("Part 2")])]),
+                    "payload": .object(["dom": .object(["sideNavPostButtonPresent": .bool(true), "modalAlreadyOpen": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "already open",
+                expectIntField: nil
+            ),
+            CaseItem(
                 label: "dm_request_rejects_colon_separated_conversation_id",
                 module: reqCap.moduleSource,
                 input: .object([
@@ -5220,13 +5284,41 @@ final class SiteCapabilityTests: XCTestCase {
                 expectIntField: nil
             ),
             CaseItem(
+                label: "dm_request_delete_unknown_when_pin_locked_or_unmounted",
+                module: reqCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.dm.request.respond@1"),
+                    "params": .object(["conversationId": .string("100000001-400000004"), "action": .string("delete"), "actionMode": .string("delete")]),
+                    "payload": .object(["domReadback": .object(["xchatPinLocked": .bool(true), "xchatMounted": .bool(false), "onXChatUrl": .bool(false), "promptStillPresent": .bool(false), "requestItemStillListed": .bool(false), "onRequestConversationUrl": .bool(false)])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "not mounted or became PIN-locked",
+                expectIntField: nil
+            ),
+            CaseItem(
+                label: "dm_request_accept_conflicting_error_and_composer_is_unknown",
+                module: reqCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "capability": .string("x.dm.request.respond@1"),
+                    "params": .object(["conversationId": .string("100000001-400000004"), "action": .string("accept"), "actionMode": .string("accept")]),
+                    "payload": .object(["domReadback": .object(["xchatPinLocked": .bool(false), "xchatMounted": .bool(true), "onXChatUrl": .bool(true), "promptStillPresent": .bool(false), "composerPresent": .bool(true), "movedToChatUrl": .bool(true), "errorAlert": .string("Something went wrong")])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "state also transitioned",
+                expectIntField: nil
+            ),
+            CaseItem(
                 label: "dm_request_delete_unknown_when_still_listed",
                 module: reqCap.moduleSource,
                 input: .object([
                     "mode": .string("verify_readback"),
                     "capability": .string("x.dm.request.respond@1"),
                     "params": .object(["conversationId": .string("100000001-400000004"), "action": .string("delete"), "actionMode": .string("delete")]),
-                    "payload": .object(["domReadback": .object(["promptStillPresent": .bool(false), "requestItemStillListed": .bool(true), "emptyStatePresent": .bool(false), "onRequestConversationUrl": .bool(true)])]),
+                    "payload": .object(["domReadback": .object(["xchatPinLocked": .bool(false), "xchatMounted": .bool(true), "onXChatUrl": .bool(true), "promptStillPresent": .bool(false), "requestItemStillListed": .bool(true), "emptyStatePresent": .bool(false), "onRequestConversationUrl": .bool(true)])]),
                 ]),
                 expectOk: nil,
                 expectStatus: "unknown",

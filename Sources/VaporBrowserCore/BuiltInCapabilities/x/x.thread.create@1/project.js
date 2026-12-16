@@ -41,8 +41,11 @@ export function transform(envelope) {
       cleaned.push(trimmed);
     }
 
+    if (dom.modalAlreadyOpen === true) {
+      return { ok: false, reason: 'An X compose modal is already open on this tab; close it before preparing a thread.' };
+    }
     if (dom.sideNavPostButtonPresent !== true) {
-      return { ok: false, reason: 'X navigation composer button (SideNav_NewTweet_Button) was not found on /home.' };
+      return { ok: false, reason: 'X navigation composer button (SideNav_NewTweet_Button) was not found or is disabled on /home.' };
     }
 
     const firstPreview = truncatePreview(cleaned[0], 72);
@@ -59,18 +62,34 @@ export function transform(envelope) {
     const posts = Array.isArray(params.posts) ? params.posts : [];
     const postCount = posts.length;
     const composerError = String(dom.composerError || '').trim();
+    const toastStatusUrl = String(dom.toastStatusUrl || '').trim();
+    const matchingPermalink = String(dom.matchingPermalink || '').trim();
+    const matchingArticleId = String(dom.matchingArticleId || '').trim();
+    const toastText = String(dom.toastText || '').trim();
+    const modalStillOpen = dom.modalStillOpen === true;
+
     if (composerError) {
+      if (!modalStillOpen && (toastStatusUrl || matchingArticleId)) {
+        return {
+          status: 'unknown',
+          output: null,
+          reason: 'Conflicting signals after thread dispatch: error toast "' + composerError + '" alongside a post match.'
+        };
+      }
       return {
         status: 'absent',
         output: null,
         reason: 'X rejected the thread: ' + composerError
       };
     }
-    const toastStatusUrl = String(dom.toastStatusUrl || '').trim();
-    const matchingPermalink = String(dom.matchingPermalink || '').trim();
-    const matchingArticleId = String(dom.matchingArticleId || '').trim();
-    const toastText = String(dom.toastText || '').trim();
-    const modalStillOpen = dom.modalStillOpen === true;
+
+    if (modalStillOpen) {
+      return {
+        status: 'absent',
+        output: null,
+        reason: 'X thread composer modal remained open after clicking Post all.'
+      };
+    }
 
     const statusUrl = toastStatusUrl || matchingPermalink || '';
     const idFromUrl = (() => {
@@ -90,7 +109,7 @@ export function transform(envelope) {
       };
     }
 
-    if (/\byour posts? (?:was|were) sent\b/i.test(toastText) && !modalStillOpen) {
+    if (/\byour posts? (?:was|were) sent\b/i.test(toastText)) {
       return {
         status: 'applied',
         output: {
@@ -99,14 +118,6 @@ export function transform(envelope) {
           permalink: null,
           toastText
         }
-      };
-    }
-
-    if (modalStillOpen) {
-      return {
-        status: 'absent',
-        output: null,
-        reason: 'X thread composer modal remained open after clicking Post all.'
       };
     }
 

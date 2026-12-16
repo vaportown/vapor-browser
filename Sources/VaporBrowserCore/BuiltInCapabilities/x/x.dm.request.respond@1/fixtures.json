@@ -99,9 +99,12 @@
         "errorAlert": "",
         "movedToChatUrl": true,
         "onRequestConversationUrl": false,
+        "onXChatUrl": true,
         "promptStillPresent": false,
         "requestItemStillListed": false,
-        "url": "https://x.com/i/chat/100000001-400000004"
+        "url": "https://x.com/i/chat/100000001-400000004",
+        "xchatMounted": true,
+        "xchatPinLocked": false
       }
     }
   },
@@ -129,9 +132,12 @@
         "errorAlert": "",
         "movedToChatUrl": false,
         "onRequestConversationUrl": false,
+        "onXChatUrl": true,
         "promptStillPresent": false,
         "requestItemStillListed": false,
-        "url": "https://x.com/i/chat/requests"
+        "url": "https://x.com/i/chat/requests",
+        "xchatMounted": true,
+        "xchatPinLocked": false
       }
     }
   },
@@ -157,10 +163,31 @@
         "errorAlert": "",
         "movedToChatUrl": false,
         "onRequestConversationUrl": true,
+        "onXChatUrl": true,
         "promptStillPresent": true,
         "requestItemStillListed": true,
-        "url": "https://x.com/i/chat/requests/100000001-400000004"
+        "url": "https://x.com/i/chat/requests/100000001-400000004",
+        "xchatMounted": true,
+        "xchatPinLocked": false
       }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X Chat was not mounted or became PIN-locked during readback for conversation 100000001-400000004.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_delete_empty_dom_is_unknown",
+    "params": {
+      "action": "delete",
+      "actionMode": "delete",
+      "conversationId": "100000001-400000004",
+      "normalizedConversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "domReadback": {}
     }
   }
 ]

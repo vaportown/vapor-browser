@@ -5,6 +5,7 @@
       "count": 1,
       "items": [
         {
+          "article": null,
           "authorHandle": "ada_lovelace",
           "authorName": "Ada Lovelace",
           "bookmarkCount": 4,
@@ -17,6 +18,7 @@
           "media": [],
           "mediaKind": "text",
           "permalink": "https://x.com/ada_lovelace/status/2100000000000000001",
+          "quotedPost": null,
           "replyCount": 3,
           "repostCount": 7,
           "text": "Compiler notes are live.",
@@ -100,7 +102,7 @@
           }
         },
         "status": 200,
-        "url": "https://x.com/i/api/graphql/hash/ListLatestTweetsTimeline"
+        "url": "https://x.com/i/api/graphql/hash/ListLatestTweetsTimeline?variables=%7B%22listId%22%3A%2284839422%22%7D"
       }
     ]
   },
@@ -130,6 +132,7 @@
       "count": 1,
       "items": [
         {
+          "article": null,
           "authorHandle": "grace_hopper",
           "authorName": "Grace Hopper",
           "bookmarkCount": 2,
@@ -140,6 +143,7 @@
           "media": [],
           "mediaKind": "text",
           "permalink": "https://x.com/grace_hopper/status/2100000000000000002",
+          "quotedPost": null,
           "replyCount": 1,
           "repostCount": 3,
           "text": "Benchmarking list timeline extraction.",
