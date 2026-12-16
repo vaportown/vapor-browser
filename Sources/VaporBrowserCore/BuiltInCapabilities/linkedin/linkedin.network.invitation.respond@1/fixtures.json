@@ -1,0 +1,74 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "resolvedInvitationId": "7500000000000000001",
+        "senderHandle": "grace-hopper"
+      },
+      "summaryDetail": "Accept LinkedIn connection invitation from Grace Hopper (/in/grace-hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_accept_by_handle_ok",
+    "params": {
+      "action": "accept",
+      "senderHandle": "grace-hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "match": {
+          "hasAccept": true,
+          "hasIgnore": true,
+          "invitationId": "7500000000000000001",
+          "senderHandle": "grace-hopper",
+          "senderName": "Grace Hopper"
+        },
+        "matchCount": 1,
+        "pageMatches": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Multiple pending invitations matched; pass an exact invitationId."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_ambiguous_match",
+    "params": {
+      "action": "ignore",
+      "senderHandle": "grace-hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "match": null,
+        "matchCount": 2,
+        "pageMatches": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "accept",
+        "invitationId": "7500000000000000001",
+        "senderHandle": "grace-hopper"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_card_gone",
+    "params": {
+      "action": "accept",
+      "resolvedInvitationId": "7500000000000000001",
+      "senderHandle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "cardGone": true,
+        "errorAlert": "",
+        "toastText": ""
+      }
+    }
+  }
+]

@@ -1,0 +1,90 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "archetype": "social.graph.read",
+  "entryPathTemplate": "/mynetwork/invite-connect/connections/",
+  "id": "linkedin.network.connections.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": false,
+      "summary": "Optional keyword filter across connection names and headlines.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "recent",
+        "first_name",
+        "last_name"
+      ],
+      "defaultValue": "recent",
+      "name": "sort",
+      "required": false,
+      "summary": "Sort order: recent, first_name, or last_name.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of connections to return (1-100).",
+      "type": "integer"
+    },
+    {
+      "defaultValue": "0",
+      "name": "cursor",
+      "required": false,
+      "summary": "Optional numeric pagination offset (nextCursor from a previous call).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 2,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations when falling back to DOM extraction.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [
+      {
+        "cookieName": "JSESSIONID",
+        "headerName": "csrf-token",
+        "stripQuotes": true
+      }
+    ],
+    "tapUrlSubstrings": [],
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst cleanText = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = cleanText(el.innerText);\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable|weekly invitation)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\n\nconst decodedPath = safeDecodePath();\nconst pageMatches = decodedPath.startsWith('/mynetwork/invite-connect/connections');\nconst main = document.querySelector('main');\nconst links = main ? Array.from(main.querySelectorAll('a[href*=\"/in/\"]')) : [];\nconst items = [];\nconst seen = new Set();\nfor (const a of links) {\n  const href = String(a.getAttribute('href') || '');\n  const hm = href.match(/\\/in\\/([^/?#]+)/i);\n  const handle = hm ? (() => { try { return decodeURIComponent(hm[1]); } catch (_) { return hm[1]; } })() : '';\n  if (!handle || seen.has(handle.toLowerCase())) continue;\n  let card = a.parentElement;\n  for (let d = 0; d < 6 && card && card !== main; d += 1) {\n    if (String(card.innerText || '').includes('Connected on')) break;\n    card = card.parentElement;\n  }\n  if (!card || !String(card.innerText || '').includes('Connected on')) continue;\n  seen.add(handle.toLowerCase());\n  const lines = String(card.innerText || '').split(/\\n+/).map(cleanText).filter(Boolean);\n  const connectedLine = lines.find((l) => /^Connected on /i.test(l)) || '';\n  const name = lines[0] || handle;\n  const headline = lines.slice(1).find((l) => l !== connectedLine && !/^Message$/i.test(l)) || '';\n  items.push({\n    id: handle,\n    profileId: '',\n    handle,\n    name,\n    headline,\n    profileUrl: 'https://www.linkedin.com/in/' + encodeURIComponent(handle) + '/',\n    connectedLabel: connectedLine\n  });\n}\nreturn { url: location.href, pageMatches, containerFound: Boolean(main), items };\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main a[href*='/in/'], main"
+      },
+      "settleMs": 600,
+      "timeoutMs": 10000
+    },
+    {
+      "count": 2,
+      "kind": "scroll",
+      "pages": 1.4,
+      "paramName": "scrollPages",
+      "settleMs": 400,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "List 1st-degree LinkedIn connections with optional keyword search, sort order, and cursor pagination."
+}
