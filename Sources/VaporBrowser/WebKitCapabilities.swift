@@ -617,17 +617,53 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                         throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")
                     }
-                    let locator = try Self.resolveLocator(rawLocator, params: params)
-                    if step.suppressFilePicker == true {
-                        usedFilePickerSuppression = true
+                    let usesItemPlaceholder = Self.locatorUsesItemPlaceholder(rawLocator)
+                    if let rawParamName = step.paramName {
+                        let paramName = rawParamName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard (1...48).contains(paramName.utf8.count),
+                              paramName.utf8.allSatisfy({
+                                  (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95
+                              })
+                        else {
+                            throw SiteCapabilityProblem("Invalid paramName '\(rawParamName)' for multi-item UI click step.")
+                        }
+                        guard usesItemPlaceholder else {
+                            throw SiteCapabilityProblem("UI click step with paramName '\(paramName)' requires a {{item}} placeholder in its SemanticLocator.")
+                        }
+                        let items = try Self.resolveMultiClickItems(paramName: paramName, params: params)
+                        let actionKind = step.suppressFilePicker == true ? "click_suppress_file_picker" : "click"
+                        if step.suppressFilePicker == true {
+                            usedFilePickerSuppression = true
+                        }
+                        for item in items {
+                            var itemParams = params
+                            itemParams["item"] = .string(item)
+                            let itemLocator = try Self.resolveLocator(rawLocator, params: itemParams)
+                            try await performDOMStep(
+                                tabId: tabId,
+                                actionKind: actionKind,
+                                locator: itemLocator,
+                                valueText: "",
+                                settleMs: step.settleMs ?? 80
+                            )
+                            try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                        }
+                    } else {
+                        guard !usesItemPlaceholder else {
+                            throw SiteCapabilityProblem("UI click locator uses {{item}} placeholder without paramName.")
+                        }
+                        let locator = try Self.resolveLocator(rawLocator, params: params)
+                        if step.suppressFilePicker == true {
+                            usedFilePickerSuppression = true
+                        }
+                        try await performDOMStep(
+                            tabId: tabId,
+                            actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
+                            locator: locator,
+                            valueText: "",
+                            settleMs: step.settleMs ?? 80
+                        )
                     }
-                    try await performDOMStep(
-                        tabId: tabId,
-                        actionKind: step.suppressFilePicker == true ? "click_suppress_file_picker" : "click",
-                        locator: locator,
-                        valueText: "",
-                        settleMs: step.settleMs ?? 80
-                    )
 
                 case .fill:
                     guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
@@ -922,13 +958,84 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
     }
 
+    private static func templateContainsItemPlaceholder(_ raw: String?) -> Bool {
+        guard let raw, raw.contains("{{") else { return false }
+        var cursor = raw.startIndex
+        while cursor < raw.endIndex {
+            guard let openRange = raw.range(of: "{{", range: cursor..<raw.endIndex) else { break }
+            guard let closeRange = raw.range(of: "}}", range: openRange.upperBound..<raw.endIndex) else { break }
+            let key = String(raw[openRange.upperBound..<closeRange.lowerBound])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if key == "item" {
+                return true
+            }
+            cursor = closeRange.upperBound
+        }
+        return false
+    }
+
+    private static func locatorUsesItemPlaceholder(_ locator: SemanticLocator) -> Bool {
+        templateContainsItemPlaceholder(locator.elementId)
+            || templateContainsItemPlaceholder(locator.cssSelector)
+            || templateContainsItemPlaceholder(locator.scopeSelector)
+    }
+
+    private static func resolveMultiClickItems(
+        paramName: String,
+        params: [String: JSONValue]
+    ) throws -> [String] {
+        guard let rawVal = params[paramName] else {
+            throw SiteCapabilityProblem("Missing parameter '\(paramName)' for multi-item UI click step.")
+        }
+        let rawTokens: [String]
+        switch rawVal {
+        case .string(let s):
+            rawTokens = s.split(separator: ",", omittingEmptySubsequences: false).map {
+                String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        case .array(let arr):
+            rawTokens = try arr.map { elem in
+                guard case .string(let s) = elem else {
+                    throw SiteCapabilityProblem("Parameter '\(paramName)' array must contain string identifiers.")
+                }
+                return s.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        default:
+            throw SiteCapabilityProblem("Parameter '\(paramName)' for multi-item click must be a comma-separated string or string array.")
+        }
+        guard (1...25).contains(rawTokens.count) else {
+            throw SiteCapabilityProblem("Parameter '\(paramName)' must provide between 1 and 25 identifiers (got \(rawTokens.count)).")
+        }
+        var seen: Set<String> = []
+        var items: [String] = []
+        for token in rawTokens {
+            guard (1...128).contains(token.utf8.count),
+                  token.utf8.allSatisfy({
+                      (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95 || $0 == 45
+                  })
+            else {
+                throw SiteCapabilityProblem(
+                    "Invalid identifier '\(token)' in parameter '\(paramName)' for multi-item UI click step."
+                )
+            }
+            if seen.insert(token).inserted {
+                items.append(token)
+            }
+        }
+        guard (1...25).contains(items.count) else {
+            throw SiteCapabilityProblem("Parameter '\(paramName)' must specify between 1 and 25 unique identifiers (got \(items.count)).")
+        }
+        return items
+    }
+
     private static func resolveLocator(
         _ locator: SemanticLocator,
         params: [String: JSONValue]
     ) throws -> SemanticLocator {
+        let needsElementId = locator.elementId?.contains("{{") == true
         let needsCss = locator.cssSelector?.contains("{{") == true
         let needsScope = locator.scopeSelector?.contains("{{") == true
-        guard needsCss || needsScope else {
+        guard needsElementId || needsCss || needsScope else {
             return locator
         }
         let expand: (String) throws -> String = { rawSelector in
@@ -964,7 +1071,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
         return SemanticLocator(
             testId: locator.testId,
-            elementId: locator.elementId,
+            elementId: try locator.elementId.map(expand),
             role: locator.role,
             name: locator.name,
             ariaLabel: locator.ariaLabel,

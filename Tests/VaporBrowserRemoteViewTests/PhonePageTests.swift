@@ -147,19 +147,30 @@ final class PhonePageTests: ProbeTestCase {
         share.performClick(nil)
         try await until(view, "approved tab offer") { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
         let send = try XCTUnwrap(receive)
-        func request(_ envelope: Data) async throws -> Data {
+        func request(_ envelope: Data, line: UInt = #line) async throws -> Data {
             let bytes = try JSONEncoder().encode(["account_id":"owner", "host_id":"home", "host_device_id":"mac",
                                                   "device_id":"ios", "envelope":envelope.base64EncodedString()])
-            return try await send(PhoneEnvelope(bytes))
+            do {
+                return try await send(PhoneEnvelope(bytes))
+            } catch {
+                XCTFail("Handoff request failed: \(String(reflecting: error)). Held \(held), "
+                        + "footer \(footer.subtitleLabel.stringValue)", line: line)
+                throw error
+            }
         }
         let challenge = try await request(viewer.challenge())
         let statement = try viewer.prepare(challenge, now: Date())
         let authenticated = try viewer.open(signature: phone.signature(for: statement).derRepresentation, now: Date())
         let opened = try await request(authenticated)
         try viewer.accept(opened, now: Date())
-        func command(_ action: TabCommand) async throws -> TabReply {
-            let message = try await request(viewer.request(action, now: Date()))
-            return try viewer.receive(message, now: Date())
+        func command(_ action: TabCommand, line: UInt = #line) async throws -> TabReply {
+            let message = try await request(viewer.request(action, now: Date()), line: line)
+            do {
+                return try viewer.receive(message, now: Date())
+            } catch {
+                XCTFail("Viewer could not open the response: \(String(reflecting: error))", line: line)
+                throw error
+            }
         }
         guard case .frame(let first) = try await command(.poll) else { return XCTFail("No first frame") }
         XCTAssertEqual(first.origin, "https://site.example")
@@ -170,7 +181,17 @@ final class PhonePageTests: ProbeTestCase {
         XCTAssertEqual(text as? String, "Ready")
         XCTAssertTrue(NSApplication.shared.keyWindow === previousKey)
         XCTAssertTrue(PhoneSharing.allowsNavigation(from: window, to: url))
-        let result = try await command(.returnToAgent(revision: changed.revision))
+        // The viewer polls after the tap. A second paint can advance the
+        // frame even when the text in the document is already up to date.
+        let revision: UInt64
+        switch try await command(.poll) {
+        case .unchanged: revision = changed.revision
+        case .frame(let painted):
+            XCTAssertGreaterThan(painted.revision, changed.revision)
+            revision = painted.revision
+        case .ended: return XCTFail("The tap ended the handoff")
+        }
+        let result = try await command(.returnToAgent(revision: revision))
         XCTAssertEqual(result, .ended)
         XCTAssertEqual(session.result?.status, "done")
         XCTAssertFalse(held)
@@ -185,10 +206,15 @@ final class PhonePageTests: ProbeTestCase {
         try XCTUnwrap(button(in: window.attachedSheet?.contentView)).performClick(nil)
         try await until(view, "approved tab offer") { footer.subtitleLabel.stringValue.hasPrefix("Waiting for iPhone") }
         XCTAssertTrue(held)
-        let rejected = try await view.callAsyncJavaScript("""
-            const reply = await window.webkit.messageHandlers.vaporPasskey.postMessage({op:'get',id:'fixture'});
-            return reply.name;
-            """, arguments: [:], in: nil, contentWorld: .page)
+        let rejected: Any?
+        do {
+            rejected = try await view.callAsyncJavaScript("""
+                const reply = await window.webkit.messageHandlers.vaporPasskey.postMessage({op:'get',id:'fixture'});
+                return reply.name;
+                """, arguments: [:], in: nil, contentWorld: .page)
+        } catch {
+            return XCTFail("The interrupted request must get a reply: \(String(reflecting: error))")
+        }
         XCTAssertEqual(rejected as? String, "NotAllowedError")
         XCTAssertFalse(held)
         XCTAssertTrue(session.isActive)
@@ -213,11 +239,18 @@ final class PhonePageTests: ProbeTestCase {
         let page = PhoneWebPage(view: view, origin: origin)
         defer { page.stop(); window.orderOut(nil); window.close() }
         let request = try XCTUnwrap(URL(string: origin + "/first"))
-        view.loadSimulatedRequest(URLRequest(url: request), responseHTML: "<body>First</body>")
+        view.loadSimulatedRequest(URLRequest(url: request), responseHTML: "<body style='height:250vh'>First</body>")
         try await until(view, "visible fixture page") { !view.isLoading && view.url == request && window.occlusionState.contains(.visible) }
         try await page.begin()
         let sample = try await page.capture()
         let first = try XCTUnwrap(sample)
+        try await page.apply(.scroll(fraction: 0.5, revision: 1), to: first)
+        let y = try await view.evaluateJavaScript("scrollY")
+        XCTAssertGreaterThan(try XCTUnwrap(y as? NSNumber).intValue, 0)
+        // The old stamp cannot scroll the moved page a second time.
+        try await page.apply(.scroll(fraction: 0.5, revision: 1), to: first)
+        let position = try await view.evaluateJavaScript("scrollY")
+        XCTAssertEqual(position as? NSNumber, y as? NSNumber)
         page.navigationStarted()
         let paused = try await page.capture()
         XCTAssertNil(paused)

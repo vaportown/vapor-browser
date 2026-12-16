@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "Registered 0.9.7 SKILL.md SHA-256 digest in AgentSetup.swift matching skills/vapor-browser/SKILL.md and Snapshot.swift.",
-    "fingerprint": "768414d22241addd1ac1c6ee233a12a433db0dc1b60bfffda4597870ef11da43"
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.9.8 LinkedIn DM and company capabilities; SnapshotTests and AgentSetupTests verify byte parity and digest registration.",
+    "fingerprint": "1de60e9ac3d908c57933ad20956da4fecc017c045c5ec4521977cb4d3f93ae0b"
   },
   "browser.tab-limits": {
     "assessment": "supported",
