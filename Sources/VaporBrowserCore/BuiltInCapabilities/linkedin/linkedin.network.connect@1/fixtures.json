@@ -22,7 +22,8 @@
         "isConnected": false,
         "isPending": false,
         "pageMatchesHandle": true,
-        "profileName": "Grace Hopper"
+        "profileName": "Grace Hopper",
+        "topCardFound": true
       }
     }
   },
@@ -50,7 +51,8 @@
         "isConnected": false,
         "isPending": false,
         "pageMatchesHandle": true,
-        "profileName": "Grace Hopper"
+        "profileName": "Grace Hopper",
+        "topCardFound": true
       }
     }
   },
@@ -87,7 +89,8 @@
       "dom": {
         "isPending": true,
         "pageMatchesHandle": true,
-        "profileName": "Grace Hopper"
+        "profileName": "Grace Hopper",
+        "topCardFound": true
       }
     }
   },
@@ -160,6 +163,29 @@
         "isFollowing": false,
         "isPending": false,
         "toastText": "You're no longer following Grace Hopper",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn reported an error while positive signals were also observed: You've reached the weekly invitation limit",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflict_dom_and_error_toast_returns_unknown",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "You've reached the weekly invitation limit",
+        "isFollowButton": false,
+        "isFollowing": false,
+        "isPending": true,
+        "toastText": "You've reached the weekly invitation limit",
         "url": "https://www.linkedin.com/in/grace-hopper/"
       }
     }

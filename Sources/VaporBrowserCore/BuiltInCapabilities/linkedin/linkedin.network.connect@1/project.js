@@ -34,7 +34,7 @@ export function transform(envelope) {
     if (dom.isSelf === true || (viewerHandle && viewerHandle.toLowerCase() === handle.toLowerCase())) {
       return { ok: false, reason: 'Cannot connect with or follow your own LinkedIn profile.' };
     }
-    if (dom.topCardFound === false) {
+    if (dom.topCardFound !== true) {
       return { ok: false, reason: 'LinkedIn profile top card was not found on /in/' + handle + '/.' };
     }
     const name = String(dom.profileName || handle).trim();
@@ -77,11 +77,15 @@ export function transform(envelope) {
     const errorAlert = String(dom.errorAlert || '').trim();
     const toast = String(dom.toastText || '').trim();
     const isErrorToast = /\b(?:error|failed|could not|cannot|unable|weekly invitation|invitation limit|limit reached|invalid|try again|unavailable)\b/i.test(toast);
-    const applied = !isErrorToast && (
-      (action === 'connect' && (dom.isPending === true || /\b(?:invitation\s+sent|sent\s+(?:an?\s+)?invitation|invitation\s+to\s+connect\s+sent)\b/i.test(toast)))
-      || (action === 'follow' && (dom.isFollowing === true || (/\bfollowing\b/i.test(toast) && !/\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast))))
-      || (action === 'unfollow' && (dom.isFollowButton === true || /\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast)))
+    const positiveDom = (action === 'connect' && dom.isPending === true)
+      || (action === 'follow' && dom.isFollowing === true)
+      || (action === 'unfollow' && dom.isFollowButton === true);
+    const positiveToast = !isErrorToast && (
+      (action === 'connect' && /\b(?:invitation\s+sent|sent\s+(?:an?\s+)?invitation|invitation\s+to\s+connect\s+sent)\b/i.test(toast))
+      || (action === 'follow' && (/\bfollowing\b/i.test(toast) && !/\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast)))
+      || (action === 'unfollow' && /\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast))
     );
+    const applied = positiveDom || positiveToast;
     const effectiveError = errorAlert || (isErrorToast ? toast : '');
     if (effectiveError) {
       if (applied) {
