@@ -225,11 +225,19 @@ final class RemoteViewInputTests: ProbeTestCase {
 
         // A one-time-code and a card field are reported sensitive; their values are never reported.
         try await tab.click("otp")
+        let firstFocus = await tab.until { tab.injector.focusKind == "one-time-code" }
+        XCTAssertTrue(firstFocus)
         try await tab.click("cc")
         let ok10 = await tab.until { tab.nativeUI.notices.contains(.focus(kind: "text", sensitive: true)) }
         XCTAssertTrue(ok10)
         XCTAssertTrue(tab.nativeUI.notices.contains(.focus(kind: "one-time-code", sensitive: true)))
         try await tab.click("otp")
+        // click sends the pointer pair. WebKit reports focus asynchronously.
+        // Confirm the destination before typing, just as for the text field above.
+        let focused = try await tab.until {
+            try await tab.js("document.activeElement.id") as? String == "otp" && tab.injector.focusKind == "one-time-code"
+        }
+        guard focused else { return XCTFail("The code field did not regain focus.") }
         session.send(.text("123456"))
         let ok11 = try await session.waitForValue("otp", "123456")
         XCTAssertTrue(ok11)

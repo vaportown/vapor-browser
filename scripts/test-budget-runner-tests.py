@@ -271,7 +271,9 @@ class BudgetRunnerTests(unittest.TestCase):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 14)
+        self.assertEqual(len(independent), 16)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', independent)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 3)

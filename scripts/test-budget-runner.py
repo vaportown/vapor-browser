@@ -24,6 +24,10 @@ UI = 'VaporBrowserUITests'
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    # Group suggestions with the omnibar. Both use isolated histories and
+    # the same process-local nonpersistent fixture store, away from the picker.
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     # Each page wait owns a nonpersistent web view. Run them and the
     # isolated workflow document opposite the element picker journeys.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
