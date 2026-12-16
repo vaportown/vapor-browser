@@ -359,43 +359,60 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
+    // A null target asks only whether a handoff needs navigation help.
+    // An explicit origin is required to report a probe from a child.
+    // In neither case does the iframe receive a credential.
     static let delegatedPasskeyIframeCheckJS = """
-    const iframes = document.querySelectorAll('iframe[allow]');
-    for (const iframe of iframes) {
-      const rawSrc = iframe.getAttribute('src');
-      let iframeOrigin = null;
-      if (!rawSrc) {
-        if (iframe.hasAttribute('srcdoc')) iframeOrigin = location.origin;
-      } else {
-        try { iframeOrigin = new URL(rawSrc, location.href).origin; } catch (_) {}
-      }
-      if (!iframeOrigin || iframeOrigin !== targetOrigin) continue;
+    const hint = targetOrigin === null;
+    if (hint && (location.protocol !== 'https:' || !window.length)) return false;
+    const delegated = (() => {
+      const iframes = document.querySelectorAll('iframe[allow]');
+      for (const iframe of iframes) {
+        const rawSrc = iframe.getAttribute('src');
+        let iframeOrigin = null;
+        if (!rawSrc) {
+          if (iframe.hasAttribute('srcdoc')) iframeOrigin = location.origin;
+        } else {
+          try { iframeOrigin = new URL(rawSrc, location.href).origin; } catch (_) {}
+        }
+        if (!iframeOrigin || (hint && !iframeOrigin.startsWith('https://'))) continue;
+        if (!hint && iframeOrigin !== targetOrigin) continue;
 
-      const allow = (iframe.getAttribute('allow') || '').toLowerCase();
-      const directives = allow.split(';').map((part) => part.trim()).filter(Boolean);
-      for (const dir of directives) {
-        const tokens = dir.split(/\\s+/).filter(Boolean);
-        if (tokens.length === 0) continue;
-        const feature = tokens[0];
-        if (feature !== 'publickey-credentials-get' && feature !== 'publickey-credentials-create') continue;
-        const allowlist = tokens.slice(1);
-        if (allowlist.length === 0) return true;
-        if (allowlist.includes("'none'")) continue;
-        for (const token of allowlist) {
-          if (token === '*' || token === "'src'") return true;
-          if (token === "'self'") {
-            if (targetOrigin === location.origin) return true;
-            continue;
+        const allow = (iframe.getAttribute('allow') || '').toLowerCase();
+        const directives = allow.split(';').map((part) => part.trim()).filter(Boolean);
+        for (const dir of directives) {
+          const tokens = dir.split(/\\s+/).filter(Boolean);
+          if (tokens.length === 0) continue;
+          const feature = tokens[0];
+          if (feature !== 'publickey-credentials-get' && feature !== 'publickey-credentials-create') continue;
+          if (hint && feature !== 'publickey-credentials-get') continue;
+          const allowlist = tokens.slice(1);
+          if (allowlist.length === 0) return true;
+          if (allowlist.includes("'none'")) continue;
+          for (const token of allowlist) {
+            if (token === '*' || token === "'src'") return true;
+            if (token === "'self'") {
+              if (iframeOrigin === location.origin) return true;
+              continue;
+            }
+            try {
+              const url = new URL(token);
+              if (!url.username && !url.password && url.pathname === '/' && !url.search && !url.hash &&
+                  url.origin === iframeOrigin) return true;
+            } catch (_) {}
           }
-          try {
-            const url = new URL(token);
-            if (!url.username && !url.password && url.pathname === '/' && !url.search && !url.hash &&
-                url.origin === targetOrigin) return true;
-          } catch (_) {}
         }
       }
+      return false;
+    })();
+    if (!hint || !delegated) return delegated;
+    // A page offering other sign-in choices needs no extra prompt.
+    for (const action of document.querySelectorAll('a[href],button,[role="button"],input:not([type="hidden"]),select')) {
+      if (action.matches(':disabled,[aria-disabled="true"]') || !action.getClientRects().length) continue;
+      const style = getComputedStyle(action);
+      if (style.visibility === 'visible' && style.opacity !== '0') return false;
     }
-    return false;
+    return true;
     """
 
     nonisolated static func isJSONMimeEssence(_ contentType: String?) -> Bool {

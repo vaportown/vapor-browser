@@ -436,13 +436,23 @@
       "steps": [
         {
           "action": "Report an unavailable passkey.",
-          "expect": "The browser offers a code or an emailed link beside the original instruction.",
+          "expect": "The notice directs the person to the options on the page and keeps the original instruction visible.",
           "image": "footer-passkey-900.png"
         },
         {
           "action": "Narrow the window to 560 points.",
           "expect": "The notice and handoff actions remain visible.",
           "image": "footer-passkey-560.png"
+        },
+        {
+          "action": "Show an embedded passkey step with no prompt or sign-in controls.",
+          "expect": "The footer explains the main page requirement and offers Back. The original instructions and Return to agent fit.",
+          "image": "footer-embedded-560.png"
+        },
+        {
+          "action": "Widen the window to 900 points and choose Back.",
+          "expect": "The handoff requests the previous page once. Opening the link field hides the advice.",
+          "image": "footer-embedded-900.png"
         },
         {
           "action": "Ask for a passkey missing from this profile.",
@@ -469,6 +479,8 @@
         "scripts/replay-handoff.sh"
       ],
       "sources": [
+        "Sources/VaporBrowserUI/PasskeyBridge.swift",
+        "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift",
         "Sources/VaporBrowserUI/HandoffFooter.swift",
         "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
         "Sources/VaporBrowserUI/HandoffSession.swift",
