@@ -545,6 +545,10 @@
         {
           "action": "Replace a reviewed control or change its label.",
           "expect": "Playback refuses the changed control."
+        },
+        {
+          "action": "Load a new article in this tab, read it, change the address, and try the previous selection.",
+          "expect": "The reader returns the loaded title, source, and Markdown without hidden text or controls. The reader refuses the old selection."
         }
       ],
       "run": [
@@ -553,6 +557,8 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/WorkflowDocument.swift",
+        "Sources/VaporBrowserCore/SessionArticle.swift",
+        "Tests/VaporBrowserUITests/SessionArticleTests.swift",
         "Tests/VaporBrowserUITests/WorkflowDocumentTests.swift"
       ]
     }

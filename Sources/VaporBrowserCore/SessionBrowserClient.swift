@@ -59,6 +59,7 @@ public protocol SessionBrowserEngine: BrowserEngine {
                           action: SessionTabAction, requestId: String?) async throws -> SessionBrowserResult
     func pickElement(tabId: String, message: String, link: BrowserSessionLink?) async throws -> BrowserPickResult
     func sessionContext(link: BrowserSessionLink, id: String?) async throws -> [SessionBrowserTab]
+    func article(link: BrowserSessionLink, documentId: String) async throws -> SessionArticle
 }
 
 extension McpDispatcher {

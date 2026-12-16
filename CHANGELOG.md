@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.6
+
+- Opening a persistent tab from a local Vapor session pins Browser in that session’s panel when the host supports panels.
+- Export the loaded article with `vapor-browser article <documentId>`. Add `--save` to put the Markdown in Links for review.
+
 ## 0.10.5
 
 - Find matching pages as you type in the address bar. Related pages appear after a pause, and the keyboard selection stays on the same row.

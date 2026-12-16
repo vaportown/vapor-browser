@@ -40,7 +40,9 @@ actor MockBrowserEngine: BrowserEngine {
             title: "Loaded: \(url)",
             ephemeral: ephemeral
         )
-        return BrowserTabInfo(record: record)
+        return BrowserTabInfo(tabId: record.tabId, profile: record.profile, url: record.url,
+                              title: record.title, epoch: record.epoch,
+                              sessionId: ephemeral ? nil : UUID().uuidString)
     }
 
     func navigate(tabId: String, url: String) async throws -> BrowserTabInfo {
@@ -254,6 +256,34 @@ actor MockBrowserEngine: BrowserEngine {
 }
 
 final class McpDispatcherTests: XCTestCase {
+    func testLinkedOpenReportsOnlyMatchingPersistentTabs() async throws {
+        let env = ["VAPOR_SESSION_ID": "wrapper", "VAPOR_TASK_ID": "task"]
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:7846/rpc"))
+        let header = try XCTUnwrap(SessionBrowserClient.headerValue(for: url, environment: env))
+        let client = try XCTUnwrap(SessionBrowserClient(loopback: true, headers: ["x-vapor-session": header]))
+        let dispatcher = McpDispatcher(engine: MockBrowserEngine())
+        let linked = dispatcher.forClient(client)
+        let command = DaemonCommand.openTab(url: "https://example.org", profile: "work")
+        let unrelated = await dispatcher.dispatchDaemonCommand(command)
+        XCTAssertNil(unrelated.panelTabId)
+        let opened = await linked.dispatchDaemonCommand(command)
+        XCTAssertEqual(opened.panelTabId, "tab_2")
+        XCTAssertEqual(opened.data?["tabId"], .string("tab_2"))
+        let tool = await callTool(linked, id: 1, name: "browser_open",
+                                  arguments: ["agentSessionID": .string("wrapper"), "profile": .string(" work ")])
+        XCTAssertEqual(tool.structuredContent, ["panelTabId": .string("tab_3")])
+        for args: [String: JSONValue] in [
+            ["ephemeral": .bool(true)], ["agentSessionID": .string("other")],
+        ] {
+            let ignored = await callTool(linked, id: 2, name: "browser_open", arguments: args)
+            XCTAssertNil(ignored.structuredContent)
+        }
+        let invalid = await linked.dispatchDaemonCommand(.article(documentId: "tab_1"))
+        XCTAssertFalse(invalid.ok)
+        let unlinked = await dispatcher.dispatchDaemonCommand(.article(documentId: UUID().uuidString))
+        XCTAssertFalse(unlinked.ok)
+    }
+
     func testUnprotectedRemoteListenerRejectsHistoryOnBothTransports() async throws {
         let dispatcher = McpDispatcher(engine: MockBrowserEngine(), permitsLocalHistory: false)
         let command = DaemonCommand.searchHistory(query: "garden", profile: nil, desktop: true, limit: 5, offset: 0)

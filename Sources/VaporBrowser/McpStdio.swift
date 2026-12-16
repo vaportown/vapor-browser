@@ -72,6 +72,9 @@ enum McpStdio {
                         continue
                     }
                 }
+                if toolName == "browser_open", let tab = SessionPanel.openedTab(request: requestData, reply: data) {
+                    SessionPanel.local(mcpEndpoint)?.reportOpen(tab)
+                }
                 if let localScreenshot {
                     writeStdoutLine(McpClientScreenshot.saveImage(response: data, to: localScreenshot.path, write: writeLocalFile))
                 } else {
