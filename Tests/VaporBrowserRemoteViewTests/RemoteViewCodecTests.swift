@@ -9,6 +9,23 @@ import XCTest
 /// No window, page, capture or input injection. A moving marker and a fixed
 /// reference patch make a stale, blank or incorrectly decoded frame observable.
 final class RemoteViewCodecTests: XCTestCase {
+    /// Exercise the WebKit probe's eight-point cells without opening WebKit.
+    /// The hosted test reads the same pattern after a click and a text edit.
+    func testProbeMarkerSurvivesKeyAndDeltaCompression() throws {
+        let encoder = try RemoteViewEncoder(width: 320, height: 192)
+        let peer = try ViewLabPeer.fromEnvironment()
+        defer { peer?.stop() }
+        var decoder: ViewLabDecoder?
+        for sequence in [0, 2, 0x8123] {
+            let frame = try marker(light: false, sequence: sequence)
+            let encoded = try encoder.encodeAccessUnit(frame, forceKeyframe: decoder == nil)
+            let bytes = try peer?.frame(encoded.annexB) ?? encoded.annexB
+            if decoder == nil { decoder = try ViewLabDecoder(keyframe: bytes) }
+            let decoded = try XCTUnwrap(decoder).decode(bytes)
+            XCTAssertEqual(ProbeMarker.decode(decoded, points: CGSize(width: 320, height: 192)), sequence)
+        }
+    }
+
     func testSyntheticKeyAndDeltaFramesReachTheDecoder() throws {
         let encoder = try RemoteViewEncoder(width: 320, height: 192)
         let peer = try ViewLabPeer.fromEnvironment()
@@ -21,8 +38,15 @@ final class RemoteViewCodecTests: XCTestCase {
         let decoder = try ViewLabDecoder(keyframe: first)
         try decoder.check(first, light: false)
 
-        try peer?.input("pointer-down")
-        try peer?.input("pointer-up")
+        if let peer {
+            let point = CGPoint(x: 91.5, y: 64)
+            for down in [true, false] {
+                let input = ViewLabInput.pointer(point, down: down, epoch: 3)
+                XCTAssertEqual(try peer.input(input), input.message)
+            }
+            XCTAssertEqual(try peer.input(.text("café")), .text("café"))
+            XCTAssertThrowsError(try peer.input(.text(String(repeating: "a", count: 12 * 1024))))
+        }
         let delta = try encoder.encodeAccessUnit(marker(light: true))
         XCTAssertFalse(delta.keyframe)
         let second = try peer?.frame(delta.annexB) ?? delta.annexB
@@ -41,7 +65,7 @@ final class RemoteViewCodecTests: XCTestCase {
         }
     }
 
-    private func marker(light: Bool) throws -> CVPixelBuffer {
+    private func marker(light: Bool, sequence: Int? = nil) throws -> CVPixelBuffer {
         var output: CVPixelBuffer?
         let properties = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
         let made = CVPixelBufferCreate(nil, 320, 192, kCVPixelFormatType_32BGRA, properties, &output)
@@ -56,6 +80,9 @@ final class RemoteViewCodecTests: XCTestCase {
                 // Enough detail to exercise fragmented video packets.
                 let stripe = ((x / 7) + (y / 5)).isMultiple(of: 2)
                 row[x] = stripe ? 0xff333333 : 0xff999999
+                if let sequence, x < 128, y < 8 {
+                    row[x] = (sequence >> (15 - x / 8)) & 1 == 1 ? 0xff000000 : 0xffffffff
+                }
                 if (64..<128).contains(y) {
                     if (32..<96).contains(x) { row[x] = light ? 0xffeeeeee : 0xff111111 }
                     if (224..<288).contains(x) { row[x] = 0xffeeeeee }
