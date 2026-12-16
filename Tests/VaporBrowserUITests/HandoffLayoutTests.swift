@@ -493,10 +493,13 @@ final class HandoffLayoutTests: XCTestCase {
                                 y: floor(point[1] * Double(pagePixels.height)), width: 1, height: 1)
             let pixel = try XCTUnwrap(pagePixels.cropping(to: sample))
             let color = try XCTUnwrap(NSBitmapImageRep(cgImage: pixel).colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
-            if abs(color.redComponent - 38.0 / 255) < 0.04,
-               abs(color.greenComponent - 57.0 / 255) < 0.04,
-               abs(color.blueComponent - 67.0 / 255) < 0.04 { break }
-            guard Date() < deadline else { return XCTFail("WebKit did not paint Verify at its current position.") }
+            // The fixture's dark blue button is distinct from its gray text
+            // and light background even after display profile conversion.
+            if color.blueComponent < 0.45, color.blueComponent > color.greenComponent,
+               color.greenComponent > color.redComponent + 0.03 { break }
+            guard !configuration.afterScreenUpdates, Date() < deadline else {
+                return XCTFail("WebKit did not paint Verify at its current position.")
+            }
             configuration.afterScreenUpdates = true
         } while true
         let bitmap = try NativeCheckpoint(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
