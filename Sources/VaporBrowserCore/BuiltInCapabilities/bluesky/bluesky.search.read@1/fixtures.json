@@ -1,0 +1,160 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": "1",
+      "items": [
+        {
+          "authorDid": "did:plc:exampleada123456789012",
+          "authorDisplayName": "Ada Lovelace",
+          "authorHandle": "ada.bsky.social",
+          "cid": "bafyreisearch01",
+          "createdAt": "2026-12-15T09:00:00.000Z",
+          "embedType": null,
+          "isPinned": false,
+          "isRepost": false,
+          "media": [],
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 8,
+            "quotes": 0,
+            "replies": 1,
+            "reposts": 2
+          },
+          "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ksearchpost01",
+          "replyParentUri": null,
+          "repostedByHandle": null,
+          "rkey": "3ksearchpost01",
+          "text": "Exploring ATProto search.",
+          "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ksearchpost01"
+        }
+      ],
+      "query": "atproto",
+      "tab": "top"
+    },
+    "mode": "project_network",
+    "name": "network_search_posts_top",
+    "params": {
+      "maxItems": 10,
+      "query": "atproto",
+      "tab": "top"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "cursor": "1",
+          "posts": [
+            {
+              "author": {
+                "did": "did:plc:exampleada123456789012",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              "cid": "bafyreisearch01",
+              "likeCount": 8,
+              "record": {
+                "createdAt": "2026-12-15T09:00:00.000Z",
+                "text": "Exploring ATProto search."
+              },
+              "replyCount": 1,
+              "repostCount": 2,
+              "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ksearchpost01"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=atproto&sort=top"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "items": [
+        {
+          "avatarUrl": null,
+          "description": "Compiler pioneer.",
+          "did": "did:plc:examplegrace1234567890",
+          "displayName": "Grace Hopper",
+          "handle": "grace.bsky.social",
+          "permalink": "https://bsky.app/profile/grace.bsky.social",
+          "viewerFollowing": true
+        }
+      ],
+      "query": "grace",
+      "tab": "people"
+    },
+    "mode": "project_network",
+    "name": "network_search_actors_people",
+    "params": {
+      "maxItems": 10,
+      "query": "grace",
+      "tab": "people"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "actors": [
+            {
+              "description": "Compiler pioneer.",
+              "did": "did:plc:examplegrace1234567890",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social",
+              "viewer": {
+                "following": "at://did:plc:viewer/app.bsky.graph.follow/1"
+              }
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://api.bsky.app/xrpc/app.bsky.actor.searchActors?q=grace"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "items": [
+        {
+          "avatarUrl": null,
+          "description": "",
+          "did": null,
+          "displayName": "Grace Hopper",
+          "handle": "grace.bsky.social",
+          "permalink": "https://bsky.app/profile/grace.bsky.social",
+          "viewerFollowing": false
+        }
+      ],
+      "query": "grace",
+      "tab": "people"
+    },
+    "mode": "project_dom",
+    "name": "dom_search_people_fallback",
+    "params": {
+      "maxItems": 10,
+      "query": "grace",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pathname": "/search",
+      "people": [
+        {
+          "displayName": "Grace Hopper",
+          "handle": "grace.bsky.social",
+          "permalink": "https://bsky.app/profile/grace.bsky.social"
+        }
+      ],
+      "posts": [],
+      "search": "?q=grace&tab=user",
+      "url": "https://bsky.app/search?q=grace&tab=user"
+    }
+  }
+]

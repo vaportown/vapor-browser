@@ -4458,7 +4458,7 @@ final class SiteCapabilityTests: XCTestCase {
             historyStore: historyStore
         )
 
-        // 1. All 7 social graph capabilities are discoverable under the `social.graph` archetype prefix.
+        // 1. All 8 social graph capabilities are discoverable under the `social.graph` archetype prefix.
         let graphSummaries = try await store.list(archetype: "social.graph")
         XCTAssertEqual(
             Set(graphSummaries.map(\.id.rawValue)),
@@ -4470,6 +4470,7 @@ final class SiteCapabilityTests: XCTestCase {
                 "linkedin.network.invitations.read@1",
                 "linkedin.network.connect@1",
                 "linkedin.network.invitation.respond@1",
+                "bluesky.user.follow@1",
             ])
         )
 
@@ -5362,6 +5363,601 @@ final class SiteCapabilityTests: XCTestCase {
                     cur = cur?[key]
                 }
                 XCTAssertEqual(cur, .int(intCheck.value), "\(c.label): \(res)")
+            }
+        }
+    }
+
+    func testSemanticLocatorMatchIndexValidation() throws {
+        func makeManifest(steps: [CapabilityUIStep]) throws -> CapabilityManifest {
+            CapabilityManifest(
+                id: try CapabilityId(validating: "demo.matchindex.test@1"),
+                summary: "Validate SemanticLocator matchIndex rules.",
+                allowedOrigins: ["https://example.com"],
+                entryPathTemplate: "/",
+                safety: .writeConfirmed,
+                parameters: [
+                    CapabilityParamSpec(name: "posts", type: .array, required: true, summary: "Posts"),
+                ],
+                rung2Steps: steps
+            )
+        }
+
+        // Valid literals ("0", "99", "last") and repeat_group placeholders ("{{index}}", "{{index1}}").
+        XCTAssertNoThrow(try makeManifest(steps: [
+            CapabilityUIStep(kind: .waitFor, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "0")),
+            CapabilityUIStep(kind: .waitFor, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "99")),
+            CapabilityUIStep(kind: .click, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "last")),
+            CapabilityUIStep(
+                kind: .repeatGroup,
+                paramName: "posts",
+                steps: [
+                    CapabilityUIStep(kind: .fill, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "{{index}}"), paramName: "item"),
+                    CapabilityUIStep(kind: .waitFor, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "{{index1}}")),
+                ]
+            ),
+        ]).validate())
+
+        // Reject placeholders outside repeat_group.
+        XCTAssertThrowsError(try makeManifest(steps: [
+            CapabilityUIStep(kind: .fill, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "{{index}}"), value: "hi"),
+        ]).validate())
+        XCTAssertThrowsError(try makeManifest(steps: [
+            CapabilityUIStep(kind: .waitFor, locator: SemanticLocator(cssSelector: ".editor", matchIndex: "{{index1}}")),
+        ]).validate())
+
+        // Reject malformed or out-of-range ordinals.
+        for bad in ["", " ", "-1", "100", "01", "+0", "first", "{{item}}", "0 "] {
+            XCTAssertThrowsError(
+                try makeManifest(steps: [
+                    CapabilityUIStep(kind: .waitFor, locator: SemanticLocator(cssSelector: ".editor", matchIndex: bad)),
+                ]).validate(),
+                "Expected invalid matchIndex '\(bad)' to fail validation"
+            )
+        }
+    }
+
+    func testBlueskySocialSuiteEdgeCasesAndReadbackInvariants() throws {
+        let feedCap = BuiltInCapabilities.blueskyFeedReadV1
+        let postCap = BuiltInCapabilities.blueskyPostReadV1
+        let profileCap = BuiltInCapabilities.blueskyProfileReadV1
+        let searchCap = BuiltInCapabilities.blueskySearchReadV1
+        let notifCap = BuiltInCapabilities.blueskyNotificationsReadV1
+        let createCap = BuiltInCapabilities.blueskyPostCreateV1
+        let threadCap = BuiltInCapabilities.blueskyThreadCreateV1
+        let engageCap = BuiltInCapabilities.blueskyPostEngageV1
+        let followCap = BuiltInCapabilities.blueskyUserFollowV1
+        let deleteCap = BuiltInCapabilities.blueskyPostDeleteV1
+
+        // Entry path routing checks.
+        XCTAssertEqual(try SiteCapabilityStore.resolveEntryPath(manifest: feedCap.manifest, params: [:]), "/")
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: feedCap.manifest, params: ["handle": .string("ada.bsky.social")]),
+            "/profile/ada.bsky.social"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: searchCap.manifest, params: ["query": .string("atproto"), "tab": .string("top")]),
+            "/search?q=atproto"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: searchCap.manifest, params: ["query": .string("atproto"), "tab": .string("latest")]),
+            "/search?q=atproto&tab=latest"
+        )
+        XCTAssertEqual(
+            try SiteCapabilityStore.resolveEntryPath(manifest: searchCap.manifest, params: ["query": .string("atproto"), "tab": .string("people")]),
+            "/search?q=atproto&tab=user"
+        )
+
+        struct CaseItem: Sendable {
+            let label: String
+            let module: String
+            let input: JSONValue
+            let expectOk: Bool?
+            let expectStatus: String?
+            let expectReasonSub: String?
+            let expectCount: Int64?
+        }
+
+        let cases: [CaseItem] = [
+            CaseItem(
+                label: "feed_rejects_mismatched_did_author",
+                module: feedCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "maxItems": .int(10)]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=did:plc:wrongactor1234567890"),
+                            "status": .int(200),
+                            "body": .object([
+                                "feed": .array([
+                                    .object([
+                                        "post": .object([
+                                            "uri": .string("at://did:plc:wrongactor1234567890/app.bsky.feed.post/3kother01"),
+                                            "author": .object(["did": .string("did:plc:wrongactor1234567890"), "handle": .string("other.bsky.social")]),
+                                            "record": .object(["text": .string("Wrong author")]),
+                                        ])
+                                    ])
+                                ])
+                            ]),
+                        ])
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Missing matching Bluesky getAuthorFeed",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "feed_rejects_signed_out_home_dom",
+                module: feedCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["maxItems": .int(10)]),
+                    "payload": .object([
+                        "pathname": .string("/"),
+                        "containerFound": .bool(false),
+                        "signedOut": .bool(true),
+                        "items": .array([]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "signed-in profile",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "post_rejects_wrong_rkey_v2",
+                module: postCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3kwanted0001")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://public.api.bsky.app/xrpc/app.bsky.unspecced.getPostThreadV2?anchor=at://ada.bsky.social/app.bsky.feed.post/3kother9999"),
+                            "status": .int(200),
+                            "body": .object([
+                                "thread": .array([
+                                    .object([
+                                        "depth": .int(0),
+                                        "value": .object([
+                                            "post": .object([
+                                                "uri": .string("at://did:plc:exampleada123456789012/app.bsky.feed.post/3kother9999"),
+                                                "author": .object(["did": .string("did:plc:exampleada123456789012"), "handle": .string("ada.bsky.social")]),
+                                                "record": .object(["text": .string("Other post")]),
+                                            ])
+                                        ]),
+                                    ])
+                                ])
+                            ]),
+                        ])
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Missing matching Bluesky thread",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "post_dom_detects_deleted_banner",
+                module: postCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3kdeleted01")]),
+                    "payload": .object([
+                        "pathname": .string("/profile/ada.bsky.social/post/3kdeleted01"),
+                        "containerFound": .bool(true),
+                        "notFound": .bool(true),
+                        "anchor": .null,
+                        "parents": .array([]),
+                        "replies": .array([]),
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "deleted or not found",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "profile_matches_did_actor",
+                module: profileCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["handle": .string("did:plc:exampleada123456789012")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=did:plc:exampleada123456789012"),
+                            "status": .int(200),
+                            "body": .object([
+                                "did": .string("did:plc:exampleada123456789012"),
+                                "handle": .string("ada.bsky.social"),
+                                "displayName": .string("Ada"),
+                                "followersCount": .int(50),
+                                "followsCount": .int(10),
+                                "postsCount": .int(5),
+                            ]),
+                        ])
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "search_rejects_mismatched_query_param",
+                module: searchCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["query": .string("vapor"), "tab": .string("latest")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=other&sort=latest"),
+                            "status": .int(200),
+                            "body": .object(["posts": .array([])]),
+                        ])
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Missing matching Bluesky search",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "search_rejects_sort_mismatch",
+                module: searchCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["query": .string("vapor"), "tab": .string("latest")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=vapor&sort=top"),
+                            "status": .int(200),
+                            "body": .object(["posts": .array([])]),
+                        ])
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Missing matching Bluesky search",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "notifications_all_includes_likes",
+                module: notifCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["filter": .string("all"), "maxItems": .int(10)]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://api.bsky.app/xrpc/app.bsky.notification.listNotifications"),
+                            "status": .int(200),
+                            "body": .object([
+                                "notifications": .array([
+                                    .object([
+                                        "uri": .string("at://did:plc:exampleada123456789012/app.bsky.feed.like/1"),
+                                        "reason": .string("like"),
+                                        "isRead": .bool(false),
+                                        "author": .object(["handle": .string("ada.bsky.social")]),
+                                    ]),
+                                    .object([
+                                        "uri": .string("at://did:plc:examplegrace1234567890/app.bsky.feed.post/2"),
+                                        "reason": .string("mention"),
+                                        "isRead": .bool(true),
+                                        "author": .object(["handle": .string("grace.bsky.social")]),
+                                        "record": .object(["text": .string("Hi @ada")]),
+                                    ]),
+                                ])
+                            ]),
+                        ])
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectCount: 2
+            ),
+            CaseItem(
+                label: "post_create_empty_readback_is_unknown",
+                module: createCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["text": .string("Hello")]),
+                    "payload": .object(["domReadback": .object([:])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "neither a confirmation toast",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "post_create_rejects_open_modal_preflight",
+                module: createCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["text": .string("Hello")]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "modalAlreadyOpen": .bool(true), "composeButtonPresent": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "already open",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "thread_create_rejects_over_300_codepoints",
+                module: threadCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["posts": .array([.string("Post 1"), .string(String(repeating: "x", count: 301))])]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "modalAlreadyOpen": .bool(false), "composeButtonPresent": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "300-character",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "engage_rejects_uppercase_or_at_handle",
+                module: engageCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["handle": .string("@Ada.bsky.social"), "rkey": .string("3ktestpost0001"), "action": .string("like")]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "urlMatchesTarget": .bool(true), "anchorCount": .int(1), "likeButtonPresent": .bool(true), "likeState": .string("unliked")])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "lowercase Bluesky handle",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "engage_repost_null_color_is_unknown",
+                module: engageCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3ktestpost0001"), "action": .string("repost")]),
+                    "payload": .object(["domReadback": .object(["urlMatchesTarget": .bool(true), "anchorFound": .bool(true), "repostMenuOpen": .bool(false), "repostActive": .null, "errorToast": .string("")])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "could not be confirmed",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "follow_conflicting_error_and_flip_is_unknown",
+                module: followCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("grace.bsky.social"), "action": .string("follow")]),
+                    "payload": .object(["domReadback": .object(["urlMatchesTarget": .bool(true), "followBtnPresent": .bool(false), "unfollowBtnPresent": .bool(true), "errorToast": .string("Network error")])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "Conflicting readback",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "delete_modal_still_open_is_absent",
+                module: deleteCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3ktestpost0001")]),
+                    "payload": .object(["domReadback": .object(["onBskyOrigin": .bool(true), "confirmModalOpen": .bool(true), "anchorStillVisible": .bool(true), "deletedToast": .bool(false), "errorToast": .string("")])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "absent",
+                expectReasonSub: "confirmation modal remained open",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "thread_create_empty_readback_is_unknown",
+                module: threadCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["posts": .array([.string("One"), .string("Two")])]),
+                    "payload": .object(["domReadback": .object([:])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "neither a confirmation toast",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "engage_empty_readback_is_unknown",
+                module: engageCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3ktestpost0001"), "action": .string("like")]),
+                    "payload": .object(["domReadback": .object([:])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "could not be confirmed",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "follow_empty_readback_is_unknown",
+                module: followCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("grace.bsky.social"), "action": .string("follow")]),
+                    "payload": .object(["domReadback": .object([:])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "could not be confirmed",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "delete_empty_readback_is_unknown",
+                module: deleteCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_readback"),
+                    "params": .object(["handle": .string("ada.bsky.social"), "rkey": .string("3ktestpost0001")]),
+                    "payload": .object(["domReadback": .object([:])]),
+                ]),
+                expectOk: nil,
+                expectStatus: "unknown",
+                expectReasonSub: "could not be confirmed",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "follow_rejects_already_following_even_if_both_buttons_flagged",
+                module: followCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["handle": .string("grace.bsky.social"), "action": .string("follow")]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "urlMatchesTarget": .bool(true), "isOwnProfile": .bool(false), "viewerHandle": .string("ada.bsky.social"), "followBtnPresent": .bool(true), "unfollowBtnPresent": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Already following",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "search_rejects_typeahead_for_people",
+                module: searchCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_network"),
+                    "params": .object(["query": .string("grace"), "tab": .string("people")]),
+                    "payload": .array([
+                        .object([
+                            "url": .string("https://api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=grace"),
+                            "status": .int(200),
+                            "body": .object(["actors": .array([.object(["did": .string("did:plc:examplegrace1234567890"), "handle": .string("grace.bsky.social")])])]),
+                        ])
+                    ]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Missing matching Bluesky search",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "search_dom_rejects_wrong_tab_url",
+                module: searchCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["query": .string("grace"), "tab": .string("people")]),
+                    "payload": .object(["containerFound": .bool(true), "pathname": .string("/search"), "search": .string("?q=grace&tab=latest"), "posts": .array([]), "people": .array([])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "URL tab does not match",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "notifications_dom_mentions_fails_closed_on_all_tab",
+                module: notifCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["filter": .string("mentions")]),
+                    "payload": .object(["containerFound": .bool(true), "pathname": .string("/notifications"), "activeTab": .string("all"), "items": .array([])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "Replies/Mentions tab was not active",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "profile_dom_accepts_percent_encoded_did_pathname",
+                module: profileCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["handle": .string("did:plc:exampleada123456789012")]),
+                    "payload": .object([
+                        "containerFound": .bool(true),
+                        "pathname": .string("/profile/did%3Aplc%3Aexampleada123456789012"),
+                        "notFound": .bool(false),
+                        "displayName": .string("Ada Lovelace"),
+                        "description": .string("Bio"),
+                        "followersText": .string("100 followers"),
+                        "followsText": .string("20 following"),
+                        "viewerFollowing": .bool(false),
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "post_dom_accepts_percent_encoded_did_pathname",
+                module: postCap.moduleSource,
+                input: .object([
+                    "mode": .string("project_dom"),
+                    "params": .object(["handle": .string("did:plc:exampleada123456789012"), "rkey": .string("3ktestpost0001")]),
+                    "payload": .object([
+                        "containerFound": .bool(true),
+                        "pathname": .string("/profile/did%3Aplc%3Aexampleada123456789012/post/3ktestpost0001"),
+                        "notFound": .bool(false),
+                        "anchor": .object(["authorHandle": .string(""), "rkey": .string("3ktestpost0001"), "text": .string("DID anchor")]),
+                        "parents": .array([]),
+                        "replies": .array([]),
+                    ]),
+                ]),
+                expectOk: true,
+                expectStatus: nil,
+                expectReasonSub: nil,
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "post_create_rejects_padded_over_300_raw_chars",
+                module: createCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["text": .string("  " + String(repeating: "a", count: 300) + "  ")]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "modalAlreadyOpen": .bool(false), "composeButtonPresent": .bool(true)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "300-character",
+                expectCount: nil
+            ),
+            CaseItem(
+                label: "follow_rejects_over_128_byte_handle",
+                module: followCap.moduleSource,
+                input: .object([
+                    "mode": .string("verify_preflight"),
+                    "params": .object(["handle": .string(String(repeating: "a", count: 60) + "." + String(repeating: "b", count: 60) + ".bsky.social"), "action": .string("follow")]),
+                    "payload": .object(["dom": .object(["signedOut": .bool(false), "urlMatchesTarget": .bool(true), "isOwnProfile": .bool(false), "followBtnPresent": .bool(true), "unfollowBtnPresent": .bool(false)])]),
+                ]),
+                expectOk: false,
+                expectStatus: nil,
+                expectReasonSub: "lowercase Bluesky handle",
+                expectCount: nil
+            ),
+        ]
+
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            var map: [String: Result<JSONValue, Error>] = [:]
+            func set(_ k: String, _ v: Result<JSONValue, Error>) {
+                lock.lock()
+                map[k] = v
+                lock.unlock()
+            }
+        }
+        let box = Box()
+        DispatchQueue.concurrentPerform(iterations: cases.count) { idx in
+            let c = cases[idx]
+            do {
+                box.set(c.label, .success(try EngramSandbox.transform(module: c.module, input: c.input)))
+            } catch {
+                box.set(c.label, .failure(error))
+            }
+        }
+        for c in cases {
+            let res = try XCTUnwrap(box.map[c.label]).get()
+            if let expectOk = c.expectOk {
+                XCTAssertEqual(res["ok"], .bool(expectOk), "\(c.label): \(res)")
+            }
+            if let expectStatus = c.expectStatus {
+                XCTAssertEqual(res["status"], .string(expectStatus), "\(c.label): \(res)")
+            }
+            if let sub = c.expectReasonSub {
+                XCTAssertTrue((res["reason"]?.stringValue ?? "").contains(sub), "\(c.label): \(res)")
+            }
+            if let expectCount = c.expectCount {
+                XCTAssertEqual(res["output"]?["count"], .int(expectCount), "\(c.label): \(res)")
             }
         }
     }

@@ -1,0 +1,81 @@
+{
+  "allowedOrigins": [
+    "https://bsky.app"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.graph.follow",
+  "entryPathRules": [],
+  "entryPathTemplate": "/profile/{{handle}}",
+  "id": "bluesky.user.follow@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Lowercase Bluesky handle without @ (for example ada.bsky.social).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "follow",
+        "unfollow"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Relationship action: follow or unfollow.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='followBtn'][aria-label='Follow {{handle}}']",
+        "scopeSelector": "[data-testid='profileScreen']"
+      },
+      "timeoutMs": 8000,
+      "whenEquals": "follow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-testid='followBtn'][aria-label='Follow {{handle}}']",
+        "scopeSelector": "[data-testid='profileScreen']"
+      },
+      "settleMs": 700,
+      "whenEquals": "follow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='unfollowBtn'][aria-label='Unfollow {{handle}}']",
+        "scopeSelector": "[data-testid='profileScreen']"
+      },
+      "timeoutMs": 8000,
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-testid='unfollowBtn'][aria-label='Unfollow {{handle}}']",
+        "scopeSelector": "[data-testid='profileScreen']"
+      },
+      "settleMs": 700,
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
+  },
+  "summary": "Follow or unfollow a Bluesky profile under human confirmation, then verify the state flip via readback.",
+  "writePreflightDomJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  return m ? decodeURIComponent(m[1]).toLowerCase() : '';\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\nconst handle = typeof (params && params.handle) === 'string' ? params.handle.trim() : '';\nconst findHeaderBtn = (tid, expectedAria) => {\n  const screen = document.querySelector('[data-testid=\"profileScreen\"]');\n  if (!screen || !handle) return null;\n  const want = expectedAria.toLowerCase();\n  const list = Array.from(screen.querySelectorAll('[data-testid=\"' + tid + '\"]')).filter((el) => {\n    if (!isVisibleEl(el)) return false;\n    if (el.closest('[data-testid^=\"profileCard-\"], [data-testid^=\"feedItem-by-\"]')) return false;\n    return String(el.getAttribute('aria-label') || '').trim().toLowerCase() === want;\n  });\n  return list[0] || null;\n};\nconst deadline = Date.now() + 5000;\nwhile (Date.now() < deadline) {\n  const editHit = document.querySelector('[data-testid=\"profileScreen\"] [data-testid=\"profileHeaderEditProfileButton\"]');\n  if (findHeaderBtn('followBtn', 'Follow ' + handle) || findHeaderBtn('unfollowBtn', 'Unfollow ' + handle) || (editHit && isVisibleEl(editHit)) || isSignedOutPage()) break;\n  await new Promise((r) => setTimeout(r, 120));\n}\nconst screen = document.querySelector('[data-testid=\"profileScreen\"]');\nconst followBtn = findHeaderBtn('followBtn', 'Follow ' + handle);\nconst unfollowBtn = findHeaderBtn('unfollowBtn', 'Unfollow ' + handle);\nconst editBtn = screen ? screen.querySelector('[data-testid=\"profileHeaderEditProfileButton\"]') : null;\nconst expected = '/profile/' + handle.toLowerCase();\nconst curPath = location.pathname.toLowerCase();\nreturn {\n  url: location.href,\n  urlMatchesTarget: curPath === expected || curPath === expected + '/',\n  signedOut: isSignedOutPage(),\n  viewerHandle: readViewerHandle(),\n  isOwnProfile: Boolean(editBtn && isVisibleEl(editBtn)),\n  followBtnPresent: Boolean(followBtn && !followBtn.disabled && followBtn.getAttribute('aria-disabled') !== 'true'),\n  unfollowBtnPresent: Boolean(unfollowBtn && !unfollowBtn.disabled && unfollowBtn.getAttribute('aria-disabled') !== 'true')\n};",
+  "writeReadbackDomJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  return m ? decodeURIComponent(m[1]).toLowerCase() : '';\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\nconst scanToasts = () => {\n  const boxes = Array.from(document.querySelectorAll('[data-sonner-toast], [role=\"alert\"], [role=\"status\"]')).filter(isVisibleEl);\n  let toastText = '';\n  let errorToast = '';\n  let successToast = '';\n  const errRe = /\\b(?:failed|error|issue|unable|could not|cannot|blocked|suspended|too long|exceeds|try again|invalid|rate limit)\\b/i;\n  const okRe = null;\n  for (const box of boxes) {\n    const msg = String(box.innerText || box.textContent || '').replace(/\\s+/g, ' ').trim();\n    if (!msg) continue;\n    if (!toastText) toastText = msg.slice(0, 240);\n    const matchesOk = Boolean(okRe && okRe.test(msg));\n    const dtype = String(box.getAttribute('data-type') || '').toLowerCase();\n    const isErr = dtype === 'error' || (!matchesOk && errRe.test(msg));\n    if (isErr && !errorToast) errorToast = msg.slice(0, 240);\n    if (matchesOk && !successToast) successToast = msg.slice(0, 240);\n  }\n  return { toastText, errorToast, successToast };\n};\nconst handle = typeof (params && params.handle) === 'string' ? params.handle.trim() : '';\nconst action = typeof (params && params.action) === 'string' ? params.action.trim().toLowerCase() : '';\nconst expected = '/profile/' + handle.toLowerCase();\nconst findHeaderBtn = (tid, expectedAria) => {\n  const screen = document.querySelector('[data-testid=\"profileScreen\"]');\n  if (!screen || !handle) return null;\n  const want = expectedAria.toLowerCase();\n  const list = Array.from(screen.querySelectorAll('[data-testid=\"' + tid + '\"]')).filter((el) => {\n    if (!isVisibleEl(el)) return false;\n    if (el.closest('[data-testid^=\"profileCard-\"], [data-testid^=\"feedItem-by-\"]')) return false;\n    return String(el.getAttribute('aria-label') || '').trim().toLowerCase() === want;\n  });\n  return list[0] || null;\n};\nlet urlMatchesTarget = false;\nlet followBtnPresent = false;\nlet unfollowBtnPresent = false;\nlet errorToast = '';\n\nfor (let attempt = 0; attempt < 8; attempt += 1) {\n  const curPath = location.pathname.toLowerCase();\n  urlMatchesTarget = location.origin === 'https://bsky.app' && (curPath === expected || curPath === expected + '/');\n  followBtnPresent = Boolean(findHeaderBtn('followBtn', 'Follow ' + handle));\n  unfollowBtnPresent = Boolean(findHeaderBtn('unfollowBtn', 'Unfollow ' + handle));\n  errorToast = scanToasts().errorToast;\n  const done =\n    (action === 'follow' && unfollowBtnPresent && !followBtnPresent) ||\n    (action === 'unfollow' && followBtnPresent && !unfollowBtnPresent);\n  if (errorToast || (urlMatchesTarget && done)) break;\n  await new Promise((r) => setTimeout(r, 250));\n}\nreturn {\n  url: location.href,\n  urlMatchesTarget,\n  followBtnPresent,\n  unfollowBtnPresent,\n  errorToast\n};"
+}

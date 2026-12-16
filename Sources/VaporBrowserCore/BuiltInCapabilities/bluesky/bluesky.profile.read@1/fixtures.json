@@ -1,0 +1,109 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "avatarUrl": "https://cdn.bsky.app/img/avatar/plain/did:plc:exampleada123456789012/avatar",
+      "bannerUrl": null,
+      "createdAt": "2024-01-10T00:00:00.000Z",
+      "description": "Analytical engine designer.",
+      "did": "did:plc:exampleada123456789012",
+      "displayName": "Ada Lovelace",
+      "followersCount": 12400,
+      "followsCount": 85,
+      "handle": "ada.bsky.social",
+      "permalink": "https://bsky.app/profile/ada.bsky.social",
+      "pinnedPostUri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001",
+      "postsCount": 210,
+      "verifiedStatus": "valid",
+      "viewerBlocked": false,
+      "viewerFollowedBy": true,
+      "viewerFollowing": true,
+      "viewerMuted": false
+    },
+    "mode": "project_network",
+    "name": "network_profile_ignores_other_actor",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "did": "did:plc:examplegrace1234567890",
+          "displayName": "Grace Hopper",
+          "followersCount": 9000,
+          "followsCount": 40,
+          "handle": "grace.bsky.social",
+          "postsCount": 100
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=grace.bsky.social"
+      },
+      {
+        "body": {
+          "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:exampleada123456789012/avatar",
+          "createdAt": "2024-01-10T00:00:00.000Z",
+          "description": "Analytical engine designer.",
+          "did": "did:plc:exampleada123456789012",
+          "displayName": "Ada Lovelace",
+          "followersCount": 12400,
+          "followsCount": 85,
+          "handle": "ada.bsky.social",
+          "pinnedPost": {
+            "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001"
+          },
+          "postsCount": 210,
+          "verification": {
+            "verifiedStatus": "valid"
+          },
+          "viewer": {
+            "followedBy": "at://did:plc:exampleada123456789012/app.bsky.graph.follow/2",
+            "following": "at://did:plc:viewer/app.bsky.graph.follow/1",
+            "muted": false
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=ada.bsky.social"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "avatarUrl": null,
+      "bannerUrl": null,
+      "createdAt": "",
+      "description": "Official test profile.",
+      "did": null,
+      "displayName": "Ada Lovelace",
+      "followersCount": 36100000,
+      "followsCount": 69,
+      "handle": "ada.bsky.social",
+      "permalink": "https://bsky.app/profile/ada.bsky.social",
+      "pinnedPostUri": null,
+      "postsCount": 0,
+      "verifiedStatus": "none",
+      "viewerBlocked": false,
+      "viewerFollowedBy": false,
+      "viewerFollowing": false,
+      "viewerMuted": false
+    },
+    "mode": "project_dom",
+    "name": "dom_profile_header_fallback",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "description": "Official test profile.",
+      "displayName": "Ada Lovelace",
+      "followersText": "36.1M followers",
+      "followsText": "69 following",
+      "notFound": false,
+      "pathname": "/profile/ada.bsky.social",
+      "url": "https://bsky.app/profile/ada.bsky.social",
+      "viewerFollowing": false
+    }
+  }
+]

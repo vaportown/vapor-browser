@@ -1,0 +1,92 @@
+{
+  "allowedOrigins": [
+    "https://bsky.app"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.search.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/search?q={{query}}&tab=latest",
+      "whenParamEquals": "latest",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/search?q={{query}}&tab=user",
+      "whenParamEquals": "people",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/search?q={{query}}",
+  "id": "bluesky.search.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": true,
+      "summary": "Search query string.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "top",
+        "latest",
+        "people"
+      ],
+      "defaultValue": "top",
+      "name": "tab",
+      "required": false,
+      "summary": "Search result tab: top, latest, or people.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of search results to return (1 to 100).",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [
+      "https://public.api.bsky.app",
+      "https://api.bsky.app"
+    ],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[data-testid='searchScreen']"
+        },
+        "settleMs": 800,
+        "timeoutMs": 8000
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "/xrpc/app.bsky.feed.searchPosts",
+      "/xrpc/app.bsky.actor.searchActors?"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  return m ? decodeURIComponent(m[1]).toLowerCase() : '';\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\nconst extractFeedItem = (node) => {\n  const tid = String(node.getAttribute('data-testid') || '');\n  const handleFromTid = tid.startsWith('feedItem-by-')\n    ? tid.slice('feedItem-by-'.length).toLowerCase()\n    : (tid.startsWith('postThreadItem-by-') ? tid.slice('postThreadItem-by-'.length).toLowerCase() : '');\n  const links = Array.from(node.querySelectorAll('a[href*=\"/post/\"]'));\n  let postHref = '';\n  for (const a of links) {\n    const href = String(a.getAttribute('href') || '');\n    if (/^\\/profile\\/[^/?#]+\\/post\\/[A-Za-z0-9_-]+$/.test(href)) {\n      postHref = href;\n      break;\n    }\n  }\n  const m = postHref.match(/^\\/profile\\/([^/?#]+)\\/post\\/([A-Za-z0-9_-]+)$/);\n  const authorHandle = (m ? decodeURIComponent(m[1]).toLowerCase() : handleFromTid) || '';\n  const rkey = m ? m[2] : '';\n  const textEl = node.querySelector('[data-testid=\"postText\"]');\n  const text = textEl ? String(textEl.innerText || textEl.textContent || '').trim() : '';\n  const readCount = (sel) => {\n    const el = node.querySelector(sel);\n    return el ? String(el.innerText || el.textContent || '').trim() : '0';\n  };\n  const replyBtn = node.querySelector('[data-testid=\"replyBtn\"]');\n  const replyText = replyBtn ? String(replyBtn.innerText || replyBtn.textContent || '').trim() : '0';\n  return {\n    authorHandle,\n    rkey,\n    permalink: authorHandle && rkey ? ('https://bsky.app/profile/' + authorHandle + '/post/' + rkey) : '',\n    text,\n    replyCount: replyText,\n    repostCount: readCount('[data-testid=\"repostCount\"], [data-testid=\"repostCount-expanded\"]'),\n    likeCount: readCount('[data-testid=\"likeCount\"], [data-testid=\"likeCount-expanded\"]'),\n    quoteCount: readCount('[data-testid=\"quoteCount-expanded\"]'),\n    bookmarkCount: readCount('[data-testid=\"bookmarkCount-expanded\"]')\n  };\n};\nconst deadline = Date.now() + 4500;\nwhile (Date.now() < deadline) {\n  if (document.querySelector('[data-testid=\"searchScreen\"] [data-testid^=\"feedItem-by-\"], [data-testid=\"searchScreen\"] [data-testid^=\"profileCard-\"]')) break;\n  await new Promise((r) => setTimeout(r, 120));\n}\nconst screen = document.querySelector('[data-testid=\"searchScreen\"]');\nconst postNodes = screen ? Array.from(screen.querySelectorAll('[data-testid^=\"feedItem-by-\"]')).filter(isVisibleEl).slice(0, 100) : [];\nconst posts = postNodes.map(extractFeedItem).filter((it) => it.authorHandle || it.text);\nconst profileLinks = screen ? Array.from(screen.querySelectorAll('a[data-testid^=\"profileCard-\"][href^=\"/profile/\"]')).filter(isVisibleEl).slice(0, 100) : [];\nconst people = [];\nconst seenPeople = new Set();\nfor (const link of profileLinks) {\n  const href = String(link.getAttribute('href') || '');\n  const m = href.match(/^\\/profile\\/([^/?#]+)/);\n  if (!m) continue;\n  const handle = decodeURIComponent(m[1]).toLowerCase();\n  if (!handle || seenPeople.has(handle)) continue;\n  seenPeople.add(handle);\n  const lines = String(link.innerText || link.textContent || '').split('\\n').map((s) => s.trim()).filter(Boolean);\n  const displayName = lines.find((l) => !l.startsWith('@')) || handle;\n  people.push({\n    handle,\n    displayName,\n    permalink: 'https://bsky.app/profile/' + handle\n  });\n}\nreturn {\n  url: location.href,\n  pathname: location.pathname,\n  search: location.search,\n  containerFound: Boolean(screen),\n  posts,\n  people\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='searchScreen']"
+      },
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
+  },
+  "summary": "Search Bluesky posts (top or latest) or people via passive ATProto search XRPC tap with DOM fallback."
+}

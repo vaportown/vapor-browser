@@ -1,0 +1,92 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "text": "Hello Bluesky from Vapor Browser."
+      },
+      "summaryDetail": "Publish Bluesky post: \"Hello Bluesky from Vapor Browser.\""
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ready_single_post",
+    "params": {
+      "text": "  Hello Bluesky from Vapor Browser.  "
+    },
+    "rawPayload": {
+      "dom": {
+        "composeButtonPresent": true,
+        "modalAlreadyOpen": false,
+        "signedOut": false,
+        "url": "https://bsky.app/",
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky post text exceeds the 300-character limit (305 chars)."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_over_300_chars",
+    "params": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "rawPayload": {
+      "dom": {
+        "composeButtonPresent": true,
+        "modalAlreadyOpen": false,
+        "signedOut": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "permalink": "https://bsky.app/profile/ada.bsky.social/post/3knewpost0001",
+        "rkey": "3knewpost0001",
+        "toastText": "Your post was sent"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_with_toast_and_feed_match",
+    "params": {
+      "text": "Hello Bluesky from Vapor Browser."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorToast": "",
+        "matchedPermalink": "https://bsky.app/profile/ada.bsky.social/post/3knewpost0001",
+        "matchedRkey": "3knewpost0001",
+        "modalStillOpen": false,
+        "onBskyOrigin": true,
+        "successToast": "Your post was sent",
+        "toastText": "Your post was sent"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Conflicting readback after Bluesky post dispatch: error toast \"Failed to send\" alongside positive confirmation.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflicting_error_and_success_is_unknown",
+    "params": {
+      "text": "Hello Bluesky from Vapor Browser."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorToast": "Failed to send",
+        "matchedPermalink": "",
+        "matchedRkey": "",
+        "modalStillOpen": false,
+        "onBskyOrigin": true,
+        "successToast": "Your post was sent",
+        "toastText": "Failed to send"
+      }
+    }
+  }
+]

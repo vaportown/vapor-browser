@@ -1,0 +1,83 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "action": "like",
+        "handle": "ada.bsky.social",
+        "rkey": "3ktestpost0001"
+      },
+      "summaryDetail": "like Bluesky post https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_like_ready",
+    "params": {
+      "action": "like",
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "dom": {
+        "anchorCount": 1,
+        "likeButtonPresent": true,
+        "likeState": "unliked",
+        "repostActive": false,
+        "repostButtonPresent": true,
+        "signedOut": false,
+        "urlMatchesTarget": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post 3ktestpost0001 by @ada.bsky.social is already liked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_already_liked",
+    "params": {
+      "action": "like",
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "dom": {
+        "anchorCount": 1,
+        "likeButtonPresent": true,
+        "likeState": "liked",
+        "repostActive": false,
+        "repostButtonPresent": true,
+        "signedOut": false,
+        "urlMatchesTarget": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "repost",
+        "handle": "ada.bsky.social",
+        "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001",
+        "rkey": "3ktestpost0001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_repost_applied",
+    "params": {
+      "action": "repost",
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorFound": true,
+        "errorToast": "",
+        "likeState": "unliked",
+        "repostActive": true,
+        "repostMenuOpen": false,
+        "urlMatchesTarget": true
+      }
+    }
+  }
+]

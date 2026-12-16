@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.2 X threads, analytics, lists, and DM request capabilities while keeping setup-agents install/uninstall rules unchanged; AgentSetupTests and SnapshotTests passed.",
-    "fingerprint": "90c6b764b173713a0c4a5b46ab8b6c1f47af47b0268f3e190ece0b8d8a813548"
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.10.3 Bluesky social suite capabilities while keeping setup-agents install/uninstall rules unchanged; AgentSetupTests and SnapshotTests passed.",
+    "fingerprint": "d748c3864d3d16b69d812d8935e24544a0a94b663fddbfe76d1547b655bae3f3"
   },
   "browser.tab-limits": {
     "assessment": "supported",

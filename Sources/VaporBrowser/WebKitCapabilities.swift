@@ -1153,6 +1153,29 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         return items
     }
 
+    private static func isSafeLocatorIdentifier(_ scalar: String, allowDots: Bool) -> Bool {
+        guard (1...128).contains(scalar.utf8.count) else { return false }
+        let bytes = Array(scalar.utf8)
+        let allowed = bytes.allSatisfy { byte in
+            (48...57).contains(byte)
+                || (65...90).contains(byte)
+                || (97...122).contains(byte)
+                || byte == 95
+                || byte == 45
+                || (allowDots && byte == 46)
+        }
+        guard allowed else { return false }
+        if allowDots {
+            if bytes.first == 46 || bytes.last == 46 {
+                return false
+            }
+            for i in 1..<bytes.count where bytes[i] == 46 && bytes[i - 1] == 46 {
+                return false
+            }
+        }
+        return true
+    }
+
     private static func resolveLocator(
         _ locator: SemanticLocator,
         params: [String: JSONValue]
@@ -1161,12 +1184,15 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let needsElementId = locator.elementId?.contains("{{") == true
         let needsCss = locator.cssSelector?.contains("{{") == true
         let needsScope = locator.scopeSelector?.contains("{{") == true
-        guard needsTestId || needsElementId || needsCss || needsScope else {
+        let needsMatchIndex = locator.matchIndex != nil
+        guard needsTestId || needsElementId || needsCss || needsScope || needsMatchIndex else {
             return locator
         }
-        let expand: (String) throws -> String = { rawSelector in
+        let expand: (String, Bool, Bool) throws -> String = { rawSelector, allowDotsAlways, allowDotsInQuotes in
             var expanded = ""
             var cursor = rawSelector.startIndex
+            var quoteChar: Character? = nil
+            var escaped = false
             while cursor < rawSelector.endIndex {
                 if rawSelector[cursor...].hasPrefix("{{") {
                     let nameStart = rawSelector.index(cursor, offsetBy: 2)
@@ -1175,35 +1201,70 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     }
                     let paramKey = String(rawSelector[nameStart..<closeRange.lowerBound])
                         .trimmingCharacters(in: .whitespacesAndNewlines)
+                    let allowDots = allowDotsAlways || (allowDotsInQuotes && quoteChar != nil)
                     guard let rawVal = params[paramKey],
                           let scalar = scalarString(from: rawVal)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                          (1...128).contains(scalar.utf8.count),
-                          scalar.utf8.allSatisfy({
-                              (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95 || $0 == 45
-                          })
+                          Self.isSafeLocatorIdentifier(scalar, allowDots: allowDots)
                     else {
                         throw SiteCapabilityProblem(
                             "Parameter '\(paramKey)' for CSS locator interpolation must be a safe alphanumeric identifier."
                         )
                     }
                     expanded += scalar
+                    escaped = false
                     cursor = closeRange.upperBound
                 } else {
-                    expanded.append(rawSelector[cursor])
+                    let ch = rawSelector[cursor]
+                    if escaped {
+                        escaped = false
+                    } else if ch == "\\" {
+                        escaped = true
+                    } else if let q = quoteChar {
+                        if ch == q {
+                            quoteChar = nil
+                        }
+                    } else if ch == "'" || ch == "\"" {
+                        quoteChar = ch
+                    }
+                    expanded.append(ch)
                     cursor = rawSelector.index(after: cursor)
                 }
             }
             return expanded
         }
+        let resolvedMatchIndex: String?
+        if let rawMatchIndex = locator.matchIndex {
+            let expandedMatchIndex: String
+            if rawMatchIndex == "{{index}}" {
+                guard let val = params["index"], let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                    throw SiteCapabilityProblem("Missing repeat_group 'index' for SemanticLocator matchIndex.")
+                }
+                expandedMatchIndex = scalar
+            } else if rawMatchIndex == "{{index1}}" {
+                guard let val = params["index1"], let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                    throw SiteCapabilityProblem("Missing repeat_group 'index1' for SemanticLocator matchIndex.")
+                }
+                expandedMatchIndex = scalar
+            } else {
+                expandedMatchIndex = rawMatchIndex.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard expandedMatchIndex == "last" || SemanticLocator.isCanonicalMatchOrdinal(expandedMatchIndex) else {
+                throw SiteCapabilityProblem("Resolved SemanticLocator matchIndex '\(expandedMatchIndex)' must be 'last' or an integer 0..99.")
+            }
+            resolvedMatchIndex = expandedMatchIndex
+        } else {
+            resolvedMatchIndex = nil
+        }
         return SemanticLocator(
-            testId: try locator.testId.map(expand),
-            elementId: try locator.elementId.map(expand),
+            testId: try locator.testId.map { try expand($0, true, false) },
+            elementId: try locator.elementId.map { try expand($0, false, false) },
             role: locator.role,
             name: locator.name,
             ariaLabel: locator.ariaLabel,
             placeholder: locator.placeholder,
-            cssSelector: try locator.cssSelector.map(expand),
-            scopeSelector: try locator.scopeSelector.map(expand)
+            cssSelector: try locator.cssSelector.map { try expand($0, false, true) },
+            scopeSelector: try locator.scopeSelector.map { try expand($0, false, true) },
+            matchIndex: resolvedMatchIndex
         )
     }
 
@@ -1274,13 +1335,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
         let segments = stripped.split(separator: "/").map(String.init)
         guard var segment = segments.first, !segment.isEmpty else { return nil }
-        if (segment == "u" || segment == "user" || segment == "in") && segments.count >= 2 {
+        if (segment == "u" || segment == "user" || segment == "in" || segment == "profile") && segments.count >= 2 {
             segment = segments[1]
         }
         segment = segment.removingPercentEncoding ?? segment
 
         if isPathLike {
-            let reserved: Set<String> = ["login", "signin", "signup", "logout", "explore", "home", "settings", "i", "in", "u", "user"]
+            let reserved: Set<String> = ["login", "signin", "signup", "logout", "explore", "home", "settings", "i", "in", "u", "user", "profile"]
             if reserved.contains(segment.lowercased()) {
                 return nil
             }
@@ -1917,10 +1978,22 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return true;
     };
 
-    const pickBest = (candidates) => {
+    const pickBest = (candidates, matchIndex) => {
       const list = Array.from(candidates || []);
       if (list.length === 0) return null;
-      return list.find(isVisible) || list[0];
+      const visible = list.filter(isVisible);
+      if (typeof matchIndex === 'string' && matchIndex.length > 0) {
+        if (visible.length === 0) return null;
+        if (matchIndex === 'last') {
+          return visible[visible.length - 1];
+        }
+        if (/^(?:0|[1-9][0-9]?)$/.test(matchIndex)) {
+          const idx = Number(matchIndex);
+          return idx < visible.length ? visible[idx] : null;
+        }
+        return null;
+      }
+      return visible[0] || list[0];
     };
 
     const roleSelectorFor = (role) => {
@@ -1939,11 +2012,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     };
 
     const resolveInRoot = (loc, root) => {
+      const mIdx = (typeof loc.matchIndex === 'string' && loc.matchIndex.length > 0) ? loc.matchIndex : null;
       if (typeof loc.testId === 'string' && loc.testId.length > 0) {
         const matches = Array.from(root.querySelectorAll('[data-testid]')).filter(
           (el) => el.getAttribute('data-testid') === loc.testId
         );
-        const found = pickBest(matches);
+        const found = pickBest(matches, mIdx);
         if (found) return found;
       }
 
@@ -1954,7 +2028,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           : (typeof ownerRoot.getElementById === 'function'
             ? ownerRoot.getElementById(loc.elementId)
             : document.getElementById(loc.elementId));
-        if (byId && (root === document || root.contains(byId))) return byId;
+        if (byId && (root === document || root.contains(byId))) {
+          const found = pickBest([byId], mIdx);
+          if (found) return found;
+        }
       }
 
       if (typeof loc.role === 'string' && loc.role.length > 0) {
@@ -1982,10 +2059,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             const text = (el.innerText || el.textContent || el.value || '').trim().toLowerCase();
             return wordBoundaryRe.test(aria) || wordBoundaryRe.test(text);
           });
-          const found = pickBest(partial);
+          const found = pickBest(partial, mIdx);
           if (found) return found;
         } else {
-          const found = pickBest(pool);
+          const found = pickBest(pool, mIdx);
           if (found) return found;
         }
       }
@@ -1997,7 +2074,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         const ci = exact.length > 0 ? exact : allAria.filter(
           (el) => (el.getAttribute('aria-label') || '').trim().toLowerCase() === ariaWanted.toLowerCase()
         );
-        const found = pickBest(ci);
+        const found = pickBest(ci, mIdx);
         if (found) return found;
       }
 
@@ -2008,13 +2085,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         const partial = exact.length > 0 ? exact : allPh.filter(
           (el) => (el.getAttribute('placeholder') || '').toLowerCase().includes(wantedPh.toLowerCase())
         );
-        const found = pickBest(partial);
+        const found = pickBest(partial, mIdx);
         if (found) return found;
       }
 
       if (typeof loc.cssSelector === 'string' && loc.cssSelector.length > 0) {
         try {
-          const found = pickBest(root.querySelectorAll(loc.cssSelector));
+          const found = pickBest(root.querySelectorAll(loc.cssSelector), mIdx);
           if (found) return found;
         } catch (_) {}
       }

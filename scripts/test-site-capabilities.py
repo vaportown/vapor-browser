@@ -524,6 +524,53 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
+        if parsed.path == "/profile/ada.bsky.social/post/3ktest001":
+            html = """<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Bluesky Primitives Mock</title></head>
+<body>
+  <a aria-label="Profile" href="/profile/ada.bsky.social">Profile</a>
+  <div data-testid="postThreadScreen">
+    <div data-testid="postThreadItem-by-ada.bsky.social" role="link" tabindex="0">
+      <button type="button" data-testid="likeBtn" id="parent-decoy-like">Parent decoy</button>
+    </div>
+    <div data-testid="postThreadItem-by-ada.bsky.social">
+      <button type="button" data-testid="likeBtn" id="anchor-like">Anchor post</button>
+    </div>
+    <div data-testid="postThreadItem-by-ada.bsky.social" role="link" tabindex="0">
+      <button type="button" data-testid="likeBtn" id="reply-decoy-like">Reply decoy</button>
+    </div>
+  </div>
+  <div data-testid="composePostView">
+    <div id="pm-slots">
+      <div class="ProseMirror" contenteditable="true"></div>
+    </div>
+    <button type="button" aria-label="Add another post to thread" id="add-pm-btn">Add</button>
+    <button type="button" data-testid="composerPublishBtn" id="pub-pm-btn">Publish</button>
+  </div>
+  <div id="bsky-mock-result" data-payload="{}"></div>
+  <script>
+    const state = { anchorClicked: false, decoyClicked: false, posted: [] };
+    document.getElementById('parent-decoy-like').addEventListener('click', () => { state.decoyClicked = true; });
+    document.getElementById('reply-decoy-like').addEventListener('click', () => { state.decoyClicked = true; });
+    document.getElementById('anchor-like').addEventListener('click', () => { state.anchorClicked = true; });
+    document.getElementById('add-pm-btn').addEventListener('click', () => {
+      const ed = document.createElement('div');
+      ed.className = 'ProseMirror';
+      ed.setAttribute('contenteditable', 'true');
+      document.getElementById('pm-slots').appendChild(ed);
+    });
+    document.getElementById('pub-pm-btn').addEventListener('click', () => {
+      state.posted = Array.from(document.querySelectorAll('#pm-slots .ProseMirror')).map((el) => (el.innerText || el.textContent || '').trim());
+      document.getElementById('bsky-mock-result').setAttribute('data-payload', JSON.stringify(state));
+    });
+  </script>
+</body>
+</html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
         self._send(404, "application/json; charset=utf-8", b'{"error":"not_found"}')
 
     def do_POST(self):
@@ -716,6 +763,16 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "linkedin.analytics.read@1",
             "linkedin.company.posts.read@1",
             "linkedin.saved.read@1",
+            "bluesky.feed.read@1",
+            "bluesky.post.read@1",
+            "bluesky.profile.read@1",
+            "bluesky.search.read@1",
+            "bluesky.notifications.read@1",
+            "bluesky.post.create@1",
+            "bluesky.thread.create@1",
+            "bluesky.post.engage@1",
+            "bluesky.user.follow@1",
+            "bluesky.post.delete@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -2394,7 +2451,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         cli("op", "install", "--dir", str(repeat_dir))
 
         arch_list = json.loads(cli("op", "list", "--archetype", "social.thread").stdout)
-        assert [c["id"] for c in arch_list] == ["local.thread.repeat@1", "x.thread.create@1"], arch_list
+        assert [c["id"] for c in arch_list] == ["bluesky.thread.create@1", "local.thread.repeat@1", "x.thread.create@1"], arch_list
+        bsky_domain_list = json.loads(cli("op", "list", "--domain", "bluesky").stdout)
+        assert len(bsky_domain_list) == 10, bsky_domain_list
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
         assert len(dm_arch_list) == 7 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
@@ -2447,7 +2506,140 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "visibility": "followers",
         }, repeat_res
 
-        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, repeat_group + array/allowedValues/archetype, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
+        # 18. Verify SemanticLocator.matchIndex ("{{index}}" and "last"), dotted handle interpolation in quoted scopeSelector, and /profile/<handle> subject normalization.
+        bsky_mock_dir = Path(home) / "pkg-bsky-mock"
+        bsky_mock_dir.mkdir(parents=True, exist_ok=True)
+        (bsky_mock_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "id": "local.bsky.primitives@1",
+                    "archetype": "social.thread.create",
+                    "summary": "Verify matchIndex, dotted handle scopeSelector interpolation, and /profile/<handle> subject normalization.",
+                    "allowedOrigins": [site_origin],
+                    "entryPathTemplate": "/profile/{{handle}}/post/3ktest001",
+                    "safety": "write_confirmed",
+                    "subjectProbe": {
+                        "handleSelector": "a[aria-label='Profile'][href^='/profile/']",
+                        "handleAttribute": "href",
+                    },
+                    "parameters": [
+                        {"name": "handle", "type": "string", "required": True, "summary": "Dotted Bluesky handle."},
+                        {"name": "posts", "type": "array", "required": True, "summary": "Ordered thread posts."},
+                    ],
+                    "rung2Steps": [
+                        {
+                            "kind": "click",
+                            "locator": {
+                                "testId": "likeBtn",
+                                "scopeSelector": "[data-testid='postThreadScreen'] [data-testid='postThreadItem-by-{{handle}}']:not([role='link']):not([href])",
+                            },
+                            "settleMs": 30,
+                        },
+                        {
+                            "kind": "repeat_group",
+                            "paramName": "posts",
+                            "steps": [
+                                {
+                                    "kind": "wait_for",
+                                    "locator": {
+                                        "cssSelector": ".ProseMirror[contenteditable='true']",
+                                        "scopeSelector": "[data-testid='composePostView']",
+                                        "matchIndex": "{{index}}",
+                                    },
+                                    "timeoutMs": 3000,
+                                },
+                                {
+                                    "kind": "fill",
+                                    "locator": {
+                                        "cssSelector": ".ProseMirror[contenteditable='true']",
+                                        "scopeSelector": "[data-testid='composePostView']",
+                                        "matchIndex": "{{index}}",
+                                    },
+                                    "paramName": "item",
+                                    "settleMs": 30,
+                                },
+                                {
+                                    "kind": "click",
+                                    "locator": {
+                                        "role": "button",
+                                        "ariaLabel": "Add another post to thread",
+                                        "scopeSelector": "[data-testid='composePostView']",
+                                    },
+                                    "settleMs": 30,
+                                    "whenParam": "isLast",
+                                    "whenEquals": "false",
+                                },
+                            ],
+                        },
+                        {
+                            "kind": "click",
+                            "locator": {
+                                "testId": "composerPublishBtn",
+                                "scopeSelector": "[data-testid='composePostView']",
+                                "matchIndex": "last",
+                            },
+                            "settleMs": 60,
+                        },
+                    ],
+                    "writeReadbackDomJS": "return JSON.parse(document.getElementById('bsky-mock-result').getAttribute('data-payload') || '{}');",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (bsky_mock_dir / "project.js").write_text(
+            """export function transform(e) {
+  if (e.mode === 'verify_readback') {
+    const dom = (e.payload && e.payload.domReadback) || {};
+    if (dom.anchorClicked === true && dom.decoyClicked === false && Array.isArray(dom.posted) && dom.posted.length > 0) {
+      return { status: 'applied', output: dom };
+    }
+    return { status: 'absent', output: null, reason: 'mock readback mismatch' };
+  }
+  return { ok: false, reason: 'unsupported_mode' };
+}
+""",
+            encoding="utf-8",
+        )
+        (bsky_mock_dir / "fixtures.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "readback_ok",
+                        "mode": "verify_readback",
+                        "params": {"handle": "ada.bsky.social", "posts": ["One", "Two"]},
+                        "rawPayload": {"domReadback": {"anchorClicked": True, "decoyClicked": False, "posted": ["One", "Two"]}},
+                        "expectedOutput": {"status": "applied", "output": {"anchorClicked": True, "decoyClicked": False, "posted": ["One", "Two"]}},
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        cli("op", "install", "--dir", str(bsky_mock_dir))
+        bsky_prep = json.loads(
+            cli(
+                "op",
+                "prepare",
+                "local.bsky.primitives@1",
+                "--profile",
+                "ops",
+                "--key",
+                make_key("bsky-primitives"),
+                "--params",
+                json.dumps({"handle": "ada.bsky.social", "posts": ["Thread alpha", "Thread beta", "Thread gamma"]}),
+            ).stdout
+        )
+        assert bsky_prep["state"] == "confirm_required", bsky_prep
+        assert bsky_prep["handle"] == "@ada.bsky.social", f"Expected /profile/<handle> normalization, got {bsky_prep}"
+        bsky_res = json.loads(cli("op", "confirm", bsky_prep["planId"], "--no-prompt").stdout)
+        assert bsky_res["state"] == "ok", bsky_res
+        assert bsky_res["output"] == {
+            "anchorClicked": True,
+            "decoyClicked": False,
+            "posted": ["Thread alpha", "Thread beta", "Thread gamma"],
+        }, bsky_res
+
+        print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, repeat_group + matchIndex + dotted-handle scoping + /profile/<handle> normalization, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
         server.shutdown()
         api_server.shutdown()

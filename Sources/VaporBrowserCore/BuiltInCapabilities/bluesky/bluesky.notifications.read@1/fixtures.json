@@ -1,0 +1,117 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": "2026-12-15T12:00:00.000Z",
+      "filter": "mentions",
+      "items": [
+        {
+          "authorDid": "did:plc:examplegrace1234567890",
+          "authorDisplayName": "Grace Hopper",
+          "authorHandle": "grace.bsky.social",
+          "cid": "bafyreinotif2",
+          "indexedAt": "2026-12-15T12:00:00.000Z",
+          "isRead": false,
+          "permalink": "https://bsky.app/profile/grace.bsky.social/post/3ktestreply001",
+          "reason": "reply",
+          "reasonSubject": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001",
+          "text": "Replied to your post.",
+          "uri": "at://did:plc:examplegrace1234567890/app.bsky.feed.post/3ktestreply001"
+        }
+      ],
+      "unreadCount": 1
+    },
+    "mode": "project_network",
+    "name": "network_notifications_mentions_filter",
+    "params": {
+      "filter": "mentions",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "cursor": "2026-12-15T12:00:00.000Z",
+          "notifications": [
+            {
+              "author": {
+                "did": "did:plc:exampleada123456789012",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              "cid": "bafyreinotif1",
+              "indexedAt": "2026-12-15T11:55:00.000Z",
+              "isRead": true,
+              "reason": "like",
+              "reasonSubject": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001",
+              "record": {},
+              "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.like/3klike01"
+            },
+            {
+              "author": {
+                "did": "did:plc:examplegrace1234567890",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              },
+              "cid": "bafyreinotif2",
+              "indexedAt": "2026-12-15T12:00:00.000Z",
+              "isRead": false,
+              "reason": "reply",
+              "reasonSubject": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001",
+              "record": {
+                "text": "Replied to your post."
+              },
+              "uri": "at://did:plc:examplegrace1234567890/app.bsky.feed.post/3ktestreply001"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://api.bsky.app/xrpc/app.bsky.notification.listNotifications?limit=25"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "filter": "all",
+      "items": [
+        {
+          "authorDid": null,
+          "authorDisplayName": "grace.bsky.social",
+          "authorHandle": "grace.bsky.social",
+          "cid": null,
+          "indexedAt": "",
+          "isRead": false,
+          "permalink": "https://bsky.app/profile/grace.bsky.social/post/3ktestreply001",
+          "reason": "unknown",
+          "reasonSubject": null,
+          "text": "Grace Hopper replied",
+          "uri": null
+        }
+      ],
+      "unreadCount": 0
+    },
+    "mode": "project_dom",
+    "name": "dom_notifications_fallback",
+    "params": {
+      "filter": "all",
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "activeTab": "all",
+      "containerFound": true,
+      "items": [
+        {
+          "authorHandle": "grace.bsky.social",
+          "permalink": "https://bsky.app/profile/grace.bsky.social/post/3ktestreply001",
+          "text": "Grace Hopper replied"
+        }
+      ],
+      "pathname": "/notifications",
+      "url": "https://bsky.app/notifications"
+    }
+  }
+]

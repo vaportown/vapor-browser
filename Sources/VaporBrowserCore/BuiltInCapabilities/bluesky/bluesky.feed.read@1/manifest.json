@@ -1,0 +1,84 @@
+{
+  "allowedOrigins": [
+    "https://bsky.app"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.feed.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/profile/{{handle}}",
+      "whenParamPresent": "handle"
+    }
+  ],
+  "entryPathTemplate": "/",
+  "id": "bluesky.feed.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": false,
+      "summary": "Optional Bluesky handle or DID (for example bsky.app) to read an author feed instead of the signed-in home feed.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of feed posts to return (1 to 100).",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 0,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Additional scroll iterations to collect older feed posts (0 to 5).",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [
+      "https://public.api.bsky.app",
+      "https://api.bsky.app"
+    ],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[data-testid^='feedItem-by-'], [data-testid='postsFeed'], [data-testid='profileScreen'], [data-testid='signinOrCreateAccount']"
+        },
+        "settleMs": 600,
+        "timeoutMs": 8000
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapScrollPagesParam": "scrollPages",
+    "tapUrlSubstrings": [
+      "/xrpc/app.bsky.feed.getTimeline",
+      "/xrpc/app.bsky.feed.getAuthorFeed",
+      "/xrpc/app.bsky.feed.getFeed",
+      "/xrpc/app.bsky.actor.getProfile"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  return m ? decodeURIComponent(m[1]).toLowerCase() : '';\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\nconst extractFeedItem = (node) => {\n  const tid = String(node.getAttribute('data-testid') || '');\n  const handleFromTid = tid.startsWith('feedItem-by-')\n    ? tid.slice('feedItem-by-'.length).toLowerCase()\n    : (tid.startsWith('postThreadItem-by-') ? tid.slice('postThreadItem-by-'.length).toLowerCase() : '');\n  const links = Array.from(node.querySelectorAll('a[href*=\"/post/\"]'));\n  let postHref = '';\n  for (const a of links) {\n    const href = String(a.getAttribute('href') || '');\n    if (/^\\/profile\\/[^/?#]+\\/post\\/[A-Za-z0-9_-]+$/.test(href)) {\n      postHref = href;\n      break;\n    }\n  }\n  const m = postHref.match(/^\\/profile\\/([^/?#]+)\\/post\\/([A-Za-z0-9_-]+)$/);\n  const authorHandle = (m ? decodeURIComponent(m[1]).toLowerCase() : handleFromTid) || '';\n  const rkey = m ? m[2] : '';\n  const textEl = node.querySelector('[data-testid=\"postText\"]');\n  const text = textEl ? String(textEl.innerText || textEl.textContent || '').trim() : '';\n  const readCount = (sel) => {\n    const el = node.querySelector(sel);\n    return el ? String(el.innerText || el.textContent || '').trim() : '0';\n  };\n  const replyBtn = node.querySelector('[data-testid=\"replyBtn\"]');\n  const replyText = replyBtn ? String(replyBtn.innerText || replyBtn.textContent || '').trim() : '0';\n  return {\n    authorHandle,\n    rkey,\n    permalink: authorHandle && rkey ? ('https://bsky.app/profile/' + authorHandle + '/post/' + rkey) : '',\n    text,\n    replyCount: replyText,\n    repostCount: readCount('[data-testid=\"repostCount\"], [data-testid=\"repostCount-expanded\"]'),\n    likeCount: readCount('[data-testid=\"likeCount\"], [data-testid=\"likeCount-expanded\"]'),\n    quoteCount: readCount('[data-testid=\"quoteCount-expanded\"]'),\n    bookmarkCount: readCount('[data-testid=\"bookmarkCount-expanded\"]')\n  };\n};\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  if (document.querySelector('[data-testid^=\"feedItem-by-\"]') || isSignedOutPage()) break;\n  await new Promise((r) => setTimeout(r, 120));\n}\nconst feedNodes = Array.from(document.querySelectorAll('[data-testid^=\"feedItem-by-\"]')).filter(isVisibleEl).slice(0, 120);\nconst items = feedNodes.map(extractFeedItem).filter((it) => it.authorHandle || it.text);\nconst containerFound = Boolean(\n  document.querySelector('[data-testid=\"postsFeed\"], [data-testid=\"profileScreen\"], [data-testid^=\"feedItem-by-\"]')\n);\nreturn {\n  url: location.href,\n  pathname: location.pathname,\n  containerFound,\n  signedOut: isSignedOutPage(),\n  items\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid^='feedItem-by-'], [data-testid='postsFeed'], [data-testid='profileScreen'], [data-testid='signinOrCreateAccount']"
+      },
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "[data-testid='loginForm']"
+  },
+  "summary": "Read posts from the Bluesky home timeline or a specific profile feed via passive ATProto XRPC tap with DOM fallback."
+}

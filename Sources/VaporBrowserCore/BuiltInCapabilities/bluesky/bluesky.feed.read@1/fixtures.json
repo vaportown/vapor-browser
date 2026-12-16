@@ -1,0 +1,198 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "cursor": "2026-12-15T10:00:00.000Z",
+      "feedKind": "author",
+      "handle": "ada.bsky.social",
+      "items": [
+        {
+          "authorDid": "did:plc:exampleada123456789012",
+          "authorDisplayName": "Ada Lovelace",
+          "authorHandle": "ada.bsky.social",
+          "cid": "bafyreiadapin001",
+          "createdAt": "2026-12-15T12:00:00.000Z",
+          "embedType": null,
+          "isPinned": true,
+          "isRepost": false,
+          "media": [],
+          "metrics": {
+            "bookmarks": 4,
+            "likes": 42,
+            "quotes": 2,
+            "replies": 3,
+            "reposts": 11
+          },
+          "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001",
+          "replyParentUri": null,
+          "repostedByHandle": null,
+          "rkey": "3ktestpost0001",
+          "text": "Analytical engine notes.",
+          "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001"
+        },
+        {
+          "authorDid": "did:plc:examplegrace1234567890",
+          "authorDisplayName": "Grace Hopper",
+          "authorHandle": "grace.bsky.social",
+          "cid": "bafyreigrace002",
+          "createdAt": "2026-12-15T10:00:00.000Z",
+          "embedType": null,
+          "isPinned": false,
+          "isRepost": true,
+          "media": [],
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 19,
+            "quotes": 0,
+            "replies": 1,
+            "reposts": 5
+          },
+          "permalink": "https://bsky.app/profile/grace.bsky.social/post/3ktestpost0002",
+          "replyParentUri": null,
+          "repostedByHandle": "ada.bsky.social",
+          "rkey": "3ktestpost0002",
+          "text": "Compiler release is up.",
+          "uri": "at://did:plc:examplegrace1234567890/app.bsky.feed.post/3ktestpost0002"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_author_feed_with_did_actor_and_repost",
+    "params": {
+      "handle": "ada.bsky.social",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "did": "did:plc:exampleada123456789012",
+          "handle": "ada.bsky.social"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=ada.bsky.social"
+      },
+      {
+        "body": {
+          "cursor": "2026-12-15T10:00:00.000Z",
+          "feed": [
+            {
+              "post": {
+                "author": {
+                  "did": "did:plc:exampleada123456789012",
+                  "displayName": "Ada Lovelace",
+                  "handle": "ada.bsky.social"
+                },
+                "bookmarkCount": 4,
+                "cid": "bafyreiadapin001",
+                "likeCount": 42,
+                "quoteCount": 2,
+                "record": {
+                  "createdAt": "2026-12-15T12:00:00.000Z",
+                  "text": "Analytical engine notes."
+                },
+                "replyCount": 3,
+                "repostCount": 11,
+                "uri": "at://did:plc:exampleada123456789012/app.bsky.feed.post/3ktestpost0001"
+              },
+              "reason": {
+                "$type": "app.bsky.feed.defs#reasonPin"
+              }
+            },
+            {
+              "post": {
+                "author": {
+                  "did": "did:plc:examplegrace1234567890",
+                  "displayName": "Grace Hopper",
+                  "handle": "grace.bsky.social"
+                },
+                "bookmarkCount": 0,
+                "cid": "bafyreigrace002",
+                "likeCount": 19,
+                "quoteCount": 0,
+                "record": {
+                  "createdAt": "2026-12-15T10:00:00.000Z",
+                  "text": "Compiler release is up."
+                },
+                "replyCount": 1,
+                "repostCount": 5,
+                "uri": "at://did:plc:examplegrace1234567890/app.bsky.feed.post/3ktestpost0002"
+              },
+              "reason": {
+                "$type": "app.bsky.feed.defs#reasonRepost",
+                "by": {
+                  "handle": "ada.bsky.social"
+                }
+              }
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=did:plc:exampleada123456789012&limit=30"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "feedKind": "author",
+      "handle": "ada.bsky.social",
+      "items": [
+        {
+          "authorDid": null,
+          "authorDisplayName": "ada.bsky.social",
+          "authorHandle": "ada.bsky.social",
+          "cid": null,
+          "createdAt": "",
+          "embedType": null,
+          "isPinned": false,
+          "isRepost": false,
+          "media": [],
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 1200,
+            "quotes": 0,
+            "replies": 4,
+            "reposts": 30
+          },
+          "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001",
+          "replyParentUri": null,
+          "repostedByHandle": null,
+          "rkey": "3ktestpost0001",
+          "text": "DOM fallback post.",
+          "uri": null
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_author_feed_fallback",
+    "params": {
+      "handle": "ada.bsky.social",
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "activeTab": "all",
+      "containerFound": true,
+      "items": [
+        {
+          "authorHandle": "ada.bsky.social",
+          "bookmarkCount": "0",
+          "likeCount": "1.2K",
+          "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001",
+          "quoteCount": "0",
+          "replyCount": "4",
+          "repostCount": "30",
+          "rkey": "3ktestpost0001",
+          "text": "DOM fallback post."
+        }
+      ],
+      "pathname": "/profile/ada.bsky.social",
+      "signedOut": false,
+      "url": "https://bsky.app/profile/ada.bsky.social"
+    }
+  }
+]

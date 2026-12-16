@@ -1,0 +1,75 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "action": "follow",
+        "handle": "grace.bsky.social"
+      },
+      "summaryDetail": "Follow @grace.bsky.social on Bluesky"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_ready",
+    "params": {
+      "action": "follow",
+      "handle": "grace.bsky.social"
+    },
+    "rawPayload": {
+      "dom": {
+        "followBtnPresent": true,
+        "isOwnProfile": false,
+        "signedOut": false,
+        "unfollowBtnPresent": false,
+        "urlMatchesTarget": true,
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Cannot follow your own Bluesky profile (@ada.bsky.social)."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_self_follow",
+    "params": {
+      "action": "follow",
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "dom": {
+        "followBtnPresent": false,
+        "isOwnProfile": true,
+        "signedOut": false,
+        "unfollowBtnPresent": false,
+        "urlMatchesTarget": true,
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": true,
+        "handle": "grace.bsky.social",
+        "permalink": "https://bsky.app/profile/grace.bsky.social"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_applied",
+    "params": {
+      "action": "follow",
+      "handle": "grace.bsky.social"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorToast": "",
+        "followBtnPresent": false,
+        "unfollowBtnPresent": true,
+        "urlMatchesTarget": true
+      }
+    }
+  }
+]
