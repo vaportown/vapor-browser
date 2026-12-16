@@ -270,7 +270,10 @@ class BudgetRunnerTests(unittest.TestCase):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 7)
+        self.assertEqual(len(independent), 9)
+        self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
+        self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
+                         independent)
         cases = [independent[0], original, unknown, *independent[1:]]
         self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
         self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])

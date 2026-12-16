@@ -922,7 +922,7 @@
     },
     "tools.count": {
       "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-      "before": "XCTAssertEqual(tools.count, 27)",
+      "before": "XCTAssertEqual(tools.count, 29)",
       "after": "XCTAssertEqual(tools.count, 28)",
       "expect": [
         "browser.tools"
@@ -1444,7 +1444,7 @@
     "docs.catalog-command-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "27 MCP tools across",
+      "before": "29 MCP tools across",
       "after": "28 MCP tools across",
       "expect": [
         "browser.tools"
@@ -1453,7 +1453,7 @@
     "docs.catalog-faq-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "27 MCP tools over both",
+      "before": "29 MCP tools over both",
       "after": "26 MCP tools over both",
       "expect": [
         "browser.tools"
@@ -2867,7 +2867,7 @@
     },
     "tab-limits.handoff-complete": {
       "path": "Sources/VaporBrowserUI/HandoffSession.swift",
-      "before": "isActive = false",
+      "before": "isActive = false\n        footer.finishHandoff(status: status)",
       "after": "isActive = true",
       "expect": [
         "browser.tab-limits"
@@ -2941,6 +2941,19 @@
         "browser.tab-limits"
       ]
     },
+    "tab-limits.picker-finished": {
+      "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+      "before": "if selection != nil { handle.lastActiveAtMs = Self.nowMs() }",
+      "after": "if selection != nil { handle.lastActiveAtMs = 0 }",
+      "expect": ["browser.tab-limits"],
+      "expectBroken": ["browser.tab-limits"]
+    },
+    "tab-limits.selector-independent": {
+      "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+      "before": "Choose an element for your prompt.",
+      "after": "Select an element for your prompt.",
+      "expect": []
+    },
     "tab-limits.reaper-interval": {
       "path": "Sources/VaporBrowser/WebKitEngine.swift",
       "before": "Task.sleep(for: .seconds(60))",
@@ -2959,8 +2972,8 @@
     },
     "tab-limits.clock": {
       "path": "Sources/VaporBrowser/WebKitEngine.swift",
-      "before": "private static func nowMs() -> UInt64 {\n        UInt64(max(0, Date().timeIntervalSince1970 * 1000))",
-      "after": "private static func nowMs() -> UInt64 {\n        0",
+      "before": "static func nowMs() -> UInt64 {\n        UInt64(max(0, Date().timeIntervalSince1970 * 1000))",
+      "after": "static func nowMs() -> UInt64 {\n        0",
       "expect": [
         "browser.tab-limits"
       ],

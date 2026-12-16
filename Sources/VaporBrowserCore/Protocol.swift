@@ -618,6 +618,13 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case health
     case searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int)
     case requestHandoff(tabId: String, message: String)
+    case sessionTabs
+    case sessionNeeds
+    case openSessionTab(link: BrowserSessionLink)
+    case focusSessionRequest(link: BrowserSessionLink, requestId: String)
+    case sessionTabAction(tabId: String, documentId: String, link: BrowserSessionLink, action: SessionTabAction, requestId: String? = nil)
+    case pickElement(tabId: String, message: String)
+    case sessionContext(id: String?)
     case handoffStatus(id: String)
     case teachWorkflow(tabId: String, name: String)
     case browserRead(key: String, request: BrowserRead, recover: Bool)
@@ -822,7 +829,7 @@ public enum BrowserEngineError: Error, LocalizedError, Equatable, Sendable {
 /// Async backend abstraction for `vapor-browser`.
 /// Enables full MCP & daemon testing against an in-memory mock engine without GUI windows.
 public protocol BrowserEngine: Sendable {
-    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo
+    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?, link: BrowserSessionLink?) async throws -> BrowserTabInfo
     func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff
     func handoffStatus(id: String) async throws -> HistoryHandoff
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit]
@@ -866,7 +873,7 @@ public protocol BrowserEngine: Sendable {
 }
 
 public extension BrowserEngine {
-    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?) async throws -> BrowserTabInfo {
+    func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?, link: BrowserSessionLink?) async throws -> BrowserTabInfo {
         try await openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: keepOpenOnTimeout)
     }
 
@@ -1007,6 +1014,15 @@ public struct McpDispatcher: Sendable {
     public let serverVersion: String
     public let protocolVersion: String
     private let permitsLocalHistory: Bool
+    private(set) var sessionClient: SessionBrowserClient?
+
+    /// A dispatcher is shared across requests. Keep attribution on a request's
+    /// own copy so a second client can never inherit a different session.
+    public func forClient(_ client: SessionBrowserClient?) -> Self {
+        var scoped = self
+        scoped.sessionClient = client
+        return scoped
+    }
 
     public init(
         engine: any BrowserEngine,
@@ -1129,6 +1145,37 @@ public struct McpDispatcher: Sendable {
                 }
                 let deleted = try await engine.deletePasskey(profile: profile, credentialId: credentialId)
                 return .success(.object(["deleted": .bool(deleted), "profile": .string(profile), "credentialId": .string(credentialId)]))
+            case .sessionTabs:
+                return .success(try await JSONValue.fromEncodable(companionEngine().sessionTabs()))
+            case .sessionNeeds:
+                return .success(try await JSONValue.fromEncodable(companionEngine().sessionNeeds()))
+            case .openSessionTab(let link):
+                guard link.isValid else { return .failure("Choose an active session on this Mac.") }
+                return .success(try await JSONValue.fromEncodable(companionEngine().openSessionTab(link: link)))
+            case let .focusSessionRequest(link, requestId):
+                guard link.isValid, requestId.utf8.count == 64 else { return .failure("Choose the request again in Vapor.") }
+                try await companionEngine().focusSessionRequest(link: link, requestId: requestId)
+                return .success(.bool(true))
+            case let .sessionTabAction(tabId, documentId, link, action, requestId):
+                guard link.isValid, UUID(uuidString: documentId) != nil else {
+                    return .failure("Choose the tab again in the session.")
+                }
+                let value = try await companionEngine().sessionTabAction(
+                    tabId: tabId, documentId: documentId, link: link, action: action, requestId: requestId)
+                return .success(try JSONValue.fromEncodable(value))
+            case let .pickElement(tabId, message):
+                guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      BrowserHistoryPrivacy.canStoreHandoffMessage(message) else {
+                    return .failure("Ask which element to select. Leave out private details.")
+                }
+                let answer = try await localSessionEngine().pickElement(
+                    tabId: tabId, message: message, link: sessionClient?.link)
+                return .success(try JSONValue.fromEncodable(answer))
+            case .sessionContext(let id):
+                guard let link = sessionClient?.link, id.map({ UUID(uuidString: $0) != nil }) ?? true else {
+                    return .failure("Run vapor-browser context inside the Vapor session that opened the tab.")
+                }
+                return .success(try await JSONValue.fromEncodable(localSessionEngine().sessionContext(link: link, id: id)))
             case .handoffStatus(let id):
                 guard UUID(uuidString: id) != nil else { return .failure("Invalid handoff request ID.") }
                 return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))
@@ -1154,7 +1201,8 @@ public struct McpDispatcher: Sendable {
                 }
                 let tab = try await engine.openTab(
                     url: url, profile: profile, ephemeral: isEphemeral,
-                    keepOpenOnTimeout: keepOpenOnTimeout ?? false, agentSessionID: agentSessionID, reason: reason
+                    keepOpenOnTimeout: keepOpenOnTimeout ?? false, agentSessionID: agentSessionID, reason: reason,
+                    link: sessionClient?.link
                 )
                 return .success(try JSONValue.fromEncodable(tab))
             case .navigate(let tabId, let url):
@@ -1336,7 +1384,7 @@ public struct McpDispatcher: Sendable {
                     expected: "either 'profile' or 'ephemeral: true', not both"
                 )
             }
-            let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: false, agentSessionID: args["agentSessionID"]?.stringValue, reason: args["reason"]?.stringValue)
+            let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: false, agentSessionID: args["agentSessionID"]?.stringValue, reason: args["reason"]?.stringValue, link: sessionClient?.link)
             let opened = "Opened \(tab.tabId) (profile: \(tab.profile), epoch: \(tab.epoch)) -> \(tab.url)"
             return .text(tab.warning.map { "\(opened)\nWarning: \($0)" } ?? opened)
 

@@ -5,6 +5,8 @@
 """Exercise history and reconnectable handoffs on a disposable Mac UI runner with an isolated daemon."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,9 +21,18 @@ import urllib.request
 import uuid
 
 
+navigate_picker = threading.Event()
+
+
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         body = b'<title>Garden notebooks</title><meta property="og:description" content="Planning a rose garden">'
+        if self.path == "/charts":
+            body = (b'<button type="button">Export</button><script>'
+                    b'fetch("/wait-for-change").then(() => history.pushState(null, "", "/changed"))</script>')
+        elif self.path == "/wait-for-change":
+            navigate_picker.wait(timeout=30)
+            body = b""
         if self.path == "/invoices":
             body = (b"<table><thead><tr><th>Invoice</th><th>Month</th><th>Cents</th></tr></thead>"
                     b"<tbody><tr><td>INV-1</td><td>October</td><td>70</td></tr></tbody></table>")
@@ -37,6 +48,7 @@ class Page(BaseHTTPRequestHandler):
 
 binary = str(Path(sys.argv[1]).resolve())
 profile = "vapor-browser-history-fixture"
+session = json.loads((Path(__file__).resolve().parents[1] / "Tests/Fixtures/browser-session.json").read_text())
 client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -69,8 +81,8 @@ def daemon(env):
 
         eventually(health, lambda status: status == 200)
 
-        def cli(*args, reject=False):
-            result = subprocess.run([binary, *args, "--url", base], check=False, env=env, text=True,
+        def cli(*args, reject=False, **overrides):
+            result = subprocess.run([binary, *args, "--url", base], check=False, env={**env, **overrides}, text=True,
                                     capture_output=True, timeout=35)
             if reject:
                 assert result.returncode != 0, f"Unexpected success for {args[0]}"
@@ -78,6 +90,28 @@ def daemon(env):
             assert result.returncode == 0, (args[0], result.stderr)
             return json.loads(result.stdout)
 
+        def mcp(tool, fields, **overrides):
+            payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": tool, "arguments": fields}}
+            result = subprocess.run([binary, "mcp", "--url", base], input=json.dumps(payload) + "\n",
+                                    env={**env, **overrides}, text=True, capture_output=True, timeout=15, check=True)
+            return json.loads(result.stdout)["result"]
+
+        def rpc(value, reject=False, headers=None):
+            req = urllib.request.Request(base + "/rpc", data=json.dumps(value).encode(),
+                                         headers={"Content-Type": "application/json", **(headers or {})})
+            with client.open(req, timeout=8) as response:
+                envelope = json.load(response)
+                assert envelope["ok"] != reject, envelope.get("error")
+                return envelope.get("data")
+
+        def pick(tab):
+            return subprocess.Popen([binary, "pick", tab, "--message", "Which chart?", "--url", base],
+                                    env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        cli.rpc = rpc
+        cli.mcp = mcp
+        cli.pick = pick
         yield cli
     finally:
         if process.poll() is None:
@@ -116,7 +150,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
     try:
         env = {k: v for k, v in os.environ.items() if not k.startswith("VAPOR_BROWSER_")}
         home = str(Path(home).resolve())
-        env.update(HOME=home, XDG_STATE_HOME=home + "/state")
+        env.update(HOME=home, XDG_STATE_HOME=home + "/state", **session["launch"])
         url = f"http://127.0.0.1:{site.server_port}/garden?private=discard"
         with daemon(env) as cli:
             opened = cli("open", url, "--profile", profile, "--agent-session", "fixture-job", "--reason", "Find a planting guide")
@@ -141,20 +175,86 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
             assert cli("history", "search", "notebooks", "--desktop") == []
-            read_payload, read_receipt = check_table_read(cli, f"http://127.0.0.1:{site.server_port}")
+            origin = f"http://127.0.0.1:{site.server_port}"
+            read_payload, read_receipt = check_table_read(cli, origin)
+            # The history label is independent of the wrapper. Changing the
+            # provider preserves the context. A different session gets none.
+            linked, = cli("context")
+            assert linked["tabId"] == tab and linked["origin"] == origin and linked["canPreview"]
+            link = session["link"]
+            assert linked["link"] == link
+            assert "discard" not in json.dumps(linked)
+            assert cli.rpc({"sessionTabs": {}}) == [linked]
+            ref = linked["documentId"]
+            assert cli("context", ref, **session["rotation"]) == [linked]
+            context = cli.mcp("browser_context", {"id": ref}, **session["rotation"])
+            assert json.loads(context["content"][0]["text"]) == [linked]
+            assert cli.mcp("browser_context", {"id": ref}, VAPOR_SESSION_ID="other")["isError"]
+            scoped = base64.b64encode(json.dumps(link).encode()).decode()
+            cli.rpc({"sessionTabs": {}}, reject=True, headers={"X-Vapor-Session": scoped})
+            cli.rpc({"sessionNeeds": {}}, reject=True, headers={"X-Vapor-Session": scoped})
+            assert cli("context", **session["other"]) == []
+            cli("context", ref, VAPOR_SESSION_ID="other-wrapper", reject=True)
+            cli("context", "bad-id", reject=True)
+            action = dict(tabId=tab, documentId=ref, link=link, action="preview")
+            preview = cli.rpc({"sessionTabAction": action})
+            assert base64.b64decode(preview["preview"])[:2] == bytes([255, 216])
+            cli.rpc({"sessionTabAction": dict(action, link=session["unrelated"])}, reject=True)
+            cli("eval", tab, "document.body.append(document.createElement('textarea')); true")
+            assert not cli.rpc({"sessionTabAction": action}).get("preview")
+            cli("navigate", tab, origin + "/garden?new=1")
+            cli("context", ref, reject=True)
+            cli.rpc({"sessionTabAction": action}, reject=True)
+            assert cli.rpc({"sessionNeeds": {}}) == []
+            print("PASS: linked tab, provider switch, preview, form exclusion, and navigation", flush=True)
             if "--capture-only" in sys.argv[2:]:
                 print("PASS: headless capture and agent search")
                 sys.exit(0)
+            # This part brings the native picker forward on the disposable UI runner.
+            charts = cli("open", origin + "/charts", "--profile", profile)["tabId"]
+            cli("pick", charts, "--message", "Which chart?", reject=True, **session["other"])
+            picker = cli.pick(charts)
+            try:
+                need, = eventually(lambda: cli.rpc({"sessionNeeds": {}}), bool)
+                assert set(need) == {"link", "requestId", "kind", "shared"}
+                assert need["link"] == link and need["kind"] == "pick" and not need["shared"]
+                assert len(need["requestId"]) == 64
+                waiting, = [t for t in cli.rpc({"sessionTabs": {}}) if t["tabId"] == charts]
+                assert waiting["requestId"] == need["requestId"] and not waiting["canPick"]
+                assert not waiting["canPreview"] and not waiting.get("selection")
+                navigate_picker.set()
+                out, err = picker.communicate(timeout=15)
+                assert picker.returncode == 0, err
+                assert json.loads(out) == {"status": "cancelled", "tabId": charts}, out
+                assert cli.rpc({"sessionNeeds": {}}) == []
+            finally:
+                navigate_picker.set()
+                if picker.poll() is None:
+                    picker.terminate()
+                    picker.wait(timeout=5)
+            cli("close", charts)
+            print("PASS: agent pick, exclusive control, and cancellation on navigation", flush=True)
             cli("handoff", "request", tab, "--message", "https://mail.proton.me/inbox/private", reject=True)
             first = cli("handoff", "request", tab, "--message", "Review the synthetic garden page")
             uuid.UUID(first["id"])
             assert first["status"] == "needsYou"
+            digest = hashlib.sha256(("vapor.browser.request.v1:" + first["id"]).encode()).hexdigest()
+            assert cli.rpc({"sessionNeeds": {}}) == [
+                {"link": link, "requestId": digest, "kind": "handoff", "shared": False}]
+            target, = cli.rpc({"sessionTabs": {}})
+            assert target["requestId"] == digest and not target["canPreview"] and not target["canPick"]
+            focus = {"action": "focus", "requestId": digest, "link": link, "tabId": tab,
+                     "documentId": target["documentId"]}
+            cli.rpc({"sessionTabAction": dict(focus, requestId="0" * 64)}, reject=True)
+            assert cli.rpc({"sessionTabAction": focus})["tab"]["requestId"] == digest
+            assert cli("handoff", "status", first["id"])["status"] == "needsYou"
             assert cli("handoff", "request", tab, "--message", first["message"])["id"] == first["id"]
             cli("handoff", "request", tab, "--message", "Unrelated second task", reject=True)
             cli("show", tab, "--message", "Conflicting legacy instructions", reject=True)
             assert cli("handoff", "status", first["id"])["message"] == first["message"]
             cli("show", tab, "--hide")
             eventually(lambda: cli("handoff", "status", first["id"]), lambda row: row["status"] == "cancelled")
+            assert cli.rpc({"sessionNeeds": {}}) == []
             # The callback URL must stay excluded while later safe History API routes are indexed.
             cli("navigate", tab, f"http://127.0.0.1:{site.server_port}/oauth/callback")
             for slug in ("transplanted", "perennials"):
@@ -172,6 +272,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             assert second["id"] != first["id"]
         with daemon(env) as cli:
             assert cli("read", "--json", read_payload) == read_receipt
+            assert cli("context") == [] and cli.rpc({"sessionNeeds": {}}) == []
             interrupted = cli("handoff", "status", second["id"])
             assert interrupted["status"] == "interrupted" and interrupted["finishedAt"]
             assert cli("handoff", "status", first["id"])["status"] == "cancelled"

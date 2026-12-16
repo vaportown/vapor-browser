@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.0
+
+- Point to an element when your agent asks which one you mean. Review the selection before you share it. Picking a button leaves it unpressed.
+- With a compatible Vapor app, open a tab from a session and add a page or selection to your draft. The next agent can find the same tab after a switch with `vapor-browser context`.
+
 ## 0.9.11
 
 - Add X social-graph and moderation capabilities: `x.profile.relations.read@1` (`followers`, `following`, `verified_followers`, and `followers_you_follow` via passive GraphQL tap with cursor output and DOM fallback), `x.user.follow@1` (`follow` and `unfollow` scoped to the primary profile header with self-target and duplicate-state guards), and `x.user.moderate@1` (`mute`, `unmute`, `block`, and `unblock` with `friendships/show` and header state preflight checks).

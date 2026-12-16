@@ -56,6 +56,8 @@ private func printHelp() {
                                             Search local page metadata and session context
       handoff request <tabId> --message "..."  Show a task and return a durable request ID
       handoff status <id>                    Check whether the person has finished
+      pick <tabId> --message "..."           Ask the person to point to an element on this Mac
+      context [id]                           List this session's tabs or resolve a prompt attachment
       open [url] [--profile <name> | --ephemeral] [--agent-session <id>] [--reason "..."]
                                             Open a new tab (default: about:blank, profile: default)
       read --json <object>                  Read a table function and return its keyed receipt
@@ -1007,7 +1009,8 @@ private func sendHTTPRequest(
     let config = URLSessionConfiguration.ephemeral
     config.timeoutIntervalForRequest = timeoutSeconds
     config.timeoutIntervalForResource = max(60, timeoutSeconds + 15)
-    let session = URLSession(configuration: config)
+    let delegate = SessionBrowserRequest.attach(to: &request)
+    let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
 
     let semaphore = DispatchSemaphore(value: 0)
     final class Box: @unchecked Sendable {
@@ -1214,8 +1217,11 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             let fields = try JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8))
             return executeRPC(daemonURL: base, command: try BrowserReadCommand.command(fields))
         } catch { logStderr(error.localizedDescription); return 2 }
-    case "history", "handoff":
-        do { return try executeRPC(daemonURL: base, command: SessionCommand.parseCLI(group: command, args: args)) }
+    case "history", "handoff", "pick", "context":
+        do {
+            let operation = try SessionCommand.parseCLI(group: command, args: args)
+            return executeRPC(daemonURL: base, command: operation, timeoutSeconds: command == "pick" ? 3600 : 30)
+        }
         catch { logStderr(error.localizedDescription); return 2 }
 
     case "health":

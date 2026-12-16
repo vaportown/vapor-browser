@@ -8,6 +8,9 @@ import WebKit
 
 extension TabHandle {
     func requireLocalControl() throws {
+        guard !handoffSession.isPickingElement else {
+            throw WorkflowProblem("Wait for the person to finish selecting an element.")
+        }
         guard !phoneHeld else { throw WorkflowProblem("This tab is in use on iPhone. Wait for the handoff to finish.") }
     }
 
@@ -28,7 +31,8 @@ extension WebKitEngine {
     /// spec[impl view.remote.input-confined]
     func installPhoneAction(for handle: TabHandle) {
         #if compiler(>=6.2)
-        guard #available(macOS 26, *), !handle.workflowActive, handle.historySession != nil,
+        guard #available(macOS 26, *), !handle.workflowActive, !handle.handoffSession.isPickingElement,
+              handle.historySession != nil,
               let id = handle.requestID, let handoff = UUID(uuidString: id) else { return }
         handle.handoffSession.onEndSharing = { [weak handle] in
             guard let handle else { return }
@@ -54,6 +58,7 @@ extension WebKitEngine {
                                  document: handle.phoneDocument, footer: handle.footerView, matches: { [weak handle] in
                 guard let handle else { return false }
                 return handle.requestID == id && handle.hasActiveHandoff && !handle.workflowActive
+                    && !handle.handoffSession.isPickingElement
                     && handle.inFlightCount == handle.passiveWaiters
                     && !handle.footerView.isLinkEntryVisible
             }, hold: { [weak self, weak handle] held in
