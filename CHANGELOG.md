@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.8
+
+- If a sign-in page embeds a passkey step and shows no controls, the handoff window explains how to go back or reload. The advice disappears when the page offers another choice.
+
 ## 0.10.7
 
 - Read Reddit feeds, posts, profiles, search results, notifications, and saved items. Review a post, comment, vote, save, or follow change before it runs.

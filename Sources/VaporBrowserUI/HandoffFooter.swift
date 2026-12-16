@@ -83,6 +83,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public var isWebAuthnBlocked: Bool { webAuthnNotice != nil }
     /// The passkey case the notice explains, while it shows.
     public private(set) var webAuthnNotice: PasskeyNotice?
+    private var embeddedSignIn = false
     public private(set) var isLinkEntryVisible = false
     var onNavigationChange: ((Bool) -> Void)?
     var navigationSuspended = false {
@@ -467,6 +468,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         isHandoffActive = false
         isBrowsing = true
         webAuthnNotice = nil
+        embeddedSignIn = false
         hideLinkEntry()
         updateMessage("Session tab")
         cancelButton.setLabel("Hide")
@@ -510,6 +512,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         isBrowsing = false
         isHandoffActive = true
         webAuthnNotice = nil
+        embeddedSignIn = false
         updateMessage(message)
         doneButton.setLabel("Return to agent")
         doneButton.toolTip = "Return control to the agent and keep this page open (⌘↩)"
@@ -532,6 +535,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             doneButton.keyEquivalent = "\r"
         }
         webAuthnNotice = nil
+        embeddedSignIn = false
         onPhone = nil
         showPhoneStatus(nil)
         hideLinkEntry()
@@ -549,14 +553,25 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// instruction stays visible, and points to sign-in methods that work here.
     public func showWebAuthnBlockedNotice(_ notice: PasskeyNotice = .otherDevice) {
         guard !isPicking else { return }
+        embeddedSignIn = false
         webAuthnNotice = notice
+        updateActions()
+        contentChanged()
+    }
+
+    // A page can include a passkey frame without making a request. A notice
+    // about an actual request always takes precedence over this hint.
+    func showEmbeddedSignInHelp(_ show: Bool) {
+        guard isHandoffActive, !isPicking, !isWebAuthnBlocked, show != embeddedSignIn else { return }
+        embeddedSignIn = show
         updateActions()
         contentChanged()
     }
 
     /// Clears a previous passkey notice when the main page navigates away.
     public func clearWebAuthnNotice() {
-        guard webAuthnNotice != nil else { return }
+        guard webAuthnNotice != nil || embeddedSignIn else { return }
+        embeddedSignIn = false
         webAuthnNotice = nil
         updateActions()
         contentChanged()
@@ -568,17 +583,22 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let editing = isLinkEntryVisible
         let sharing = phoneStatus != nil
         let active = isHandoffActive && !editing && !sharing
-        let showNotice = active && !isPicking && isWebAuthnBlocked
+        let showNotice = active && !isPicking && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation))
         if showNotice, let webAuthnNotice {
             let back = canGoBack && onBack != nil && allowsNavigation && webAuthnNotice == .frame
                 ? " Choose Back (⌘[) to return to the previous page." : ""
             noticeLabel.stringValue = Self.noticeText(webAuthnNotice) + back
+        } else if showNotice {
+            let action = canGoBack && onBack != nil && allowsNavigation
+                ? "Try Back (⌘[) for another sign-in option."
+                : "If sign-in stalls, reload (⌘R)."
+            noticeLabel.stringValue = "Passkeys work on the main page only. " + action + " If this step repeats, choose Cancel."
         }
         noticeLabel.isHidden = !showNotice && !isPicking
         onNavigationChange?(allowsNavigation)
         backButton.isHidden = !canGoBack || onBack == nil || !allowsNavigation
         backButton.isEnabled = !backButton.isHidden
-        openExternalButton.isHidden = !showNotice || webAuthnNotice == .needsPerson
+        openExternalButton.isHidden = !showNotice || webAuthnNotice == nil || webAuthnNotice == .needsPerson
         reactButton.isHidden = !isPicking
         phoneButton.isHidden = onPhone == nil || !isHandoffActive || isPicking || editing || !openExternalButton.isHidden
         phoneButton.keyEquivalent = sharing ? "\u{1b}" : ""

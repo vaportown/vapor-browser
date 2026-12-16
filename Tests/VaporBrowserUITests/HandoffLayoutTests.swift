@@ -273,11 +273,61 @@ final class HandoffLayoutTests: XCTestCase {
         assertTextFullyVisible(footer)
         assertActionsInside(footer)
         try captureFooter(footer, name: "footer-passkey-560.png")
+        // A silent frame gets help without claiming a failed request, offering
+        // to open a different browser, or hiding the person's instructions.
+        footer.clearWebAuthnNotice()
+        var requests = 0
+        footer.onBack = { requests += 1 }
+        footer.onPhone = {}
+        for width in [560, 900] {
+            window.setContentSize(NSSize(width: width, height: 388))
+            footer.showEmbeddedSignInHelp(true)
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertFalse(footer.isWebAuthnBlocked)
+            XCTAssertTrue(footer.openExternalButton.isHidden)
+            XCTAssertFalse(footer.phoneButton.isHidden)
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("reload"))
+            XCTAssertFalse(footer.noticeLabel.isHidden)
+            assertTextFullyVisible(footer)
+            assertActionsInside(footer)
+            footer.canGoBack = true
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertFalse(footer.backButton.isHidden)
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("Back (⌘[)"))
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("If this step repeats, choose Cancel."))
+            footer.navigationSuspended = true
+            XCTAssertTrue(footer.backButton.isHidden)
+            XCTAssertTrue(footer.noticeLabel.isHidden)
+            footer.navigationSuspended = false
+            XCTAssertFalse(footer.noticeLabel.isHidden)
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("Back (⌘[)"))
+            assertTextFullyVisible(footer)
+            assertActionsInside(footer)
+            try captureFooter(footer, name: "footer-embedded-\(width).png")
+            let beforeClick = requests
+            try activate(footer.backButton)
+            XCTAssertEqual(requests, beforeClick + 1)
+            footer.showLinkEntry()
+            XCTAssertTrue(footer.noticeLabel.isHidden)
+            footer.hideLinkEntry()
+            XCTAssertFalse(footer.noticeLabel.isHidden)
+            footer.canGoBack = false
+            footer.clearWebAuthnNotice()
+            XCTAssertTrue(footer.noticeLabel.isHidden)
+        }
+        footer.onBack = nil
+        footer.onPhone = nil
+        window.setContentSize(NSSize(width: 560, height: 388))
+        footer.showEmbeddedSignInHelp(true)
         // A passkey this profile lacks: the notice says why and keeps a way out.
         footer.showWebAuthnBlockedNotice(.noSavedPasskey)
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("option on the page"))
         window.contentView?.layoutSubtreeIfNeeded()
+        footer.showEmbeddedSignInHelp(true)
         XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
+        footer.navigationSuspended = true
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        footer.navigationSuspended = false
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("isn't saved in this profile"))
         XCTAssertFalse(footer.openExternalButton.isHidden)
         assertTextFullyVisible(footer)
