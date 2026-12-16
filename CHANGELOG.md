@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.9
+
+- Choose iPhone in a handoff window to pair your phone and share one HTTPS tab. You can tap a button, scroll, and return the tab to your agent. Use your Mac for typing, sign-in forms, and embedded pages.
+- Sharing lasts up to 10 minutes and stops when you take over on the Mac. It requires a saved profile, macOS 26 or later, iOS 26 or later, Vapor Pro, and compatible versions of the Vapor service and iPhone test app.
+
 ## 0.9.8
 
 - Add LinkedIn direct message capabilities (`linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, and `linkedin.dm.send@1` with optional `--attach` local media upload) supporting both personal messaging and administered company page inboxes via an optional `companyId` parameter.

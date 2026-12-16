@@ -11,6 +11,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     public private(set) var result: HandoffResult?
     public var onCompletion: ((HandoffResult) -> Void)?
     public var onWindowHidden: (() -> Void)?
+    package var onEndSharing: (() -> Void)?
 
     private let window: NSWindow
     private let footer: HandoffFooterView
@@ -76,11 +77,13 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         footer.onOpenLink = nil
         window.delegate = nil
         onWindowHidden = nil
+        onEndSharing = nil
         onCompletion = nil
     }
 
     private func complete(status: String) {
         guard isActive else { return }
+        onEndSharing?()
         let completed = snapshot(status)
         result = completed
         isActive = false

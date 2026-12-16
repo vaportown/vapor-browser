@@ -28,6 +28,8 @@ var packageTargets: [Target] = [
 ]
 
 #if os(macOS)
+// Use the same transport sources as iPhone without resolving the app's model runtimes.
+packageTargets.append(.target(name: "VaporTabLink", path: "Vendor/VaporTabLink"))
 packageDependencies.append(
     .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.6.4")
 )
@@ -42,11 +44,11 @@ packageProducts.append(
 )
 packageTargets.append(
     .target(name: "VaporBrowserUI", dependencies: [
-        "VaporBrowserCore", .product(name: "VaporUI", package: "vapor-mac"),
+        "VaporBrowserCore", "VaporTabLink", .product(name: "VaporUI", package: "vapor-mac"),
     ])
 )
 packageTargets.append(
-    .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore"])
+    .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore", "VaporTabLink"])
 )
 // Remote view frame sources, input injection, and encoding.
 // Fenced twice until the view channel, the hold, and the presence check ship:
@@ -62,7 +64,7 @@ packageTargets.append(
 packageTargets.append(
     .testTarget(
         name: "VaporBrowserRemoteViewTests",
-        dependencies: ["VaporBrowserRemoteView"],
+        dependencies: ["VaporBrowserRemoteView", "VaporBrowserUI", "VaporBrowserCore", "VaporTabLink"],
         resources: [.copy("ViewProbe")],
         swiftSettings: [.define("VAPOR_REMOTE_VIEW_LAB", .when(configuration: .debug))]
     )
