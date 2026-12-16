@@ -28,20 +28,20 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 )}
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
-INDEPENDENT_UI = {
+# Keep the five navigation, history and suggestion journeys together. They
+# use a process-local fixture store and private history directories. The
+# three page waits each own a nonpersistent web view and no checkpoints.
+WINDOW_UI = {
+    UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
-    # One private database, no website open, and no filenames in common
-    # with the address journey. Keep the two list captures beside History.
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
-    # Group suggestions with the omnibar. Both use isolated histories and
-    # the same process-local nonpersistent fixture store, away from the picker.
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
-    # Each page wait owns a nonpersistent web view. Run them and the
-    # isolated workflow document opposite the element picker journeys.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
+}
+INDEPENDENT_UI = {
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
     # Each site uses a nonpersistent WebKit store. Run the Substack
     # editor checks opposite Reddit and the phone cancellation sheet.
@@ -153,13 +153,17 @@ def partition(module, cases):
         return [original, capability]
     if module != UI:
         return [cases]
-    missing = INDEPENDENT_UI.difference(cases)
+    if not INDEPENDENT_UI.isdisjoint(WINDOW_UI):
+        raise ValueError('Overlapping native XCTest cases')
+    assigned = INDEPENDENT_UI | WINDOW_UI
+    missing = assigned.difference(cases)
     if missing:
         raise ValueError(f'Missing independent native cases: {sorted(missing)}')
-    original = [case for case in cases if case not in INDEPENDENT_UI]
+    original = [case for case in cases if case not in assigned]
     if not original:
         raise ValueError('Missing original native XCTest cases')
-    return [original, [case for case in cases if case in INDEPENDENT_UI]]
+    return [original, [case for case in cases if case in INDEPENDENT_UI],
+            [case for case in cases if case in WINDOW_UI]]
 
 def identities_ok(expected, output):
     events = [(f'{cls}/{method}', state) for cls, method, state in EVENT.findall(output)]
@@ -203,9 +207,9 @@ def qualifies(verified, elapsed, maximum):
 
 # One run of the same native code read 3.8 to 14.9 s on M1 runners, mostly because the whole
 # runner was slow. The native group always runs three times: each test's fastest time is
-# summed per process and the slower process's sum is judged against native_ui_test_sum_ms.
+# summed per process and the slowest process's sum is judged against native_ui_test_sum_ms.
 # Process start and exit are judged apart, against native_ui_startup_ms: per run, the whole
-# run less that run's slower-process sum, and the fastest of the three. A test failure in
+# run less that run's slowest-process sum, and the fastest of the three. A test failure in
 # any run fails. The other groups run once: the remote view group's results file describes
 # one run, and three of its 270 s timeouts would outlast the job.
 ATTEMPTS = 3
@@ -235,7 +239,7 @@ def durations(output):
 
 def per_test_fastest_sum(shards, runs):
     """runs: per run, per shard, {case: seconds}. For each process, the sum of each of its
-    tests' fastest time across the runs; the slower process's sum, in ms."""
+    tests' fastest time across the runs; the slowest process's sum, in ms."""
     if not runs:
         raise ValueError('No runs to judge')
     sums = []
@@ -453,7 +457,7 @@ def run(package, active, test_list):
             startup_ok = clean and startup_ms is not None and startup_ms <= startup_limit and not refused
             judged_sum = f'{sum_ms} ms' if sum_ms is not None else 'none'
             judged_startup = f'{startup_ms} ms' if startup_ms is not None else 'none'
-            rows.append(f"| `{metric}` (slower process, each test's fastest) | {judged_sum} | "
+            rows.append(f"| `{metric}` (slowest process, each test's fastest) | {judged_sum} | "
                         f"whole runs {readings} | {maximum} ms | {status(sum_ok)} |")
             rows.append(f"| `{STARTUP_METRIC}` (fastest of: whole run less its test sum) | {judged_startup} | "
                         f"| {startup_limit} ms | {status(startup_ok)} |")
@@ -461,7 +465,7 @@ def run(package, active, test_list):
             fastest = f'{min(e for _, e in runs)} ms' if clean else 'none'
             rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {status(ok)} |")
     summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
-        'The native group runs three times. The slower process\'s sum of each test\'s fastest time is judged '
+        'The native group runs three times. The slowest process\'s sum of each test\'s fastest time is judged '
         f'against `{SUM_METRIC}`, and process start and exit (the fastest of: whole run less that run\'s test '
         f'sum) against `{STARTUP_METRIC}`; a failed run fails the group.', '',
         '| Metric | Judged | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
