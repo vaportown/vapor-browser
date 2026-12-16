@@ -25,6 +25,7 @@ public final class RemoteViewEncoder: @unchecked Sendable {
     public let width: Int32
     public let height: Int32
     private let session: VTCompressionSession
+    private let lock = NSLock()
     private var frameIndex: Int64 = 0
 
     public init(width: Int, height: Int, bitrate: Int = 3_000_000) throws {
@@ -65,30 +66,46 @@ public final class RemoteViewEncoder: @unchecked Sendable {
 
     /// Encode one frame and wait for its output.
     public func encode(_ buffer: CVPixelBuffer, forceKeyframe: Bool = false) throws -> Output {
+        try encode(buffer, forceKeyframe: forceKeyframe) { _, output in output }
+    }
+
+    /// Keep transport conversion separate from codec-only timing measurements.
+    public func encodeAccessUnit(_ buffer: CVPixelBuffer, forceKeyframe: Bool = false) throws -> RemoteViewAccessUnit {
+        try encode(buffer, forceKeyframe: forceKeyframe) { sample, output in
+            try RemoteViewAccessUnit(sample: sample, keyframe: output.keyframe)
+        }
+    }
+
+    private final class Box<Value: Sendable>: @unchecked Sendable {
+        var result: Result<Value, Error>?
+    }
+
+    private func encode<Value: Sendable>(_ buffer: CVPixelBuffer, forceKeyframe: Bool,
+                                         convert: @escaping @Sendable (CMSampleBuffer, Output) throws -> Value) throws -> Value {
+        lock.lock()
+        defer { lock.unlock() }
         frameIndex += 1
         let time = CMTime(value: frameIndex, timescale: 60)
         let properties = forceKeyframe ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
-        final class Box: @unchecked Sendable {
-            var result: Output?
-            var failure: OSStatus = noErr
-        }
-        let box = Box()
+        let box = Box<Value>()
         let started = DispatchTime.now().uptimeNanoseconds
         let status = VTCompressionSessionEncodeFrame(session, imageBuffer: buffer, presentationTimeStamp: time,
                                                      duration: .invalid, frameProperties: properties,
                                                      infoFlagsOut: nil) { status, _, sample in
-            guard status == noErr, let sample else { box.failure = status; return }
+            guard status == noErr else { box.result = .failure(EncoderError.encode(status)); return }
+            guard let sample else { return }
             let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[CFString: Any]]
             let notSync = attachments?.first?[kCMSampleAttachmentKey_NotSync] as? Bool ?? false
-            box.result = Output(bytes: CMSampleBufferGetTotalSampleSize(sample), keyframe: !notSync,
-                            seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9)
+            let output = Output(bytes: CMSampleBufferGetTotalSampleSize(sample), keyframe: !notSync,
+                                seconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9)
+            box.result = Result { try convert(sample, output) }
         }
         guard status == noErr else { throw EncoderError.encode(status) }
         // Real-time sessions without reordering emit each frame on completion.
-        VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: time)
-        if box.failure != noErr { throw EncoderError.encode(box.failure) }
+        let completed = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: time)
+        guard completed == noErr else { throw EncoderError.encode(completed) }
         guard let result = box.result else { throw EncoderError.noOutput }
-        return result
+        return try result.get()
     }
 }
 #endif

@@ -254,15 +254,16 @@ class BudgetRunnerTests(unittest.TestCase):
 
     def test_remote_view_web_view_cases_need_the_workflow_switch(self):
         pure = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
+        codec = 'VaporBrowserRemoteViewTests.RemoteViewCodecTests/testSyntheticKeyAndDeltaFramesReachTheDecoder'
         web = 'VaporBrowserRemoteViewTests.RemoteViewInputTests/testB'
         measure = 'VaporBrowserRemoteViewTests.RemoteViewMeasurementTests/testC'
         child = 'VaporBrowserRemoteViewTests.RemoteViewSecureInputChild/testD'
-        cases = [pure, web, measure, child]
+        cases = [pure, codec, web, measure, child]
         ci = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
-        self.assertEqual(runner.required_view_cases(cases, ci), [pure, web])
+        self.assertEqual(runner.required_view_cases(cases, ci), [pure, codec, web])
         missing_one = [{k: v for k, v in ci.items() if k != key} for key in ci]
         for environ in ({}, {'CI': 'true'}, dict(ci, RUNNER_ENVIRONMENT='self-hosted'), *missing_one):
-            self.assertEqual(runner.required_view_cases(cases, environ), [pure], environ)
+            self.assertEqual(runner.required_view_cases(cases, environ), [pure, codec], environ)
         with self.assertRaises(ValueError):
             runner.required_view_cases([measure, web], {})
 
@@ -270,7 +271,13 @@ class BudgetRunnerTests(unittest.TestCase):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 14)
+        self.assertEqual(len(independent), 19)
+        self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', independent)
+        self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 3)
+        self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
+        self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', independent)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 3)
