@@ -11,12 +11,12 @@ function parseCompactInt(raw) {
   return Math.round(n);
 }
 function matchCountBeforeLabel(text, labelPattern) {
-  const re = new RegExp('(?:^|[^0-9.,])([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!%)\\s+' + labelPattern + '\\b', 'i');
+  const re = new RegExp('(?:^|[^0-9A-Za-z.,])([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!\\s*%)\\s+' + labelPattern + '\\b', 'i');
   const m = String(text || '').match(re);
   return m ? parseCompactInt(m[1]) : null;
 }
 function matchCountAfterLabel(text, labelPattern) {
-  const re = new RegExp('\\b' + labelPattern + '\\b(?:\\s+[0-9]+(?:\\.[0-9]+)?%)?\\s+([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!%)', 'i');
+  const re = new RegExp('\\b' + labelPattern + '\\b(?:\\s+[+-]?[0-9]+(?:\\.[0-9]+)?%)?\\s+([0-9][0-9,]*(?:\\.[0-9]+)?(?:\\s*[KkMmBb]\\b)?)(?!\\s*%)(?=$|[^0-9A-Za-z.,%])', 'i');
   const m = String(text || '').match(re);
   return m ? parseCompactInt(m[1]) : null;
 }
