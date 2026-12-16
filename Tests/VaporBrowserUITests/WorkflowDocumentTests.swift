@@ -149,6 +149,9 @@ final class WorkflowDocumentTests: XCTestCase {
             try await WorkflowDocument(page).begin(recording: true, expectedURL: url.absoluteString)
             XCTFail("Password page admitted a recorder")
         } catch {}
+
+        stage = "extract a fresh article and reject a stale selection"
+        try await exerciseSelectedArticle(in: page)
     }
 
     private func waitForDOM(_ predicate: String, in page: WKWebView) async throws {

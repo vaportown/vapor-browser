@@ -7,6 +7,19 @@ import XCTest
 @testable import VaporBrowserCore
 
 final class SessionPanelTests: XCTestCase {
+    func testNoMailboxOrAccessAddressesAndNoEmptyOrOversizedPage() throws {
+        for raw in [
+            "https://example.org/mail", "https://example.org/story?token=omit",
+            "https://example.org/story#omit", "file:///private/story", "https://a:b@example.org/story",
+        ] {
+            XCTAssertNil(SessionArticle.source(try XCTUnwrap(URL(string: raw))))
+        }
+        let address = try XCTUnwrap(URL(string: "https://example.org/guide"))
+        for text in [#"{"title":"No content","markdown":" "}"#, String(repeating: "a", count: 1024 * 1024 + 1)] {
+            XCTAssertNil(SessionArticle(documentId: UUID().uuidString, address: address, extraction: text))
+        }
+    }
+
     func testWrapperLinkWorksOnlyWithItsSessionAndNeverGoesToBrowser() throws {
         var environment = ["VAPOR_SESSION_LINK_CREDENTIAL": "opaque-link"]
         XCTAssertNil(SessionPanel(endpoint: endpoint, environment: environment) { _, _ in .null })

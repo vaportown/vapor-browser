@@ -8,6 +8,15 @@ import VaporBrowserCore
 @testable import VaporBrowserUI
 
 final class HandoffLayoutTests: XCTestCase {
+    // Dispatch the actual target and action, as in the element picker.
+    // performClick blocks the offscreen run loop for its highlight animation.
+    @MainActor
+    private func activate(_ button: NSButton) throws {
+        XCTAssertTrue(button.isEnabled)
+        XCTAssertFalse(button.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(button.sendAction(try XCTUnwrap(button.action), to: button.target))
+    }
+
     @MainActor
     func testFooterRemeasuresChangedContentAtTheSameWidth() {
         NativeTestApplication.start()
@@ -115,7 +124,7 @@ final class HandoffLayoutTests: XCTestCase {
             let frame = button.convert(button.bounds, to: footer)
             XCTAssertTrue(footer.bounds.contains(frame), "Handoff actions must fit inside the footer")
         }
-        done.performClick(nil)
+        try activate(done)
         let completed = try XCTUnwrap(session.result)
         XCTAssertEqual(completed.status, "done")
         XCTAssertTrue(window.isVisible, "Returning control must leave the same page window open")
@@ -126,12 +135,12 @@ final class HandoffLayoutTests: XCTestCase {
         XCTAssertEqual(try evaluate("document.querySelector('#result').textContent", page: page) as? String, "Verification complete")
         try capture(page: page, footer: footer, name: "03-returned-page-open.png")
 
-        cancel.performClick(nil)
+        try activate(cancel)
         XCTAssertFalse(window.isVisible)
         XCTAssertEqual(session.result, completed)
         session.begin(message: "Review the page, or Cancel to return without completing verification.")
         window.showOffscreen()
-        cancel.performClick(nil)
+        try activate(cancel)
         let cancelled = try XCTUnwrap(session.result)
         XCTAssertEqual(cancelled.status, "cancelled")
         XCTAssertFalse(window.isVisible)
@@ -405,7 +414,7 @@ final class HandoffLayoutTests: XCTestCase {
         assertTextFullyVisible(footer)
         assertActionsInside(footer)
         try captureFooter(footer, name: "footer-frame-back-1100.png")
-        footer.backButton.performClick(nil)
+        try activate(footer.backButton)
         XCTAssertEqual(backClicks, 1)
 
         footer.showLinkEntry()
