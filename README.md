@@ -177,6 +177,21 @@ Repeating an identical `handoff request` returns the same request ID (`needsYou`
 
 In **Settings -> Cookies**, select the desktop store or any named agent profile to inspect cookies by site, vendor summary, attributes, expiry, and first-observed timestamp. Unique visits link back to their matching session, and you can delete individual cookies or full profile stores after confirmation.
 
+## Save an article to Links
+
+Open an article from a local Vapor session and copy its `documentId` from `context`. Check the tab and page before saving.
+
+```sh
+vapor-browser context
+document_id='<documentId from context>'
+vapor-browser article "$document_id"
+vapor-browser article "$document_id" --save
+```
+
+The first article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
+
+With a compatible Vapor host and CLI, opening a persistent tab from the session pins Browser in its panel. Adding `--save` creates a separate entry in Links for the person to review and keep. If the receipt shows `pinned: false`, open Links to find that entry.
+
 ## Teach a demonstrated workflow
 
 Open a page in a persistent profile and record a reusable sequence of clicks and text inputs:

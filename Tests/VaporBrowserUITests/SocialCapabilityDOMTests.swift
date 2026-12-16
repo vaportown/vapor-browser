@@ -150,8 +150,13 @@ final class SocialCapabilityDOMTests: XCTestCase {
             let result = try await extract(feed, on: page, path: "/", params: [:], html: html + rows)
             XCTAssertEqual(result["tab"] as? String, expected)
             XCTAssertEqual(result["viewer"] as? String, "reader")
+            XCTAssertEqual(result["observedViewerHandle"] as? String, "reader")
             XCTAssertEqual((result["items"] as? [Any])?.count, 1)
         }
+        let ambiguous = try await extract(feed, on: page, path: "/", params: [:], html: menu + rows + """
+            <div role="navigation"><div><a role="button" aria-label="Reader" href="/@other">Profile</a></div></div>
+            """)
+        XCTAssertTrue(ambiguous["observedViewerHandle"] is NSNull)
     }
 
     private func check(
@@ -203,6 +208,25 @@ final class SocialCapabilityDOMTests: XCTestCase {
         try await change("document.querySelector('shreddit-app').setAttribute('logged-in-user-id','t2_other')")
         try await check(false, follow, 0, on: page, params: params)
 
+        for wrapper in ["div", "section"] {
+            try await load(page, origin: origin, path: "/user/bob/", html: viewer + """
+                <main><header><a href="/user/bob/posts/">Bob</a><h1>u/bob</h1><button>Follow</button></header></main>
+                """)
+            try await check(true, follow, 0, on: page, params: params)
+            try await change("""
+                document.querySelector('main button').remove();
+                document.querySelector('main').insertAdjacentHTML('beforeend',
+                  '<\(wrapper)><a href="/user/sam/">u/sam</a><button>Follow</button></\(wrapper)>');
+                """)
+            try await check(false, follow, 0, on: page, params: params)
+        }
+        try await load(page, origin: origin, path: "/user/bob/", html: viewer + """
+            <main><a href="/user/bob/posts/">Bob</a><h1>u/bob</h1>
+              <div><a href="/user/sam/">Sam</a><button>Follow</button></div>
+            </main>
+            """)
+        try await check(false, follow, 0, on: page, params: params)
+
         let engage = BuiltInCapabilities.redditPostEngageV1
         params["action"] = "save"
         try await load(page, origin: origin, path: path, html: viewer + post + """
@@ -247,6 +271,23 @@ final class SocialCapabilityDOMTests: XCTestCase {
             """)
         try await check(true, comment, 2, on: page, params: params)
         try await check(true, comment, 4, on: page, params: params)
+        try await change("""
+            const composer = document.querySelector('shreddit-composer');
+            composer.insertAdjacentHTML('beforeend', '<input type="hidden" name="parent" value="t1_other">');
+            """)
+        try await check(false, comment, 4, on: page, params: params)
+        try await change("document.querySelector('input').value = 't3_ab1234'")
+        try await check(true, comment, 4, on: page, params: params)
+        try await change("""
+            const file = document.createElement('input');
+            file.type = 'file';
+            const data = new DataTransfer();
+            data.items.add(new File(['sample'], 'sample.txt', {type: 'text/plain'}));
+            file.files = data.files;
+            document.querySelector('shreddit-composer').append(file);
+            """)
+        try await check(false, comment, 4, on: page, params: params)
+        try await change("document.querySelector('input[type=file]').remove()")
         try await change("document.querySelector('[name=body]').textContent = 'Restored draft'")
         try await check(false, comment, 4, on: page, params: params)
 
@@ -267,6 +308,104 @@ final class SocialCapabilityDOMTests: XCTestCase {
         try await check(false, create, 3, on: page, params: params)
         try await change("document.querySelector('div[slot]').textContent = ''; document.querySelector('input').value = 'swift'")
         try await check(false, create, 3, on: page, params: params)
+    }
+
+    // Compare the same note in the editor and in the feed after Post.
+    private func substackTextVariants() -> [(String, Bool)] {
+        [
+            ("<p>One <span> two</span></p><p>Last</p>", true),
+            ("<div>One  two<br>Last</div>", true),
+            ("<p>One two</p><p>Last</p>", false),
+            ("<p> One  two</p><p>Last</p>", false),
+            ("<p>One  two</p><p>Last </p>", false),
+            ("<p>One  two</p><p><br></p><p>Last</p>", false),
+            ("<p>One  two</p><p>Last<span hidden>restored</span></p>", false),
+            ("<p>One  two</p><p><span style='opacity:0'>Last</span></p>", false),
+            ("<p>One  two</p><p>Last<img alt='photo'></p>", false),
+        ]
+    }
+
+    func testSubstackComparesApprovedTextAcrossFillAndPost() async throws {
+        let page = page()
+        let create = BuiltInCapabilities.substackNoteCreateV1
+        let markup = """
+            <div role="navigation"><div><a role="button" aria-label="Profile" href="/@ada">Ada</a></div></div>
+            <div role="dialog"><button aria-label="Create poll">Poll</button><button aria-label="Schedule">Schedule</button>
+            <div id="editor" role="textbox" aria-label="What's on your mind?" contenteditable="true" class="ProseMirror"><p><br class="ProseMirror-trailingBreak"></p></div>
+            <button>Post</button></div>
+            """
+        for text in ["Approved note", "First line\nSecond line", "One  two", "One\n\nTwo", "\nFirst\n", "Hello, 世界 🎵"] {
+            let params = ["viewer": "ada", "text": text]
+            try await load(page, origin: "https://substack.com", path: "/", html: markup)
+            try await check(true, create, 4, on: page, params: params)
+            try await check(true, create, 5, on: page, params: params)
+            try await check(false, create, 5, on: page, params: params, before: """
+                document.querySelector('#editor').textContent = 'Changed';
+                """)
+        }
+        let params = ["viewer": "ada", "text": "One  two\nLast"]
+        for (html, matches) in substackTextVariants() {
+            _ = try await page.callAsyncJavaScript(
+                "document.querySelector('#editor').innerHTML = html;",
+                arguments: ["html": html], in: nil, contentWorld: .page
+            )
+            try await check(matches, create, 5, on: page, params: params)
+        }
+        for selection in ["selection.removeAllRanges()", "selection.selectAllChildren(box)"] {
+            try await load(page, origin: "https://substack.com", path: "/", html: markup)
+            try await check(false, create, 4, on: page, params: params, before: """
+                const box = document.querySelector('#editor');
+                box.focus = () => {
+                  HTMLElement.prototype.focus.call(box);
+                  const selection = window.getSelection();
+                  \(selection);
+                  box.dataset.probed = 'true';
+                };
+                """)
+            _ = try await page.callAsyncJavaScript("""
+                const box = document.querySelector('#editor');
+                if (!box.dataset.probed || box.textContent !== '') throw Error('Unexpected editor state');
+                """, arguments: [:], in: nil, contentWorld: .world(name: "SocialFixture"))
+        }
+    }
+
+    func testSubstackRequiresFreshNotesWithTheApprovedText() async throws {
+        let page = page()
+        let create = BuiltInCapabilities.substackNoteCreateV1
+        let params = ["viewer": "ada", "text": "One  two\nLast"]
+        let preflight = try XCTUnwrap(create.manifest.writePreflightDomJS)
+        let readback = try XCTUnwrap(create.manifest.writeReadbackDomJS)
+        try await load(page, origin: "https://substack.com", path: "/", html: """
+            <div role="navigation"><div><a role="button" aria-label="Profile" href="/@ada">Ada</a></div></div>
+            <button aria-label="Create">Create</button>
+            <main><article>
+              <a href="/@ada/note/c-123"><time>Recently</time></a>
+              <div class="ProseMirror FeedProseMirror"></div>
+            </article></main>
+            """)
+        let approved = "<p>One  two</p><p>Last</p>"
+        let dated = [(approved, "2025-03-01T12:00:00Z", false), (approved, "", false)]
+        let recent = substackTextVariants().map { ($0.0, "recent", $0.1) }
+        for (body, stamp, matches) in recent + dated {
+            _ = try await page.callAsyncJavaScript("""
+                document.querySelector('.FeedProseMirror').innerHTML = body;
+                document.querySelector('time').dateTime = stamp === 'recent' ? new Date().toISOString() : stamp;
+                """, arguments: ["body": body, "stamp": stamp], in: nil, contentWorld: .page)
+            // This document is static between samples. Skip the retry delay for missing notes.
+            let result = try await page.callAsyncJavaScript(
+                "const setTimeout = callback => callback();\n" + readback, arguments: ["params": params],
+                in: nil, contentWorld: .world(name: "SocialFixture")
+            )
+            let note = try XCTUnwrap(result as? [String: Any])
+            XCTAssertEqual(note["fresh"] as? Bool, matches, body)
+            if matches {
+                XCTAssertEqual(note["noteId"] as? String, "123")
+                let before = try await page.callAsyncJavaScript(
+                    preflight, arguments: ["params": params], in: nil, contentWorld: .world(name: "SocialFixture")
+                )
+                XCTAssertEqual((before as? [String: Any])?["duplicate"] as? Bool, true)
+            }
+        }
     }
 
     func testSubstackPreservesDraftsAndRejectsAmbiguousQuotes() async throws {
@@ -301,11 +440,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
             """)
         try await change("""
             if (box.textContent !== 'Restored') throw Error('Focus restoration lost');
-            delete box.focus; box.blur(); box.innerHTML = '<p><br class="ProseMirror-trailingBreak"></p>';
             """)
-        try await check(true, create, 4, on: page, params: params)
-        try await check(true, create, 5, on: page, params: params)
-        try await change("box.textContent = 'Changed'")
         try await check(false, create, 5, on: page, params: params)
 
         let engage = BuiltInCapabilities.substackNoteEngageV1

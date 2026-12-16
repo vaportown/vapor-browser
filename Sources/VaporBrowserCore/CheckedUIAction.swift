@@ -26,19 +26,39 @@ public enum CheckedUIAction {
         const isActionVisible = el => displayed(el) && Array.from(el.getClientRects()).some(
           r => r.width > 0 && r.height > 0);
         const normalize = value => String(value).replace(/\r\n?/g, '\n');
+        // innerText collapses spaces and inserts two newlines between paragraphs.
+        // Count a lone break in an empty paragraph as its editor placeholder.
+        const structuralText = (root, depth = 0) => {
+          if (depth > 64) return null;
+          let value = '', previousBlock = false, started = false;
+          for (const node of root.childNodes) {
+            const literal = node.nodeType === Node.TEXT_NODE;
+            if (literal && node.data === '') continue;
+            if (!literal && (node.nodeType !== Node.ELEMENT_NODE || !node.matches('p, div, br, span') ||
+                node.shadowRoot || node.isContentEditable !== root.isContentEditable || !displayed(node))) return null;
+            const block = !literal && node.matches('p, div');
+            if (started && (block || previousBlock)) value += '\n';
+            if (literal) {
+              value += node.data;
+            } else if (node.matches('br')) {
+              if (root.childNodes.length !== 1 || !root.matches('p, div')) value += '\n';
+            } else {
+              const nested = structuralText(node, depth + 1);
+              if (nested === null) return null;
+              value += nested;
+            }
+            started = true;
+            previousBlock = block;
+          }
+          return value;
+        };
         const editorMatches = (el, text) => {
           if (!isActionVisible(el) || typeof text !== 'string') return false;
           if (el.matches('textarea, input[type="text"]')) return !el.readOnly && el.value === normalize(text);
-          if (!el.isContentEditable) return false;
-          // A textless image or a hidden restoration is also a draft. Empty
-          // editors may have a placeholder paragraph with a trailing break.
-          for (const child of el.querySelectorAll('*')) {
-            if (!child.matches('p, div, br, span') || !child.isContentEditable || !displayed(child)) return false;
-          }
-          if (text === '') return el.textContent === '' && el.querySelectorAll('br').length <= 1 &&
-            el.querySelectorAll('p, div').length <= 1;
-          return normalize(el.innerText) === normalize(text) &&
-            el.textContent.replace(/[\r\n]/g, '') === text.replace(/[\r\n]/g, '');
+          if (!el.isContentEditable || el.shadowRoot) return false;
+          if (text === '' && (el.querySelectorAll('br').length > 1 || el.querySelectorAll('p, div').length > 1)) return false;
+          const value = structuralText(el);
+          return value !== null && normalize(value) === normalize(text);
         };
         const nameOf = el => (el.getAttribute('aria-label') || el.innerText || el.value || '').trim().replace(/\s+/g, ' ');
         const lookup = () => {
@@ -80,7 +100,8 @@ public enum CheckedUIAction {
         if (!focused() || !ready()) return false;
         if (target.isContentEditable) {
           const selection = window.getSelection();
-          if (!selection || !selection.isCollapsed || !target.contains(selection.anchorNode)) return false;
+          if (selection?.rangeCount !== 1 || !selection.isCollapsed ||
+              !target.contains(selection.anchorNode) || !target.contains(selection.focusNode)) return false;
           if (!document.execCommand('insertText', false, valueText)) return false;
         } else {
           target.value = valueText;

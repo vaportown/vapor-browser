@@ -56,8 +56,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed StoreIdTests, LoginHandoffTests, and the ephemeral ledger and dispatcher cases. The private CLI fixture exercised local startup and the login route. Three synthetic WebKit tabs gave distinct IDs. Work and the padded name shared the expected UUIDv5 and staging had its own. A fresh snapshot and its ref and epoch changed only the second tab. Compared CLI and MCP open, show, the diagrams, and the skill with the profile configuration.",
-    "fingerprint": "22e9d3ec1f5a6d81439ba24f6ac6e7ff8ede911316b6b017ac0243d540960ba8"
+    "evidence": "On cdd6a6f with article export, 91 focused tests passed. LoginHandoffTests and the private CLI replay verified retry and cancellation on the selected listener. A local daemon starts only on the default loopback address. The quickstart reads the second tab ID and snapshot before passing its ref and epoch to click, then the same ID to show. The linked CLI and MCP dispatcher tests opened two work tabs, omitted a private tab and a mismatched job from panel results, and kept new IDs distinct. StoreIdTests, LifecycleTests, and a synthetic ledger confirm work and padded work map to de2a5a12 while staging maps to 9dca83de in the shared UUIDv5 namespace. WebKit caches stores by normalized name and uses nonPersistent for temporary tabs, matching both architecture themes and the skill.",
+    "fingerprint": "79924e17e0542a865baf1e4b788faed1fa7fb3d96c23041f0af2ef0aa14e63ef"
   },
   "browser.review": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "On the 0.10.6 tree based on cdd6a6f, AgentSetupTests exercised preview, install, repeat installation, migration, and uninstall in disposable homes, including edited skills, linked files, and custom rules. SnapshotTests matched the embedded and repository skills. AgentSetup.swift keeps the 0.10.5 checksum and recognizes the 0.10.6 skill. The three installation locations and markers are unchanged.",
-    "fingerprint": "0788370919d3f33960d05bed0985af0cb6dce92bb1acc14298912c324b78738f"
+    "evidence": "In the 0.10.7 tree based on 86223de, 38 AgentSetupTests and 9 SnapshotTests passed. Disposable homes covered preview, repeat installation, migration, removal, custom Antigravity rules, and edited or linked skills. The skill matches the embedded text and adds SHA-256 1ee8d32c7829781320c29aab62c4cd15f372456a4c9f7c5d2f21a49eeabb76e9 after the 0.10.6 digest. The social commands and the sign-in guidance change no directories or markers.",
+    "fingerprint": "b1e81b11cd35975d1bea862ef8be6d6df212c33ea10a4182e4fdd9d8d94ba2a3"
   },
   "browser.tab-limits": {
     "assessment": "supported",

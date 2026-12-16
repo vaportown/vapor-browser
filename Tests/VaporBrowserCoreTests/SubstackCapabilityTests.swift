@@ -108,6 +108,38 @@ final class SubstackCapabilityTests: XCTestCase {
         XCTAssertEqual(after.totalRungExecutions, 2)
     }
 
+    func testFeedDOMMustMatchTheAccountThatOpenedTheTab() async throws {
+        let feed = BuiltInCapabilities.substackFeedReadV1
+        let store = try makeStore(feed)
+        let fixture = try XCTUnwrap(feed.fixtures.first { $0.name == "home_notes_on_selected_feed" })
+        let driver = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin + "/", signedOut: false, subject: "@reader", handle: "@reader"
+        ))
+        for (key, viewer) in [("a", "other"), ("b", ""), ("c", "reader")] {
+            var payload = try XCTUnwrap(fixture.rawPayload.objectValue)
+            payload["viewer"] = viewer.isEmpty ? .null : .string(viewer)
+            payload["observedViewerHandle"] = payload["viewer"]
+            await driver.configureReadFaults(
+                webMcpOutcome: .nilOutput, networkTapExchanges: [],
+                warmFetchResponse: WarmFetchResponse(status: 403, mimeType: "application/json", body: "{}"),
+                uiMacroSlice: .object(payload)
+            )
+            let result = try await store.run(request: CapabilityRunRequest(
+                key: String(repeating: key, count: 64), capability: feed.manifest.id,
+                profile: "substack", expectedSubject: "@reader"
+            ), driver: driver)
+            if viewer == "reader" {
+                XCTAssertEqual(result.state, .ok)
+                XCTAssertEqual(result.rungUsed, .uiMacro)
+                XCTAssertEqual(result.output?["count"], .int(1))
+            } else {
+                XCTAssertEqual(result.state, .failed)
+                XCTAssertEqual(result.reason, "subject_mismatch")
+                XCTAssertNil(result.output)
+            }
+        }
+    }
+
     func testFilteredReadsNeverUseAnUnrelatedPageAsTheRequestedList() throws {
         let feed = BuiltInCapabilities.substackFeedReadV1
         let fixture = try XCTUnwrap(feed.fixtures.first { $0.name == "home_notes_on_selected_feed" })
