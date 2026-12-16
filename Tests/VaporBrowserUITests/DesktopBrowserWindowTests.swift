@@ -296,6 +296,120 @@ final class DesktopBrowserWindowTests: XCTestCase {
     }
 
     @MainActor
+    func testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection() async throws {
+        NativeTestApplication.start()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let gate = AsyncStream<Void>.makeStream()
+        let late = AsyncStream<Void>.makeStream()
+        let started = expectation(description: "A second query reached the sentence model")
+        defer { gate.continuation.finish() }
+        defer { late.continuation.finish() }
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite")) { text in
+            if text == "train" {
+                for await _ in gate.stream { break }
+            } else if text == "rail" {
+                started.fulfill()
+                for await _ in late.stream { break }
+            }
+            return HistoryVector(model: "fixture", values: [1, 0])
+        }
+        let session = HistorySession(id: "travel", profile: HistorySession.desktopProfile, source: .human)
+        let train = try XCTUnwrap(URL(string: "https://example.invalid/first"))
+        let rail = try XCTUnwrap(URL(string: "https://example.invalid/second"))
+        try await history.recordVisit(session: session, id: "1", url: train, title: "Train times")
+        try await history.recordVisit(session: session, id: "2", url: rail, title: "Rail map")
+        await history.waitForIndex()
+        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { _, _ in
+            XCTFail("Suggestions must stay local")
+            return nil
+        }
+        defer { controller.window.close() }
+        controller.show()
+        controller.updateSuggestions(input: "train")
+        let menu = controller.suggestions
+        try await waitUntil("showing the title while its embedding is unavailable") {
+            menu.options.contains { $0.destination == .page(train) }
+        }
+        XCTAssertFalse(menu.options.contains { $0.destination == .page(rail) })
+        let editor = NSTextView()
+        for _ in 0..<2 {
+            XCTAssertTrue(controller.control(controller.addressField, textView: editor, doCommandBy: #selector(NSResponder.moveDown(_:))))
+        }
+        XCTAssertEqual(menu.active, .page(train))
+        let chosen = try XCTUnwrap(controls(in: menu).compactMap { $0 as? BrowserListRow }.first(where: \.selected))
+        gate.continuation.yield(())
+        try await waitUntil("adding the related visit") { menu.options.contains { $0.destination == .page(rail) } }
+        XCTAssertEqual(menu.active, .page(train))
+        XCTAssertTrue(chosen.isDescendant(of: menu))
+        XCTAssertTrue(chosen.isAccessibilitySelected())
+
+        // Another window records enough matches to displace the selected
+        // visit from a freshly ranked list while this query is expanding.
+        controller.updateSuggestions(input: "train")
+        try await waitUntil("selecting the original title again") { menu.options.contains { $0.destination == .page(train) } }
+        menu.move(2)
+        XCTAssertEqual(menu.active, .page(train))
+        let expansion = try XCTUnwrap(controller.searchTask)
+        for index in 0..<5 {
+            let url = try XCTUnwrap(URL(string: "https://example.invalid/new\(index)"))
+            try await history.recordVisit(session: session, id: "new-\(index)", url: url, title: "Train",
+                                          at: Date().addingTimeInterval(Double(index + 1)))
+        }
+        let merged = try await history.textSuggestions(query: "train", limit: 5)
+        XCTAssertEqual(merged.visits.count, 5)
+        XCTAssertFalse(merged.visits.contains { $0.url == train.absoluteString })
+        gate.continuation.finish()
+        await expansion.value
+        XCTAssertEqual(menu.active, .page(train))
+        XCTAssertEqual(menu.activeIndex, 2)
+        controller.updateSuggestions(input: "rail")
+        let obsolete = try XCTUnwrap(controller.searchTask)
+        await fulfillment(of: [started], timeout: 3)
+        controller.updateSuggestions(input: "file:///unsupported")
+        late.continuation.finish()
+        await obsolete.value
+        XCTAssertTrue(menu.options.isEmpty)
+    }
+
+    @MainActor
+    func testReusedSuggestionsExposeAndChooseOnlyCurrentDestinations() throws {
+        NativeTestApplication.start()
+        let menu = BrowserSuggestionView()
+        var chosen: [BrowserOmnibar.Destination] = []
+        menu.choose = { chosen.append($0) }
+        func type(_ text: String) {
+            menu.update(BrowserOmnibar.options(text: text, preferHistory: true, visits: []))
+        }
+        type("example.invalid")
+        let first = try XCTUnwrap(controls(in: menu).first as? BrowserListRow)
+        let last = try XCTUnwrap(controls(in: menu).last as? BrowserListRow)
+        XCTAssertEqual(first.toolTip, "Open https://example.invalid")
+        menu.move(-1)
+        XCTAssertTrue(last.isAccessibilitySelected())
+        type("trains")
+        XCTAssertTrue(first.isDescendant(of: menu))
+        XCTAssertTrue(first.isAccessibilitySelected())
+        XCTAssertTrue(first.accessibilityLabel()?.contains("trains") == true)
+        XCTAssertTrue(first.toolTip?.contains("trains") == true)
+        XCTAssertFalse(last.isAccessibilitySelected())
+        last.activate()
+        XCTAssertTrue(chosen.isEmpty)
+        first.activate()
+        XCTAssertEqual(chosen, [.history("trains")])
+        type("another.invalid")
+        menu.move(-1)
+        XCTAssertTrue(last.isAccessibilitySelected())
+        XCTAssertTrue(last.accessibilityLabel()?.contains("another.invalid") == true)
+        last.activate()
+        XCTAssertEqual(chosen.last, .web("another.invalid"))
+        menu.update([])
+        type("again")
+        first.activate()
+        XCTAssertEqual(chosen.count, 2)
+    }
+
+    @MainActor
     func testCompactSuggestionsKeepTheKeyboardSelectionVisible() throws {
         NativeTestApplication.start()
         let visits = (0..<7).map { index in

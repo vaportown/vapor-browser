@@ -9,6 +9,39 @@ import VaporBrowserCore
 
 final class HandoffLayoutTests: XCTestCase {
     @MainActor
+    func testFooterRemeasuresChangedContentAtTheSameWidth() {
+        NativeTestApplication.start()
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Review this page.")
+        func check(_ width: CGFloat, line: UInt = #line) -> CGFloat {
+            let height = footer.fittingHeight(forWidth: width)
+            let beside = footer.actionsBesideText(forWidth: width)
+            footer.invalidateIntrinsicContentSize()
+            XCTAssertEqual(height, footer.fittingHeight(forWidth: width), line: line)
+            XCTAssertEqual(beside, footer.actionsBesideText(forWidth: width), line: line)
+            return height
+        }
+        let short = check(560)
+        footer.updateMessage(String(repeating: "Review the weekly report. ", count: 12))
+        let long = check(560)
+        XCTAssertGreaterThan(long, short)
+        XCTAssertLessThan(check(1280), long)
+        XCTAssertEqual(check(560), long)
+        footer.updateMessage("Review this page.")
+        XCTAssertEqual(check(560), short)
+        footer.showWebAuthnBlockedNotice()
+        XCTAssertGreaterThan(check(560), short)
+        footer.clearWebAuthnNotice()
+        XCTAssertEqual(check(560), short)
+        footer.beginPicking(message: "Review this page.", forPrompt: true)
+        let picking = check(560)
+        XCTAssertGreaterThan(picking, short)
+        footer.finishHandoff(status: "done")
+        XCTAssertLessThan(check(560), picking)
+        footer.beginHandoff(message: "Review this page.")
+        XCTAssertEqual(check(560), short)
+    }
+
+    @MainActor
     func testVerificationPageAndHandoffControlsRemainUsable() throws {
         _ = NSApplication.shared
         NativeTestApplication.start()
@@ -434,15 +467,41 @@ final class HandoffLayoutTests: XCTestCase {
     @MainActor
     private func capture(page: WKWebView, footer: HandoffFooterView, name: String) throws {
         guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
-        var snapshot: Result<NSImage, Error>?
-        page.takeSnapshot(with: nil) { image, error in
-            if let error { snapshot = .failure(error) }
-            else if let image { snapshot = .success(image) }
-        }
+        // Match the dark padding inside Verify at its current position. A
+        // white backing surface or a previous viewport must not pass.
+        let point = try XCTUnwrap(try evaluate("""
+        (() => {
+          const r = document.querySelector("button").getBoundingClientRect()
+          return [(r.left + 7) / innerWidth, (r.top + r.height / 2) / innerHeight]
+        })()
+        """, page: page) as? [Double])
         let deadline = Date().addingTimeInterval(5)
-        while snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
-        let pageImage = try XCTUnwrap(snapshot).get()
-        let pagePixels = try XCTUnwrap(pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let configuration = WKSnapshotConfiguration()
+        // Only wait for a new display frame if the offscreen page has not painted yet.
+        configuration.afterScreenUpdates = false
+        var pagePixels: CGImage
+        repeat {
+            var snapshot: Result<NSImage, Error>?
+            page.takeSnapshot(with: configuration) { image, error in
+                if let error { snapshot = .failure(error) }
+                else if let image { snapshot = .success(image) }
+            }
+            while snapshot == nil && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+            let image = try XCTUnwrap(snapshot).get()
+            pagePixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            let sample = CGRect(x: floor(point[0] * Double(pagePixels.width)),
+                                y: floor(point[1] * Double(pagePixels.height)), width: 1, height: 1)
+            let pixel = try XCTUnwrap(pagePixels.cropping(to: sample))
+            let color = try XCTUnwrap(NSBitmapImageRep(cgImage: pixel).colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+            // The fixture's dark blue button is distinct from its gray text
+            // and light background even after display profile conversion.
+            if color.blueComponent < 0.45, color.blueComponent > color.greenComponent,
+               color.greenComponent > color.redComponent + 0.03 { break }
+            guard !configuration.afterScreenUpdates, Date() < deadline else {
+                return XCTFail("WebKit did not paint Verify at its current position.")
+            }
+            configuration.afterScreenUpdates = true
+        } while true
         let bitmap = try NativeCheckpoint(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
         bitmap.context.draw(pagePixels, in: NSRect(x: 0, y: footer.frame.height, width: page.frame.width, height: page.frame.height))
         try bitmap.draw(footer)

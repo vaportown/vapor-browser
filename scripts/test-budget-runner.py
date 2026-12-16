@@ -24,6 +24,12 @@ UI = 'VaporBrowserUITests'
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    # Each page wait owns a nonpersistent web view. Run them and the
+    # isolated workflow document opposite the element picker journeys.
+    UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
+    UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
+    UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
+    UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
     # Keep the element picker and the independent file picker on separate
     # workers. The latter owns its windows, temporary files, and WebKit store.
     UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
@@ -34,6 +40,7 @@ INDEPENDENT_UI = {
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
+    UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
 
 VIEW = 'VaporBrowserRemoteViewTests'

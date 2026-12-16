@@ -127,7 +127,20 @@ extension BrowserHistoryStore {
         try await ranked(query: query, scope: .desktop, limit: limit, offset: offset)
     }
 
-    private func ranked(query: String, scope: Scope, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+    /// A page or session text hit scores at least 1500. A vector can add visits below
+    /// those hits (at most 1000), so a full first page needs no model call.
+    package func textSuggestions(query: String, limit: Int) async throws -> (visits: [HistoryVisit], canExpand: Bool) {
+        let visits = try await ranked(query: query, scope: .timeline(nil), limit: limit, offset: 0, useVectors: false)
+        guard visits.count < limit else { return (visits, false) }
+        return (visits, try hasVectors(in: db()))
+    }
+
+    private func hasVectors(in db: HistorySQLite) throws -> Bool {
+        try db.rows("SELECT 1 FROM buckets LIMIT 1") { $0.number(0) }.first != nil
+    }
+
+    private func ranked(query: String, scope: Scope, limit: Int, offset: Int, useVectors: Bool = true) async throws -> [HistoryVisit] {
+        try Task.checkCancellation()
         let db = try db()
         guard limit > 0 else { return [] }
         let words = String(query.prefix(256)).split { !$0.isLetter && !$0.isNumber }.prefix(12)
@@ -142,9 +155,8 @@ extension BrowserHistoryStore {
         }
         let fts = words.map { "\"\($0)\"*" }.joined(separator: " AND ")
         // Search remains available when the platform has no sentence model for this language.
-        let hasVectors = try db.rows("SELECT 1 FROM buckets LIMIT 1") { $0.number(0) }.first != nil
         var neighbors: [(Int64, Int64)] = []
-        if hasVectors, let vector = await embedding(String(query.prefix(256))) {
+        if useVectors, try hasVectors(in: db), let vector = await embedding(String(query.prefix(256))) {
             try Task.checkCancellation()
             try refreshModel(vector.model, using: db)
             let bands = vector.bands

@@ -47,7 +47,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private var committedURL: URL?
     private var observedNavigationCommit = false
     private var addressObservation: NSKeyValueObservation?
-    private var searchTask: Task<Void, Never>?
+    private(set) var searchTask: Task<Void, Never>?
     private var visitTask: Task<Void, Never>?
     private var visit: (id: String, date: Date, url: URL)?
     private let backButton = DesktopBrowserWindowController.navigationButton(symbol: "chevron.left", label: "Go back")
@@ -374,14 +374,25 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         sizeSuggestions()
         let preferHistory = !showingPage
         suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: []))
-        guard let history else { return }
+        guard let history, !suggestions.options.isEmpty || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         searchTask = Task { [weak self] in
             do {
                 let visits: [HistoryVisit]
                 if input.isEmpty {
-                    visits = try await history.timeline(limit: 7).compactMap(\.lastVisit)
+                    visits = try await history.timeline(limit: BrowserOmnibar.suggestionLimit).compactMap(\.lastVisit)
                 } else {
-                    try await Task.sleep(for: .milliseconds(100))
+                    // Start local text matching on this keystroke. Only the sentence model
+                    // waits for a pause in typing. Keep the chosen destination as rows arrive.
+                    let settled = ContinuousClock.now + .milliseconds(100)
+                    let first = try await history.textSuggestions(query: input, limit: 8)
+                    try Task.checkCancellation()
+                    if !first.visits.isEmpty {
+                        self?.suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: first.visits),
+                                                 preservingSelection: true)
+                    }
+                    guard first.canExpand, let count = self?.suggestions.options.count,
+                          count < BrowserOmnibar.suggestionLimit else { return }
+                    try await Task.sleep(until: settled, clock: .continuous)
                     visits = try await history.search(query: input, profile: nil, limit: 8)
                 }
                 guard !Task.isCancelled else { return }

@@ -1291,26 +1291,11 @@ public final class WebKitEngine: SessionBrowserEngine {
 
         return try await withActiveTab(initialHandle) {
             let clampedTimeout = min(max(timeoutSecs.isFinite ? timeoutSecs : 10.0, 0.1), 120.0)
-            let script = waitConditionJS(selector: selector, text: text)
+            let condition = PageCondition(selector: selector, text: text)
             let deadline = ContinuousClock.now + .seconds(clampedTimeout)
-
-            while true {
+            return try await condition.wait(in: initialHandle.webView, until: deadline) {
                 _ = try requireOpenRecord(tabId: tabId)
-                let handle = try requireTabHandle(tabId: tabId)
-
-                if let raw = try? await handle.webView.evaluateJavaScript(script) {
-                    if let matched = raw as? Bool, matched {
-                        return true
-                    }
-                    if let num = raw as? NSNumber, num.boolValue {
-                        return true
-                    }
-                }
-
-                if ContinuousClock.now >= deadline {
-                    return false
-                }
-                try await Task.sleep(for: .milliseconds(100))
+                _ = try requireTabHandle(tabId: tabId)
             }
         }
     }

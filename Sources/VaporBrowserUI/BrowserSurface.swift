@@ -308,6 +308,7 @@ final class BrowserActionButton: NSButton {
 @MainActor
 final class BrowserListRow: NSButton {
     static let compactHeight: CGFloat = 40
+    private var compactLabels: (glyph: NSImageView, title: NSTextField, detail: NSTextField)?
     var activate: () -> Void
     var selected = false {
         didSet {
@@ -340,10 +341,14 @@ final class BrowserListRow: NSButton {
         lines.orientation = .vertical
         lines.alignment = .leading
         lines.spacing = 3
-        if let subtitle, !subtitle.isEmpty {
-            let secondary = BrowserSurface.label(subtitle, size: 11, color: BrowserSurface.muted, mono: true)
+        if compact || subtitle?.isEmpty == false {
+            let secondary = BrowserSurface.label(subtitle ?? "", size: 11, color: BrowserSurface.muted, mono: true)
             lines.addArrangedSubview(secondary)
             secondary.widthAnchor.constraint(lessThanOrEqualTo: lines.widthAnchor).isActive = true
+            if compact {
+                secondary.isHidden = subtitle?.isEmpty != false
+                compactLabels = (glyph, leading, secondary)
+            }
         }
         if let description {
             let detail = BrowserSurface.label(description, size: 12, color: BrowserSurface.muted)
@@ -380,6 +385,17 @@ final class BrowserListRow: NSButton {
     }
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    func updateSuggestion(icon: String, title: String, subtitle: String?) {
+        guard let labels = compactLabels else { return }
+        labels.glyph.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        if labels.title.stringValue != title { labels.title.stringValue = title }
+        let detail = subtitle ?? ""
+        if labels.detail.stringValue != detail { labels.detail.stringValue = detail }
+        if labels.detail.isHidden != detail.isEmpty { labels.detail.isHidden = detail.isEmpty }
+        toolTip = [title, subtitle].compactMap { $0 }.joined(separator: "\n")
+        setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
+    }
 
     @objc private func performAction() { activate() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
