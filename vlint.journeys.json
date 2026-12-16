@@ -61,6 +61,10 @@
           "action": "Hide, start another handoff, Cancel, then show the tab again.",
           "expect": "Hide preserves completion. Cancel ends the next request and hides the window. Reopening preserves the page and starts a new handoff.",
           "image": "04-cancel-recovery.png"
+        },
+        {
+          "action": "Change the instruction, show a notice, and clear it at the same window width.",
+          "expect": "The footer grows with the text and gives the page its space back when the short instruction returns."
         }
       ],
       "run": [

@@ -268,25 +268,35 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             + CGFloat(max(0, actions.count - 1)) * Metrics.buttonSpacing
     }
 
+    // AppKit asks for the intrinsic height and then lays out the same labels.
+    // Keep just the current plan, with no message or page data in it.
+    private var measured: (width: CGFloat, plan: Plan)?
+
+    private func plan(forWidth width: CGFloat) -> Plan {
+        if let measured, measured.width == width { return measured.plan }
+        let plan = measure(width: width, actions: actionsWidth)
+        measured = (width, plan)
+        return plan
+    }
+
     /// Lays the text out beside the actions or above them. The footer takes whichever
     /// arrangement is shorter, so a long instruction or notice gets the full width it needs.
-    private func plan(forWidth width: CGFloat) -> Plan {
+    private func measure(width: CGFloat, actions: CGFloat) -> Plan {
         let textX = Metrics.horizontalPadding + Metrics.dotSize + Metrics.dotGap
         if isLinkEntryVisible {
-            return candidate(width: width, besideActions: true, textWidth: max(80, width - textX - Metrics.horizontalPadding))
+            return candidate(width: width, actions: actions, besideActions: true, textWidth: max(80, width - textX - Metrics.horizontalPadding))
         }
-        let below = candidate(width: width, besideActions: false,
+        let below = candidate(width: width, actions: actions, besideActions: false,
                               textWidth: max(80, width - textX - Metrics.horizontalPadding))
-        let besideWidth = width - textX - Metrics.horizontalPadding - actionsWidth - Metrics.columnGap
+        let besideWidth = width - textX - Metrics.horizontalPadding - actions - Metrics.columnGap
         guard besideWidth >= (isPicking ? 510 : Metrics.minimumTextWidthBesideActions) else { return below }
-        let beside = candidate(width: width, besideActions: true, textWidth: besideWidth)
+        let beside = candidate(width: width, actions: actions, besideActions: true, textWidth: besideWidth)
         // Never take the shorter arrangement because it cuts text the other one shows whole.
         if beside.truncates != below.truncates { return beside.truncates ? below : beside }
         return beside.height <= below.height ? beside : below
     }
 
-    private func candidate(width: CGFloat, besideActions: Bool, textWidth: CGFloat) -> Plan {
-        let actions = actionsWidth
+    private func candidate(width: CGFloat, actions: CGFloat, besideActions: Bool, textWidth: CGFloat) -> Plan {
         let (message, messageCut) = Self.height(of: messageLabel, width: textWidth, maxLines: Self.maxMessageLines)
         let (notice, noticeCut) = Self.height(of: noticeLabel, width: textWidth, maxLines: noticeLabel.maximumNumberOfLines)
         let subtitleSize = subtitleLabel.intrinsicContentSize
@@ -341,6 +351,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             invalidateIntrinsicContentSize()
             needsLayout = true
         }
+    }
+
+    public override func invalidateIntrinsicContentSize() {
+        measured = nil
+        super.invalidateIntrinsicContentSize()
     }
 
     private func contentChanged() {
