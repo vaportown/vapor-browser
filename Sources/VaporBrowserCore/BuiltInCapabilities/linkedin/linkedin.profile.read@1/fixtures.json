@@ -9,6 +9,7 @@
         "headline": "Founder at Example Systems",
         "lastName": "Lovelace",
         "name": "Ada Lovelace",
+        "profileId": "ACoAAEXAMPLE",
         "summary": "Building deterministic developer tools.",
         "url": "https://www.linkedin.com/in/ada-lovelace/",
         "verified": true,

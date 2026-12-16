@@ -1,0 +1,90 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "archetype": "social.analytics.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/visitors/",
+      "whenAlsoParamEquals": "visitors",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
+      "whenAlsoParamEquals": "followers",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/followers/",
+      "whenAlsoParamEquals": "audience",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/analytics/updates/",
+      "whenParamPresent": "companyId"
+    },
+    {
+      "pathTemplate": "/analytics/creator/content/",
+      "whenParamEquals": "content",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/analytics/creator/audience/",
+      "whenParamEquals": "audience",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/analytics/creator/audience/",
+      "whenParamEquals": "followers",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/dashboard/",
+  "id": "linkedin.analytics.read@1",
+  "parameters": [
+    {
+      "name": "companyId",
+      "required": false,
+      "summary": "Optional numeric LinkedIn company ID to read organization page analytics instead of personal analytics.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "overview",
+        "content",
+        "audience",
+        "visitors",
+        "followers"
+      ],
+      "defaultValue": "overview",
+      "name": "tab",
+      "required": false,
+      "summary": "Analytics view to read: overview, content, audience, visitors (companyId required), or followers.",
+      "type": "string"
+    }
+  ],
+  "rung2DomExtractorJS": "const safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst cleanText = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst companyId = String((params && params.companyId) || '').trim();\nconst tab = String((params && params.tab) || 'overview').trim().toLowerCase();\nconst decodedPath = safeDecodePath();\nconst main = document.querySelector('main');\nconst mainText = main ? cleanText(main.innerText) : '';\n\nlet pageMatches = false;\nif (companyId) {\n  if (/^[0-9]{1,20}$/.test(companyId)) {\n    const expectedSub = tab === 'visitors' ? 'visitors' : ((tab === 'followers' || tab === 'audience') ? 'followers' : 'updates');\n    const pm = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin\\/analytics\\/(updates|visitors|followers)(?:\\/|$)/);\n    pageMatches = Boolean(pm && pm[1] === companyId && pm[2] === expectedSub);\n  }\n} else {\n  if (tab === 'overview') pageMatches = /^\\/dashboard(?:\\/|$)/.test(decodedPath);\n  else if (tab === 'content') pageMatches = /^\\/analytics\\/creator\\/content(?:\\/|$)/.test(decodedPath);\n  else if (tab === 'audience' || tab === 'followers') pageMatches = /^\\/analytics\\/creator\\/audience(?:\\/|$)/.test(decodedPath);\n  else pageMatches = false;\n}\n\nreturn {\n  url: location.href,\n  pathname: decodedPath,\n  pageMatches,\n  containerFound: Boolean(main && mainText.length > 20),\n  mainText: mainText.slice(0, 6000)\n};\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main a[href*='/analytics/'], main a[href*='/admin/analytics/'], main h1, main h2"
+      },
+      "settleMs": 700,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read personal LinkedIn creator analytics or administered company page analytics (content, visitors, and followers)."
+}

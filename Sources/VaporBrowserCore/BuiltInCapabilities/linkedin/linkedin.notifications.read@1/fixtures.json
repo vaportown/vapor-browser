@@ -119,5 +119,110 @@
         "url": "https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications&count=10"
       }
     ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "items": [
+        {
+          "actorHandle": "ada-lovelace",
+          "category": "COMPANY_NOTIFICATION",
+          "companyId": "1000001",
+          "entityUrn": "urn:li:activity:7500000000000000001",
+          "headline": "Ada Lovelace mentioned your company in an update",
+          "publishedAt": null,
+          "read": false,
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7500000000000000001/"
+        }
+      ],
+      "tab": "mentions"
+    },
+    "mode": "project_dom",
+    "name": "company_notifications_dom_unread_only",
+    "params": {
+      "companyId": "1000001",
+      "maxItems": 10,
+      "tab": "mentions",
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "actorHandle": "ada-lovelace",
+          "category": "COMPANY_NOTIFICATION",
+          "entityUrn": "urn:li:activity:7500000000000000001",
+          "headline": "Ada Lovelace mentioned your company in an update",
+          "publishedAt": null,
+          "read": false,
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7500000000000000001/"
+        },
+        {
+          "actorHandle": "",
+          "category": "COMPANY_NOTIFICATION",
+          "entityUrn": "",
+          "headline": "Read visitor digest",
+          "publishedAt": null,
+          "read": true,
+          "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors"
+        }
+      ],
+      "pageMatches": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Notification tab filters (comments, mentions, reactions) require companyId."
+    },
+    "mode": "build_fetch",
+    "name": "personal_tab_filter_rejected",
+    "params": {
+      "tab": "mentions"
+    },
+    "rawPayload": {}
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "items": [
+        {
+          "actorHandle": "",
+          "category": "COMPANY_NOTIFICATION",
+          "companyId": "1000001",
+          "entityUrn": "",
+          "headline": "Your company has 45 new visitors",
+          "publishedAt": null,
+          "read": true,
+          "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors"
+        }
+      ],
+      "tab": "all"
+    },
+    "mode": "project_dom",
+    "name": "company_digest_does_not_leak_company_id_as_actor_handle",
+    "params": {
+      "companyId": "1000001",
+      "maxItems": 10,
+      "tab": "all",
+      "unreadOnly": false
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "actorHandle": "",
+          "category": "COMPANY_NOTIFICATION",
+          "entityUrn": "",
+          "headline": "Your company has 45 new visitors",
+          "publishedAt": null,
+          "read": true,
+          "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors"
+        }
+      ],
+      "pageMatches": true
+    }
   }
 ]

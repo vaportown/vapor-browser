@@ -1,0 +1,196 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "companyId": null,
+      "dateRange": "7 days",
+      "metrics": {
+        "postImpressions": 9955,
+        "profileViewers": 5176,
+        "searchAppearances": 347,
+        "totalFollowers": 8179
+      },
+      "scope": "personal",
+      "tab": "overview",
+      "url": "https://www.linkedin.com/dashboard/"
+    },
+    "mode": "project_dom",
+    "name": "personal_overview_dashboard_ok",
+    "params": {
+      "tab": "overview"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "kpiLinks": [],
+      "lines": [],
+      "mainText": "Overview Track performance 9,955 Post impressions in 7 days 8,179 Total followers 5,176 Profile viewers in 90 days 347 Search appearances",
+      "pageMatches": true,
+      "pathname": "/dashboard/",
+      "url": "https://www.linkedin.com/dashboard/"
+    }
+  },
+  {
+    "expectedInspectedCount": 7,
+    "expectedOutput": {
+      "companyId": null,
+      "dateRange": "7 days",
+      "metrics": {
+        "comments": 9,
+        "impressions": 9955,
+        "reactions": 41,
+        "reposts": 0,
+        "saves": 2,
+        "sends": 0,
+        "socialEngagements": 52
+      },
+      "scope": "personal",
+      "tab": "content",
+      "url": "https://www.linkedin.com/analytics/creator/content/"
+    },
+    "mode": "project_dom",
+    "name": "personal_content_analytics_ok",
+    "params": {
+      "tab": "content"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Content analytics 7 days 9,955 Impressions Engagement 52 Social engagements Reactions 41 Comments 9 Reposts 0 Saves 2 Sends on LinkedIn 0",
+      "pageMatches": true,
+      "pathname": "/analytics/creator/content/",
+      "url": "https://www.linkedin.com/analytics/creator/content/"
+    }
+  },
+  {
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "dateRange": "Nov 15, 2026 - Dec 14, 2026",
+      "demographics": [
+        {
+          "count": 248,
+          "label": "Engineering",
+          "share": "31.2%"
+        },
+        {
+          "count": 192,
+          "label": "Business Development",
+          "share": "24.2%"
+        }
+      ],
+      "metrics": {
+        "customButtonClicks": 0,
+        "desktopViews": 367,
+        "mobileViews": 427,
+        "pageViews": 794,
+        "uniqueVisitors": 496
+      },
+      "scope": "company:1000001",
+      "tab": "visitors",
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    },
+    "mode": "project_dom",
+    "name": "company_visitors_analytics_ok",
+    "params": {
+      "companyId": "1000001",
+      "tab": "visitors"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Analytics Nov 15, 2026 - Dec 14, 2026 Visitor highlights 794 Page views 496 Unique visitors 0 Custom button clicks Desktop 367 Mobile 427 Visitor demographics Job function Engineering 248 (31.2%) Business Development 192 (24.2%)",
+      "pageMatches": true,
+      "pathname": "/company/1000001/admin/analytics/visitors/",
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "tab visitors is only available for company page analytics; pass companyId."
+    },
+    "mode": "project_dom",
+    "name": "personal_visitors_rejected",
+    "params": {
+      "tab": "visitors"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Overview",
+      "pageMatches": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_analytics_schema_drift"
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_no_metrics",
+    "params": {
+      "tab": "overview"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Unrecognized placeholder layout with no counters.",
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/dashboard/"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "dateRange": "Nov 15, 2026 - Dec 14, 2026",
+      "metrics": {
+        "customButtonClicks": null,
+        "desktopViews": 367,
+        "mobileViews": 2500,
+        "pageViews": 794,
+        "uniqueVisitors": 496
+      },
+      "scope": "company:1000001",
+      "tab": "visitors",
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    },
+    "mode": "project_dom",
+    "name": "percentages_and_spaced_units_parsed_accurately",
+    "params": {
+      "companyId": "1000001",
+      "tab": "visitors"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Analytics Nov 15, 2026 - Dec 14, 2026 794 Page views (12%) 496 Unique visitors Desktop 46.2% 367 Mobile 53.8% 2.5 K",
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "companyId": "1000001",
+      "dateRange": "Nov 15, 2026 - Dec 14, 2026",
+      "metrics": {
+        "customButtonClicks": null,
+        "desktopViews": null,
+        "mobileViews": null,
+        "pageViews": 794,
+        "uniqueVisitors": 496
+      },
+      "scope": "company:1000001",
+      "tab": "visitors",
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    },
+    "mode": "project_dom",
+    "name": "percentage_only_labels_do_not_backtrack",
+    "params": {
+      "companyId": "1000001",
+      "tab": "visitors"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "mainText": "Analytics Nov 15, 2026 - Dec 14, 2026 794 Page views 496 Unique visitors Desktop 46.2% Mobile 53.8%",
+      "pageMatches": true,
+      "url": "https://www.linkedin.com/company/1000001/admin/analytics/visitors/"
+    }
+  }
+]
