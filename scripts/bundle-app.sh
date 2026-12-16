@@ -203,6 +203,10 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>town.vapor.browser</string>
     <key>CFBundleName</key>
     <string>Vapor Browser</string>
+    <key>NSBonjourServices</key>
+    <array><string>_vapor-tab._tcp</string></array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Send encrypted screen updates from a shared tab to your paired iPhone on the local network.</string>
     <key>CFBundleDisplayName</key>
     <string>Vapor Browser</string>
     <key>CFBundleExecutable</key>

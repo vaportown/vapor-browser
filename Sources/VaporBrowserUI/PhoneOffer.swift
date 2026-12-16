@@ -39,7 +39,7 @@ struct PhoneOffer {
     mutating func begin(_ command: TabCommand, for id: UUID, at now: Instant) throws {
         guard !pending, isOpen, valid(at: now), handoff == id else { throw TabLinkError.expired }
         switch command {
-        case .poll, .stop: break
+        case .poll, .updates, .startLocal, .heartbeat, .localUpdate, .stop: break
         case .tap(let x, let y, let frame):
             guard frame > 0, revision == frame, (0..<1).contains(x), (0..<1).contains(y) else { throw TabLinkError.invalid }
             idle = now.advanced(by: .seconds(120))
@@ -49,14 +49,19 @@ struct PhoneOffer {
         case .returnToAgent(let frame):
             guard frame > 0, frame == revision else { throw TabLinkError.invalid }
         }
-        heartbeat = now.advanced(by: .seconds(8))
+        if command != .localUpdate { heartbeat = now.advanced(by: .seconds(8)) }
         pending = true
     }
 
-    mutating func finish(changed: Bool, at now: Instant) throws {
-        guard pending, valid(at: now), changed || revision > 0 else { throw TabLinkError.expired }
-        if changed { revision += 1 }
+    mutating func acknowledge(at now: Instant) throws {
+        guard pending, valid(at: now) else { throw TabLinkError.expired }
         pending = false
+    }
+
+    mutating func finish(changed: Bool, at now: Instant) throws {
+        guard changed || revision > 0 else { throw TabLinkError.expired }
+        try acknowledge(at: now)
+        if changed { revision += 1 }
     }
 
     /// Never transmit a URL path, query, fragment, or user information.

@@ -16,6 +16,13 @@ package struct PhoneEnvelope: Sendable {
 
     enum Invalid: Error { case request }
 
+    /// A nearby viewer has no routing fields to supply. Only the offer's
+    /// pinned identity can be used, and the inner request is authenticated.
+    init(local bytes: Data, peer: TabPeer) {
+        self.context = peer.context
+        self.bytes = bytes
+    }
+
     package init(_ data: Data) throws {
         guard (1...Self.maxLength).contains(data.count) else { throw Invalid.request }
         // Schema is a flat object of five strings. Decode string literals independently so

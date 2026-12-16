@@ -20,6 +20,7 @@ final class PhoneExchange {
     private var lastPicture: PhonePicture?
     private var offer: PhoneOffer?
     private(set) var stopped = false
+    var localStream: TabStream? { host.stream }
     private(set) var returnedToAgent = false
     var isOpen: Bool { offer?.isOpen == true }
     var hasOffer: Bool { !stopped && offer?.valid(at: now()) == true }
@@ -63,11 +64,11 @@ final class PhoneExchange {
         challengeUntil = nil
     }
 
-    func receive(_ envelope: PhoneEnvelope,
+    func receive(_ envelope: PhoneEnvelope, local: Bool = false,
                  persist: (TabPeer) throws -> Void,
                  capture: () async throws -> PhonePicture?,
                  apply: (TabCommand, PhonePicture) async throws -> Void) async throws -> Data {
-        guard pendingUntil == nil, pairing || offer != nil,
+        guard pendingUntil == nil, pairing || offer != nil, !local || localStream != nil,
               host.peer.map({ $0.context == envelope.context }) ?? true else { throw TabLinkError.unavailable }
         pendingUntil = now().advanced(by: .seconds(3))
         defer { pendingUntil = nil }
@@ -75,7 +76,7 @@ final class PhoneExchange {
         do {
             try check()
             let result = try host.receive(envelope.bytes, context: envelope.context,
-                                          offered: offer?.handoff, now: wall())
+                                          offered: offer?.handoff, now: wall(), local: local)
             try check()
             switch result {
             case let .paired(peer, answer):
@@ -97,16 +98,23 @@ final class PhoneExchange {
                 guard let origin = offer?.origin else { throw TabLinkError.invalid }
                 try offer?.begin(command, for: id, at: now())
                 if command == .stop { return try end(returning: false) }
+                if command == .startLocal || command == .heartbeat { return try acknowledge() }
                 // Compare the exact frame and document before acting. A stale tap
                 // produces a refreshed frame without clicking what replaced it.
                 guard var picture = try await capture() else { return try skipFrame(for: command) }
                 try check()
                 switch command {
-                case .poll: break
+                case .poll, .updates, .localUpdate: break
                 case .tap, .scroll:
-                    if picture == lastPicture {
+                    let current = picture == lastPicture
+                    if current {
                         try await apply(command, picture)
                         try check()
+                    }
+                    // A local viewer fetches the result over the same path
+                    // as other screen changes. The relay carries only a receipt.
+                    if localStream != nil { return try acknowledge() }
+                    if current {
                         guard let after = try await capture() else { return try skipFrame(for: command) }
                         picture = after
                         try check()
@@ -114,14 +122,17 @@ final class PhoneExchange {
                 case .returnToAgent:
                     guard picture == lastPicture else { throw TabLinkError.expired }
                     return try end(returning: true)
-                case .stop: throw TabLinkError.invalid
+                case .stop, .startLocal, .heartbeat: throw TabLinkError.invalid
                 }
                 let changed = lastPicture != picture
+                let previous = offer?.revision
                 try offer?.finish(changed: changed, at: now())
                 guard let revision = offer?.revision else { throw TabLinkError.expired }
                 if !changed { return try host.respond(.unchanged, now: wall()) }
-                let frame = try TabFrame(jpeg: picture.jpeg, width: picture.width, height: picture.height,
-                                         origin: origin, revision: revision)
+                let incremental = command == .updates || command == .localUpdate
+                let frame = try await picture.frame(origin: origin, revision: revision,
+                                                    after: incremental ? lastPicture : nil, base: previous)
+                try check()
                 lastPicture = picture
                 return try host.respond(.frame(frame), now: wall())
             }
@@ -131,6 +142,11 @@ final class PhoneExchange {
         }
     }
 
+    private func acknowledge() throws -> Data {
+        try offer?.acknowledge(at: now())
+        return try host.respond(.acknowledged, now: wall())
+    }
+
     /// A transition has no usable frame. Keep polling, refuse to act on the
     /// previous picture, and publish a new revision once the page settles.
     private func skipFrame(for command: TabCommand) throws -> Data {
@@ -138,6 +154,7 @@ final class PhoneExchange {
         if case .returnToAgent = command { throw TabLinkError.expired }
         guard let offer, offer.revision > 0 else { throw TabLinkError.unavailable }
         lastPicture = nil
+        if localStream != nil && command != .localUpdate { return try acknowledge() }
         try self.offer?.finish(changed: false, at: now())
         return try host.respond(.unchanged, now: wall())
     }

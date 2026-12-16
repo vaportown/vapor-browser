@@ -3,17 +3,8 @@
 
 #if compiler(>=6.2)
 import AppKit
-import ImageIO
 import VaporTabLink
 import WebKit
-
-@available(macOS 26, *)
-struct PhonePicture: Equatable {
-    let jpeg: Data
-    let width: Int
-    let height: Int
-    let stamp: String
-}
 
 /// The only image source is the leased web view. Page actions operate on visible
 /// controls in an isolated content world. No events enter the Mac's input system.
@@ -100,10 +91,10 @@ final class PhoneWebPage {
                 if token != session { return nil }
                 let after = try await stamp()
                 guard before == after else { continue }
-                let data = try await Self.jpeg(image)
+                let data = try await PhonePicture.jpeg(image)
                 if token != session { return nil }
                 try check()
-                return PhonePicture(jpeg: data, width: image.width, height: image.height, stamp: after)
+                return PhonePicture(jpeg: data, width: image.width, height: image.height, stamp: after, pixels: image)
             }
             return nil
         } catch where !closed && (token != session || loading) {
@@ -123,17 +114,6 @@ final class PhoneWebPage {
         guard let image = snapshot.cgImage(forProposedRect: nil, context: nil, hints: nil),
               image.width <= 2048, image.height <= 2048 else { throw TabLinkError.unavailable }
         return image
-    }
-
-    private nonisolated static func jpeg(_ image: CGImage) async throws -> Data {
-        for quality in [0.78, 0.57, 0.36] {
-            let data = NSMutableData()
-            guard let encoder = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { break }
-            CGImageDestinationAddImage(encoder, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-            guard CGImageDestinationFinalize(encoder) else { break }
-            if data.length <= 480 * 1024 { return data as Data }
-        }
-        throw TabLinkError.unavailable
     }
 
     func apply(_ command: TabCommand, to picture: PhonePicture) async throws {

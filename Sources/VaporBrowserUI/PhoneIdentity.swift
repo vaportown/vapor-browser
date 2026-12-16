@@ -58,7 +58,7 @@ struct PhoneIdentity {
     }
 
     @MainActor func host() throws -> TabHost {
-        try TabHost(hostPublicKey: key.publicKey.x963Representation, peer: peer) { statement in
+        try TabHost(hostPublicKey: key.publicKey.x963Representation, peer: peer, streaming: true) { statement in
             try key.signature(for: statement).derRepresentation
         }
     }

@@ -52,6 +52,7 @@ package final class PhoneSharing: NSObject {
     private let services: PhoneServices
     private let prompt = WorkflowPrompt()
     private var socket: PhoneSocket?
+    private var localHost: TabLocalHost?
     private var channel: PhoneExchange?
     private var page: PhoneWebPage?
     private var monitor: Any?
@@ -156,8 +157,9 @@ package final class PhoneSharing: NSObject {
             }
             self.origin = origin
             let choice = await prompt.choose(in: window, title: "Your paired iPhone", detail:
-                "Share \(origin) for up to 10 minutes. Your iPhone can view, tap, and scroll this tab. "
-                + "Use your Mac for text fields. Using this window stops sharing.",
+                "Your iPhone can view, tap, and scroll \(origin) for up to 10 minutes. "
+                + "Screen updates use Cloud Relay or your local network if you choose it on iPhone. "
+                + "Use your Mac to type. Using this window stops sharing.",
                 options: ["Share tab", "Forget iPhone…"], armAfter: .milliseconds(500))
             guard valid else { stop(); return }
             if choice == 1 {
@@ -219,7 +221,8 @@ package final class PhoneSharing: NSObject {
         }
     }
 
-    private func receive(_ request: PhoneEnvelope, identity: PhoneServices.Registration) async throws -> Data {
+    private func receive(_ request: PhoneEnvelope, identity: PhoneServices.Registration,
+                         local: Bool = false) async throws -> Data {
         guard valid, let channel else { throw TabLinkError.unavailable }
         let enrolling = channel.pairing
         if enrolling {
@@ -229,7 +232,7 @@ package final class PhoneSharing: NSObject {
             guard page != nil, window.attachedSheet == nil else { throw TabLinkError.unavailable }
         }
         do {
-            let result = try await channel.receive(request, persist: { peer in
+            let result = try await channel.receive(request, local: local, persist: { peer in
                 guard self.valid, enrolling else { throw TabLinkError.expired }
                 try identity.save(peer)
             }, capture: {
@@ -245,7 +248,18 @@ package final class PhoneSharing: NSObject {
             } else if channel.stopped {
                 stop()
                 if channel.returnedToAgent { complete() }
-            } else if channel.isOpen, let origin {
+            } else if channel.isOpen, let origin, !local {
+                if channel.localStream == nil {
+                    localHost?.close()
+                    localHost = nil
+                } else if localHost == nil, let stream = channel.localStream, let peer = identity.host.peer {
+                    // A denied or unavailable local network leaves the paired path in place.
+                    localHost = try? TabLocalHost(stream: stream) { [weak self] bytes in
+                        guard let self else { throw TabLinkError.unavailable }
+                        return try await self.receive(PhoneEnvelope(local: bytes, peer: peer),
+                                                      identity: identity, local: true)
+                    }
+                }
                 footer.showPhoneStatus("Sharing with iPhone · \(origin)")
             }
             return result
@@ -309,6 +323,8 @@ package final class PhoneSharing: NSObject {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         channel?.stop()
+        localHost?.close()
+        localHost = nil
         socket = nil
         prompt.cancel()
         page?.stop()
