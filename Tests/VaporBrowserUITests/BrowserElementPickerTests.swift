@@ -142,6 +142,19 @@ final class BrowserElementPickerTests: XCTestCase {
         XCTAssertFalse(window.isVisible)
         XCTAssertTrue(page.window === window)
         XCTAssertEqual(returnsToDraft, 1)
+
+        // A draft may remain open while a client-rendered page replaces
+        // a row at the very same address, selector, and caption.
+        let current = await ElementPickDocument.stillSelected(expected, in: page)
+        XCTAssertTrue(current)
+        let hidden = try await page.evaluateJavaScript("typeof globalThis.vaporSelectionMatches") as? String
+        XCTAssertEqual(hidden, "undefined")
+        _ = try await page.evaluateJavaScript("document.querySelector('input').value = 'unrelated'; true")
+        let unrelated = await ElementPickDocument.stillSelected(expected, in: page)
+        XCTAssertTrue(unrelated)
+        _ = try await page.evaluateJavaScript("const old = document.getElementById('export'); old.replaceWith(old.cloneNode(true)); true")
+        let replaced = await ElementPickDocument.stillSelected(expected, in: page)
+        XCTAssertFalse(replaced)
         window.showOffscreen()
         let navigated = try open()
         try await aim("#export", in: page, picker: navigated, pin: true)

@@ -1124,7 +1124,19 @@
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",
-          "range": {"start": "private static func nowMs() -> UInt64 {", "end": "UInt64(max(0, Date().timeIntervalSince1970 * 1000))"}
+          "range": {"start": "static func nowMs() -> UInt64 {", "end": "UInt64(max(0, Date().timeIntervalSince1970 * 1000))"}
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "self?.lastActiveAtMs = WebKitEngine.nowMs()"
+        },
+        {
+          "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+          "line": "if selection != nil { handle.lastActiveAtMs = Self.nowMs() }"
+        },
+        {
+          "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+          "range": {"start": "guard current.count == 1, let tab = current.first, let handle = tabs[tab.tabId],", "end": "handle.lastActiveAtMs = Self.nowMs()"}
         },
         {
           "path": "Sources/VaporBrowserUI/HandoffSession.swift",

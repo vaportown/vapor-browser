@@ -44,6 +44,11 @@ public struct SessionBrowserDocument: Sendable {
         return selection
     }
 
+    /// A slow validation of an older pick cannot withdraw a newer one.
+    package mutating func withdraw(_ id: String) {
+        if selection?.id == id { selection = nil }
+    }
+
     /// An unsent draft isn't an agent response. A person passes its selection
     /// ID in a prompt. A page attachment alone never includes a draft pick.
     public func context(for reference: String?) -> SessionBrowserSelection? {

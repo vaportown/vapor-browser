@@ -24,6 +24,10 @@ UI = 'VaporBrowserUITests'
 # New or unrecognized cases stay in the original serial process by default.
 INDEPENDENT_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+    # Keep the element picker and the independent file picker on separate
+    # workers. The latter owns its windows, temporary files, and WebKit store.
+    UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
+    UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',

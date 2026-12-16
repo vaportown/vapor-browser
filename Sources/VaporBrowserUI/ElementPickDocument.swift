@@ -7,7 +7,7 @@ import WebKit
 /// The window handles pointer events. WebKit only describes the visible
 /// element at that point, in an isolated world with no page-facing bridge.
 @MainActor
-struct ElementPickDocument {
+package struct ElementPickDocument {
     struct Hit: Decodable, Equatable {
         let element: BrowserPickedElement
         let x, y, width, height: Double
@@ -45,6 +45,19 @@ struct ElementPickDocument {
 
     func approved() async throws -> Hit? {
         try await query("approve")
+    }
+
+    /// The path alone cannot identify a node after a page re-renders.
+    /// Ask the same isolated world that reviewed it, even after the picker closes.
+    package static func stillSelected(_ element: BrowserPickedElement, in view: WKWebView) async -> Bool {
+        guard !view.isLoading, let url = view.url else { return false }
+        let value = try? await view.callAsyncJavaScript(
+            "return globalThis.vaporSelectionMatches?.(selector, tag, role, label) === true",
+            arguments: ["selector": element.selector, "tag": element.tag,
+                        "role": element.role ?? "", "label": element.label ?? ""],
+            in: nil, contentWorld: world
+        )
+        return value as? Bool == true && !view.isLoading && view.url == url
     }
 
     private static let changed = WorkflowProblem("The page changed. Select the element again.")
@@ -106,10 +119,40 @@ struct ElementPickDocument {
         }
         return {tag, role, selector, label};
     }
+    // Retain identity in this isolated world only. Checking a selector
+    // without the original node could silently retarget a reordered list.
+    function remember(node, element) {
+        const selected = new WeakSet([node]);
+        const changes = new MutationObserver(clear);
+        function clear() {
+            changes.disconnect();
+            if (globalThis.vaporClearSelection !== clear) return;
+            delete globalThis.vaporClearSelection;
+            delete globalThis.vaporSelectionMatches;
+        }
+        changes.observe(node, {subtree:true, characterData:true, childList:true, attributes:true,
+            attributeFilter:["role","aria-label","aria-labelledby","href","name","type","value","title"]});
+        globalThis.vaporClearSelection = clear;
+        globalThis.vaporSelectionMatches = (selector, tag, role, label) => {
+            if (doc !== document || address !== location.href || doc.fullscreenElement ||
+                selector !== element.selector || tag !== element.tag ||
+                role !== (element.role ?? "") || label !== (element.label ?? "")) return false;
+            const current = doc.querySelector(selector);
+            if (!selected.has(current) || changes.takeRecords().length ||
+                current.closest('input,textarea,select,option,iframe,frame,[contenteditable],[role="textbox"],[role="searchbox"],[hidden],[inert]') ||
+                current.isContentEditable || JSON.stringify(describe(current)) !== JSON.stringify(element)) {
+                clear();
+                return false;
+            }
+            return true;
+        };
+    }
     globalThis.vaporStopPick?.();
+    globalThis.vaporClearSelection?.();
     let pinned = null;
     const observer = new MutationObserver(() => { pinned = null; observer.disconnect(); });
     globalThis.vaporStopPick = () => {
+        pinned = null;
         observer.disconnect();
         delete globalThis.vaporPick;
         delete globalThis.vaporStopPick;
@@ -141,7 +184,10 @@ struct ElementPickDocument {
             pinned = {x, y, el, json};
             observer.observe(el, {subtree:true, attributes:true, childList:true, characterData:true});
         }
-        if (action === "approve" && (pinned.el !== el || pinned.json !== json)) return null;
+        if (action === "approve") {
+            if (pinned.el !== el || pinned.json !== json) return null;
+            remember(el, element);
+        }
         return json;
     };
     """#

@@ -2941,6 +2941,19 @@
         "browser.tab-limits"
       ]
     },
+    "tab-limits.picker-finished": {
+      "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+      "before": "if selection != nil { handle.lastActiveAtMs = Self.nowMs() }",
+      "after": "if selection != nil { handle.lastActiveAtMs = 0 }",
+      "expect": ["browser.tab-limits"],
+      "expectBroken": ["browser.tab-limits"]
+    },
+    "tab-limits.selector-independent": {
+      "path": "Sources/VaporBrowser/SessionBrowserPage.swift",
+      "before": "Choose an element for your prompt.",
+      "after": "Select an element for your prompt.",
+      "expect": []
+    },
     "tab-limits.reaper-interval": {
       "path": "Sources/VaporBrowser/WebKitEngine.swift",
       "before": "Task.sleep(for: .seconds(60))",
@@ -2959,8 +2972,8 @@
     },
     "tab-limits.clock": {
       "path": "Sources/VaporBrowser/WebKitEngine.swift",
-      "before": "private static func nowMs() -> UInt64 {\n        UInt64(max(0, Date().timeIntervalSince1970 * 1000))",
-      "after": "private static func nowMs() -> UInt64 {\n        0",
+      "before": "static func nowMs() -> UInt64 {\n        UInt64(max(0, Date().timeIntervalSince1970 * 1000))",
+      "after": "static func nowMs() -> UInt64 {\n        0",
       "expect": [
         "browser.tab-limits"
       ],

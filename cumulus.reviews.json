@@ -86,8 +86,8 @@
   "browser.tab-limits": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "At 5cdea53, serve, TabReaperPolicy, and the embedded skill agree on 127.0.0.1 port 7846, 16 tabs, and a 30-minute timeout. LifecycleTests passed for capacity, idle expiry, zero timeout, minimized and busy tabs, and both pressure levels. WebKitEngine tracks a selection as an active handoff until completion or cancellation. The picker tests also covered interruption.",
-    "fingerprint": "4f3ced432944c15c3ab05acda80a555414372f230846dbaecc3b73614730c7a7"
+    "evidence": "At a69a55d, serve, TabReaperPolicy, and the skill agree on 127.0.0.1 port 7846, 16 tabs, and a 30-minute idle timeout. LifecycleTests covered idle expiry, zero timeout, capacity, minimized and busy tabs, and both pressure levels. Hiding the window, confirming a pick, and resolving one reference refresh activity. Listing tabs and polling previews leave it alone. The picker tests passed on three native runs, including a replacement after confirmation and cancellation.",
+    "fingerprint": "4673fdc06de8f97b426bfcb84aca7f7eeb33e8280e224d1936cdcb61e049c7be"
   },
   "browser.tools": {
     "assessment": "supported",

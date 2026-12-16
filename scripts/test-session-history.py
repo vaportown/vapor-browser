@@ -243,6 +243,11 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
                 {"link": link, "requestId": digest, "kind": "handoff", "shared": False}]
             target, = cli.rpc({"sessionTabs": {}})
             assert target["requestId"] == digest and not target["canPreview"] and not target["canPick"]
+            focus = {"action": "focus", "requestId": digest, "link": link, "tabId": tab,
+                     "documentId": target["documentId"]}
+            cli.rpc({"sessionTabAction": dict(focus, requestId="0" * 64)}, reject=True)
+            assert cli.rpc({"sessionTabAction": focus})["tab"]["requestId"] == digest
+            assert cli("handoff", "status", first["id"])["status"] == "needsYou"
             assert cli("handoff", "request", tab, "--message", first["message"])["id"] == first["id"]
             cli("handoff", "request", tab, "--message", "Unrelated second task", reject=True)
             cli("show", tab, "--message", "Conflicting legacy instructions", reject=True)

@@ -675,6 +675,9 @@ final class TabHandle {
             self.window.makeFirstResponder(self.webView)
         }
         handoffSession.onWindowHidden = { [weak self] in
+            // A person can spend longer than the idle limit reviewing a
+            // page. Give the agent the full interval after the window closes.
+            self?.lastActiveAtMs = WebKitEngine.nowMs()
             self?.delegate.filePicker.cancel()
             self?.passkeyBridge.cancelAll()
             self?.cancelWorkflow()
@@ -1626,7 +1629,7 @@ public final class WebKitEngine: SessionBrowserEngine {
         }
     }
 
-    private static func nowMs() -> UInt64 {
+    static func nowMs() -> UInt64 {
         UInt64(max(0, Date().timeIntervalSince1970 * 1000))
     }
 

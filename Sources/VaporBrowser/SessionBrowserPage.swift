@@ -64,6 +64,17 @@ extension TabHandle {
             canPick: available, canPreview: available, selection: available ? selected : nil)
     }
 
+    /// Resolve against the original DOM node. A page may replace a row
+    /// without navigating or changing the selector shown to the person.
+    func checkedTab(forAgent: Bool = false, reference: String? = nil) async -> SessionBrowserTab? {
+        let candidate = sessionTab(forAgent: forAgent, reference: reference)
+        guard let picked = candidate?.selection else { return candidate }
+        let live = await ElementPickDocument.stillSelected(picked.element, in: webView)
+        guard sessionPage.document.selection?.id == picked.id else { return nil }
+        if !live { sessionPage.document.withdraw(picked.id) }
+        return sessionTab(forAgent: forAgent, reference: reference)
+    }
+
     /// Preview bytes never enter a prompt or the relay. Skip sensitive pages,
     /// form entry, embedded content, and any page that changes during capture.
     func sessionPreview(documentID: String) async throws -> String? {
@@ -97,7 +108,13 @@ extension TabHandle {
 
 extension WebKitEngine {
     public func sessionTabs() async -> [SessionBrowserTab] {
-        tabOrder.compactMap { tabs[$0]?.sessionTab() }
+        var result = [SessionBrowserTab]()
+        for key in tabOrder {
+            if let handle = tabs[key], let tab = await handle.checkedTab(), tabs[key] === handle {
+                result.append(tab)
+            }
+        }
+        return result
     }
 
     public func sessionNeeds() async -> [SessionBrowserNeed] {
@@ -152,7 +169,13 @@ extension WebKitEngine {
         var token: String?
         switch action {
         case .focus:
-            try focusSessionTab(handle)
+            if requestId != nil {
+                // A workflow can be waiting for a person. Only raise the
+                // matching window. Leave the workflow in charge of the tab.
+                bringForward(handle)
+            } else {
+                try focusSessionTab(handle)
+            }
         case .preview:
             if tab.canPreview { preview = try await handle.sessionPreview(documentID: documentId) }
         case .point:
@@ -164,7 +187,8 @@ extension WebKitEngine {
                 _ = await Self.finishPick(handle, id)
             }
         }
-        guard tabs[tabId] === handle, let current = handle.sessionTab(), current.link == link,
+        guard tabs[tabId] === handle, let current = await handle.checkedTab(), tabs[tabId] === handle,
+              current.link == link,
               current.documentId == documentId else { throw Self.contextChanged }
         return SessionBrowserResult(tab: current, preview: current.canPreview ? preview : nil, selectionId: token)
     }
@@ -203,7 +227,9 @@ extension WebKitEngine {
     private static func finishPick(_ handle: TabHandle, _ token: String) async -> SessionBrowserSelection? {
         let element = await handle.handoffSession.waitForElementPick()
         handle.observeSessionPage()
-        return handle.sessionPage.document.finishPick(token, element)
+        let selection = handle.sessionPage.document.finishPick(token, element)
+        if selection != nil { handle.lastActiveAtMs = Self.nowMs() }
+        return selection
     }
 
     public func pickElement(tabId: String, message: String, link: BrowserSessionLink?) async throws -> BrowserPickResult {
@@ -218,17 +244,24 @@ extension WebKitEngine {
 
     public func sessionContext(link: BrowserSessionLink, id: String?) async throws -> [SessionBrowserTab] {
         let reference = id.flatMap { UUID(uuidString: $0)?.uuidString }
-        let current = tabOrder.compactMap { key -> SessionBrowserTab? in
+        var current = [SessionBrowserTab]()
+        for key in tabOrder {
             guard let handle = tabs[key], let owner = handle.sessionPage.link, owner.belongs(to: link),
-                  let tab = handle.sessionTab(forAgent: true, reference: reference) else { return nil }
+                  let tab = await handle.checkedTab(forAgent: true, reference: reference),
+                  tabs[key] === handle, tab.link == owner else { continue }
             if id != nil {
                 guard let reference, tab.canPick, tab.documentId == reference || tab.selection?.id == reference else {
-                    return nil
+                    continue
                 }
             }
-            return tab
+            current.append(tab)
         }
-        if id != nil, current.count != 1 { throw Self.contextChanged }
+        if id != nil {
+            guard current.count == 1, let tab = current.first, let handle = tabs[tab.tabId],
+                  handle.sessionTab(forAgent: true, reference: reference) == tab else { throw Self.contextChanged }
+            // Lists and previews are polled. Only a specific lookup counts as use.
+            handle.lastActiveAtMs = Self.nowMs()
+        }
         return current
     }
 }
