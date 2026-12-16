@@ -196,7 +196,7 @@ final class HandoffLayoutTests: XCTestCase {
         defer { window.close() }
         let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
         let instruction = "Sign in to Claude as the account you use for this harness, then open Settings, choose Usage, "
-            + "and confirm the weekly limit shows before you choose Return to agent. Use a code if a passkey prompt appears."
+            + "and confirm the weekly limit shows before you choose Return to agent. Choose a sign-in option on the page."
         let footer = installHandoffContentView(in: window, webView: page, profile: "fixture", initialMessage: instruction)
 
         for size in [NSSize(width: 1280, height: 928), NSSize(width: 900, height: 650), NSSize(width: 560, height: 388)] {
@@ -258,6 +258,7 @@ final class HandoffLayoutTests: XCTestCase {
         let before = footer.frame.height
 
         footer.showWebAuthnBlockedNotice()
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("option on the page"))
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.isWebAuthnBlocked)
         XCTAssertEqual(footer.messageLabel.stringValue, "Sign in, then choose Return to agent.")
@@ -274,6 +275,7 @@ final class HandoffLayoutTests: XCTestCase {
         try captureFooter(footer, name: "footer-passkey-560.png")
         // A passkey this profile lacks: the notice says why and keeps a way out.
         footer.showWebAuthnBlockedNotice(.noSavedPasskey)
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("option on the page"))
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("isn't saved in this profile"))
@@ -287,6 +289,7 @@ final class HandoffLayoutTests: XCTestCase {
         assertTextFullyVisible(footer)
         // A frame asked: passkeys work on the main page only, and another browser may still help.
         footer.showWebAuthnBlockedNotice(.frame)
+        XCTAssertTrue(footer.noticeLabel.stringValue.contains("option on the page"))
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("main page only"))
         XCTAssertFalse(footer.openExternalButton.isHidden)

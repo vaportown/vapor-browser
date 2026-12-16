@@ -1,0 +1,204 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "profileArea": "main",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "summaryDetail": "Follow u/grace_dev as u/ada_builder"
+    },
+    "mode": "verify_preflight",
+    "name": "profile_action",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "follow",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit profile and check its Follow or Unfollow button."
+    },
+    "mode": "verify_preflight",
+    "name": "self_follow",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "follow",
+        "viewerId": "t2_viewer",
+        "viewerName": "grace_dev"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit profile and check its Follow or Unfollow button."
+    },
+    "mode": "verify_preflight",
+    "name": "conflicting_controls",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": null,
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit profile and check its Follow or Unfollow button."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_profile",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev_2/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "follow",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": true,
+        "handle": "grace_dev"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "followed",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "unfollow",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unfollow",
+        "following": false,
+        "handle": "grace_dev"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "unfollowed",
+    "params": {
+      "action": "unfollow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "follow",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unchanged_control",
+    "params": {
+      "action": "follow",
+      "handle": "grace_dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "heading": "grace_dev",
+        "origin": "https://www.reddit.com",
+        "pathname": "/user/grace_dev/",
+        "profileArea": "main",
+        "signedOut": false,
+        "state": "follow",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

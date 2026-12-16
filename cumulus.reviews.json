@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "The 38 AgentSetupTests and 9 SnapshotTests passed with temporary homes. The 0.10.6 skill matches the embedded document and adds one shipped digest while preserving prior releases. Checked preview, install, removal, and migration for default and custom roots. The Antigravity rule starts with the always_on trigger. Claude Code and Codex keep surrounding text. Fixtures cover blocked writes, edited skills, independent dotfiles, linked directories, shared paths, and hard links across earlier and current paths, including names, link counts, and content.",
-    "fingerprint": "bd6462db5313362cfa91f842b2770884ecc659d79919353bd374423fc96e6777"
+    "evidence": "In the 0.10.7 tree based on 86223de, 38 AgentSetupTests and 9 SnapshotTests passed. Disposable homes covered preview, repeat installation, migration, removal, custom Antigravity rules, and edited or linked skills. The skill matches the embedded text and adds SHA-256 1ee8d32c7829781320c29aab62c4cd15f372456a4c9f7c5d2f21a49eeabb76e9 after the 0.10.6 digest. The social commands and the sign-in guidance change no directories or markers.",
+    "fingerprint": "b1e81b11cd35975d1bea862ef8be6d6df212c33ea10a4182e4fdd9d8d94ba2a3"
   },
   "browser.tab-limits": {
     "assessment": "supported",

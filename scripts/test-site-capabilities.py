@@ -773,6 +773,32 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "bluesky.post.engage@1",
             "bluesky.user.follow@1",
             "bluesky.post.delete@1",
+            "reddit.feed.read@1",
+            "reddit.post.read@1",
+            "reddit.profile.read@1",
+            "reddit.search.read@1",
+            "reddit.notifications.read@1",
+            "reddit.saved.read@1",
+            "reddit.post.create@1",
+            "reddit.comment.create@1",
+            "reddit.post.engage@1",
+            "reddit.user.follow@1",
+            "substack.feed.read@1",
+            "substack.saved.read@1",
+            "substack.post.read@1",
+            "substack.profile.read@1",
+            "substack.search.read@1",
+            "substack.notifications.read@1",
+            "substack.notifications.unread@1",
+            "substack.subscriptions.read@1",
+            "substack.note.create@1",
+            "substack.note.engage@1",
+            "instagram.feed.read@1",
+            "instagram.post.read@1",
+            "instagram.profile.read@1",
+            "threads.feed.read@1",
+            "threads.post.read@1",
+            "threads.profile.read@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]:
@@ -2454,6 +2480,21 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert [c["id"] for c in arch_list] == ["bluesky.thread.create@1", "local.thread.repeat@1", "x.thread.create@1"], arch_list
         bsky_domain_list = json.loads(cli("op", "list", "--domain", "bluesky").stdout)
         assert len(bsky_domain_list) == 10, bsky_domain_list
+        for domain, confirmed in {
+            "reddit": {"post.create", "comment.create", "post.engage", "user.follow"},
+            "substack": {"note.create", "note.engage"},
+        }.items():
+            ops = json.loads(cli("op", "list", "--domain", domain).stdout)
+            assert len(ops) == 10 and all(op["id"].startswith(domain + ".") for op in ops), ops
+            write_ids = {f"{domain}.{action}@1" for action in confirmed}
+            assert {op["id"] for op in ops if op["safety"] == "write_confirmed"} == write_ids, ops
+            assert all(op["safety"] == "read" for op in ops if op["id"] not in write_ids), ops
+        for domain in ("instagram", "threads"):
+            public_ops = json.loads(cli("op", "list", "--domain", domain).stdout)
+            assert {op["id"]: op["archetype"] for op in public_ops} == {
+                f"{domain}.{resource}.read@1": f"social.{resource}.read" for resource in ("feed", "post", "profile")
+            }, public_ops
+            assert all(op["safety"] == "read" for op in public_ops), public_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
         assert len(dm_arch_list) == 7 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 

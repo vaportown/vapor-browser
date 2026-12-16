@@ -941,6 +941,21 @@ public actor SiteCapabilityStore {
                             attachments: [],
                             domExtractorJS: manifest.rung2DomExtractorJS
                         )
+                        // A list can finish loading for a different account. Bind
+                        // identity from the same DOM sample before projecting it.
+                        if let observed = rawSlice["observedViewerHandle"] {
+                            let handle = Self.normalizeHandle(observed.stringValue ?? "")
+                            if handle.isEmpty || handle != Self.normalizeHandle(snapshot.handle ?? "") {
+                                let receipt = CapabilityReceipt(
+                                    key: request.key, capability: manifest.id, revisionDigest: package.revisionDigest,
+                                    profile: normalizedProfile, origin: observedOrigin, subject: snapshot.subject,
+                                    handle: snapshot.handle, state: .failed, reason: "subject_mismatch"
+                                )
+                                return try await historyStore.finishCapabilityRead(
+                                    key: request.key, signature: signature, receipt: receipt
+                                )
+                            }
+                        }
                         let projected = try evaluateTransform(
                             package: package,
                             mode: "project_dom",

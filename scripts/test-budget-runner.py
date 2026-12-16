@@ -34,6 +34,15 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
+    # Each site uses a nonpersistent WebKit store. Run the Substack
+    # editor checks opposite Reddit and the phone cancellation sheet.
+    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
+    UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',
+    UI + '.SocialCapabilityDOMTests/testSubstackHomeRequiresOneSelectedFeed',
+    UI + '.SocialCapabilityDOMTests/testSubstackComparesApprovedTextAcrossFillAndPost',
+    UI + '.SocialCapabilityDOMTests/testSubstackRequiresFreshNotesWithTheApprovedText',
+    UI + '.SocialCapabilityDOMTests/testSubstackPreservesDraftsAndRejectsAmbiguousQuotes',
     # Keep the element picker and the independent file picker on separate
     # workers. The latter owns its windows, temporary files, and WebKit store.
     UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
@@ -41,7 +50,6 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
-    UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',

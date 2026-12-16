@@ -1,0 +1,96 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 3,
+      "lastViewedAt": "2026-12-16T09:10:00Z",
+      "max": 50
+    },
+    "mode": "project_network",
+    "name": "activity_count",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "activityItems": [
+            {
+              "body": "Omit this text."
+            }
+          ],
+          "count": 3,
+          "lastViewedAt": "2026-12-16T09:10:00Z",
+          "max": 50
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity/unread"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 0,
+      "lastViewedAt": null,
+      "max": null
+    },
+    "mode": "project_network",
+    "name": "nothing_unread",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "count": 0,
+          "lastViewedAt": null,
+          "max": null
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity/unread"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no unread count."
+    },
+    "mode": "project_network",
+    "name": "count_unavailable",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "more": false
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity/unread"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack could not complete the request."
+    },
+    "mode": "project_network",
+    "name": "access_denied",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "count": 0,
+          "errors": [
+            {
+              "message": "Access denied"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity/unread"
+      }
+    ]
+  }
+]

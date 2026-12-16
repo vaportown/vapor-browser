@@ -93,6 +93,36 @@ public enum BuiltInCapabilities {
     public static var blueskyUserFollowV1: CapabilityPackage { requirePackage("bluesky.user.follow@1") }
     public static var blueskyPostDeleteV1: CapabilityPackage { requirePackage("bluesky.post.delete@1") }
 
+    public static var redditFeedReadV1: CapabilityPackage { requirePackage("reddit.feed.read@1") }
+    public static var redditPostReadV1: CapabilityPackage { requirePackage("reddit.post.read@1") }
+    public static var redditProfileReadV1: CapabilityPackage { requirePackage("reddit.profile.read@1") }
+    public static var redditSearchReadV1: CapabilityPackage { requirePackage("reddit.search.read@1") }
+    public static var redditNotificationsReadV1: CapabilityPackage { requirePackage("reddit.notifications.read@1") }
+    public static var redditSavedReadV1: CapabilityPackage { requirePackage("reddit.saved.read@1") }
+    public static var redditPostCreateV1: CapabilityPackage { requirePackage("reddit.post.create@1") }
+    public static var redditCommentCreateV1: CapabilityPackage { requirePackage("reddit.comment.create@1") }
+    public static var redditPostEngageV1: CapabilityPackage { requirePackage("reddit.post.engage@1") }
+    public static var redditUserFollowV1: CapabilityPackage { requirePackage("reddit.user.follow@1") }
+
+    public static var substackFeedReadV1: CapabilityPackage { requirePackage("substack.feed.read@1") }
+    public static var substackSavedReadV1: CapabilityPackage { requirePackage("substack.saved.read@1") }
+    public static var substackPostReadV1: CapabilityPackage { requirePackage("substack.post.read@1") }
+    public static var substackProfileReadV1: CapabilityPackage { requirePackage("substack.profile.read@1") }
+    public static var substackSearchReadV1: CapabilityPackage { requirePackage("substack.search.read@1") }
+    public static var substackNotificationsReadV1: CapabilityPackage { requirePackage("substack.notifications.read@1") }
+    public static var substackNotificationsUnreadV1: CapabilityPackage { requirePackage("substack.notifications.unread@1") }
+    public static var substackSubscriptionsReadV1: CapabilityPackage { requirePackage("substack.subscriptions.read@1") }
+    public static var substackNoteCreateV1: CapabilityPackage { requirePackage("substack.note.create@1") }
+    public static var substackNoteEngageV1: CapabilityPackage { requirePackage("substack.note.engage@1") }
+
+    public static var instagramFeedReadV1: CapabilityPackage { requirePackage("instagram.feed.read@1") }
+    public static var instagramPostReadV1: CapabilityPackage { requirePackage("instagram.post.read@1") }
+    public static var instagramProfileReadV1: CapabilityPackage { requirePackage("instagram.profile.read@1") }
+
+    public static var threadsFeedReadV1: CapabilityPackage { requirePackage("threads.feed.read@1") }
+    public static var threadsPostReadV1: CapabilityPackage { requirePackage("threads.post.read@1") }
+    public static var threadsProfileReadV1: CapabilityPackage { requirePackage("threads.profile.read@1") }
+
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }
 

@@ -1,0 +1,99 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "id": "n_7",
+          "isRead": false,
+          "text": "A reply appeared.",
+          "type": "reply",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/compiler_notes/"
+        }
+      ],
+      "unreadCount": 1,
+      "unreadOnly": true
+    },
+    "mode": "project_dom",
+    "name": "new_replies",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "href": "https://www.reddit.com/r/rust/comments/abc1234/compiler_notes/?source=test",
+          "id": "n_7",
+          "isRead": false,
+          "text": "A reply appeared.",
+          "type": "reply"
+        },
+        {
+          "id": "n_8",
+          "isRead": true,
+          "text": "A reply appeared.",
+          "type": "reply"
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/notifications",
+      "signedOut": false
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "items": [],
+      "unreadCount": 0,
+      "unreadOnly": false
+    },
+    "mode": "project_dom",
+    "name": "empty_list",
+    "params": {},
+    "rawPayload": {
+      "empty": true,
+      "items": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/notifications",
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit notifications in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_route",
+    "params": {},
+    "rawPayload": {
+      "items": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/notifications-old",
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Reddit notification is missing its ID, type, text, or read state."
+    },
+    "mode": "project_dom",
+    "name": "missing_state",
+    "params": {},
+    "rawPayload": {
+      "items": [
+        {
+          "id": "n_2",
+          "text": "Post",
+          "type": "reply"
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/notifications",
+      "signedOut": false
+    }
+  }
+]

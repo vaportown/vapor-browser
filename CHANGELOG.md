@@ -2,6 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.7
+
+- Read Reddit feeds, posts, profiles, search results, notifications, and saved items. Review a post, comment, vote, save, or follow change before it runs.
+- Read Substack feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count. Review a note, like, or save before it runs.
+- Read visible Instagram and Threads profiles, feeds, and posts. A sign-in screen or unavailable page returns its status without the content behind it.
+- Find Bluesky search results without relying on test IDs. Read the visible notification list, including the Replies tab, without mixing in a hidden tab.
+- When a passkey fails, the sign-in window directs you to the options on the page.
+
 ## 0.10.6
 
 - Opening a persistent tab from a local Vapor session pins Browser in that session’s panel when the host supports panels.

@@ -1,0 +1,196 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "items": [
+        {
+          "authorHandle": "ada_writer",
+          "authorName": "Ada Writer",
+          "createdAt": "2026-12-16T10:00:00.000Z",
+          "entityKey": "c-1000001",
+          "id": "1000001",
+          "metrics": {
+            "likes": 24,
+            "replies": 3,
+            "restacks": 5
+          },
+          "publicationName": "Systems Weekly",
+          "text": "Notes on compiler design.",
+          "title": "",
+          "type": "note",
+          "url": "https://substack.com/@ada_writer/note/c-1000001"
+        },
+        {
+          "authorHandle": null,
+          "authorName": "Grace Dev",
+          "createdAt": "2026-12-15T18:00:00.000Z",
+          "entityKey": "p-2000002",
+          "id": "2000002",
+          "metrics": {
+            "likes": 80,
+            "replies": 12,
+            "restacks": 9
+          },
+          "publicationName": "Example Pub",
+          "text": "Practical patterns for production code.",
+          "title": "Testing memory safety",
+          "type": "post",
+          "url": "https://examplepub.substack.com/p/memory-safety"
+        }
+      ],
+      "nextCursor": "cur-next-01",
+      "tab": "for-you"
+    },
+    "mode": "project_network",
+    "name": "network_reader_feed_positive",
+    "params": {
+      "maxItems": 10,
+      "tab": "for-you"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "items": [
+            {
+              "comment": {
+                "body": "Notes on compiler design.",
+                "children_count": 3,
+                "date": "2026-12-16T10:00:00.000Z",
+                "handle": "ada_writer",
+                "id": 1000001,
+                "name": "Ada Writer",
+                "reaction_count": 24,
+                "restacks": 5
+              },
+              "entity_key": "c-1000001",
+              "publication": {
+                "name": "Systems Weekly"
+              },
+              "type": "comment"
+            },
+            {
+              "entity_key": "p-2000002",
+              "post": {
+                "canonical_url": "https://examplepub.substack.com/p/memory-safety",
+                "comment_count": 12,
+                "id": 2000002,
+                "post_date": "2026-12-15T18:00:00.000Z",
+                "reaction_count": 80,
+                "restacks": 9,
+                "subtitle": "Practical patterns for production code.",
+                "title": "Testing memory safety"
+              },
+              "publication": {
+                "author_name": "Grace Dev",
+                "name": "Example Pub",
+                "subdomain": "examplepub"
+              },
+              "type": "post"
+            }
+          ],
+          "nextCursor": "cur-next-01"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/feed?tab=for-you&type=base"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "items": [],
+      "nextCursor": null,
+      "tab": "following"
+    },
+    "mode": "project_network",
+    "name": "network_feed_empty_control",
+    "params": {
+      "tab": "following"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "items": [],
+          "nextCursor": null
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/feed?tab=following&type=base"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned an unrecognized feed item."
+    },
+    "mode": "project_network",
+    "name": "unknown_feed_schema",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "items": [
+            {
+              "changed": 1
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/feed?tab=for-you&type=base"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "authorHandle": "writer",
+          "authorName": "",
+          "createdAt": "",
+          "entityKey": "c-12345",
+          "id": "12345",
+          "metrics": {
+            "likes": null,
+            "replies": null,
+            "restacks": null
+          },
+          "publicationName": null,
+          "text": "A poem",
+          "title": "",
+          "type": "note",
+          "url": "https://substack.com/@writer/note/c-12345"
+        }
+      ],
+      "nextCursor": null,
+      "notesOnly": true,
+      "tab": "for-you"
+    },
+    "mode": "project_dom",
+    "name": "home_notes_on_selected_feed",
+    "params": {},
+    "rawPayload": {
+      "items": [
+        {
+          "comment": {
+            "body": "A poem",
+            "handle": "writer",
+            "id": "12345"
+          },
+          "type": "comment"
+        }
+      ],
+      "origin": "https://substack.com",
+      "pathname": "/",
+      "signedOut": false,
+      "tab": "for-you",
+      "viewer": "reader"
+    }
+  }
+]

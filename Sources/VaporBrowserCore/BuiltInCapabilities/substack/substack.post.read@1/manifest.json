@@ -1,0 +1,46 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/@{{handle}}/note/c-{{noteId}}",
+      "whenParamPresent": "handle"
+    }
+  ],
+  "entryPathTemplate": "/",
+  "id": "substack.post.read@1",
+  "parameters": [
+    {
+      "name": "noteId",
+      "required": true,
+      "summary": "Digits after c- in the note URL.",
+      "type": "string"
+    },
+    {
+      "name": "handle",
+      "required": false,
+      "summary": "Optional lowercase author handle without @. Provide it to verify the author and allow a page read.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "tapUrlSubstrings": [
+      "/api/v1/reader/comment/"
+    ],
+    "tapWaitMs": 600,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst cards = \"article,[role='article']\";\nconst notes = () => {\n  const items = [];\n  for (const card of all(cards).slice(0, 100)) {\n    const links = new Set(all('a[href*=\"/note/c-\"]', card).map(link => link.href.split(/[?#]/, 1)[0]));\n    if (links.size !== 1) continue;\n    const match = Array.from(links)[0].match(/^https:\\/\\/substack\\.com\\/@([a-z0-9][a-z0-9_-]{0,63})\\/note\\/c-([1-9]\\d{0,19})\\/?$/i);\n    const bodies = all('.ProseMirror.FeedProseMirror:not([contenteditable=\"true\"])', card);\n    if (!match || bodies.length !== 1) continue;\n    const body = bodies[0].innerText.trim();\n    if (body) items.push({ type: 'comment', comment: { id: match[2], handle: match[1], body } });\n  }\n  return items;\n};\n\nreturn {\n  origin: location.origin, pathname: location.pathname, signedOut: signedOut(), viewer: viewer(),\n  items: notes().filter(item => item.comment.id === params.noteId && item.comment.handle === params.handle)\n};",
+  "rung2Steps": [],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "Read a Substack note and the parent notes returned with it."
+}

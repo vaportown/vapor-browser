@@ -1,0 +1,52 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "archetype": "social.post.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/reel/{{shortcode}}/",
+      "whenParamEquals": "reel",
+      "whenParamPresent": "kind"
+    }
+  ],
+  "entryPathTemplate": "/p/{{shortcode}}/",
+  "id": "instagram.post.read@1",
+  "parameters": [
+    {
+      "name": "shortcode",
+      "required": true,
+      "summary": "Case-sensitive post code from the permalink.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "post",
+        "reel"
+      ],
+      "defaultValue": "post",
+      "name": "kind",
+      "required": false,
+      "summary": "Choose post for /p/ or reel for /reel/.",
+      "type": "string"
+    }
+  ],
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname };\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst visible = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst visiblePrompt = el => displayed(el) && (visible(el) ||\n  Array.from(el.querySelectorAll('*')).some(visible) ||\n  (getComputedStyle(el).display === 'contents' && Array.from(el.childNodes).some(child =>\n    child.nodeType === Node.TEXT_NODE && child.textContent.trim())));\nif (Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(visiblePrompt)) return { ...scope, availability: 'needs_sign_in' };\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).find(visiblePrompt);\nif (dialog || /^\\/(?:accounts\\/)?login\\/?$/.test(location.pathname)) {\n  const prompt = !dialog || /\\b(?:log in|sign in|sign up|join (?:Instagram|Threads)|create (?:an )?account)\\b/i.test(clean(dialog.innerText));\n  return { ...scope, availability: prompt ? 'needs_sign_in' : 'unavailable' };\n}\nconst content = el => visible(el) && !el.closest('aside, nav, [role=\"navigation\"], [role=\"dialog\"], [role=\"alertdialog\"]');\nconst publicText = (el, limit) => {\n  if (!content(el)) return '';\n  const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n  let text = '';\n  for (let i = 0; i < 256 && text.length < limit && nodes.nextNode(); i++) {\n    const parent = nodes.currentNode.parentElement;\n    if (content(parent) && !parent.closest('button, [role=\"button\"]')) text += nodes.currentNode.data;\n  }\n  return clean(text, limit);\n};\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"region\"] h2, [role=\"alert\"]'))\n  .some(el => content(el) && !el.closest('article') && /^(?:this (?:account|profile) is private|(?:sorry, )?this page isn.t available|post unavailable|page not found)[.!]?$/i.test(clean(el.innerText)));\nif (notice) return { ...scope, availability: 'unavailable' };\nconst pathOf = value => {\n  if (!value) return null;\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin && url.pathname.length <= 128 ? url.pathname : null;\n  } catch { return null; }\n};\nconst refs = Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]'));\nif (refs.length > 2) return null;\nconst page = { ...scope, availability: 'available', references: refs.map(el => pathOf(el.href || el.content)) };\nconst articles = Array.from(document.querySelectorAll('main article, main [role=\"article\"]')).filter(content);\nconst posts = [];\nfor (const article of articles.slice(0, 8)) {\n  const links = Array.from(article.querySelectorAll('header a[href]')).filter(content);\n  const authors = new Set(links.map(a => pathOf(a.href)).filter(path => /^\\/[\\w.]+\\/?$/.test(path)));\n  const captions = Array.from(article.querySelectorAll('h1')).filter(content);\n  const stamps = Array.from(article.querySelectorAll('a[href] time[datetime]')).filter(content).filter(time =>\n    /\\/(?:p|reel)\\//.test(time.closest('a').pathname));\n  const image = Array.from(article.querySelectorAll('img[alt]')).find(el => content(el) && !el.closest('header, a, button'));\n  const stamp = stamps.length === 1 ? stamps[0] : null;\n  if (authors.size !== 1 || captions.length > 1 || !stamp) continue;\n  posts.push({ path: pathOf(stamp.closest('a').href), authorPath: Array.from(authors)[0],\n    createdAt: clean(stamp.getAttribute('datetime'), 64), text: publicText(captions[0], 2200),\n    alt: clean(image?.alt, 500) });\n}\nreturn { ...page, posts };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [role=\"alert\"], main h1, main h2, [role=\"region\"] h2, form[action^=\"/accounts/login\"], main article, main [role=\"article\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 400,
+      "timeoutMs": 6500
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "Read a public Instagram post or reel by shortcode."
+}

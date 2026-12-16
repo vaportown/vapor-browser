@@ -1,0 +1,49 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.post.read",
+  "entryPathTemplate": "/r/{{subreddit}}/comments/{{postId}}/",
+  "id": "reddit.post.read@1",
+  "parameters": [
+    {
+      "name": "subreddit",
+      "required": true,
+      "summary": "Subreddit name without r/.",
+      "type": "string"
+    },
+    {
+      "name": "postId",
+      "required": true,
+      "summary": "Post ID without t3_, such as abc1234.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 40,
+      "name": "maxComments",
+      "required": false,
+      "summary": "Maximum number of comments to return (1 to 200).",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst observedViewerHandle = viewer();\nconst page = { origin: location.origin, pathname: location.pathname, signedOut: !observedViewerHandle, observedViewerHandle };\nconst attribute = (node, name, limit = 64) => {\n  const value = node.getAttribute(name);\n  return value && value.length <= limit ? value : null;\n};\nconst excerpt = value => text(value).slice(0, 2000).replace(/[\\ud800-\\udbff]$/, '');\nconst readPost = post => {\n  const attr = (name, limit) => attribute(post, name, limit);\n  return {\n    id: attr('id'), title: attr('post-title', 600), permalink: attr('permalink', 512), subreddit: attr('subreddit-name'),\n    body: excerpt(post.querySelector('[slot=\"text-body\"], [id*=\"-post-rtjson-content\"]')?.innerText),\n    author: attr('author'), authorId: attr('author-id'), createdAt: attr('created-timestamp'),\n    postType: attr('post-type'), score: attr('score'), commentCount: attr('comment-count'), upvoteRatio: attr('upvote-ratio')\n  };\n};\nconst post = document.querySelector('main shreddit-post, shreddit-post[show-full-content]');\nif (!post) return null;\nconst comments = Array.from(document.querySelectorAll('shreddit-comment')).filter(c =>\n  attribute(c, 'postid') === post.id && !c.closest('aside, [role=\"dialog\"]') && visible(c)\n).slice(0, 200).map(c => {\n  const body = Array.from(c.querySelectorAll('[slot=\"comment\"], [id*=\"-comment-rtjson-content\"]'))\n    .find(node => node.closest('shreddit-comment') === c);\n  return {\n    id: attribute(c, 'thingid'), postId: c.getAttribute('postid'), author: attribute(c, 'author'),\n    text: excerpt(body?.innerText), score: attribute(c, 'score'), depth: attribute(c, 'depth'),\n    createdAt: attribute(c, 'created'), permalink: attribute(c, 'permalink', 512)\n  };\n});\nreturn { ...page, post: readPost(post), comments };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "shreddit-post",
+        "matchIndex": "0"
+      },
+      "settleMs": 240,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Read a Reddit post and the comments loaded in its thread."
+}

@@ -1,0 +1,85 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.feed.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/r/{{subreddit}}/{{sort}}/",
+      "whenAlsoParamPresent": "sort",
+      "whenParamPresent": "subreddit"
+    },
+    {
+      "pathTemplate": "/r/{{subreddit}}/",
+      "whenParamPresent": "subreddit"
+    },
+    {
+      "pathTemplate": "/{{sort}}/",
+      "whenParamPresent": "sort"
+    }
+  ],
+  "entryPathTemplate": "/",
+  "id": "reddit.feed.read@1",
+  "parameters": [
+    {
+      "name": "subreddit",
+      "required": false,
+      "summary": "Subreddit name without r/. Omit for the home feed.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "best",
+        "hot",
+        "new",
+        "top",
+        "rising"
+      ],
+      "name": "sort",
+      "required": false,
+      "summary": "Order the results by best, hot, new, top, or rising.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum items to return, from 1 to 100.",
+      "type": "integer"
+    },
+    {
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Optional extra scrolls, from 1 to 50. Omit to read the first page.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst observedViewerHandle = viewer();\nconst page = { origin: location.origin, pathname: location.pathname, signedOut: !observedViewerHandle, observedViewerHandle };\nconst attribute = (node, name, limit = 64) => {\n  const value = node.getAttribute(name);\n  return value && value.length <= limit ? value : null;\n};\nconst excerpt = value => text(value).slice(0, 2000).replace(/[\\ud800-\\udbff]$/, '');\nconst readPost = post => {\n  const attr = (name, limit) => attribute(post, name, limit);\n  return {\n    id: attr('id'), title: attr('post-title', 600), permalink: attr('permalink', 512), subreddit: attr('subreddit-name'),\n    body: excerpt(post.querySelector('[slot=\"text-body\"], [id*=\"-post-rtjson-content\"]')?.innerText),\n    author: attr('author'), authorId: attr('author-id'), createdAt: attr('created-timestamp'),\n    postType: attr('post-type'), score: attr('score'), commentCount: attr('comment-count'), upvoteRatio: attr('upvote-ratio')\n  };\n};\nconst header = document.querySelector('shreddit-subreddit-header');\nconst headerAttr = name => attribute(header, name, 1000);\nconst posts = Array.from(document.querySelectorAll('main shreddit-post, shreddit-feed shreddit-post'))\n  .filter(el => !el.closest('aside, [role=\"dialog\"]') && visible(el)).slice(0, 100).map(readPost);\nreturn {\n  ...page, posts, empty: visible(document.querySelector('[data-testid=\"empty-state\"]')) === true,\n  subredditInfo: header ? {\n    name: headerAttr('name'), displayName: headerAttr('display-name'), description: headerAttr('description'),\n    subredditId: headerAttr('subreddit-id'), weeklyActiveUsers: headerAttr('weekly-active-users'),\n    weeklyContributions: headerAttr('weekly-contributions')\n  } : null\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "shreddit-post, [data-testid=\"empty-state\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 240,
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "scroll",
+      "pages": 1.5,
+      "paramName": "scrollPages",
+      "settleMs": 550,
+      "value": "down",
+      "whenParam": "scrollPages"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Read posts from your Reddit home feed or a subreddit."
+}

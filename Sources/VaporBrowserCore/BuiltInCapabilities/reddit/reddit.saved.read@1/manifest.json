@@ -1,0 +1,34 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.saved.read",
+  "entryPathTemplate": "/user/{{handle}}/saved/",
+  "id": "reddit.saved.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Signed-in Reddit username without u/.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum items to return, from 1 to 100.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "warmFetchEnabled": true
+  },
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "body:has(shreddit-app[logged-in-user-id^=\"t2_\"]:not([logged-in-user-id=\"t2_\"], [user-logged-in=\"false\"])) a[href^=\"/user/\"]:is([href$=\"/dashboard/\"], [href$=\"/performance/\"], [href$=\"/dashboard\"], [href$=\"/performance\"]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Read the signed-in Reddit profile’s saved posts and comments."
+}

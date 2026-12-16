@@ -1,0 +1,51 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.feed.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/",
+  "id": "substack.feed.read@1",
+  "parameters": [
+    {
+      "allowedValues": [
+        "for-you",
+        "following"
+      ],
+      "defaultValue": "for-you",
+      "name": "tab",
+      "required": false,
+      "summary": "Choose the For you or Following feed.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Return up to this many items (1 to 100).",
+      "type": "integer"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "Optional pagination cursor from a previous feed read.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "tapUrlSubstrings": [],
+    "tapWaitMs": 0,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[inert],[aria-hidden=\"true\"]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.visibility !== 'visible' || style.display === 'none' ||\n        style.contentVisibility === 'hidden' || Number(style.opacity) === 0) return false;\n  }\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst cards = \"article,[role='article']\";\nconst outside = 'aside,nav,dialog,blockquote,[role=\"navigation\"],[role=\"complementary\"],[role=\"dialog\"],[role=\"menu\"],[aria-modal=\"true\"],[contenteditable=\"true\"]';\nconst feedCards = () => {\n  const mains = all('main,[role=\"main\"]').filter(el => !el.closest(outside));\n  if (mains.length > 1) return [];\n  return all(cards, mains[0] || document).filter(card =>\n    !card.closest(outside) && !card.parentElement?.closest(cards) && !card.querySelector(cards)).slice(0, 100);\n};\nconst notes = () => {\n  const items = [];\n  for (const card of feedCards()) {\n    const links = new Set(all('a[href*=\"/note/c-\"]', card).map(link => link.href.split(/[?#]/, 1)[0]));\n    if (links.size !== 1) continue;\n    const match = Array.from(links)[0].match(/^https:\\/\\/substack\\.com\\/@([a-z0-9][a-z0-9_-]{0,63})\\/note\\/c-([1-9]\\d{0,19})\\/?$/i);\n    const bodies = all('.ProseMirror.FeedProseMirror:not([contenteditable=\"true\"])', card);\n    if (!match || bodies.length !== 1) continue;\n    const body = bodies[0].innerText.trim();\n    if (body) items.push({ type: 'comment', comment: { id: match[2], handle: match[1], body } });\n  }\n  return items;\n};\n\nconst controls = all('[role=\"tab\"][aria-selected=\"true\"],button[aria-haspopup=\"menu\"][aria-expanded=\"false\"]')\n  .filter(el => !el.closest(cards + ',' + outside));\nconst tabs = controls.map(el => el.innerText.trim().toLowerCase().replace(/\\s+/g, '-'))\n  .filter(name => name === 'for-you' || name === 'following');\nconst tab = tabs.length === 1 ? tabs[0] : null;\nconst actor = viewer();\nreturn {\n  origin: location.origin, pathname: location.pathname, signedOut: signedOut(), viewer: actor,\n  observedViewerHandle: actor, tab, items: notes()\n};",
+  "rung2Steps": [],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "Read Substack notes and posts from For you or Following."
+}

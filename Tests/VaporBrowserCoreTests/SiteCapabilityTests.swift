@@ -2805,48 +2805,6 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertTrue((omittedPageMatchResult["reason"]?.stringValue ?? "").contains("postUrn"))
     }
 
-    private func runTransformsConcurrently(_ cases: [(module: String, input: JSONValue)]) throws -> [JSONValue] {
-        final class LockedResults: @unchecked Sendable {
-            private let lock = NSLock()
-            private var values: [JSONValue?]
-            private var firstError: Error?
-
-            init(count: Int) {
-                self.values = Array(repeating: nil, count: count)
-            }
-
-            func store(_ value: JSONValue, at index: Int) {
-                lock.lock()
-                values[index] = value
-                lock.unlock()
-            }
-
-            func recordError(_ error: Error) {
-                lock.lock()
-                if firstError == nil { firstError = error }
-                lock.unlock()
-            }
-
-            func finish() throws -> [JSONValue] {
-                lock.lock()
-                defer { lock.unlock() }
-                if let firstError { throw firstError }
-                return try values.map { try XCTUnwrap($0) }
-            }
-        }
-
-        let collector = LockedResults(count: cases.count)
-        DispatchQueue.concurrentPerform(iterations: cases.count) { index in
-            let (module, input) = cases[index]
-            do {
-                collector.store(try EngramSandbox.transform(module: module, input: input), at: index)
-            } catch {
-                collector.recordError(error)
-            }
-        }
-        return try collector.finish()
-    }
-
     func testLinkedInReviewRegressions() throws {
         let notifPkg = BuiltInCapabilities.linkedInNotificationsReadV1
         let postPkg = BuiltInCapabilities.linkedInPostReadV1
@@ -4458,7 +4416,7 @@ final class SiteCapabilityTests: XCTestCase {
             historyStore: historyStore
         )
 
-        // 1. All 8 social graph capabilities are discoverable under the `social.graph` archetype prefix.
+        // 1. All social graph capabilities are discoverable under the `social.graph` archetype prefix.
         let graphSummaries = try await store.list(archetype: "social.graph")
         XCTAssertEqual(
             Set(graphSummaries.map(\.id.rawValue)),
@@ -4471,6 +4429,8 @@ final class SiteCapabilityTests: XCTestCase {
                 "linkedin.network.connect@1",
                 "linkedin.network.invitation.respond@1",
                 "bluesky.user.follow@1",
+                "reddit.user.follow@1",
+                "substack.subscriptions.read@1",
             ])
         )
 
@@ -5977,7 +5937,7 @@ private actor PreWriteObserverBox {
     }
 }
 
-private actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
+actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     enum WebMCPOutcome: Sendable {
         case nilOutput
         case value(JSONValue)

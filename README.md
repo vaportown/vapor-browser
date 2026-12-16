@@ -150,7 +150,7 @@ vapor-browser passkeys delete work <credentialId>
 - **Signing in needs no click** when one passkey matches and the same origin asks for it again. Related sites need a visible window. Another page of the same site, such as `uploads.example.com` for a passkey `login.example.com` saved, gets a sheet naming both. With several passkeys, the window asks which one to use. With the window hidden, those requests receive `NotAllowedError`.
 - **User verification is consent plus an unlocked Mac.** Vapor Browser reports the user as verified (the WebAuthn UV flag) on every sign-in without asking for Touch ID or a password each time. Your approval when the passkey was saved, together with a signed-in, unlocked Mac, stands in for per-use verification, so agents can sign back in on their own. Sites that need a fresh biometric check for each sign-in get the same answer, so keep passkeys for such sites out of agent profiles.
 - **Related sites.** An HTTPS page can request another site's passkey when that site lists the page's origin in `/.well-known/webauthn`. Vapor Browser checks [related origins](https://www.w3.org/TR/webauthn-3/#sctn-validating-related-origins) in a visible tab and names both sites on confirmation sheets. It accepts up to five distinct registrable labels and refuses redirects.
-- **Embedded sign-in.** Only the main page can use passkeys. If an embedded sign-in asks for one or checks delegated passkey support, the footer suggests other ways to sign in. Choose **Back** (`⌘[`) when available, then try a code or an emailed link. You can also go forward (`⌘]`), reload (`⌘R`), or swipe between pages during a handoff.
+- **Embedded sign-in.** Only the main page can use passkeys. If an embedded sign-in asks for one or checks delegated passkey support, the footer suggests other ways to sign in. Choose a sign-in option on the page, such as a password. If the prompt blocks the page, choose **Back** (`⌘[`) when available. You can also go forward (`⌘]`), reload (`⌘R`), or swipe between pages during a handoff.
 - **Passkeys stay on this Mac and in their profile.** They never sync, another profile cannot use them, and an ephemeral tab keeps its passkeys in memory until the tab closes. Deleting one with `passkeys delete` removes it from this Mac only; the site keeps its copy of the public key until you remove it there.
 - **Use a phone.** In a visible tab, choose **Use phone** when offered, then scan the QR code with Bluetooth on. The passkey stays on the phone. Device tests cover registration and sign-in with Apple Passwords and 1Password on iPhone. Builds with phone support offer it by default. To turn it off, choose **Disable phone passkeys** in desktop Settings.
 - Vapor Browser cannot use a hardware security key or access iCloud Keychain directly on this Mac. **Open externally** opens the page in another browser. Signing in there leaves this profile signed out.
@@ -212,7 +212,28 @@ Collect matching IDs and integer amounts across up to eight linked, open tabs in
 
 ## Site capabilities and virtualized scrolling
 
-Run versioned site operations for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, `x.dm.send@1`, `x.profile.relations.read@1`, `x.user.follow@1`, `x.user.moderate@1`, `x.thread.create@1`, `x.analytics.read@1`, `x.lists.read@1`, `x.list.timeline.read@1`, and `x.dm.request.respond@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, `linkedin.company.post.create@1`, `linkedin.network.connections.read@1`, `linkedin.network.invitations.read@1`, `linkedin.network.connect@1`, `linkedin.network.invitation.respond@1`, `linkedin.analytics.read@1`, `linkedin.company.posts.read@1`, and `linkedin.saved.read@1`), Bluesky (`bluesky.feed.read@1`, `bluesky.post.read@1`, `bluesky.profile.read@1`, `bluesky.search.read@1`, `bluesky.notifications.read@1`, `bluesky.post.create@1`, `bluesky.thread.create@1`, `bluesky.post.engage@1`, `bluesky.user.follow@1`, and `bluesky.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`) inside your persistent WebKit profiles. You can also scaffold and install custom capability packages (`manifest.json`, QuickJS `project.js`, and offline `fixtures.json`) under `~/.config/vapor-browser/capabilities/`:
+Read profiles, feeds, or posts in the WebKit profile you choose. Run `vapor-browser op list --domain reddit` to see the version and confirmation requirements for each Reddit action.
+
+```bash
+vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
+vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
+vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
+vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"threads","maxItems":10}'
+```
+
+| Site | What you can read | What you can prepare for confirmation |
+| --- | --- | --- |
+| Reddit | Feeds, posts and comments, profiles, search results, notifications, and saved items | A text post, comment, vote, save, or follow change |
+| Substack | Feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count | A note or a change to a note’s like or save state |
+| Instagram and Threads | Visible profiles, feeds, and posts | Read only |
+
+An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
+
+For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` checks the network response first. If it needs the page, it opens Replies and reads the visible list. The All tab can stay in the page while hidden.
+
+Use `op prepare` to review who is signed in, what will change, and where. Use `op confirm` with the plan ID only after the person approves the change.
+
+The catalog also covers X, LinkedIn, Bluesky, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install custom packages with `manifest.json`, `project.js`, and `fixtures.json` under `~/.config/vapor-browser/capabilities/`.
 
 ```bash
 vapor-browser op list
@@ -226,6 +247,8 @@ vapor-browser op run linkedin.company.list@1 --profile linkedin
 vapor-browser op run linkedin.company.followers.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":20}'
 vapor-browser op run bluesky.profile.read@1 --profile bluesky --params '{"handle":"bsky.app"}'
 vapor-browser op run bluesky.feed.read@1 --profile bluesky --params '{"handle":"bsky.app","maxItems":20}'
+vapor-browser op prepare reddit.post.create@1 --profile reddit --params '{"subreddit":"test","title":"Release notes","body":"The build passed."}'
+vapor-browser op prepare substack.note.create@1 --profile substack --params '{"text":"The build passed."}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Release notes"}' --attach ./demo.png
 vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"ada_lovelace","text":"Hi there"}'
 vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Release notes"}' --attach ./demo.png
@@ -235,7 +258,9 @@ vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
 vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
 ```
 
-Read capabilities try page-registered tools, passive same-site JSON responses (including allowlisted sibling API origins), and same-origin authenticated JSON endpoints first, and escalate cross-origin SSO redirects to a human sign-in handoff. When schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM slices. Sensitive fields, tokens, and cookies are scrubbed before writing SQLite receipts or captured packages, and cookies stay inside WebKit. Confirmed writes (`op prepare` and `op confirm`) run preflight checks (including own-post ownership checks on `x.post.delete@1`, `linkedin.post.delete@1`, and `bluesky.post.delete@1`), read `--attach` media files client-side with SHA-256 verification before staging, verify the live viewer subject, record a durable write fence before dispatch, and forbid post-dispatch fallback retries. See [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md) for the multi-site scaling workflow and the macOS, Linux, and Windows engine design.
+Each package chooses its sources. A read can use a page tool, a matching JSON response, a same-origin request, or the rendered page. WebKit keeps the profile’s cookies. Vapor Browser filters sensitive fields from receipts and captured packages.
+
+The CLI reads `--attach` files and verifies their SHA-256 digests before staging. The service checks who is signed in and records the write before dispatch. If confirmation returns an uncertain outcome, inspect the site before trying again. See [how site capabilities work](docs/site-capabilities-and-platforms.md).
 
 ## Connect an agent
 

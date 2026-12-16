@@ -1,0 +1,108 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "bio": "Writing on software engineering.",
+      "handle": "ada_writer",
+      "id": "4201",
+      "name": "Ada Writer",
+      "photoUrl": "https://example.invalid/ada.jpg",
+      "publications": [
+        {
+          "id": "501",
+          "isPrimary": true,
+          "name": "Systems Weekly",
+          "role": "admin",
+          "subdomain": "systemsweekly"
+        }
+      ],
+      "roughSubscribers": 15000,
+      "subscriptionsCount": 2,
+      "url": "https://substack.com/@ada_writer"
+    },
+    "mode": "project_network",
+    "name": "network_profile_positive",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "bio": "Writing on software engineering.",
+          "handle": "ada_writer",
+          "id": 4201,
+          "name": "Ada Writer",
+          "photo_url": "https://example.invalid/ada.jpg",
+          "publicationUsers": [
+            {
+              "is_primary": true,
+              "publication": {
+                "name": "Systems Weekly",
+                "subdomain": "systemsweekly"
+              },
+              "publication_id": 501,
+              "role": "admin"
+            }
+          ],
+          "rough_num_free_subscribers_int": 15000,
+          "subscriptions": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/user/ada_writer/public_profile"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching profile."
+    },
+    "mode": "project_network",
+    "name": "wrong_profile",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "handle": "other",
+          "id": 9,
+          "publicationUsers": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/user/ada_writer/public_profile"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching profile."
+    },
+    "mode": "project_network",
+    "name": "missing_publications",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "handle": "ada_writer",
+          "id": 9
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/user/ada_writer/public_profile"
+      }
+    ]
+  }
+]
