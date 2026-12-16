@@ -25,7 +25,7 @@ export function transform({ mode, params = {}, payload }) {
     };
   }
   if (mode === "verify_readback") {
-    if (!live || viewer !== dom.expectedViewer) return { status: "unknown", output: null };
+    if (!live || viewer !== dom.expectedViewer || dom.fresh !== true) return { status: "unknown", output: null };
     if (typeof dom.noteId !== "string" || !/^[1-9]\d{0,19}$/.test(dom.noteId)) return { status: "unknown", output: null };
     return {
       status: "applied",

@@ -180,6 +180,18 @@ final class SubstackCapabilityTests: XCTestCase {
             let manifest = package.manifest
             XCTAssertEqual(manifest.safety, .writeConfirmed)
             XCTAssertNil(manifest.rung1)
+            let actions = manifest.rung2Steps.filter { $0.kind != .waitFor }
+            if params["noteId"] != nil {
+                XCTAssertEqual(actions.map(\.kind), Array(repeating: .checkedClick, count: 4))
+                XCTAssertEqual(Set(actions.compactMap(\.whenEquals)), ["like", "unlike", "save", "unsave"])
+            } else {
+                XCTAssertEqual(actions.map(\.kind), [.checkedClick, .checkedClick, .checkedFill, .checkedClick])
+                XCTAssertEqual(actions.first { $0.kind == .checkedFill }?.paramName, "text")
+            }
+            for action in actions {
+                XCTAssertNil(action.locator?.matchIndex)
+                XCTAssertFalse(try XCTUnwrap(action.targetCheckJS).isEmpty)
+            }
             for step in manifest.rung2Steps {
                 let scope = try XCTUnwrap(step.locator?.scopeSelector)
                 XCTAssertTrue(scope.contains("/@{{viewer}}"))

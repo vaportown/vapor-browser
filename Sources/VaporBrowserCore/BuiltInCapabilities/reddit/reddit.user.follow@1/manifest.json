@@ -25,26 +25,26 @@
   ],
   "rung2Steps": [
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
-        "matchIndex": "0",
         "name": "Follow",
         "role": "button",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])):has(a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)) {{profileArea}}:has(h1)"
       },
       "settleMs": 700,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst names = new Set();\nfor (const link of document.querySelectorAll('a[href^=\"/user/\"]')) {\n  if (link.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n  const match = link.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n  if (match) names.add(match[1].toLowerCase());\n}\nif (names.size !== 1 || !names.has(params.viewerName)) return false;\nconst heading = one(document, 'h1');\nconst area = heading?.closest('aside, main');\nconst handle = params.handle.toLowerCase();\nif (location.pathname.toLowerCase().replace(/\\/$/, '') !== '/user/' + handle ||\n    !isActionVisible(heading) || text(heading.innerText).replace(/^u\\//i, '').toLowerCase() !== handle ||\n    !area || area.localName !== params.profileArea || !area.contains(target) ||\n    target.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) return false;\nconst controls = Array.from(area.querySelectorAll('button, input[type=\"button\"], input[type=\"submit\"], [role=\"button\"]'))\n  .filter(el => isActionVisible(el) && /\\b(follow|following|unfollow)\\b/i.test(text(el.innerText || el.value) + ' ' + text(el.getAttribute('aria-label'))));\nconst label = text(target.getAttribute('aria-label')).toLowerCase();\nreturn controls.length === 1 && controls[0] === target && text(target.innerText).toLowerCase() === params.action &&\n  (!label || label === params.action);",
       "whenEquals": "follow",
       "whenParam": "action"
     },
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
-        "matchIndex": "0",
         "name": "Unfollow",
         "role": "button",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])):has(a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)) {{profileArea}}:has(h1)"
       },
       "settleMs": 700,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst names = new Set();\nfor (const link of document.querySelectorAll('a[href^=\"/user/\"]')) {\n  if (link.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n  const match = link.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n  if (match) names.add(match[1].toLowerCase());\n}\nif (names.size !== 1 || !names.has(params.viewerName)) return false;\nconst heading = one(document, 'h1');\nconst area = heading?.closest('aside, main');\nconst handle = params.handle.toLowerCase();\nif (location.pathname.toLowerCase().replace(/\\/$/, '') !== '/user/' + handle ||\n    !isActionVisible(heading) || text(heading.innerText).replace(/^u\\//i, '').toLowerCase() !== handle ||\n    !area || area.localName !== params.profileArea || !area.contains(target) ||\n    target.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) return false;\nconst controls = Array.from(area.querySelectorAll('button, input[type=\"button\"], input[type=\"submit\"], [role=\"button\"]'))\n  .filter(el => isActionVisible(el) && /\\b(follow|following|unfollow)\\b/i.test(text(el.innerText || el.value) + ' ' + text(el.getAttribute('aria-label'))));\nconst label = text(target.getAttribute('aria-label')).toLowerCase();\nreturn controls.length === 1 && controls[0] === target && text(target.innerText).toLowerCase() === params.action &&\n  (!label || label === params.action);",
       "whenEquals": "unfollow",
       "whenParam": "action"
     }

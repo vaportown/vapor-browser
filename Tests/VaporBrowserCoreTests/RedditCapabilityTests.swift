@@ -48,7 +48,10 @@ final class RedditCapabilityTests: XCTestCase {
             XCTAssertNil(manifest.rung1, id)
             XCTAssertNotNil(manifest.writePreflightDomJS, id)
             XCTAssertNotNil(manifest.writeReadbackDomJS, id)
-            for step in manifest.rung2Steps where step.kind == .click || step.kind == .fill {
+            for step in manifest.rung2Steps where step.kind != .waitFor {
+                XCTAssertTrue([.checkedFill, .checkedClick].contains(step.kind), id)
+                XCTAssertFalse(try XCTUnwrap(step.targetCheckJS, id).isEmpty)
+                XCTAssertNil(step.locator?.matchIndex, id)
                 let locator = try XCTUnwrap(step.locator, id)
                 // Only scopeSelector can traverse an open shadow root in the WebKit driver.
                 XCTAssertFalse(locator.cssSelector?.contains(">>>") == true, id)
@@ -58,6 +61,37 @@ final class RedditCapabilityTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testCheckedActionsRequireAUniqueScopeAndConfirmedWrite() throws {
+        let original = BuiltInCapabilities.redditUserFollowV1.manifest
+        func validate(_ step: CapabilityUIStep, safety: CapabilitySafety = .writeConfirmed) throws {
+            try CapabilityManifest(
+                id: original.id, summary: original.summary, allowedOrigins: original.allowedOrigins,
+                safety: safety, subjectProbe: original.subjectProbe, parameters: original.parameters,
+                rung2Steps: [step], writePreflightDomJS: original.writePreflightDomJS,
+                writeReadbackDomJS: original.writeReadbackDomJS
+            ).validate()
+        }
+        let step = try XCTUnwrap(original.rung2Steps.first)
+        let locator = try XCTUnwrap(step.locator)
+        try validate(step)
+        XCTAssertThrowsError(try validate(step, safety: .read))
+        for check in [nil, "  ", String(repeating: "x", count: 16_385)] {
+            XCTAssertThrowsError(try validate(.init(kind: .checkedClick, locator: locator, targetCheckJS: check)))
+        }
+        for invalid in [
+            SemanticLocator(role: "button", name: "Follow"),
+            SemanticLocator(cssSelector: "button", scopeSelector: "main", matchIndex: "0"),
+            SemanticLocator(role: "button", scopeSelector: "main"),
+        ] {
+            XCTAssertThrowsError(try validate(.init(kind: .checkedClick, locator: invalid, targetCheckJS: "return true")))
+        }
+        XCTAssertThrowsError(try validate(.init(kind: .click, locator: locator, targetCheckJS: "return true")))
+        XCTAssertThrowsError(try validate(.init(kind: .checkedFill, locator: locator, targetCheckJS: "return true")))
+        XCTAssertThrowsError(try validate(.init(
+            kind: .checkedClick, locator: locator, targetCheckJS: "return true", suppressFilePicker: true
+        )))
     }
 
     func testPreflightRequiresTheSameViewerAndReadbackRejectsConflicts() throws {
@@ -97,6 +131,46 @@ final class RedditCapabilityTests: XCTestCase {
         XCTAssertEqual(results.count, 20)
         for (result, check) in zip(results, checks) {
             XCTAssertEqual(result[check.field], check.value, check.id)
+        }
+    }
+
+    func testNotificationsRefuseAnotherViewerAfterWaitingForTheList() async throws {
+        let package = BuiltInCapabilities.redditNotificationsReadV1
+        let sample = try XCTUnwrap(package.fixtures.first { $0.name == "new_replies" })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: directory.appendingPathComponent("capabilities"),
+            historyStore: BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite")),
+            builtInPackages: [package]
+        )
+        let origin = "https://www.reddit.com"
+        let driver = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin + "/notifications/", signedOut: false, subject: "@t2_ada", handle: "@t2_ada"
+        ))
+        for (key, handle) in [("a", "t2_sam"), ("b", ""), ("c", "t2_ada")] {
+            var payload = try XCTUnwrap(sample.rawPayload.objectValue)
+            payload["observedViewerHandle"] = .string(handle)
+            await driver.configureReadFaults(
+                webMcpOutcome: .nilOutput, networkTapExchanges: [],
+                warmFetchResponse: WarmFetchResponse(status: 403, mimeType: "application/json", body: "{}"),
+                uiMacroSlice: .object(payload)
+            )
+            let result = try await store.run(
+                request: CapabilityRunRequest(
+                    key: String(repeating: key, count: 64), capability: package.manifest.id,
+                    profile: "reddit", expectedSubject: "@t2_ada", params: sample.params
+                ), driver: driver
+            )
+            if handle == "t2_ada" {
+                XCTAssertEqual(result.state, .ok)
+                XCTAssertNotNil(result.output)
+            } else {
+                XCTAssertEqual(result.state, .failed)
+                XCTAssertEqual(result.reason, "subject_mismatch")
+                XCTAssertNil(result.output)
+            }
         }
     }
 

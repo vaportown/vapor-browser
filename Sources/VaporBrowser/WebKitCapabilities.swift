@@ -650,6 +650,35 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     )
                 )
 
+            case .checkedClick, .checkedFill:
+                guard let locator = step.locator else {
+                    throw SiteCapabilityProblem("A checked action requires a scoped locator.")
+                }
+                let program = try CheckedUIAction.program(for: step)
+                let resolved = try Self.resolveLocator(locator, params: params)
+                let value = step.kind == .checkedFill ? try Self.resolveFillText(step: step, params: params) : ""
+                try Task.checkCancellation()
+                try await engine.withBusyTab(tabId: tabId) { tab in
+                    let result = try await tab.webView.callAsyncJavaScript(
+                        program,
+                        arguments: [
+                            "expectedOrigin": origin,
+                            "locatorJSON": try Self.encodeJSONString(resolved),
+                            "params": Self.toFoundationObject(params),
+                            "valueText": value,
+                        ],
+                        in: nil,
+                        contentWorld: .world(name: Self.isolatedWorldName)
+                    )
+                    self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
+                    guard result as? Bool == true else {
+                        throw SiteCapabilityProblem("The page changed before the action. Review the target and any draft before retrying.")
+                    }
+                }
+                if let settleMs = step.settleMs, settleMs > 0 {
+                    try await Task.sleep(for: .milliseconds(min(settleMs, 5_000)))
+                }
+
             case .click:
                 guard let rawLocator = step.locator, rawLocator.isNonEmpty else {
                     throw SiteCapabilityProblem("UI click step requires a SemanticLocator.")

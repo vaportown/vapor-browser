@@ -27,24 +27,24 @@
   ],
   "rung2Steps": [
     {
-      "kind": "fill",
+      "kind": "checked_fill",
       "locator": {
         "cssSelector": "textarea[name=\"title\"]",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) r-post-composer-form:has(input[name=\"subredditName\"][value=\"{{subreddit}}\" i]) post-composer-title"
       },
       "paramName": "title",
-      "settleMs": 250
+      "settleMs": 250,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst form = one(document, 'r-post-composer-form');\nconst sub = one(form, 'input[name=\"subredditName\"]');\nconst title = one(one(form, 'post-composer-title')?.shadowRoot, 'textarea[name=\"title\"]');\nconst editor = one(form, 'div[slot=\"editor\"][contenteditable=\"true\"]');\nconst submit = one(one(form, 'r-post-form-submit-button#submit-post-button')?.shadowRoot, 'button#inner-post-submit-button');\nif (location.pathname.toLowerCase().replace(/\\/$/, '') !== '/r/' + params.subreddit.toLowerCase() + '/submit' ||\n    !sub || sub.value !== sub.getAttribute('value') || sub.value.toLowerCase() !== params.subreddit.toLowerCase() ||\n    !form || Array.from(form.querySelectorAll('input[type=\"file\"]')).some(el => el.files?.length)) return false;\nreturn target === title && valueText === params.title && editorMatches(title, '') && editorMatches(editor, '');"
     },
     {
-      "kind": "fill",
+      "kind": "checked_fill",
       "locator": {
         "cssSelector": "div[slot=\"editor\"][contenteditable=\"true\"]",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) r-post-composer-form:has(input[name=\"subredditName\"][value=\"{{subreddit}}\" i])"
       },
       "paramName": "body",
       "settleMs": 250,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst form = one(document, 'r-post-composer-form');\nconst sub = one(form, 'input[name=\"subredditName\"]');\nconst title = one(one(form, 'post-composer-title')?.shadowRoot, 'textarea[name=\"title\"]');\nconst editor = one(form, 'div[slot=\"editor\"][contenteditable=\"true\"]');\nconst submit = one(one(form, 'r-post-form-submit-button#submit-post-button')?.shadowRoot, 'button#inner-post-submit-button');\nif (location.pathname.toLowerCase().replace(/\\/$/, '') !== '/r/' + params.subreddit.toLowerCase() + '/submit' ||\n    !sub || sub.value !== sub.getAttribute('value') || sub.value.toLowerCase() !== params.subreddit.toLowerCase() ||\n    !form || Array.from(form.querySelectorAll('input[type=\"file\"]')).some(el => el.files?.length)) return false;\nreturn target === editor && valueText === params.body && editorMatches(title, params.title) && editorMatches(editor, '');",
       "whenParam": "body"
     },
     {
@@ -57,13 +57,13 @@
       "timeoutMs": 3000
     },
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "button#inner-post-submit-button:enabled:not([aria-disabled=\"true\"])",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) r-post-composer-form:has(input[name=\"subredditName\"][value=\"{{subreddit}}\" i]) r-post-form-submit-button#submit-post-button"
       },
-      "settleMs": 1300
+      "settleMs": 1300,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst form = one(document, 'r-post-composer-form');\nconst sub = one(form, 'input[name=\"subredditName\"]');\nconst title = one(one(form, 'post-composer-title')?.shadowRoot, 'textarea[name=\"title\"]');\nconst editor = one(form, 'div[slot=\"editor\"][contenteditable=\"true\"]');\nconst submit = one(one(form, 'r-post-form-submit-button#submit-post-button')?.shadowRoot, 'button#inner-post-submit-button');\nif (location.pathname.toLowerCase().replace(/\\/$/, '') !== '/r/' + params.subreddit.toLowerCase() + '/submit' ||\n    !sub || sub.value !== sub.getAttribute('value') || sub.value.toLowerCase() !== params.subreddit.toLowerCase() ||\n    !form || Array.from(form.querySelectorAll('input[type=\"file\"]')).some(el => el.files?.length)) return false;\nreturn target === submit && editorMatches(title, params.title) && editorMatches(editor, params.body ?? '');"
     }
   ],
   "safety": "write_confirmed",

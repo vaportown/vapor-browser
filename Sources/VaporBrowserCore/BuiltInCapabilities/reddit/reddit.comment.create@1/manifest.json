@@ -27,13 +27,13 @@
   ],
   "rung2Steps": [
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "faceplate-textarea-input[data-testid=\"trigger-button\"]:not(shreddit-comment *)",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"])"
       },
       "settleMs": 300,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst names = new Set();\nfor (const link of document.querySelectorAll('a[href^=\"/user/\"]')) {\n  if (link.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n  const match = link.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n  if (match) names.add(match[1].toLowerCase());\n}\nif (names.size !== 1 || !names.has(params.viewerName)) return false;\nconst main = post.closest('main');\nconst selector = 'shreddit-composer:not(shreddit-comment *, [role=\"dialog\"] *)';\nconst composer = one(main, selector);\nconst editor = one(composer, 'div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]');\nreturn main?.querySelectorAll(selector).length === 0 &&\n  target === one(main, 'faceplate-textarea-input[data-testid=\"trigger-button\"]:not(shreddit-comment *, [role=\"dialog\"] *)');",
       "whenEquals": "yes",
       "whenParam": "expandComposer"
     },
@@ -47,14 +47,14 @@
       "timeoutMs": 4500
     },
     {
-      "kind": "fill",
+      "kind": "checked_fill",
       "locator": {
         "cssSelector": "div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
       },
       "paramName": "text",
-      "settleMs": 250
+      "settleMs": 250,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst names = new Set();\nfor (const link of document.querySelectorAll('a[href^=\"/user/\"]')) {\n  if (link.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n  const match = link.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n  if (match) names.add(match[1].toLowerCase());\n}\nif (names.size !== 1 || !names.has(params.viewerName)) return false;\nconst main = post.closest('main');\nconst selector = 'shreddit-composer:not(shreddit-comment *, [role=\"dialog\"] *)';\nconst composer = one(main, selector);\nconst editor = one(composer, 'div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]');\nreturn target === editor && valueText === params.text && editorMatches(editor, '');"
     },
     {
       "kind": "wait_for",
@@ -66,13 +66,13 @@
       "timeoutMs": 3000
     },
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "button[slot=\"submit-button\"][type=\"submit\"]:enabled:not([aria-disabled=\"true\"])",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
       },
-      "settleMs": 900
+      "settleMs": 900,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst names = new Set();\nfor (const link of document.querySelectorAll('a[href^=\"/user/\"]')) {\n  if (link.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n  const match = link.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n  if (match) names.add(match[1].toLowerCase());\n}\nif (names.size !== 1 || !names.has(params.viewerName)) return false;\nconst main = post.closest('main');\nconst selector = 'shreddit-composer:not(shreddit-comment *, [role=\"dialog\"] *)';\nconst composer = one(main, selector);\nconst editor = one(composer, 'div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]');\nreturn target === one(composer, 'button[slot=\"submit-button\"][type=\"submit\"]') && editorMatches(editor, params.text);"
     }
   ],
   "safety": "write_confirmed",

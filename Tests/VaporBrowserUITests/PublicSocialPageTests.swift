@@ -35,7 +35,7 @@ final class PublicSocialPageTests: XCTestCase {
                 defer { withExtendedLifetime(navigation) { view.navigationDelegate = nil } }
                 view.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
                     <!doctype html><meta charset="utf-8">
-                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
                     <link rel="canonical" href="\(url.absoluteString)"><body></body>
                     """)
                 await fulfillment(of: [loaded], timeout: 5)
@@ -78,6 +78,7 @@ final class PublicSocialPageTests: XCTestCase {
             <a href="/ada.dev/p/Bx9_/?ref=ignored"><img alt="A compiler diagram." width="48" height="48"></a>
             <a href="/ada.dev/reel/Z-8/"><img alt="" width="48" height="48"></a>
             <a aria-hidden="true" href="/ada.dev/p/hidden/"><img alt="Hidden" width="48" height="48"></a>
+            <div style="opacity:0"><a href="/ada.dev/p/private/"><img alt="Not visible" width="48" height="48"></a></div>
             <aside><a href="/other/p/unrelated/"><img alt="Other"></a></aside>
             </main><a href="/accounts/login/">Log in</a>
             """
@@ -93,7 +94,9 @@ final class PublicSocialPageTests: XCTestCase {
             """)
 
         let login = #"<div role="dialog" aria-modal="true">Sign in to continue</div>"#
+        let overlay = #"<div role="dialog" aria-modal="true" style="display:contents"><div>Sign in to continue</div></div>"#
         try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + login)
+        try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + overlay)
 
         try await check(BuiltInCapabilities.instagramFeedReadV1, "unavailable", """
             <main><h2>This account is private</h2></main>
@@ -111,6 +114,7 @@ final class PublicSocialPageTests: XCTestCase {
             <div role="region">
               <h1>Ada</h1>\(card("other", "Other"))\(card("ada.dev", "Bx9_"))
               <div hidden>\(card("hidden", "NotVisible"))</div>
+              <div style="opacity:0">\(card("ada.dev", "StalePost"))</div>
             </div>
             """
         try await check(BuiltInCapabilities.threadsProfileReadV1, "profile", region)
@@ -121,6 +125,7 @@ final class PublicSocialPageTests: XCTestCase {
             """)
 
         try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + login)
+        try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + overlay)
         let notice = #"<div role="dialog" aria-modal="true">Please review your preferences</div>"#
         try await check(BuiltInCapabilities.threadsProfileReadV1, "unavailable", region + notice)
     }

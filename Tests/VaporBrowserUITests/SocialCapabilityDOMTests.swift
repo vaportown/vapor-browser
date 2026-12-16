@@ -22,15 +22,12 @@ final class SocialCapabilityDOMTests: XCTestCase {
         return WKWebView(frame: NSRect(x: 0, y: 0, width: 840, height: 640), configuration: configuration)
     }
 
-    private func extract(
-        _ package: CapabilityPackage, on page: WKWebView, path: String, params: [String: String], html: String
-    ) async throws -> [String: Any] {
-        let origin = try XCTUnwrap(package.manifest.allowedOrigins.first)
+    private func load(_ page: WKWebView, origin: String, path: String, html: String) async throws {
         let url = try XCTUnwrap(URL(string: origin + path))
         if page.url?.host != url.host {
             let navigation = Load(expectation(description: "Load synthetic page"))
             page.navigationDelegate = navigation
-            defer { page.navigationDelegate = nil }
+            defer { withExtendedLifetime(navigation) { page.navigationDelegate = nil } }
             page.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
                 <meta charset="utf-8">
                 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -45,6 +42,12 @@ final class SocialCapabilityDOMTests: XCTestCase {
             const fixture = new DOMParser().parseFromString(html, 'text/html');
             document.body.replaceChildren(...fixture.body.childNodes);
             """, arguments: ["path": path, "html": html], in: nil, contentWorld: .page)
+    }
+
+    private func extract(
+        _ package: CapabilityPackage, on page: WKWebView, path: String, params: [String: String], html: String
+    ) async throws -> [String: Any] {
+        try await load(page, origin: XCTUnwrap(package.manifest.allowedOrigins.first), path: path, html: html)
         let result = try await page.callAsyncJavaScript(
             XCTUnwrap(package.manifest.rung2DomExtractorJS),
             arguments: ["params": params], in: nil, contentWorld: .world(name: "SocialFixture")
@@ -64,12 +67,19 @@ final class SocialCapabilityDOMTests: XCTestCase {
                 <div role="link"><a href="/profile/grace.example/post/quote">Quote</a></div>
               </div>
               <div role="link" hidden><a href="/profile/ada.example/post/stale">Hidden</a></div>
-              <div data-testid="feedItem-by-ada.example"><a href="/profile/ada.example/post/two">2h</a></div>
+              <div data-testid="feedItem-by-ada.example"><a href="/profile/ada.example/post/two">2h</a>
+                <div role="link"><a href="/profile/grace.example/post/three">Quote</a>
+                  <div data-testid="postText">Quoted words</div><span data-testid="likeCount">41</span>
+                </div>
+              </div>
+              <div aria-hidden="true"><div role="link"><a href="/profile/ada.example/post/old">Old</a></div></div>
             </div>
             """)
         let posts = try XCTUnwrap(rows["posts"] as? [[String: Any]])
         XCTAssertEqual(posts.compactMap { $0["rkey"] as? String }, ["one", "two"])
         XCTAssertEqual(posts.first?["text"] as? String, "First")
+        XCTAssertEqual(posts.last?["text"] as? String, "")
+        XCTAssertEqual(posts.last?["likeCount"] as? String, "0")
         let people = try await extract(search, on: page, path: "/search?q=ada&tab=user",
                                        params: ["query": "ada", "tab": "people"], html: """
             <div data-testid="searchScreen">
@@ -94,6 +104,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
                 <div role="link" data-testid="notification-like-1">Old like</div>
               </div>
               <div data-testid="notificationsList-conversations">
+                <div aria-hidden="true"><div role="link" data-testid="notification-like-3">Stale like</div></div>
                 <div role="link" data-testid="notification-reply-2">
                   <a href="/profile/ada.example/post/reply">Reply</a>
                 </div>
@@ -123,6 +134,8 @@ final class SocialCapabilityDOMTests: XCTestCase {
         let following = menu.replacingOccurrences(of: "For you", with: "Following")
         let rows = """
             <div role="navigation"><div><a role="button" aria-label="Reader" href="/@reader">Profile</a></div></div>
+            <aside><article><a href="/@other/note/c-222">1h</a><div class="ProseMirror FeedProseMirror">Outside</div></article></aside>
+            <div role="dialog"><article><a href="/@other/note/c-333">2h</a><div class="ProseMirror FeedProseMirror">Dialog</div></article></div>
             <div role="article">
               <a href="/@writer/note/c-12345">1h</a><div class="ProseMirror FeedProseMirror">A poem</div>
               \(following)
@@ -139,5 +152,171 @@ final class SocialCapabilityDOMTests: XCTestCase {
             XCTAssertEqual(result["viewer"] as? String, "reader")
             XCTAssertEqual((result["items"] as? [Any])?.count, 1)
         }
+    }
+
+    private func check(
+        _ expected: Bool, _ package: CapabilityPackage, _ index: Int, on page: WKWebView,
+        params: [String: String], before: String = "", file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let step = package.manifest.rung2Steps[index]
+        let data = try JSONEncoder().encode(XCTUnwrap(step.locator))
+        var locator = String(decoding: data, as: UTF8.self)
+        for (key, value) in params {
+            locator = locator.replacingOccurrences(of: "{{" + key + "}}", with: value)
+        }
+        let outcome = try await page.callAsyncJavaScript(
+            before + CheckedUIAction.program(for: step),
+            arguments: [
+                "expectedOrigin": try XCTUnwrap(package.manifest.allowedOrigins.first),
+                "locatorJSON": locator, "params": params, "valueText": step.paramName.flatMap { params[$0] } ?? "",
+            ], in: nil, contentWorld: .world(name: "SocialFixture")
+        )
+        XCTAssertEqual(outcome as? Bool, expected, file: file, line: line)
+    }
+
+    func testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation() async throws {
+        let page = page()
+        let origin = "https://www.reddit.com"
+        var params = [
+            "viewerId": "t2_abc", "viewerName": "ada", "handle": "bob", "action": "follow", "profileArea": "main",
+            "subreddit": "rust", "postId": "ab1234", "postTitle": "Sample", "title": "Approved title", "text": "Approved reply",
+        ]
+        let viewer = """
+            <shreddit-app logged-in-user-id="t2_abc"><a href="/user/ada/dashboard/">Ada</a></shreddit-app>
+            """
+        let post = """
+            <shreddit-post id="t3_ab1234" subreddit-name="rust" user-id="t2_abc" post-title="Sample">
+            """
+        let path = "/r/rust/comments/ab1234/"
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        let follow = BuiltInCapabilities.redditUserFollowV1
+        try await load(page, origin: origin, path: "/user/bob/", html: viewer + """
+            <main><a href="/user/bob/">Bob</a><h1>u/sam</h1><button>Follow</button></main>
+            """)
+        try await check(false, follow, 0, on: page, params: params)
+        try await change("document.querySelector('h1').innerText='u/bob'; document.querySelector('button').innerText='Unfollow'")
+        try await check(false, follow, 0, on: page, params: params)
+        try await change("document.querySelector('button').innerText='Follow'")
+        try await check(true, follow, 0, on: page, params: params)
+        try await change("document.querySelector('shreddit-app').setAttribute('logged-in-user-id','t2_other')")
+        try await check(false, follow, 0, on: page, params: params)
+
+        let engage = BuiltInCapabilities.redditPostEngageV1
+        params["action"] = "save"
+        try await load(page, origin: origin, path: path, html: viewer + post + """
+            <shreddit-post-overflow-menu><button>Menu</button></shreddit-post-overflow-menu></shreddit-post>
+            """)
+        try await change("""
+            const menu = document.querySelector('shreddit-post-overflow-menu');
+            const root = menu.attachShadow({mode:'open'});
+            root.innerHTML = '<slot></slot><div id="post-overflow-save"><span role="menuitem">Save</span></div>';
+            const item = root.querySelector('span');
+            menu.querySelector('button').onclick = () => item.textContent = 'Unsave';
+            item.onclick = () => document.body.dataset.saved = '1';
+            """)
+        try await check(true, engage, 1, on: page, params: params)
+        try await check(false, engage, 3, on: page, params: params)
+        try await change("""
+            if (document.body.dataset.saved) throw Error('Unsave was clicked');
+            document.querySelector('shreddit-post-overflow-menu').shadowRoot.querySelector('span').textContent = 'Save';
+            """)
+        try await check(true, engage, 3, on: page, params: params)
+        try await change("""
+            if (!document.body.dataset.saved) throw Error('Save was skipped');
+            document.querySelector('shreddit-post').attachShadow({mode:'open'}).innerHTML =
+              '<button upvote aria-pressed="false">Up</button><button downvote aria-pressed="true">Down</button>';
+            """)
+        params.merge(["action": "upvote", "voteButton": "upvote", "previousState": "none", "pressedBefore": "false"]) { _, new in new }
+        try await check(false, engage, 0, on: page, params: params)
+        params["previousState"] = "downvote"
+        try await check(true, engage, 0, on: page, params: params)
+
+        let comment = BuiltInCapabilities.redditCommentCreateV1
+        try await load(page, origin: origin, path: path, html: viewer + "<main>" + post + """
+            Sample</shreddit-post><shreddit-composer>
+            <div role="textbox" contenteditable="true" name="body">Private draft</div>
+            <button type="submit" slot="submit-button">Comment</button></shreddit-composer></main>
+            """)
+        try await check(false, comment, 2, on: page, params: params)
+        try await change("""
+            const editor = document.querySelector('[name=body]');
+            if (editor.textContent !== 'Private draft') throw Error('Draft lost');
+            editor.textContent = '';
+            """)
+        try await check(true, comment, 2, on: page, params: params)
+        try await check(true, comment, 4, on: page, params: params)
+        try await change("document.querySelector('[name=body]').textContent = 'Restored draft'")
+        try await check(false, comment, 4, on: page, params: params)
+
+        let create = BuiltInCapabilities.redditPostCreateV1
+        try await load(page, origin: origin, path: "/r/rust/submit/", html: viewer + """
+            <r-post-composer-form><input name="subredditName" value="rust"><post-composer-title></post-composer-title>
+            <div slot="editor" contenteditable="true"></div>
+            <r-post-form-submit-button id="submit-post-button"></r-post-form-submit-button></r-post-composer-form>
+            """)
+        try await change("""
+            document.querySelector('post-composer-title').attachShadow({mode:'open'}).innerHTML = '<textarea name="title"></textarea>';
+            document.querySelector('r-post-form-submit-button').attachShadow({mode:'open'}).innerHTML =
+              '<button id="inner-post-submit-button">Post</button>';
+            """)
+        try await check(true, create, 0, on: page, params: params)
+        try await check(true, create, 3, on: page, params: params)
+        try await change("document.querySelector('div[slot]').textContent = 'Draft'")
+        try await check(false, create, 3, on: page, params: params)
+        try await change("document.querySelector('div[slot]').textContent = ''; document.querySelector('input').value = 'swift'")
+        try await check(false, create, 3, on: page, params: params)
+    }
+
+    func testSubstackPreservesDraftsAndRejectsAmbiguousQuotes() async throws {
+        let page = page()
+        let origin = "https://substack.com"
+        let params = ["viewer": "ada", "text": "Approved note", "handle": "bob", "noteId": "123", "action": "like"]
+        let viewer = """
+            <div role="navigation"><div><a role="button" aria-label="Profile" href="/@ada">Ada</a></div></div>
+            """
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(
+                "const box = document.querySelector('#editor');" + script, arguments: [:], in: nil,
+                contentWorld: .world(name: "SocialFixture")
+            )
+        }
+        let create = BuiltInCapabilities.substackNoteCreateV1
+        try await load(page, origin: origin, path: "/", html: viewer + """
+            <div role="dialog"><button aria-label="Create poll">Poll</button><button aria-label="Schedule">Schedule</button>
+            <div id="editor" role="textbox" aria-label="What's on your mind?" contenteditable="true" class="ProseMirror"><p>Draft<br class="ProseMirror-trailingBreak"></p></div>
+            <button>Post</button></div>
+            """)
+        try await check(false, create, 4, on: page, params: params)
+        try await change("""
+            if (box.textContent !== 'Draft') throw Error('Draft lost');
+            box.querySelector('p').firstChild.remove();
+            """)
+        // Simulate a synchronous draft restore in the same call. An
+        // offscreen WebKit view can skip focus events.
+        try await check(false, create, 4, on: page, params: params, before: """
+            const box = document.querySelector('#editor');
+            box.focus = () => { HTMLElement.prototype.focus.call(box); box.textContent = 'Restored'; };
+            """)
+        try await change("""
+            if (box.textContent !== 'Restored') throw Error('Focus restoration lost');
+            delete box.focus; box.blur(); box.innerHTML = '<p><br class="ProseMirror-trailingBreak"></p>';
+            """)
+        try await check(true, create, 4, on: page, params: params)
+        try await check(true, create, 5, on: page, params: params)
+        try await change("box.textContent = 'Changed'")
+        try await check(false, create, 5, on: page, params: params)
+
+        let engage = BuiltInCapabilities.substackNoteEngageV1
+        try await load(page, origin: origin, path: "/@bob/note/c-123", html: viewer + """
+            <article><a href="/@bob/note/c-123">Note</a><button aria-label="Like">Like</button></article>
+            """)
+        try await check(true, engage, 0, on: page, params: params)
+        try await change("""
+            document.body.insertAdjacentHTML('beforeend',
+              '<article><a href="/@eve/note/c-456">Quote</a><a href="/@bob/note/c-123">Source</a><button aria-label="Like">Like</button></article>');
+            """)
+        try await check(false, engage, 0, on: page, params: params)
     }
 }

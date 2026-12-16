@@ -34,24 +34,24 @@
   ],
   "rung2Steps": [
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "button[{{voteButton}}][aria-pressed=\"{{pressedBefore}}\"]",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]"
       },
       "settleMs": 700,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst up = one(post.shadowRoot, 'button[upvote]');\nconst down = one(post.shadowRoot, 'button[downvote]');\nif (!isActionVisible(up) || !isActionVisible(down) || up.disabled || down.disabled) return false;\nconst state = { 'true/false': 'upvote', 'false/true': 'downvote', 'false/false': 'none' }\n  [up.getAttribute('aria-pressed') + '/' + down.getAttribute('aria-pressed')];\nreturn !!state && state === params.previousState && target === (params.voteButton === 'upvote' ? up : down);",
       "whenEquals": "vote",
       "whenParam": "branch"
     },
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "button:not(faceplate-menu *)",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"] shreddit-post-overflow-menu"
       },
       "settleMs": 250,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst menu = one(post, 'shreddit-post-overflow-menu');\nconst item = one(menu?.shadowRoot, '#post-overflow-save [role=\"menuitem\"]');\nconst allowed = params.action === 'save' ? ['save'] : ['unsave', 'remove from saved'];\nconst label = text(item?.getAttribute('aria-label')).toLowerCase();\nif (!item || item.getAttribute('aria-disabled') === 'true' ||\n    !allowed.includes(text(item.textContent).toLowerCase()) || (label && !allowed.includes(label))) return false;\nreturn target === one(menu, 'button:not(faceplate-menu *)');",
       "whenEquals": "save",
       "whenParam": "branch"
     },
@@ -67,13 +67,13 @@
       "whenParam": "branch"
     },
     {
-      "kind": "click",
+      "kind": "checked_click",
       "locator": {
         "cssSelector": "#post-overflow-save [role=\"menuitem\"]",
-        "matchIndex": "0",
         "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"] shreddit-post-overflow-menu"
       },
       "settleMs": 700,
+      "targetCheckJS": "const one = (root, selector) => {\n  const matches = root?.querySelectorAll(selector);\n  return matches?.length === 1 ? matches[0] : null;\n};\nconst text = s => String(s ?? '').trim().replace(/\\s+/g, ' ');\nconst app = one(document, 'shreddit-app[logged-in-user-id]');\nif (!app || app.getAttribute('logged-in-user-id') !== params.viewerId || app.getAttribute('user-logged-in') === 'false' ||\n    Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"], [aria-modal=\"true\"]')).some(isActionVisible)) return false;\nconst route = location.pathname.match(/^\\/r\\/(\\w+)\\/comments\\/([a-z0-9]+)(?:\\/[\\w-]*)?\\/?$/i);\nconst post = one(document, 'shreddit-post[id=\"t3_' + CSS.escape(params.postId) + '\"]');\nif (!route || route[1].toLowerCase() !== params.subreddit.toLowerCase() || route[2] !== params.postId ||\n    !isActionVisible(post) || post.getAttribute('user-id') !== params.viewerId ||\n    post.getAttribute('subreddit-name')?.toLowerCase() !== params.subreddit.toLowerCase() ||\n    text(post.getAttribute('post-title')) !== params.postTitle) return false;\nconst menu = one(post, 'shreddit-post-overflow-menu');\nconst item = one(menu?.shadowRoot, '#post-overflow-save [role=\"menuitem\"]');\nconst allowed = params.action === 'save' ? ['save'] : ['unsave', 'remove from saved'];\nconst label = text(item?.getAttribute('aria-label')).toLowerCase();\nif (!item || item.getAttribute('aria-disabled') === 'true' ||\n    !allowed.includes(text(item.textContent).toLowerCase()) || (label && !allowed.includes(label))) return false;\nreturn target === item;",
       "whenEquals": "save",
       "whenParam": "branch"
     }

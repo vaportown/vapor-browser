@@ -214,7 +214,7 @@ vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"
 
 An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
 
-For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` opens the Replies tab. It reads the visible list. The All tab can stay in the page while hidden.
+For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` checks the network response first. If it needs the page, it opens Replies and reads the visible list. The All tab can stay in the page while hidden.
 
 Use `op prepare` to review who is signed in, what will change, and where. Use `op confirm` with the plan ID only after the person approves the change.
 

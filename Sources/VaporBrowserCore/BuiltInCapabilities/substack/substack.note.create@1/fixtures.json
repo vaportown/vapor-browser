@@ -70,6 +70,7 @@
       "domReadback": {
         "blocked": false,
         "expectedViewer": "reader",
+        "fresh": true,
         "noteId": "10234",
         "origin": "https://substack.com",
         "pathname": "/",
@@ -93,6 +94,7 @@
       "domReadback": {
         "blocked": false,
         "expectedViewer": "reader",
+        "fresh": false,
         "noteId": null,
         "origin": "https://substack.com",
         "pathname": "/home",
@@ -116,9 +118,34 @@
       "domReadback": {
         "blocked": true,
         "expectedViewer": "reader",
+        "fresh": true,
         "noteId": "10234",
         "origin": "https://substack.com",
         "pathname": "/home",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "matching_text_on_old_note",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "blocked": false,
+        "expectedViewer": "reader",
+        "fresh": false,
+        "noteId": "10234",
+        "origin": "https://substack.com",
+        "pathname": "/",
         "signedOut": false,
         "viewer": "reader"
       },

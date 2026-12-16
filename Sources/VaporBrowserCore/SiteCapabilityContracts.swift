@@ -438,6 +438,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         case scroll
         case click
         case fill
+        case checkedClick = "checked_click"
+        case checkedFill = "checked_fill"
         case press
         case attachFiles = "attach_files"
         case repeatGroup = "repeat_group"
@@ -447,6 +449,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     /// Relative path template (`/{{param}}`) for `.navigate`.
     public let pathTemplate: String?
     public let locator: SemanticLocator?
+    /// Synchronous predicate on the resolved target, evaluated immediately before a confirmed write.
+    public let targetCheckJS: String?
     /// Parameter name whose string value fills `.fill`, dynamic scroll count, multi-item `.click`, or `.repeatGroup` array iteration.
     public let paramName: String?
     /// Literal text for `.fill` or key name for `.press` or direction (`down`/`up`) for `.scroll`.
@@ -475,6 +479,7 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         kind: Kind,
         pathTemplate: String? = nil,
         locator: SemanticLocator? = nil,
+        targetCheckJS: String? = nil,
         paramName: String? = nil,
         value: String? = nil,
         count: Int? = nil,
@@ -492,6 +497,7 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.kind = kind
         self.pathTemplate = pathTemplate
         self.locator = locator
+        self.targetCheckJS = targetCheckJS
         self.paramName = paramName
         self.value = value
         self.count = count
@@ -984,7 +990,9 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             throw SiteCapabilityProblem("Capability '\(id)' exceeds the 32-step UI macro ceiling.")
         }
         for step in rung2Steps {
-            try Self.validateStep(step, capability: id, parametersByName: parametersByName)
+            try Self.validateStep(
+                step, capability: id, parametersByName: parametersByName, allowChecked: safety == .writeConfirmed
+            )
         }
     }
 
@@ -1014,8 +1022,12 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         _ step: CapabilityUIStep,
         capability id: CapabilityId,
         parametersByName: [String: CapabilityParamSpec],
-        allowRepeatGroup: Bool = true
+        allowRepeatGroup: Bool = true,
+        allowChecked: Bool = false
     ) throws {
+        if step.targetCheckJS != nil, step.kind != .checkedClick && step.kind != .checkedFill {
+            throw SiteCapabilityProblem("Only checked clicks and fills can specify targetCheckJS on '\(id)'.")
+        }
         if let matchIndex = step.locator?.matchIndex {
             guard SemanticLocator.isValidMatchIndex(matchIndex) else {
                 throw SiteCapabilityProblem(
@@ -1035,6 +1047,20 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             }
             guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
                 throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
+            }
+        case .checkedClick, .checkedFill:
+            func hasText(_ value: String?) -> Bool {
+                value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            }
+            guard allowChecked, allowRepeatGroup, step.suppressFilePicker != true,
+                  let script = step.targetCheckJS, hasText(script), script.utf8.count <= 16_384,
+                  let locator = step.locator, hasText(locator.scopeSelector), locator.matchIndex == nil,
+                  [locator.testId, locator.elementId, locator.ariaLabel, locator.placeholder].allSatisfy({ $0 == nil }),
+                  (hasText(locator.cssSelector) && locator.role == nil && locator.name == nil) ||
+                      (locator.cssSelector == nil && hasText(locator.role) && hasText(locator.name)),
+                  step.kind == .checkedFill ? hasText(step.paramName) || step.value != nil : step.paramName == nil
+            else {
+                throw SiteCapabilityProblem("A checked action on '\(id)' needs a confirmed write, a scoped locator, and a target check up to 16 KiB.")
             }
         case .click:
             guard step.locator?.isNonEmpty == true else {
