@@ -51,16 +51,21 @@ package struct PageCondition {
         """
     }
 
+    // Leave time for one last WebKit reply, even at the 100 ms minimum.
+    package static func nextCheck(after now: ContinuousClock.Instant,
+                                  until deadline: ContinuousClock.Instant) -> ContinuousClock.Instant? {
+        let last = deadline - .milliseconds(20)
+        return now < last ? min(now + .milliseconds(100), last) : nil
+    }
+
     package func wait(in view: WKWebView, until deadline: ContinuousClock.Instant,
                       validate: () throws -> Void) async throws -> Bool {
         let key = UUID().uuidString
         let (signals, sender) = AsyncStream<Signal>.makeStream()
         let clock = ContinuousClock()
         let timer = Task {
-            // Leave time for one last WebKit reply, even at the 100 ms minimum.
-            let lastCheck = deadline - .milliseconds(20)
-            while clock.now < lastCheck {
-                try await clock.sleep(until: min(clock.now + .milliseconds(100), lastCheck))
+            while let next = Self.nextCheck(after: clock.now, until: deadline) {
+                try await clock.sleep(until: next)
                 sender.yield(.check)
             }
             try await clock.sleep(until: deadline)

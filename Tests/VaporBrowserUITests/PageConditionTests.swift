@@ -49,12 +49,23 @@ final class PageConditionTests: XCTestCase {
         XCTAssertEqual(current as? String, "Gone")
     }
 
+    func testMinimumWaitSchedulesAProbeBeforeTheDeadline() {
+        let start = ContinuousClock.now
+        let deadline = start + .milliseconds(100)
+        let last = start + .milliseconds(80)
+        XCTAssertEqual(PageCondition.nextCheck(after: start, until: deadline), last)
+        XCTAssertEqual(PageCondition.nextCheck(after: start + .milliseconds(15), until: deadline), last)
+        XCTAssertNil(PageCondition.nextCheck(after: last, until: deadline))
+        XCTAssertNil(PageCondition.nextCheck(after: deadline, until: deadline))
+        XCTAssertEqual(PageCondition.nextCheck(after: start, until: start + .seconds(2)), deadline)
+    }
+
     func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {
         let view = try await page()
         var update: Task<Void, Error>?
-        // The minimum timeout also needs a fallback check. Queue a property
-        // change after the first query. It fires no mutation or input event.
-        let checked = try await PageCondition(selector: ":checked", text: nil).wait(in: view, until: .now + .milliseconds(100)) {
+        // The property change after the first query fires no mutation or input
+        // event. Do not require a particular round-trip time from WebKit here.
+        let checked = try await PageCondition(selector: ":checked", text: nil).wait(in: view, until: .now + .seconds(3)) {
             if update == nil {
                 update = Task { @MainActor in
                     _ = try await view.evaluateJavaScript("document.querySelector('input').checked = true")
