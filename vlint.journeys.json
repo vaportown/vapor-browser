@@ -101,6 +101,24 @@
         {
           "action": "Start a selection for a draft, try an input field, then press Escape.",
           "expect": "Use in prompt ignores input fields. Cancellation leaves the draft without a selection."
+        },
+        {
+          "action": "Try Add React on a page without named components.",
+          "expect": "The person can send the element alone."
+        },
+        {
+          "action": "Choose Add React on Export report in a narrow window.",
+          "expect": "Review the nearest component, its parent, and a filename without a directory.",
+          "image": "react-review-560.png"
+        },
+        {
+          "action": "Remove the components, widen the window, and add them again.",
+          "expect": "The preview follows the choice without moving the page.",
+          "image": "react-review-1040.png"
+        },
+        {
+          "action": "Change the element or its owner during review, then choose Use in prompt.",
+          "expect": "The selection needs another review. The draft receives only the approved version."
         }
       ],
       "run": [
@@ -109,6 +127,8 @@
       ],
       "sources": [
         "Sources/VaporBrowserCore/BrowserPickedElement.swift",
+        "Sources/VaporBrowserCore/BrowserReactContext.swift",
+        "Sources/VaporBrowserUI/ReactElementContext.swift",
         "Sources/VaporBrowserUI/BrowserElementPicker.swift",
         "Sources/VaporBrowserUI/ElementPickDocument.swift",
         "Sources/VaporBrowserUI/HandoffFooter.swift",

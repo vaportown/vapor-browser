@@ -43,6 +43,16 @@ package struct ElementPickDocument {
         try await query(pin ? "pin" : "hover", at: point)
     }
 
+    struct StaleSelection: Error {}
+
+    /// The page can supply a hint but cannot select or confirm a node.
+    func inspectReact(for hit: Hit) async throws -> BrowserReactContext? {
+        guard try await query("review") == hit else { throw StaleSelection() }
+        let context = await ReactElementContext.read(in: view, selector: hit.element.selector)
+        guard try await query("review") == hit else { throw StaleSelection() }
+        return context
+    }
+
     func approved() async throws -> Hit? {
         try await query("approve")
     }
@@ -162,7 +172,7 @@ package struct ElementPickDocument {
         if (action === "stop") { globalThis.vaporStopPick(); return null; }
         if (doc !== document || address !== location.href || doc.fullscreenElement)
             throw Error("The page changed.");
-        if (action === "approve") {
+        if (action === "approve" || action === "review") {
             if (!pinned || observer.takeRecords().length) return null;
             ({x, y} = pinned);
         } else if (action === "pin") { pinned = null; observer.disconnect(); }
@@ -184,9 +194,9 @@ package struct ElementPickDocument {
             pinned = {x, y, el, json};
             observer.observe(el, {subtree:true, attributes:true, childList:true, characterData:true});
         }
-        if (action === "approve") {
+        if (action === "approve" || action === "review") {
             if (pinned.el !== el || pinned.json !== json) return null;
-            remember(el, element);
+            if (action === "approve") remember(el, element);
         }
         return json;
     };

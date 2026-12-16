@@ -18,6 +18,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     static let maxMessageLines = 6
     static let maxNoticeLines = 4
+    private static let pickLines = 6
 
     private enum Metrics {
         static let horizontalPadding: CGFloat = 16
@@ -70,6 +71,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     let linkCloseButton: BrowserActionButton
     let openExternalButton: BrowserActionButton
     let openLinkButton: BrowserActionButton
+    let reactButton = BrowserActionButton(title: "Add React")
+    var onReact: (() -> Void)?
     let phoneButton = BrowserActionButton(title: "iPhone")
     let cancelButton: BrowserActionButton
     let doneButton: BrowserActionButton
@@ -165,6 +168,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             (openExternalButton, #selector(handleOpenExternalClick)),
             (openLinkButton, #selector(handleOpenLinkClick)),
             (phoneButton, #selector(handlePhoneClick)),
+            (reactButton, #selector(handleReactClick)),
             (cancelButton, #selector(handleCancelClick)),
             (doneButton, #selector(handleDoneClick)),
             (linkOpenButton, #selector(handleLinkOpenClick)),
@@ -178,7 +182,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkCloseButton,
-                     linkOpenButton, openExternalButton, phoneButton, openLinkButton, cancelButton, doneButton] as [NSView] {
+                     linkOpenButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
         }
@@ -207,7 +211,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     private var visibleActions: [BrowserActionButton] {
-        [openExternalButton, phoneButton, openLinkButton, cancelButton, doneButton].filter { !$0.isHidden }
+        [openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton].filter { !$0.isHidden }
     }
 
     /// The height `label` needs at `width`, capped at `maxLines`, and whether the cap cut it.
@@ -224,9 +228,14 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         return (ceil(min(measured, limit)), measured > limit + 0.5)
     }
 
+    private func actionWidth(_ button: BrowserActionButton) -> CGFloat {
+        // Switching between Add and Remove must leave the web view in place.
+        button === reactButton ? 132 : button.intrinsicContentSize.width
+    }
+
     private var actionsWidth: CGFloat {
         let actions = visibleActions
-        return actions.reduce(0) { $0 + $1.intrinsicContentSize.width }
+        return actions.reduce(0) { $0 + actionWidth($1) }
             + CGFloat(max(0, actions.count - 1)) * Metrics.buttonSpacing
     }
 
@@ -250,7 +259,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private func candidate(width: CGFloat, besideActions: Bool, textWidth: CGFloat) -> Plan {
         let actions = actionsWidth
         let (message, messageCut) = Self.height(of: messageLabel, width: textWidth, maxLines: Self.maxMessageLines)
-        let (notice, noticeCut) = Self.height(of: noticeLabel, width: textWidth, maxLines: Self.maxNoticeLines)
+        let (notice, noticeCut) = Self.height(of: noticeLabel, width: textWidth, maxLines: noticeLabel.maximumNumberOfLines)
         let subtitleSize = subtitleLabel.intrinsicContentSize
         let subtitle = ceil(subtitleSize.height)
         // Below the text, the profile line shares the actions' row when it fits there whole.
@@ -266,7 +275,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         if isPicking, let font = noticeLabel.font {
             let column = ("M" as NSString).size(withAttributes: [.font: font]).width
             let lineCount = 1 + ceil(CGFloat(BrowserPickedElement.selectorLimit) * column / textWidth)
-            let lines = min(CGFloat(Self.maxNoticeLines), lineCount)
+            let extra = ceil(CGFloat(BrowserReactContext.maxDescription) * column / textWidth)
+            let lines = min(CGFloat(Self.pickLines), lineCount + extra)
             let reserve = ceil(NSLayoutManager().defaultLineHeight(for: font) * lines) + 4
             block += max(0, reserve - notice)
         }
@@ -360,7 +370,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             : below + Metrics.stackGap
         var x = width - pad
         for button in visibleActions.reversed() {
-            let buttonWidth = button.intrinsicContentSize.width
+            let buttonWidth = actionWidth(button)
             x -= buttonWidth
             place(button, NSRect(x: x, y: actionsY, width: buttonWidth, height: Metrics.buttonHeight))
             x -= Metrics.buttonSpacing
@@ -425,6 +435,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         hideLinkEntry()
         isPicking = true
         updateMessage(message ?? "Select an element")
+        noticeLabel.maximumNumberOfLines = Self.pickLines
         noticeLabel.lineBreakMode = .byCharWrapping
         doneButton.setLabel(forPrompt ? "Use in prompt" : "Send selection")
         doneButton.keyEquivalent = ""
@@ -432,12 +443,18 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         observeSelection(nil)
     }
 
-    func observeSelection(_ selection: BrowserPickedElement?, hint: String? = nil) {
+    func observeSelection(_ selection: BrowserPickedElement?, hint: String? = nil,
+                          react: BrowserReactContext? = nil, unavailable: Bool = false) {
         guard isPicking else { return }
         hasSelection = selection != nil
+        reactButton.isEnabled = hasSelection && !unavailable
+        reactButton.setLabel(react == nil ? "Add React" : "Remove React")
+        reactButton.toolTip = react == nil ? "Look for component names and a source location on this page" :
+            "Keep only the element description and selector"
         noticeLabel.textColor = selection == nil ? BrowserSurface.muted : BrowserSurface.ink
         if let selection {
-            noticeLabel.stringValue = "\(selection.summary)\n\(selection.selector)"
+            let detail = unavailable ? "No named React components found." : react?.description
+            noticeLabel.stringValue = [selection.summary, selection.selector, detail].compactMap { $0 }.joined(separator: "\n")
         } else {
             noticeLabel.stringValue = hint ?? "Click an element to review it.\nUse the arrow keys to move and Space to select."
         }
@@ -463,6 +480,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         isBrowsing = false
         if isPicking {
             isPicking = false
+            noticeLabel.maximumNumberOfLines = Self.maxNoticeLines
             hasSelection = false
             noticeLabel.stringValue = Self.webAuthnNotice
             noticeLabel.lineBreakMode = .byWordWrapping
@@ -502,6 +520,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let showNotice = active && !isPicking && isWebAuthnBlocked
         noticeLabel.isHidden = !showNotice && !isPicking
         openExternalButton.isHidden = !showNotice || webAuthnNotice == .needsPerson
+        reactButton.isHidden = !isPicking
         phoneButton.isHidden = onPhone == nil || !isHandoffActive || isPicking || editing || !openExternalButton.isHidden
         phoneButton.keyEquivalent = sharing ? "\u{1b}" : ""
         phoneButton.keyEquivalentModifierMask = []
@@ -598,6 +617,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     @objc private func handleOpenLinkClick() {
         showLinkEntry()
+    }
+
+    @objc private func handleReactClick() {
+        guard isPicking, reactButton.isEnabled, !reactButton.isHidden else { return }
+        onReact?()
     }
 
     @objc private func handlePhoneClick() {

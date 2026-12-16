@@ -222,16 +222,141 @@ final class BrowserElementPickerTests: XCTestCase {
         XCTAssertFalse(footer.doneButton.isHidden)
     }
 
+    func testReactNamesAreReviewedAndCannotSurviveAChangedOwner() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 442),
+                                       styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let page = WKWebView(frame: .zero, configuration: config)
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/reports"))
+        let footer = installHandoffContentView(in: window, webView: page, profile: "work",
+                                              initialMessage: "Select a control.", initialURL: url)
+        let session = HandoffSession(window: window, footer: footer) {
+            HandoffResult(status: $0, tabId: "tab_fixture", url: "", title: "")
+        }
+        defer { session.tearDown(); page.stopLoading(); window.close() }
+        window.showOffscreen()
+        let parent = try XCTUnwrap(window.contentView)
+        let loaded = expectation(description: "Report loaded")
+        let navigation = PageLoad(loaded)
+        page.navigationDelegate = navigation
+        page.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.html)
+        await fulfillment(of: [loaded], timeout: 5)
+        _ = try await page.evaluateJavaScript(#"""
+            const button = document.getElementById('export');
+            window.reads = 0;
+            const owner = { type: { render: function ExportButton() { window.reads++ } },
+                            return: { type: { type: function Report() {} } } };
+            const fiber = {stateNode:button, type:'button', return:owner,
+                           _debugSource:{fileName:'/private/src/ExportButton.tsx', lineNumber:17, columnNumber:8},
+                           get memoizedProps(){ window.reads++; return {private:'ignored'}; }};
+            button.__reactFiber$sample = fiber;
+            true
+            """#)
+        session.begin(message: "Which export button should change?")
+        try session.beginElementPick(in: page, message: nil, forPrompt: true)
+        parent.layoutSubtreeIfNeeded()
+        let picker = try XCTUnwrap(parent.subviews.compactMap { $0 as? BrowserElementPicker }.first)
+        XCTAssertFalse(footer.reactButton.isEnabled)
+        // A page with no React instance, a cycle, or an accessor for
+        // the instance must leave the DOM-only action available.
+        for setup in [
+            "delete button.__reactFiber$sample",
+            "button.__reactFiber$sample = {stateNode:button, type:'button'}; button.__reactFiber$sample.return = button.__reactFiber$sample",
+            "Object.defineProperty(button, '__reactFiber$sample', { configurable: true, get() { window.reads++; return fiber; } })",
+        ] {
+            _ = try await page.evaluateJavaScript(setup + "; true")
+            try await aim("#export", in: page, picker: picker, pin: true)
+            try await wait { picker.selected != nil }
+            try activate(footer.reactButton)
+            try await wait { footer.doneButton.isEnabled }
+            XCTAssertNil(picker.react)
+            XCTAssertFalse(footer.reactButton.isEnabled)
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("No named React components found."))
+        }
+        _ = try await page.evaluateJavaScript("delete button.__reactFiber$sample; button.__reactFiber$sample = fiber; true")
+        for width in [560, 1040] {
+            window.setContentSize(NSSize(width: CGFloat(width), height: 442))
+            parent.layoutSubtreeIfNeeded()
+            let previousPage = page.frame
+            try await aim("#export", in: page, picker: picker, pin: true)
+            try await wait { picker.selected != nil }
+            XCTAssertNil(picker.react)
+            try activate(footer.reactButton)
+            try await wait { footer.doneButton.isEnabled }
+            XCTAssertEqual(picker.react?.components, ["ExportButton", "Report"])
+            XCTAssertEqual(picker.react?.source, "ExportButton.tsx:17:8")
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("ExportButton ← Report"))
+            XCTAssertFalse(footer.noticeLabel.stringValue.contains("private"))
+            parent.layoutSubtreeIfNeeded()
+            XCTAssertEqual(page.frame, previousPage)
+            XCTAssertTrue(footer.bounds.contains(footer.reactButton.frame))
+            XCTAssertFalse(footer.reactButton.frame.intersects(footer.noticeLabel.frame))
+            XCTAssertFalse(footer.reactButton.frame.intersects(footer.cancelButton.frame))
+            try await capture(page: page, footer: footer, picker: picker, name: "react-review-\(width).png")
+            try activate(footer.reactButton)
+            XCTAssertNil(picker.react)
+            XCTAssertFalse(footer.noticeLabel.stringValue.contains("Report"))
+        }
+        try activate(footer.reactButton)
+        try await wait { picker.react != nil }
+        // A mutation invalidates the review but the person can select again.
+        _ = try await page.evaluateJavaScript("button.dataset.version = 'new'; true")
+        try activate(footer.doneButton)
+        try await wait { picker.selected == nil || !session.isPickingElement }
+        XCTAssertNil(session.pickedElement)
+        XCTAssertTrue(session.isPickingElement)
+        guard session.isPickingElement else { return }
+        try await aim("#export", in: page, picker: picker, pin: true)
+        try await wait { picker.selected != nil }
+        try activate(footer.reactButton)
+        try await wait { picker.react != nil }
+        _ = try await page.evaluateJavaScript("owner.type = function OtherButton() {}; true")
+        try activate(footer.doneButton)
+        try await wait { picker.selected == nil }
+        XCTAssertNil(session.pickedElement)
+        XCTAssertFalse(footer.doneButton.isEnabled)
+        XCTAssertTrue(session.isPickingElement)
+        _ = try await page.evaluateJavaScript(#"""
+            fiber._debugSource = null;
+            fiber._debugStack = {stack:"OtherButton@https://example.invalid/src/Button.jsx:19:4"};
+            Object.defineProperty(owner.type, 'displayName', { get() { window.reads++; return 'Bad'; } });
+            true
+            """#)
+        try await aim("#export", in: page, picker: picker, pin: true)
+        try await wait { picker.selected != nil }
+        try activate(footer.reactButton)
+        try await wait { picker.react != nil }
+        try activate(footer.doneButton)
+        try await wait { !session.isPickingElement }
+        let selected = try XCTUnwrap(session.pickedElement)
+        XCTAssertEqual(selected.react?.components, ["OtherButton", "Report"])
+        XCTAssertEqual(selected.react?.source, "Button.jsx:19:4")
+        let counts = try await page.evaluateJavaScript("[window.reads, window.clicks]") as? [Int]
+        XCTAssertEqual(counts, [0, 0])
+        let current = await ElementPickDocument.stillSelected(selected, in: page)
+        XCTAssertTrue(current)
+        let data = String(decoding: try JSONEncoder().encode(selected), as: UTF8.self)
+        for text in ["example.invalid", "src/", "private", "memoizedProps", "Bad"] {
+            XCTAssertFalse(data.contains(text))
+        }
+    }
+
     func testLongSelectorFitsReviewWithoutMovingThePage() throws {
         NativeTestApplication.start()
         let footer = HandoffFooterView(profile: "work", initialMessage: "Choose a button.")
         let selector = "body" + String(repeating: ">div:nth-child(1234)", count: 9) + ">button"
         let element = try BrowserPickedElement(tag: "button", role: "button", selector: selector, label: "Export report")
+        let context = try JSONDecoder().decode(BrowserReactContext.self, from: Data(
+            #"{"components":["ExportSelectedReportForActiveProject","ActivityReportList","Workspace"],"source":"ExportSelectionButton.tsx:107:13"}"#.utf8
+        ))
         for width in [560, 900, 1280, 1520] {
             footer.beginPicking(message: nil, forPrompt: false)
             let initial = footer.fittingHeight(forWidth: CGFloat(width))
             footer.frame = NSRect(x: 0, y: 0, width: CGFloat(width), height: initial)
-            footer.observeSelection(element)
+            footer.observeSelection(element, react: context)
             footer.layoutSubtreeIfNeeded()
             XCTAssertEqual(footer.fittingHeight(forWidth: CGFloat(width)), initial)
             let text = footer.noticeLabel
@@ -241,6 +366,7 @@ final class BrowserElementPickerTests: XCTestCase {
             XCTAssertTrue(footer.bounds.contains(text.frame))
             XCTAssertFalse(text.frame.intersects(footer.doneButton.frame))
             XCTAssertTrue(text.stringValue.contains(selector))
+            XCTAssertTrue(text.stringValue.contains(context.description))
         }
     }
 
