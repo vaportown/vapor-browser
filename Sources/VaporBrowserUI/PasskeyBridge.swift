@@ -407,7 +407,8 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     })();
     if (!hint || !delegated) return delegated;
     // A page offering other sign-in choices needs no extra prompt.
-    const choices = 'a[href],button,summary,textarea,select,input:not([type="hidden"]),[role="button"],[role="link"]';
+    const choices = 'a[href],button,summary,textarea,select,input:not([type="hidden"]),' +
+      '[role="button"],[role="link"],[role="textbox"][tabindex],[contenteditable]:not([contenteditable="false" i])';
     for (const action of document.querySelectorAll(choices)) {
       if (action.matches(':disabled') || action.closest('[inert],[aria-disabled="true"]')) continue;
       const bounds = action.getBoundingClientRect();

@@ -294,6 +294,7 @@ final class HandoffLayoutTests: XCTestCase {
             window.contentView?.layoutSubtreeIfNeeded()
             XCTAssertFalse(footer.backButton.isHidden)
             XCTAssertTrue(footer.noticeLabel.stringValue.contains("Back (⌘[)"))
+            XCTAssertTrue(footer.noticeLabel.stringValue.contains("If this step repeats, choose Cancel."))
             footer.navigationSuspended = true
             XCTAssertTrue(footer.backButton.isHidden)
             XCTAssertTrue(footer.noticeLabel.isHidden)

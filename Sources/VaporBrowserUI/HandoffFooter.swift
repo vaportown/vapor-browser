@@ -590,9 +590,9 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             noticeLabel.stringValue = Self.noticeText(webAuthnNotice) + back
         } else if showNotice {
             let action = canGoBack && onBack != nil && allowsNavigation
-                ? "Choose Back (⌘[) to look for another sign-in option."
-                : "If sign-in stalls, reload (⌘R) or cancel."
-            noticeLabel.stringValue = "Passkeys work on the main page only. This page embeds a passkey step. " + action
+                ? "Try Back (⌘[) for another sign-in option."
+                : "If sign-in stalls, reload (⌘R)."
+            noticeLabel.stringValue = "Passkeys work on the main page only. " + action + " If this step repeats, choose Cancel."
         }
         noticeLabel.isHidden = !showNotice && !isPicking
         onNavigationChange?(allowsNavigation)

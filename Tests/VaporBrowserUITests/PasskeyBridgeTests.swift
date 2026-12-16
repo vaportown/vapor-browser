@@ -755,6 +755,8 @@ final class PasskeyBridgeTests: XCTestCase {
             ("<button disabled>Continue</button>", true),
             ("<details><summary>Other sign-in options</summary></details>", false),
             ("<textarea></textarea>", false),
+            ("<div role='textbox' contenteditable>Verification code</div>", false),
+            ("<div contenteditable='false'>Wait for sign-in</div>", true),
             ("<span role='link' tabindex='0'>Try another way</span>", false)
         ] {
             let result = try await silentFrame("""
