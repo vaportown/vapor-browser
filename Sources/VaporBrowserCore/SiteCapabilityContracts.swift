@@ -379,6 +379,8 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
     public let cssSelector: String?
     /// Optional container CSS selector limiting lookup to visible matching scope roots (topmost first).
     public let scopeSelector: String?
+    /// Optional ordinal selector among visible matches (`"0"`..`"99"`, `"last"`, or `"{{index}}"`/`"{{index1}}"` inside a `repeat_group`).
+    public let matchIndex: String?
 
     public init(
         testId: String? = nil,
@@ -388,7 +390,8 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
         ariaLabel: String? = nil,
         placeholder: String? = nil,
         cssSelector: String? = nil,
-        scopeSelector: String? = nil
+        scopeSelector: String? = nil,
+        matchIndex: String? = nil
     ) {
         self.testId = testId
         self.elementId = elementId
@@ -398,6 +401,7 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
         self.placeholder = placeholder
         self.cssSelector = cssSelector
         self.scopeSelector = scopeSelector
+        self.matchIndex = matchIndex
     }
 
     public var isNonEmpty: Bool {
@@ -405,6 +409,24 @@ public struct SemanticLocator: Codable, Equatable, Sendable {
             guard let value = $0 else { return false }
             return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
+    }
+
+    public static func isValidMatchIndex(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed == raw, !raw.isEmpty else { return false }
+        if raw == "last" || raw == "{{index}}" || raw == "{{index1}}" {
+            return true
+        }
+        return isCanonicalMatchOrdinal(raw)
+    }
+
+    public static func isCanonicalMatchOrdinal(_ raw: String) -> Bool {
+        if raw == "0" { return true }
+        let bytes = Array(raw.utf8)
+        guard (1...2).contains(bytes.count), (49...57).contains(bytes[0]) else {
+            return false
+        }
+        return bytes.dropFirst().allSatisfy { (48...57).contains($0) }
     }
 }
 
@@ -994,6 +1016,18 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         parametersByName: [String: CapabilityParamSpec],
         allowRepeatGroup: Bool = true
     ) throws {
+        if let matchIndex = step.locator?.matchIndex {
+            guard SemanticLocator.isValidMatchIndex(matchIndex) else {
+                throw SiteCapabilityProblem(
+                    "SemanticLocator matchIndex '\(matchIndex)' on '\(id)' must be 'last', an integer 0..99, or '{{index}}'/ '{{index1}}'."
+                )
+            }
+            if matchIndex.contains("{{"), allowRepeatGroup {
+                throw SiteCapabilityProblem(
+                    "SemanticLocator matchIndex '\(matchIndex)' on '\(id)' can use repeat placeholders only inside a repeat_group."
+                )
+            }
+        }
         switch step.kind {
         case .navigate:
             guard allowRepeatGroup else {

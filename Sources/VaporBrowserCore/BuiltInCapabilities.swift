@@ -82,6 +82,17 @@ public enum BuiltInCapabilities {
     public static var linkedInCompanyPostsReadV1: CapabilityPackage { requirePackage("linkedin.company.posts.read@1") }
     public static var linkedInSavedReadV1: CapabilityPackage { requirePackage("linkedin.saved.read@1") }
 
+    public static var blueskyFeedReadV1: CapabilityPackage { requirePackage("bluesky.feed.read@1") }
+    public static var blueskyPostReadV1: CapabilityPackage { requirePackage("bluesky.post.read@1") }
+    public static var blueskyProfileReadV1: CapabilityPackage { requirePackage("bluesky.profile.read@1") }
+    public static var blueskySearchReadV1: CapabilityPackage { requirePackage("bluesky.search.read@1") }
+    public static var blueskyNotificationsReadV1: CapabilityPackage { requirePackage("bluesky.notifications.read@1") }
+    public static var blueskyPostCreateV1: CapabilityPackage { requirePackage("bluesky.post.create@1") }
+    public static var blueskyThreadCreateV1: CapabilityPackage { requirePackage("bluesky.thread.create@1") }
+    public static var blueskyPostEngageV1: CapabilityPackage { requirePackage("bluesky.post.engage@1") }
+    public static var blueskyUserFollowV1: CapabilityPackage { requirePackage("bluesky.user.follow@1") }
+    public static var blueskyPostDeleteV1: CapabilityPackage { requirePackage("bluesky.post.delete@1") }
+
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }
 

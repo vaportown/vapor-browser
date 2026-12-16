@@ -1,0 +1,73 @@
+{
+  "allowedOrigins": [
+    "https://bsky.app"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.notifications.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/notifications",
+  "id": "bluesky.notifications.read@1",
+  "parameters": [
+    {
+      "allowedValues": [
+        "all",
+        "mentions"
+      ],
+      "defaultValue": "all",
+      "name": "filter",
+      "required": false,
+      "summary": "Notification filter: all or mentions (mentions, replies, and quotes).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of notifications to return (1 to 100).",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [
+      "https://public.api.bsky.app",
+      "https://api.bsky.app"
+    ],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[data-testid='notificationsScreen']"
+        },
+        "settleMs": 800,
+        "timeoutMs": 8000
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "/xrpc/app.bsky.notification.listNotifications"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  return m ? decodeURIComponent(m[1]).toLowerCase() : '';\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\nconst deadline = Date.now() + 4500;\nwhile (Date.now() < deadline) {\n  if (document.querySelector('[data-testid=\"notificationsScreen\"]')) break;\n  await new Promise((r) => setTimeout(r, 120));\n}\nconst screen = document.querySelector('[data-testid=\"notificationsScreen\"]');\nconst items = [];\nif (screen) {\n  const rows = Array.from(screen.querySelectorAll('[data-testid^=\"feedItem-by-\"], [data-testid=\"notificationItem\"]')).filter(isVisibleEl).slice(0, 100);\n  for (const row of rows) {\n    const profileLink = row.querySelector('a[href^=\"/profile/\"]');\n    const href = profileLink ? String(profileLink.getAttribute('href') || '') : '';\n    const m = href.match(/^\\/profile\\/([^/?#]+)/);\n    const authorHandle = m ? decodeURIComponent(m[1]).toLowerCase() : '';\n    const postLink = row.querySelector('a[href*=\"/post/\"]');\n    const postHref = postLink ? String(postLink.getAttribute('href') || '') : '';\n    const text = String(row.innerText || row.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 280);\n    if (!text) continue;\n    items.push({\n      authorHandle,\n      permalink: postHref ? ('https://bsky.app' + postHref) : (authorHandle ? ('https://bsky.app/profile/' + authorHandle) : ''),\n      text\n    });\n  }\n}\nreturn {\n  url: location.href,\n  pathname: location.pathname,\n  containerFound: Boolean(screen),\n  items\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='notificationsScreen']"
+      },
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
+  },
+  "summary": "Read Bluesky notifications (all or mentions, replies, and quotes) via passive listNotifications XRPC tap with DOM fallback."
+}

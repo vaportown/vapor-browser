@@ -1,0 +1,76 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "handle": "ada.bsky.social",
+        "rkey": "3ktestpost0001"
+      },
+      "summaryDetail": "Delete Bluesky post https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_own_post_ready",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "dom": {
+        "anchorCount": 1,
+        "menuButtonPresent": true,
+        "signedOut": false,
+        "urlMatchesTarget": true,
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Refusing to delete post by @grace.bsky.social: signed-in profile is @ada.bsky.social."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_other_authors_post",
+    "params": {
+      "handle": "grace.bsky.social",
+      "rkey": "3ktestpost0002"
+    },
+    "rawPayload": {
+      "dom": {
+        "anchorCount": 1,
+        "menuButtonPresent": true,
+        "signedOut": false,
+        "urlMatchesTarget": true,
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "deleted": true,
+        "handle": "ada.bsky.social",
+        "permalink": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001",
+        "rkey": "3ktestpost0001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_deleted_with_toast",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorStillVisible": false,
+        "confirmModalOpen": false,
+        "deletedBanner": false,
+        "deletedToast": true,
+        "errorToast": "",
+        "navigatedAway": true,
+        "onBskyOrigin": true
+      }
+    }
+  }
+]

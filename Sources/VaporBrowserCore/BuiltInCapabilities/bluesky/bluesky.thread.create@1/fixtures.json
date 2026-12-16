@@ -1,0 +1,79 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "posts": [
+          "First post in thread",
+          "Second post in thread"
+        ]
+      },
+      "summaryDetail": "Publish 2-post Bluesky thread: 1) \"First post in thread\" ... 2) \"Second post in thread\""
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ready_two_posts",
+    "params": {
+      "posts": [
+        "  First post in thread  ",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "dom": {
+        "composeButtonPresent": true,
+        "modalAlreadyOpen": false,
+        "signedOut": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Bluesky thread requires between 2 and 25 posts (got 1). Use bluesky.post.create@1 for a single post."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_single_post",
+    "params": {
+      "posts": [
+        "Only one post"
+      ]
+    },
+    "rawPayload": {
+      "dom": {
+        "composeButtonPresent": true,
+        "modalAlreadyOpen": false,
+        "signedOut": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "permalink": null,
+        "postCount": 2,
+        "rkey": null,
+        "toastText": "Your posts were sent"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_with_thread_toast",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorToast": "",
+        "matchedPermalink": "",
+        "matchedRkey": "",
+        "modalStillOpen": false,
+        "onBskyOrigin": true,
+        "successToast": "Your posts were sent",
+        "toastText": "Your posts were sent"
+      }
+    }
+  }
+]

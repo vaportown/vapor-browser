@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.3
+
+- Add a 10-capability Bluesky (`bsky.app`) social suite following the shared 7-surface archetype catalog (59 bundled capabilities total): `bluesky.feed.read@1` (home timeline and author feeds via passive ATProto XRPC tap with DID-actor resolution and DOM fallback), `bluesky.post.read@1` (post threads across both `getPostThreadV2` and `getPostThread` with record-key parity and DOM fallback), `bluesky.profile.read@1`, `bluesky.search.read@1` (`top`, `latest`, and `people` tabs), `bluesky.notifications.read@1` (`all` and `mentions`), `bluesky.post.create@1` (300-character preflight and toast/feed readback), `bluesky.thread.create@1` (2 to 25 posts under a single confirmation using `repeat_group` and ordinal `matchIndex`), `bluesky.post.engage@1` (`like`, `unlike`, `repost`, and `unrepost` scoped to the non-link thread anchor item), `bluesky.user.follow@1` (`follow` and `unfollow` with self-profile guard), and `bluesky.post.delete@1` (author-ownership guard and modal confirmation readback).
+- Extend `SemanticLocator` and `WebKitCapabilities` with validated `matchIndex` (`"0"`..`"99"`, `"last"`, or `"{{index}}"` / `"{{index1}}"` inside `repeat_group`), safe dotted-handle interpolation for `testId` and quoted `scopeSelector` / `cssSelector` templates, and `/profile/<handle>` viewer handle normalization.
+
 ## 0.10.2
 
 - Add X threads, analytics, lists, and DM request capabilities: `x.thread.create@1` (multi-post threads of 2 to 25 posts under a single confirmation via `repeat_group`), `x.analytics.read@1` (overview metrics, daily time series, and follower counts for `7d`, `2w`, `4w`, `3m`, and `1y` via passive GraphQL tap with odometer-cleaned DOM fallback), `x.lists.read@1` (owned and subscribed lists via same-origin Lists REST with DOM fallback), `x.list.timeline.read@1` (posts from a specific X List via GraphQL tap and DOM fallback), and `x.dm.request.respond@1` (`accept` or `delete` a pending XChat message request after PIN and prompt verification).
