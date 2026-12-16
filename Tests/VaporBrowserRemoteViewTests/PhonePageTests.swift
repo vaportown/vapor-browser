@@ -198,6 +198,7 @@ final class PhonePageTests: ProbeTestCase {
         case .frame(let painted):
             XCTAssertGreaterThan(painted.revision, changed.revision)
             revision = painted.revision
+        case .acknowledged: return XCTFail("A relay poll needs a frame or an unchanged result")
         case .ended: return XCTFail("The tap ended the handoff")
         }
         let result = try await command(.returnToAgent(revision: revision))

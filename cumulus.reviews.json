@@ -19,9 +19,9 @@
   },
   "browser.install": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "At 361b27d, traced scripts/install.sh through both build and release branches and --version, APP_DIR, INSTALL_DIR, and the CLI overrides. Verified the 0.9.4 checksum, signature, stapled ticket, arm64 binary, town.vapor.browser bundle, default symlink, and embedded skill in a temporary home. Interrupted and corrupted downloads failed before installation.",
-    "fingerprint": "bc58c49c70c1228025c2a90b5534227700175b3094e73e783c23ef0deed11067"
+    "date": "2026-12-16",
+    "evidence": "At c83357f with bundle-app.sh blob 05bffbc, traced both installer paths, --version, and the directory overrides. In a temporary home, verified the 0.10.3 archive digest, signature, stapled ticket, arm64 binary, town.vapor.browser identifier, default link, and embedded skill. An interruption and a bad digest left both destinations empty. The ad hoc source bundle kept its identifier and executable and declared the local network service and purpose.",
+    "fingerprint": "d841962aae0ad7b5f07f1da280098e1b0f8c32e8a0033cf82dff46202c204b8a"
   },
   "browser.journeys": {
     "assessment": "supported",
