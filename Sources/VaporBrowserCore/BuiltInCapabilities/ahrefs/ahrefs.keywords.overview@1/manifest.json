@@ -1,0 +1,77 @@
+{
+  "allowedOrigins": [
+    "https://app.ahrefs.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "seo.keywords.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/keywords-explorer/google/{{country}}/overview?keyword={{keyword}}",
+      "whenParamPresent": "keyword"
+    }
+  ],
+  "entryPathTemplate": "/keywords-explorer",
+  "id": "ahrefs.keywords.overview@1",
+  "parameters": [
+    {
+      "name": "keyword",
+      "required": false,
+      "summary": "Seed keyword to open in Ahrefs Keywords Explorer overview.",
+      "type": "string"
+    },
+    {
+      "defaultValue": "us",
+      "name": "country",
+      "required": false,
+      "summary": "Two-letter country code for search volume metrics.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxRows",
+      "required": false,
+      "summary": "Maximum number of keyword rows to return.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "/v4/keGetSearchVolumeGoogle",
+      "/v4/keGetDifficulty",
+      "/v4/keGetClicksGoogle",
+      "/v4/keParentTopic",
+      "/v4/keGetGlobalVolume",
+      "/v4/keIdeasOverview",
+      "/v4/keKeywordOverview",
+      "keywords-explorer",
+      "matching-terms",
+      "overview"
+    ],
+    "tapWaitMs": 7000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const grid = document.querySelector('table, [role=\"table\"], [role=\"grid\"]');\nlet headers = [];\nlet rows = [];\nif (grid) {\n  let headerCells = Array.from(grid.querySelectorAll('thead th, [role=\"columnheader\"]'));\n  if (headerCells.length === 0) {\n    const firstRow = grid.querySelector(\"tr\");\n    if (firstRow) headerCells = Array.from(firstRow.querySelectorAll(\"th, td\"));\n  }\n  headers = headerCells.slice(0, 32).map((cell) => (cell.innerText || cell.textContent || \"\").trim());\n  const rowNodes = Array.from(grid.querySelectorAll('tbody tr, [role=\"row\"]')).slice(0, 300);\n  for (const row of rowNodes) {\n    if (row.querySelector('th, [role=\"columnheader\"]')) continue;\n    const cells = Array.from(row.querySelectorAll('td, [role=\"gridcell\"], [role=\"cell\"]'))\n      .slice(0, 32)\n      .map((c) => (c.innerText || c.textContent || \"\").trim());\n    if (cells.length > 0 && cells.some((c) => c.length > 0)) {\n      rows.push(cells);\n    }\n  }\n}\n\nconst lines = (document.body ? (document.body.innerText || \"\") : \"\")\n  .split(\"\\n\")\n  .map((s) => s.trim())\n  .filter(Boolean)\n  .slice(0, 200);\nlet overviewKeyword = \"\";\nconst h1 = document.querySelector(\"h1\");\nconst h1Text = h1 ? (h1.innerText || h1.textContent || \"\").trim() : \"\";\nconst ovMatch = h1Text.match(/^Overview:\\s*(.+)$/i);\nif (ovMatch) {\n  overviewKeyword = ovMatch[1].trim();\n} else {\n  const urlParams = new URLSearchParams(window.location.search || \"\");\n  overviewKeyword = (urlParams.get(\"keyword\") || \"\").trim();\n}\nconst lineAfter = (label) => {\n  const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());\n  return idx >= 0 && idx + 1 < lines.length ? lines[idx + 1] : null;\n};\nlet cpcText = null;\nlet clicksText = null;\nlet parentTopicText = null;\nfor (let i = 0; i < lines.length; i += 1) {\n  const line = lines[i];\n  if (!cpcText) {\n    const m = line.match(/^CPC\\s+(\\$?[\\d.,]+)/i);\n    if (m) cpcText = m[1];\n  }\n  if (!clicksText) {\n    const m = line.match(/^Clicks\\s*([\\d.,]+\\s*[KkMmBb]?)/i);\n    if (m) clicksText = m[1];\n  }\n  if (!parentTopicText && /Parent Topic$/i.test(line) && i + 1 < lines.length) {\n    parentTopicText = lines[i + 1];\n  }\n}\nconst overview = overviewKeyword\n  ? {\n      keyword: overviewKeyword,\n      difficulty: lineAfter(\"Keyword Difficulty\"),\n      volume: lineAfter(\"Search volume\"),\n      cpc: cpcText,\n      clicks: clicksText,\n      parentTopic: parentTopicText\n    }\n  : null;\n\nreturn {\n  containerFound: Boolean(grid || overview),\n  headers,\n  rows,\n  overview\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "h1, table, [role='table'], [role='grid']"
+      },
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutOrigins": [
+      "https://auth.ahrefs.com"
+    ],
+    "signedOutSelector": "input[type='password'], a[href*='user/login']"
+  },
+  "summary": "Read keyword search volume, difficulty, CPC, click volume, and parent topic metrics from Ahrefs Keywords Explorer."
+}

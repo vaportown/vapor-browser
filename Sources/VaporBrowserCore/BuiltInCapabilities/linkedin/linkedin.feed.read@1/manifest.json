@@ -1,0 +1,78 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.feed.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/foryou/",
+  "id": "linkedin.feed.read@1",
+  "parameters": [
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of feed posts to return.",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 2,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations when falling back to Flagship DOM extraction.",
+      "type": "integer"
+    },
+    {
+      "defaultValue": false,
+      "name": "includeSponsored",
+      "required": false,
+      "summary": "Include promoted or sponsored feed posts when true.",
+      "type": "boolean"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [
+      {
+        "cookieName": "JSESSIONID",
+        "headerName": "csrf-token",
+        "stripQuotes": true
+      }
+    ],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [],
+    "tapWaitMs": 0,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst parseCount = (s) => {\n  const m = clean(s).replace(/,/g, '').match(/([0-9]+(?:\\.[0-9]+)?)\\s*([KkMm])?/);\n  if (!m) return 0;\n  const n = parseFloat(m[1]);\n  if (!Number.isFinite(n)) return 0;\n  const suffix = (m[2] || '').toLowerCase();\n  if (suffix === 'k') return Math.round(n * 1000);\n  if (suffix === 'm') return Math.round(n * 1000000);\n  return Math.round(n);\n};\nconst handleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/(?:in|company|showcase)\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst cleanUrl = (href) => {\n  const s = String(href || '').trim();\n  if (!s) return '';\n  try {\n    const u = new URL(s, window.location.origin);\n    return u.origin + u.pathname.replace(/\\/+$/, '');\n  } catch (_) {\n    return s.split('?')[0].replace(/\\/+$/, '');\n  }\n};\n\nconst updates = Array.from(document.querySelectorAll('[data-view-name=\"feed-full-update\"]'));\nconst items = [];\nfor (const u of updates) {\n  const commentaryEl = u.querySelector('[data-view-name=\"feed-commentary\"], [data-testid=\"expandable-text-box\"]');\n  const reactionBtn = u.querySelector('[data-view-name=\"reaction-button\"], button[aria-label^=\"Reaction button state:\"]');\n  if (!commentaryEl && !reactionBtn) continue;\n\n  const actorLink = Array.from(u.querySelectorAll('a[href*=\"/in/\"], a[href*=\"/company/\"], a[href*=\"/showcase/\"]'))\n    .find((a) => clean(a.innerText).length > 0)\n    || u.querySelector('a[href*=\"/in/\"], a[href*=\"/company/\"], a[href*=\"/showcase/\"]');\n  const authorUrl = actorLink ? cleanUrl(actorLink.getAttribute('href')) : '';\n  const authorHandle = handleFromUrl(authorUrl);\n  const rawActorText = actorLink ? clean(actorLink.innerText) : '';\n  const parts = rawActorText.split(/\\s*[•·]\\s*/);\n  const authorName = clean(parts[0] || '');\n  const connectionDegree = clean(parts[1] || '');\n  const text = commentaryEl ? clean(commentaryEl.innerText) : '';\n  const commentBtn = u.querySelector('[data-view-name=\"feed-comment-button\"], button[aria-label=\"Comment\"]');\n  const repostBtn = u.querySelector('[data-view-name=\"feed-share-button\"], button[aria-label=\"Repost\"]');\n  const reactionAria = reactionBtn ? String(reactionBtn.getAttribute('aria-label') || '') : '';\n  const liked = Boolean(reactionAria && !/no reaction/i.test(reactionAria));\n  const urnMatch = u.outerHTML.match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n  const activityUrn = urnMatch ? urnMatch[0] : '';\n  const images = Array.from(u.querySelectorAll('[data-view-name=\"feed-update-image\"] img, [data-view-name=\"feed-article-image\"] img'))\n    .filter((img) => img.src && !img.src.startsWith('data:'))\n    .map((img) => ({\n      type: 'image',\n      url: img.src,\n      altText: clean(img.getAttribute('alt')),\n      width: Number(img.naturalWidth || img.width || 0),\n      height: Number(img.naturalHeight || img.height || 0)\n    }));\n  const hasVideo = Boolean(u.querySelector('video, [data-view-name=\"media-video-play-pause\"]'));\n  const mediaKind = hasVideo ? 'video' : (images.length > 0 ? 'image' : 'text');\n  const subDesc = u.querySelector('[data-view-name=\"feed-actor-sub-description\"]');\n  const subLines = String((subDesc || u).innerText || '').split('\\n').slice(0, 6).map(clean);\n  const isSponsored = subLines.some((line) => /^Promoted$/i.test(line));\n\n  items.push({\n    activityUrn,\n    url: activityUrn ? 'https://www.linkedin.com/feed/update/' + activityUrn + '/' : '',\n    authorName,\n    authorHandle,\n    authorHeadline: '',\n    authorUrl,\n    connectionDegree,\n    relativeTime: '',\n    text,\n    mediaKind,\n    media: images,\n    likes: parseCount(reactionBtn ? reactionBtn.innerText : ''),\n    comments: parseCount(commentBtn ? commentBtn.innerText : ''),\n    reposts: parseCount(repostBtn ? repostBtn.innerText : ''),\n    liked,\n    isSponsored\n  });\n}\nreturn { items };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='mainFeed'], [data-view-name='feed-full-update']"
+      },
+      "settleMs": 300,
+      "timeoutMs": 10000
+    },
+    {
+      "count": 2,
+      "kind": "scroll",
+      "pages": 1.5,
+      "paramName": "scrollPages",
+      "settleMs": 600,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read LinkedIn home feed posts with author metadata, media, reshared posts, and engagement counts."
+}

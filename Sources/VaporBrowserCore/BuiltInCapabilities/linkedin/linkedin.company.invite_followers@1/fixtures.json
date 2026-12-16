@@ -1,0 +1,137 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "companyId": "1000001",
+        "normalizedProfileIds": "ACoAA0000000002,ACoAA0000000003"
+      },
+      "summaryDetail": "Invite 2 connections (Grace Hopper, Alan Turing) to follow Example Labs (180 -> 178/250 credits)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_with_credits_and_eligible_targets",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002, ACoAA0000000003"
+    },
+    "rawPayload": {
+      "dom": {
+        "companyName": "Example Labs",
+        "creditsAvailable": 180,
+        "creditsTotal": 250,
+        "modalFound": true,
+        "pageMatchesCompany": true,
+        "targets": [
+          {
+            "checked": false,
+            "disabled": false,
+            "found": true,
+            "name": "Grace Hopper",
+            "profileId": "ACoAA0000000002",
+            "visible": true
+          },
+          {
+            "checked": false,
+            "disabled": false,
+            "found": true,
+            "name": "Alan Turing",
+            "profileId": "ACoAA0000000003",
+            "visible": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Insufficient LinkedIn invite credits (1 available, 2 requested)."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_insufficient_credits",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002,ACoAA0000000003"
+    },
+    "rawPayload": {
+      "dom": {
+        "companyName": "Example Labs",
+        "creditsAvailable": 1,
+        "creditsTotal": 250,
+        "modalFound": true,
+        "pageMatchesCompany": true,
+        "targets": [
+          {
+            "checked": false,
+            "disabled": false,
+            "found": true,
+            "name": "Grace Hopper",
+            "profileId": "ACoAA0000000002",
+            "visible": true
+          },
+          {
+            "checked": false,
+            "disabled": false,
+            "found": true,
+            "name": "Alan Turing",
+            "profileId": "ACoAA0000000003",
+            "visible": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Connection ACoAA0000000002 is already following or already invited (checkbox disabled)."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_disabled_or_missing_target",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002"
+    },
+    "rawPayload": {
+      "dom": {
+        "creditsAvailable": 50,
+        "creditsTotal": 250,
+        "modalFound": true,
+        "pageMatchesCompany": true,
+        "targets": [
+          {
+            "checked": false,
+            "disabled": true,
+            "found": true,
+            "name": "Grace Hopper",
+            "profileId": "ACoAA0000000002",
+            "visible": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "companyId": "1000001",
+        "invited": true,
+        "invitedCount": 1
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_on_modal_close_and_toast",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorAlert": "",
+        "modalClosed": true,
+        "successToast": true
+      }
+    }
+  }
+]

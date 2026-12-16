@@ -1,0 +1,66 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": true,
+  "archetype": "social.post.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/home",
+  "id": "x.post.create@1",
+  "parameters": [
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Post body text (may be empty only when attaching local media).",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'] [data-testid='tweetTextarea_0']"
+      },
+      "paramName": "text",
+      "settleMs": 250,
+      "whenParam": "text"
+    },
+    {
+      "kind": "attach_files",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'] input[type='file'][data-testid='fileInput'], [data-testid='primaryColumn'] input[type='file']"
+      },
+      "settleMs": 1000,
+      "timeoutMs": 25000,
+      "value": "[data-testid='primaryColumn'] [data-testid='attachments']"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'] [data-testid='tweetButtonInline'], [data-testid='tweetButton']"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Compose and publish a post on X with text and optional local media attachments after human confirmation, then verify publication via readback.",
+  "writePreflightDomJS": "const deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  if (document.querySelector('[data-testid=\"primaryColumn\"] [data-testid=\"tweetTextarea_0\"], [data-testid=\"tweetTextarea_0\"]')) break;\n  await new Promise((r) => setTimeout(r, 100));\n}\nconst composer = document.querySelector('[data-testid=\"primaryColumn\"] [data-testid=\"tweetTextarea_0\"], [data-testid=\"tweetTextarea_0\"]');\nconst fileInput = document.querySelector('[data-testid=\"primaryColumn\"] input[type=\"file\"][data-testid=\"fileInput\"], input[type=\"file\"][data-testid=\"fileInput\"], input[type=\"file\"]');\nreturn {\n  composerPresent: Boolean(composer),\n  fileInputPresent: Boolean(fileInput)\n};",
+  "writeReadbackDomJS": "await new Promise((resolve) => setTimeout(resolve, 250));\nconst inputParams = (typeof params === \"object\" && params !== null) ? params : {};\nconst wantedText = typeof inputParams.text === \"string\" ? inputParams.text.trim() : \"\";\nconst snippet = wantedText.slice(0, 64);\nconst alerts = Array.from(document.querySelectorAll('[data-testid=\"toast\"], [role=\"alert\"], [role=\"status\"]'));\nlet toastText = \"\";\nlet toastStatusUrl = \"\";\nlet composerError = \"\";\nfor (const box of alerts) {\n  const msg = (box.textContent || \"\").trim();\n  if (!msg) continue;\n  if (!toastText) toastText = msg;\n  const statusAnchor = box.querySelector('a[href*=\"/status/\"]');\n  if (statusAnchor && !toastStatusUrl) {\n    const rawHref = statusAnchor.getAttribute(\"href\") || \"\";\n    toastStatusUrl = rawHref.startsWith(\"http\") ? rawHref : (\"https://x.com\" + rawHref);\n  }\n  if (/failed|error|duplicate|whoops|try again|exceeds|limit/i.test(msg)) {\n    composerError = msg;\n  }\n}\nlet matchingArticleId = \"\";\nlet matchingPermalink = \"\";\nlet matchingSnippet = \"\";\nif (snippet.length > 0) {\n  const articles = Array.from(document.querySelectorAll('article[data-testid=\"tweet\"]')).slice(0, 30);\n  for (const article of articles) {\n    const textEl = article.querySelector('[data-testid=\"tweetText\"]');\n    const body = textEl ? (textEl.innerText || textEl.textContent || \"\").trim() : \"\";\n    if (body && body.includes(snippet)) {\n      matchingSnippet = body;\n      const anchor = article.querySelector('a[href*=\"/status/\"]');\n      const href = anchor ? (anchor.getAttribute(\"href\") || \"\") : \"\";\n      const m = href.match(/\\/([A-Za-z0-9_]{1,30})\\/status\\/(\\d+)/);\n      if (m) {\n        matchingArticleId = m[2];\n        matchingPermalink = \"https://x.com/\" + m[1] + \"/status/\" + m[2];\n      }\n      break;\n    }\n  }\n}\nconst primaryComposer = document.querySelector('[data-testid=\"primaryColumn\"] [data-testid=\"tweetTextarea_0\"], [data-testid=\"tweetTextarea_0\"]');\nconst composerStillFilled = Boolean(\n  primaryComposer && snippet.length > 0 && ((primaryComposer.innerText || primaryComposer.textContent || \"\").includes(snippet))\n);\nconst hasPendingAttachments = Boolean(document.querySelector('[data-testid=\"primaryColumn\"] [data-testid=\"attachments\"]'));\nreturn {\n  toastText,\n  toastStatusUrl,\n  matchingArticleId,\n  matchingPermalink,\n  matchingSnippet,\n  composerOpen: Boolean(composerStillFilled || hasPendingAttachments),\n  composerError\n};"
+}

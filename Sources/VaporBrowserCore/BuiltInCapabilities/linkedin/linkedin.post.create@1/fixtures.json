@@ -1,0 +1,76 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ready",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "shareTriggerDisabled": false,
+        "shareTriggerFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_empty_text",
+    "params": {
+      "text": "   "
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "shareTriggerDisabled": false,
+        "shareTriggerFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "text": "Sharing our engineering update."
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_dialog_closes",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "dom": {
+        "composerOpen": false,
+        "errorAlert": "",
+        "successToast": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong. Please try again.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_on_error_alert_with_composer_open",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "dom": {
+        "composerOpen": true,
+        "errorAlert": "Something went wrong. Please try again.",
+        "successToast": false
+      }
+    }
+  }
+]

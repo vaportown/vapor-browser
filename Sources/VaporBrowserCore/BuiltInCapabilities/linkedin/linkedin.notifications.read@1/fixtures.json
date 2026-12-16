@@ -1,0 +1,123 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "items": [
+        {
+          "actorHandle": "grace-hopper",
+          "category": "COMMENT_ON_UPDATE",
+          "entityUrn": "urn:li:fsd_notificationCard:(COMMENT_ON_UPDATE,urn:li:uniqueSuffix:1)",
+          "headline": "Grace Hopper commented on your post: Great write-up!",
+          "publishedAt": 1700000120000,
+          "read": false,
+          "url": "https://www.linkedin.com/in/grace-hopper"
+        },
+        {
+          "actorHandle": "alan-turing",
+          "category": "SHARED_BY_YOUR_NETWORK",
+          "entityUrn": "urn:li:fsd_notificationCard:(SHARED_BY_YOUR_NETWORK,urn:li:uniqueSuffix:2)",
+          "headline": "Alan Turing shared a post about deterministic tests.",
+          "publishedAt": 1700000060000,
+          "read": true,
+          "url": "https://www.linkedin.com/in/alan-turing"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_notifications",
+    "params": {
+      "maxItems": 10,
+      "unreadOnly": false
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.dash.identity.notifications.Card",
+              "entityUrn": "urn:li:fsd_notificationCard:(COMMENT_ON_UPDATE,urn:li:uniqueSuffix:1)",
+              "headerImage": {
+                "actionTarget": "/in/grace-hopper"
+              },
+              "headline": {
+                "text": "Grace Hopper commented on your post: Great write-up!"
+              },
+              "publishedAt": 1700000120000,
+              "read": false
+            },
+            {
+              "$type": "com.linkedin.voyager.dash.identity.notifications.Card",
+              "entityUrn": "urn:li:fsd_notificationCard:(SHARED_BY_YOUR_NETWORK,urn:li:uniqueSuffix:2)",
+              "headerImage": {
+                "actionTarget": "/in/alan-turing"
+              },
+              "headline": {
+                "text": "Alan Turing shared a post about deterministic tests."
+              },
+              "publishedAt": 1700000060000,
+              "read": true
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications&count=10"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "actorHandle": "grace-hopper",
+          "category": "COMMENT_ON_UPDATE",
+          "entityUrn": "urn:li:fsd_notificationCard:(COMMENT_ON_UPDATE,urn:li:uniqueSuffix:1)",
+          "headline": "Grace Hopper commented on your post: Great write-up!",
+          "publishedAt": 1700000120000,
+          "read": false,
+          "url": "https://www.linkedin.com/in/grace-hopper"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_notifications_unread_only",
+    "params": {
+      "maxItems": 10,
+      "unreadOnly": true
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.dash.identity.notifications.Card",
+              "entityUrn": "urn:li:fsd_notificationCard:(COMMENT_ON_UPDATE,urn:li:uniqueSuffix:1)",
+              "headerImage": {
+                "actionTarget": "/in/grace-hopper"
+              },
+              "headline": {
+                "text": "Grace Hopper commented on your post: Great write-up!"
+              },
+              "publishedAt": 1700000120000,
+              "read": false
+            },
+            {
+              "$type": "com.linkedin.voyager.dash.identity.notifications.Card",
+              "entityUrn": "urn:li:fsd_notificationCard:(SHARED_BY_YOUR_NETWORK,urn:li:uniqueSuffix:2)",
+              "headerImage": {
+                "actionTarget": "/in/alan-turing"
+              },
+              "headline": {
+                "text": "Alan Turing shared a post about deterministic tests."
+              },
+              "publishedAt": 1700000060000,
+              "read": true
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications&count=10"
+      }
+    ]
+  }
+]

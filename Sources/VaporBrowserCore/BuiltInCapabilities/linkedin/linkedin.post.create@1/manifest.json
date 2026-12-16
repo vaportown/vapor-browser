@@ -1,0 +1,146 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": true,
+  "archetype": "social.post.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/foryou/",
+  "id": "linkedin.post.create@1",
+  "parameters": [
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Body text to publish in the LinkedIn post (may be empty only when attaching local media; max 3000 characters).",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-view-name='share-sharebox-focus'], [role='button'][aria-label='Start a post']"
+      },
+      "settleMs": 200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-view-name='share-sharebox-focus'], [role='button'][aria-label='Start a post']"
+      },
+      "settleMs": 700
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "role": "textbox",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 250,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "role": "textbox",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "paramName": "text",
+      "settleMs": 350,
+      "whenParam": "text"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[data-view-name='share-sharebox-bottom-bar-media'], button[aria-label='Media']",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 800
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Upload from computer",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 250,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Upload from computer",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 1200,
+      "suppressFilePicker": true
+    },
+    {
+      "kind": "attach_files",
+      "locator": {
+        "cssSelector": "input[type='file']",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 500,
+      "timeoutMs": 25000,
+      "value": "dialog[data-testid='dialog'] img[src^='blob:'], dialog[data-testid='dialog'] video"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "name": "Next",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 150,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Next",
+        "role": "button",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 900
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[data-view-name='share-post']:not([disabled]):not([aria-disabled='true'])",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[data-view-name='share-post']:not([disabled]):not([aria-disabled='true'])",
+        "scopeSelector": "dialog[data-testid='dialog']"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Publish a new post on LinkedIn with optional local image or video attachments after explicit confirmation.",
+  "writePreflightDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nlet trigger = null;\nfor (let i = 0; i < 32; i += 1) {\n  trigger = document.querySelector('[data-view-name=\"share-sharebox-focus\"], [role=\"button\"][aria-label=\"Start a post\"]');\n  if (trigger) break;\n  await sleep(250);\n}\nconst disabled = trigger ? Boolean(trigger.disabled || trigger.getAttribute('aria-disabled') === 'true') : false;\nreturn {\n  shareTriggerFound: Boolean(trigger),\n  shareTriggerDisabled: disabled\n};",
+  "writeReadbackDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst isVisible = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst isComposerOpen = () => {\n  const dialogs = Array.from(document.querySelectorAll('dialog[data-testid=\"dialog\"]')).filter(isVisible);\n  return dialogs.some((d) => {\n    if (d.querySelector('button[data-view-name=\"share-post\"]')) return true;\n    const hasTextbox = Boolean(d.querySelector('[role=\"textbox\"]'));\n    const hasRepostBtn = Array.from(d.querySelectorAll('button')).some((b) => /^Repost$/i.test(clean(b.innerText)));\n    return hasTextbox && hasRepostBtn;\n  });\n};\nfor (let i = 0; i < 24; i += 1) {\n  if (!isComposerOpen()) break;\n  await sleep(250);\n}\nconst toasts = Array.from(document.querySelectorAll('[role=\"alert\"], [data-testid=\"toasts-title\"]'))\n  .filter(isVisible)\n  .map((el) => clean(el.innerText))\n  .filter(Boolean);\nconst toastText = toasts.join(' | ');\nconst successToast = /post successful|repost successful|view post/i.test(toastText);\nconst errorAlert = /error|failed|couldn.?t|unable|something went wrong|try again/i.test(toastText) ? toastText : '';\nreturn {\n  composerOpen: isComposerOpen(),\n  successToast,\n  errorAlert\n};"
+}

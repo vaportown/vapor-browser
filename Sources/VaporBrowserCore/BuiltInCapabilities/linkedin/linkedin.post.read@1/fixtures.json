@@ -1,0 +1,214 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "comments": [
+        {
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Principal Engineer",
+          "authorName": "Grace Hopper",
+          "authorUrl": "https://www.linkedin.com/in/grace-hopper",
+          "commentUrn": "urn:li:fsd_comment:(7000000000000000201,urn:li:ugcPost:7000000000000000101)",
+          "createdAt": 1700000000000,
+          "isAuthor": false,
+          "text": "Congratulations on the launch!"
+        }
+      ],
+      "post": {
+        "activityUrn": "urn:li:activity:7000000000000000001",
+        "authorHandle": "ada-lovelace",
+        "authorHeadline": "Founder at Example Systems",
+        "authorName": "Ada Lovelace",
+        "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+        "comments": 14,
+        "connectionDegree": "1st",
+        "isSponsored": false,
+        "liked": false,
+        "likes": 64,
+        "media": [],
+        "mediaKind": "text",
+        "relativeTime": "6d",
+        "reposts": 3,
+        "text": "Excited to share that we launched Example Systems v2 today.",
+        "url": "https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7000000000000000001"
+      }
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_post_and_comments",
+    "params": {
+      "maxComments": 10,
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "$type": "com.linkedin.voyager.feed.Update",
+            "*value": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL)",
+            "isSponsored": false,
+            "permalink": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001",
+            "urn": "urn:li:activity:7000000000000000001"
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "*socialDetail": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "actor": {
+                "description": {
+                  "text": "Founder at Example Systems"
+                },
+                "name": {
+                  "text": "Ada Lovelace"
+                },
+                "navigationContext": {
+                  "actionTarget": "https://www.linkedin.com/in/ada-lovelace"
+                },
+                "subDescription": {
+                  "text": "6d •   "
+                },
+                "supplementaryActorInfo": {
+                  "text": "   • 1st"
+                }
+              },
+              "commentary": {
+                "text": {
+                  "text": "Excited to share that we launched Example Systems v2 today."
+                }
+              },
+              "entityUrn": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,FEED_DETAIL)",
+              "socialContent": {
+                "shareUrl": "https://www.linkedin.com/posts/ada-lovelace_launching-v2-activity-7000000000000000001"
+              },
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000001"
+              }
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.SocialDetail",
+              "*totalSocialActivityCounts": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "entityUrn": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "liked": false
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.shared.SocialActivityCounts",
+              "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "liked": false,
+              "numComments": 14,
+              "numLikes": 64,
+              "numShares": 3
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.Comment",
+              "commentV2": {
+                "text": "Congratulations on the launch!"
+              },
+              "commenterForDashConversion": {
+                "author": false,
+                "navigationUrl": "https://www.linkedin.com/in/grace-hopper",
+                "subtitle": "Principal Engineer",
+                "title": {
+                  "text": "Grace Hopper"
+                }
+              },
+              "createdTime": 1700000000000,
+              "dashEntityUrn": "urn:li:fsd_comment:(7000000000000000201,urn:li:ugcPost:7000000000000000101)"
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/vnd.linkedin.normalized+json+2.1",
+        "x-restli-protocol-version": "2.0.0"
+      },
+      "method": "GET",
+      "path": "/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"
+    },
+    "mode": "build_fetch",
+    "name": "build_fetch_post_urn_route",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "origin": "https://www.linkedin.com"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "comments": [
+        {
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Principal Engineer",
+          "authorName": "Grace Hopper",
+          "authorUrl": "https://www.linkedin.com/in/grace-hopper",
+          "commentUrn": "",
+          "createdAt": null,
+          "isAuthor": false,
+          "text": "Congratulations on the launch!"
+        }
+      ],
+      "post": {
+        "activityUrn": "urn:li:activity:7000000000000000001",
+        "authorHandle": "ada-lovelace",
+        "authorHeadline": "Founder at Example Systems",
+        "authorName": "Ada Lovelace",
+        "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+        "comments": 14,
+        "connectionDegree": "1st",
+        "isSponsored": false,
+        "liked": false,
+        "likes": 64,
+        "media": [],
+        "mediaKind": "text",
+        "relativeTime": "6d",
+        "reposts": 3,
+        "text": "Excited to share that we launched Example Systems v2 today.",
+        "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"
+      }
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_post_detail",
+    "params": {
+      "maxComments": 10,
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Principal Engineer",
+          "authorName": "Grace Hopper",
+          "authorUrl": "https://www.linkedin.com/in/grace-hopper",
+          "commentUrn": "",
+          "createdAt": null,
+          "isAuthor": false,
+          "text": "Congratulations on the launch!"
+        }
+      ],
+      "post": {
+        "activityUrn": "urn:li:activity:7000000000000000001",
+        "authorHandle": "ada-lovelace",
+        "authorHeadline": "Founder at Example Systems",
+        "authorName": "Ada Lovelace",
+        "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+        "comments": 14,
+        "connectionDegree": "1st",
+        "isSponsored": false,
+        "liked": false,
+        "likes": 64,
+        "media": [],
+        "mediaKind": "text",
+        "relativeTime": "6d",
+        "reposts": 3,
+        "text": "Excited to share that we launched Example Systems v2 today.",
+        "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"
+      }
+    }
+  }
+]

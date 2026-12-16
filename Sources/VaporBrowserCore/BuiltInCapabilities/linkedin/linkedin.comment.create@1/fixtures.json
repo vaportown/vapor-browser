@@ -1,0 +1,64 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ready",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Helpful breakdown."
+    },
+    "rawPayload": {
+      "dom": {
+        "editorDisabled": false,
+        "editorFound": true,
+        "focalFound": true,
+        "pageMatchesUrn": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "postUrn must be a valid LinkedIn activity, ugcPost, or share URN."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_invalid_urn",
+    "params": {
+      "postUrn": "../invalid",
+      "text": "Helpful breakdown."
+    },
+    "rawPayload": {
+      "dom": {
+        "editorDisabled": false,
+        "editorFound": true,
+        "focalFound": true,
+        "pageMatchesUrn": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "postUrn": "urn:li:activity:7000000000000000001",
+        "text": "Helpful breakdown."
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_comment_clears_and_renders",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Helpful breakdown."
+    },
+    "rawPayload": {
+      "dom": {
+        "editorCleared": true,
+        "editorPresent": true,
+        "errorAlert": "",
+        "snippetMatched": true
+      }
+    }
+  }
+]

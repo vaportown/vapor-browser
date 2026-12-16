@@ -1,0 +1,244 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "builder_a",
+          "authorName": "Builder A",
+          "conversationId": null,
+          "createdAt": "2026-12-15T10:00:00.000Z",
+          "externalUrls": [],
+          "id": "1900600000000000001",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/builder_a/status/1900600000000000001",
+          "quotedPost": null,
+          "text": "Pinned release post."
+        }
+      ],
+      "profile": {
+        "avatarUrl": null,
+        "bannerUrl": null,
+        "bio": "Shipping WebKit tools.",
+        "blueVerified": true,
+        "createdAt": "2020-05-01T00:00:00.000Z",
+        "followersCount": 1200,
+        "followingCount": 300,
+        "handle": "builder_a",
+        "id": "9001",
+        "location": "Remote",
+        "mediaPostCount": 80,
+        "name": "Builder A",
+        "permalink": "https://x.com/builder_a",
+        "pinnedTweetId": "1900600000000000001",
+        "postCount": 450,
+        "verified": false,
+        "website": "https://example.com"
+      },
+      "tab": "posts"
+    },
+    "mode": "project_network",
+    "name": "network_profile_2026_schema_and_posts",
+    "params": {
+      "handle": "builder_a",
+      "maxItems": 10,
+      "tab": "posts"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "core": {
+                  "created_at": "2020-05-01T00:00:00.000Z",
+                  "name": "Builder A",
+                  "screen_name": "builder_a"
+                },
+                "is_blue_verified": true,
+                "location": {
+                  "location": "Remote"
+                },
+                "pinned_items": {
+                  "tweet_ids_str": [
+                    "1900600000000000001"
+                  ]
+                },
+                "profile_bio": {
+                  "description": "Shipping WebKit tools.",
+                  "entities": {
+                    "url": {
+                      "urls": [
+                        {
+                          "expanded_url": "https://example.com"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "relationship_counts": {
+                  "followers": 1200,
+                  "following": 300
+                },
+                "rest_id": "9001",
+                "tweet_counts": {
+                  "media_tweets": 80,
+                  "tweets": 450
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/u1/UserByScreenName"
+      },
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "timeline": {
+                  "timeline": {
+                    "instructions": [
+                      {
+                        "entries": [
+                          {
+                            "content": {
+                              "itemContent": {
+                                "itemType": "TimelineTweet",
+                                "tweet_results": {
+                                  "result": {
+                                    "core": {
+                                      "user_results": {
+                                        "result": {
+                                          "core": {
+                                            "name": "Builder A",
+                                            "screen_name": "builder_a"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "legacy": {
+                                      "created_at": "2026-12-15T10:00:00.000Z",
+                                      "full_text": "Pinned release post."
+                                    },
+                                    "rest_id": "1900600000000000001"
+                                  }
+                                }
+                              }
+                            },
+                            "entryId": "tweet-1900600000000000001"
+                          }
+                        ],
+                        "type": "TimelineAddEntries"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/u2/UserOriginalsTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [],
+      "profile": {
+        "avatarUrl": null,
+        "bannerUrl": null,
+        "bio": "Fallback bio text.",
+        "blueVerified": false,
+        "createdAt": "",
+        "followersCount": 42,
+        "followingCount": 11,
+        "handle": "legacy_dev",
+        "id": "77",
+        "location": null,
+        "mediaPostCount": 0,
+        "name": "Legacy Dev",
+        "permalink": "https://x.com/legacy_dev",
+        "pinnedTweetId": null,
+        "postCount": 0,
+        "verified": false,
+        "website": null
+      },
+      "tab": "posts"
+    },
+    "mode": "project_network",
+    "name": "network_profile_null_bio_falls_back_to_legacy",
+    "params": {
+      "handle": "legacy_dev",
+      "tab": "posts"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "core": {
+                  "name": "Legacy Dev",
+                  "screen_name": "legacy_dev"
+                },
+                "legacy": {
+                  "description": "Fallback bio text.",
+                  "followers_count": 42,
+                  "friends_count": 11
+                },
+                "profile_bio": {
+                  "description": null
+                },
+                "relationship_counts": {
+                  "followers": null,
+                  "following": null
+                },
+                "rest_id": "77"
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/u3/UserByScreenName"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X UserByScreenName or profile timeline container in network payload."
+    },
+    "mode": "project_network",
+    "name": "network_profile_missing_container",
+    "params": {
+      "handle": "builder_a"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {}
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/1.1/hashflags.json"
+      }
+    ]
+  }
+]

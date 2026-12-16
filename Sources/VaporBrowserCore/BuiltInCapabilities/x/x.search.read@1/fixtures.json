@@ -1,0 +1,216 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "builder_x",
+          "authorName": "Builder X",
+          "conversationId": null,
+          "createdAt": "2026-12-15T12:00:00.000Z",
+          "externalUrls": [],
+          "id": "1900500000000000001",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 3,
+            "likes": 19,
+            "replies": 2,
+            "reposts": 5,
+            "views": 0
+          },
+          "permalink": "https://x.com/builder_x/status/1900500000000000001",
+          "quotedPost": null,
+          "text": "Testing vapor browser search readback."
+        }
+      ],
+      "query": "vapor browser",
+      "tab": "latest"
+    },
+    "mode": "project_network",
+    "name": "network_search_posts",
+    "params": {
+      "maxItems": 10,
+      "query": "vapor browser",
+      "tab": "latest"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "search_by_raw_query": {
+              "search_timeline": {
+                "timeline": {
+                  "instructions": [
+                    {
+                      "entries": [
+                        {
+                          "content": {
+                            "itemContent": {
+                              "itemType": "TimelineTweet",
+                              "tweet_results": {
+                                "result": {
+                                  "core": {
+                                    "user_results": {
+                                      "result": {
+                                        "core": {
+                                          "name": "Builder X",
+                                          "screen_name": "builder_x"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "legacy": {
+                                    "bookmark_count": 3,
+                                    "created_at": "2026-12-15T12:00:00.000Z",
+                                    "favorite_count": 19,
+                                    "full_text": "Testing vapor browser search readback.",
+                                    "reply_count": 2,
+                                    "retweet_count": 5
+                                  },
+                                  "rest_id": "1900500000000000001"
+                                }
+                              }
+                            }
+                          },
+                          "entryId": "tweet-1900500000000000001"
+                        }
+                      ],
+                      "type": "TimelineAddEntries"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/srch1/SearchTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "avatarUrl": null,
+          "bannerUrl": null,
+          "bio": "Tools for builders.",
+          "blueVerified": true,
+          "createdAt": "2025-01-01T00:00:00.000Z",
+          "followersCount": 2500,
+          "followingCount": 120,
+          "handle": "vaportownco",
+          "id": "42",
+          "location": "San Juan",
+          "mediaPostCount": 45,
+          "name": "Vapor Town",
+          "permalink": "https://x.com/vaportownco",
+          "pinnedTweetId": null,
+          "postCount": 340,
+          "verified": false,
+          "website": "https://vapor.town"
+        }
+      ],
+      "query": "vaportown",
+      "tab": "people"
+    },
+    "mode": "project_network",
+    "name": "network_search_people",
+    "params": {
+      "maxItems": 10,
+      "query": "vaportown",
+      "tab": "people"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "search_by_raw_query": {
+              "search_timeline": {
+                "timeline": {
+                  "instructions": [
+                    {
+                      "entries": [
+                        {
+                          "content": {
+                            "itemContent": {
+                              "itemType": "TimelineUser",
+                              "user_results": {
+                                "result": {
+                                  "core": {
+                                    "created_at": "2025-01-01T00:00:00.000Z",
+                                    "name": "Vapor Town",
+                                    "screen_name": "vaportownco"
+                                  },
+                                  "is_blue_verified": true,
+                                  "location": {
+                                    "location": "San Juan"
+                                  },
+                                  "profile_bio": {
+                                    "description": "Tools for builders.",
+                                    "entities": {
+                                      "url": {
+                                        "urls": [
+                                          {
+                                            "expanded_url": "https://vapor.town"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "relationship_counts": {
+                                    "followers": 2500,
+                                    "following": 120
+                                  },
+                                  "rest_id": "42",
+                                  "tweet_counts": {
+                                    "media_tweets": 45,
+                                    "tweets": 340
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "entryId": "user-42"
+                        }
+                      ],
+                      "type": "TimelineAddEntries"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/srch2/SearchTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "items": [],
+      "query": "no_matches_xyz",
+      "tab": "top"
+    },
+    "mode": "project_dom",
+    "name": "dom_search_empty",
+    "params": {
+      "query": "no_matches_xyz",
+      "tab": "top"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "users": []
+    }
+  }
+]

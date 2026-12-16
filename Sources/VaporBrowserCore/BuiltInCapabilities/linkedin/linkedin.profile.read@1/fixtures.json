@@ -1,0 +1,149 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [],
+      "profile": {
+        "firstName": "Ada",
+        "handle": "ada-lovelace",
+        "headline": "Founder at Example Systems",
+        "lastName": "Lovelace",
+        "name": "Ada Lovelace",
+        "summary": "Building deterministic developer tools.",
+        "url": "https://www.linkedin.com/in/ada-lovelace/",
+        "verified": true,
+        "website": "example.dev"
+      },
+      "tab": "overview"
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_profile_overview_redacts_private_fields",
+    "params": {
+      "handle": "ada-lovelace",
+      "tab": "overview"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.identity.shared.MiniProfile",
+              "firstName": "Other",
+              "lastName": "Member",
+              "publicIdentifier": "unrelated-viewer"
+            },
+            {
+              "$type": "com.linkedin.voyager.dash.identity.profile.Profile",
+              "birthDateOn": {
+                "day": 11,
+                "month": 10,
+                "year": 1990
+              },
+              "creatorWebsite": {
+                "text": "example.dev  "
+              },
+              "displayBadges": [
+                {
+                  "badgeType": "VERIFIED_PROFILE"
+                }
+              ],
+              "emailAddress": {
+                "emailAddress": "private@example.com"
+              },
+              "entityUrn": "urn:li:fsd_profile:ACoAAEXAMPLE",
+              "firstName": "Ada",
+              "headline": "Founder at Example Systems",
+              "lastName": "Lovelace",
+              "publicIdentifier": "ada-lovelace",
+              "summary": "Building deterministic developer tools."
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=ada-lovelace"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false
+    },
+    "mode": "build_fetch",
+    "name": "build_fetch_skips_warm_fetch_on_posts_tab",
+    "params": {
+      "handle": "ada-lovelace",
+      "tab": "posts"
+    },
+    "rawPayload": {
+      "origin": "https://www.linkedin.com"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000003",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Founder at Example Systems",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 2,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 12,
+          "media": [],
+          "mediaKind": "text",
+          "relativeTime": "1h",
+          "reposts": 1,
+          "text": "Shipping reliable site capabilities for LinkedIn.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"
+        }
+      ],
+      "profile": {
+        "handle": "ada-lovelace",
+        "headline": "Founder at Example Systems",
+        "name": "Ada Lovelace",
+        "url": "https://www.linkedin.com/in/ada-lovelace/"
+      },
+      "tab": "posts"
+    },
+    "mode": "project_dom",
+    "name": "dom_profile_recent_posts",
+    "params": {
+      "handle": "ada-lovelace",
+      "maxItems": 5,
+      "tab": "posts"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000003",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Founder at Example Systems",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 2,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 12,
+          "media": [],
+          "mediaKind": "text",
+          "relativeTime": "1h",
+          "reposts": 1,
+          "text": "Shipping reliable site capabilities for LinkedIn.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"
+        }
+      ],
+      "profile": {
+        "handle": "ada-lovelace",
+        "headline": "Founder at Example Systems",
+        "name": "Ada Lovelace",
+        "url": "https://www.linkedin.com/in/ada-lovelace/"
+      },
+      "tab": "posts"
+    }
+  }
+]

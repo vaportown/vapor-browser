@@ -1,0 +1,43 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ready",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Adding context for builders."
+    },
+    "rawPayload": {
+      "dom": {
+        "focalFound": true,
+        "pageMatchesUrn": true,
+        "repostDisabled": false,
+        "repostFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "postUrn": "urn:li:activity:7000000000000000001",
+        "text": "Adding context for builders."
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Adding context for builders."
+    },
+    "rawPayload": {
+      "dom": {
+        "composerOpen": false,
+        "errorAlert": "",
+        "successToast": true
+      }
+    }
+  }
+]

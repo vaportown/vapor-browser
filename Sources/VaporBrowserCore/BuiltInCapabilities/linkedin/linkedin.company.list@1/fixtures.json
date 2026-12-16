@@ -1,0 +1,73 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "adminUrl": "https://www.linkedin.com/company/1000001/admin/dashboard/",
+          "companyId": "1000001",
+          "eligibleForInviteToFollow": true,
+          "followerCount": 128,
+          "name": "Example Labs",
+          "slug": "example-labs",
+          "staffCount": 12,
+          "url": "https://www.linkedin.com/company/example-labs/"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "admin_companies_warm_fetch_ok",
+    "params": {
+      "maxItems": 50
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "*elements": [
+              "urn:li:fs_normalized_company:1000001"
+            ]
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.common.FollowingInfo",
+              "entityUrn": "urn:li:fs_followingInfo:urn:li:company:1000001",
+              "followerCount": 128
+            },
+            {
+              "$type": "com.linkedin.voyager.organization.Company",
+              "*followingInfo": "urn:li:fs_followingInfo:urn:li:company:1000001",
+              "eligibleForInviteToFollow": true,
+              "entityUrn": "urn:li:fs_normalized_company:1000001",
+              "name": "Example Labs",
+              "staffCount": 12,
+              "universalName": "example-labs"
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/organization/companies?q=admin&count=50"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_company_list_schema_drift"
+    },
+    "mode": "project_network",
+    "name": "schema_drift_fails_closed",
+    "params": {
+      "maxItems": 50
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "unexpected": true
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/organization/companies?q=admin&count=50"
+      }
+    ]
+  }
+]

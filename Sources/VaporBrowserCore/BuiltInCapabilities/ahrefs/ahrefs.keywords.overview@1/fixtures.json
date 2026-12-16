@@ -1,0 +1,258 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "keywords": [
+        {
+          "clicks": 4100,
+          "cpc": 3.45,
+          "difficulty": 38,
+          "keyword": "headless browser automation",
+          "parentTopic": "browser automation",
+          "volume": 5400
+        },
+        {
+          "clicks": 490,
+          "cpc": 1.85,
+          "difficulty": 19,
+          "keyword": "webkit profile isolation",
+          "parentTopic": "webkit session",
+          "volume": 620
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_keywords_json",
+    "params": {
+      "country": "us",
+      "maxRows": 25
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "country": "us",
+          "data": {
+            "rows": [
+              {
+                "clicks": 4100,
+                "cpc": 3.45,
+                "difficulty": 38,
+                "keyword": "headless browser automation",
+                "parent_topic": "browser automation",
+                "volume": 5400
+              },
+              {
+                "clicks": 490,
+                "cpc": 1.85,
+                "difficulty": 19,
+                "keyword": "webkit profile isolation",
+                "parent_topic": "webkit session",
+                "volume": 620
+              }
+            ]
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keKeywordsOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "keywords": [
+        {
+          "clicks": 4100,
+          "cpc": 3.45,
+          "difficulty": 38,
+          "keyword": "headless browser automation",
+          "parentTopic": "browser automation",
+          "volume": 5400
+        },
+        {
+          "clicks": 490,
+          "cpc": 1.85,
+          "difficulty": 19,
+          "keyword": "webkit profile isolation",
+          "parentTopic": "webkit session",
+          "volume": 620
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_keywords_table",
+    "params": {
+      "country": "us",
+      "maxRows": 25
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "headers": [
+        "Keyword",
+        "KD",
+        "Volume",
+        "CPC",
+        "Clicks",
+        "Parent topic"
+      ],
+      "rows": [
+        [
+          "headless browser automation",
+          "38",
+          "5.4K",
+          "$3.45",
+          "4.1K",
+          "browser automation"
+        ],
+        [
+          "webkit profile isolation",
+          "19",
+          "620",
+          "$1.85",
+          "490",
+          "webkit session"
+        ]
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "country": "us",
+      "keywords": [
+        {
+          "clicks": 4100,
+          "cpc": 3.45,
+          "difficulty": 38,
+          "keyword": "headless browser automation",
+          "parentTopic": "browser automation",
+          "volume": 5400
+        },
+        {
+          "clicks": null,
+          "cpc": null,
+          "difficulty": null,
+          "keyword": "webkit profile isolation",
+          "parentTopic": null,
+          "volume": 620
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_ahrefs_v4_tuples",
+    "params": {
+      "country": "us",
+      "keyword": "headless browser automation",
+      "maxRows": 10
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "cpc_cents": 345,
+            "volume": 5400
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keGetSearchVolumeGoogle?input=%7B%22keyword%22%3A%22headless%20browser%20automation%22%2C%22country%22%3A%22us%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "difficulty": {
+              "difficulty": 38,
+              "shortage": 51
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keGetDifficulty"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "clicks": 4100,
+            "cps": 0.76
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keGetClicksGoogle"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "keyword": "browser automation",
+            "link": {},
+            "volume": 12000
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keParentTopic"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "ideas": [
+              {
+                "keyword": "webkit profile isolation",
+                "searches": 620
+              }
+            ],
+            "numberOfIdeas": 1
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keIdeasOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "country": "us",
+      "keywords": [
+        {
+          "clicks": 4100,
+          "cpc": 3.45,
+          "difficulty": 38,
+          "keyword": "headless browser automation",
+          "parentTopic": "browser automation",
+          "volume": 5400
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_ahrefs_overview_card",
+    "params": {
+      "country": "us",
+      "keyword": "headless browser automation",
+      "maxRows": 10
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "headers": [],
+      "overview": {
+        "clicks": "4.1K",
+        "cpc": "$3.45",
+        "difficulty": "38",
+        "keyword": "headless browser automation",
+        "parentTopic": "browser automation",
+        "volume": "5.4K"
+      },
+      "rows": []
+    }
+  }
+]

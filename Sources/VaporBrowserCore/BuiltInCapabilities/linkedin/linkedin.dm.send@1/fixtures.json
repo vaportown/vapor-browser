@@ -1,0 +1,101 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "mailbox": "personal",
+        "mailboxScope": "personal",
+        "sendMode": "personal_button",
+        "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+      },
+      "summaryDetail": "LinkedIn DM to Grace Hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_personal_thread",
+    "params": {
+      "text": "Hello Grace",
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "companyName": "",
+        "composerDisabled": false,
+        "composerFound": true,
+        "fileInputFound": true,
+        "hasSendButton": true,
+        "pageMatchesThread": true,
+        "recipientName": "Grace Hopper",
+        "urlPathname": "/messaging/thread/2-MTcwMDAwMDAwMDAwMA==/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab does not match the requested threadId and mailbox."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_thread_mismatch",
+    "params": {
+      "text": "Hello",
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "composerDisabled": false,
+        "composerFound": true,
+        "pageMatchesThread": false,
+        "urlPathname": "/messaging/thread/2-DIFFERENT==/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "mailbox": "personal",
+        "sent": true,
+        "threadId": "2-MTcwMDAwMDAwMDAwMA==",
+        "url": "https://www.linkedin.com/messaging/thread/2-MTcwMDAwMDAwMDAwMA==/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_message_visible_and_composer_cleared",
+    "params": {
+      "text": "Hello Grace",
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "messageFound": true,
+        "url": "https://www.linkedin.com/messaging/thread/2-MTcwMDAwMDAwMDAwMA==/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Matching message text was seen in the thread, but the composer did not clear after sending.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_when_composer_not_cleared",
+    "params": {
+      "text": "Hello",
+      "threadId": "2-MTcwMDAwMDAwMDAwMA=="
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerPresent": true,
+        "errorAlert": "",
+        "messageFound": true
+      }
+    }
+  }
+]

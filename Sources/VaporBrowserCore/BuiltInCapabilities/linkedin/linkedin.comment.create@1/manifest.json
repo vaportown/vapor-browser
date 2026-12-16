@@ -1,0 +1,84 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.reply.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/feed/update/{{postUrn}}/",
+  "id": "linkedin.comment.create@1",
+  "parameters": [
+    {
+      "name": "postUrn",
+      "required": true,
+      "summary": "Target LinkedIn post URN (for example urn:li:activity:7000000000000000001).",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Comment text to publish (1 to 1250 characters).",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "ariaLabel": "Text editor for creating comment",
+        "role": "textbox",
+        "scopeSelector": "main"
+      },
+      "settleMs": 200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "ariaLabel": "Text editor for creating comment",
+        "role": "textbox",
+        "scopeSelector": "main"
+      },
+      "settleMs": 250
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "ariaLabel": "Text editor for creating comment",
+        "role": "textbox",
+        "scopeSelector": "main"
+      },
+      "paramName": "text",
+      "settleMs": 500
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[data-view-name='comment-post']:not([disabled]):not([aria-disabled='true'])",
+        "scopeSelector": "main"
+      },
+      "settleMs": 200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[data-view-name='comment-post']:not([disabled]):not([aria-disabled='true'])",
+        "scopeSelector": "main"
+      },
+      "settleMs": 1500
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Post a comment on a LinkedIn update after explicit confirmation.",
+  "writePreflightDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst postUrn = clean(params && params.postUrn);\nlet pageMatchesUrn = false;\ntry {\n  pageMatchesUrn = Boolean(postUrn && decodeURIComponent(location.href).includes(postUrn));\n} catch (_) {\n  pageMatchesUrn = Boolean(postUrn && location.href.includes(postUrn));\n}\nlet focal = null;\nlet editor = null;\nfor (let i = 0; i < 20; i += 1) {\n  const main = document.querySelector('main') || document.body;\n  focal = main.querySelector('button[aria-label^=\"Reaction button state:\"], [data-testid=\"expandable-text-box\"]');\n  editor = main.querySelector('[role=\"textbox\"][aria-label=\"Text editor for creating comment\"]');\n  if (focal && editor) break;\n  await sleep(250);\n}\nconst disabled = editor ? Boolean(editor.disabled || editor.getAttribute('aria-disabled') === 'true') : false;\nreturn {\n  pageMatchesUrn,\n  focalFound: Boolean(focal),\n  editorFound: Boolean(editor),\n  editorDisabled: disabled\n};",
+  "writeReadbackDomJS": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst isVisible = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  const rect = el.getBoundingClientRect();\n  return rect.width > 0 && rect.height > 0;\n};\nconst snippet = clean(params && params.text).slice(0, 48).toLowerCase();\nlet editorPresent = false;\nlet editorCleared = false;\nlet snippetMatched = false;\nfor (let i = 0; i < 20; i += 1) {\n  const main = document.querySelector('main') || document.body;\n  const ed = main.querySelector('[role=\"textbox\"][aria-label=\"Text editor for creating comment\"]');\n  editorPresent = Boolean(ed);\n  editorCleared = Boolean(ed && clean(ed.innerText).length === 0);\n  const boxes = Array.from(main.querySelectorAll('[data-testid=\"expandable-text-box\"]')).slice(1);\n  snippetMatched = Boolean(snippet && boxes.some((b) => clean(b.innerText).toLowerCase().includes(snippet)));\n  if ((editorPresent && editorCleared) && snippetMatched) break;\n  await sleep(250);\n}\nconst alerts = Array.from(document.querySelectorAll('[role=\"alert\"]'))\n  .filter(isVisible)\n  .map((el) => clean(el.innerText))\n  .filter((t) => /error|failed|couldn.?t|unable|something went wrong|try again/i.test(t));\nreturn {\n  editorPresent,\n  editorCleared,\n  snippetMatched,\n  errorAlert: alerts.join(' | ')\n};"
+}

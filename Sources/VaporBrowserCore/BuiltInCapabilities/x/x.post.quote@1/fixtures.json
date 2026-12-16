@@ -1,0 +1,85 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "repostControlEnabled": true,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Quote-posting is disabled on post 1900100200300400001."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_protected_disabled",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "repostControlEnabled": false,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "permalink": "https://x.com/builder_a/status/1900100200300400888",
+        "quotedTweetId": "1900100200300400001",
+        "text": "Worth reading.",
+        "tweetId": "1900100200300400888"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "",
+        "dialogOpen": false,
+        "toastStatusUrl": "https://x.com/builder_a/status/1900100200300400888",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Whoops! You already said that.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_dialog_still_open_absent",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "Whoops! You already said that.",
+        "dialogOpen": true,
+        "toastStatusUrl": "",
+        "toastText": "Whoops! You already said that."
+      }
+    }
+  }
+]

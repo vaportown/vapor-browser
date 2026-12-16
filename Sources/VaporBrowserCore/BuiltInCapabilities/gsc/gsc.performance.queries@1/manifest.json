@@ -1,0 +1,65 @@
+{
+  "allowedOrigins": [
+    "https://search.google.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "seo.queries.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/search-console/performance/search-analytics?resource_id={{site}}",
+      "whenParamPresent": "site"
+    }
+  ],
+  "entryPathTemplate": "/search-console/performance/search-analytics",
+  "id": "gsc.performance.queries@1",
+  "parameters": [
+    {
+      "name": "site",
+      "required": false,
+      "summary": "Verified Search Console property (for example sc-domain:example.com or https://example.com/).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxRows",
+      "required": false,
+      "summary": "Maximum number of query rows to return.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "search-analytics",
+      "SearchAnalytics",
+      "performance"
+    ],
+    "tapWaitMs": 2500,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "if (window.location && typeof window.location.pathname === \"string\" && window.location.pathname.includes(\"/not-verified\")) {\n  return {\n    containerFound: false,\n    unverifiedProperty: true,\n    headers: [],\n    rows: []\n  };\n}\nconst grid = document.querySelector('table, [role=\"table\"], [role=\"grid\"]');\nif (!grid) {\n  return { containerFound: false, headers: [], rows: [] };\n}\nlet headerCells = Array.from(grid.querySelectorAll('thead th, [role=\"columnheader\"]'));\nif (headerCells.length === 0) {\n  const firstRow = grid.querySelector(\"tr\");\n  if (firstRow) headerCells = Array.from(firstRow.querySelectorAll(\"th, td\"));\n}\nconst headers = headerCells.slice(0, 32).map((cell) => (cell.innerText || cell.textContent || \"\").trim());\nconst rowNodes = Array.from(grid.querySelectorAll('tbody tr, [role=\"row\"]')).slice(0, 300);\nconst rows = [];\nfor (const row of rowNodes) {\n  if (row.querySelector('th, [role=\"columnheader\"]')) continue;\n  const cells = Array.from(row.querySelectorAll('td, [role=\"gridcell\"], [role=\"cell\"]'))\n    .slice(0, 32)\n    .map((c) => (c.innerText || c.textContent || \"\").trim());\n  if (cells.length > 0 && cells.some((c) => c.length > 0)) {\n    rows.push(cells);\n  }\n}\nreturn {\n  containerFound: true,\n  headers,\n  rows\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "table, [role='table'], [role='grid'], main"
+      },
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "aria-label",
+    "handleSelector": "a[aria-label*='Google Account'], button[aria-label*='Google Account']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "input[type='email'], a[href*='ServiceLogin']"
+  },
+  "summary": "Read search query clicks, impressions, click-through rate, and average position from Google Search Console."
+}

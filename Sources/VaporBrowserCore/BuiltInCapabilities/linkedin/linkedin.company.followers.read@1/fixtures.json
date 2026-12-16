@@ -1,0 +1,68 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "analytics": {
+        "newFollowers": 14,
+        "totalFollowers": 128
+      },
+      "companyId": "1000001",
+      "companyName": "Example Labs",
+      "followerType": "people",
+      "followers": [
+        {
+          "connectionDegree": "1st",
+          "entityType": "people",
+          "followedLabel": "December 2026",
+          "handle": "grace-hopper",
+          "headline": "Compiler Architect",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "followers_analytics_and_list_ok",
+    "params": {
+      "companyId": "1000001",
+      "followerType": "people",
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "analyticsContainerFound": true,
+      "companyName": "Example Labs",
+      "followers": [
+        {
+          "connectionDegree": "1st",
+          "entityType": "people",
+          "followedLabel": "December 2026",
+          "handle": "grace-hopper",
+          "headline": "Compiler Architect",
+          "name": "Grace Hopper",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ],
+      "modalFound": true,
+      "newFollowers": 14,
+      "pageMatchesCompany": true,
+      "totalFollowers": 128
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active LinkedIn tab is not on the requested company page follower analytics view."
+    },
+    "mode": "project_dom",
+    "name": "followers_fails_closed_on_company_mismatch",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "analyticsContainerFound": false,
+      "followers": [],
+      "modalFound": false,
+      "pageMatchesCompany": false
+    }
+  }
+]

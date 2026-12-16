@@ -70,7 +70,7 @@ Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scr
 Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, and `x.dm.send@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, and `linkedin.company.post.create@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
 
 ```bash
-vapor-browser op list [--domain x | --domain linkedin]
+vapor-browser op list [--domain x | --domain linkedin] [--archetype social.dm]
 vapor-browser op test [x.timeline.read@1 | --dir ./my-capability]
 vapor-browser op install --dir ./my-capability
 vapor-browser op capture <tabId> --as stripe.invoices.list@1 --out ./my-capability

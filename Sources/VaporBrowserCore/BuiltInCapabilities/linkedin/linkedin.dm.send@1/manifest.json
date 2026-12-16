@@ -1,0 +1,162 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": true,
+  "archetype": "social.dm.send",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/inbox/thread/{{threadId}}/",
+      "whenParamPresent": "companyId"
+    }
+  ],
+  "entryPathTemplate": "/messaging/thread/{{threadId}}/",
+  "id": "linkedin.dm.send@1",
+  "parameters": [
+    {
+      "name": "threadId",
+      "required": true,
+      "summary": "Target thread identifier from linkedin.dm.inbox.read@1 (for example 2-MTcwMDAwMDAwMDAwMA==).",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Direct message text to send (1-8000 characters).",
+      "type": "string"
+    },
+    {
+      "name": "companyId",
+      "required": false,
+      "summary": "Optional numeric LinkedIn company ID when replying from an administered company page inbox.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": ".msg-form__contenteditable[role='textbox']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 300,
+      "timeoutMs": 12000,
+      "whenEquals": "personal",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "textarea.org-inbox-thread-footer__contenteditable",
+        "scopeSelector": ".org-inbox-thread__container"
+      },
+      "settleMs": 300,
+      "timeoutMs": 12000,
+      "whenEquals": "company",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "attach_files",
+      "locator": {
+        "cssSelector": "input.msg-form__attachment-upload-input[type='file']",
+        "scopeSelector": "main"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 600,
+      "timeoutMs": 25000,
+      "value": "main .msg-form__attachment-preview, main .msg-form__attachments-container img, main .msg-form__attachment-thumbnail, main button.msg-form__send-button:not([disabled])",
+      "whenEquals": "personal",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "attach_files",
+      "locator": {
+        "cssSelector": "input.msg-form__attachment-upload-input[type='file']",
+        "scopeSelector": ".org-inbox-thread__container"
+      },
+      "onlyWhenAttachmentsPresent": true,
+      "settleMs": 600,
+      "timeoutMs": 25000,
+      "value": ".org-inbox-thread__container .msg-form__attachment-preview, .org-inbox-thread__container .msg-form__attachments-container img, .org-inbox-thread__container .msg-form__attachment-thumbnail, .org-inbox-thread__container button.artdeco-button--primary:not([disabled])",
+      "whenEquals": "company",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": ".msg-form__contenteditable[role='textbox']",
+        "scopeSelector": "main"
+      },
+      "paramName": "text",
+      "settleMs": 350,
+      "whenEquals": "personal",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": "textarea.org-inbox-thread-footer__contenteditable",
+        "scopeSelector": ".org-inbox-thread__container"
+      },
+      "paramName": "text",
+      "settleMs": 350,
+      "whenEquals": "company",
+      "whenParam": "mailboxScope"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button.msg-form__send-button",
+        "scopeSelector": "main"
+      },
+      "settleMs": 1600,
+      "whenEquals": "personal_button",
+      "whenParam": "sendMode"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "name": "Send",
+        "role": "button",
+        "scopeSelector": ".org-inbox-thread__container"
+      },
+      "settleMs": 1600,
+      "whenEquals": "company_button",
+      "whenParam": "sendMode"
+    },
+    {
+      "kind": "press",
+      "locator": {
+        "cssSelector": ".msg-form__contenteditable[role='textbox']",
+        "scopeSelector": "main"
+      },
+      "settleMs": 1600,
+      "value": "Enter",
+      "whenEquals": "personal_enter",
+      "whenParam": "sendMode"
+    },
+    {
+      "kind": "press",
+      "locator": {
+        "cssSelector": "textarea.org-inbox-thread-footer__contenteditable",
+        "scopeSelector": ".org-inbox-thread__container"
+      },
+      "settleMs": 1600,
+      "value": "Enter",
+      "whenEquals": "company_enter",
+      "whenParam": "sendMode"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Send a LinkedIn direct message in an existing personal or company page thread after preflight thread verification and human confirmation.",
+  "writePreflightDomJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {\n  if (!/^[0-9]{1,20}$/.test(companyId)) return false;\n  const m = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin(\\/.*)?$/);\n  if (!m || m[1] !== companyId) return false;\n  if (!requiredSubpath) return true;\n  const rest = m[2] || '';\n  return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');\n};\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = String(el.innerText || '').trim();\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\nconst setReactOrEmberInput = (input, val) => {\n  input.focus();\n  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');\n  if (desc && desc.set) {\n    desc.set.call(input, val);\n  } else {\n    input.value = val;\n  }\n  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));\n  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));\n};const threadId = String((params && params.threadId) || '').trim();\nconst companyId = String((params && params.companyId) || '').trim();\n\nconst getScopeRoot = () => (\n  companyId\n    ? document.querySelector('.org-inbox-thread__container')\n    : document.querySelector('main')\n);\nconst composerSelector = companyId\n  ? 'textarea.org-inbox-thread-footer__contenteditable'\n  : '.msg-form__contenteditable[role=\"textbox\"]';\n\nfor (let i = 0; i < 16; i += 1) {\n  const sr = getScopeRoot();\n  if (sr && sr.querySelector(composerSelector)) break;\n  await new Promise((r) => setTimeout(r, 250));\n}\n\nconst decodedPath = safeDecodePath();\nlet pageMatchesThread = false;\nif (companyId) {\n  const m = decodedPath.match(/^\\/company\\/([0-9]+)\\/admin\\/inbox\\/thread\\/([^/?#]+)\\/?$/);\n  pageMatchesThread = Boolean(/^[0-9]{1,20}$/.test(companyId) && m && m[1] === companyId && m[2] === threadId);\n} else {\n  const m = decodedPath.match(/^\\/messaging\\/thread\\/([^/?#]+)\\/?$/);\n  pageMatchesThread = Boolean(m && m[1] === threadId);\n}\n\nconst scopeRoot = getScopeRoot();\nconst composer = scopeRoot ? scopeRoot.querySelector(composerSelector) : null;\nconst composerFound = Boolean(composer && isVisibleEl(composer));\nconst composerDisabled = Boolean(\n  composer && (composer.disabled || composer.getAttribute('aria-disabled') === 'true' || composer.getAttribute('contenteditable') === 'false')\n);\nconst fileInputFound = Boolean(scopeRoot && scopeRoot.querySelector('input.msg-form__attachment-upload-input[type=\"file\"]'));\nlet hasSendButton = false;\nif (scopeRoot) {\n  if (companyId) {\n    hasSendButton = Array.from(scopeRoot.querySelectorAll('button.artdeco-button--primary')).some(\n      (b) => /^send$/i.test(String(b.innerText || '').trim()) && isVisibleEl(b)\n    );\n  } else {\n    const personalBtn = scopeRoot.querySelector('button.msg-form__send-button');\n    hasSendButton = Boolean(personalBtn && isVisibleEl(personalBtn));\n  }\n}\n\nconst recipientEl = scopeRoot\n  ? (scopeRoot.querySelector('#thread-detail-jump-target')\n    || scopeRoot.querySelector('.org-inbox-thread__title-bar-title')\n    || scopeRoot.querySelector('.org-inbox-thread__link-to-profile')\n    || scopeRoot.querySelector('.msg-entity-lockup__entity-title')\n    || scopeRoot.querySelector('.msg-thread__link-to-profile'))\n  : null;\nconst recipientName = recipientEl ? String(recipientEl.innerText || '').split(/\\n+/)[0].trim() : '';\n\nlet companyName = '';\nif (companyId) {\n  const compEl = document.querySelector('.org-top-card-summary__title, .org-page-navigation__title, h1');\n  if (compEl) {\n    const candidate = String(compEl.innerText || '').split(/\\n+/)[0].trim();\n    if (candidate && candidate.toLowerCase() !== 'messaging' && candidate.toLowerCase() !== 'inbox') {\n      companyName = candidate;\n    }\n  }\n}\n\nreturn {\n  url: location.href,\n  urlPathname: decodedPath,\n  pageMatchesThread,\n  composerFound,\n  composerDisabled,\n  hasSendButton,\n  fileInputFound,\n  recipientName,\n  companyName\n};",
+  "writeReadbackDomJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {\n  if (!/^[0-9]{1,20}$/.test(companyId)) return false;\n  const m = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin(\\/.*)?$/);\n  if (!m || m[1] !== companyId) return false;\n  if (!requiredSubpath) return true;\n  const rest = m[2] || '';\n  return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');\n};\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = String(el.innerText || '').trim();\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\nconst setReactOrEmberInput = (input, val) => {\n  input.focus();\n  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');\n  if (desc && desc.set) {\n    desc.set.call(input, val);\n  } else {\n    input.value = val;\n  }\n  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));\n  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));\n};const sentText = String((params && params.text) || '').trim();\nconst companyId = String((params && params.companyId) || '').trim();\nconst snippet = sentText.slice(0, 64).toLowerCase();\n\nlet composerPresent = false;\nlet composerCleared = false;\nlet messageFound = false;\nlet errorAlert = '';\n\nconst composerSelector = companyId\n  ? 'textarea.org-inbox-thread-footer__contenteditable'\n  : '.msg-form__contenteditable[role=\"textbox\"]';\nfor (let attempt = 0; attempt < 8; attempt += 1) {\n  messageFound = false;\n  errorAlert = '';\n  const scopeRoot = companyId\n    ? document.querySelector('.org-inbox-thread__container')\n    : document.querySelector('main');\n  const composer = scopeRoot ? scopeRoot.querySelector(composerSelector) : null;\n  composerPresent = Boolean(composer);\n  const rawComposerText = composer\n    ? (typeof composer.value === 'string' ? composer.value : String(composer.innerText || ''))\n    : '';\n  composerCleared = Boolean(composer && rawComposerText.replace(/\\u00a0/g, ' ').trim().length === 0);\n\n  const rawBodies = scopeRoot\n    ? Array.from(scopeRoot.querySelectorAll(\n      companyId\n        ? '.msg-s-event-listitem__body, [class*=\"message\"] p, [class*=\"event-listitem\"] p'\n        : 'li.msg-s-message-list__event .msg-s-event-listitem__body'\n    )).filter((el) => !el.closest('footer, form, .msg-form__contenteditable, textarea, .org-inbox-thread__title-bar'))\n    : [];\n  const tail = rawBodies.slice(-8);\n  for (let i = tail.length - 1; i >= 0; i -= 1) {\n    const txt = String(tail[i].innerText || '').trim().toLowerCase();\n    if (snippet && txt.includes(snippet)) {\n      messageFound = true;\n      break;\n    }\n  }\n\n  errorAlert = findVisibleErrorAlert();\n  if (errorAlert || (messageFound && (!composerPresent || composerCleared))) break;\n  await new Promise((r) => setTimeout(r, 250));\n}\n\nreturn {\n  url: location.href,\n  messageFound,\n  composerPresent,\n  composerCleared,\n  errorAlert\n};"
+}

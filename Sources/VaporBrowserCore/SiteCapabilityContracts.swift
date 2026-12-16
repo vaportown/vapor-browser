@@ -186,6 +186,7 @@ public enum CapabilityParamType: String, Codable, Equatable, Sendable {
     case integer
     case number
     case boolean
+    case array
 }
 
 public struct CapabilityParamSpec: Codable, Equatable, Sendable {
@@ -194,23 +195,27 @@ public struct CapabilityParamSpec: Codable, Equatable, Sendable {
     public let required: Bool
     public let summary: String
     public let defaultValue: JSONValue?
+    /// Optional closed set of canonical string values allowed for `.string` or `.array` parameters.
+    public let allowedValues: [String]?
 
     public init(
         name: String,
         type: CapabilityParamType,
         required: Bool = false,
         summary: String,
-        defaultValue: JSONValue? = nil
+        defaultValue: JSONValue? = nil,
+        allowedValues: [String]? = nil
     ) {
         self.name = name
         self.type = type
         self.required = required
         self.summary = summary
         self.defaultValue = defaultValue
+        self.allowedValues = allowedValues
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, type, required, summary, defaultValue
+        case name, type, required, summary, defaultValue, allowedValues
     }
 
     public init(from decoder: Decoder) throws {
@@ -220,6 +225,7 @@ public struct CapabilityParamSpec: Codable, Equatable, Sendable {
         self.required = try c.decodeIfPresent(Bool.self, forKey: .required) ?? false
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
         self.defaultValue = try c.decodeIfPresent(JSONValue.self, forKey: .defaultValue)
+        self.allowedValues = try c.decodeIfPresent([String].self, forKey: .allowedValues)
     }
 }
 
@@ -412,13 +418,14 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         case fill
         case press
         case attachFiles = "attach_files"
+        case repeatGroup = "repeat_group"
     }
 
     public let kind: Kind
     /// Relative path template (`/{{param}}`) for `.navigate`.
     public let pathTemplate: String?
     public let locator: SemanticLocator?
-    /// Parameter name whose string value fills `.fill` or dynamic scroll count.
+    /// Parameter name whose string value fills `.fill`, dynamic scroll count, multi-item `.click`, or `.repeatGroup` array iteration.
     public let paramName: String?
     /// Literal text for `.fill` or key name for `.press` or direction (`down`/`up`) for `.scroll`.
     public let value: String?
@@ -439,6 +446,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public let whenSelectorPresent: String?
     /// Optional CSS selector (supporting `>>>` to pierce open shadow roots) that must NOT match any visible element to run this step.
     public let whenSelectorAbsent: String?
+    /// Bounded child steps executed for each element of `paramName` when `kind == .repeatGroup` (no nested repeat groups).
+    public let steps: [CapabilityUIStep]?
 
     public init(
         kind: Kind,
@@ -455,7 +464,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         onlyWhenAttachmentsPresent: Bool? = nil,
         suppressFilePicker: Bool? = nil,
         whenSelectorPresent: String? = nil,
-        whenSelectorAbsent: String? = nil
+        whenSelectorAbsent: String? = nil,
+        steps: [CapabilityUIStep]? = nil
     ) {
         self.kind = kind
         self.pathTemplate = pathTemplate
@@ -472,6 +482,7 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.suppressFilePicker = suppressFilePicker
         self.whenSelectorPresent = whenSelectorPresent
         self.whenSelectorAbsent = whenSelectorAbsent
+        self.steps = steps
     }
 }
 
@@ -676,6 +687,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
 
     public let schemaVersion: Int
     public let id: CapabilityId
+    /// Optional cross-platform archetype tag (for example `social.feed.read` or `social.dm.send`).
+    public let archetype: String?
     public let summary: String
     public let allowedOrigins: [String]
     /// Default relative path template opened when acquiring or navigating a tab (for example `/home`).
@@ -701,6 +714,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     public init(
         schemaVersion: Int = CapabilityManifest.currentSchemaVersion,
         id: CapabilityId,
+        archetype: String? = nil,
         summary: String,
         allowedOrigins: [String],
         entryPathTemplate: String? = nil,
@@ -718,6 +732,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
+        self.archetype = archetype
         self.summary = summary
         self.allowedOrigins = allowedOrigins
         self.entryPathTemplate = entryPathTemplate
@@ -735,7 +750,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, summary, allowedOrigins, entryPathTemplate, entryPathRules, safety, subjectProbe
+        case schemaVersion, id, archetype, summary, allowedOrigins, entryPathTemplate, entryPathRules, safety, subjectProbe
         case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS
         case writePreflightDomJS, writeReadbackDomJS, allowsAttachments
     }
@@ -744,6 +759,7 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
         self.id = try c.decode(CapabilityId.self, forKey: .id)
+        self.archetype = try c.decodeIfPresent(String.self, forKey: .archetype)
         self.summary = try c.decode(String.self, forKey: .summary)
         self.allowedOrigins = try c.decode([String].self, forKey: .allowedOrigins)
         self.entryPathTemplate = try c.decodeIfPresent(String.self, forKey: .entryPathTemplate)
@@ -783,6 +799,11 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     public func validate() throws {
         guard schemaVersion == Self.currentSchemaVersion else {
             throw SiteCapabilityProblem("Unsupported capability schemaVersion \(schemaVersion); expected \(Self.currentSchemaVersion).")
+        }
+        if let archetype {
+            guard Self.isValidArchetype(archetype) else {
+                throw SiteCapabilityProblem("Capability '\(id)' archetype '\(archetype)' must have 3 or 4 lowercase dot-separated ASCII segments.")
+            }
         }
         let trimmedSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (4...280).contains(trimmedSummary.utf8.count) else {
@@ -859,19 +880,60 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard rung1.tapPreSteps.count <= 16 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 16-step tapPreSteps ceiling.")
             }
-            for step in rung1.tapPreSteps {
-                try Self.validateStep(step, capability: id)
-            }
         }
         let paramNames = parameters.map(\.name)
         guard Set(paramNames).count == paramNames.count else {
             throw SiteCapabilityProblem("Capability '\(id)' has duplicate parameter names.")
         }
+        let parametersByName = Dictionary(uniqueKeysWithValues: parameters.map { ($0.name, $0) })
         for param in parameters {
             guard (1...48).contains(param.name.utf8.count),
                   param.name.utf8.allSatisfy({ (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == 95 })
             else {
                 throw SiteCapabilityProblem("Parameter name '\(param.name)' on '\(id)' must be alphanumeric or underscore.")
+            }
+            if let allowedValues = param.allowedValues {
+                guard param.type == .string || param.type == .array else {
+                    throw SiteCapabilityProblem("Parameter '\(param.name)' on '\(id)' can declare allowedValues only for string or array parameters.")
+                }
+                guard (1...64).contains(allowedValues.count) else {
+                    throw SiteCapabilityProblem("Parameter '\(param.name)' on '\(id)' allowedValues must contain between 1 and 64 entries.")
+                }
+                var seenLower: Set<String> = []
+                for candidate in allowedValues {
+                    let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard trimmed == candidate, (1...64).contains(candidate.utf8.count), seenLower.insert(candidate.lowercased()).inserted else {
+                        throw SiteCapabilityProblem("Parameter '\(param.name)' on '\(id)' has invalid or duplicate allowedValues entry '\(candidate)'.")
+                    }
+                }
+                if let defaultValue = param.defaultValue, param.type == .string {
+                    guard case .string(let defStr) = defaultValue,
+                          allowedValues.contains(where: { $0.caseInsensitiveCompare(defStr) == .orderedSame })
+                    else {
+                        throw SiteCapabilityProblem("Default value for parameter '\(param.name)' on '\(id)' must be in allowedValues.")
+                    }
+                }
+            }
+            if let defaultValue = param.defaultValue, param.type == .array {
+                guard case .array(let items) = defaultValue, items.count <= 50 else {
+                    throw SiteCapabilityProblem("Default value for array parameter '\(param.name)' on '\(id)' must be an array of at most 50 strings.")
+                }
+                for item in items {
+                    guard case .string(let itemStr) = item else {
+                        throw SiteCapabilityProblem("Default value for array parameter '\(param.name)' on '\(id)' must contain only strings.")
+                    }
+                    if let allowedValues = param.allowedValues {
+                        let trimmed = itemStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard allowedValues.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+                            throw SiteCapabilityProblem("Default array element '\(itemStr)' for parameter '\(param.name)' on '\(id)' must be in allowedValues.")
+                        }
+                    }
+                }
+            }
+        }
+        if let rung1 {
+            for step in rung1.tapPreSteps {
+                try Self.validateStep(step, capability: id, parametersByName: parametersByName)
             }
         }
         let hasExecutableRung = (rung0ToolName?.isEmpty == false)
@@ -885,22 +947,78 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             throw SiteCapabilityProblem("Capability '\(id)' exceeds the 32-step UI macro ceiling.")
         }
         for step in rung2Steps {
-            try Self.validateStep(step, capability: id)
+            try Self.validateStep(step, capability: id, parametersByName: parametersByName)
         }
     }
 
-    private static func validateStep(_ step: CapabilityUIStep, capability id: CapabilityId) throws {
+    public static func isValidArchetype(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed == raw, (5...96).contains(raw.utf8.count) else {
+            return false
+        }
+        let segments = raw.split(separator: ".", omittingEmptySubsequences: false)
+        guard (3...4).contains(segments.count) else {
+            return false
+        }
+        return segments.allSatisfy { segment in
+            guard (1...32).contains(segment.utf8.count),
+                  let first = segment.utf8.first,
+                  (97...122).contains(first)
+            else {
+                return false
+            }
+            return segment.utf8.allSatisfy { byte in
+                (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 95
+            }
+        }
+    }
+
+    private static func validateStep(
+        _ step: CapabilityUIStep,
+        capability id: CapabilityId,
+        parametersByName: [String: CapabilityParamSpec],
+        allowRepeatGroup: Bool = true
+    ) throws {
         switch step.kind {
         case .navigate:
+            guard allowRepeatGroup else {
+                throw SiteCapabilityProblem("Navigate UI step is not permitted inside a repeat_group on '\(id)'.")
+            }
             guard let path = step.pathTemplate, Self.isSafeRelativePathTemplate(path), path.utf8.count <= 512 else {
                 throw SiteCapabilityProblem("Navigate UI step on '\(id)' needs a safe relative pathTemplate starting with '/'.")
             }
-        case .click, .fill, .waitFor, .attachFiles:
+        case .click:
+            guard step.locator?.isNonEmpty == true else {
+                throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
+            }
+            if !allowRepeatGroup, step.paramName != nil {
+                throw SiteCapabilityProblem("Multi-item click step with paramName is not permitted inside a repeat_group on '\(id)'.")
+            }
+        case .fill, .waitFor, .attachFiles:
             guard step.locator?.isNonEmpty == true else {
                 throw SiteCapabilityProblem("UI step '\(step.kind.rawValue)' on '\(id)' needs a non-empty SemanticLocator.")
             }
         case .scroll, .press:
             break
+        case .repeatGroup:
+            guard allowRepeatGroup else {
+                throw SiteCapabilityProblem("Nested repeat_group UI steps are not permitted on '\(id)'.")
+            }
+            guard let rawParam = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  (1...48).contains(rawParam.utf8.count),
+                  rawParam.utf8.allSatisfy({ (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || $0 == 95 })
+            else {
+                throw SiteCapabilityProblem("repeat_group UI step on '\(id)' needs a valid alphanumeric/underscore paramName.")
+            }
+            guard let declared = parametersByName[rawParam], declared.type == .array else {
+                throw SiteCapabilityProblem("repeat_group UI step on '\(id)' must reference a declared array parameter '\(rawParam)'.")
+            }
+            guard let childSteps = step.steps, (1...8).contains(childSteps.count) else {
+                throw SiteCapabilityProblem("repeat_group UI step on '\(id)' needs between 1 and 8 child steps.")
+            }
+            for child in childSteps {
+                try Self.validateStep(child, capability: id, parametersByName: parametersByName, allowRepeatGroup: false)
+            }
         }
     }
 
@@ -1003,6 +1121,7 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
     public var summary: CapabilitySummary {
         CapabilitySummary(
             id: manifest.id,
+            archetype: manifest.archetype,
             summary: manifest.summary,
             allowedOrigins: manifest.allowedOrigins,
             safety: manifest.safety,
@@ -1012,11 +1131,105 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
             revisionDigest: revisionDigest
         )
     }
+
+    /// Loads a 3-file capability directory (`manifest.json`, `project.js`, and `fixtures.json` or `fixtures/*.json`).
+    public static func loadFromDirectory(
+        _ directoryURL: URL,
+        source: CapabilitySource = .userInstalled
+    ) throws -> CapabilityPackage {
+        let dirValues = try? directoryURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+        guard dirValues?.isSymbolicLink != true, dirValues?.isDirectory == true else {
+            throw SiteCapabilityProblem("Capability directory '\(directoryURL.lastPathComponent)' must be a regular directory (symlinks are refused).")
+        }
+
+        func readSafeRegularFile(_ url: URL, label: String, maxBytes: Int) throws -> Data {
+            let values: URLResourceValues
+            do {
+                values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
+            } catch {
+                throw SiteCapabilityProblem("Cannot inspect '\(label)': \(error.localizedDescription)")
+            }
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw SiteCapabilityProblem("Capability file '\(label)' must be a regular file (symlinks are refused).")
+            }
+            if let size = values.fileSize, size > maxBytes {
+                throw SiteCapabilityProblem("Capability file '\(label)' exceeds the \(maxBytes)-byte ceiling.")
+            }
+            let data: Data
+            do {
+                data = try Data(contentsOf: url)
+            } catch {
+                throw SiteCapabilityProblem("Cannot read '\(label)': \(error.localizedDescription)")
+            }
+            guard data.count <= maxBytes else {
+                throw SiteCapabilityProblem("Capability file '\(label)' exceeds the \(maxBytes)-byte ceiling.")
+            }
+            return data
+        }
+
+        let manifestURL = directoryURL.appendingPathComponent("manifest.json", isDirectory: false)
+        let moduleURL = directoryURL.appendingPathComponent("project.js", isDirectory: false)
+        let fixturesURL = directoryURL.appendingPathComponent("fixtures.json", isDirectory: false)
+
+        let manifestData = try readSafeRegularFile(manifestURL, label: manifestURL.path, maxBytes: 2 * 1024 * 1024)
+        let manifest: CapabilityManifest
+        do {
+            manifest = try JSONDecoder().decode(CapabilityManifest.self, from: manifestData)
+        } catch {
+            throw SiteCapabilityProblem("Invalid manifest.json in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
+        }
+
+        let moduleData = try readSafeRegularFile(moduleURL, label: moduleURL.path, maxBytes: EngramSandbox.maxModuleBytes)
+        guard let moduleSource = String(data: moduleData, encoding: .utf8) else {
+            throw SiteCapabilityProblem("Capability module '\(moduleURL.path)' must be valid UTF-8.")
+        }
+
+        var fixtures: [CapabilityFixture] = []
+        if FileManager.default.fileExists(atPath: fixturesURL.path) {
+            let fixData = try readSafeRegularFile(fixturesURL, label: fixturesURL.path, maxBytes: 4 * 1024 * 1024)
+            do {
+                fixtures = try JSONDecoder().decode([CapabilityFixture].self, from: fixData)
+            } catch {
+                throw SiteCapabilityProblem("Invalid fixtures.json in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
+            }
+        } else {
+            let subDir = directoryURL.appendingPathComponent("fixtures", isDirectory: true)
+            let subVals = try? subDir.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+            if subVals?.isSymbolicLink == true {
+                throw SiteCapabilityProblem("Fixtures directory in '\(directoryURL.lastPathComponent)' must not be a symbolic link.")
+            }
+            if subVals?.isDirectory == true,
+               let files = try? FileManager.default.contentsOfDirectory(at: subDir, includingPropertiesForKeys: nil)
+            {
+                for file in files.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+                    let data = try readSafeRegularFile(file, label: file.path, maxBytes: 4 * 1024 * 1024)
+                    if let single = try? JSONDecoder().decode(CapabilityFixture.self, from: data) {
+                        fixtures.append(single)
+                    } else {
+                        do {
+                            let list = try JSONDecoder().decode([CapabilityFixture].self, from: data)
+                            fixtures.append(contentsOf: list)
+                        } catch {
+                            throw SiteCapabilityProblem("Invalid fixture file '\(file.lastPathComponent)' in '\(directoryURL.lastPathComponent)': \(error.localizedDescription)")
+                        }
+                    }
+                }
+            }
+        }
+
+        return try CapabilityPackage(
+            manifest: manifest,
+            moduleSource: moduleSource,
+            fixtures: fixtures,
+            source: source
+        )
+    }
 }
 
 /// Compact listing item returned by `vapor-browser op list`.
 public struct CapabilitySummary: Codable, Equatable, Sendable {
     public let id: CapabilityId
+    public let archetype: String?
     public let summary: String
     public let allowedOrigins: [String]
     public let safety: CapabilitySafety
@@ -1027,6 +1240,7 @@ public struct CapabilitySummary: Codable, Equatable, Sendable {
 
     public init(
         id: CapabilityId,
+        archetype: String? = nil,
         summary: String,
         allowedOrigins: [String],
         safety: CapabilitySafety,
@@ -1036,6 +1250,7 @@ public struct CapabilitySummary: Codable, Equatable, Sendable {
         revisionDigest: String
     ) {
         self.id = id
+        self.archetype = archetype
         self.summary = summary
         self.allowedOrigins = allowedOrigins
         self.safety = safety
@@ -1043,6 +1258,23 @@ public struct CapabilitySummary: Codable, Equatable, Sendable {
         self.rungs = rungs
         self.fixtureCount = fixtureCount
         self.revisionDigest = revisionDigest
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, archetype, summary, allowedOrigins, safety, source, rungs, fixtureCount, revisionDigest
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(CapabilityId.self, forKey: .id)
+        self.archetype = try c.decodeIfPresent(String.self, forKey: .archetype)
+        self.summary = try c.decode(String.self, forKey: .summary)
+        self.allowedOrigins = try c.decode([String].self, forKey: .allowedOrigins)
+        self.safety = try c.decode(CapabilitySafety.self, forKey: .safety)
+        self.source = try c.decode(CapabilitySource.self, forKey: .source)
+        self.rungs = try c.decode([CapabilityRung].self, forKey: .rungs)
+        self.fixtureCount = try c.decode(Int.self, forKey: .fixtureCount)
+        self.revisionDigest = try c.decode(String.self, forKey: .revisionDigest)
     }
 }
 

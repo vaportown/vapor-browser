@@ -1,0 +1,78 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.search.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/search/results/people/?keywords={{query}}",
+      "whenParamEquals": "people",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/search/results/content/?keywords={{query}}",
+  "id": "linkedin.search.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": true,
+      "summary": "Search query string for LinkedIn.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "posts",
+        "people"
+      ],
+      "defaultValue": "posts",
+      "name": "tab",
+      "required": false,
+      "summary": "Search result tab: posts or people.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of search results to return.",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 2,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations to load additional search results.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim();\nconst parseCount = (s) => {\n  const m = clean(s).replace(/,/g, '').match(/([0-9]+(?:\\.[0-9]+)?)\\s*([KkMm])?/);\n  if (!m) return 0;\n  const n = parseFloat(m[1]);\n  if (!Number.isFinite(n)) return 0;\n  const suffix = (m[2] || '').toLowerCase();\n  if (suffix === 'k') return Math.round(n * 1000);\n  if (suffix === 'm') return Math.round(n * 1000000);\n  return Math.round(n);\n};\nconst handleFromUrl = (href) => {\n  const m = String(href || '').match(/\\/(?:in|company|showcase)\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }\n};\nconst cleanUrl = (href) => {\n  const s = String(href || '').trim();\n  if (!s) return '';\n  try {\n    const u = new URL(s, window.location.origin);\n    return u.origin + u.pathname.replace(/\\/+$/, '');\n  } catch (_) {\n    return s.split('?')[0].replace(/\\/+$/, '');\n  }\n};\nconst main = document.querySelector('main') || document.body;\nconst lazy = main.querySelector('[data-testid=\"lazy-column\"]');\nconst containerFound = Boolean(lazy || main.querySelector('[role=\"listitem\"]') || /no results found/i.test(clean(main.innerText)));\nconst isPeople = location.pathname.includes('/search/results/people');\n\nif (isPeople) {\n  const seen = new Set();\n  const items = [];\n  const cards = Array.from(main.querySelectorAll('[role=\"listitem\"]'));\n  const candidates = cards.length > 0 ? cards : Array.from(main.querySelectorAll('a[href*=\"/in/\"]')).map((a) => a.closest('div') || a);\n  for (const card of candidates) {\n    const profileLink = Array.from(card.querySelectorAll('a[href*=\"/in/\"]')).find((a) => clean(a.innerText).length > 0)\n      || card.querySelector('a[href*=\"/in/\"]');\n    if (!profileLink) continue;\n    const href = cleanUrl(profileLink.getAttribute('href'));\n    const handle = handleFromUrl(href);\n    if (!handle || seen.has(handle)) continue;\n    seen.add(handle);\n    const rawLines = String(card.innerText || '').split('\\n').map(clean).filter(Boolean);\n    const firstLine = rawLines[0] || clean(profileLink.innerText);\n    const nameParts = firstLine.split(/\\s*[•·]\\s*/);\n    const name = clean(nameParts[0] || '');\n    const degree = clean(nameParts[1] || '');\n    const headline = rawLines[1] && !/^(Connect|Message|Follow)$/i.test(rawLines[1]) ? rawLines[1] : '';\n    const location = rawLines[2] && !/^(Connect|Message|Follow|Current:)/i.test(rawLines[2]) ? rawLines[2] : '';\n    items.push({\n      handle,\n      name,\n      degree,\n      headline,\n      location,\n      profileUrl: href ? href + '/' : 'https://www.linkedin.com/in/' + handle + '/'\n    });\n  }\n  return { tab: 'people', containerFound, items };\n}\n\nconst searchRoot = lazy || main;\nconst cards = Array.from(searchRoot.querySelectorAll('[role=\"listitem\"]'));\nconst fallbackCards = cards.length > 0 ? cards : Array.from(searchRoot.children).filter((c) => clean(c.innerText).length > 20);\nconst items = [];\nfor (const card of fallbackCards) {\n  const fullText = clean(card.innerText);\n  if (!fullText || /^Are these results helpful/i.test(fullText)) continue;\n  const authorLink = Array.from(card.querySelectorAll('a[href*=\"/in/\"], a[href*=\"/company/\"], a[href*=\"/showcase/\"]'))\n    .find((a) => clean(a.innerText).length > 0);\n  if (!authorLink) continue;\n  const authorHref = cleanUrl(authorLink.getAttribute('href'));\n  const authorParts = clean(authorLink.innerText).split(/\\s*[•·]\\s*/);\n  const textBox = card.querySelector('[data-testid=\"expandable-text-box\"]');\n  const updateLink = card.querySelector('a[href*=\"/feed/update/\"], a[href*=\"urn:li:activity\"]');\n  const urnMatch = ((updateLink ? updateLink.getAttribute('href') : '') + ' ' + card.outerHTML).match(/urn:li:(?:activity|ugcPost|share):[0-9]+/);\n  const activityUrn = urnMatch ? urnMatch[0] : '';\n  const reactionBtn = card.querySelector('button[aria-label^=\"Reaction button state:\"]');\n  const commentBtn = card.querySelector('button[aria-label=\"Comment\"]');\n  const text = textBox ? clean(textBox.innerText) : fullText.replace(/^Feed post\\s*/i, '').slice(0, 500);\n  if (!text) continue;\n  items.push({\n    activityUrn,\n    url: activityUrn ? 'https://www.linkedin.com/feed/update/' + activityUrn + '/' : '',\n    authorName: clean(authorParts[0] || ''),\n    authorHandle: handleFromUrl(authorHref),\n    authorHeadline: '',\n    authorUrl: authorHref,\n    connectionDegree: clean(authorParts[1] || ''),\n    relativeTime: '',\n    text,\n    likes: parseCount(reactionBtn ? reactionBtn.innerText : ''),\n    comments: parseCount(commentBtn ? commentBtn.innerText : '')\n  });\n}\nreturn { tab: 'posts', containerFound, items };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main [data-testid='lazy-column'], main [role='listitem']"
+      },
+      "settleMs": 500,
+      "timeoutMs": 10000
+    },
+    {
+      "count": 2,
+      "kind": "scroll",
+      "pages": 1.5,
+      "paramName": "scrollPages",
+      "settleMs": 600,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Search LinkedIn posts or people by keyword across Flagship Web search results."
+}

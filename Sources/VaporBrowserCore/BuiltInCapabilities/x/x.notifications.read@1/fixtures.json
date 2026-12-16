@@ -1,0 +1,116 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "filter": "all",
+      "items": [
+        {
+          "actors": [
+            {
+              "handle": "alice",
+              "name": "Alice"
+            }
+          ],
+          "id": "notif-101",
+          "kind": "like",
+          "message": "Alice liked your post",
+          "post": null,
+          "targetTweetId": "1900100200300400001",
+          "timestampMs": "1797360599000",
+          "url": "https://x.com/builder_a/status/1900100200300400001"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_notifications_timeline",
+    "params": {
+      "filter": "all",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "viewer_v2": {
+              "user_results": {
+                "result": {
+                  "notification_timeline": {
+                    "timeline": {
+                      "instructions": [
+                        {
+                          "entries": [
+                            {
+                              "content": {
+                                "itemContent": {
+                                  "id": "notif-101",
+                                  "itemType": "TimelineNotification",
+                                  "notification_icon": "heart_icon",
+                                  "notification_url": {
+                                    "url": "/builder_a/status/1900100200300400001"
+                                  },
+                                  "rich_message": {
+                                    "text": "Alice liked your post"
+                                  },
+                                  "template": {
+                                    "from_users": [
+                                      {
+                                        "user_results": {
+                                          "result": {
+                                            "core": {
+                                              "name": "Alice",
+                                              "screen_name": "alice"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "target_objects": [
+                                      {
+                                        "tweet_results": {
+                                          "result": {
+                                            "rest_id": "1900100200300400001"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "timestamp_ms": "1797360599000"
+                                }
+                              },
+                              "entryId": "notification-1"
+                            }
+                          ],
+                          "type": "TimelineAddEntries"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/n1/NotificationsTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "filter": "mentions",
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "dom_notifications_empty",
+    "params": {
+      "filter": "mentions"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "notifications": []
+    }
+  }
+]

@@ -247,20 +247,30 @@ public actor SiteCapabilityStore {
         }
     }
 
+    /// Grades multiple capability packages concurrently at individual fixture granularity, preserving package and fixture order.
+    public nonisolated static func grade(packages: [CapabilityPackage]) throws -> [CapabilityGradeReport] {
+        try grade(packages: packages) { module, input in
+            try EngramSandbox.transform(
+                module: module,
+                input: input,
+                maxInputBytes: EngramSandbox.maxInputJSONBytes
+            )
+        }
+    }
+
     nonisolated static func grade(
         package: CapabilityPackage,
-        transformEvaluator: (String, JSONValue) throws -> JSONValue
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
     ) throws -> CapabilityGradeReport {
-        try package.manifest.validate()
-        guard !package.fixtures.isEmpty else {
-            return CapabilityGradeReport(
-                id: package.manifest.id,
-                revisionDigest: package.revisionDigest,
-                passed: false,
-                totalFixtures: 0,
-                passedFixtures: 0,
-                results: []
-            )
+        try grade(packages: [package], transformEvaluator: transformEvaluator)[0]
+    }
+
+    nonisolated static func grade(
+        packages: [CapabilityPackage],
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) throws -> [CapabilityGradeReport] {
+        for package in packages {
+            try package.manifest.validate()
         }
 
         let supportedModes: Set<String> = [
@@ -271,21 +281,64 @@ public actor SiteCapabilityStore {
             "verify_readback",
         ]
 
-        var results: [CapabilityFixtureResult] = []
-        results.reserveCapacity(package.fixtures.count)
-        var passedCount = 0
+        struct WorkItem: Sendable {
+            let packageIndex: Int
+            let fixtureIndex: Int
+        }
 
-        for fixture in package.fixtures {
+        let workItems: [WorkItem] = packages.enumerated().flatMap { pkgIdx, pkg in
+            pkg.fixtures.indices.map { fixIdx in
+                WorkItem(packageIndex: pkgIdx, fixtureIndex: fixIdx)
+            }
+        }
+
+        final class LockedResults: @unchecked Sendable {
+            private let lock = NSLock()
+            private var results: [[CapabilityFixtureResult?]]
+            private var fatalError: Error?
+
+            init(counts: [Int]) {
+                self.results = counts.map { Array(repeating: nil, count: $0) }
+            }
+
+            func store(_ result: CapabilityFixtureResult, pkg: Int, fix: Int) {
+                lock.lock()
+                results[pkg][fix] = result
+                lock.unlock()
+            }
+
+            func recordFatal(_ error: Error) {
+                lock.lock()
+                if fatalError == nil { fatalError = error }
+                lock.unlock()
+            }
+
+            func finish() throws -> [[CapabilityFixtureResult]] {
+                lock.lock()
+                defer { lock.unlock() }
+                if let fatalError { throw fatalError }
+                return results.map { $0.compactMap { $0 } }
+            }
+        }
+
+        let collector = LockedResults(counts: packages.map { $0.fixtures.count })
+
+        let evaluateOne: @Sendable (Int) -> Void = { flatIndex in
+            let item = workItems[flatIndex]
+            let package = packages[item.packageIndex]
+            let fixture = package.fixtures[item.fixtureIndex]
             guard supportedModes.contains(fixture.mode) else {
-                results.append(
+                collector.store(
                     CapabilityFixtureResult(
                         name: fixture.name,
                         mode: fixture.mode,
                         passed: false,
                         detail: "Unsupported fixture mode '\(fixture.mode)'."
-                    )
+                    ),
+                    pkg: item.packageIndex,
+                    fix: item.fixtureIndex
                 )
-                continue
+                return
             }
 
             let mergedParams = mergedFixtureParameters(
@@ -303,17 +356,20 @@ public actor SiteCapabilityStore {
             do {
                 evaluated = try transformEvaluator(package.moduleSource, envelope)
             } catch let sandboxError as EngramSandboxError where sandboxError == .unavailable {
-                throw sandboxError
+                collector.recordFatal(sandboxError)
+                return
             } catch {
-                results.append(
+                collector.store(
                     CapabilityFixtureResult(
                         name: fixture.name,
                         mode: fixture.mode,
                         passed: false,
                         detail: error.localizedDescription
-                    )
+                    ),
+                    pkg: item.packageIndex,
+                    fix: item.fixtureIndex
                 )
-                continue
+                return
             }
 
             let check = verifyFixtureOutput(
@@ -322,32 +378,52 @@ public actor SiteCapabilityStore {
                 expectedOutput: fixture.expectedOutput,
                 expectedInspectedCount: fixture.expectedInspectedCount
             )
-            if check.passed {
-                passedCount += 1
-            }
-            results.append(
+            collector.store(
                 CapabilityFixtureResult(
                     name: fixture.name,
                     mode: fixture.mode,
                     passed: check.passed,
                     detail: check.detail
-                )
+                ),
+                pkg: item.packageIndex,
+                fix: item.fixtureIndex
             )
         }
 
-        return CapabilityGradeReport(
-            id: package.manifest.id,
-            revisionDigest: package.revisionDigest,
-            passed: passedCount == package.fixtures.count,
-            totalFixtures: package.fixtures.count,
-            passedFixtures: passedCount,
-            results: results
-        )
+        if workItems.count > 1 {
+            DispatchQueue.concurrentPerform(iterations: workItems.count, execute: evaluateOne)
+        } else if workItems.count == 1 {
+            evaluateOne(0)
+        }
+
+        let perPackageResults = try collector.finish()
+        return packages.enumerated().map { idx, package in
+            let results = perPackageResults[idx]
+            guard !package.fixtures.isEmpty else {
+                return CapabilityGradeReport(
+                    id: package.manifest.id,
+                    revisionDigest: package.revisionDigest,
+                    passed: false,
+                    totalFixtures: 0,
+                    passedFixtures: 0,
+                    results: []
+                )
+            }
+            let passedCount = results.filter(\.passed).count
+            return CapabilityGradeReport(
+                id: package.manifest.id,
+                revisionDigest: package.revisionDigest,
+                passed: passedCount == package.fixtures.count,
+                totalFixtures: package.fixtures.count,
+                passedFixtures: passedCount,
+                results: results
+            )
+        }
     }
 
     // MARK: - Catalog Management (`list`, `inspect`, `install`)
 
-    public func list(domain: String? = nil) throws -> [CapabilitySummary] {
+    public func list(domain: String? = nil, archetype: String? = nil) throws -> [CapabilitySummary] {
         var merged = builtInPackagesById
         for userPackage in try loadAllUserPackages() {
             merged[userPackage.manifest.id] = userPackage
@@ -356,16 +432,28 @@ public actor SiteCapabilityStore {
         let normalizedFilter = domain?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+        let normalizedArchetype = archetype?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
         let filtered = merged.values.filter { package in
-            guard let filter = normalizedFilter, !filter.isEmpty else {
-                return true
+            if let filter = normalizedFilter, !filter.isEmpty {
+                let matchesDomain = package.manifest.id.domain == filter
+                    || package.manifest.allowedOrigins.contains { origin in
+                        Self.originMatchesDomain(origin, filter: filter)
+                    }
+                if !matchesDomain {
+                    return false
+                }
             }
-            if package.manifest.id.domain == filter {
-                return true
+            if let archFilter = normalizedArchetype, !archFilter.isEmpty {
+                guard let pkgArch = package.manifest.archetype?.lowercased() else {
+                    return false
+                }
+                if pkgArch != archFilter && !pkgArch.hasPrefix(archFilter + ".") {
+                    return false
+                }
             }
-            return package.manifest.allowedOrigins.contains { origin in
-                Self.originMatchesDomain(origin, filter: filter)
-            }
+            return true
         }
 
         return filtered
@@ -2212,7 +2300,87 @@ public actor SiteCapabilityStore {
                 capability: manifest.id
             )
         }
+
+        try validateRepeatGroupParameters(manifest: manifest, resolved: resolved)
         return resolved
+    }
+
+    private nonisolated static func validateRepeatGroupParameters(
+        manifest: CapabilityManifest,
+        resolved: [String: JSONValue]
+    ) throws {
+        var repeatSteps: [CapabilityUIStep] = []
+        if let pre = manifest.rung1?.tapPreSteps {
+            repeatSteps.append(contentsOf: pre.filter { $0.kind == .repeatGroup })
+        }
+        repeatSteps.append(contentsOf: manifest.rung2Steps.filter { $0.kind == .repeatGroup })
+
+        for step in repeatSteps {
+            guard let paramName = step.paramName?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !paramName.isEmpty
+            else {
+                continue
+            }
+            let hasGuard = (step.whenParam?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            if hasGuard, let whenParam = step.whenParam?.trimmingCharacters(in: .whitespacesAndNewlines) {
+                // If the guard targets a declared parameter and evaluates false right now, skip enforcing bounds.
+                let isDeclared = manifest.parameters.contains { $0.name == whenParam }
+                if isDeclared && !parameterMatchesGuard(params: resolved, whenParam: whenParam, whenEquals: step.whenEquals) {
+                    continue
+                }
+            }
+            guard let rawVal = resolved[paramName] else {
+                if !hasGuard {
+                    throw SiteCapabilityProblem(
+                        "Missing required array parameter '\(paramName)' for repeat_group on '\(manifest.id)'."
+                    )
+                }
+                continue
+            }
+            guard case .array(let items) = rawVal else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(paramName)' on '\(manifest.id)' must be a JSON array of strings for repeat_group."
+                )
+            }
+            guard (1...25).contains(items.count) else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(paramName)' on '\(manifest.id)' must contain between 1 and 25 items for repeat_group (got \(items.count))."
+                )
+            }
+            for item in items {
+                guard case .string(let s) = item else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(paramName)' on '\(manifest.id)' must contain only strings for repeat_group."
+                    )
+                }
+                guard s.utf8.count <= 8_192 else {
+                    throw SiteCapabilityProblem(
+                        "Item in parameter '\(paramName)' on '\(manifest.id)' exceeds the 8,192-byte repeat_group ceiling."
+                    )
+                }
+            }
+        }
+    }
+
+    private nonisolated static func parameterMatchesGuard(
+        params: [String: JSONValue],
+        whenParam: String,
+        whenEquals: String?
+    ) -> Bool {
+        guard let val = params[whenParam] else { return false }
+        if case .array(let items) = val {
+            guard whenEquals == nil else { return false }
+            return !items.isEmpty
+        }
+        guard let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !scalar.isEmpty
+        else {
+            return false
+        }
+        if let expected = whenEquals {
+            return scalar.lowercased() == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        return true
     }
 
     private nonisolated static func coerceParameter(
@@ -2222,10 +2390,21 @@ public actor SiteCapabilityStore {
     ) throws -> JSONValue {
         switch spec.type {
         case .string:
-            guard case .string = value else {
+            guard case .string(let rawString) = value else {
                 throw SiteCapabilityProblem(
                     "Parameter '\(spec.name)' on '\(capability)' expects a string."
                 )
+            }
+            if let allowedValues = spec.allowedValues, !allowedValues.isEmpty {
+                let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let canonical = allowedValues.first(where: {
+                    $0.caseInsensitiveCompare(trimmed) == .orderedSame
+                }) else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(spec.name)' on '\(capability)' must be one of: \(allowedValues.joined(separator: ", "))."
+                    )
+                }
+                return .string(canonical)
             }
             return value
         case .integer:
@@ -2257,6 +2436,40 @@ public actor SiteCapabilityStore {
                 )
             }
             return value
+        case .array:
+            guard case .array(let elements) = value else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' expects an array of strings."
+                )
+            }
+            guard elements.count <= 50 else {
+                throw SiteCapabilityProblem(
+                    "Parameter '\(spec.name)' on '\(capability)' exceeds the 50-item array ceiling."
+                )
+            }
+            var normalized: [JSONValue] = []
+            normalized.reserveCapacity(elements.count)
+            for element in elements {
+                guard case .string(let itemStr) = element else {
+                    throw SiteCapabilityProblem(
+                        "Parameter '\(spec.name)' on '\(capability)' expects an array of strings."
+                    )
+                }
+                if let allowedValues = spec.allowedValues, !allowedValues.isEmpty {
+                    let trimmed = itemStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let canonical = allowedValues.first(where: {
+                        $0.caseInsensitiveCompare(trimmed) == .orderedSame
+                    }) else {
+                        throw SiteCapabilityProblem(
+                            "Element '\(itemStr)' in parameter '\(spec.name)' on '\(capability)' must be one of: \(allowedValues.joined(separator: ", "))."
+                        )
+                    }
+                    normalized.append(.string(canonical))
+                } else {
+                    normalized.append(.string(itemStr))
+                }
+            }
+            return .array(normalized)
         }
     }
 
@@ -2297,15 +2510,11 @@ public actor SiteCapabilityStore {
         params: [String: JSONValue]
     ) throws -> String? {
         for rule in manifest.entryPathRules {
-            if let val = params[rule.whenParamPresent],
-               let scalar = scalarString(from: val)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !scalar.isEmpty
-            {
-                if let expected = rule.whenParamEquals {
-                    guard scalar.lowercased() == expected.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-                        continue
-                    }
-                }
+            if parameterMatchesGuard(
+                params: params,
+                whenParam: rule.whenParamPresent,
+                whenEquals: rule.whenParamEquals
+            ) {
                 return try interpolatePathTemplate(rule.pathTemplate, params: params)
             }
         }

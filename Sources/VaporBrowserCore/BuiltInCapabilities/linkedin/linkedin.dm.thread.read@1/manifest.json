@@ -1,0 +1,97 @@
+{
+  "allowedOrigins": [
+    "https://www.linkedin.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.dm.thread.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/company/{{companyId}}/admin/inbox/thread/{{threadId}}/",
+      "whenParamPresent": "companyId"
+    }
+  ],
+  "entryPathTemplate": "/messaging/thread/{{threadId}}/",
+  "id": "linkedin.dm.thread.read@1",
+  "parameters": [
+    {
+      "name": "threadId",
+      "required": true,
+      "summary": "Thread identifier from linkedin.dm.inbox.read@1 (for example 2-MTcwMDAwMDAwMDAwMA==).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of messages to return (1-100).",
+      "type": "integer"
+    },
+    {
+      "name": "companyId",
+      "required": false,
+      "summary": "Optional numeric LinkedIn company ID when reading a thread in a company page inbox.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "main .msg-s-message-list, main .msg-s-message-list-content, main .msg-form__contenteditable, .org-inbox-thread__container"
+        },
+        "settleMs": 1000,
+        "timeoutMs": 10000
+      },
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": ".org-inbox-thread__container"
+        },
+        "settleMs": 100,
+        "timeoutMs": 8000,
+        "whenParam": "companyId"
+      },
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "a[href*='/company/{{companyId}}/admin/inbox']"
+        },
+        "settleMs": 100,
+        "timeoutMs": 8000,
+        "whenParam": "companyId"
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "messengerMessages",
+      "/voyagerMessagingGraphQL/graphql"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst safeDecodePath = () => {\n  try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); }\n};\nconst matchesCompanyAdminPath = (decodedPath, companyId, requiredSubpath) => {\n  if (!/^[0-9]{1,20}$/.test(companyId)) return false;\n  const m = decodedPath.match(/^\\/company\\/([0-9]{1,20})\\/admin(\\/.*)?$/);\n  if (!m || m[1] !== companyId) return false;\n  if (!requiredSubpath) return true;\n  const rest = m[2] || '';\n  return rest === requiredSubpath || rest.startsWith(requiredSubpath + '/');\n};\nconst findVisibleErrorAlert = () => {\n  const els = Array.from(document.querySelectorAll('[role=\"alert\"], .artdeco-toast-item--error, .artdeco-inline-feedback--error')).filter(isVisibleEl);\n  for (const el of els) {\n    const txt = String(el.innerText || '').trim();\n    if (txt && /(error|fail|could not|cannot|unable|limit|invalid|something went wrong|try again|unavailable)/i.test(txt)) {\n      return txt.slice(0, 200);\n    }\n  }\n  return '';\n};\nconst setReactOrEmberInput = (input, val) => {\n  input.focus();\n  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');\n  if (desc && desc.set) {\n    desc.set.call(input, val);\n  } else {\n    input.value = val;\n  }\n  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));\n  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));\n};const threadId = String((params && params.threadId) || '').trim();\nconst companyId = String((params && params.companyId) || '').trim();\nconst decodedPath = safeDecodePath();\nlet pageMatchesThread = false;\nif (companyId) {\n  const m = decodedPath.match(/^\\/company\\/([0-9]+)\\/admin\\/inbox\\/thread\\/([^/?#]+)\\/?$/);\n  pageMatchesThread = Boolean(m && m[1] === companyId && m[2] === threadId);\n} else {\n  const m = decodedPath.match(/^\\/messaging\\/thread\\/([^/?#]+)\\/?$/);\n  pageMatchesThread = Boolean(m && m[1] === threadId);\n}\n\nconst scopeRoot = companyId\n  ? document.querySelector('.org-inbox-thread__container')\n  : document.querySelector('main');\nconst notOverlay = (el) => Boolean(el && !el.closest('#msg-overlay'));\nconst listEl = scopeRoot\n  ? (companyId\n    ? scopeRoot\n    : (Array.from(scopeRoot.querySelectorAll('.msg-s-message-list, .msg-s-message-list-content')).find(notOverlay) || null))\n  : null;\nconst containerFound = Boolean(\n  listEl || (scopeRoot && Array.from(scopeRoot.querySelectorAll(\n    companyId ? 'textarea.org-inbox-thread-footer__contenteditable' : '.msg-form__contenteditable'\n  )).some(notOverlay))\n);\nconst eventEls = scopeRoot\n  ? Array.from(scopeRoot.querySelectorAll('li.msg-s-message-list__event')).filter(notOverlay)\n  : [];\nlet currentSender = '';\nlet currentHandle = '';\nlet currentProfileUrl = '';\nlet currentTimeLabel = '';\nconst messages = [];\nfor (let idx = 0; idx < eventEls.length; idx += 1) {\n  const ev = eventEls[idx];\n  const nameEl = ev.querySelector('.msg-s-message-group__name');\n  if (nameEl) currentSender = String(nameEl.innerText || '').trim();\n  const linkEl = ev.querySelector('.msg-s-message-group__profile-link, a[href*=\"/in/\"]');\n  if (linkEl) {\n    const href = String(linkEl.getAttribute('href') || '');\n    if (href) {\n      try { currentProfileUrl = new URL(href, location.origin).href; } catch (_) {}\n      const hm = href.match(/\\/in\\/([^/?#]+)/i);\n      if (hm && hm[1]) currentHandle = hm[1];\n    }\n  }\n  const timeEl = ev.querySelector('time.msg-s-message-group__timestamp, time');\n  if (timeEl) currentTimeLabel = String(timeEl.innerText || '').trim();\n  const bodyEl = ev.querySelector('.msg-s-event-listitem__body');\n  const text = bodyEl ? String(bodyEl.innerText || '').trim() : '';\n  if (!text) continue;\n  messages.push({\n    messageId: String(ev.getAttribute('data-event-urn') || ('dom-' + idx)),\n    text,\n    senderName: currentSender,\n    senderHandle: currentHandle,\n    senderProfileUrl: currentProfileUrl,\n    timeLabel: currentTimeLabel\n  });\n}\nreturn {\n  url: location.href,\n  pageMatchesThread,\n  containerFound,\n  messages\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": ".msg-s-message-list, .msg-s-message-list-content, .org-inbox-thread__container, .msg-form__contenteditable, textarea.org-inbox-thread-footer__contenteditable, body"
+      },
+      "settleMs": 1200,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "li_at",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-view-name='identity-self-profile'], [data-view-name='identity-module'] a[href*='/in/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "form[action*='login-submit'], input#username[name='session_key'], input[name='session_key']"
+  },
+  "summary": "Read messages from a LinkedIn direct message thread in either the personal inbox or an administered company page inbox."
+}

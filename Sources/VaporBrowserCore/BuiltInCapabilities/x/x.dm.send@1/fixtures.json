@@ -1,0 +1,167 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "needsComposeNavigate": "true",
+        "recipientHandle": "grace_hopper",
+        "resolvedRecipientId": "200000002"
+      },
+      "summaryDetail": "DM to @grace_hopper (Grace Hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_resolves_recipient_handle",
+    "params": {
+      "recipientHandle": "@grace_hopper",
+      "text": "Hello Grace"
+    },
+    "rawPayload": {
+      "dom": {
+        "canDm": true,
+        "composerFound": true,
+        "recipientHandle": "grace_hopper",
+        "recipientName": "Grace Hopper",
+        "resolvedRecipientId": "200000002",
+        "targetKind": "recipientHandle",
+        "xchatMounted": true,
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Recipient @locked_user does not accept direct messages from this viewer."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_when_can_dm_false",
+    "params": {
+      "recipientHandle": "locked_user",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "dom": {
+        "canDm": false,
+        "recipientHandle": "locked_user",
+        "recipientName": "Locked User",
+        "resolvedRecipientId": "300000003",
+        "targetKind": "recipientHandle",
+        "xchatMounted": true,
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X Chat is locked behind a PIN. Open https://x.com/i/chat in Vapor Browser, run show to unlock your PIN, then retry."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_pin_locked_xchat",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "dom": {
+        "pageMatchesConversation": false,
+        "targetKind": "conversationId",
+        "xchatPinLocked": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Provide exactly one of conversationId, recipientHandle, or recipientId."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_conflicting_targets",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "recipientHandle": "grace_hopper",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "dom": {
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "conversationId": "100000001-200000002",
+        "messageId": "msg-uuid-42",
+        "sent": true,
+        "url": "https://x.com/i/chat/100000001-200000002"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_when_message_visible_and_composer_cleared",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "text": "Hello Grace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "conversationId": "100000001-200000002",
+        "errorAlert": "",
+        "lastMessageId": "msg-uuid-42",
+        "messageFound": true,
+        "url": "https://x.com/i/chat/100000001-200000002"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X Chat reported an error while positive send signals were also observed: Transient network warning",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_on_conflicting_alert_and_message_found",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "text": "Hello Grace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "conversationId": "100000001-200000002",
+        "errorAlert": "Transient network warning",
+        "lastMessageId": "msg-uuid-42",
+        "messageFound": true,
+        "url": "https://x.com/i/chat/100000001-200000002"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Matching message text was seen in the thread, but the composer did not clear after sending.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_when_message_found_but_composer_not_cleared",
+    "params": {
+      "conversationId": "100000001-200000002",
+      "text": "Hello"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerPresent": true,
+        "conversationId": "100000001-200000002",
+        "errorAlert": "",
+        "lastMessageId": "msg-stale-1",
+        "messageFound": true,
+        "url": "https://x.com/i/chat/100000001-200000002"
+      }
+    }
+  }
+]

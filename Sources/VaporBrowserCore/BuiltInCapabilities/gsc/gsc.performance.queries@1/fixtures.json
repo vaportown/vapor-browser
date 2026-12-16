@@ -1,0 +1,109 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "queries": [
+        {
+          "clicks": 320,
+          "ctr": 0.08,
+          "impressions": 4000,
+          "position": 2.4,
+          "query": "macos webkit automation"
+        },
+        {
+          "clicks": 90,
+          "ctr": 0.0625,
+          "impressions": 1440,
+          "position": 5.8,
+          "query": "isolated browser profile cli"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_gsc_rows",
+    "params": {
+      "maxRows": 25
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "rows": [
+            {
+              "clicks": 320,
+              "ctr": 0.08,
+              "impressions": 4000,
+              "keys": [
+                "macos webkit automation"
+              ],
+              "position": 2.4
+            },
+            {
+              "clicks": 90,
+              "ctr": 0.0625,
+              "impressions": 1440,
+              "keys": [
+                "isolated browser profile cli"
+              ],
+              "position": 5.8
+            }
+          ]
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://search.google.com/search-console/performance/search-analytics/data"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "queries": [
+        {
+          "clicks": 320,
+          "ctr": 0.08,
+          "impressions": 4000,
+          "position": 2.4,
+          "query": "macos webkit automation"
+        },
+        {
+          "clicks": 90,
+          "ctr": 0.0625,
+          "impressions": 1440,
+          "position": 5.8,
+          "query": "isolated browser profile cli"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_gsc_table",
+    "params": {
+      "maxRows": 25
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "headers": [
+        "Top queries",
+        "Clicks",
+        "Impressions",
+        "CTR",
+        "Position"
+      ],
+      "rows": [
+        [
+          "macos webkit automation",
+          "320",
+          "4,000",
+          "8%",
+          "2.4"
+        ],
+        [
+          "isolated browser profile cli",
+          "90",
+          "1,440",
+          "6.25%",
+          "5.8"
+        ]
+      ]
+    }
+  }
+]

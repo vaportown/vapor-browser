@@ -1,0 +1,91 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "replyComposerPresent": true,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "tweetId must be a numeric X status identifier."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_invalid_tweet_id",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "not-a-number"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "dom": {
+        "replyComposerPresent": true,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "inReplyToId": "1900100200300400001",
+        "permalink": "https://x.com/builder_a/status/1900100200300400999",
+        "text": "Great writeup.",
+        "tweetId": "1900100200300400999"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "",
+        "composerOpen": false,
+        "matchingArticleId": "1900100200300400999",
+        "matchingPermalink": "https://x.com/builder_a/status/1900100200300400999",
+        "matchingSnippet": "Great writeup.",
+        "toastStatusUrl": "https://x.com/builder_a/status/1900100200300400999",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created reply or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "",
+        "composerOpen": false,
+        "matchingArticleId": "",
+        "matchingPermalink": "",
+        "matchingSnippet": "",
+        "toastStatusUrl": "",
+        "toastText": ""
+      }
+    }
+  }
+]

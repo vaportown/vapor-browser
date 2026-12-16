@@ -1,0 +1,440 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000001",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Systems Engineer at Example Labs",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 5,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 42,
+          "media": [
+            {
+              "altText": "Architecture diagram",
+              "height": 720,
+              "type": "image",
+              "url": "https://media.licdn.com/dms/image/v2/sample/feedshare-shrink_1280/diagram.jpg",
+              "width": 1280
+            }
+          ],
+          "mediaKind": "image",
+          "relativeTime": "1h",
+          "reposts": 3,
+          "text": "Published our notes on deterministic browser workflows.",
+          "url": "https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_feed_updates",
+    "params": {
+      "includeSponsored": false,
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "*elements": [
+              "urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)",
+              "urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))"
+            ]
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.feed.Update",
+              "*value": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)",
+              "entityUrn": "urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)",
+              "isSponsored": false,
+              "urn": "urn:li:activity:7000000000000000001"
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "*socialDetail": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "actor": {
+                "description": {
+                  "text": "Systems Engineer at Example Labs"
+                },
+                "name": {
+                  "text": "Ada Lovelace"
+                },
+                "navigationContext": {
+                  "actionTarget": "https://www.linkedin.com/in/ada-lovelace?miniProfileUrn=urn%3Ali%3Afs_miniProfile%3A1"
+                },
+                "subDescription": {
+                  "text": "1h •   "
+                },
+                "supplementaryActorInfo": {
+                  "text": "   • 1st"
+                }
+              },
+              "commentary": {
+                "text": {
+                  "text": "Published our notes on deterministic browser workflows."
+                }
+              },
+              "content": {
+                "$type": "com.linkedin.voyager.feed.render.ImageComponent",
+                "images": [
+                  {
+                    "accessibilityText": "Architecture diagram",
+                    "attributes": [
+                      {
+                        "vectorImage": {
+                          "artifacts": [
+                            {
+                              "fileIdentifyingUrlPathSegment": "shrink_480/diagram.jpg",
+                              "height": 270,
+                              "width": 480
+                            },
+                            {
+                              "fileIdentifyingUrlPathSegment": "shrink_1280/diagram.jpg",
+                              "height": 720,
+                              "width": 1280
+                            }
+                          ],
+                          "rootUrl": "https://media.licdn.com/dms/image/v2/sample/feedshare-"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "entityUrn": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)",
+              "socialContent": {
+                "shareUrl": "https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"
+              },
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000001"
+              }
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.SocialDetail",
+              "*totalSocialActivityCounts": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "entityUrn": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "liked": false
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.shared.SocialActivityCounts",
+              "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "liked": false,
+              "numComments": 5,
+              "numLikes": 42,
+              "numShares": 3
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.Update",
+              "*value": "urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)",
+              "entityUrn": "urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))",
+              "isSponsored": true,
+              "urn": "urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1)"
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "*socialDetail": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000002",
+              "actor": {
+                "description": {
+                  "text": "Promoted"
+                },
+                "name": {
+                  "text": "Example Cloud"
+                },
+                "navigationContext": {
+                  "actionTarget": "https://www.linkedin.com/company/example-cloud/"
+                },
+                "subDescription": {
+                  "text": "Promoted"
+                }
+              },
+              "commentary": {
+                "text": {
+                  "text": "Managed databases for high-throughput teams."
+                }
+              },
+              "entityUrn": "urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)",
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000002"
+              }
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.SocialDetail",
+              "*totalSocialActivityCounts": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002",
+              "entityUrn": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000002",
+              "liked": false
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.shared.SocialActivityCounts",
+              "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002",
+              "liked": false,
+              "numComments": 1,
+              "numLikes": 10,
+              "numShares": 0
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates?q=feed&count=10"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000001",
+          "authorHandle": "ada-lovelace",
+          "authorHeadline": "Systems Engineer at Example Labs",
+          "authorName": "Ada Lovelace",
+          "authorUrl": "https://www.linkedin.com/in/ada-lovelace",
+          "comments": 5,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 42,
+          "media": [
+            {
+              "altText": "Architecture diagram",
+              "height": 720,
+              "type": "image",
+              "url": "https://media.licdn.com/dms/image/v2/sample/feedshare-shrink_1280/diagram.jpg",
+              "width": 1280
+            }
+          ],
+          "mediaKind": "image",
+          "relativeTime": "1h",
+          "reposts": 3,
+          "text": "Published our notes on deterministic browser workflows.",
+          "url": "https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"
+        },
+        {
+          "activityUrn": "urn:li:activity:7000000000000000002",
+          "authorHandle": "example-cloud",
+          "authorHeadline": "Promoted",
+          "authorName": "Example Cloud",
+          "authorUrl": "https://www.linkedin.com/company/example-cloud",
+          "comments": 1,
+          "connectionDegree": "",
+          "isSponsored": true,
+          "liked": false,
+          "likes": 10,
+          "media": [],
+          "mediaKind": "text",
+          "relativeTime": "Promoted",
+          "reposts": 0,
+          "text": "Managed databases for high-throughput teams.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000002/"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "warm_fetch_feed_includes_sponsored_when_requested",
+    "params": {
+      "includeSponsored": true,
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "*elements": [
+              "urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)",
+              "urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))"
+            ]
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.feed.Update",
+              "*value": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)",
+              "entityUrn": "urn:li:fs_feedUpdate:(V2,urn:li:activity:7000000000000000001)",
+              "isSponsored": false,
+              "urn": "urn:li:activity:7000000000000000001"
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "*socialDetail": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "actor": {
+                "description": {
+                  "text": "Systems Engineer at Example Labs"
+                },
+                "name": {
+                  "text": "Ada Lovelace"
+                },
+                "navigationContext": {
+                  "actionTarget": "https://www.linkedin.com/in/ada-lovelace?miniProfileUrn=urn%3Ali%3Afs_miniProfile%3A1"
+                },
+                "subDescription": {
+                  "text": "1h •   "
+                },
+                "supplementaryActorInfo": {
+                  "text": "   • 1st"
+                }
+              },
+              "commentary": {
+                "text": {
+                  "text": "Published our notes on deterministic browser workflows."
+                }
+              },
+              "content": {
+                "$type": "com.linkedin.voyager.feed.render.ImageComponent",
+                "images": [
+                  {
+                    "accessibilityText": "Architecture diagram",
+                    "attributes": [
+                      {
+                        "vectorImage": {
+                          "artifacts": [
+                            {
+                              "fileIdentifyingUrlPathSegment": "shrink_480/diagram.jpg",
+                              "height": 270,
+                              "width": 480
+                            },
+                            {
+                              "fileIdentifyingUrlPathSegment": "shrink_1280/diagram.jpg",
+                              "height": 720,
+                              "width": 1280
+                            }
+                          ],
+                          "rootUrl": "https://media.licdn.com/dms/image/v2/sample/feedshare-"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "entityUrn": "urn:li:fs_updateV2:(urn:li:activity:7000000000000000001,MAIN_FEED)",
+              "socialContent": {
+                "shareUrl": "https://www.linkedin.com/posts/ada-lovelace_systems-notes-activity-7000000000000000001"
+              },
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000001"
+              }
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.SocialDetail",
+              "*totalSocialActivityCounts": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "entityUrn": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000001",
+              "liked": false
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.shared.SocialActivityCounts",
+              "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000001",
+              "liked": false,
+              "numComments": 5,
+              "numLikes": 42,
+              "numShares": 3
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.Update",
+              "*value": "urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)",
+              "entityUrn": "urn:li:fs_feedUpdate:(SU&V2,urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1))",
+              "isSponsored": true,
+              "urn": "urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1)"
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "*socialDetail": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000002",
+              "actor": {
+                "description": {
+                  "text": "Promoted"
+                },
+                "name": {
+                  "text": "Example Cloud"
+                },
+                "navigationContext": {
+                  "actionTarget": "https://www.linkedin.com/company/example-cloud/"
+                },
+                "subDescription": {
+                  "text": "Promoted"
+                }
+              },
+              "commentary": {
+                "text": {
+                  "text": "Managed databases for high-throughput teams."
+                }
+              },
+              "entityUrn": "urn:li:fs_updateV2:(urn:li:sponsoredContentV2:(urn:li:activity:7000000000000000002,urn:li:sponsoredCreative:1),MAIN_FEED)",
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000002"
+              }
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.SocialDetail",
+              "*totalSocialActivityCounts": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002",
+              "entityUrn": "urn:li:fs_socialDetail:urn:li:activity:7000000000000000002",
+              "liked": false
+            },
+            {
+              "$type": "com.linkedin.voyager.feed.shared.SocialActivityCounts",
+              "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:activity:7000000000000000002",
+              "liked": false,
+              "numComments": 1,
+              "numLikes": 10,
+              "numShares": 0
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates?q=feed&count=10"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000003",
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Compiler Architect",
+          "authorName": "Grace Hopper",
+          "authorUrl": "https://www.linkedin.com/in/grace-hopper",
+          "comments": 4,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 18,
+          "media": [],
+          "mediaKind": "text",
+          "relativeTime": "2h",
+          "reposts": 2,
+          "text": "Debugging compiler diagnostics in real time.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_flagship_feed",
+    "params": {
+      "maxItems": 5
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "activityUrn": "urn:li:activity:7000000000000000003",
+          "authorHandle": "grace-hopper",
+          "authorHeadline": "Compiler Architect",
+          "authorName": "Grace Hopper",
+          "authorUrl": "https://www.linkedin.com/in/grace-hopper",
+          "comments": 4,
+          "connectionDegree": "1st",
+          "isSponsored": false,
+          "liked": false,
+          "likes": 18,
+          "media": [],
+          "mediaKind": "text",
+          "relativeTime": "2h",
+          "reposts": 2,
+          "text": "Debugging compiler diagnostics in real time.",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000003/"
+        }
+      ]
+    }
+  }
+]
