@@ -51,17 +51,17 @@ final class PageConditionTests: XCTestCase {
 
     func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {
         let view = try await page()
-        var checks = 0
+        var update: Task<Void, Error>?
         // The minimum timeout also needs a fallback check. Queue a property
         // change after the first query. It fires no mutation or input event.
         let checked = try await PageCondition(selector: ":checked", text: nil).wait(in: view, until: .now + .milliseconds(100)) {
-            checks += 1
-            if checks == 1 {
-                Task { @MainActor in
-                    view.evaluateJavaScript("document.querySelector('input').checked = true", completionHandler: nil)
+            if update == nil {
+                update = Task { @MainActor in
+                    _ = try await view.evaluateJavaScript("document.querySelector('input').checked = true")
                 }
             }
         }
+        try await update?.value
         XCTAssertTrue(checked)
         let next = PageCondition(selector: "h1", text: "Second")
         var navigating = false

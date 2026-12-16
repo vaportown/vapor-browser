@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Browser 0.10.4 embeds the passkey and navigation instructions from skills/vapor-browser/SKILL.md in Snapshot.swift. AgentSetup.swift includes its digest and preserves alternate or edited instructions. AgentSetupTests and SnapshotTests passed with temporary homes.",
-    "fingerprint": "145174b65da35314ab22f19ffe5e4af641bdfc044ae50c546c821c7b84271894"
+    "evidence": "Compared 0.10.4 at 78f539b with 0.10.5. AgentSetupTests and SnapshotTests passed. In disposable default and custom roots, preview, upgrade and removal preserved edited skills, shared and unrelated hard links and a blocked destination. Antigravity starts with always_on.",
+    "fingerprint": "0f658352262c62cd37bf3f7f1d5f21b8aff87981e1d2abdbdf95faca77ca9baf"
   },
   "browser.tab-limits": {
     "assessment": "supported",
