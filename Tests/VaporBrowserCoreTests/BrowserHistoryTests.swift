@@ -56,6 +56,9 @@ final class BrowserHistoryTests: XCTestCase {
         let secret = try await history.search(query: "discard", profile: nil)
         XCTAssertEqual(lexical.map(\.id), ["v1"])
         XCTAssertEqual(reason.map(\.id), ["v2", "v1"])
+        let suggestions = try await history.textSuggestions(query: "workshop", limit: 8)
+        XCTAssertEqual(suggestions.visits, reason)
+        XCTAssertFalse(suggestions.canExpand)
         XCTAssertEqual(thread.map(\.id), ["v2", "v1"])
         XCTAssertTrue(secret.isEmpty)
         await history.waitForIndex()
@@ -156,6 +159,16 @@ final class BrowserHistoryTests: XCTestCase {
         try await history.recordVisit(session: session, id: "b", url: url, title: "Woodworking")
         await history.waitForIndex()
         let reader = BrowserHistoryStore(databaseURL: location, embedding: encoder)
+        let textOnly = BrowserHistoryStore(databaseURL: location, embedding: { _ in
+            XCTFail("The first suggestions must not run the sentence model")
+            return nil
+        })
+        let full = try await textOnly.textSuggestions(query: "feline", limit: 1)
+        XCTAssertEqual(full.visits.map(\.id), ["a"])
+        XCTAssertFalse(full.canExpand)
+        let expandable = try await textOnly.textSuggestions(query: "kitten", limit: 8)
+        XCTAssertTrue(expandable.visits.isEmpty)
+        XCTAssertTrue(expandable.canExpand)
         let semantic = try await reader.agentSearch(query: "kitten", profile: "work")
         XCTAssertEqual(semantic.map(\.id), ["a"])
         let other = BrowserHistoryStore(

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.5
+
+- Find matching pages as you type in the address bar. Related pages appear after a pause, and the keyboard selection stays on the same row.
+- `vapor-browser wait` and MCP `browser_wait` respond to page changes as they happen. They also check for changes such as a checkbox toggled by a script.
+
 ## 0.10.4
 
 - Choose **Use phone** in a visible tab and scan the QR code to use a nearby phone's passkey. Builds with phone support enable it by default and keep your Settings choice.

@@ -13,6 +13,8 @@ Use Playwright or Chrome instead for Chrome-only sites, browser extensions, DevT
 
 ## Core loop
 
+If your client has a Vapor Browser MCP connection open, reuse it for repeated `browser_snapshot`, `browser_click`, and `browser_wait` calls. This saves a process launch per action. Use the latest snapshot’s ref and epoch for each click.
+
 1. **Open or navigate** (profiles isolate cookies and storage: `default`, `work`, `staging`, and `claude:<id>`; add `--ephemeral` for a non-persistent tab):
    ```bash
    vapor-browser open https://example.com --profile work

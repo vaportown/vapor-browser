@@ -5,13 +5,15 @@ import AppKit
 import VaporBrowserCore
 
 enum BrowserOmnibar {
+    static let suggestionLimit = 7
+
     enum Destination: Equatable {
         case web(String)
         case history(String)
         case page(URL)
         case invalid
     }
-    struct Suggestion {
+    struct Suggestion: Equatable {
         let icon: String
         let title: String
         let detail: String?
@@ -77,7 +79,7 @@ enum BrowserOmnibar {
         for visit in visits {
             guard let url = URL(string: visit.url), accepts(url), seen.insert(url).inserted else { continue }
             result.append(Suggestion(icon: "clock", title: visit.title.isEmpty ? visit.url : visit.title, detail: visit.url, destination: .page(url)))
-            if result.count >= 7 { break }
+            if result.count >= suggestionLimit { break }
         }
         return result
     }
@@ -137,7 +139,7 @@ final class BrowserSuggestionView: NSView {
     }
 
     private func fitRows() {
-        let count = min(capacity, rows.count)
+        let count = min(capacity, options.count)
         menuHeight.constant = 8 + CGFloat(count) * BrowserListRow.compactHeight + CGFloat(max(0, count - 1)) * list.spacing
         revealAfterLayout = true
         needsLayout = true
@@ -145,32 +147,61 @@ final class BrowserSuggestionView: NSView {
 
     override func layout() {
         super.layout()
-        guard revealAfterLayout, rows.indices.contains(activeIndex) else { return }
+        guard revealAfterLayout, options.indices.contains(activeIndex) else { return }
         revealAfterLayout = false
         rows[activeIndex].scrollToVisible(rows[activeIndex].bounds)
     }
 
     func update(_ newOptions: [BrowserOmnibar.Suggestion], preservingSelection: Bool = false) {
-        let previous = preservingSelection && options.indices.contains(activeIndex) ? options[activeIndex].destination : nil
-        for row in rows { list.removeArrangedSubview(row); row.removeFromSuperview() }
-        rows = []
-        options = newOptions
-        activeIndex = newOptions.firstIndex(where: { $0.destination == previous }) ?? 0
+        let old = options
+        if preservingSelection {
+            // Another window can record visits between queries. Fill vacant
+            // rows without moving a Return or click target under the person.
+            for option in newOptions where options.count < BrowserOmnibar.suggestionLimit {
+                if !options.contains(where: { $0.destination == option.destination }) { options.append(option) }
+            }
+            guard options.count != old.count else { return }
+        } else {
+            options = newOptions
+            activeIndex = 0
+        }
+        // Keep at most seven controls while typing. History can arrive in two
+        // passes. An action always reads the destination currently on screen.
         for (index, option) in options.enumerated() {
-            let row = BrowserListRow(icon: option.icon, title: option.title, subtitle: option.detail, compact: true) { [weak self] in self?.choose(option.destination) }
-            list.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
-            row.selected = index == activeIndex
-            rows.append(row)
+            if index == rows.count {
+                let row = BrowserListRow(icon: option.icon, title: option.title, subtitle: option.detail, compact: true) { [weak self] in
+                    guard let self, self.options.indices.contains(index) else { return }
+                    self.choose(self.options[index].destination)
+                }
+                list.addArrangedSubview(row)
+                row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
+                rows.append(row)
+            } else if !old.indices.contains(index) || old[index] != option {
+                rows[index].updateSuggestion(icon: option.icon, title: option.title, subtitle: option.detail)
+                rows[index].isHidden = false
+            }
+        }
+        for (index, row) in rows.enumerated() {
+            let selected = index == activeIndex && !options.isEmpty
+            if row.selected != selected { row.selected = selected }
+            if index >= options.count && !row.isHidden { row.isHidden = true }
+        }
+        if options.isEmpty {
+            for row in rows {
+                row.activate = {}
+                list.removeArrangedSubview(row)
+                row.removeFromSuperview()
+            }
+            rows.removeAll()
         }
         fitRows()
         isHidden = options.isEmpty
     }
 
     func move(_ delta: Int) {
-        guard !rows.isEmpty else { return }
+        guard !options.isEmpty else { return }
         rows[activeIndex].selected = false
-        activeIndex = (activeIndex + delta % rows.count + rows.count) % rows.count
+        activeIndex = (activeIndex + delta % options.count + options.count) % options.count
         rows[activeIndex].selected = true
         rows[activeIndex].scrollToVisible(rows[activeIndex].bounds)
         NSAccessibility.post(element: self, notification: .selectedChildrenChanged)

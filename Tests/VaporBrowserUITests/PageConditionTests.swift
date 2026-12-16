@@ -1,0 +1,100 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import VaporBrowserUI
+import WebKit
+import XCTest
+
+@MainActor
+final class PageConditionTests: XCTestCase {
+    private func page() async throws -> WKWebView {
+        NativeTestApplication.start()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.loadHTMLString("<p>Processing</p><input type=checkbox>", baseURL: nil)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while view.isLoading, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        let ready = try await view.evaluateJavaScript("!!document.querySelector('input')")
+        XCTAssertEqual(ready as? Bool, true)
+        return view
+    }
+
+    func testMatchBetweenPollsRequiresBothSelectorAndText() async throws {
+        let view = try await page()
+        let condition = PageCondition(selector: "p.ready", text: "Complete")
+        let absent = try await condition.wait(in: view, until: .now + .milliseconds(120)) {}
+        XCTAssertFalse(absent)
+        _ = try await view.evaluateJavaScript("document.querySelector('p').className = 'ready'")
+        let partial = try await condition.wait(in: view, until: .now + .milliseconds(120)) {}
+        XCTAssertFalse(partial)
+
+        // Queue two edits in the same turn immediately after installing the
+        // observer. No second native query can see the intermediate text.
+        var pulse: Task<Void, Error>?
+        let matched = try await condition.wait(in: view, until: .now + .seconds(3)) {
+            guard pulse == nil else { return }
+            pulse = Task { @MainActor in
+                _ = try await view.callAsyncJavaScript("""
+                    const p = document.querySelector('p');
+                    p.firstChild.data = 'Complete';
+                    await Promise.resolve();
+                    p.firstChild.data = 'Gone';
+                    """, arguments: [:], in: nil, contentWorld: .page)
+            }
+        }
+        try await pulse?.value
+        XCTAssertTrue(matched)
+        let current = try await view.evaluateJavaScript("document.querySelector('p').innerText")
+        XCTAssertEqual(current as? String, "Gone")
+    }
+
+    func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {
+        let view = try await page()
+        var checks = 0
+        // The minimum timeout also needs a fallback check. Queue a property
+        // change after the first query. It fires no mutation or input event.
+        let checked = try await PageCondition(selector: ":checked", text: nil).wait(in: view, until: .now + .milliseconds(100)) {
+            checks += 1
+            if checks == 1 {
+                Task { @MainActor in
+                    view.evaluateJavaScript("document.querySelector('input').checked = true", completionHandler: nil)
+                }
+            }
+        }
+        XCTAssertTrue(checked)
+        let next = PageCondition(selector: "h1", text: "Second")
+        var navigating = false
+        let loaded = try await next.wait(in: view, until: .now + .seconds(5)) {
+            if !navigating {
+                navigating = true
+                Task { @MainActor in _ = view.loadHTMLString("<h1>Second</h1>", baseURL: nil) }
+            }
+        }
+        XCTAssertTrue(loaded)
+    }
+
+    func testInvalidSelectorAndInterruptedWait() async throws {
+        let view = try await page()
+        let invalid = try await PageCondition(selector: "[", text: nil).wait(in: view, until: .now + .milliseconds(120)) {}
+        XCTAssertFalse(invalid)
+        enum Interrupted: Error { case closed }
+        var checks = 0
+        do {
+            _ = try await PageCondition(selector: "p", text: "Processing").wait(in: view, until: .now + .seconds(2)) {
+                checks += 1
+                if checks > 1 { throw Interrupted.closed }
+            }
+            XCTFail("A match must revalidate tab ownership")
+        } catch Interrupted.closed {}
+        let task = Task {
+            try await PageCondition(selector: "#never", text: nil).wait(in: view, until: .now + .seconds(2)) {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled wait must throw")
+        } catch is CancellationError {}
+    }
+}
