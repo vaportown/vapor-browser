@@ -1,0 +1,193 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "actionMode": "accept",
+        "normalizedConversationId": "100000001-400000004"
+      },
+      "summaryDetail": "Accept X DM request from @ada_tester (Ada Tester) (conversation 100000001-400000004)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_accept_ready",
+    "params": {
+      "action": "accept",
+      "conversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "dom": {
+        "acceptButtonDisabled": false,
+        "acceptButtonFound": true,
+        "composerPresent": false,
+        "deleteButtonDisabled": false,
+        "deleteButtonFound": true,
+        "normalizedConversationId": "100000001-400000004",
+        "pageMatchesRequest": true,
+        "promptPresent": true,
+        "senderHandle": "ada_tester",
+        "senderName": "Ada Tester",
+        "url": "https://x.com/i/chat/requests/100000001-400000004",
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X Chat is PIN-locked. Unlock your X Chat PIN in a visible Vapor Browser window before responding to message requests."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_pin_locked",
+    "params": {
+      "action": "delete",
+      "conversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "dom": {
+        "normalizedConversationId": "100000001-400000004",
+        "url": "https://x.com/i/chat/pin/recovery",
+        "xchatPinLocked": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Conversation 100000001-400000004 is already an accepted DM thread, not a pending request."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_already_accepted",
+    "params": {
+      "action": "accept",
+      "conversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "dom": {
+        "acceptButtonFound": false,
+        "composerPresent": true,
+        "deleteButtonFound": false,
+        "normalizedConversationId": "100000001-400000004",
+        "pageMatchesRequest": true,
+        "promptPresent": false,
+        "url": "https://x.com/i/chat/requests/100000001-400000004",
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "accept",
+        "conversationId": "100000001-400000004",
+        "url": "https://x.com/i/chat/100000001-400000004"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_accept_verified",
+    "params": {
+      "action": "accept",
+      "actionMode": "accept",
+      "conversationId": "100000001-400000004",
+      "normalizedConversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerPresent": true,
+        "conversationId": "100000001-400000004",
+        "emptyStatePresent": false,
+        "errorAlert": "",
+        "movedToChatUrl": true,
+        "onRequestConversationUrl": false,
+        "onXChatUrl": true,
+        "promptStillPresent": false,
+        "requestItemStillListed": false,
+        "url": "https://x.com/i/chat/100000001-400000004",
+        "xchatMounted": true,
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "delete",
+        "conversationId": "100000001-400000004"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_delete_verified",
+    "params": {
+      "action": "delete",
+      "actionMode": "delete",
+      "conversationId": "100000001-400000004",
+      "normalizedConversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerPresent": false,
+        "conversationId": "100000001-400000004",
+        "emptyStatePresent": true,
+        "errorAlert": "",
+        "movedToChatUrl": false,
+        "onRequestConversationUrl": false,
+        "onXChatUrl": true,
+        "promptStillPresent": false,
+        "requestItemStillListed": false,
+        "url": "https://x.com/i/chat/requests",
+        "xchatMounted": true,
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Message request prompt remained visible after clicking delete on conversation 100000001-400000004.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_prompt_still_open_fails",
+    "params": {
+      "action": "delete",
+      "actionMode": "delete",
+      "conversationId": "100000001-400000004",
+      "normalizedConversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerPresent": false,
+        "conversationId": "100000001-400000004",
+        "emptyStatePresent": false,
+        "errorAlert": "",
+        "movedToChatUrl": false,
+        "onRequestConversationUrl": true,
+        "onXChatUrl": true,
+        "promptStillPresent": true,
+        "requestItemStillListed": true,
+        "url": "https://x.com/i/chat/requests/100000001-400000004",
+        "xchatMounted": true,
+        "xchatPinLocked": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X Chat was not mounted or became PIN-locked during readback for conversation 100000001-400000004.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_delete_empty_dom_is_unknown",
+    "params": {
+      "action": "delete",
+      "actionMode": "delete",
+      "conversationId": "100000001-400000004",
+      "normalizedConversationId": "100000001-400000004"
+    },
+    "rawPayload": {
+      "domReadback": {}
+    }
+  }
+]

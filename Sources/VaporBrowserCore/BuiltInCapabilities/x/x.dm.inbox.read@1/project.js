@@ -138,7 +138,7 @@ function mapRestUser(u) {
         unread,
         lastActivityMs: parseTsMs(c.sort_timestamp),
         lastMessage,
-        url: 'https://x.com/i/chat/' + encodeURIComponent(cid),
+        url: (isTrusted ? 'https://x.com/i/chat/' : 'https://x.com/i/chat/requests/') + encodeURIComponent(cid),
         source: 'rest'
       });
     }
@@ -171,7 +171,7 @@ function mapRestUser(u) {
           timestampMs: null,
           timeLabel: String((item && item.timeLabel) || '')
         },
-        url: 'https://x.com/i/chat/' + encodeURIComponent(cid),
+        url: (xchatTrusted ? 'https://x.com/i/chat/' : 'https://x.com/i/chat/requests/') + encodeURIComponent(cid),
         source: 'xchat'
       });
     }

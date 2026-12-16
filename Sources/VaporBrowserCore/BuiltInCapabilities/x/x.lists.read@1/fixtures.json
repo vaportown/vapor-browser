@@ -1,0 +1,159 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "handle": "example_org",
+      "hasMore": false,
+      "items": [
+        {
+          "createdAt": "Wed Dec 18 17:37:41 +0000 2024",
+          "description": "Core compiler engineers.",
+          "following": true,
+          "listId": "1200000000000000001",
+          "memberCount": 14,
+          "mode": "public",
+          "name": "Engineering",
+          "ownerHandle": "example_org",
+          "ownerId": "900001",
+          "ownerName": "Example Org",
+          "subscriberCount": 320,
+          "url": "https://x.com/i/lists/1200000000000000001"
+        },
+        {
+          "createdAt": "Thu Dec 19 10:00:00 +0000 2024",
+          "description": "Private watch list.",
+          "following": true,
+          "listId": "1200000000000000002",
+          "memberCount": 5,
+          "mode": "private",
+          "name": "Research",
+          "ownerHandle": "example_org",
+          "ownerId": "900001",
+          "ownerName": "Example Org",
+          "subscriberCount": 0,
+          "url": "https://x.com/i/lists/1200000000000000002"
+        }
+      ],
+      "nextCursor": null,
+      "scope": "all",
+      "source": "rest",
+      "totalAvailable": 2
+    },
+    "mode": "project_dom",
+    "name": "rest_lists_ok",
+    "params": {
+      "handle": "example_org",
+      "maxItems": 20,
+      "scope": "all"
+    },
+    "rawPayload": {
+      "domCells": [],
+      "domContainerFound": true,
+      "domEmptyState": false,
+      "handle": "example_org",
+      "nextCursor": null,
+      "onListsPath": true,
+      "restLists": [
+        {
+          "created_at": "Wed Dec 18 17:37:41 +0000 2024",
+          "description": "Core compiler engineers.",
+          "following": true,
+          "id_str": "1200000000000000001",
+          "member_count": 14,
+          "mode": "public",
+          "name": "Engineering",
+          "owner_handle": "example_org",
+          "owner_id": "900001",
+          "owner_name": "Example Org",
+          "subscriber_count": 320
+        },
+        {
+          "created_at": "Thu Dec 19 10:00:00 +0000 2024",
+          "description": "Private watch list.",
+          "following": true,
+          "id_str": "1200000000000000002",
+          "member_count": 5,
+          "mode": "private",
+          "name": "Research",
+          "owner_handle": "example_org",
+          "owner_id": "900001",
+          "owner_name": "Example Org",
+          "subscriber_count": 0
+        }
+      ],
+      "restOk": true,
+      "restStatus": 200,
+      "scope": "all",
+      "url": "https://x.com/example_org/lists"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "handle": "example_org",
+      "hasMore": false,
+      "items": [
+        {
+          "createdAt": "",
+          "description": "",
+          "following": false,
+          "listId": "1200000000000000001",
+          "memberCount": 15,
+          "mode": "public",
+          "name": "Developers",
+          "ownerHandle": "example_org",
+          "ownerId": "",
+          "ownerName": "",
+          "subscriberCount": 1200,
+          "url": "https://x.com/i/lists/1200000000000000001"
+        }
+      ],
+      "nextCursor": null,
+      "scope": "all",
+      "source": "dom",
+      "totalAvailable": 1
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_list_cells_ok",
+    "params": {
+      "handle": "example_org",
+      "maxItems": 10,
+      "scope": "all"
+    },
+    "rawPayload": {
+      "domCells": [
+        {
+          "href": "/i/lists/1200000000000000001",
+          "text": "Developers\n\u00b715 members\n1.2K followers including @ada_lovelace"
+        }
+      ],
+      "domContainerFound": true,
+      "domEmptyState": false,
+      "handle": "example_org",
+      "nextCursor": null,
+      "onListsPath": true,
+      "restLists": [],
+      "restOk": false,
+      "restStatus": 429,
+      "scope": "all",
+      "url": "https://x.com/example_org/lists"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "invalid_handle"
+    },
+    "mode": "project_dom",
+    "name": "invalid_handle_fails_closed",
+    "params": {
+      "handle": "bad handle!"
+    },
+    "rawPayload": {
+      "handle": "bad handle!",
+      "invalidHandle": true
+    }
+  }
+]

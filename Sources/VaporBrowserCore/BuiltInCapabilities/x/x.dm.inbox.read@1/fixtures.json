@@ -173,5 +173,60 @@
       "xchatItems": [],
       "xchatPinLocked": false
     }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "conversationId": "100000001-400000004",
+          "lastActivityMs": null,
+          "lastMessage": {
+            "id": "",
+            "senderHandle": "",
+            "senderId": "",
+            "text": "Quick question about the release",
+            "timeLabel": "5d",
+            "timestampMs": null
+          },
+          "name": "Ada Tester",
+          "participants": [],
+          "readOnly": false,
+          "source": "xchat",
+          "trusted": false,
+          "type": "ONE_TO_ONE",
+          "unread": false,
+          "url": "https://x.com/i/chat/requests/100000001-400000004"
+        }
+      ],
+      "tab": "requests",
+      "xchatUnlocked": true
+    },
+    "mode": "project_dom",
+    "name": "xchat_requests_tab_ok",
+    "params": {
+      "maxItems": 10,
+      "source": "xchat",
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "rest": null,
+      "restStatus": 0,
+      "url": "https://x.com/i/chat/requests",
+      "viewerUserId": "100000001",
+      "xchatContainerFound": true,
+      "xchatIsRequests": true,
+      "xchatItems": [
+        {
+          "conversationId": "100000001:400000004",
+          "snippet": "Quick question about the release",
+          "timeLabel": "5d",
+          "title": "Ada Tester",
+          "unread": false,
+          "url": "https://x.com/i/chat/requests/100000001-400000004"
+        }
+      ],
+      "xchatPinLocked": false
+    }
   }
 ]

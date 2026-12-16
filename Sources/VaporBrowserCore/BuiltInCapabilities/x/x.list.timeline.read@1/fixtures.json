@@ -1,0 +1,206 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "ada_lovelace",
+          "authorName": "Ada Lovelace",
+          "bookmarkCount": 4,
+          "createdAt": "Tue Dec 15 12:00:00 +0000 2026",
+          "externalUrls": [
+            "https://example.org/notes"
+          ],
+          "id": "2100000000000000001",
+          "likeCount": 42,
+          "media": [],
+          "mediaKind": "text",
+          "permalink": "https://x.com/ada_lovelace/status/2100000000000000001",
+          "quotedPost": null,
+          "replyCount": 3,
+          "repostCount": 7,
+          "text": "Compiler notes are live.",
+          "viewCount": 1200
+        }
+      ],
+      "listId": "84839422",
+      "listName": null,
+      "nextCursor": "DAAHCgABcursorBottom",
+      "source": "graphql"
+    },
+    "mode": "project_network",
+    "name": "graphql_list_timeline_ok",
+    "params": {
+      "listId": "84839422",
+      "maxItems": 20
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "list": {
+              "tweets_timeline": {
+                "timeline": {
+                  "instructions": [
+                    {
+                      "entries": [
+                        {
+                          "content": {
+                            "itemContent": {
+                              "tweet_results": {
+                                "result": {
+                                  "core": {
+                                    "user_results": {
+                                      "result": {
+                                        "legacy": {
+                                          "name": "Ada Lovelace",
+                                          "screen_name": "ada_lovelace"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "legacy": {
+                                    "bookmark_count": 4,
+                                    "created_at": "Tue Dec 15 12:00:00 +0000 2026",
+                                    "entities": {
+                                      "urls": [
+                                        {
+                                          "expanded_url": "https://example.org/notes"
+                                        }
+                                      ]
+                                    },
+                                    "favorite_count": 42,
+                                    "full_text": "Compiler notes are live.",
+                                    "id_str": "2100000000000000001",
+                                    "reply_count": 3,
+                                    "retweet_count": 7
+                                  },
+                                  "rest_id": "2100000000000000001",
+                                  "views": {
+                                    "count": "1200"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "content": {
+                            "cursorType": "Bottom",
+                            "value": "DAAHCgABcursorBottom"
+                          }
+                        }
+                      ],
+                      "type": "TimelineAddEntries"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/hash/ListLatestTweetsTimeline?variables=%7B%22listId%22%3A%2284839422%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "schema_drift: Missing data.list.tweets_timeline.timeline.instructions."
+    },
+    "mode": "project_network",
+    "name": "graphql_schema_drift_bailout",
+    "params": {
+      "listId": "84839422"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {}
+        },
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/hash/ListLatestTweetsTimeline"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "grace_hopper",
+          "authorName": "Grace Hopper",
+          "bookmarkCount": 2,
+          "createdAt": "2026-12-15T14:00:00.000Z",
+          "externalUrls": [],
+          "id": "2100000000000000002",
+          "likeCount": 15,
+          "media": [],
+          "mediaKind": "text",
+          "permalink": "https://x.com/grace_hopper/status/2100000000000000002",
+          "quotedPost": null,
+          "replyCount": 1,
+          "repostCount": 3,
+          "text": "Benchmarking list timeline extraction.",
+          "viewCount": 500
+        }
+      ],
+      "listId": "84839422",
+      "listName": "Engineering",
+      "nextCursor": null,
+      "source": "dom"
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_list_timeline_ok",
+    "params": {
+      "listId": "84839422",
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "authorHandle": "grace_hopper",
+          "authorName": "Grace Hopper",
+          "bookmarkCount": "2",
+          "createdAt": "2026-12-15T14:00:00.000Z",
+          "externalUrls": [],
+          "id": "2100000000000000002",
+          "isPromoted": false,
+          "likeCount": "15",
+          "media": [],
+          "permalink": "https://x.com/grace_hopper/status/2100000000000000002",
+          "replyCount": "1",
+          "repostCount": "3",
+          "text": "Benchmarking list timeline extraction.",
+          "viewCount": "500"
+        }
+      ],
+      "containerFound": true,
+      "emptyState": false,
+      "listName": "Engineering",
+      "pageListId": "84839422",
+      "url": "https://x.com/i/lists/84839422"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "listId must be a numeric X List ID."
+    },
+    "mode": "project_dom",
+    "name": "invalid_list_id_fails_closed",
+    "params": {
+      "listId": "not-a-number"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "pageListId": "84839422"
+    }
+  }
+]

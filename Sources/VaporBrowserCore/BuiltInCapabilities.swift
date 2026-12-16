@@ -50,6 +50,11 @@ public enum BuiltInCapabilities {
     public static var xProfileRelationsReadV1: CapabilityPackage { requirePackage("x.profile.relations.read@1") }
     public static var xUserFollowV1: CapabilityPackage { requirePackage("x.user.follow@1") }
     public static var xUserModerateV1: CapabilityPackage { requirePackage("x.user.moderate@1") }
+    public static var xThreadCreateV1: CapabilityPackage { requirePackage("x.thread.create@1") }
+    public static var xAnalyticsReadV1: CapabilityPackage { requirePackage("x.analytics.read@1") }
+    public static var xListsReadV1: CapabilityPackage { requirePackage("x.lists.read@1") }
+    public static var xListTimelineReadV1: CapabilityPackage { requirePackage("x.list.timeline.read@1") }
+    public static var xDmRequestRespondV1: CapabilityPackage { requirePackage("x.dm.request.respond@1") }
 
     public static var linkedInFeedReadV1: CapabilityPackage { requirePackage("linkedin.feed.read@1") }
     public static var linkedInPostReadV1: CapabilityPackage { requirePackage("linkedin.post.read@1") }

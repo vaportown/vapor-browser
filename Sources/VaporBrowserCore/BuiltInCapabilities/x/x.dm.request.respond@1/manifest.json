@@ -1,0 +1,84 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.dm.request.respond",
+  "entryPathRules": [],
+  "entryPathTemplate": "/i/chat/requests/{{conversationId}}",
+  "id": "x.dm.request.respond@1",
+  "parameters": [
+    {
+      "name": "conversationId",
+      "required": true,
+      "summary": "Conversation ID of the pending X DM request (for example 100000001-200000002).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "accept",
+        "delete"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Action to take on the pending DM request: accept or delete.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "scopeSelector": "div[data-testid='xchatEmbedRoute']",
+        "testId": "dm-message-request-accept-button"
+      },
+      "timeoutMs": 8000,
+      "whenEquals": "accept",
+      "whenParam": "actionMode"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "scopeSelector": "div[data-testid='xchatEmbedRoute']",
+        "testId": "dm-message-request-accept-button"
+      },
+      "settleMs": 1400,
+      "whenEquals": "accept",
+      "whenParam": "actionMode"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "scopeSelector": "div[data-testid='xchatEmbedRoute']",
+        "testId": "dm-message-request-delete-button"
+      },
+      "timeoutMs": 8000,
+      "whenEquals": "delete",
+      "whenParam": "actionMode"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "scopeSelector": "div[data-testid='xchatEmbedRoute']",
+        "testId": "dm-message-request-delete-button"
+      },
+      "settleMs": 1400,
+      "whenEquals": "delete",
+      "whenParam": "actionMode"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Accept or delete a pending X direct message request after verifying XChat unlock state and request prompt parity, with human confirmation.",
+  "writePreflightDomJS": "const isXChatPinLocked = () => {\n  const p = String(location.pathname || '').toLowerCase();\n  if (p.includes('/i/chat/pin')) return true;\n  const embed = document.querySelector('[data-testid=\"xchatEmbedRoute\"]');\n  const sr = embed && embed.shadowRoot;\n  if (sr && sr.querySelector('input[autocomplete=\"one-time-code\"], [data-testid*=\"pin-input\"], [data-testid*=\"passcode\"]')) {\n    return true;\n  }\n  return false;\n};\nconst normalizeConversationId = (raw) => {\n  const s = String(raw || '').trim();\n  if (!s) return '';\n  if (/^g[0-9]{1,32}$/.test(s)) return s;\n  const normalized = s.replace(/:/g, '-');\n  if (/^[0-9]{1,32}-[0-9]{1,32}$/.test(normalized)) return normalized;\n  if (/^[0-9]{1,32}$/.test(normalized)) return normalized;\n  return '';\n};\nconst isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst rawConv = String((params && params.conversationId) || '').trim();\nconst cid = (!rawConv.includes(':')) ? normalizeConversationId(rawConv) : '';\nif (!cid) {\n  return { invalidConversationId: true, url: location.href };\n}\nfor (let i = 0; i < 28; i += 1) {\n  if (isXChatPinLocked()) break;\n  const embed = document.querySelector('[data-testid=\"xchatEmbedRoute\"]');\n  const sr = embed && embed.shadowRoot;\n  if (sr) {\n    const promptNode = sr.querySelector('[data-testid=\"dm-message-request-prompt\"]');\n    if (promptNode && isVisibleEl(promptNode)) break;\n    if (i >= 14 && (sr.querySelector('[data-testid=\"dm-composer-textarea\"]') || sr.querySelector('[data-testid=\"dm-empty-conversation-state\"]'))) {\n      break;\n    }\n  }\n  await new Promise((r) => setTimeout(r, 250));\n}\nconst xchatPinLocked = isXChatPinLocked();\nif (xchatPinLocked) {\n  return { url: location.href, xchatPinLocked: true, normalizedConversationId: cid };\n}\nlet currentPath = '';\ntry { currentPath = decodeURIComponent(location.pathname || ''); } catch (_) { currentPath = String(location.pathname || ''); }\nconst pathMatch = currentPath.match(/^\\/i\\/chat\\/requests\\/([^/?#]+)\\/?$/i);\nconst urlCid = pathMatch ? normalizeConversationId(pathMatch[1]) : '';\nconst pageMatchesRequest = Boolean(urlCid && urlCid === cid);\n\nconst embed = document.querySelector('[data-testid=\"xchatEmbedRoute\"]');\nconst sr = embed && embed.shadowRoot;\nconst promptEl = sr ? sr.querySelector('[data-testid=\"dm-message-request-prompt\"]') : null;\nconst acceptBtn = sr ? sr.querySelector('[data-testid=\"dm-message-request-accept-button\"]') : null;\nconst deleteBtn = sr ? sr.querySelector('[data-testid=\"dm-message-request-delete-button\"]') : null;\nconst composerEl = sr ? sr.querySelector('[data-testid=\"dm-composer-textarea\"]') : null;\nconst userEl = sr ? sr.querySelector('[data-testid=\"dm-conversation-username\"]') : null;\nconst profileLinkEl = sr ? sr.querySelector('[data-testid=\"dm-message-request-profile-link\"]') : null;\n\nreturn {\n  url: location.href,\n  xchatPinLocked: false,\n  normalizedConversationId: cid,\n  pageMatchesRequest,\n  promptPresent: Boolean(promptEl && isVisibleEl(promptEl)),\n  acceptButtonFound: Boolean(acceptBtn && isVisibleEl(acceptBtn)),\n  acceptButtonDisabled: Boolean(acceptBtn && (acceptBtn.disabled || acceptBtn.getAttribute('aria-disabled') === 'true')),\n  deleteButtonFound: Boolean(deleteBtn && isVisibleEl(deleteBtn)),\n  deleteButtonDisabled: Boolean(deleteBtn && (deleteBtn.disabled || deleteBtn.getAttribute('aria-disabled') === 'true')),\n  composerPresent: Boolean(composerEl && isVisibleEl(composerEl)),\n  senderName: userEl ? String(userEl.innerText || '').trim() : '',\n  senderHandle: profileLinkEl ? String(profileLinkEl.innerText || '').trim().replace(/^@+/, '') : ''\n};\n",
+  "writeReadbackDomJS": "const isXChatPinLocked = () => {\n  const p = String(location.pathname || '').toLowerCase();\n  if (p.includes('/i/chat/pin')) return true;\n  const embed = document.querySelector('[data-testid=\"xchatEmbedRoute\"]');\n  const sr = embed && embed.shadowRoot;\n  if (sr && sr.querySelector('input[autocomplete=\"one-time-code\"], [data-testid*=\"pin-input\"], [data-testid*=\"passcode\"]')) {\n    return true;\n  }\n  return false;\n};\nconst normalizeConversationId = (raw) => {\n  const s = String(raw || '').trim();\n  if (!s) return '';\n  if (/^g[0-9]{1,32}$/.test(s)) return s;\n  const normalized = s.replace(/:/g, '-');\n  if (/^[0-9]{1,32}-[0-9]{1,32}$/.test(normalized)) return normalized;\n  if (/^[0-9]{1,32}$/.test(normalized)) return normalized;\n  return '';\n};\nconst isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst cid = normalizeConversationId((params && params.normalizedConversationId) || (params && params.conversationId) || '');\nconst colonCid = cid.replace(/-/g, ':');\nconst actionMode = String((params && params.actionMode) || (params && params.action) || '').trim().toLowerCase();\nconst errRe = /\\b(?:error|failed|could not|cannot|unable|something went wrong|try again|rate limit)\\b/i;\n\nlet xchatPinLocked = false;\nlet xchatMounted = false;\nlet onXChatUrl = false;\nlet promptStillPresent = false;\nlet composerPresent = false;\nlet emptyStatePresent = false;\nlet requestItemStillListed = false;\nlet onRequestConversationUrl = false;\nlet movedToChatUrl = false;\nlet errorAlert = '';\n\nfor (let attempt = 0; attempt < 8; attempt += 1) {\n  xchatPinLocked = isXChatPinLocked();\n  const embed = document.querySelector('[data-testid=\"xchatEmbedRoute\"]');\n  const sr = embed && embed.shadowRoot;\n  const overlays = document.querySelector('[data-testid=\"xchatEmbedOverlays\"]');\n  const ovSr = overlays && overlays.shadowRoot;\n\n  let currentPath = '';\n  try { currentPath = decodeURIComponent(location.pathname || ''); } catch (_) { currentPath = String(location.pathname || ''); }\n  onXChatUrl = /^\\/i\\/chat(?:\\/|$)/i.test(currentPath) && !currentPath.toLowerCase().includes('/i/chat/pin');\n  const reqMatch = currentPath.match(/^\\/i\\/chat\\/requests\\/([^/?#]+)\\/?$/i);\n  const chatMatch = currentPath.match(/^\\/i\\/chat\\/([^/?#]+)\\/?$/i);\n  onRequestConversationUrl = Boolean(reqMatch && normalizeConversationId(reqMatch[1]) === cid);\n  movedToChatUrl = Boolean(chatMatch && chatMatch[1].toLowerCase() !== 'requests' && normalizeConversationId(chatMatch[1]) === cid);\n\n  xchatMounted = Boolean(\n    sr && !xchatPinLocked && (\n      sr.querySelector('[data-testid=\"dm-container\"]')\n      || sr.querySelector('[data-testid=\"dm-inbox-panel\"]')\n      || sr.querySelector('[data-testid=\"dm-message-requests\"]')\n      || sr.querySelector('[data-testid=\"dm-conversation-panel\"]')\n    )\n  );\n\n  const promptEl = sr ? sr.querySelector('[data-testid=\"dm-message-request-prompt\"]') : null;\n  promptStillPresent = Boolean(promptEl && isVisibleEl(promptEl));\n  const composerEl = sr ? sr.querySelector('[data-testid=\"dm-composer-textarea\"]') : null;\n  composerPresent = Boolean(composerEl && isVisibleEl(composerEl));\n  const emptyEl = sr ? sr.querySelector('[data-testid=\"dm-empty-conversation-state\"]') : null;\n  emptyStatePresent = Boolean(emptyEl && isVisibleEl(emptyEl));\n  requestItemStillListed = Boolean(\n    sr && colonCid && (\n      sr.querySelector('[data-testid=\"dm-message-request-item-' + colonCid + '\"]')\n      || sr.querySelector('[data-testid=\"dm-message-request-item-' + cid + '\"]')\n    )\n  );\n\n  errorAlert = '';\n  for (const root of [sr, ovSr, document].filter(Boolean)) {\n    const alerts = Array.from(root.querySelectorAll('[role=\"alert\"], [data-testid=\"toast\"]')).filter(isVisibleEl);\n    for (const a of alerts) {\n      const msg = String(a.innerText || '').trim();\n      if (msg && errRe.test(msg)) {\n        errorAlert = msg.slice(0, 200);\n        break;\n      }\n    }\n    if (errorAlert) break;\n  }\n\n  const acceptDone = actionMode === 'accept' && !xchatPinLocked && xchatMounted && !promptStillPresent && (composerPresent || movedToChatUrl);\n  const deleteDone = actionMode === 'delete' && !xchatPinLocked && xchatMounted && !promptStillPresent && !requestItemStillListed && (emptyStatePresent || (onXChatUrl && !onRequestConversationUrl));\n  if (errorAlert || acceptDone || deleteDone) break;\n  await new Promise((r) => setTimeout(r, 250));\n}\n\nreturn {\n  url: location.href,\n  conversationId: cid,\n  xchatPinLocked,\n  xchatMounted,\n  onXChatUrl,\n  promptStillPresent,\n  composerPresent,\n  emptyStatePresent,\n  requestItemStillListed,\n  onRequestConversationUrl,\n  movedToChatUrl,\n  errorAlert\n};\n"
+}
