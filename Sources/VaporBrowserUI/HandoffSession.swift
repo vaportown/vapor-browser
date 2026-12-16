@@ -5,6 +5,21 @@ import AppKit
 import VaporBrowserCore
 import WebKit
 
+@MainActor
+package final class HandoffWindow: NSWindow {
+    enum Navigation: String { case back = "[", forward = "]", reload = "r" }
+    var navigate: ((Navigation) -> Bool)?
+
+    package override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if modifiers == .command, let key = event.charactersIgnoringModifiers?.lowercased(),
+           let action = Navigation(rawValue: key), navigate?(action) == true {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 /// Owns one window's human handoff, including late waiters and native close actions.
 @MainActor
 public final class HandoffSession: NSObject, NSWindowDelegate {
@@ -19,6 +34,11 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     private let snapshot: (String) -> HandoffResult
     private var waiters: [CheckedContinuation<HandoffResult, Never>] = []
     private var isTornDown = false
+    private var historyObserver: NSKeyValueObservation?
+    private var showingSheet = false
+    package var navigationSuspended = false {
+        didSet { footer.navigationSuspended = navigationSuspended || showingSheet }
+    }
     private var picker: BrowserElementPicker?
     private var pickWaiters: [CheckedContinuation<BrowserPickedElement?, Never>] = []
     package var isPickingElement: Bool { picker != nil }
@@ -37,6 +57,50 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         }
         footer.onCancel = { [weak self] in self?.cancelAndHide() }
         footer.onHide = { [weak self] in self?.cancelAndHide() }
+    }
+
+    /// The button, window shortcuts, and WebKit gestures follow the same handoff state.
+    // spec[impl ui.button.effect]
+    package func connectNavigation(to page: WKWebView, onActivity: @escaping () -> Void) {
+        guard let window = window as? HandoffWindow else { return }
+        historyObserver = page.observe(\.canGoBack, options: [.initial, .new]) { [weak self] page, _ in
+            Task { @MainActor [weak self] in
+                guard let self, !isTornDown else { return }
+                footer.canGoBack = page.canGoBack
+            }
+        }
+        window.navigate = { [weak self, weak page] action in
+            guard let self, let page, !isTornDown, footer.allowsNavigation, self.window.attachedSheet == nil else {
+                return false
+            }
+            switch action {
+            case .back:
+                guard page.canGoBack else { return false }
+                page.goBack()
+            case .forward:
+                guard page.canGoForward else { return false }
+                page.goForward()
+            case .reload: page.reload()
+            }
+            onActivity()
+            return true
+        }
+        footer.onNavigationChange = { [weak page] allowed in
+            if page?.allowsBackForwardNavigationGestures != allowed {
+                page?.allowsBackForwardNavigationGestures = allowed
+            }
+        }
+        footer.onBack = { [weak window] in _ = window?.navigate?(.back) }
+    }
+
+    public func windowWillBeginSheet(_ notification: Notification) {
+        showingSheet = true
+        footer.navigationSuspended = true
+    }
+
+    public func windowDidEndSheet(_ notification: Notification) {
+        showingSheet = false
+        footer.navigationSuspended = navigationSuspended
     }
 
     /// A tab opened from a session can browse without creating a question
@@ -134,6 +198,11 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         footer.onDone = nil
         footer.onCancel = nil
         footer.onHide = nil
+        historyObserver = nil
+        (window as? HandoffWindow)?.navigate = nil
+        footer.navigationSuspended = true
+        footer.onNavigationChange = nil
+        footer.onBack = nil
         footer.onOpenExternal = nil
         footer.onOpenLink = nil
         window.delegate = nil

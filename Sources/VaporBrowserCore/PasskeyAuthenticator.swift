@@ -48,7 +48,7 @@ public struct PasskeyAuthenticator: Sendable {
 
     package func registration(
         _ options: PasskeyCreationOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence,
-        offersPhone: Bool
+        offersPhone: Bool, approval: PasskeyRelyingParty.RelatedOrigin? = nil
     ) async throws -> Registration {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
@@ -56,7 +56,9 @@ public struct PasskeyAuthenticator: Sendable {
         guard let userHandle = Base64URL.decode(options.user.id), (1...64).contains(userHandle.count) else {
             throw PasskeyError.type("user.id must be 1 to 64 bytes.")
         }
-        let rpID = try PasskeyRelyingParty.resolveRPID(options.rp.id, origin: origin)
+        let rpID = try PasskeyRelyingParty.resolveRPID(
+            options.rp.id, origin: origin, relatedOrigin: approval
+        )
         let publicKeyParams = options.pubKeyCredParams.filter { $0.type == "public-key" }
         // An empty list asks for the defaults, ES256 and RS256; ES256 is the one offered here.
         if !options.pubKeyCredParams.isEmpty, !publicKeyParams.contains(where: { $0.alg == Self.es256 }) {
@@ -77,8 +79,9 @@ public struct PasskeyAuthenticator: Sendable {
             throw PasskeyError.notAllowed("Saving a passkey needs a person, and nobody is viewing this tab.", notice: .needsPerson)
         }
         let request = PasskeyCreationRequest(
-            rpID: rpID, userName: options.user.name, userDisplayName: options.user.displayName, profile: profile,
-            hasExisting: existing.contains { $0.userName == options.user.name }, alreadyRegistered: alreadyRegistered
+            rpID: rpID, origin: origin.serialized, userName: options.user.name, userDisplayName: options.user.displayName,
+            profile: profile, hasExisting: existing.contains { $0.userName == options.user.name },
+            alreadyRegistered: alreadyRegistered
         )
         let canOfferPhone = offersPhone && options.authenticatorSelection?.authenticatorAttachment != "platform"
         let answer = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
@@ -138,12 +141,15 @@ public struct PasskeyAuthenticator: Sendable {
     // MARK: Authentication
 
     public func authenticate(
-        _ options: PasskeyRequestOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence
+        _ options: PasskeyRequestOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence,
+        approval: PasskeyRelyingParty.RelatedOrigin? = nil
     ) async throws -> (result: PasskeyAssertionResult, record: PasskeyRecord) {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
         }
-        let rpID = try PasskeyRelyingParty.resolveRPID(options.rpId, origin: origin)
+        let rpID = try PasskeyRelyingParty.resolveRPID(
+            options.rpId, origin: origin, relatedOrigin: approval
+        )
         let allowed = (options.allowCredentials ?? []).filter { $0.type == "public-key" }
         var candidates = try storedRecords(profile: profile, rpID: rpID)
         if !allowed.isEmpty {

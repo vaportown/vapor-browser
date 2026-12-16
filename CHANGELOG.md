@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.4
+
+- Choose **Use phone** in a visible tab and scan the QR code to use a nearby phone's passkey. Builds with phone support enable it by default and keep your Settings choice.
+- Use a passkey on a related HTTPS site when the issuing site lists it in `/.well-known/webauthn`. Approval sheets name both sites.
+- See recovery options when an embedded sign-in checks for delegated passkey support. Passkeys remain available to the main page only.
+- Use Back (`⌘[`), Forward (`⌘]`), Reload (`⌘R`), or trackpad swipes while you control the handoff. Moving to a new page dismisses the previous passkey notice.
+
 ## 0.10.3
 
 - Add a 10-capability Bluesky (`bsky.app`) social suite following the shared 7-surface archetype catalog (59 bundled capabilities total): `bluesky.feed.read@1` (home timeline and author feeds via passive ATProto XRPC tap with DID-actor resolution and DOM fallback), `bluesky.post.read@1` (post threads across both `getPostThreadV2` and `getPostThread` with record-key parity and DOM fallback), `bluesky.profile.read@1`, `bluesky.search.read@1` (`top`, `latest`, and `people` tabs), `bluesky.notifications.read@1` (`all` and `mentions`), `bluesky.post.create@1` (300-character preflight and toast/feed readback), `bluesky.thread.create@1` (2 to 25 posts under a single confirmation using `repeat_group` and ordinal `matchIndex`), `bluesky.post.engage@1` (`like`, `unlike`, `repost`, and `unrepost` scoped to the non-link thread anchor item), `bluesky.user.follow@1` (`follow` and `unfollow` with self-profile guard), and `bluesky.post.delete@1` (author-ownership guard and modal confirmation readback).

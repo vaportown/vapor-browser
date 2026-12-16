@@ -3,6 +3,7 @@
 
 import AppKit
 import VaporBrowserCore
+import WebKit
 import XCTest
 @testable import VaporBrowserUI
 
@@ -110,6 +111,83 @@ final class HandoffSessionTests: XCTestCase {
         XCTAssertFalse(footer.isHandoffActive)
         XCTAssertFalse(try button("Returned", in: footer).isEnabled)
         XCTAssertEqual(session.pendingWaiterCount, 0)
+    }
+
+    // spec[verify ui.button.effect]
+    @MainActor
+    func testHistoryControlsFollowLocalHandoffAndSheetLifetime() async throws {
+        NativeTestApplication.start()
+        let window = HandoffWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
+                                   styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let page = WKWebView(frame: .zero, configuration: configuration)
+        let footer = installHandoffContentView(in: window, webView: page, profile: "sample", initialMessage: "Finish signing in.")
+        let session = HandoffSession(window: window, footer: footer) { status in
+            HandoffResult(status: status, tabId: "example", url: "", title: "")
+        }
+        defer { session.tearDown(); window.close() }
+        var actions = 0
+        session.connectNavigation(to: page) { actions += 1 }
+        let back = try key("[", code: 33, modifiers: .command, window: window)
+        let forward = try key("]", code: 30, modifiers: .command, window: window)
+        let reload = try key("r", code: 15, modifiers: .command, window: window)
+        func assertSuspended(file: StaticString = #filePath, line: UInt = #line) {
+            let before = actions
+            XCTAssertFalse(page.allowsBackForwardNavigationGestures, file: file, line: line)
+            XCTAssertTrue(footer.backButton.isHidden, file: file, line: line)
+            for event in [back, forward, reload] { _ = window.performKeyEquivalent(with: event) }
+            XCTAssertEqual(actions, before, file: file, line: line)
+        }
+        func waitUntil(_ condition: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertTrue(condition())
+        }
+        let first = try XCTUnwrap(URL(string: "data:text/html,first"))
+        let second = try XCTUnwrap(URL(string: "data:text/html,second"))
+        page.load(URLRequest(url: first))
+        try await waitUntil { !page.isLoading && page.url == first }
+        page.load(URLRequest(url: second))
+        try await waitUntil { !page.isLoading && page.url == second && !footer.backButton.isHidden }
+        XCTAssertTrue(page.allowsBackForwardNavigationGestures)
+        footer.showLinkEntry()
+        assertSuspended()
+        footer.hideLinkEntry()
+        session.navigationSuspended = true
+        assertSuspended()
+        // Stopping a workflow or phone share restores local control only after the sheet closes.
+        session.windowWillBeginSheet(Notification(name: NSWindow.willBeginSheetNotification, object: window))
+        session.navigationSuspended = false
+        assertSuspended()
+        session.windowDidEndSheet(Notification(name: NSWindow.didEndSheetNotification, object: window))
+        footer.showPhoneStatus("Sharing")
+        assertSuspended()
+        footer.showPhoneStatus(nil)
+        XCTAssertTrue(page.allowsBackForwardNavigationGestures)
+        XCTAssertFalse(footer.backButton.isHidden)
+        footer.backButton.performClick(nil)
+        try await waitUntil { !page.isLoading && page.canGoForward && page.url == first }
+        XCTAssertEqual(actions, 1)
+        XCTAssertTrue(window.performKeyEquivalent(with: forward))
+        try await waitUntil { !page.isLoading && page.canGoBack && page.url == second }
+        XCTAssertTrue(window.performKeyEquivalent(with: back))
+        try await waitUntil { !page.isLoading && page.canGoForward && page.url == first }
+        XCTAssertEqual(actions, 3)
+        session.returnToAgent()
+        assertSuspended()
+        try session.beginBrowsing()
+        XCTAssertTrue(page.allowsBackForwardNavigationGestures)
+        XCTAssertTrue(window.performKeyEquivalent(with: reload))
+        XCTAssertEqual(actions, 4)
+        page.stopLoading()
+        session.begin()
+        footer.beginPicking(message: nil, forPrompt: false)
+        assertSuspended()
+        session.tearDown()
+        assertSuspended()
+        XCTAssertNil(window.navigate)
     }
 
     @MainActor

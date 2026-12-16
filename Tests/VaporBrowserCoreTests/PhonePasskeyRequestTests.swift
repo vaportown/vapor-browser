@@ -38,4 +38,20 @@ final class PhonePasskeyRequestTests: XCTestCase {
         XCTAssertNil(result.userHandle)
         XCTAssertEqual(result.authenticatorAttachment, "cross-platform")
     }
+
+    func testRelatedOriginRequestSetsRequesterWithoutLeakingItToWorker() throws {
+        let origin = PasskeyOrigin(scheme: "https", host: "login.example.com", port: nil)
+        XCTAssertThrowsError(try PhonePasskeyRequest(.init(challenge: "AQ", rpId: "sign-in.test"), origin: origin))
+        let approval = try XCTUnwrap(PasskeyRelyingParty.validateRelatedOrigins(
+            origin: origin, rpID: "sign-in.test", documentData: Data(#"{"origins":["https://login.example.com"]}"#.utf8)
+        ))
+        let request = try PhonePasskeyRequest(
+            .init(challenge: "AQ", rpId: "sign-in.test"), origin: origin, approval: approval
+        )
+        XCTAssertEqual(request.rpID, "sign-in.test")
+        XCTAssertEqual(request.relatedOrigin, "https://login.example.com")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
+        XCTAssertEqual(json["rpId"] as? String, "sign-in.test")
+        XCTAssertNil(json["relatedOrigin"], "Worker JSON stays minimal and never includes UI display fields.")
+    }
 }

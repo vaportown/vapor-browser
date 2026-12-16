@@ -43,9 +43,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         + "Pick another way to sign in, such as a code or an emailed link."
     static let needsPersonNotice = "This page asked for a passkey while the window was hidden. "
         + "Try again on the page to review the request."
-    static let framePasskeyNotice = "A frame inside this page asked for a passkey. "
-        + "Vapor Browser serves passkeys to the main page only. "
-        + "Pick another way to sign in, such as a code or an emailed link."
+    static let framePasskeyNotice = "An embedded page tried to use passkeys. Passkeys work on the main page only. "
+        + "Try a code or an emailed link."
 
     static func noticeText(_ notice: PasskeyNotice) -> String {
         switch notice {
@@ -69,6 +68,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     let linkField: BrowserInputField
     let linkOpenButton: BrowserActionButton
     let linkCloseButton: BrowserActionButton
+    let backButton: BrowserActionButton
     let openExternalButton: BrowserActionButton
     let openLinkButton: BrowserActionButton
     let reactButton = BrowserActionButton(title: "Add React")
@@ -84,6 +84,27 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// The passkey case the notice explains, while it shows.
     public private(set) var webAuthnNotice: PasskeyNotice?
     public private(set) var isLinkEntryVisible = false
+    var onNavigationChange: ((Bool) -> Void)?
+    var navigationSuspended = false {
+        didSet {
+            guard navigationSuspended != oldValue else { return }
+            updateActions()
+            contentChanged()
+        }
+    }
+
+    var allowsNavigation: Bool {
+        (isHandoffActive || isBrowsing) && !isPicking && !isLinkEntryVisible && phoneStatus == nil && !navigationSuspended
+    }
+
+    var canGoBack = false {
+        didSet {
+            if canGoBack != oldValue {
+                updateActions()
+                contentChanged()
+            }
+        }
+    }
     private var isShowingLinkError = false
     private var isBrowsing = false
     private var isPicking = false
@@ -92,6 +113,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public var onDone: (() -> Void)?
     public var onCancel: (() -> Void)?
     public var onHide: (() -> Void)?
+    var onBack: (() -> Void)? { didSet { updateActions(); contentChanged() } }
     public var onOpenExternal: (() -> Void)?
     /// Called with the link a person pasted; the owner loads it in this tab's profile.
     public var onOpenLink: ((URL) -> Void)?
@@ -137,6 +159,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         linkCloseButton.keyEquivalentModifierMask = []
         linkCloseButton.toolTip = "Close the link field (Esc)"
 
+        backButton = BrowserActionButton(title: "Back", symbol: "chevron.left")
+        // Layout skips hidden controls. Match the symbol's width constraint before
+        // AppKit converts the initial frame to autoresizing constraints.
+        backButton.setFrameSize(backButton.intrinsicContentSize)
+        backButton.toolTip = "Go back to the previous page (⌘[)"
+
         openExternalButton = BrowserActionButton(title: "Open externally")
         openExternalButton.toolTip = "Open this page in your default browser. Signing in there does not sign you in here."
         openLinkButton = BrowserActionButton(title: "Open link")
@@ -165,6 +193,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         BrowserSurface.layer(statusDot, color: BrowserSurface.tint, radius: Metrics.dotSize / 2)
 
         for (button, action) in [
+            (backButton, #selector(handleBackClick)),
             (openExternalButton, #selector(handleOpenExternalClick)),
             (openLinkButton, #selector(handleOpenLinkClick)),
             (phoneButton, #selector(handlePhoneClick)),
@@ -182,7 +211,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkCloseButton,
-                     linkOpenButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton] as [NSView] {
+                     linkOpenButton, backButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
         }
@@ -211,7 +240,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     private var visibleActions: [BrowserActionButton] {
-        [openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton].filter { !$0.isHidden }
+        [backButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton].filter { !$0.isHidden }
     }
 
     /// The height `label` needs at `width`, capped at `maxLines`, and whether the cap cut it.
@@ -505,8 +534,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// instruction stays visible, and points to sign-in methods that work here.
     public func showWebAuthnBlockedNotice(_ notice: PasskeyNotice = .otherDevice) {
         guard !isPicking else { return }
-        noticeLabel.stringValue = Self.noticeText(notice)
         webAuthnNotice = notice
+        updateActions()
+        contentChanged()
+    }
+
+    /// Clears a previous passkey notice when the main page navigates away.
+    public func clearWebAuthnNotice() {
+        guard webAuthnNotice != nil else { return }
+        webAuthnNotice = nil
         updateActions()
         contentChanged()
     }
@@ -518,7 +554,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let sharing = phoneStatus != nil
         let active = isHandoffActive && !editing && !sharing
         let showNotice = active && !isPicking && isWebAuthnBlocked
+        if showNotice, let webAuthnNotice {
+            let back = canGoBack && onBack != nil && allowsNavigation && webAuthnNotice == .frame
+                ? " Choose Back (⌘[) to return to the previous page." : ""
+            noticeLabel.stringValue = Self.noticeText(webAuthnNotice) + back
+        }
         noticeLabel.isHidden = !showNotice && !isPicking
+        onNavigationChange?(allowsNavigation)
+        backButton.isHidden = !canGoBack || onBack == nil || !allowsNavigation
+        backButton.isEnabled = !backButton.isHidden
         openExternalButton.isHidden = !showNotice || webAuthnNotice == .needsPerson
         reactButton.isHidden = !isPicking
         phoneButton.isHidden = onPhone == nil || !isHandoffActive || isPicking || editing || !openExternalButton.isHidden
@@ -609,6 +653,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     // MARK: Actions
+
+    @objc private func handleBackClick() {
+        guard !backButton.isHidden else { return }
+        onBack?()
+    }
 
     @objc private func handleOpenExternalClick() {
         guard !openExternalButton.isHidden else { return }

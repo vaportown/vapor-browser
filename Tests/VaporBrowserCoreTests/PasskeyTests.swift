@@ -563,4 +563,73 @@ final class PasskeyTests: XCTestCase {
         let decodedLegacy = try JSONDecoder().decode(PasskeyRecord.self, from: Data(legacyJSON.utf8))
         XCTAssertEqual(decodedLegacy.algorithm, -7)
     }
+
+    func testRelatedOriginDocumentMustBeAnArrayOfStrings() throws {
+        for document in [
+            #"{"origins":[false,"https://login.example.com"]}"#,
+            #"{"origins":["https://login.example.com",null]}"#,
+            #"{"origins":["https://login.example.com:0"]}"#,
+            #"{"origins":["https://login.example.com:65536"]}"#,
+            #"{"origins":["http://login.example.com","https://login.example.com/path"]}"#,
+            #"{"origins":["https://other.test@login.example.com","https://login.example.com:8443"]}"#,
+            #"{"origins":"https://login.example.com"}"#,
+            #"{"origins":["https://login.example.com"]}"# + String(repeating: " ", count: 65_536)
+        ] {
+            XCTAssertNil(PasskeyRelyingParty.validateRelatedOrigins(
+                origin: origin, rpID: "sign-in.test", documentData: Data(document.utf8)
+            ), String(document.prefix(100)))
+        }
+    }
+
+    func testRelatedOriginRequestsRespectWebAuthnLabelLimitAndHttpsRules() throws {
+        let rpID = "sign-in.test"
+        let http = PasskeyOrigin(scheme: "http", host: "localhost", port: nil)
+        XCTAssertEqual(PasskeyRelyingParty.candidateRelatedRPID("SIGN-IN.test", origin: origin), rpID)
+        for name in ["example.com", "login.example.com", "com", "co.uk", "a.local", "b.localhost", "127.0.0.1"] {
+            XCTAssertNil(PasskeyRelyingParty.candidateRelatedRPID(name, origin: origin), name)
+        }
+        XCTAssertNil(PasskeyRelyingParty.candidateRelatedRPID(rpID, origin: http))
+        let doc = Data("""
+        {"origins":["broken","https://example.co.uk","https://two.test","https://three.test",
+                    "https://four.test","https://five.test","https://six.test","https://login.example.com:443"]}
+        """.utf8)
+        let sixth = PasskeyOrigin(scheme: "https", host: "six.test", port: nil)
+        XCTAssertNil(PasskeyRelyingParty.validateRelatedOrigins(origin: sixth, rpID: rpID, documentData: doc))
+        let approval = try XCTUnwrap(PasskeyRelyingParty.validateRelatedOrigins(origin: origin, rpID: rpID, documentData: doc))
+        XCTAssertEqual(try PasskeyRelyingParty.resolveRPID(rpID, origin: origin, relatedOrigin: approval), rpID)
+        XCTAssertThrowsError(try PasskeyRelyingParty.resolveRPID(rpID, origin: origin))
+        XCTAssertThrowsError(try PasskeyRelyingParty.resolveRPID("other.test", origin: origin, relatedOrigin: approval))
+        XCTAssertThrowsError(try PasskeyRelyingParty.resolveRPID(rpID, origin: sixth, relatedOrigin: approval))
+        let idn = PasskeyOrigin(scheme: "https", host: "xn--mnchen-3ya.de", port: nil)
+        XCTAssertNotNil(PasskeyRelyingParty.validateRelatedOrigins(
+            origin: idn, rpID: rpID, documentData: Data(#"{"origins":["https://münchen.de"]}"#.utf8)
+        ))
+    }
+
+    // spec[verify view.browser.profile-isolated]
+    func testRelatedPasskeyRequiresConsentAcrossOriginsAndStaysInOneProfile() async throws {
+        let presence = StubPresence()
+        let authenticator = PasskeyAuthenticator(store: InMemoryPasskeyStore())
+        let rpID = "sign-in.test"
+        let other = PasskeyOrigin(scheme: "https", host: "other.example.com", port: nil)
+        let document = Data(#"{"origins":["https://login.example.com","https://other.example.com"]}"#.utf8)
+        let approval = try XCTUnwrap(PasskeyRelyingParty.validateRelatedOrigins(origin: origin, rpID: rpID, documentData: document))
+        let otherApproval = try XCTUnwrap(PasskeyRelyingParty.validateRelatedOrigins(origin: other, rpID: rpID, documentData: document))
+        _ = try await authenticator.registration(creation(rpID: rpID), origin: origin, profile: "one",
+                                                  presence: presence, offersPhone: false, approval: approval)
+        XCTAssertEqual(presence.confirmations.first?.origin, origin.serialized)
+        XCTAssertEqual(presence.confirmations.first?.rpID, rpID)
+        let options = request(rpID: rpID)
+        _ = try await authenticator.authenticate(options, origin: origin, profile: "one", presence: presence, approval: approval)
+        XCTAssertTrue(presence.signIns.isEmpty)
+        presence.signInAnswer = false
+        await expect("NotAllowedError") {
+            _ = try await authenticator.authenticate(options, origin: other, profile: "one", presence: presence, approval: otherApproval)
+        }
+        XCTAssertEqual(presence.signIns.first?.origin, other.serialized)
+        await expect("NotAllowedError") {
+            _ = try await authenticator.authenticate(options, origin: self.origin, profile: "two", presence: presence, approval: approval)
+        }
+        XCTAssertEqual(presence.signIns.count, 1)
+    }
 }

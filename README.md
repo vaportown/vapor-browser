@@ -138,21 +138,22 @@ For a verification step, use `vapor-browser show "$tab_id" --wait --message "Com
 
 ## Passkeys
 
-Sites that offer passkey sign-in work in agent tabs. You approve saving a passkey once, and agents using that profile sign back in with it without a click. Vapor Browser answers the page's WebAuthn calls (`navigator.credentials.create()` and `.get()`) with its own authenticator, which keeps a device-bound P-256 key per profile in your login keychain, inside the Secure Enclave when the Mac has one.
+Save a passkey in one profile to let an agent sign back in from the same page. Vapor Browser answers the page's WebAuthn requests with its own authenticator. It keeps each local P-256 key in your login keychain and uses the Secure Enclave when available.
 
 ```sh
-vapor-browser login work https://example.com/settings/security --message "Add a passkey, choose Save, then choose Return to agent"
+vapor-browser login work https://example.com/settings/security --message "Add a passkey, choose where to save it, then choose Return to agent"
 vapor-browser passkeys work
 vapor-browser passkeys delete work <credentialId>
 ```
 
-- **Saving needs you.** The site's request, which must follow a click or key press on the page, opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. **Save** works once the sheet has been on screen for half a second. With the window hidden, the site receives `NotAllowedError`. After you choose Cancel, the tab refuses further saves for 10 seconds without asking. Saving again for the same user adds a passkey and keeps the old one until you delete it.
-- **Signing in needs no click** when the profile holds one passkey for the site and the page asking has the same origin as the page that saved it. Another page of the same site, such as `uploads.example.com` for a passkey `login.example.com` saved, gets a sheet naming both; with several passkeys, the window asks which one to use. With the window hidden, those requests receive `NotAllowedError`.
+- **Saving needs you.** The site's request, which must follow a click or key press on the page, opens a sheet in the tab window, such as "Save a passkey for example.com?", naming the profile and the user it signs in as. After half a second, choose **Save on this Mac** or **Use phone**. When phone passkeys are unavailable, choose **Save**. With the window hidden, the site receives `NotAllowedError`. After you choose Cancel, the tab refuses further saves for 10 seconds without asking. Saving again for the same user adds a passkey and keeps the old one until you delete it.
+- **Signing in needs no click** when one passkey matches and the same origin asks for it again. Related sites need a visible window. Another page of the same site, such as `uploads.example.com` for a passkey `login.example.com` saved, gets a sheet naming both. With several passkeys, the window asks which one to use. With the window hidden, those requests receive `NotAllowedError`.
 - **User verification is consent plus an unlocked Mac.** Vapor Browser reports the user as verified (the WebAuthn UV flag) on every sign-in without asking for Touch ID or a password each time. Your approval when the passkey was saved, together with a signed-in, unlocked Mac, stands in for per-use verification, so agents can sign back in on their own. Sites that need a fresh biometric check for each sign-in get the same answer, so keep passkeys for such sites out of agent profiles.
-- **Main page only.** Requests from frames are refused with a footer notice, and a frame reports no platform authenticator.
+- **Related sites.** An HTTPS page can request another site's passkey when that site lists the page's origin in `/.well-known/webauthn`. Vapor Browser checks [related origins](https://www.w3.org/TR/webauthn-3/#sctn-validating-related-origins) in a visible tab and names both sites on confirmation sheets. It accepts up to five distinct registrable labels and refuses redirects.
+- **Embedded sign-in.** Only the main page can use passkeys. If an embedded sign-in asks for one or checks delegated passkey support, the footer suggests other ways to sign in. Choose **Back** (`⌘[`) when available, then try a code or an emailed link. You can also go forward (`⌘]`), reload (`⌘R`), or swipe between pages during a handoff.
 - **Passkeys stay on this Mac and in their profile.** They never sync, another profile cannot use them, and an ephemeral tab keeps its passkeys in memory until the tab closes. Deleting one with `passkeys delete` removes it from this Mac only; the site keeps its copy of the public key until you remove it there.
-- **Use a phone.** In the desktop browser, open Settings and choose **Enable phone passkeys**. Start a passkey request in the agent tab, choose **Use phone**, and scan the QR code. Keep Bluetooth on and approve the request on the phone. Phone passkeys stay with the phone. Device tests cover registration and sign-in with Apple Passwords and 1Password on iPhone.
-- Direct access to iCloud Keychain and hardware security keys is unavailable. The footer suggests a code or an emailed link when a site needs them.
+- **Use a phone.** In a visible tab, choose **Use phone** when offered, then scan the QR code with Bluetooth on. The passkey stays on the phone. Device tests cover registration and sign-in with Apple Passwords and 1Password on iPhone. Builds with phone support offer it by default. To turn it off, choose **Disable phone passkeys** in desktop Settings.
+- Vapor Browser cannot use a hardware security key or access iCloud Keychain directly on this Mac. **Open externally** opens the page in another browser. Signing in there leaves this profile signed out.
 
 ## Browser history, cookies, and handoffs
 

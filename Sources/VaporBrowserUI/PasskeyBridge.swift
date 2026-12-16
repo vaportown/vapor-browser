@@ -30,8 +30,19 @@ public struct PasskeyEvent: Equatable, Sendable {
 /// frame API cannot show that every ancestor of a subframe is same-origin (top `a.com` →
 /// `evil.com` → `a.com` would otherwise pass), so every iframe is refused and `crossOrigin` in
 /// `clientDataJSON` is always false.
+///
+/// Top-level WebAuthn Level 3 Related Origin Requests (`https://<rpId>/.well-known/webauthn`)
+/// are supported for `https` pages when `rpId` is outside the page's registrable domain.
+/// Subframe capability probes are inspected against main-frame `<iframe allow="...">` declarations
+/// so a site that silently stalls on a passkey iframe still surfaces the handoff footer notice.
+/// spec[impl view.browser.profile-isolated]
 @MainActor
 public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
+    private static let isolatedWorld = WKContentWorld.world(name: "VaporBrowserPasskey")
+    private static let relatedOriginsCacheTTL: Duration = .seconds(300)
+    private static let relatedOriginsCacheLimit = 64
+    private static let maxConcurrentRelatedOriginFetches = 4
+
     public let profile: String
     public let authenticator: PasskeyAuthenticator
     public var presence: any PasskeyPresence
@@ -39,7 +50,13 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     public var onNotice: ((PasskeyNotice) -> Void)?
     public var onEvent: ((PasskeyEvent) -> Void)?
     package var phonePasskeys: (any PhonePasskeySession)?
+    package var relatedOriginsFetcher: @Sendable (String) async -> Data? = PasskeyBridge.fetchRelatedOriginsDocument
     private var running: [String: Task<Void, Never>] = [:]
+    private var relatedOriginsCache: [String: (expiresAt: ContinuousClock.Instant, approval: PasskeyRelyingParty.RelatedOrigin)] = [:]
+    private var inFlightRelatedOriginFetches = 0
+    private var reportedFrameProbe = false
+    private var frameProbes: [PasskeyOrigin: Task<Void, Never>] = [:]
+    private var frameProbeGeneration: UInt64 = 0
     package var suspendedForPhone = false {
         didSet { if suspendedForPhone { cancelAll() } }
     }
@@ -76,6 +93,27 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Ends every running ceremony, closing any sheet it shows. Called when the page goes away.
     public func cancelAll() {
         for task in running.values { task.cancel() }
+        resetFrameProbe()
+    }
+
+    /// A History API route change can leave the same document and frames alive.
+    /// Compare routes directly, including sign-in URLs excluded from browsing history.
+    package func pageURLChanged(from oldURL: URL, to newURL: URL, footer: HandoffFooterView) {
+        func route(_ url: URL) -> String {
+            String(url.absoluteString.prefix { $0 != "#" })
+        }
+        guard route(oldURL) != route(newURL) else { return }
+        resetFrameProbe()
+        footer.clearWebAuthnNotice()
+        footer.updateLocation(url: newURL)
+    }
+
+    /// Cancels any in-flight delegated-iframe probe and resets deduplication for a new route.
+    private func resetFrameProbe() {
+        frameProbeGeneration &+= 1
+        for probe in frameProbes.values { probe.cancel() }
+        frameProbes.removeAll()
+        reportedFrameProbe = false
     }
 
     public func userContentController(
@@ -92,18 +130,27 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         if suspendedForPhone {
             // Capability detection can run on load. Only an actual ceremony interrupts sharing.
             if op == "hybrid-capability" { replyHandler(["available": false], nil); return }
-            if op == "abort" { replyHandler(["ok": true], nil); return }
+            if op == "abort" || op == "frame-probe" { replyHandler(["ok": true], nil); return }
             replyHandler(Self.failure(.notAllowed("Use a passkey on your Mac after sharing stops.")), nil)
             onSuspendedRequest?()
             return
         }
         let frame = message.frameInfo
         guard frame.isMainFrame else {
+            if op == "frame-probe" {
+                replyHandler(["ok": true], nil)
+                handleFrameProbe(message: message)
+                return
+            }
             if op != "abort", op != "hybrid-capability" {
                 report(PasskeyEvent(operation: op, rpID: nil, credentialPrefix: nil, error: "frame"))
                 onNotice?(.frame)
             }
             replyHandler(Self.failure(.notAllowed("Vapor Browser serves passkeys to the top-level page only, not to frames.")), nil)
+            return
+        }
+        if op == "frame-probe" {
+            replyHandler(["ok": true], nil)
             return
         }
         if op == "hybrid-capability" {
@@ -168,8 +215,18 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     private func register(
         _ options: PasskeyCreationOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant
     ) async throws -> PasskeyRegistrationResult {
+        guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
+            throw PasskeyError.type("The challenge is missing or not binary.")
+        }
+        guard let userHandle = Base64URL.decode(options.user.id), (1...64).contains(userHandle.count) else {
+            throw PasskeyError.type("user.id must be 1 to 64 bytes.")
+        }
+        let approval = try await validateRelatedOriginIfNeeded(requestedRPID: options.rp.id, origin: origin)
+        try Task.checkCancellation()
         let route = try await authenticator.registration(
-            options, origin: origin, profile: profile, presence: presence, offersPhone: phonePasskeys?.isAvailable == true
+            options, origin: origin, profile: profile, presence: presence,
+            offersPhone: phonePasskeys?.isAvailable == true,
+            approval: approval
         )
         switch route {
         case .local(let result, let record):
@@ -183,7 +240,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         case .phone(let approved):
             try Task.checkCancellation()
             guard let phonePasskeys else { throw PasskeyError.abort }
-            let request = try PhonePasskeyRequest(options, origin: origin)
+            let request = try PhonePasskeyRequest(options, origin: origin, approval: approval)
             let deadline = started.advanced(by: .milliseconds(Int(authenticator.clampedTimeout(options.timeout))))
             let response = try await phonePasskeys.perform(request, approved: approved, deadline: deadline)
             try Task.checkCancellation()
@@ -197,6 +254,11 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     private func authenticate(
         _ options: PasskeyRequestOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant
     ) async throws -> PasskeyAssertionResult {
+        guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
+            throw PasskeyError.type("The challenge is missing or not binary.")
+        }
+        let approval = try await validateRelatedOriginIfNeeded(requestedRPID: options.rpId, origin: origin)
+        try Task.checkCancellation()
         let phone = phonePasskeys?.isAvailable == true ? phonePasskeys : nil
         let offerPhone = options.allowCredentials?.contains { descriptor in
             guard descriptor.type == "public-key" else { return false }
@@ -209,7 +271,10 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         if !preferPhone {
             do {
-                let (result, record) = try await authenticator.authenticate(options, origin: origin, profile: profile, presence: presence)
+                let (result, record) = try await authenticator.authenticate(
+                    options, origin: origin, profile: profile, presence: presence,
+                    approval: approval
+                )
                 try Task.checkCancellation()
                 report(PasskeyEvent(operation: "used", rpID: record.rpID, credentialPrefix: record.logID, error: nil))
                 return result
@@ -222,7 +287,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
 
         try Task.checkCancellation()
         guard let phone else { throw PasskeyError.abort }
-        let request = try PhonePasskeyRequest(options, origin: origin)
+        let request = try PhonePasskeyRequest(options, origin: origin, approval: approval)
         let deadline = started.advanced(by: .milliseconds(Int(authenticator.clampedTimeout(options.timeout))))
         let response = try await phone.perform(request, approved: false, deadline: deadline)
         try Task.checkCancellation()
@@ -230,6 +295,165 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         let result = try request.assertion(id: id, authenticatorData: data, signature: signature, userHandle: userHandle)
         report(PasskeyEvent(operation: "used from phone", rpID: request.rpID, credentialPrefix: nil, error: nil))
         return result
+    }
+
+    func validateRelatedOriginIfNeeded(
+        requestedRPID: String?, origin: PasskeyOrigin
+    ) async throws -> PasskeyRelyingParty.RelatedOrigin? {
+        guard let candidate = PasskeyRelyingParty.candidateRelatedRPID(requestedRPID, origin: origin) else {
+            return nil
+        }
+        guard await presence.personCanRespond() else {
+            throw PasskeyError.notAllowed("Show this tab to use a passkey for another site.", notice: .needsPerson)
+        }
+        try Task.checkCancellation()
+        if let cached = relatedOriginsCache[candidate], cached.expiresAt > ContinuousClock.now,
+           cached.approval.origin == origin {
+            return cached.approval
+        }
+        guard inFlightRelatedOriginFetches < Self.maxConcurrentRelatedOriginFetches else { return nil }
+        inFlightRelatedOriginFetches += 1
+        defer { inFlightRelatedOriginFetches -= 1 }
+        let fetched = await relatedOriginsFetcher(candidate)
+        try Task.checkCancellation()
+        guard let fetched, let approval = PasskeyRelyingParty.validateRelatedOrigins(
+            origin: origin, rpID: candidate, documentData: fetched
+        ) else { return nil }
+        // A retry after cancellation or a transient failure must fetch a fresh document.
+        let now = ContinuousClock.now
+        if relatedOriginsCache.count >= Self.relatedOriginsCacheLimit {
+            relatedOriginsCache = relatedOriginsCache.filter { $0.value.expiresAt > now }
+            if relatedOriginsCache.count >= Self.relatedOriginsCacheLimit {
+                relatedOriginsCache.removeAll(keepingCapacity: true)
+            }
+        }
+        relatedOriginsCache[candidate] = (expiresAt: now.advanced(by: Self.relatedOriginsCacheTTL), approval: approval)
+        return approval
+    }
+
+    /// A passive frame can probe at the same time as the sign-in frame. Coalesce by
+    /// origin, and discard results from a previous navigation, including a same-URL reload.
+    private func handleFrameProbe(message: WKScriptMessage) {
+        guard !suspendedForPhone, !reportedFrameProbe, let webView = message.webView else { return }
+        let securityOrigin = message.frameInfo.securityOrigin
+        guard let origin = PasskeyOrigin.calling(
+            protocol: securityOrigin.protocol, host: securityOrigin.host, port: securityOrigin.port
+        ), frameProbes[origin] == nil, frameProbes.count < 8 else { return }
+        let generation = frameProbeGeneration
+        frameProbes[origin] = Task { @MainActor [weak self, weak webView] in
+            defer {
+                if let self, self.frameProbeGeneration == generation { self.frameProbes[origin] = nil }
+            }
+            guard let self, let webView, !Task.isCancelled else { return }
+            let delegated = try? await webView.callAsyncJavaScript(
+                Self.delegatedPasskeyIframeCheckJS,
+                arguments: ["targetOrigin": origin.serialized],
+                in: nil,
+                contentWorld: Self.isolatedWorld
+            )
+            guard delegated as? Bool == true, !Task.isCancelled, self.frameProbeGeneration == generation,
+                  !self.suspendedForPhone, !self.reportedFrameProbe else { return }
+            self.reportedFrameProbe = true
+            self.report(PasskeyEvent(operation: "frame-probe", rpID: origin.host, credentialPrefix: nil, error: "frame"))
+            self.onNotice?(.frame)
+        }
+    }
+
+    static let delegatedPasskeyIframeCheckJS = """
+    const iframes = document.querySelectorAll('iframe[allow]');
+    for (const iframe of iframes) {
+      const rawSrc = iframe.getAttribute('src');
+      let iframeOrigin = null;
+      if (!rawSrc) {
+        if (iframe.hasAttribute('srcdoc')) iframeOrigin = location.origin;
+      } else {
+        try { iframeOrigin = new URL(rawSrc, location.href).origin; } catch (_) {}
+      }
+      if (!iframeOrigin || iframeOrigin !== targetOrigin) continue;
+
+      const allow = (iframe.getAttribute('allow') || '').toLowerCase();
+      const directives = allow.split(';').map((part) => part.trim()).filter(Boolean);
+      for (const dir of directives) {
+        const tokens = dir.split(/\\s+/).filter(Boolean);
+        if (tokens.length === 0) continue;
+        const feature = tokens[0];
+        if (feature !== 'publickey-credentials-get' && feature !== 'publickey-credentials-create') continue;
+        const allowlist = tokens.slice(1);
+        if (allowlist.length === 0) return true;
+        if (allowlist.includes("'none'")) continue;
+        for (const token of allowlist) {
+          if (token === '*' || token === "'src'") return true;
+          if (token === "'self'") {
+            if (targetOrigin === location.origin) return true;
+            continue;
+          }
+          try {
+            const url = new URL(token);
+            if (!url.username && !url.password && url.pathname === '/' && !url.search && !url.hash &&
+                url.origin === targetOrigin) return true;
+          } catch (_) {}
+        }
+      }
+    }
+    return false;
+    """
+
+    nonisolated static func isJSONMimeEssence(_ contentType: String?) -> Bool {
+        guard let raw = contentType else { return false }
+        let essence = raw.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return essence == "application/json"
+    }
+
+    /// Uncredentialed HTTPS fetch of `https://<rpID>/.well-known/webauthn` with redirects refused,
+    /// strict JSON MIME essence check, 3 s timeout, and a 64 KiB body cap (WebAuthn Level 3 §5.11.1).
+    private static func fetchRelatedOriginsDocument(rpID: String) async -> Data? {
+        await fetchRelatedOriginsDocument(rpID: rpID, configuration: .ephemeral)
+    }
+
+    nonisolated static func fetchRelatedOriginsDocument(rpID: String, configuration: URLSessionConfiguration) async -> Data? {
+        guard let url = URL(string: "https://\(rpID)/.well-known/webauthn") else { return nil }
+        final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+            func urlSession(
+                _ session: URLSession, task: URLSessionTask,
+                willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                completionHandler: @escaping @Sendable (URLRequest?) -> Void
+            ) {
+                completionHandler(nil)
+            }
+        }
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 3
+        configuration.timeoutIntervalForResource = 3
+        let session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            return try await withTaskCancellationHandler {
+                let (bytes, response) = try await session.bytes(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
+                guard isJSONMimeEssence(http.value(forHTTPHeaderField: "Content-Type")) else { return nil }
+                var data = Data()
+                data.reserveCapacity(4096)
+                for try await byte in bytes {
+                    if data.count == PasskeyRelyingParty.relatedOriginsByteLimit { return nil }
+                    data.append(byte)
+                }
+                return data.isEmpty ? nil : data
+            } onCancel: {
+                session.invalidateAndCancel()
+            }
+        } catch {
+            return nil
+        }
     }
 
     private func report(_ event: PasskeyEvent) {
@@ -310,7 +534,12 @@ public final class WindowPasskeyPresence: PasskeyPresence {
         let shortTitle = "Save a passkey for \(site)?"
         let title = shortTitle.utf8.count <= 96 ? shortTitle : "Save a passkey?"
         let introduction = choosingLocation ? "If you save on this Mac, agents" : "Agents"
-        var detail = "\(introduction) using profile \(profile) can then sign in to \(site) as \(user.isEmpty ? "this user" : user). "
+        var detail = ""
+        if let rawOrigin = request.origin, isRelatedOrigin(rawOrigin, forRPID: request.rpID) {
+            let requester = display(rawOrigin, limit: 160)
+            detail += "\(requester) wants to save a passkey for \(site). "
+        }
+        detail += "\(introduction) using profile \(profile) can then sign in to \(site) as \(user.isEmpty ? "this user" : user). "
             + "The passkey stays on this Mac."
         if request.alreadyRegistered {
             detail += " The site says this profile already has its passkey, so Vapor Browser tells it so and saves nothing."
@@ -318,6 +547,11 @@ public final class WindowPasskeyPresence: PasskeyPresence {
             detail += " This profile already has a passkey for this user; it stays until you delete it."
         }
         return (title, detail)
+    }
+
+    static func isRelatedOrigin(_ origin: String, forRPID rpID: String) -> Bool {
+        guard let url = URL(string: origin), let host = url.host?.lowercased() else { return false }
+        return !PasskeyRelyingParty.isRegistrableSuffix(rpID.lowercased(), of: host)
     }
 
     public func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool {
@@ -349,8 +583,15 @@ public final class WindowPasskeyPresence: PasskeyPresence {
         }
         let siteText = Self.display(site, limit: 120)
         let sameOrigin = offered.allSatisfy { $0.element.origin == origin }
-        let detail = sameOrigin ? "Sign in to \(siteText) as:"
-            : "\(Self.display(origin, limit: 160)) wants to sign in to \(siteText). Another page saved some of these passkeys. Sign in as:"
+        let related = Self.isRelatedOrigin(origin, forRPID: site)
+        let detail: String
+        if !sameOrigin {
+            detail = "\(Self.display(origin, limit: 160)) wants to sign in to \(siteText). Another page saved some of these passkeys. Sign in as:"
+        } else if related {
+            detail = "\(Self.display(origin, limit: 160)) wants to sign in to \(siteText). Sign in as:"
+        } else {
+            detail = "Sign in to \(siteText) as:"
+        }
         let choice = await prompt.choose(in: window, title: "Choose a passkey", detail: detail, options: labels, armAfter: armDelay)
         return choice.map { offered[$0].offset }
     }

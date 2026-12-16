@@ -439,6 +439,20 @@
           "action": "Ask for a passkey missing from this profile.",
           "expect": "The notice identifies the missing passkey and suggests other ways to sign in.",
           "image": "footer-passkey-missing-560.png"
+        },
+        {
+          "action": "Open a page with a delegated passkey frame after a previous page.",
+          "expect": "The notice explains the main page requirement. Back fits beside the handoff controls.",
+          "image": "footer-frame-back-560.png"
+        },
+        {
+          "action": "Widen the window to 1100 points and choose Back.",
+          "expect": "The notice stays visible and the button requests the previous page once.",
+          "image": "footer-frame-back-1100.png"
+        },
+        {
+          "action": "Navigate through history. Edit a link, share the tab, show a sheet, select an element, or return the tab.",
+          "expect": "Back, Forward, Reload, and history gestures follow local control. They stop during each interruption."
         }
       ],
       "run": [
@@ -447,7 +461,9 @@
       ],
       "sources": [
         "Sources/VaporBrowserUI/HandoffFooter.swift",
-        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
+        "Sources/VaporBrowserUI/HandoffSession.swift",
+        "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
       ]
     },
     "choose-passkey": {

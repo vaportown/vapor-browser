@@ -20,6 +20,7 @@ extension TabHandle {
         if value || !handoffSession.isActive { phoneHeld = value }
         delegate.phoneHeld = value
         passkeyBridge.suspendedForPhone = value
+        updateLocalNavigationAccess()
         delegate.filePicker.cancel()
         networkTapExchanges.removeAll()
     }

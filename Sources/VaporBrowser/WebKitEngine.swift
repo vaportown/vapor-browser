@@ -506,7 +506,9 @@ final class TabHandle {
     var onWindowHidden: (() -> Void)?
     /// Set when the window is handed to a person; cleared when it is hidden.
     let workflowPrompt = WorkflowPrompt()
-    var workflowActive = false
+    var workflowActive = false {
+        didSet { updateLocalNavigationAccess() }
+    }
     var workflowCancelled = false
     var handoffPresented = false
     let historySession: HistorySession?
@@ -536,7 +538,7 @@ final class TabHandle {
         self.lastActiveAtMs = lastActiveAtMs
 
         let rect = NSRect(x: 0, y: 0, width: 1280, height: 860 + Int(HandoffFooterView.minimumHeight))
-        let window = NSWindow(
+        let window = HandoffWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -611,7 +613,7 @@ final class TabHandle {
         }
         passkeyBridge.onEvent = { event in logStderr("\(event.summary) [\(profile) \(tabId)]") }
         passkeyBridge.onNotice = { [weak self] notice in
-            guard let self, !self.phoneHeld else { return }
+            guard let self, !self.delegate.phoneHeld else { return }
             self.diagnostics.append(DiagnosticEntry(
                 timestampMs: UInt64(Date().timeIntervalSince1970 * 1000), kind: .webauthnBlocked,
                 message: "Passkey request not served: \(notice.rawValue)", url: self.webView.url?.absoluteString
@@ -620,6 +622,7 @@ final class TabHandle {
         }
         delegate.onMainFrameNavigationStart = { [weak self, weak passkeyBridge] in
             passkeyBridge?.cancelAll()
+            self?.footerView.clearWebAuthnNotice()
             self?.invalidateSessionPage()
             self?.networkTapExchanges.removeAll()
         }
@@ -627,22 +630,33 @@ final class TabHandle {
             self?.observeSessionPage()
             self?.footerView.updateLocation(url: url)
         }
+        handoffSession.connectNavigation(to: webView) { [weak self] in
+            self?.lastActiveAtMs = WebKitEngine.nowMs()
+        }
         if historySession != nil {
             CookieObservations.shared.track(store: dataStore, profile: profile)
             delegate.onDocumentLeaving = { CookieObservations.shared.leave(profile: profile, tabID: tabId) }
             delegate.onPageCommit = { [weak self] view in self?.recordCommit(view) }
             delegate.onPageFinish = { [weak self] view in self?.enrichVisit(view) }
-            // History API navigation has no navigation-delegate commit. Observe only after a
-            // document has committed, excluding provisional URLs and fragment-only changes.
-            locationObserver = webView.observe(\.url, options: [.new]) { [weak self] _, _ in
-                Task { @MainActor [weak self] in
-                    self?.observeSessionPage()
-                    guard let self, let last = self.committedDocumentURL, let url = self.webView.url,
-                          !self.webView.isLoading, url != last,
-                          BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
-                    self.recordCommit(self.webView)
-                    self.enrichVisit(self.webView)
+        }
+        // History API navigation has no navigation-delegate commit. Observe URL changes to clear
+        // stale passkey notices and reset frame-probe deduplication on SPA route transitions (including
+        // OAuth, SAML, and recovery routes excluded from history indexing) and record persistent visits.
+        locationObserver = webView.observe(\.url, options: [.old, .new]) { [weak self] _, change in
+            let oldURL = change.oldValue ?? nil
+            let newURL = change.newValue ?? nil
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let oldURL, let newURL, self.webView.url == newURL {
+                    self.passkeyBridge.pageURLChanged(from: oldURL, to: newURL, footer: self.footerView)
                 }
+                guard self.historySession != nil else { return }
+                self.observeSessionPage()
+                guard let last = self.committedDocumentURL, let url = self.webView.url,
+                      !self.webView.isLoading, url != last,
+                      BrowserHistoryPrivacy.location(url) != BrowserHistoryPrivacy.location(last) else { return }
+                self.recordCommit(self.webView)
+                self.enrichVisit(self.webView)
             }
         }
         footerView.onOpenExternal = { [weak webView] in
@@ -684,6 +698,11 @@ final class TabHandle {
             self?.handoffPresented = false
             self?.onWindowHidden?()
         }
+    }
+
+    func updateLocalNavigationAccess() {
+        // After Stop sharing, the person can navigate on the Mac while the agent waits.
+        handoffSession.navigationSuspended = delegate.phoneHeld || workflowActive
     }
 
     private func recordCommit(_ view: WKWebView) {
