@@ -1,0 +1,117 @@
+{
+  "allowedOrigins": [
+    "https://x.com"
+  ],
+  "archetype": "social.graph.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/{{handle}}/following",
+      "whenParamEquals": "following",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/{{handle}}/verified_followers",
+      "whenParamEquals": "verified_followers",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/{{handle}}/followers_you_follow",
+      "whenParamEquals": "followers_you_follow",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/{{handle}}/followers",
+  "id": "x.profile.relations.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "X handle without a leading @ (for example vaportownco).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "followers",
+        "following",
+        "verified_followers",
+        "followers_you_follow"
+      ],
+      "defaultValue": "followers",
+      "name": "tab",
+      "required": false,
+      "summary": "Relationship list to read: followers, following, verified_followers, or followers_you_follow.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 30,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of profiles to return (1-100).",
+      "type": "integer"
+    },
+    {
+      "defaultValue": 2,
+      "name": "scrollPages",
+      "required": false,
+      "summary": "Scroll iterations when loading additional relation rows.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [
+      "https://api.x.com"
+    ],
+    "graphqlBundleGlobals": [
+      "webpackChunk_twitter_responsive_web"
+    ],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[data-testid='primaryColumn'] [data-testid='UserCell'], [data-testid='emptyState']"
+        },
+        "timeoutMs": 8000
+      }
+    ],
+    "tapScrollPages": 2,
+    "tapScrollPagesParam": "scrollPages",
+    "tapUrlSubstrings": [
+      "/Followers",
+      "/Following",
+      "/BlueVerifiedFollowers",
+      "/FollowersYouKnow"
+    ],
+    "tapWaitMs": 6000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const cleanHandle = (raw) => String(raw || '').trim()\n  .replace(/^https?:\\/\\/(?:www\\.)?(?:x|twitter)\\.com\\//i, '')\n  .replace(/^@+/, '')\n  .split(/[/?#]/)[0] || '';\nconst reqHandle = cleanHandle(params && params.handle).toLowerCase();\nconst tab = String((params && params.tab) || 'followers').trim().toLowerCase();\nconst decodedPath = (() => { try { return decodeURIComponent(location.pathname || ''); } catch (_) { return String(location.pathname || ''); } })();\nconst pm = decodedPath.match(/^\\/([A-Za-z0-9_]{1,30})\\/(followers|following|verified_followers|followers_you_follow)\\/?$/i);\nconst pageMatches = Boolean(pm && pm[1].toLowerCase() === reqHandle && pm[2].toLowerCase() === tab);\nconst col = document.querySelector('[data-testid=\"primaryColumn\"]');\nconst emptyState = Boolean(col && col.querySelector('[data-testid=\"emptyState\"]'));\nconst relSection = col ? (col.querySelector('section[aria-label*=\"Timeline:\"]') || col.querySelector('section[role=\"region\"]') || col) : null;\nconst cells = (relSection && !emptyState) ? Array.from(relSection.querySelectorAll('[data-testid=\"UserCell\"]')).slice(0, 120) : [];\nconst items = [];\nconst seen = new Set();\nfor (const cell of cells) {\n  const link = cell.querySelector('a[href^=\"/\"]');\n  const href = link ? String(link.getAttribute('href') || '') : '';\n  const hm = href.match(/^\\/([A-Za-z0-9_]{1,30})(?:[\\/?#]|$)/);\n  const handle = hm ? hm[1] : '';\n  if (!handle || seen.has(handle.toLowerCase())) continue;\n  seen.add(handle.toLowerCase());\n  const lines = String(cell.innerText || '').split(/\\n+/).map((s) => s.trim()).filter(Boolean);\n  const handleIdx = lines.findIndex((l) => l.toLowerCase() === ('@' + handle).toLowerCase());\n  const name = lines.find((l) => !l.startsWith('@') && !/^(Follow|Following|Follow back|Pending|Follows you)$/i.test(l)) || handle;\n  const followedBy = lines.some((l) => /^Follows you$/i.test(l));\n  const actionBtn = cell.querySelector('button[data-testid$=\"-follow\"], button[data-testid$=\"-unfollow\"]');\n  const actionTestId = actionBtn ? String(actionBtn.getAttribute('data-testid') || '') : '';\n  const idMatch = actionTestId.match(/^([0-9]{1,32})-(follow|unfollow)$/);\n  const following = Boolean(idMatch && idMatch[2] === 'unfollow');\n  const bio = handleIdx >= 0\n    ? lines.slice(handleIdx + 1).filter((l) => !/^(Follow|Following|Follow back|Pending|Follows you)$/i.test(l)).join(' ').trim()\n    : '';\n  items.push({\n    id: idMatch ? idMatch[1] : '',\n    handle,\n    name,\n    bio,\n    profileUrl: 'https://x.com/' + handle,\n    avatarUrl: (cell.querySelector('img') && cell.querySelector('img').src) || '',\n    verified: Boolean(cell.querySelector('[data-testid=\"icon-verified\"]')),\n    following,\n    followedBy,\n    followersCount: null,\n    followingCount: null\n  });\n}\nreturn {\n  url: location.href,\n  pageMatches,\n  containerFound: Boolean(col && (cells.length > 0 || emptyState)),\n  items\n};\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-testid='primaryColumn'] [data-testid='UserCell'], [data-testid='emptyState']"
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "count": 2,
+      "kind": "scroll",
+      "pages": 1.4,
+      "paramName": "scrollPages",
+      "settleMs": 350,
+      "value": "down"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "twid",
+    "handleAttribute": "href",
+    "handleSelector": "a[data-testid='AppTabBar_Profile_Link']",
+    "signedOutOrigins": [
+      "https://accounts.google.com"
+    ],
+    "signedOutSelector": "a[href='/login'], a[href='/i/flow/login'], input[autocomplete='username']"
+  },
+  "summary": "Read followers, following, verified followers, or mutual followers for an X profile."
+}

@@ -1,0 +1,164 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "items": [
+        {
+          "connectedAtMs": 1700000100000,
+          "handle": "grace-hopper",
+          "headline": "Compiler Architect",
+          "id": "urn:li:fsd_connection:ACoAA0000000002",
+          "name": "Grace Hopper",
+          "profileId": "ACoAA0000000002",
+          "profileUrl": "https://www.linkedin.com/in/grace-hopper/"
+        }
+      ],
+      "nextCursor": null,
+      "query": "",
+      "sort": "recent"
+    },
+    "mode": "project_network",
+    "name": "voyager_connections_ok",
+    "params": {
+      "cursor": "0",
+      "maxItems": 25,
+      "sort": "recent"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "*elements": [
+              "urn:li:fsd_connection:ACoAA0000000002"
+            ],
+            "paging": {
+              "count": 25,
+              "start": 0
+            }
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.dash.relationships.Connection",
+              "*connectedMemberResolutionResult": "urn:li:fsd_profile:ACoAA0000000002",
+              "createdAt": 1700000100000,
+              "entityUrn": "urn:li:fsd_connection:ACoAA0000000002"
+            },
+            {
+              "$type": "com.linkedin.voyager.dash.identity.profile.Profile",
+              "entityUrn": "urn:li:fsd_profile:ACoAA0000000002",
+              "firstName": "Grace",
+              "headline": "Compiler Architect",
+              "lastName": "Hopper",
+              "publicIdentifier": "grace-hopper"
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/relationships/dash/connections?count=25&start=0"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_connections_schema_drift"
+    },
+    "mode": "project_network",
+    "name": "voyager_schema_drift_fails_closed",
+    "params": {
+      "maxItems": 10,
+      "sort": "recent"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "unexpected": true
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/relationships/dash/connections"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/vnd.linkedin.normalized+json+2.1",
+        "x-restli-protocol-version": "2.0.0"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/voyager/api/relationships/dash/connections?decorationId=com.linkedin.voyager.dash.deco.web.mynetwork.ConnectionListWithProfile-16&count=10&start=20&q=search&sortType=FIRSTNAME_LASTNAME&keyword=compiler"
+    },
+    "mode": "build_fetch",
+    "name": "build_fetch_with_query_and_cursor",
+    "params": {
+      "cursor": "20",
+      "maxItems": 10,
+      "query": "compiler",
+      "sort": "first_name"
+    },
+    "rawPayload": null
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "items": [
+        {
+          "connectedAtMs": 1700000000000,
+          "handle": "ada-lovelace",
+          "headline": "Mathematician",
+          "id": "urn:li:fsd_connection:c1",
+          "name": "Ada Lovelace",
+          "profileId": "ACoAA0001",
+          "profileUrl": "https://www.linkedin.com/in/ada-lovelace/"
+        }
+      ],
+      "nextCursor": null,
+      "query": "",
+      "sort": "recent"
+    },
+    "mode": "project_network",
+    "name": "network_exact_total_has_more_false",
+    "params": {
+      "cursor": "0",
+      "maxItems": 1,
+      "sort": "recent"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "*elements": [
+              "urn:li:fsd_connection:c1"
+            ],
+            "paging": {
+              "count": 1,
+              "start": 0,
+              "total": 1
+            }
+          },
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.dash.relationships.Connection",
+              "*connectedMemberResolutionResult": "urn:li:fsd_profile:ACoAA0001",
+              "createdAt": 1700000000000,
+              "entityUrn": "urn:li:fsd_connection:c1"
+            },
+            {
+              "$type": "com.linkedin.voyager.dash.identity.profile.Profile",
+              "entityUrn": "urn:li:fsd_profile:ACoAA0001",
+              "firstName": "Ada",
+              "headline": "Mathematician",
+              "lastName": "Lovelace",
+              "publicIdentifier": "ada-lovelace"
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/relationships/dash/connections?count=1&start=0"
+      }
+    ]
+  }
+]

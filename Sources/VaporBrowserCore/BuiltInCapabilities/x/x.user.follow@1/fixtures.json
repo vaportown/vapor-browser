@@ -1,0 +1,113 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "actionMode": "follow",
+        "handle": "grace_hopper",
+        "userId": "20001"
+      },
+      "summaryDetail": "Follow @grace_hopper (Grace Hopper)"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_ok",
+    "params": {
+      "action": "follow",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "buttonAriaMatchesHandle": true,
+        "currentState": "not_following",
+        "displayName": "Grace Hopper",
+        "emptyState": false,
+        "isSelf": false,
+        "pageMatchesHandle": true,
+        "userId": "20001"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Already following @grace_hopper."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_already_following_rejected",
+    "params": {
+      "action": "follow",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "buttonAriaMatchesHandle": true,
+        "currentState": "following",
+        "emptyState": false,
+        "isSelf": false,
+        "pageMatchesHandle": true,
+        "userId": "20001"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Cannot follow or unfollow your own X profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_self_rejected",
+    "params": {
+      "action": "follow",
+      "handle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "dom": {
+        "isSelf": true,
+        "pageMatchesHandle": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "handle": "grace_hopper",
+        "relationshipState": "following",
+        "url": "https://x.com/grace_hopper"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_applied",
+    "params": {
+      "action": "follow",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentState": "following",
+        "errorAlert": "",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X reported an error while state also flipped: Rate limit exceeded",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflict_unknown",
+    "params": {
+      "action": "follow",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentState": "following",
+        "errorAlert": "Rate limit exceeded"
+      }
+    }
+  }
+]

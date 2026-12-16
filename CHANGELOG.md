@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.9.11
+
+- Add X social-graph and moderation capabilities: `x.profile.relations.read@1` (`followers`, `following`, `verified_followers`, and `followers_you_follow` via passive GraphQL tap with cursor output and DOM fallback), `x.user.follow@1` (`follow` and `unfollow` scoped to the primary profile header with self-target and duplicate-state guards), and `x.user.moderate@1` (`mute`, `unmute`, `block`, and `unblock` with `friendships/show` and header state preflight checks).
+- Add LinkedIn network and invitation capabilities: `linkedin.network.connections.read@1` (1st-degree connections via same-origin Voyager REST with keyword filtering, sort order, and resumable cursor pagination), `linkedin.network.invitations.read@1` (pending `received` and `sent` invitations), `linkedin.network.connect@1` (`connect` with optional 300-character note, `follow`, and `unfollow` scoped strictly to the member profile top card), and `linkedin.network.invitation.respond@1` (`accept` or `ignore` a specific received invitation bound by `urn:li:invitation:<id>`).
+
 ## 0.9.10
 
 - Migrate all 34 starter site capabilities from inline Swift strings to bundled 3-file capability packages (`manifest.json`, `project.js`, and `fixtures.json`) indexed by `BuiltInCapabilities/catalog.json`, packaged into `VaporBrowser.app/Contents/Resources/BuiltInCapabilities` by `scripts/bundle-app.sh`.

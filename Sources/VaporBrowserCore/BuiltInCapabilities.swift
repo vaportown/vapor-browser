@@ -47,6 +47,9 @@ public enum BuiltInCapabilities {
     public static var xDmInboxReadV1: CapabilityPackage { requirePackage("x.dm.inbox.read@1") }
     public static var xDmThreadReadV1: CapabilityPackage { requirePackage("x.dm.thread.read@1") }
     public static var xDmSendV1: CapabilityPackage { requirePackage("x.dm.send@1") }
+    public static var xProfileRelationsReadV1: CapabilityPackage { requirePackage("x.profile.relations.read@1") }
+    public static var xUserFollowV1: CapabilityPackage { requirePackage("x.user.follow@1") }
+    public static var xUserModerateV1: CapabilityPackage { requirePackage("x.user.moderate@1") }
 
     public static var linkedInFeedReadV1: CapabilityPackage { requirePackage("linkedin.feed.read@1") }
     public static var linkedInPostReadV1: CapabilityPackage { requirePackage("linkedin.post.read@1") }
@@ -66,6 +69,10 @@ public enum BuiltInCapabilities {
     public static var linkedInCompanyInvitableReadV1: CapabilityPackage { requirePackage("linkedin.company.invitable.read@1") }
     public static var linkedInCompanyInviteFollowersV1: CapabilityPackage { requirePackage("linkedin.company.invite_followers@1") }
     public static var linkedInCompanyPostCreateV1: CapabilityPackage { requirePackage("linkedin.company.post.create@1") }
+    public static var linkedInNetworkConnectionsReadV1: CapabilityPackage { requirePackage("linkedin.network.connections.read@1") }
+    public static var linkedInNetworkInvitationsReadV1: CapabilityPackage { requirePackage("linkedin.network.invitations.read@1") }
+    public static var linkedInNetworkConnectV1: CapabilityPackage { requirePackage("linkedin.network.connect@1") }
+    public static var linkedInNetworkInvitationRespondV1: CapabilityPackage { requirePackage("linkedin.network.invitation.respond@1") }
 
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }

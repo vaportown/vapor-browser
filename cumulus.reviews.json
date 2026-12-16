@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Updated shippedSkillDigests for 0.9.10 with byte-identical SKILL.md and VaporSkillDocument.markdown; AgentSetupTests passed.",
-    "fingerprint": "dd8706587ed9fa6e6634b0b5462be7faa410181333e613bbd5d3d5bb5e80b0ef"
+    "evidence": "Updated SKILL.md, Snapshot.swift, and AgentSetup.swift shippedSkillDigests for v0.9.11 social-graph starter capabilities while keeping setup-agents install/uninstall rules unchanged.",
+    "fingerprint": "2bde791ffd21bbdcefcfa9f5059e9abb15d7dafdafcb57f7dac27c490139be2e"
   },
   "browser.tab-limits": {
     "assessment": "supported",
