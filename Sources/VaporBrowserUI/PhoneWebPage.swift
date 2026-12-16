@@ -82,7 +82,7 @@ final class PhoneWebPage {
 
     private func stamp() async throws -> String {
         try check()
-        let value = try await document.call("stamp", key: session)
+        let value = try await document.channel.call("stamp", key: session)
         try check()
         guard value.hasPrefix(session + "/") else { throw Failure.unsupported }
         return value
@@ -141,7 +141,7 @@ final class PhoneWebPage {
         try check()
         let token = session
         var args: [String: Any] = ["expected": picture.stamp,
-                                   "expiry": Date().addingTimeInterval(0.75).timeIntervalSince1970 * 1000]
+                                   "expiry": Date().addingTimeInterval(PhoneDocumentChannel.inputLifetime).timeIntervalSince1970 * 1000]
         switch command {
         case .tap(let x, let y, _):
             args["x"] = x
@@ -155,7 +155,7 @@ final class PhoneWebPage {
             throw TabLinkError.invalid
         }
         do {
-            let ok = try await document.call("apply", key: token, arguments: args)
+            let ok = try await document.channel.call("apply", key: token, arguments: args)
             if token != session || view.isLoading { return }
             try check()
             guard ok == "ok" else { throw Failure.unsupported }
@@ -171,7 +171,7 @@ final class PhoneWebPage {
     }
 
     private func retireDocument() {
-        document.stop(session)
+        document.channel.stop(session)
     }
 
     // Only the isolated main frame waits for commands. It starts observing layout
@@ -204,7 +204,7 @@ final class PhoneWebPage {
             return {
                 stamp,
                 apply(token, expected, x, y, scroll, expiry) {
-                    if (Date.now() > expiry || stamp(token) !== expected) return true;
+                    if (Date.now() >= expiry || stamp(token) !== expected) return true;
                     if (scroll) {
                         if (!Number.isFinite(scroll) || Math.abs(scroll) > 1) return false;
                         scrollBy({top: scroll * innerHeight, behavior: 'instant'});

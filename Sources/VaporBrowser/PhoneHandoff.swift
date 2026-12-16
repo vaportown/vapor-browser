@@ -14,7 +14,7 @@ extension TabHandle {
     fileprivate func holdForPhone(_ value: Bool) {
         // Stopping the stream gives the tab back to the Mac owner. The agent
         // waits for an explicit Return to agent or Cancel in the handoff.
-        if value { phoneHeld = true }
+        if value || !handoffSession.isActive { phoneHeld = value }
         delegate.phoneHeld = value
         passkeyBridge.suspendedForPhone = value
         delegate.filePicker.cancel()
@@ -33,7 +33,7 @@ extension WebKitEngine {
         handle.handoffSession.onEndSharing = { [weak handle] in
             guard let handle else { return }
             PhoneSharing.withdraw(from: handle.window)
-            handle.phoneHeld = false
+            if !handle.delegate.phoneHeld { handle.phoneHeld = false }
         }
         handle.delegate.allowsPhoneNavigation = { [weak handle] url in
             guard let handle else { return false }

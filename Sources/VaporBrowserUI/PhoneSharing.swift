@@ -50,6 +50,7 @@ package final class PhoneSharing: NSObject {
     private var monitor: Any?
     private var timer: Task<Void, Never>?
     private var origin: String?
+    private var stopping = false
 
     private init(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
                  footer: HandoffFooterView,
@@ -72,7 +73,7 @@ package final class PhoneSharing: NSObject {
                                 complete: @escaping () -> Void, services: PhoneServices = .live) {
         if let active = current {
             active.stop()
-            if active.window === window { return }
+            if active.window === window || current != nil { return }
         }
         guard matches(), !view.isLoading, window.isVisible, !window.isMiniaturized, window.attachedSheet == nil else {
             footer.showPhoneMessage("Wait for the tab to finish loading, then choose iPhone.")
@@ -93,7 +94,7 @@ package final class PhoneSharing: NSObject {
     }
 
     package static func allowsNavigation(from window: NSWindow, to url: URL?) -> Bool {
-        guard let active = current, active.window === window, let origin = active.origin,
+        guard let active = current, !active.stopping, active.window === window, let origin = active.origin,
               active.page != nil, PhoneOffer.origin(of: url) == origin else {
             interrupted(in: window)
             return false
@@ -113,7 +114,7 @@ package final class PhoneSharing: NSObject {
     }
 
     private var valid: Bool {
-        Self.current === self && matches() && window.isVisible && !window.isMiniaturized
+        Self.current === self && !stopping && matches() && window.isVisible && !window.isMiniaturized
             && view.window === window && (page != nil || !view.isLoading) && !Task.isCancelled
             && (page == nil || window.occlusionState.contains(.visible))
             && (origin == nil || PhoneOffer.origin(of: view.url) == origin)
@@ -295,19 +296,23 @@ package final class PhoneSharing: NSObject {
     }
 
     private func stop(_ message: String? = nil) {
-        guard Self.current === self else { return }
-        Self.current = nil
+        guard Self.current === self, !stopping else { return }
+        stopping = true
         timer?.cancel()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
-        if let monitor { NSEvent.removeMonitor(monitor) }
         channel?.stop()
         socket = nil
         prompt.cancel()
         page?.stop()
-        footer.showPhoneStatus(nil)
-        if let message { footer.showPhoneMessage(message) }
-        hold(false)
+        document.channel.afterInput { [weak self] in
+            guard let self, Self.current === self else { return }
+            Self.current = nil
+            if let monitor = self.monitor { NSEvent.removeMonitor(monitor) }
+            self.footer.showPhoneStatus(nil)
+            if let message { self.footer.showPhoneMessage(message) }
+            self.hold(false)
+        }
     }
 }
 #endif

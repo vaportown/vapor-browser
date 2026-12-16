@@ -11,15 +11,10 @@ import WebKit
 /// spec[impl view.remote.input-confined]
 @MainActor
 package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
-    private typealias Reply = @MainActor @Sendable (Any?, String?) -> Void
     private let world = WKContentWorld.world(name: "town.vapor.browser.iphone")
     private let name = "vaporPhonePage"
     private weak var view: WKWebView?
-    private var next: Reply?
-    private var session: String?
-    private var request: UUID?
-    private var answer: CheckedContinuation<String, Error>?
-    private var timeout: Task<Void, Never>?
+    let channel = PhoneDocumentChannel()
 
     package override init() { super.init() }
 
@@ -32,20 +27,8 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     package func uninstall(from controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: name, contentWorld: world)
-        disconnect()
-    }
-
-    private func disconnect() {
         view = nil
-        session = nil
-        timeout?.cancel()
-        timeout = nil
-        request = nil
-        answer?.resume(throwing: TabLinkError.unavailable)
-        answer = nil
-        let reply = next
-        next = nil
-        reply?(nil, nil)
+        channel.disconnect()
     }
 
     package func userContentController(
@@ -58,12 +41,54 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
         else { replyHandler(nil, nil); return }
 
         if id.isEmpty && value == "ready" {
-            disconnect()
             view = sender
-            next = replyHandler
+            channel.connected(replyHandler)
             return
         }
-        guard sender === view, request?.uuidString == id, next == nil else { replyHandler(nil, nil); return }
+        guard sender === view else { replyHandler(nil, nil); return }
+        channel.receive(id: id, value: value, replyHandler: replyHandler)
+    }
+
+    func begin(_ sender: WKWebView, key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
+        try await channel.begin(key: key, origin: origin) {
+            try validate()
+            guard sender === view else { throw TabLinkError.unavailable }
+        }
+    }
+}
+
+@MainActor
+final class PhoneDocumentChannel {
+    typealias Reply = @MainActor @Sendable (Any?, String?) -> Void
+    private var next: Reply?
+    private var session: String?
+    private var request: UUID?
+    private var answer: CheckedContinuation<String, Error>?
+    private var timeout: Task<Void, Never>?
+    static let inputLifetime: TimeInterval = 0.75
+    private var inputDispatched = false
+    private var release: (() -> Void)?
+
+    func connected(_ reply: @escaping Reply) {
+        disconnect()
+        next = reply
+    }
+
+    func disconnect() {
+        session = nil
+        timeout?.cancel()
+        timeout = nil
+        request = nil
+        answer?.resume(throwing: TabLinkError.unavailable)
+        answer = nil
+        let reply = next
+        next = nil
+        reply?(nil, nil)
+        settled()
+    }
+
+    func receive(id: String, value: String, replyHandler: @escaping Reply) {
+        guard request?.uuidString == id, next == nil else { replyHandler(nil, nil); return }
         timeout?.cancel()
         timeout = nil
         request = nil
@@ -75,6 +100,7 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
             answer?.resume(returning: value)
             answer = nil
         }
+        settled()
     }
 
     private func send(_ message: [String: Any]) {
@@ -84,21 +110,49 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
         request = id
         var body = message
         body["id"] = id.uuidString
+        let isInput = message["op"] as? String == "apply"
+        if isInput { inputDispatched = true }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(isInput ? Self.inputLifetime : 2))
         timeout = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            if self?.request == id { self?.disconnect() }
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            self?.expire(id)
         }
         reply(body, nil)
     }
 
-    func begin(_ sender: WKWebView, key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
+    func expire(_ id: UUID) {
+        guard request == id else { return }
+        // Keep the request ID only to recognize a late receipt. That receipt
+        // can retire the observer, never return input to an expired session.
+        timeout?.cancel()
+        timeout = nil
+        session = nil
+        answer?.resume(throwing: TabLinkError.unavailable)
+        answer = nil
+        settled()
+    }
+
+    // Stop refuses new input immediately. A dispatched action can already be in
+    // WebKit's queue. Keep native controls suspended until it answers or expires.
+    func afterInput(_ finish: @escaping () -> Void) {
+        if inputDispatched { release = finish } else { finish() }
+    }
+
+    private func settled() {
+        inputDispatched = false
+        let finish = release
+        release = nil
+        finish?()
+    }
+
+    func begin(key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
         // The document-end message or a preceding stop can be one IPC turn behind the load.
         let deadline = ContinuousClock.now.advanced(by: .seconds(1))
         while session == nil && next == nil && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
         try validate()
-        guard sender === view, session == nil, next != nil else { throw TabLinkError.unavailable }
+        guard session == nil, next != nil else { throw TabLinkError.unavailable }
         session = key
         return try await call("begin", key: key, arguments: ["origin": origin]) == "ok"
     }

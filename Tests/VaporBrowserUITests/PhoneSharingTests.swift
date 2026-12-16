@@ -95,6 +95,114 @@ final class PhoneSharingTests: XCTestCase {
         }
     }
 
+    @MainActor private final class Document {
+        let channel = PhoneDocumentChannel()
+        var commands: [String] = []
+        var ids: [String] = []
+        var onCommand: ((String, UUID) -> Void)?
+
+        func answer(_ id: String, _ value: String) {
+            channel.receive(id: id, value: value, replyHandler: record)
+        }
+
+        func record(_ data: Any?, _ error: String?) {
+            guard let command = data as? [String: Any], let op = command["op"] as? String,
+                  let id = command["id"] as? String, let uuid = UUID(uuidString: id) else { return }
+            commands.append(op)
+            ids.append(id)
+            onCommand?(op, uuid)
+        }
+
+        func open(_ key: String) async throws {
+            onCommand = { [weak self] op, id in
+                if op == "begin" { self?.answer(id.uuidString, "ok") }
+            }
+            let accepted = try await channel.begin(key: key, origin: "https://site.example") {}
+            XCTAssertTrue(accepted)
+        }
+    }
+
+    /// spec[verify view.remote.input-confined]
+    @MainActor func testLateDocumentReplyCanOnlyCleanUpBeforeAFreshOffer() async throws {
+        let doc = Document()
+        let channel = doc.channel
+        defer { channel.disconnect() }
+        channel.connected(doc.record)
+        try await doc.open("first")
+        doc.onCommand = { op, id in
+            if op == "stamp" { channel.expire(id) }
+        }
+        do {
+            _ = try await channel.call("stamp", key: "first")
+            XCTFail("A timed-out document answered")
+        } catch TabLinkError.unavailable {}
+        let late = try XCTUnwrap(doc.ids.last)
+        doc.answer(late, "old stamp")
+        XCTAssertEqual(doc.commands, ["begin", "stamp", "stop"])
+        guard doc.commands.last == "stop" else { return }
+        let stop = try XCTUnwrap(doc.ids.last)
+        channel.expire(try XCTUnwrap(UUID(uuidString: stop)))
+        doc.answer(stop, "stopped")
+        try await doc.open("second")
+        doc.answer(late, "old stamp")
+        channel.stop("first")
+        channel.stop("second")
+        XCTAssertEqual(doc.commands, ["begin", "stamp", "stop", "begin", "stop"])
+    }
+
+    /// spec[verify view.browser.native-ui-suppressed]
+    @MainActor func testTakeoverKeepsNativeControlsHeldUntilSentInputSettlesOrExpires() async throws {
+        for expires in [false, true] {
+            let doc = Document()
+            let channel = doc.channel
+            defer { channel.disconnect() }
+            channel.connected(doc.record)
+            try await doc.open("one")
+            var releases = 0
+            doc.onCommand = { op, _ in
+                if op == "apply" {
+                    channel.stop("one")
+                    channel.afterInput { releases += 1 }
+                }
+            }
+            do {
+                _ = try await channel.call("apply", key: "one")
+                XCTFail("A stopped request completed")
+            } catch TabLinkError.expired {}
+            XCTAssertEqual(releases, 0)
+            let id = try XCTUnwrap(doc.ids.last)
+            if expires {
+                channel.expire(try XCTUnwrap(UUID(uuidString: id)))
+                XCTAssertEqual(releases, 1)
+            }
+            doc.answer(id, "ok")
+            XCTAssertEqual(releases, 1)
+            XCTAssertEqual(doc.commands, ["begin", "apply", "stop"])
+        }
+    }
+
+    /// spec[verify view.remote.input-confined]
+    @MainActor func testReplacingDocumentMakesLateInputReceiptInert() async throws {
+        let doc = Document()
+        let channel = doc.channel
+        defer { channel.disconnect() }
+        channel.connected(doc.record)
+        try await doc.open("first")
+        doc.onCommand = { [weak doc] op, _ in
+            if op == "apply", let doc { doc.channel.connected(doc.record) }
+        }
+        do {
+            _ = try await channel.call("apply", key: "first")
+            XCTFail("Input survived document replacement")
+        } catch TabLinkError.unavailable {}
+        let stale = try XCTUnwrap(doc.ids.last)
+        try await doc.open("second")
+        channel.expire(try XCTUnwrap(UUID(uuidString: stale)))
+        doc.answer(stale, "ok")
+        channel.stop("second")
+        XCTAssertEqual(doc.commands, ["begin", "apply", "begin", "stop"])
+    }
+
     @MainActor
     func testSocketHasPrivateModeRejectsBusyPathAndRecoversAfterInterruptedPeer() async throws {
         guard #available(macOS 26, *) else { throw XCTSkip("Requires macOS 26") }
