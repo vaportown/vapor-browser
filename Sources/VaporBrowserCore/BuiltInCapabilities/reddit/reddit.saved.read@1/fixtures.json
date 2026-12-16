@@ -1,0 +1,189 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "handle": "ada_builder",
+      "items": [
+        {
+          "author": "grace_dev",
+          "createdUtc": 1765800000,
+          "id": "t3_abc1234",
+          "kind": "post",
+          "score": 512,
+          "subreddit": "rust",
+          "text": "Benchmarks and notes.",
+          "title": "Zero-copy parsing patterns",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/zero_copy_parsing_patterns/"
+        },
+        {
+          "author": "grace_dev",
+          "createdUtc": null,
+          "id": "t1_reply",
+          "kind": "comment",
+          "score": 3,
+          "subreddit": "rust",
+          "text": "Details",
+          "title": "Compiler notes",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/comment/reply/"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "saved_post_and_comment",
+    "params": {
+      "handle": "ada_builder",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "after": null,
+            "children": [
+              {
+                "data": {
+                  "author": "grace_dev",
+                  "created_utc": 1765800000,
+                  "name": "t3_abc1234",
+                  "permalink": "/r/rust/comments/abc1234/zero_copy_parsing_patterns/",
+                  "saved": true,
+                  "score": 512,
+                  "selftext": "Benchmarks and notes.",
+                  "subreddit": "rust",
+                  "title": "Zero-copy parsing patterns"
+                },
+                "kind": "t3"
+              },
+              {
+                "data": {
+                  "author": "grace_dev",
+                  "body": "Details",
+                  "link_title": "Compiler notes",
+                  "name": "t1_reply",
+                  "permalink": "/r/rust/comments/abc1234/comment/reply/",
+                  "saved": true,
+                  "score": 3,
+                  "subreddit": "rust"
+                },
+                "kind": "t1"
+              }
+            ]
+          },
+          "kind": "Listing"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/ada_builder/saved.json?limit=10&raw_json=1"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/user/ada_builder/saved.json?limit=25&raw_json=1"
+    },
+    "mode": "build_fetch",
+    "name": "viewer_matches_requested_user",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "handle": "@ada_builder",
+      "origin": "https://www.reddit.com",
+      "subject": "@ada_builder"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use the Reddit profile signed in as u/ada_builder."
+    },
+    "mode": "build_fetch",
+    "name": "wrong_viewer",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "handle": "@grace_dev",
+      "origin": "https://www.reddit.com",
+      "subject": "@grace_dev"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "handle": "ada_builder",
+      "items": []
+    },
+    "mode": "project_network",
+    "name": "empty_listing",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "children": []
+          },
+          "kind": "Listing"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/ada_builder/saved.json?limit=25&raw_json=1"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit did not return the requested saved items."
+    },
+    "mode": "project_network",
+    "name": "other_profile",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "children": []
+          },
+          "kind": "Listing"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/other/saved.json?limit=25&raw_json=1"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit did not return the requested saved items."
+    },
+    "mode": "project_network",
+    "name": "schema_drift",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {},
+          "kind": "Listing"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/ada_builder/saved.json?limit=25&raw_json=1"
+      }
+    ]
+  }
+]

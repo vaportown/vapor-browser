@@ -1,0 +1,133 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "commentCount": 1,
+      "comments": [
+        {
+          "author": "grace_dev",
+          "createdAt": "2026-12-16T05:00:00.000000+0000",
+          "depth": 0,
+          "id": "t1_comm001",
+          "score": 42,
+          "text": "The span suggestions save hours.",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/comment/comm001/"
+        }
+      ],
+      "post": {
+        "author": "ada_builder",
+        "authorId": "t2_example01",
+        "createdAt": "2026-12-16T04:00:00.000000+0000",
+        "id": "t3_abc1234",
+        "media": null,
+        "metrics": {
+          "comments": 2,
+          "score": 120,
+          "upvoteRatio": 0.94
+        },
+        "postId": "abc1234",
+        "postType": "text",
+        "subreddit": "rust",
+        "text": "Detailed release summary.",
+        "title": "Compiler diagnostics update",
+        "url": "https://www.reddit.com/r/rust/comments/abc1234/compiler_diagnostics_update/"
+      }
+    },
+    "mode": "project_dom",
+    "name": "thread_ignores_comments_from_another_post",
+    "params": {
+      "maxComments": 20,
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "author": "grace_dev",
+          "createdAt": "2026-12-16T05:00:00.000000+0000",
+          "depth": "0",
+          "id": "t1_comm001",
+          "permalink": "/r/rust/comments/abc1234/comment/comm001/",
+          "postId": "t3_abc1234",
+          "score": "42",
+          "text": "The span suggestions save hours."
+        },
+        {
+          "author": "grace_dev",
+          "createdAt": "2026-12-16T05:00:00.000000+0000",
+          "depth": "0",
+          "id": "t1_nothere",
+          "permalink": "/r/rust/comments/abc1234/comment/comm001/",
+          "postId": "t3_other",
+          "score": "42",
+          "text": "The span suggestions save hours."
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/r/rust/comments/abc1234/compiler_diagnostics_update/",
+      "post": {
+        "author": "ada_builder",
+        "authorId": "t2_example01",
+        "body": "Detailed release summary.",
+        "commentCount": "2",
+        "createdAt": "2026-12-16T04:00:00.000000+0000",
+        "id": "t3_abc1234",
+        "permalink": "/r/rust/comments/abc1234/compiler_diagnostics_update/",
+        "postType": "text",
+        "score": "120",
+        "subreddit": "rust",
+        "title": "Compiler diagnostics update",
+        "upvoteRatio": "0.94"
+      },
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit post in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_thread",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "comments": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+      "post": {
+        "id": "t3_other",
+        "permalink": "/r/rust/comments/other/title/",
+        "subreddit": "rust",
+        "title": "Other"
+      },
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit post in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "different_community",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "comments": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+      "post": {
+        "id": "t3_abc1234",
+        "permalink": "/r/swift/comments/abc1234/title/",
+        "subreddit": "swift",
+        "title": "Other"
+      },
+      "signedOut": false
+    }
+  }
+]

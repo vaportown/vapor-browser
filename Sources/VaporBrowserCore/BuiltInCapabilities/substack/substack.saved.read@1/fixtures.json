@@ -1,0 +1,106 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "hasMore": false,
+      "items": [
+        {
+          "audience": "everyone",
+          "authorName": "Ada Writer",
+          "id": "9001",
+          "postDate": "2026-12-15T12:00:00.000Z",
+          "publicationName": "Systems Digest",
+          "restacks": 14,
+          "subtitle": "Simulating clocks and faults.",
+          "title": "Deterministic Testing",
+          "url": "https://systemsdigest.substack.com/p/deterministic-testing"
+        }
+      ],
+      "tab": "saved"
+    },
+    "mode": "project_network",
+    "name": "network_inbox_positive",
+    "params": {
+      "maxItems": 10,
+      "tab": "saved"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "cursor": null,
+          "more": false,
+          "posts": [
+            {
+              "audience": "everyone",
+              "canonical_url": "https://systemsdigest.substack.com/p/deterministic-testing",
+              "id": 9001,
+              "post_date": "2026-12-15T12:00:00.000Z",
+              "publication_id": 501,
+              "restacks": 14,
+              "subtitle": "Simulating clocks and faults.",
+              "title": "Deterministic Testing"
+            }
+          ],
+          "publications": [
+            {
+              "author_name": "Ada Writer",
+              "id": 501,
+              "name": "Systems Digest"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/inbox/top?inboxType=saved&limit=10"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "cursor": null,
+      "hasMore": false,
+      "items": [],
+      "tab": "inbox"
+    },
+    "mode": "project_network",
+    "name": "empty_inbox",
+    "params": {
+      "tab": "inbox"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "more": false,
+          "posts": [],
+          "publications": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/inbox/top?inboxType=inbox&limit=20"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching inbox."
+    },
+    "mode": "project_network",
+    "name": "missing_posts",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "items": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/inbox/top?inboxType=saved&limit=20"
+      }
+    ]
+  }
+]

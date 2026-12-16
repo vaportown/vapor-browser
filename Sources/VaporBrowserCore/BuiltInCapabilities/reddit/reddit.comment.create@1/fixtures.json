@@ -1,0 +1,263 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "expandComposer": "yes",
+        "postTitle": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "summaryDetail": "Comment as u/ada_builder on r/rust post abc1234 (“Compiler notes”)"
+    },
+    "mode": "verify_preflight",
+    "name": "top_level_editor",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "dom": {
+        "composer": "collapsed",
+        "duplicate": false,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Reddit thread for a matching comment and open an empty top-level comment editor."
+    },
+    "mode": "verify_preflight",
+    "name": "already_posted",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "dom": {
+        "composer": "collapsed",
+        "duplicate": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit thread."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_thread",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "dom": {
+        "composer": "collapsed",
+        "duplicate": false,
+        "error": false,
+        "id": "t3_different",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "viewerName": "ada_builder"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "commentId": "t1_response",
+        "postId": "abc1234",
+        "subreddit": "rust",
+        "url": "https://www.reddit.com/r/rust/comments/abc1234/comment/response/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "comment_in_thread",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorMatches": true,
+        "commentId": "t1_response",
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "permalink": "/r/rust/comments/abc1234/comment/response/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "another_author",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorMatches": false,
+        "commentId": "t1_response",
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "permalink": "/r/rust/comments/abc1234/comment/response/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "another_thread",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorMatches": true,
+        "commentId": "t1_response",
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "permalink": "/r/rust/comments/other/comment/response/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "no_comment",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "commentId": "",
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "earlier_comment_loaded_late",
+    "params": {
+      "postId": "abc1234",
+      "subreddit": "rust",
+      "text": "Helpful benchmark."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorMatches": true,
+        "commentId": "t1_response",
+        "error": false,
+        "fresh": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "permalink": "/r/rust/comments/abc1234/comment/response/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

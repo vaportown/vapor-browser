@@ -1,0 +1,170 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "t3_abc1234",
+          "media": null,
+          "metrics": {
+            "comments": 2000,
+            "score": 10
+          },
+          "postId": "abc1234",
+          "subreddit": "rust",
+          "text": null,
+          "title": "Compiler notes",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/compiler_notes/"
+        }
+      ],
+      "query": "rust",
+      "sort": "relevance",
+      "tab": "posts"
+    },
+    "mode": "project_dom",
+    "name": "post_titles_share_one_permalink",
+    "params": {
+      "query": "rust"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "comments": "2K",
+          "permalink": "/r/rust/comments/abc1234/compiler_notes/",
+          "score": "10",
+          "title": "Compiler notes"
+        },
+        {
+          "comments": "2K",
+          "permalink": "/r/rust/comments/abc1234/compiler_notes/",
+          "score": "10",
+          "title": "Compiler notes"
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/search/",
+      "query": "rust",
+      "signedOut": false,
+      "sort": "relevance",
+      "tab": "posts"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "description": "Compiler and tools.",
+          "name": "rust",
+          "title": "Rust",
+          "url": "https://www.reddit.com/r/rust/"
+        }
+      ],
+      "query": "rust",
+      "sort": "relevance",
+      "tab": "communities"
+    },
+    "mode": "project_dom",
+    "name": "communities",
+    "params": {
+      "query": "rust",
+      "tab": "communities"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "description": "Compiler and tools.",
+          "permalink": "/r/rust/",
+          "title": "Rust"
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/search/",
+      "query": "rust",
+      "signedOut": false,
+      "sort": "relevance",
+      "tab": "communities"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "displayName": "Rust Dev",
+          "handle": "rust_dev",
+          "url": "https://www.reddit.com/user/rust_dev/"
+        }
+      ],
+      "query": "rust",
+      "sort": "relevance",
+      "tab": "people"
+    },
+    "mode": "project_dom",
+    "name": "people",
+    "params": {
+      "query": "rust",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "permalink": "/user/rust_dev/",
+          "title": "Rust Dev"
+        }
+      ],
+      "origin": "https://www.reddit.com",
+      "pathname": "/search/",
+      "query": "rust",
+      "signedOut": false,
+      "sort": "relevance",
+      "tab": "people"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit search with the same query, category, and sort order."
+    },
+    "mode": "project_dom",
+    "name": "wrong_view",
+    "params": {
+      "query": "rust",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "items": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/search/",
+      "query": "rust",
+      "signedOut": false,
+      "sort": "relevance",
+      "tab": "posts"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Reddit to load search results."
+    },
+    "mode": "project_dom",
+    "name": "missing_results",
+    "params": {
+      "query": "rust"
+    },
+    "rawPayload": {
+      "items": [],
+      "origin": "https://www.reddit.com",
+      "pathname": "/search/",
+      "query": "rust",
+      "signedOut": false,
+      "sort": "relevance",
+      "tab": "posts"
+    }
+  }
+]

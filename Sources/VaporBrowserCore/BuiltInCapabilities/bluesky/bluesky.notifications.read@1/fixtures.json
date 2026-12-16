@@ -84,7 +84,7 @@
           "authorHandle": "grace.bsky.social",
           "cid": null,
           "indexedAt": "",
-          "isRead": false,
+          "isRead": null,
           "permalink": "https://bsky.app/profile/grace.bsky.social/post/3ktestreply001",
           "reason": "unknown",
           "reasonSubject": null,
@@ -92,7 +92,7 @@
           "uri": null
         }
       ],
-      "unreadCount": 0
+      "unreadCount": null
     },
     "mode": "project_dom",
     "name": "dom_notifications_fallback",

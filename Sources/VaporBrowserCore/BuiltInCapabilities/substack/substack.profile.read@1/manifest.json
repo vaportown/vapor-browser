@@ -1,0 +1,35 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.profile.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/@{{handle}}",
+  "id": "substack.profile.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Lowercase writer or reader handle without @.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "tapUrlSubstrings": [
+      "/public_profile"
+    ],
+    "tapWaitMs": 600,
+    "warmFetchEnabled": true
+  },
+  "rung2DomExtractorJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\n\nconst headings = all('h1');\nconst profile = '/@' + params.handle;\nconst active = all('a[href]').some(el => el.origin === location.origin && el.pathname === profile + '/notes');\nconst name = active && headings.length === 1 ? headings[0].innerText.trim() : '';\nreturn { origin: location.origin, pathname: location.pathname, signedOut: signedOut(), viewer: viewer(), name };",
+  "rung2Steps": [],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "Read a Substack profile, bio, and publications."
+}

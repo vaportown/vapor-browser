@@ -1,0 +1,168 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "authorHandle": "ada_writer",
+          "authorName": "Ada Writer",
+          "createdAt": "2026-12-16T09:00:00.000Z",
+          "entityKey": "c-555555",
+          "id": "555555",
+          "metrics": {
+            "likes": 11,
+            "replies": 2,
+            "restacks": 1
+          },
+          "publicationName": null,
+          "text": "Writing Rust parsers.",
+          "title": "",
+          "type": "note",
+          "url": "https://substack.com/@ada_writer/note/c-555555"
+        }
+      ],
+      "nextCursor": "s-cur-1",
+      "query": "rust",
+      "tab": "notes"
+    },
+    "mode": "project_network",
+    "name": "network_search_notes_positive",
+    "params": {
+      "maxItems": 10,
+      "query": "rust",
+      "tab": "notes"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "items": [
+            {
+              "comment": {
+                "body": "Writing Rust parsers.",
+                "children_count": 2,
+                "date": "2026-12-16T09:00:00.000Z",
+                "handle": "ada_writer",
+                "id": 555555,
+                "name": "Ada Writer",
+                "reaction_count": 11,
+                "restacks": 1
+              },
+              "entity_key": "c-555555",
+              "type": "comment"
+            },
+            {
+              "entity_key": "p-777777",
+              "post": {
+                "canonical_url": "https://example.substack.com/p/filtered",
+                "id": 777777,
+                "title": "Filtered out post"
+              },
+              "type": "post"
+            }
+          ],
+          "nextCursor": "s-cur-1"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/top/search?query=rust"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "authorName": "Grace Dev",
+          "description": "Weekly Rust engineering essays.",
+          "id": "801",
+          "name": "Rust Systems",
+          "subdomain": "rustsystems",
+          "url": "https://rustsystems.substack.com"
+        }
+      ],
+      "query": "rust",
+      "tab": "publications"
+    },
+    "mode": "project_network",
+    "name": "network_search_publications_positive",
+    "params": {
+      "maxItems": 5,
+      "query": "rust",
+      "tab": "publications"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "more": true,
+          "results": [
+            {
+              "author_name": "Grace Dev",
+              "base_url": "https://rustsystems.substack.com",
+              "hero_text": "Weekly Rust engineering essays.",
+              "id": 801,
+              "name": "Rust Systems",
+              "subdomain": "rustsystems"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/publication/search?query=rust"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "items": [],
+      "nextCursor": null,
+      "query": "rust",
+      "tab": "top"
+    },
+    "mode": "project_network",
+    "name": "empty_search",
+    "params": {
+      "query": "rust"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "items": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/top/search?query=rust"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned an unrecognized search result."
+    },
+    "mode": "project_network",
+    "name": "changed_search",
+    "params": {
+      "query": "rust"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "items": [
+            {
+              "unknown": 1
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/top/search?query=rust"
+      }
+    ]
+  }
+]

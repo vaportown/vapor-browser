@@ -714,10 +714,16 @@ public enum VaporSkillDocument {
 
     Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-    Inspect and run versioned 4-rung site capabilities for X (`x.timeline.read@1`, `x.thread.read@1`, `x.bookmarks.read@1`, `x.search.read@1`, `x.profile.read@1`, `x.notifications.read@1`, `x.post.create@1`, `x.reply.create@1`, `x.post.quote@1`, `x.post.engage@1`, `x.post.delete@1`, `x.dm.inbox.read@1`, `x.dm.thread.read@1`, `x.dm.send@1`, `x.profile.relations.read@1`, `x.user.follow@1`, `x.user.moderate@1`, `x.thread.create@1`, `x.analytics.read@1`, `x.lists.read@1`, `x.list.timeline.read@1`, and `x.dm.request.respond@1`), LinkedIn (`linkedin.feed.read@1`, `linkedin.post.read@1`, `linkedin.profile.read@1`, `linkedin.search.read@1`, `linkedin.notifications.read@1`, `linkedin.post.create@1`, `linkedin.comment.create@1`, `linkedin.post.repost@1`, `linkedin.post.engage@1`, `linkedin.post.delete@1`, `linkedin.dm.inbox.read@1`, `linkedin.dm.thread.read@1`, `linkedin.dm.send@1`, `linkedin.company.list@1`, `linkedin.company.followers.read@1`, `linkedin.company.invitable.read@1`, `linkedin.company.invite_followers@1`, `linkedin.company.post.create@1`, `linkedin.network.connections.read@1`, `linkedin.network.invitations.read@1`, `linkedin.network.connect@1`, `linkedin.network.invitation.respond@1`, `linkedin.analytics.read@1`, `linkedin.company.posts.read@1`, and `linkedin.saved.read@1`), Bluesky (`bluesky.feed.read@1`, `bluesky.post.read@1`, `bluesky.profile.read@1`, `bluesky.search.read@1`, `bluesky.notifications.read@1`, `bluesky.post.create@1`, `bluesky.thread.create@1`, `bluesky.post.engage@1`, `bluesky.user.follow@1`, and `bluesky.post.delete@1`), Ahrefs (`ahrefs.keywords.overview@1`), and Google Search Console (`gsc.performance.queries@1`), or install packages under `~/.config/vapor-browser/capabilities/`:
+    Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Ahrefs, and Google Search Console.
+
+    Use `op run` for reads. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter reads the Replies tab.
+
+    Use `op prepare` for writes. Show the person the account, action, and target. Run `op confirm` only with their approval for that plan.
 
     ```bash
-    vapor-browser op list [--domain x | --domain linkedin | --domain bluesky] [--archetype social.dm]
+    vapor-browser op list
+    vapor-browser op list --domain reddit
+    vapor-browser op list --archetype social.dm
     vapor-browser op test [x.timeline.read@1 | --dir ./my-capability]
     vapor-browser op install --dir ./my-capability
     vapor-browser op capture <tabId> --as stripe.invoices.list@1 --out ./my-capability
@@ -751,6 +757,12 @@ public enum VaporSkillDocument {
     vapor-browser op run bluesky.notifications.read@1 --profile bluesky --params '{"filter":"mentions"}'
     vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
     vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
+    vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
+    vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
+    vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
+    vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"threads","maxItems":10}'
+    vapor-browser op prepare reddit.post.create@1 --profile reddit --params '{"subreddit":"test","title":"Release notes","body":"The build passed."}'
+    vapor-browser op prepare substack.note.create@1 --profile substack --params '{"text":"The build passed."}'
     vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png
     vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"ada_lovelace","text":"Hi there"}'
     vapor-browser op prepare x.user.follow@1 --profile x --params '{"handle":"ada_lovelace","action":"follow"}'
@@ -772,7 +784,9 @@ public enum VaporSkillDocument {
     vapor-browser op confirm <planId>
     ```
 
-    Read capabilities try page tools, passive same-origin or allowlisted same-site JSON responses, and same-origin authenticated JSON endpoints first. When upstream schemas shift, they fall back monotonically to semantic UI steps and isolated-world DOM extraction. Signed-out SSO redirects escalate to a human handoff. Every read persists a keyed SQLite receipt (`--key <64-hex>`, `--recover`). Confirmed writes (`write_confirmed`) run preflight checks (such as own-post ownership before `x.post.delete@1`, `linkedin.post.delete@1`, and `bluesky.post.delete@1`), read `--attach` media files on the CLI side with SHA-256 digest verification so the daemon never opens caller paths, check the signed-in subject (`--subject <handle>`), fence concurrent unsettled writes per origin, subject, and capability, and forbid fallback retries after dispatch begins.
+    Install custom packages under `~/.config/vapor-browser/capabilities/`. A read can use a page tool, JSON response, same-origin request, or rendered content, depending on the package. Use `--key <64-hex>` and `--recover` to retrieve a read receipt.
+
+    For writes, `--subject <handle>` checks the signed-in account. The CLI reads `--attach` files and verifies their SHA-256 digests. Vapor Browser checks the account and target before acting. It blocks conflicting writes and never retries a write after dispatch. Inspect the site before repeating an action with an uncertain result.
 
     ## Vision fallback (`<canvas>` and custom widgets)
 
@@ -817,7 +831,7 @@ public enum VaporSkillDocument {
 
     Builds with phone support offer **Use phone** by default in visible tabs. The person approves the request and scans the QR code with Bluetooth on. They can disable phone passkeys in desktop Settings.
 
-    Only the main page can use passkeys. A delegated frame that checks passkey support can trigger a footer notice before sign-in starts. For an embedded prompt, a hardware security key, or direct access to iCloud Keychain, suggest a code or an emailed link. Check `logs` for `webauthn_blocked`. Report an unavailable sign-in method instead of retrying. **Open externally** opens a different browser and leaves this profile signed out.
+    Only the main page can use passkeys. A delegated frame that checks passkey support can trigger a footer notice before sign-in starts. Ask the person to choose a sign-in option on the page. Suggest a code or an emailed link only if the site offers it. Keep passwords, codes, and sign-in links out of chat. Check `logs` for `webauthn_blocked`. Report an unavailable sign-in method instead of retrying. **Open externally** opens a different browser and leaves this profile signed out.
 
     ## Session history and polling handoffs
 

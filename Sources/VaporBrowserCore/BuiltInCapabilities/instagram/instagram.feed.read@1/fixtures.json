@@ -1,0 +1,288 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "handle": "ada.dev",
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": null,
+          "id": "Bx9_",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": null,
+          "url": "https://www.instagram.com/p/Bx9_/"
+        },
+        {
+          "author": "ada.dev",
+          "createdAt": null,
+          "id": "Z-8",
+          "kind": "reel",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Z-8",
+          "text": null,
+          "url": "https://www.instagram.com/reel/Z-8/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "visible_grid",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        },
+        {
+          "alt": "",
+          "path": "/ada.dev/reel/Z-8/"
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        }
+      ],
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "handle": "ada.dev",
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": null,
+          "id": "Bx9_",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": null,
+          "url": "https://www.instagram.com/p/Bx9_/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "first_visible",
+    "params": {
+      "handle": "ada.dev",
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        },
+        {
+          "alt": "",
+          "path": "/ada.dev/reel/Z-8/"
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        }
+      ],
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for the Instagram grid to load."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_grid",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [],
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram profile."
+    },
+    "mode": "project_dom",
+    "name": "another_account_with_same_name",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        },
+        {
+          "alt": "",
+          "path": "/ada.dev/reel/Z-8/"
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        }
+      ],
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@other)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram post links on this profile."
+    },
+    "mode": "project_dom",
+    "name": "other_profile",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.other/p/Bx9_/"
+        }
+      ],
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 25 posts."
+    },
+    "mode": "project_dom",
+    "name": "invalid_maximum",
+    "params": {
+      "handle": "ada.dev",
+      "maxItems": 26
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        },
+        {
+          "alt": "",
+          "path": "/ada.dev/reel/Z-8/"
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/ada.dev/p/Bx9_/"
+        }
+      ],
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/"
+    }
+  }
+]

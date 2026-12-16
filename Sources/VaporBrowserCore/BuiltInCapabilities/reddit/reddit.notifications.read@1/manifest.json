@@ -1,0 +1,44 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.notifications.read",
+  "entryPathTemplate": "/notifications",
+  "id": "reddit.notifications.read@1",
+  "parameters": [
+    {
+      "defaultValue": false,
+      "name": "unreadOnly",
+      "required": false,
+      "summary": "Omit notifications Reddit marks as viewed.",
+      "type": "boolean"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum items to return, from 1 to 100.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst page = { origin: location.origin, pathname: location.pathname, signedOut: !viewer() };\nconst attr = (el, name, max) => {\n  const value = el?.getAttribute(name);\n  return value?.length <= max ? value : null;\n};\nconst rows = Array.from(document.querySelectorAll('notification-item')).filter(visible).slice(0, 100);\nreturn { ...page, empty: visible(document.querySelector('[data-testid=\"empty-state\"]')) === true,\n  items: rows.map(row => ({\n    id: attr(row, 'notification-id', 128), type: attr(row, 'message-type', 80),\n    isRead: row.hasAttribute('is-viewed') && row.getAttribute('is-viewed') !== 'false',\n    text: text(row.innerText).slice(0, 500), href: attr(row.querySelector('a[href]'), 'href', 512)\n  })) };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "notification-item, [data-testid=\"empty-state\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 240,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Read notifications from the Reddit notifications page."
+}

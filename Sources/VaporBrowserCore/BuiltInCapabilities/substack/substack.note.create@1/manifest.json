@@ -1,0 +1,88 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.create",
+  "entryPathRules": [],
+  "entryPathTemplate": "/",
+  "id": "substack.note.create@1",
+  "parameters": [
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Write a note of 1 to 5,000 characters.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label='Create']:not([disabled],[aria-disabled='true'])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i])"
+      },
+      "settleMs": 300
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "matchIndex": "0",
+        "name": "Note",
+        "role": "menuitem",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) [role='menu']:has(button[role='menuitem'])"
+      },
+      "timeoutMs": 4000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "matchIndex": "0",
+        "name": "Note",
+        "role": "menuitem",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) [role='menu']:has(button[role='menuitem'])"
+      },
+      "settleMs": 300
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"textbox\"][contenteditable=\"true\"].ProseMirror[aria-label=\"What's on your mind?\"]:is(:empty,:has(>p:only-child.is-editor-empty),:has(>p:only-child>br.ProseMirror-trailingBreak:only-child))",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) [role='dialog']:has(button[aria-label='Create poll']):has(button[aria-label='Schedule'])"
+      },
+      "timeoutMs": 4000
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": "[role=\"textbox\"][contenteditable=\"true\"].ProseMirror[aria-label=\"What's on your mind?\"]:is(:empty,:has(>p:only-child.is-editor-empty),:has(>p:only-child>br.ProseMirror-trailingBreak:only-child))",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) [role='dialog']:has(button[aria-label='Create poll']):has(button[aria-label='Schedule'])"
+      },
+      "paramName": "text",
+      "settleMs": 400
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "matchIndex": "0",
+        "name": "Post",
+        "role": "button",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) [role='dialog']:has(button[aria-label='Create poll']):has(button[aria-label='Schedule']):has([role=\"textbox\"][contenteditable=\"true\"].ProseMirror[aria-label=\"What's on your mind?\"])"
+      },
+      "settleMs": 700
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "Publish one text note from your Substack profile after confirmation.",
+  "writePreflightDomJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst blocked = () => all('[role=\"dialog\"],[role=\"alert\"],[role=\"menu\"],[aria-modal=\"true\"]').length > 0 ||\n  all('[role=\"status\"]').some(el => /\\b(error|failed|unable|try again|blocked)\\b/i.test(el.innerText));\nconst cards = \"article,[role='article']\";\nconst notes = () => {\n  const items = [];\n  for (const card of all(cards).slice(0, 100)) {\n    const links = new Set(all('a[href*=\"/note/c-\"]', card).map(link => link.href.split(/[?#]/, 1)[0]));\n    if (links.size !== 1) continue;\n    const match = Array.from(links)[0].match(/^https:\\/\\/substack\\.com\\/@([a-z0-9][a-z0-9_-]{0,63})\\/note\\/c-([1-9]\\d{0,19})\\/?$/i);\n    const bodies = all('.ProseMirror.FeedProseMirror:not([contenteditable=\"true\"])', card);\n    if (!match || bodies.length !== 1) continue;\n    const body = bodies[0].innerText.trim();\n    if (body) items.push({ type: 'comment', comment: { id: match[2], handle: match[1], body } });\n  }\n  return items;\n};\nconst matching = () => {\n  const normalize = text => text.replace(/\\r\\n?/g, '\\n').replace(/\\u00a0/g, ' ').trim();\n  const ids = new Set();\n  const actor = viewer();\n  for (const item of notes()) {\n    const note = item.comment;\n    if (note.handle === actor && normalize(note.body) === normalize(params.text)) ids.add(note.id);\n  }\n  return Array.from(ids);\n};\nconst inspect = () => ({\n  origin: location.origin, pathname: location.pathname, viewer: viewer(), signedOut: signedOut(), blocked: blocked(),\n  createCount: all(\"button[aria-label='Create']:not([disabled],[aria-disabled='true'])\").length, duplicate: matching().length > 0\n});\nfor (let attempt = 0; attempt < 12; attempt++) {\n  const state = inspect();\n  if (state.signedOut || (state.viewer && state.createCount === 1)) return state;\n  await new Promise(resolve => setTimeout(resolve, 200));\n}\nreturn inspect();",
+  "writeReadbackDomJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst blocked = () => all('[role=\"dialog\"],[role=\"alert\"],[role=\"menu\"],[aria-modal=\"true\"]').length > 0 ||\n  all('[role=\"status\"]').some(el => /\\b(error|failed|unable|try again|blocked)\\b/i.test(el.innerText));\nconst cards = \"article,[role='article']\";\nconst notes = () => {\n  const items = [];\n  for (const card of all(cards).slice(0, 100)) {\n    const links = new Set(all('a[href*=\"/note/c-\"]', card).map(link => link.href.split(/[?#]/, 1)[0]));\n    if (links.size !== 1) continue;\n    const match = Array.from(links)[0].match(/^https:\\/\\/substack\\.com\\/@([a-z0-9][a-z0-9_-]{0,63})\\/note\\/c-([1-9]\\d{0,19})\\/?$/i);\n    const bodies = all('.ProseMirror.FeedProseMirror:not([contenteditable=\"true\"])', card);\n    if (!match || bodies.length !== 1) continue;\n    const body = bodies[0].innerText.trim();\n    if (body) items.push({ type: 'comment', comment: { id: match[2], handle: match[1], body } });\n  }\n  return items;\n};\nconst matching = () => {\n  const normalize = text => text.replace(/\\r\\n?/g, '\\n').replace(/\\u00a0/g, ' ').trim();\n  const ids = new Set();\n  const actor = viewer();\n  for (const item of notes()) {\n    const note = item.comment;\n    if (note.handle === actor && normalize(note.body) === normalize(params.text)) ids.add(note.id);\n  }\n  return Array.from(ids);\n};\nconst inspect = () => {\n  const ids = matching();\n  return {\n    origin: location.origin, pathname: location.pathname, viewer: viewer(), expectedViewer: params.viewer,\n    signedOut: signedOut(), blocked: blocked(), noteId: ids.length === 1 ? ids[0] : null\n  };\n};\nfor (let attempt = 0; attempt < 15; attempt++) {\n  const state = inspect();\n  if (state.signedOut || (!state.blocked && state.noteId)) return state;\n  await new Promise(resolve => setTimeout(resolve, 200));\n}\nreturn inspect();"
+}

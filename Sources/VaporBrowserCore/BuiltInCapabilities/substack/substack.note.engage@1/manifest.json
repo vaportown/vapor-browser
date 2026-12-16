@@ -1,0 +1,92 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.engage",
+  "entryPathRules": [],
+  "entryPathTemplate": "/@{{handle}}/note/c-{{noteId}}",
+  "id": "substack.note.engage@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Lowercase author handle without @.",
+      "type": "string"
+    },
+    {
+      "name": "noteId",
+      "required": true,
+      "summary": "Digits after c- in the note URL.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "like",
+        "unlike",
+        "save",
+        "unsave"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Choose like, unlike, save, or unsave.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label='Like']:is(:not([aria-pressed]),[aria-pressed='false'])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) :is(article,[role='article']):has(a:is([href='/@{{handle}}/note/c-{{noteId}}'],[href='https://substack.com/@{{handle}}/note/c-{{noteId}}'],[href^='/@{{handle}}/note/c-{{noteId}}?'],[href^='https://substack.com/@{{handle}}/note/c-{{noteId}}?']))"
+      },
+      "settleMs": 700,
+      "whenEquals": "like",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label='Like'][aria-pressed='true'], button[aria-label='Unlike']:not([aria-pressed='false'])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) :is(article,[role='article']):has(a:is([href='/@{{handle}}/note/c-{{noteId}}'],[href='https://substack.com/@{{handle}}/note/c-{{noteId}}'],[href^='/@{{handle}}/note/c-{{noteId}}?'],[href^='https://substack.com/@{{handle}}/note/c-{{noteId}}?']))"
+      },
+      "settleMs": 700,
+      "whenEquals": "unlike",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label='Save']:is(:not([aria-pressed]),[aria-pressed='false'])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) :is(article,[role='article']):has(a:is([href='/@{{handle}}/note/c-{{noteId}}'],[href='https://substack.com/@{{handle}}/note/c-{{noteId}}'],[href^='/@{{handle}}/note/c-{{noteId}}?'],[href^='https://substack.com/@{{handle}}/note/c-{{noteId}}?']))"
+      },
+      "settleMs": 700,
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[aria-label='Save'][aria-pressed='true'], button[aria-label='Unsave']:not([aria-pressed='false'])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has([role='navigation'] > div > a[role='button'][aria-label][href='/@{{viewer}}' i]) :is(article,[role='article']):has(a:is([href='/@{{handle}}/note/c-{{noteId}}'],[href='https://substack.com/@{{handle}}/note/c-{{noteId}}'],[href^='/@{{handle}}/note/c-{{noteId}}?'],[href^='https://substack.com/@{{handle}}/note/c-{{noteId}}?']))"
+      },
+      "settleMs": 700,
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "Like or save a note, or undo either action, after confirmation. The note must show the matching control.",
+  "writePreflightDomJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst blocked = () => all('[role=\"dialog\"],[role=\"alert\"],[role=\"menu\"],[aria-modal=\"true\"]').length > 0 ||\n  all('[role=\"status\"]').some(el => /\\b(error|failed|unable|try again|blocked)\\b/i.test(el.innerText));\nconst inspect = () => {\n  const { action, handle, noteId } = params;\n  const path = '/@' + handle + '/note/c-' + noteId;\n  const articles = all(\"article,[role='article']\").filter(article => {\n    const urls = all('a[href*=\"/note/c-\"]', article).map(link => link.href.split('?', 1)[0]);\n    return urls.length === 1 && urls[0] === 'https://substack.com' + path && !article.querySelector(\"article,[role='article']\");\n  });\n  const article = articles.length === 1 ? articles[0] : null;\n  const label = ['like','unlike'].includes(action) ? 'Like' : 'Save';\n  const inverse = 'Un' + label.toLowerCase();\n  const controls = article ? all('button[aria-label]', article).filter(btn =>\n    [label, inverse].includes(btn.getAttribute('aria-label'))) : [];\n  const button = controls.length === 1 ? controls[0] : null;\n  let nextAction = null;\n  if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {\n    const undo = button.getAttribute('aria-label') === inverse;\n    const pressed = button.getAttribute('aria-pressed');\n    if (pressed === 'true' || (undo && pressed === null)) nextAction = inverse.toLowerCase();\n    if (!undo && (pressed === 'false' || pressed === null)) nextAction = label.toLowerCase();\n  }\n  return {\n    origin: location.origin, pathname: location.pathname, viewer: viewer(), expectedViewer: params.viewer || null,\n    signedOut: signedOut(), blocked: blocked(), articleCount: articles.length, controlCount: controls.length, nextAction\n  };\n};\nfor (let attempt = 0; attempt < 12; attempt++) {\n  const state = inspect();\n  if (state.signedOut || (state.viewer && state.articleCount && state.controlCount)) return state;\n  await new Promise(resolve => setTimeout(resolve, 200));\n}\nreturn inspect();",
+  "writeReadbackDomJS": "const visible = el => {\n  if (!el || el.closest('[hidden],[aria-hidden=\"true\"]')) return false;\n  const style = getComputedStyle(el);\n  const rect = el.getBoundingClientRect();\n  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;\n};\nconst all = (selector, root = document) => Array.from(root.querySelectorAll(selector)).filter(visible);\nconst signedOut = () => all(\"a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']\").length > 0;\nconst viewer = () => {\n  const links = all(\"[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])\");\n  if (links.length !== 1) return null;\n  const match = links[0].getAttribute('href').match(/^\\/@([a-z0-9][a-z0-9_-]{0,63})$/i);\n  return match ? match[1].toLowerCase() : null;\n};\nconst blocked = () => all('[role=\"dialog\"],[role=\"alert\"],[role=\"menu\"],[aria-modal=\"true\"]').length > 0 ||\n  all('[role=\"status\"]').some(el => /\\b(error|failed|unable|try again|blocked)\\b/i.test(el.innerText));\nconst inspect = () => {\n  const { action, handle, noteId } = params;\n  const path = '/@' + handle + '/note/c-' + noteId;\n  const articles = all(\"article,[role='article']\").filter(article => {\n    const urls = all('a[href*=\"/note/c-\"]', article).map(link => link.href.split('?', 1)[0]);\n    return urls.length === 1 && urls[0] === 'https://substack.com' + path && !article.querySelector(\"article,[role='article']\");\n  });\n  const article = articles.length === 1 ? articles[0] : null;\n  const label = ['like','unlike'].includes(action) ? 'Like' : 'Save';\n  const inverse = 'Un' + label.toLowerCase();\n  const controls = article ? all('button[aria-label]', article).filter(btn =>\n    [label, inverse].includes(btn.getAttribute('aria-label'))) : [];\n  const button = controls.length === 1 ? controls[0] : null;\n  let nextAction = null;\n  if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {\n    const undo = button.getAttribute('aria-label') === inverse;\n    const pressed = button.getAttribute('aria-pressed');\n    if (pressed === 'true' || (undo && pressed === null)) nextAction = inverse.toLowerCase();\n    if (!undo && (pressed === 'false' || pressed === null)) nextAction = label.toLowerCase();\n  }\n  return {\n    origin: location.origin, pathname: location.pathname, viewer: viewer(), expectedViewer: params.viewer || null,\n    signedOut: signedOut(), blocked: blocked(), articleCount: articles.length, controlCount: controls.length, nextAction\n  };\n};\nfor (let attempt = 0; attempt < 12; attempt++) {\n  const state = inspect();\n  if (state.signedOut || (state.nextAction && state.nextAction !== params.action)) return state;\n  await new Promise(resolve => setTimeout(resolve, 200));\n}\nreturn inspect();"
+}

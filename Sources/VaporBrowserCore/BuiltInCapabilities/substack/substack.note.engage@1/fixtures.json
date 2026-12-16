@@ -1,0 +1,152 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "action": "like",
+        "handle": "writer",
+        "noteId": "12345",
+        "viewer": "reader"
+      },
+      "summaryDetail": "Like note c-12345 by @writer as @reader"
+    },
+    "mode": "verify_preflight",
+    "name": "exact_note",
+    "params": {
+      "action": "like",
+      "handle": "writer",
+      "noteId": "12345"
+    },
+    "rawPayload": {
+      "dom": {
+        "articleCount": 1,
+        "blocked": false,
+        "controlCount": 1,
+        "nextAction": "like",
+        "origin": "https://substack.com",
+        "pathname": "/@writer/note/c-12345",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "origin": "https://substack.com",
+      "viewerHandle": "@reader",
+      "viewerSubject": "@reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The note must show one matching control. Check the note and its current state."
+    },
+    "mode": "verify_preflight",
+    "name": "already_liked",
+    "params": {
+      "action": "like",
+      "handle": "writer",
+      "noteId": "12345"
+    },
+    "rawPayload": {
+      "dom": {
+        "articleCount": 1,
+        "blocked": false,
+        "controlCount": 1,
+        "nextAction": "unlike",
+        "origin": "https://substack.com",
+        "pathname": "/@writer/note/c-12345",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "origin": "https://substack.com",
+      "viewerHandle": "@reader",
+      "viewerSubject": "@reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The note must show one matching control. Check the note and its current state."
+    },
+    "mode": "verify_preflight",
+    "name": "ambiguous_note",
+    "params": {
+      "action": "like",
+      "handle": "writer",
+      "noteId": "12345"
+    },
+    "rawPayload": {
+      "dom": {
+        "articleCount": 2,
+        "blocked": false,
+        "controlCount": 1,
+        "nextAction": "like",
+        "origin": "https://substack.com",
+        "pathname": "/@writer/note/c-12345",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "origin": "https://substack.com",
+      "viewerHandle": "@reader",
+      "viewerSubject": "@reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "like",
+        "handle": "writer",
+        "noteId": "12345",
+        "url": "https://substack.com/@writer/note/c-12345",
+        "viewer": "reader"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "unlike_available",
+    "params": {
+      "action": "like",
+      "handle": "writer",
+      "noteId": "12345"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "articleCount": 1,
+        "blocked": false,
+        "controlCount": 1,
+        "expectedViewer": "reader",
+        "nextAction": "unlike",
+        "origin": "https://substack.com",
+        "pathname": "/@writer/note/c-12345",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "missing_save_control",
+    "params": {
+      "action": "unsave",
+      "handle": "writer",
+      "noteId": "12345"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "articleCount": 1,
+        "blocked": false,
+        "controlCount": 0,
+        "expectedViewer": "reader",
+        "nextAction": null,
+        "origin": "https://substack.com",
+        "pathname": "/@writer/note/c-12345",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

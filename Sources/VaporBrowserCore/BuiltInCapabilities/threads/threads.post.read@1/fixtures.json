@@ -1,0 +1,248 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "post": {
+        "author": "ada.dev",
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "id": "Bx9_",
+        "media": null,
+        "metrics": null,
+        "shortcode": "Bx9_",
+        "text": "We published the release notes.",
+        "url": "https://www.threads.com/@ada.dev/post/Bx9_"
+      }
+    },
+    "mode": "project_dom",
+    "name": "anchor_among_replies",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "missing_anchor",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "ambiguous_anchor",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads post."
+    },
+    "mode": "project_dom",
+    "name": "case_sensitive_shortcode",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "bx9_"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "wrong_author",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "another",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter the shortcode from the Threads link."
+    },
+    "mode": "project_dom",
+    "name": "invalid_shortcode",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "../p"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_",
+      "posts": [
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev/post/Bx9_"
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev/post/Bx9_"
+    }
+  }
+]

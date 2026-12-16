@@ -1,0 +1,91 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.post.engage",
+  "entryPathTemplate": "/r/{{subreddit}}/comments/{{postId}}/",
+  "id": "reddit.post.engage@1",
+  "parameters": [
+    {
+      "name": "subreddit",
+      "required": true,
+      "summary": "Subreddit name without r/.",
+      "type": "string"
+    },
+    {
+      "name": "postId",
+      "required": true,
+      "summary": "Post ID without t3_, such as abc1234.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "upvote",
+        "downvote",
+        "unvote",
+        "save",
+        "unsave"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Choose upvote, downvote, unvote, save, or unsave.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[{{voteButton}}][aria-pressed=\"{{pressedBefore}}\"]",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]"
+      },
+      "settleMs": 700,
+      "whenEquals": "vote",
+      "whenParam": "branch"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button:not(faceplate-menu *)",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"] shreddit-post-overflow-menu"
+      },
+      "settleMs": 250,
+      "whenEquals": "save",
+      "whenParam": "branch"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "#post-overflow-save [role=\"menuitem\"]",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"] shreddit-post-overflow-menu"
+      },
+      "timeoutMs": 1800,
+      "whenEquals": "save",
+      "whenParam": "branch"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "#post-overflow-save [role=\"menuitem\"]",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"] shreddit-post-overflow-menu"
+      },
+      "settleMs": 700,
+      "whenEquals": "save",
+      "whenParam": "branch"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Vote on a Reddit post, remove your vote, save the post, or remove it from saved items after confirmation.",
+  "writePreflightDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst findPost = () => one(document, 'shreddit-post[id=\"t3_' + CSS.escape(String(params.postId)) + '\"]');\nconst topic = post => ({\n  ...status(), id: post?.id || '', subreddit: post?.getAttribute('subreddit-name') || '',\n  title: text(post?.getAttribute('post-title')), owner: post?.getAttribute('user-id') || ''\n});\nconst sample = () => {\n  const post = findPost();\n  const result = topic(post);\n  if (params.action === 'save' || params.action === 'unsave') {\n    const menu = one(post, 'shreddit-post-overflow-menu');\n    const item = one(menu?.shadowRoot, '#post-overflow-save [role=\"menuitem\"]');\n    const label = text(item?.textContent).toLowerCase();\n    const trigger = one(menu, 'button:not(faceplate-menu *)');\n    const state = label === 'save' ? 'unsaved' : ['unsave', 'remove from saved'].includes(label) ? 'saved' : null;\n    return { ...result, state, ready: Boolean(available(trigger) && state && item.getAttribute('aria-disabled') !== 'true') };\n  }\n  const up = one(post?.shadowRoot, 'button[upvote]');\n  const down = one(post?.shadowRoot, 'button[downvote]');\n  const state = { 'true/false': 'upvote', 'false/true': 'downvote', 'false/false': 'none' }\n    [up?.getAttribute('aria-pressed') + '/' + down?.getAttribute('aria-pressed')] || null;\n  return { ...result, state, ready: Boolean(state && available(up) && available(down)) };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 10 || (data.ready)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}",
+  "writeReadbackDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst findPost = () => one(document, 'shreddit-post[id=\"t3_' + CSS.escape(String(params.postId)) + '\"]');\nconst topic = post => ({\n  ...status(), id: post?.id || '', subreddit: post?.getAttribute('subreddit-name') || '',\n  title: text(post?.getAttribute('post-title')), owner: post?.getAttribute('user-id') || ''\n});\nconst sample = () => {\n  const post = findPost();\n  const result = topic(post);\n  if (params.action === 'save' || params.action === 'unsave') {\n    const menu = one(post, 'shreddit-post-overflow-menu');\n    const item = one(menu?.shadowRoot, '#post-overflow-save [role=\"menuitem\"]');\n    const label = text(item?.textContent).toLowerCase();\n    const trigger = one(menu, 'button:not(faceplate-menu *)');\n    const state = label === 'save' ? 'unsaved' : ['unsave', 'remove from saved'].includes(label) ? 'saved' : null;\n    return { ...result, state, ready: Boolean(available(trigger) && state && item.getAttribute('aria-disabled') !== 'true') };\n  }\n  const up = one(post?.shadowRoot, 'button[upvote]');\n  const down = one(post?.shadowRoot, 'button[downvote]');\n  const state = { 'true/false': 'upvote', 'false/true': 'downvote', 'false/false': 'none' }\n    [up?.getAttribute('aria-pressed') + '/' + down?.getAttribute('aria-pressed')] || null;\n  return { ...result, state, ready: Boolean(state && available(up) && available(down)) };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 10 || (data.ready && data.state === params.expectedState)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}"
+}

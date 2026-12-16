@@ -1,0 +1,136 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "items": [
+        {
+          "membershipState": "free_signup",
+          "name": "Systems Digest",
+          "publicationId": "501",
+          "subdomain": "systemsdigest",
+          "url": "https://systemsdigest.substack.com"
+        }
+      ],
+      "totalCount": 1
+    },
+    "mode": "project_network",
+    "name": "network_subscriptions_positive",
+    "params": {
+      "maxItems": 20
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "publications": [
+            {
+              "id": 502,
+              "name": "Other journal",
+              "subdomain": "otherjournal"
+            },
+            {
+              "id": 501,
+              "name": "Systems Digest",
+              "subdomain": "systemsdigest"
+            }
+          ],
+          "subscriptions": [
+            {
+              "membership_state": "free_signup",
+              "publication_id": 501
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/subscriptions/page_v2"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "items": [],
+      "totalCount": 0
+    },
+    "mode": "project_network",
+    "name": "empty_subscriptions",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "publications": [],
+          "subscriptions": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/subscriptions/page_v2"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A subscription has no matching publication."
+    },
+    "mode": "project_network",
+    "name": "missing_publication",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "publications": [],
+          "subscriptions": [
+            {
+              "publication_id": 501
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/subscriptions/page_v2"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 0,
+      "items": [],
+      "totalCount": 1
+    },
+    "mode": "project_network",
+    "name": "other_publication",
+    "params": {
+      "publication": "otherjournal"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "publications": [
+            {
+              "id": 502,
+              "name": "Other journal",
+              "subdomain": "otherjournal"
+            },
+            {
+              "id": 501,
+              "name": "Systems Digest",
+              "subdomain": "systemsdigest"
+            }
+          ],
+          "subscriptions": [
+            {
+              "membership_state": "free_signup",
+              "publication_id": 501
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/subscriptions/page_v2"
+      }
+    ]
+  }
+]

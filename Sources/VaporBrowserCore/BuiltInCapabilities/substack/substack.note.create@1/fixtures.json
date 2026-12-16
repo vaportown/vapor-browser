@@ -1,0 +1,128 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "viewer": "reader"
+      },
+      "summaryDetail": "Publish a note as @reader (13 characters)"
+    },
+    "mode": "verify_preflight",
+    "name": "one_create_button",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "dom": {
+        "blocked": false,
+        "createCount": 1,
+        "duplicate": false,
+        "origin": "https://substack.com",
+        "pathname": "/",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "origin": "https://substack.com",
+      "viewerHandle": "@reader",
+      "viewerSubject": "@reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Substack tab and the signed-in profile, then prepare again."
+    },
+    "mode": "verify_preflight",
+    "name": "different_viewer",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "dom": {
+        "blocked": false,
+        "createCount": 1,
+        "duplicate": false,
+        "origin": "https://substack.com",
+        "pathname": "/home",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "origin": "https://substack.com",
+      "viewerHandle": "@another",
+      "viewerSubject": "@another"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "noteId": "10234",
+        "url": "https://substack.com/@reader/note/c-10234",
+        "viewer": "reader"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "matching_note",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "blocked": false,
+        "expectedViewer": "reader",
+        "noteId": "10234",
+        "origin": "https://substack.com",
+        "pathname": "/",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_match",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "blocked": false,
+        "expectedViewer": "reader",
+        "noteId": null,
+        "origin": "https://substack.com",
+        "pathname": "/home",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "conflicting_status",
+    "params": {
+      "text": "A draft note."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "blocked": true,
+        "expectedViewer": "reader",
+        "noteId": "10234",
+        "origin": "https://substack.com",
+        "pathname": "/home",
+        "signedOut": false,
+        "viewer": "reader"
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

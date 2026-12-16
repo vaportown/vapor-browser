@@ -1,0 +1,62 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.graph.follow",
+  "entryPathTemplate": "/user/{{handle}}/",
+  "id": "reddit.user.follow@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Reddit username without u/.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "follow",
+        "unfollow"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Choose follow or unfollow.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "click",
+      "locator": {
+        "matchIndex": "0",
+        "name": "Follow",
+        "role": "button",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])):has(a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)) {{profileArea}}:has(h1)"
+      },
+      "settleMs": 700,
+      "whenEquals": "follow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "matchIndex": "0",
+        "name": "Unfollow",
+        "role": "button",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])):has(a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)) {{profileArea}}:has(h1)"
+      },
+      "settleMs": 700,
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Follow or unfollow a Reddit user after confirmation.",
+  "writePreflightDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst viewerName = () => {\n  const names = new Set();\n  for (const a of document.querySelectorAll('a[href^=\"/user/\"]')) {\n    if (a.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n    const match = a.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n    if (match) names.add(match[1].toLowerCase());\n  }\n  return names.size === 1 ? Array.from(names)[0] : '';\n};\nconst sample = () => {\n  const heading = one(document, 'h1');\n  const section = heading?.closest('aside, main');\n  const name = viewerName();\n  const linked = document.querySelector('a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)'.replaceAll('{{handle}}', CSS.escape(String(params.handle))));\n  const buttons = Array.from(section?.querySelectorAll('button, input[type=\"button\"], input[type=\"submit\"], input[type=\"reset\"], [role=\"button\"]') || []).filter(el =>\n    /\\b(?:follow|following|unfollow)\\b/i.test(text(el.innerText || el.value) + ' ' + text(el.getAttribute('aria-label'))));\n  const control = buttons.length === 1 ? buttons[0] : null;\n  const state = text(control?.innerText).toLowerCase();\n  const label = text(control?.getAttribute('aria-label')).toLowerCase();\n  const ready = linked && (!params.viewerName || name === params.viewerName) && available(control) &&\n    !control.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]') &&\n    ['follow', 'unfollow'].includes(state) && (!label || label === state);\n  return { ...status(), viewerName: name, heading: text(heading?.innerText).replace(/^u\\//i, ''),\n    profileArea: section?.localName || '', state: ready ? state : null };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 10 || (data.state && data.viewerName)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}",
+  "writeReadbackDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst viewerName = () => {\n  const names = new Set();\n  for (const a of document.querySelectorAll('a[href^=\"/user/\"]')) {\n    if (a.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n    const match = a.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n    if (match) names.add(match[1].toLowerCase());\n  }\n  return names.size === 1 ? Array.from(names)[0] : '';\n};\nconst sample = () => {\n  const heading = one(document, 'h1');\n  const section = heading?.closest('aside, main');\n  const name = viewerName();\n  const linked = document.querySelector('a:is([href=\"/user/{{handle}}/\" i], [href=\"/user/{{handle}}/posts/\" i], [href=\"/user/{{handle}}/comments/\" i]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)'.replaceAll('{{handle}}', CSS.escape(String(params.handle))));\n  const buttons = Array.from(section?.querySelectorAll('button, input[type=\"button\"], input[type=\"submit\"], input[type=\"reset\"], [role=\"button\"]') || []).filter(el =>\n    /\\b(?:follow|following|unfollow)\\b/i.test(text(el.innerText || el.value) + ' ' + text(el.getAttribute('aria-label'))));\n  const control = buttons.length === 1 ? buttons[0] : null;\n  const state = text(control?.innerText).toLowerCase();\n  const label = text(control?.getAttribute('aria-label')).toLowerCase();\n  const ready = linked && (!params.viewerName || name === params.viewerName) && available(control) &&\n    !control.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]') &&\n    ['follow', 'unfollow'].includes(state) && (!label || label === state);\n  return { ...status(), viewerName: name, heading: text(heading?.innerText).replace(/^u\\//i, ''),\n    profileArea: section?.localName || '', state: ready ? state : null };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 10 || (data.state && data.state !== params.action)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}"
+}

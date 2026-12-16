@@ -1,0 +1,334 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "handle": "ada.dev",
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "id": "Bx9_",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": "We published the release notes.",
+          "url": "https://www.threads.com/@ada.dev/post/Bx9_"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "profile_feed_excludes_another_author",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        }
+      ],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "handle": null,
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "id": "Bx9_",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": "We published the release notes.",
+          "url": "https://www.threads.com/@ada.dev/post/Bx9_"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "home_feed",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "names": [],
+      "origin": "https://www.threads.com",
+      "pathname": "/",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Threads to show posts in this feed."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_feed",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads feed."
+    },
+    "mode": "project_dom",
+    "name": "another_account_with_same_name",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        }
+      ],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@other)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads feed."
+    },
+    "mode": "project_dom",
+    "name": "profile_is_not_home",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        }
+      ],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_author",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 25 posts."
+    },
+    "mode": "project_dom",
+    "name": "invalid_maximum",
+    "params": {
+      "handle": "ada.dev",
+      "maxItems": 0
+    },
+    "rawPayload": {
+      "availability": "available",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "author": "other",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@other/post/Other",
+          "text": "Another post."
+        }
+      ],
+      "references": [
+        "/@ada.dev"
+      ],
+      "title": "Ada (@ada.dev)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev"
+    }
+  }
+]

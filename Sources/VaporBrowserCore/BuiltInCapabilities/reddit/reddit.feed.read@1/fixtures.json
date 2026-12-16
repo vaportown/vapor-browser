@@ -1,0 +1,145 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "feedKind": "subreddit",
+      "items": [
+        {
+          "author": "ada_builder",
+          "authorId": "t2_example01",
+          "createdAt": "2026-12-16T04:00:00.000000+0000",
+          "id": "t3_abc1234",
+          "media": null,
+          "metrics": {
+            "comments": 31,
+            "score": 245,
+            "upvoteRatio": 0.95
+          },
+          "postId": "abc1234",
+          "postType": "text",
+          "subreddit": "rust",
+          "text": "Summary of diagnostic improvements.",
+          "title": "Compiler diagnostics update",
+          "url": "https://www.reddit.com/r/rust/comments/abc1234/compiler_diagnostics_update/"
+        }
+      ],
+      "sort": "hot",
+      "subreddit": "rust",
+      "subredditInfo": {
+        "description": "A place for all things related to Rust.",
+        "displayName": "The Rust Programming Language",
+        "name": "rust",
+        "subredditId": "t5_example",
+        "weeklyActiveUsers": 150000,
+        "weeklyContributions": 2100
+      }
+    },
+    "mode": "project_dom",
+    "name": "community_feed",
+    "params": {
+      "maxItems": 10,
+      "sort": "hot",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "origin": "https://www.reddit.com",
+      "pathname": "/r/rust/hot/",
+      "posts": [
+        {
+          "author": "ada_builder",
+          "authorId": "t2_example01",
+          "body": "Summary of diagnostic improvements.",
+          "commentCount": "31",
+          "createdAt": "2026-12-16T04:00:00.000000+0000",
+          "id": "t3_abc1234",
+          "permalink": "/r/rust/comments/abc1234/compiler_diagnostics_update/",
+          "postType": "text",
+          "score": "245",
+          "subreddit": "rust",
+          "title": "Compiler diagnostics update",
+          "upvoteRatio": "0.95"
+        }
+      ],
+      "signedOut": false,
+      "subredditInfo": {
+        "description": "A place for all things related to Rust.",
+        "displayName": "The Rust Programming Language",
+        "name": "rust",
+        "subredditId": "t5_example",
+        "weeklyActiveUsers": "150000",
+        "weeklyContributions": "2100"
+      },
+      "url": "https://www.reddit.com/r/rust/hot/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit feed in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "prefix_collision",
+    "params": {
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "empty": true,
+      "origin": "https://www.reddit.com",
+      "pathname": "/r/rustlang/",
+      "posts": [],
+      "signedOut": false
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "feedKind": "home",
+      "items": [],
+      "sort": null,
+      "subreddit": null,
+      "subredditInfo": null
+    },
+    "mode": "project_dom",
+    "name": "empty_home",
+    "params": {},
+    "rawPayload": {
+      "empty": true,
+      "origin": "https://www.reddit.com",
+      "pathname": "/",
+      "posts": [],
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Reddit to load the feed."
+    },
+    "mode": "project_dom",
+    "name": "missing_rows",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://www.reddit.com",
+      "pathname": "/",
+      "signedOut": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit feed in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "account_signed_out",
+    "params": {},
+    "rawPayload": {
+      "empty": true,
+      "origin": "https://www.reddit.com",
+      "pathname": "/",
+      "posts": [],
+      "signedOut": true
+    }
+  }
+]

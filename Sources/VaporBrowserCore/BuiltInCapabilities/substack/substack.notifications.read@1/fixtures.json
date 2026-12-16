@@ -1,0 +1,112 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "filter": "all",
+      "hasMore": false,
+      "items": [
+        {
+          "actorHandle": "grace_dev",
+          "actorName": "Grace Dev",
+          "createdAt": "2026-12-16T12:00:00.000Z",
+          "id": "item-3001",
+          "senderCount": 1,
+          "text": "Appreciate the breakdown.",
+          "type": "note_reply"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_activity_positive",
+    "params": {
+      "filter": "all",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "activityItems": [
+            {
+              "comment_id": 888,
+              "id": "item-3001",
+              "recent_sender_ids": [
+                77
+              ],
+              "sender_count": 1,
+              "type": "note_reply",
+              "updated_at": "2026-12-16T12:00:00.000Z"
+            }
+          ],
+          "comments": [
+            {
+              "body": "Appreciate the breakdown.",
+              "id": 888
+            }
+          ],
+          "filter": "all",
+          "more": false,
+          "posts": [],
+          "users": [
+            {
+              "handle": "grace_dev",
+              "id": 77,
+              "name": "Grace Dev"
+            }
+          ]
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity-feed-web?filter=all"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "filter": "replies",
+      "hasMore": false,
+      "items": []
+    },
+    "mode": "project_network",
+    "name": "empty_replies",
+    "params": {
+      "filter": "replies"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "activityItems": [],
+          "filter": "replies",
+          "more": false
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity-feed-web?filter=replies"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching activity list."
+    },
+    "mode": "project_network",
+    "name": "wrong_filter",
+    "params": {
+      "filter": "restacks"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "activityItems": [],
+          "filter": "all"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/activity-feed-web?filter=restacks"
+      }
+    ]
+  }
+]

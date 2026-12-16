@@ -1,0 +1,88 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.reply.create",
+  "entryPathTemplate": "/r/{{subreddit}}/comments/{{postId}}/",
+  "id": "reddit.comment.create@1",
+  "parameters": [
+    {
+      "name": "subreddit",
+      "required": true,
+      "summary": "Subreddit name without r/.",
+      "type": "string"
+    },
+    {
+      "name": "postId",
+      "required": true,
+      "summary": "Post ID without t3_, such as abc1234.",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Comment text, up to 10,000 characters.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "faceplate-textarea-input[data-testid=\"trigger-button\"]:not(shreddit-comment *)",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"])"
+      },
+      "settleMs": 300,
+      "whenEquals": "yes",
+      "whenParam": "expandComposer"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
+      },
+      "timeoutMs": 4500
+    },
+    {
+      "kind": "fill",
+      "locator": {
+        "cssSelector": "div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
+      },
+      "paramName": "text",
+      "settleMs": 250
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button[slot=\"submit-button\"][type=\"submit\"]:enabled:not([aria-disabled=\"true\"])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
+      },
+      "timeoutMs": 3000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "button[slot=\"submit-button\"][type=\"submit\"]:enabled:not([aria-disabled=\"true\"])",
+        "matchIndex": "0",
+        "scopeSelector": "body:has(shreddit-app[logged-in-user-id=\"{{viewerId}}\"]:not([user-logged-in=\"false\"])) main:has(shreddit-post[id=\"t3_{{postId}}\"][subreddit-name=\"{{subreddit}}\" i][user-id=\"{{viewerId}}\"]) shreddit-composer:not(shreddit-comment *)"
+      },
+      "settleMs": 900
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Post a top-level comment on a Reddit thread after confirmation.",
+  "writePreflightDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst viewerName = () => {\n  const names = new Set();\n  for (const a of document.querySelectorAll('a[href^=\"/user/\"]')) {\n    if (a.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n    const match = a.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n    if (match) names.add(match[1].toLowerCase());\n  }\n  return names.size === 1 ? Array.from(names)[0] : '';\n};\nconst findPost = () => one(document, 'shreddit-post[id=\"t3_' + CSS.escape(String(params.postId)) + '\"]');\nconst topic = post => ({\n  ...status(), id: post?.id || '', subreddit: post?.getAttribute('subreddit-name') || '',\n  title: text(post?.getAttribute('post-title')), owner: post?.getAttribute('user-id') || ''\n});\nconst matchingComments = (post, name) => {\n  if (!post || !name) return [];\n  return Array.from(document.querySelectorAll('shreddit-comment[depth=\"0\"]')).filter(c => {\n    if (c.getAttribute('postid') !== post.id || text(c.getAttribute('author')).toLowerCase() !== name) return false;\n    const body = Array.from(c.querySelectorAll('[slot=\"comment\"], [id*=\"-comment-rtjson-content\"]'))\n      .find(node => node.closest('shreddit-comment') === c);\n    return body && text(body.innerText) === text(params.text);\n  });\n};\nconst sample = () => {\n  const post = findPost();\n  const main = post?.closest('main');\n  const trigger = one(main, 'faceplate-textarea-input[data-testid=\"trigger-button\"]:not(shreddit-comment *)');\n  const composers = main?.querySelectorAll('shreddit-composer:not(shreddit-comment *)');\n  const comp = composers?.length === 1 ? composers[0] : null;\n  const editor = one(comp, 'div[role=\"textbox\"][contenteditable=\"true\"][name=\"body\"]');\n  const name = viewerName();\n  const active = available(editor) && one(comp, 'button[slot=\"submit-button\"][type=\"submit\"]');\n  const collapsed = composers?.length === 0 && available(trigger);\n  return { ...topic(post), viewerName: name, duplicate: matchingComments(post, name).length > 0,\n    composer: active && !text(editor.innerText) ? 'ready' : collapsed ? 'collapsed' : null };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 10 || (data.composer && data.viewerName)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}",
+  "writeReadbackDomJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst one = (root, selector) => {\n  const nodes = root?.querySelectorAll(selector);\n  return nodes?.length === 1 ? nodes[0] : null;\n};\nconst available = el => Boolean(visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');\nconst status = () => {\n  const viewerId = viewer();\n  const error = Array.from(document.querySelectorAll('[role=\"alert\"], faceplate-banner[appearance=\"error\"]'))\n    .some(el => visible(el) && (el.getAttribute('appearance') === 'error' || /\\b(error|failed|unable|cannot|locked|archived|flair|required|try again|rate limit)\\b/i.test(text(el.innerText))));\n  return { origin: location.origin, pathname: location.pathname, signedOut: !viewerId,\n    viewerId, actorMatches: Boolean(viewerId && viewerId === params.viewerId), error };\n};\nconst viewerName = () => {\n  const names = new Set();\n  for (const a of document.querySelectorAll('a[href^=\"/user/\"]')) {\n    if (a.closest('shreddit-post, shreddit-comment, article, [role=\"dialog\"]')) continue;\n    const match = a.getAttribute('href').match(/^\\/user\\/([\\w-]+)\\/(?:dashboard|performance)\\/?$/i);\n    if (match) names.add(match[1].toLowerCase());\n  }\n  return names.size === 1 ? Array.from(names)[0] : '';\n};\nconst findPost = () => one(document, 'shreddit-post[id=\"t3_' + CSS.escape(String(params.postId)) + '\"]');\nconst topic = post => ({\n  ...status(), id: post?.id || '', subreddit: post?.getAttribute('subreddit-name') || '',\n  title: text(post?.getAttribute('post-title')), owner: post?.getAttribute('user-id') || ''\n});\nconst matchingComments = (post, name) => {\n  if (!post || !name) return [];\n  return Array.from(document.querySelectorAll('shreddit-comment[depth=\"0\"]')).filter(c => {\n    if (c.getAttribute('postid') !== post.id || text(c.getAttribute('author')).toLowerCase() !== name) return false;\n    const body = Array.from(c.querySelectorAll('[slot=\"comment\"], [id*=\"-comment-rtjson-content\"]'))\n      .find(node => node.closest('shreddit-comment') === c);\n    return body && text(body.innerText) === text(params.text);\n  });\n};\nconst isFresh = value => {\n  const stamp = Date.parse(String(value || '').replace(/([+-]\\d\\d)(\\d\\d)$/, '$1:$2'));\n  const age = Date.now() - stamp;\n  return Number.isFinite(age) && age >= -5000 && age <= 60000;\n};\nconst sample = () => {\n  const post = findPost();\n  const name = viewerName();\n  const matches = matchingComments(post, name);\n  const row = matches.length === 1 && visible(matches[0]) ? matches[0] : null;\n  return { ...topic(post), authorMatches: Boolean(name && name === params.viewerName),\n    fresh: isFresh(row?.getAttribute('created')),\n    commentId: row?.getAttribute('thingid') || '', permalink: row?.getAttribute('permalink') || '' };\n};\nfor (let attempt = 0; ; attempt++) {\n  const data = sample();\n  if (data.signedOut || data.error || attempt >= 12 || (data.commentId && data.permalink)) return data;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}"
+}

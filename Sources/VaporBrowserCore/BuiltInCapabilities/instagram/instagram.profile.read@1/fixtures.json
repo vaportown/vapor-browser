@@ -1,0 +1,191 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "displayName": "Ada",
+      "handle": "ada.dev",
+      "url": "https://www.instagram.com/ada.dev/"
+    },
+    "mode": "project_dom",
+    "name": "profile",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev) • Instagram",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "displayName": "Ada",
+      "handle": "ada.dev",
+      "url": "https://www.instagram.com/ada.dev/"
+    },
+    "mode": "project_dom",
+    "name": "display_heading",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [
+        "Ada"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev) • Instagram",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_account",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Grace (@grace)",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram profile."
+    },
+    "mode": "project_dom",
+    "name": "stale_canonical_link",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/",
+        "/ada.devs/"
+      ],
+      "title": "Ada (@ada.dev) • Instagram",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram profile."
+    },
+    "mode": "project_dom",
+    "name": "missing_header",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev) • Instagram",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter an Instagram username without @."
+    },
+    "mode": "project_dom",
+    "name": "path_in_name",
+    "params": {
+      "handle": "ada.dev/updates"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "description": "Compiler developer.",
+      "names": [
+        "ada.dev"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/",
+      "references": [
+        "/ada.dev/"
+      ],
+      "title": "Ada (@ada.dev) • Instagram",
+      "type": "profile"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/"
+    }
+  }
+]

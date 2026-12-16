@@ -1,0 +1,114 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "commentKarma": 3000,
+      "createdUtc": 1700000000,
+      "description": "Systems programmer",
+      "displayName": "Ada Builder",
+      "handle": "ada_builder",
+      "id": "t2_abc99",
+      "postKarma": 1200,
+      "totalKarma": 4200,
+      "url": "https://www.reddit.com/user/ada_builder/"
+    },
+    "mode": "project_network",
+    "name": "profile_about",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "comment_karma": 3000,
+            "created_utc": 1700000000,
+            "id": "abc99",
+            "link_karma": 1200,
+            "name": "ada_builder",
+            "subreddit": {
+              "public_description": "Systems programmer",
+              "title": "Ada Builder"
+            },
+            "total_karma": 4200
+          },
+          "kind": "t2"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/ada_builder/about.json?raw_json=1"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/user/ada_builder/about.json?raw_json=1"
+    },
+    "mode": "build_fetch",
+    "name": "fetch_requested_user",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "handle": "@t2_viewer",
+      "origin": "https://www.reddit.com",
+      "subject": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit profile and retry."
+    },
+    "mode": "project_network",
+    "name": "different_profile",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "id": "abc99",
+            "name": "other"
+          },
+          "kind": "t2"
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.reddit.com/user/ada_builder/about.json?raw_json=1"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "commentKarma": null,
+      "createdUtc": null,
+      "description": null,
+      "displayName": "ada_builder",
+      "handle": "ada_builder",
+      "id": null,
+      "postKarma": null,
+      "totalKarma": 1203,
+      "url": "https://www.reddit.com/user/ada_builder/"
+    },
+    "mode": "project_dom",
+    "name": "profile_page",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "heading": "ada_builder",
+      "karma": "1,203",
+      "origin": "https://www.reddit.com",
+      "pathname": "/user/ada_builder/",
+      "signedOut": false
+    }
+  }
+]

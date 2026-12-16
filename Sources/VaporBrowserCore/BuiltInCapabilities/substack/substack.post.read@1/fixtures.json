@@ -1,0 +1,138 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "canReply": true,
+      "note": {
+        "authorHandle": "ada_writer",
+        "authorName": "Ada Writer",
+        "createdAt": "2026-12-16T11:00:00.000Z",
+        "entityKey": "c-1000001",
+        "id": "1000001",
+        "metrics": {
+          "likes": 7,
+          "replies": 1,
+          "restacks": 2
+        },
+        "publicationName": null,
+        "text": "Thread reply text.",
+        "title": "",
+        "type": "note",
+        "url": "https://substack.com/@ada_writer/note/c-1000001"
+      },
+      "parentCount": 1,
+      "parents": [
+        {
+          "authorHandle": "grace_dev",
+          "authorName": "Grace Dev",
+          "createdAt": "2026-12-16T10:00:00.000Z",
+          "entityKey": "c-1000000",
+          "id": "1000000",
+          "metrics": {
+            "likes": 15,
+            "replies": 4,
+            "restacks": 3
+          },
+          "publicationName": null,
+          "text": "Root note text.",
+          "title": "",
+          "type": "note",
+          "url": "https://substack.com/@grace_dev/note/c-1000000"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "network_note_detail_positive",
+    "params": {
+      "noteId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "item": {
+            "canReply": true,
+            "comment": {
+              "body": "Thread reply text.",
+              "children_count": 1,
+              "date": "2026-12-16T11:00:00.000Z",
+              "handle": "ada_writer",
+              "id": 1000001,
+              "name": "Ada Writer",
+              "reaction_count": 7,
+              "restacks": 2
+            },
+            "entity_key": "c-1000001",
+            "parentComments": [
+              {
+                "body": "Root note text.",
+                "children_count": 4,
+                "date": "2026-12-16T10:00:00.000Z",
+                "handle": "grace_dev",
+                "id": 1000000,
+                "name": "Grace Dev",
+                "reaction_count": 15,
+                "restacks": 3
+              }
+            ],
+            "type": "comment"
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/comment/1000001"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching note."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_note_id_bailout",
+    "params": {
+      "noteId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "item": {
+            "comment": {
+              "body": "Other",
+              "id": 9999999
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/comment/9999999"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Substack returned no matching note."
+    },
+    "mode": "project_network",
+    "name": "missing_note",
+    "params": {
+      "noteId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "item": {
+            "post": {
+              "id": 1000001
+            },
+            "type": "post"
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://substack.com/api/v1/reader/comment/1000001"
+      }
+    ]
+  }
+]

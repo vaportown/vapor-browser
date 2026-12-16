@@ -1,0 +1,416 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "branch": "vote",
+        "expectedState": "upvote",
+        "postTitle": "Compiler notes",
+        "pressedBefore": "false",
+        "previousState": "none",
+        "viewerId": "t2_viewer",
+        "voteButton": "upvote"
+      },
+      "summaryDetail": "Upvote r/rust post abc1234 (“Compiler notes”)"
+    },
+    "mode": "verify_preflight",
+    "name": "upvote",
+    "params": {
+      "action": "upvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "none",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "branch": "vote",
+        "expectedState": "none",
+        "postTitle": "Compiler notes",
+        "pressedBefore": "true",
+        "previousState": "downvote",
+        "viewerId": "t2_viewer",
+        "voteButton": "downvote"
+      },
+      "summaryDetail": "Remove the vote from r/rust post abc1234 (“Compiler notes”)"
+    },
+    "mode": "verify_preflight",
+    "name": "remove_downvote",
+    "params": {
+      "action": "unvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "downvote",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "branch": "save",
+        "expectedState": "saved",
+        "postTitle": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "summaryDetail": "Save r/rust post abc1234 (“Compiler notes”)"
+    },
+    "mode": "verify_preflight",
+    "name": "save",
+    "params": {
+      "action": "save",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "unsaved",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the post’s current vote or saved state before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "no_toggle_on_repeat",
+    "params": {
+      "action": "upvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "upvote",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the post’s current vote or saved state before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "unknown_menu_state",
+    "params": {
+      "action": "save",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "dom": {
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": null,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "upvote",
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "state": "upvote",
+        "subreddit": "rust"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "confirmed_upvote",
+    "params": {
+      "action": "upvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "upvote",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "downvote",
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "state": "downvote",
+        "subreddit": "rust"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "confirmed_downvote",
+    "params": {
+      "action": "downvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "downvote",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unvote",
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "state": "none",
+        "subreddit": "rust"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "confirmed_unvote",
+    "params": {
+      "action": "unvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "none",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "save",
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "state": "saved",
+        "subreddit": "rust"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "confirmed_save",
+    "params": {
+      "action": "save",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "saved",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unsave",
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "state": "unsaved",
+        "subreddit": "rust"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "confirmed_unsave",
+    "params": {
+      "action": "unsave",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "unsaved",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "missing_buttons",
+    "params": {
+      "action": "unvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": false,
+        "signedOut": false,
+        "state": "none",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unchanged_vote",
+    "params": {
+      "action": "upvote",
+      "postId": "abc1234",
+      "subreddit": "rust"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "owner": "t2_viewer",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "ready": true,
+        "signedOut": false,
+        "state": "none",
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

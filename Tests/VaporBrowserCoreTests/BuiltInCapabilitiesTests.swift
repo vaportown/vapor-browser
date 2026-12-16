@@ -6,9 +6,9 @@ import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
-    func testCatalogContainsFiftyNineValidatedStarterCapabilities() throws {
+    func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 59)
+        XCTAssertEqual(packages.count, 85)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -68,6 +68,32 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "bluesky.post.engage@1",
             "bluesky.user.follow@1",
             "bluesky.post.delete@1",
+            "reddit.feed.read@1",
+            "reddit.post.read@1",
+            "reddit.profile.read@1",
+            "reddit.search.read@1",
+            "reddit.notifications.read@1",
+            "reddit.saved.read@1",
+            "reddit.post.create@1",
+            "reddit.comment.create@1",
+            "reddit.post.engage@1",
+            "reddit.user.follow@1",
+            "substack.feed.read@1",
+            "substack.saved.read@1",
+            "substack.post.read@1",
+            "substack.profile.read@1",
+            "substack.search.read@1",
+            "substack.notifications.read@1",
+            "substack.notifications.unread@1",
+            "substack.subscriptions.read@1",
+            "substack.note.create@1",
+            "substack.note.engage@1",
+            "instagram.feed.read@1",
+            "instagram.post.read@1",
+            "instagram.profile.read@1",
+            "threads.feed.read@1",
+            "threads.post.read@1",
+            "threads.profile.read@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
         ]

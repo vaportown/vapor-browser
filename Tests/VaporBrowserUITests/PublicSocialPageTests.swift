@@ -1,0 +1,127 @@
+// Copyright 2026 XTE Industries LLC
+// SPDX-License-Identifier: FSL-1.1-MIT
+
+import AppKit
+import WebKit
+import XCTest
+@testable import VaporBrowserCore
+
+@MainActor
+final class PublicSocialPageTests: XCTestCase {
+    private final class PageLoad: NSObject, WKNavigationDelegate {
+        let loaded: XCTestExpectation
+        init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
+    }
+
+    func testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs() async throws {
+        NativeTestApplication.start()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), configuration: config)
+        defer { view.stopLoading() }
+
+        func check(_ package: CapabilityPackage, _ name: String, _ html: String) async throws {
+            let manifest = package.manifest
+            let id = manifest.id.rawValue
+            let sample = try XCTUnwrap(package.fixtures.first { $0.name == name }, id)
+            let path = try XCTUnwrap(SiteCapabilityStore.resolveEntryPath(manifest: manifest, params: sample.params))
+            let url = try XCTUnwrap(URL(string: manifest.allowedOrigins[0] + path))
+            // Only the first page per site needs a navigation. Subsequent fixtures exercise in-place route changes.
+            if view.url?.host != url.host {
+                let loaded = expectation(description: id)
+                let navigation = PageLoad(loaded)
+                view.navigationDelegate = navigation
+                defer { withExtendedLifetime(navigation) { view.navigationDelegate = nil } }
+                view.loadSimulatedRequest(URLRequest(url: url), responseHTML: """
+                    <!doctype html><meta charset="utf-8">
+                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+                    <link rel="canonical" href="\(url.absoluteString)"><body></body>
+                    """)
+                await fulfillment(of: [loaded], timeout: 5)
+            }
+            let selector = try XCTUnwrap(manifest.rung2Steps.first?.locator?.cssSelector)
+            let ready = try await view.callAsyncJavaScript("""
+                history.replaceState(null, '', path);
+                document.querySelector('link[rel="canonical"]').href = location.href;
+                const sample = new DOMParser().parseFromString(html, 'text/html');
+                document.head.querySelectorAll('meta[property]').forEach(el => el.remove());
+                document.head.append(...sample.head.children);
+                document.body.replaceChildren(...sample.body.children);
+                return Boolean(document.querySelector(selector));
+                """, arguments: ["path": path, "html": html, "selector": selector], in: nil, contentWorld: .page)
+            XCTAssertEqual(ready as? Bool, true, id)
+            let params = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sample.params))
+            let script = try XCTUnwrap(manifest.rung2DomExtractorJS)
+            let raw = try await view.callAsyncJavaScript(
+                script, arguments: ["params": params], in: nil, contentWorld: .world(name: "PublicSocialPageTests")
+            )
+            let data = try JSONSerialization.data(withJSONObject: XCTUnwrap(raw))
+            let payload = try JSONDecoder().decode(JSONValue.self, from: data)
+            if name == "needs_sign_in" || name == "unavailable" {
+                XCTAssertEqual(Set(payload.objectValue?.keys.map { $0 } ?? []), ["origin", "pathname", "availability"], id)
+            }
+            let result = try EngramSandbox.transform(module: package.moduleSource, input: .object([
+                "mode": .string("project_dom"), "capability": .string(id),
+                "params": .object(sample.params), "payload": payload,
+            ]))
+            XCTAssertEqual(result["output"], sample.expectedOutput, "\(id) \(name)")
+        }
+
+        let about = """
+            <meta property="og:type" content="profile">
+            <meta property="og:title" content="Ada (@ada.dev)">
+            <meta property="og:description" content="Compiler developer.">
+            """
+        let grid = about + """
+            <main><header><h2>ada.dev</h2></header>
+            <a href="/ada.dev/p/Bx9_/?ref=ignored"><img alt="A compiler diagram." width="48" height="48"></a>
+            <a href="/ada.dev/reel/Z-8/"><img alt="" width="48" height="48"></a>
+            <a aria-hidden="true" href="/ada.dev/p/hidden/"><img alt="Hidden" width="48" height="48"></a>
+            <aside><a href="/other/p/unrelated/"><img alt="Other"></a></aside>
+            </main><a href="/accounts/login/">Log in</a>
+            """
+        let date = "2026-03-12T10:00:00.000Z"
+        let caption = "We published the release notes."
+        try await check(BuiltInCapabilities.instagramProfileReadV1, "profile", grid)
+        try await check(BuiltInCapabilities.instagramFeedReadV1, "visible_grid", grid)
+        try await check(BuiltInCapabilities.instagramPostReadV1, "short_post_id", """
+            <main><article>
+              <header><a href="/ada.dev/">ada.dev</a></header><h1>\(caption)</h1>
+              <a href="/ada.dev/p/C/"><time datetime="\(date)">March 12</time></a>
+            </article></main>
+            """)
+
+        let login = #"<div role="dialog" aria-modal="true">Sign in to continue</div>"#
+        try await check(BuiltInCapabilities.instagramFeedReadV1, "needs_sign_in", grid + login)
+
+        try await check(BuiltInCapabilities.instagramFeedReadV1, "unavailable", """
+            <main><h2>This account is private</h2></main>
+            """)
+
+        func card(_ handle: String, _ code: String) -> String {
+            """
+            <article><a href="/@\(handle)">\(handle)</a>
+              <a href="/@\(handle)/post/\(code)"><time datetime="\(date)">March 12</time></a>
+              <span dir="auto">\(caption)<span aria-hidden="true">Covered</span></span><button><span dir="auto">Reply</span></button>
+            </article>
+            """
+        }
+        let region = about + """
+            <div role="region">
+              <h1>Ada</h1>\(card("other", "Other"))\(card("ada.dev", "Bx9_"))
+              <div hidden>\(card("hidden", "NotVisible"))</div>
+            </div>
+            """
+        try await check(BuiltInCapabilities.threadsProfileReadV1, "profile", region)
+        try await check(BuiltInCapabilities.threadsFeedReadV1, "profile_feed_excludes_another_author", region)
+        try await check(BuiltInCapabilities.threadsPostReadV1, "anchor_among_replies", region)
+        try await check(BuiltInCapabilities.threadsFeedReadV1, "home_feed", """
+            <div role="region">\(card("ada.dev", "Bx9_"))</div>
+            """)
+
+        try await check(BuiltInCapabilities.threadsFeedReadV1, "needs_sign_in", region + login)
+        let notice = #"<div role="dialog" aria-modal="true">Please review your preferences</div>"#
+        try await check(BuiltInCapabilities.threadsProfileReadV1, "unavailable", region + notice)
+    }
+}

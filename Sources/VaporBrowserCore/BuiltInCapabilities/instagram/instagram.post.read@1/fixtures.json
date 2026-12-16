@@ -1,0 +1,263 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "post": {
+        "author": "ada.dev",
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "id": "C",
+        "kind": "post",
+        "media": null,
+        "metrics": null,
+        "shortcode": "C",
+        "text": "We published the release notes.",
+        "url": "https://www.instagram.com/p/C/"
+      }
+    },
+    "mode": "project_dom",
+    "name": "short_post_id",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "post": {
+        "author": "ada.dev",
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "id": "Z-8",
+        "kind": "reel",
+        "media": {
+          "altText": "A release demonstration."
+        },
+        "metrics": null,
+        "shortcode": "Z-8",
+        "text": null,
+        "url": "https://www.instagram.com/reel/Z-8/"
+      }
+    },
+    "mode": "project_dom",
+    "name": "reel",
+    "params": {
+      "kind": "reel",
+      "shortcode": "Z-8"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada.dev/reel/Z-8/",
+      "posts": [
+        {
+          "alt": "A release demonstration.",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/reel/Z-8/",
+          "text": ""
+        }
+      ],
+      "references": [
+        "/reel/Z-8/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram post or reel."
+    },
+    "mode": "project_dom",
+    "name": "case_sensitive_shortcode",
+    "params": {
+      "shortcode": "c"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram post or reel."
+    },
+    "mode": "project_dom",
+    "name": "wrong_format",
+    "params": {
+      "kind": "reel",
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "ambiguous_article",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        },
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram post author and permalink."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_author",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/grace/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": "We published the release notes."
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Instagram to load this post."
+    },
+    "mode": "project_dom",
+    "name": "no_caption_or_image",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/",
+      "posts": [
+        {
+          "alt": "",
+          "authorPath": "/ada.dev/",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/ada.dev/p/C/",
+          "text": ""
+        }
+      ],
+      "references": [
+        "/p/C/"
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "shortcode": "C"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/p/C/"
+    }
+  }
+]

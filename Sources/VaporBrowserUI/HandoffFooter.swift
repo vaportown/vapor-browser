@@ -38,13 +38,13 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private static let amberText = BrowserSurface.warning.blended(withFraction: 0.35, of: BrowserSurface.ink) ?? BrowserSurface.ink
 
     static let webAuthnNotice = "Vapor Browser could not use the security key or passkey. "
-        + "Try a code, or choose Open link to paste a sign-in link from your email."
+        + "Choose a sign-in option on the page."
     static let missingPasskeyNotice = "This page asked for a passkey that isn't saved in this profile. "
-        + "Pick another way to sign in, such as a code or an emailed link."
+        + "Choose a sign-in option on the page."
     static let needsPersonNotice = "This page asked for a passkey while the window was hidden. "
         + "Try again on the page to review the request."
     static let framePasskeyNotice = "An embedded page tried to use passkeys. Passkeys work on the main page only. "
-        + "Try a code or an emailed link."
+        + "Choose a sign-in option on the page."
 
     static func noticeText(_ notice: PasskeyNotice) -> String {
         switch notice {

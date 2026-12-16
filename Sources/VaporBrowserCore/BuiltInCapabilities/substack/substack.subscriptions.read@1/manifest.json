@@ -1,0 +1,39 @@
+{
+  "allowedOrigins": [
+    "https://substack.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.graph.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/inbox",
+  "id": "substack.subscriptions.read@1",
+  "parameters": [
+    {
+      "name": "publication",
+      "required": false,
+      "summary": "Optional lowercase publication subdomain, such as systemsweekly.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 50,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Return up to this many items (1 to 100).",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "tapUrlSubstrings": [],
+    "tapWaitMs": 0,
+    "warmFetchEnabled": true
+  },
+  "rung2Steps": [],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "[role='navigation'] > div > a[role='button'][aria-label][href^='/@']:not([href*='/note/']):not([href*='?']):not([href*='#'])",
+    "signedOutSelector": "a[href^='/sign-in'],a[href^='https://substack.com/sign-in'],button[aria-label='Sign in'],button[data-testid='sign-in-button'],form[action^='/sign-in']"
+  },
+  "summary": "List your Substack memberships or look up a publication by subdomain."
+}

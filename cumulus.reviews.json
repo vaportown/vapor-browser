@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Compared 0.10.4 at 78f539b with 0.10.5. AgentSetupTests and SnapshotTests passed. In disposable default and custom roots, preview, upgrade and removal preserved edited skills, shared and unrelated hard links and a blocked destination. Antigravity starts with always_on.",
-    "fingerprint": "0f658352262c62cd37bf3f7f1d5f21b8aff87981e1d2abdbdf95faca77ca9baf"
+    "evidence": "On the 0.10.6 tree based on cdd6a6f, AgentSetupTests exercised preview, install, repeat installation, migration, and uninstall in disposable homes, including edited skills, linked files, and custom rules. SnapshotTests matched the embedded and repository skills. AgentSetup.swift keeps the 0.10.5 checksum and recognizes the 0.10.6 skill. The three installation locations and markers are unchanged.",
+    "fingerprint": "0788370919d3f33960d05bed0985af0cb6dce92bb1acc14298912c324b78738f"
   },
   "browser.tab-limits": {
     "assessment": "supported",

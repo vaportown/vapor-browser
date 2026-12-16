@@ -288,7 +288,7 @@ export function transform(envelope) {
         });
       }
     }
-    if (!matched) {
+    if (!matched || (filter === "mentions" && items.length === 0)) {
       return { ok: false, reason: "Missing Bluesky listNotifications XRPC response in network tap." };
     }
     const sliced = items.slice(0, maxItems);
@@ -318,17 +318,20 @@ export function transform(envelope) {
     if (filter === "mentions" && activeTab !== "mentions" && activeTab !== "replies") {
       return { ok: false, reason: "Bluesky notifications Replies/Mentions tab was not active during DOM extraction." };
     }
+    if (filter === "all" && activeTab !== "all") {
+      return { ok: false, reason: "Bluesky notifications All tab was not active during DOM extraction." };
+    }
     const rawItems = (Array.isArray(dom.items) ? dom.items : []).filter((it) => it && typeof it === "object");
     const items = rawItems.slice(0, maxItems).map((it) => ({
       uri: null,
       cid: null,
-      reason: "unknown",
+      reason: typeof it.reason === "string" ? it.reason : "unknown",
       reasonSubject: null,
       authorHandle: it.authorHandle ? String(it.authorHandle).toLowerCase() : null,
       authorDid: null,
       authorDisplayName: it.authorHandle || "",
       text: String(it.text || "").trim(),
-      isRead: false,
+      isRead: null,
       indexedAt: "",
       permalink: String(it.permalink || "")
     }));
@@ -338,7 +341,7 @@ export function transform(envelope) {
       output: {
         filter,
         count: items.length,
-        unreadCount: 0,
+        unreadCount: null,
         cursor: null,
         items
       }

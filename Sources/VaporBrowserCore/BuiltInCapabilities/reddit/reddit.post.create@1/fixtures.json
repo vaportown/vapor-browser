@@ -1,0 +1,240 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "subreddit": "rust",
+        "viewerId": "t2_viewer"
+      },
+      "summaryDetail": "Publish to r/rust with the title “Compiler notes”"
+    },
+    "mode": "verify_preflight",
+    "name": "empty_editor",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "draft": false,
+        "error": false,
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/submit/",
+        "ready": true,
+        "signedOut": false,
+        "subreddit": "rust",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open an empty Reddit text post editor."
+    },
+    "mode": "verify_preflight",
+    "name": "draft_in_editor",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "draft": true,
+        "error": false,
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/submit/",
+        "ready": true,
+        "signedOut": false,
+        "subreddit": "rust",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Select the requested subreddit in the Reddit post editor."
+    },
+    "mode": "verify_preflight",
+    "name": "stale_community",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "draft": false,
+        "error": false,
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/submit/",
+        "ready": true,
+        "signedOut": false,
+        "subreddit": "rustlang",
+        "viewerId": "t2_viewer"
+      },
+      "origin": "https://www.reddit.com",
+      "viewerHandle": "@t2_viewer"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "id": "t3_abc1234",
+        "postId": "abc1234",
+        "subreddit": "rust",
+        "url": "https://www.reddit.com/r/rust/comments/abc1234/compiler_notes/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "published_by_same_viewer",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorId": "t2_viewer",
+        "bodyMatches": true,
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "visible": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "different_author",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorId": "t2_other",
+        "bodyMatches": true,
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "visible": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "different_body",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorId": "t2_viewer",
+        "bodyMatches": false,
+        "error": false,
+        "fresh": true,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "visible": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "navigated_without_post",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "error": false,
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "viewerId": "t2_viewer"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "earlier_post_with_same_title",
+    "params": {
+      "body": "Release checklist.",
+      "subreddit": "rust",
+      "title": "Compiler notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "actorMatches": true,
+        "authorId": "t2_viewer",
+        "bodyMatches": true,
+        "error": false,
+        "fresh": false,
+        "id": "t3_abc1234",
+        "origin": "https://www.reddit.com",
+        "pathname": "/r/rust/comments/abc1234/compiler_notes/",
+        "signedOut": false,
+        "subreddit": "rust",
+        "title": "Compiler notes",
+        "viewerId": "t2_viewer",
+        "visible": true
+      },
+      "rung": "ui_macro"
+    }
+  }
+]
