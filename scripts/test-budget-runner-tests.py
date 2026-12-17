@@ -405,7 +405,8 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_timing_summary_reports_incomplete_case_without_printing_its_output(self):
         output = self.shard_log([UI], True, 0.273) + "Test Case '-[A.X pending]' started.\nPrivate message\n"
         self.assertEqual(runner.timing_summary(output), {
-            "completed": 1, "unfinished": ["A.X/pending"], "slowestMs": [(UI, 273)]
+            "completed": 1, "unfinished": ["A.X/pending"], "reportedTestSumMs": 273,
+            "slowestMs": [(UI, 273)]
         })
 
     def test_each_shard_and_combined_identities_must_match(self):

@@ -51,9 +51,11 @@ final class SimulationTests: XCTestCase {
         var ledger = BrowserSessionLedger()
         var handles: [ObservedHandle] = []
         var allTabIds: [String] = []
+        // Preserve listTabs() order for seeded selection without re-sorting
+        // every dictionary on every step. Track the returned records separately.
+        var openTabs: [TabRecord] = []
 
         for step in 0..<steps {
-            let openTabs = ledger.listTabs()
             let countBefore = ledger.trace.count
             var expectedEvents = 1
             let op = rng.nextInt(upperBound: 100)
@@ -64,17 +66,21 @@ final class SimulationTests: XCTestCase {
                 let url = urls[rng.nextInt(upperBound: urls.count)]
                 do {
                     let tab = try ledger.openTab(profile: profile, url: url)
+                    let slot = openTabs.firstIndex { $0.tabId > tab.tabId } ?? openTabs.count
+                    openTabs.insert(tab, at: slot)
                     allTabIds.append(tab.tabId)
                 } catch {
                     XCTFail("Seed \(seed) step \(step): unexpected openTab failure: \(error)")
                 }
             } else if op < 40 {
                 // Navigate an existing open tab (invalidates prior handles).
-                let target = openTabs[rng.nextInt(upperBound: openTabs.count)]
+                let index = rng.nextInt(upperBound: openTabs.count)
+                let target = openTabs[index]
                 let url = urls[rng.nextInt(upperBound: urls.count)]
                 let prevEpoch = target.epoch
                 do {
                     let updated = try ledger.navigate(tabId: target.tabId, url: url, expectedProfile: target.profile)
+                    openTabs[index] = updated
                     XCTAssertGreaterThan(updated.epoch, prevEpoch, "MonotonicSnapshotEpoch violated on navigate")
                     XCTAssertEqual(updated.profile, target.profile, "ProfileIsolation violated on navigate")
                 } catch {
@@ -82,7 +88,8 @@ final class SimulationTests: XCTestCase {
                 }
             } else if op < 62 {
                 // Snapshot an existing open tab and record observed handles.
-                let target = openTabs[rng.nextInt(upperBound: openTabs.count)]
+                let index = rng.nextInt(upperBound: openTabs.count)
+                let target = openTabs[index]
                 let refCount = 1 + rng.nextInt(upperBound: 4)
                 let refs = (1...refCount).map { "@e\($0)" }
                 let prevEpoch = target.epoch
@@ -94,6 +101,7 @@ final class SimulationTests: XCTestCase {
                         refs: refs,
                         expectedProfile: target.profile
                     )
+                    openTabs[index] = updated
                     XCTAssertGreaterThan(updated.epoch, prevEpoch, "MonotonicSnapshotEpoch violated on snapshot")
                     for r in refs {
                         handles.append(ObservedHandle(
@@ -116,9 +124,10 @@ final class SimulationTests: XCTestCase {
                     expectedEvents = 0
                 } else {
                     let h = handles[rng.nextInt(upperBound: handles.count)]
-                    let isCurrentlyOpen = ledger.tab(for: h.tabId) != nil
-                    let currentEpoch = ledger.tab(for: h.tabId)?.epoch
-                    let hasRef = ledger.tab(for: h.tabId)?.knownRefs.contains(h.ref) ?? false
+                    let current = openTabs.first { $0.tabId == h.tabId }
+                    let isCurrentlyOpen = current != nil
+                    let currentEpoch = current?.epoch
+                    let hasRef = current?.knownRefs.contains(h.ref) ?? false
 
                     do {
                         let acted = try ledger.validateAction(
@@ -159,9 +168,11 @@ final class SimulationTests: XCTestCase {
                 // Close and rejected action each emit a record. Failed navigation
                 // and snapshot calls exit before recording a state change.
                 expectedEvents = 2
-                let target = openTabs[rng.nextInt(upperBound: openTabs.count)]
+                let index = rng.nextInt(upperBound: openTabs.count)
+                let target = openTabs[index]
                 do {
                     _ = try ledger.closeTab(tabId: target.tabId, expectedProfile: target.profile)
+                    openTabs.remove(at: index)
                 } catch {
                     XCTFail("Seed \(seed) step \(step): unexpected closeTab failure: \(error)")
                 }
@@ -175,6 +186,7 @@ final class SimulationTests: XCTestCase {
                 ledger.trace.count - countBefore, expectedEvents,
                 "Wrong event count for seed \(seed), step \(step), op \(op)"
             )
+            XCTAssertEqual(ledger.openTabs.count, openTabs.count)
             // Assert all formal invariants after EVERY step.
             let violations = ledger.checkInvariants()
             XCTAssertTrue(
@@ -183,6 +195,7 @@ final class SimulationTests: XCTestCase {
             )
         }
 
+        XCTAssertEqual(openTabs, ledger.listTabs())
         // Verify all created tabs are accounted for in openTabs ∪ closedTabs.
         XCTAssertEqual(
             Set(allTabIds),

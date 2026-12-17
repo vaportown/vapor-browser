@@ -308,7 +308,9 @@ def timing_summary(output):
             live.add(name)
         else:
             live.discard(name)
+    # A diagnostic only. The budget still includes startup and the last exit.
     return {'completed': len(elapsed), 'unfinished': sorted(live),
+            'reportedTestSumMs': round(sum(elapsed.values()) * 1000),
             'slowestMs': [(name, round(seconds * 1000)) for name, seconds in slow]}
 
 def per_test_fastest_sum(shards, runs):
