@@ -123,16 +123,20 @@ public enum WebAuthnEncoding {
     }
 
     /// `clientDataJSON` in the serialization WebAuthn §5.8.1.1 fixes: type, challenge, origin,
-    /// crossOrigin, in that order, with no whitespace. Vapor Browser refuses cross-origin
-    /// frames, so `crossOrigin` is always false and `topOrigin` is never written.
-    public static func clientDataJSON(type: CeremonyType, challenge: Data, origin: String) -> Data {
+    /// crossOrigin, then topOrigin for a cross-origin assertion. Only direct children qualify.
+    public static func clientDataJSON(type: CeremonyType, challenge: Data, origin: String, topOrigin: String? = nil) -> Data {
         var out = "{\"type\":"
         out += serializeString(type.rawValue)
         out += ",\"challenge\":"
         out += serializeString(Base64URL.encode(challenge))
         out += ",\"origin\":"
         out += serializeString(origin)
-        out += ",\"crossOrigin\":false}"
+        if let topOrigin, topOrigin != origin {
+            out += ",\"crossOrigin\":true,\"topOrigin\":"
+            out += serializeString(topOrigin) + "}"
+        } else {
+            out += ",\"crossOrigin\":false}"
+        }
         return Data(out.utf8)
     }
 

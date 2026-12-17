@@ -60,6 +60,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     var onDocumentLeaving: (() -> Void)?
     /// Called when the main frame starts loading another document, or its process ends.
     var onMainFrameNavigationStart: (() -> Void)?
+    weak var passkeyFrames: PasskeyFrames?
     var onPageCommit: ((WKWebView) -> Void)?
     var onPageFinish: ((WKWebView) -> Void)?
     var onURLChange: ((URL?) -> Void)?
@@ -202,6 +203,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         filePicker.cancel()
         phoneLoading?(true)
+        passkeyFrames?.reset()
         onMainFrameNavigationStart?()
         onDocumentLeaving?()
         if loadTracker.didStartProvisionalNavigation(navigationID: navigation.map(ObjectIdentifier.init)) {
@@ -211,6 +213,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        if !phoneHeld, response.canShowMIMEType { passkeyFrames?.observe(response) }
         guard phoneHeld else { decisionHandler(response.canShowMIMEType ? .allow : .cancel); return }
         guard response.isForMainFrame, response.canShowMIMEType,
               ["text/html", "application/xhtml+xml"].contains(response.response.mimeType?.lowercased() ?? ""),
@@ -230,6 +233,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         filePicker.cancel()
         let wasLoading = loadTracker.isLoading
+        passkeyFrames?.commit()
         let matched = loadTracker.didCommit(
             navigationID: navigation.map(ObjectIdentifier.init),
             currentURL: webView.url
@@ -310,6 +314,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         endPhoneSession?()
         filePicker.cancel()
+        passkeyFrames?.reset()
         onMainFrameNavigationStart?()
         onDocumentLeaving?()
         let wrapped = WebKitEngineError.navigationFailed("WebKit content process terminated.")
@@ -626,6 +631,7 @@ final class TabHandle {
             ))
             self.footerView.showWebAuthnBlockedNotice(notice)
         }
+        delegate.passkeyFrames = passkeyBridge.frames
         delegate.onMainFrameNavigationStart = { [weak self, weak passkeyBridge] in
             passkeyBridge?.cancelAll()
             self?.footerView.clearWebAuthnNotice()

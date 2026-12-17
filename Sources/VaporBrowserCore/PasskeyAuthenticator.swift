@@ -10,7 +10,7 @@ import Foundation
 ///
 /// The origin always comes from WebKit's record of the calling frame, never from the page.
 /// Saving a passkey needs a person's approval through `PasskeyPresence`. Signing in does not
-/// when exactly one passkey fits and the page asking has the same origin as the page that saved
+/// when exactly one passkey fits and the top page has the same origin as the page that saved
 /// it, so an agent can sign back in by itself; any other sign-in goes through a sheet.
 public struct PasskeyAuthenticator: Sendable {
     public static let es256 = -7
@@ -142,7 +142,7 @@ public struct PasskeyAuthenticator: Sendable {
 
     public func authenticate(
         _ options: PasskeyRequestOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence,
-        approval: PasskeyRelyingParty.RelatedOrigin? = nil
+        approval: PasskeyRelyingParty.RelatedOrigin? = nil, topOrigin: PasskeyOrigin? = nil
     ) async throws -> (result: PasskeyAssertionResult, record: PasskeyRecord) {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
@@ -151,6 +151,9 @@ public struct PasskeyAuthenticator: Sendable {
             options.rpId, origin: origin, relatedOrigin: approval
         )
         let allowed = (options.allowCredentials ?? []).filter { $0.type == "public-key" }
+        if allowed.isEmpty, options.allowCredentials?.isEmpty == false {
+            throw PasskeyError.notAllowed("No public-key credential fits the request.")
+        }
         var candidates = try storedRecords(profile: profile, rpID: rpID)
         if !allowed.isEmpty {
             let ids = Set(allowed.compactMap { Base64URL.decode($0.id) })
@@ -164,22 +167,23 @@ public struct PasskeyAuthenticator: Sendable {
         }
 
         let chosen: PasskeyRecord
-        if candidates.count == 1, let saved = candidates[0].origin, saved == origin.serialized {
+        if topOrigin == nil, candidates.count == 1, let saved = candidates[0].origin, saved == origin.serialized {
             // The page that saved this passkey, asking again: no sheet.
             chosen = candidates[0]
         } else {
-            // Several passkeys, or one saved by a different page (or by a record that predates
-            // saved origins): a person decides.
+            // The top page may embed a frame that saved the only matching key. Always ask.
             guard await presence.personCanRespond() else {
                 throw PasskeyError.notAllowed(
-                    candidates.count > 1 ? "Several passkeys fit this request; a person needs to choose one."
-                        : "This passkey was saved by a different page; a person needs to approve signing in.",
+                    "Show this tab to choose or approve a passkey.",
                     notice: .needsPerson
                 )
             }
             let offered = candidates
             let requester = origin.serialized
             let pick: Int?? = await Self.withTimeout(ms: clampedTimeout(options.timeout)) {
+                if let topOrigin {
+                    return await presence.chooseEmbeddedCredential(offered, origin: requester, topOrigin: topOrigin.serialized)
+                }
                 if offered.count == 1 {
                     return await presence.confirmSignIn(PasskeySignInRequest(origin: requester, record: offered[0])) ? 0 : nil
                 }
@@ -201,7 +205,9 @@ public struct PasskeyAuthenticator: Sendable {
         let authenticatorData = WebAuthnEncoding.authenticatorData(
             rpID: rpID, flags: WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified, signCount: 0
         )
-        let clientData = WebAuthnEncoding.clientDataJSON(type: .get, challenge: challenge, origin: origin.serialized)
+        let clientData = WebAuthnEncoding.clientDataJSON(
+            type: .get, challenge: challenge, origin: origin.serialized, topOrigin: topOrigin?.serialized
+        )
         let signature: Data
         do {
             signature = try key.signature(for: authenticatorData + Data(SHA256.hash(data: clientData)))

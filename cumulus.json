@@ -616,6 +616,7 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/recover-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/choose-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/use-phone-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/approve-embedded-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/teach-workflow/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {
           "path": "scripts/test-budget-runner.py",
@@ -640,7 +641,7 @@
           }
         }
       ],
-      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "point-to-an-element", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
+      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "approve-embedded-passkey", "point-to-an-element", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
       "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."
     },
     "browser.output": {

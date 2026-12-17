@@ -296,6 +296,23 @@
       "expect": [],
       "expectBroken": []
     },
+    "journeys.embedded-sign-in": {
+      "path": "vlint.journeys.json",
+      "before": "\"scripts/replay-handoff.sh\"\n      ],\n      \"sources\": [\n        \"Sources/VaporBrowserUI/PasskeyFrames.swift\"",
+      "after": "\"scripts/replay-desktop-browser.sh\"\n      ],\n      \"sources\": [\n        \"Sources/VaporBrowserUI/PasskeyFrames.swift\"",
+      "expect": [
+        "browser.journeys"
+      ],
+      "expectBroken": [
+        "browser.journeys"
+      ]
+    },
+    "journeys.embedded-title": {
+      "path": "vlint.journeys.json",
+      "before": "Approve an embedded passkey sign-in",
+      "after": "Review both passkey sites",
+      "expect": []
+    },
     "journeys.wrong-group": {
       "path": "vlint.journeys.json",
       "before": "\"02-empty-cookie-store.png\"\n        }\n      ],\n      \"run\": [\n        \"bash\",\n        \"scripts/replay-desktop-browser.sh\"",

@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "0.11.0 build 39 on cb665db. Pinned vlint 0.9.2 passed all 16 journeys and 69 steps. Compared 51 checkpoints across 15 desktop and 33 handoff tests. After reading 53 visits in the last of 115 sessions, Back restored the same row. Arrow selection survived a live insertion. Search skipped no matches during indexing. A 101-cookie list retained its place across the profile chooser. The passkey recovery action is visible at both widths.",
-    "fingerprint": "c5fd11b679465068dd2877992cb586e82ee2544b7c889063a4c4dafcce65841b"
+    "date": "2026-12-17",
+    "evidence": "On the 0.12.0 tree, vlint 0.9.2 map and walk --all with Xcode ran both offscreen commands, 17 journeys and 74 steps. Matched the 54 distinct PNGs. Inspected the four handoff checkpoints, narrow and wide footer recovery and three synthetic embedded sign-in sheets. The loopback WebKit test checks rejection and interrupted delivery against view.browser.delegated-sign-in. All 24 runner tests passed.",
+    "fingerprint": "129d938748e225f433a3151ce58b12def112bd6c440bbb8686958d79693a8cf7"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -79,9 +79,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "AgentSetupTests and SnapshotTests passed in the focused Swift suite. In temporary homes, setup preview, install and removal preserved edits, other instructions, hard links, shared and linked directories, and blocked destinations. The three harness paths, custom roots, Antigravity trigger, markers and earlier digests are unchanged. The new visit reason appears in the installed rules. The embedded skill matches SKILL.md byte for byte, including the newline written by setup. The accepted SHA-256 is 8f9459f00c770a06e97b10f02017f8dfe87ad75e22496b743d7530a09c7fe21e.",
-    "fingerprint": "a1be647edb78f1526ef9a5217ac80a8e20a6a7ee015b4938206ef8789be60ba6"
+    "date": "2026-12-17",
+    "evidence": "On the 0.12.0 tree, 38 AgentSetupTests and 10 SnapshotTests passed, including symlink, blocked file, migration and idempotence cases. Compared the bundled skill, the installed bytes and 0.11.1 digest 8f9459f00c77. Replayed setup-agents for all three harnesses in disposable default and custom homes. Verified preview, previous-version replacement, marked blocks, always_on and removal. Edited skills and both names, inodes, link counts and contents of hard links to a legacy file and an unrelated file survived.",
+    "fingerprint": "f20133b2659940862ec78ccc59a2eedb2c1cb6f58204c58ddea2aa93ff35ddc9"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -109,8 +109,8 @@
   },
   "spec.pin": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "Cumulus 0.13.0 and 0.15.0 showed the passkey algorithm rule from bafa013 in the sibling clone at bafa013. In a disposable copy, a modified index and matching local digest passed the local check without --verify-pin. Both --verify-pin and tool/ci-check.sh rejected the altered copy with exit 1 and passed after restoration. A missing commit returned 2. The rule probe reached only spec.pin, while date and line probes reached no claims.",
-    "fingerprint": "5242a8ed8353ce9806f67adb8c8c31d091cce16f6636217ba2c4c8985a1af38f"
+    "date": "2026-12-17",
+    "evidence": "Compared crypto.passkey.alg-explicit and index bytes to vapor-spec d4983d8ae762. Native verification and tool/ci-check.sh against origin/main passed with a trusted clone. Both rejected a disposable index whose edited rule matched a recomputed local digest. Only spec.pin reopened on the rule probe. A lock date edit affected no claims.",
+    "fingerprint": "52956ef18c84bbd2202a1a7cd01f7078cd1600b5da2f89e113f50c7d6093c892"
   }
 }

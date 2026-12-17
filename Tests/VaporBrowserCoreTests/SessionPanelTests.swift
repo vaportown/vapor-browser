@@ -91,7 +91,7 @@ final class SessionPanelTests: XCTestCase {
         XCTAssertEqual(calls, 1)
     }
 
-    // spec[verify field.agent.tabs]
+    // spec[verify field.agent.tabs+2]
     func testPinMergesConcurrentEditsAndNeverUsesWebContentAsTitle() throws {
         var attempts = 0
         let client = try XCTUnwrap(

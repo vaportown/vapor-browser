@@ -165,6 +165,8 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 - Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vaportown-vlint-0.9.2.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
 - This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
 
+- Run `vlint walk approve-embedded-passkey` with the same pinned package and full Xcode. Allow loopback connections for the synthetic sites. Inspect both origins on the two confirmation sheets and the sample phone QR sheet. The replay uses disposable keys and requires neither a phone nor a signed-in profile.
+
 ## Standalone browser journey
 
 - Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vaportown-vlint-0.9.2.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.

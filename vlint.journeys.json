@@ -533,6 +533,45 @@
         "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift"
       ]
     },
+    "approve-embedded-passkey": {
+      "title": "Approve an embedded passkey sign-in",
+      "start": "WebKit loads two loopback sites. The approval sheets run offscreen with a sample phone worker. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Ask for a passkey from a direct frame with permission and from its sibling without permission.",
+          "expect": "Only the authorized frame can request a sign-in. Withdrawing permission before the response prevents delivery."
+        },
+        {
+          "action": "Review the phone prompt before choosing a device.",
+          "expect": "The sheet identifies the two sites and the passkey domain. The phone worker waits for approval.",
+          "image": "embedded-passkey-approval.png"
+        },
+        {
+          "action": "Choose Use phone.",
+          "expect": "The sample QR code appears with the same sites and a Cancel button.",
+          "image": "embedded-passkey-phone.png"
+        },
+        {
+          "action": "Cancel the phone request and review a single matching profile passkey.",
+          "expect": "The phone sheet closes. The local passkey requires approval even when the embedded site saved it.",
+          "image": "embedded-passkey-local.png"
+        },
+        {
+          "action": "Choose Cancel.",
+          "expect": "The caller receives no passkey."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/PasskeyFrames.swift",
+        "Sources/VaporBrowserUI/PasskeyBridge.swift",
+        "Sources/VaporBrowserUI/WindowPhonePasskeys.swift",
+        "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift"
+      ]
+    },
     "use-phone-passkey": {
       "title": "Review and cancel a phone passkey request",
       "start": "A simulated phone worker sends a sample QR code and connection events. No phone or Bluetooth connection is used. Requires full Xcode.",
