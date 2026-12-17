@@ -2449,13 +2449,46 @@ private func reportLaunchServicesProblem(_ message: String) {
     }
 }
 
+private func versionAfterUpdate(_ target: String) -> String? {
+    // After an update, KeepAlive may have respawned the old daemon, which can take several
+    // seconds to listen. Wait for it (up to ~15 s) while the service is loaded, so a slow
+    // start is not mistaken for "not running" and the old code left in place.
+    var runningVersion = installedServiceHealthVersion()
+    if runningVersion == nil, runLaunchctl(["print", target]).status == 0 {
+        let deadline = Date().addingTimeInterval(15)
+        while runningVersion == nil, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.5)
+            runningVersion = installedServiceHealthVersion()
+        }
+    }
+    return runningVersion
+}
+
+private func restoreInstalledService(_ target: String, runningVersion: String?) {
+    let arguments = NoArgumentLaunch.kickstartArguments(
+        serviceTarget: target, runningVersion: runningVersion, thisVersion: appVersion,
+        isServiceBinary: isInstalledServiceBinary()
+    )
+    let result = runLaunchctl(arguments)
+    if result.status != 0 {
+        let detail = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        reportLaunchServicesProblem(
+            "Could not start the Vapor Browser service (launchctl \(arguments.joined(separator: " ")) exited \(result.status): \(detail)). Run `vapor-browser service install`."
+        )
+    } else if arguments.contains("-k") {
+        reportLaunchServicesProblem(
+            "Restarted the Vapor Browser service: it was running \(runningVersion ?? "?"), this bundle is \(appVersion)."
+        )
+    }
+}
+
 // MARK: - Main Entry Point
 
 let rawArgs = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn_") }
 
 if rawArgs.isEmpty {
     // Finder, `open` and Sparkle's relaunch start the app through LaunchServices with no
-    // arguments. Restore the installed service before showing the desktop browser.
+    // arguments. Only a matching updater relaunch should stay in the background.
     let action = NoArgumentLaunch.decide(
         arguments: rawArgs,
         runningFromAppBundle: Bundle.main.bundleURL.pathExtension == "app",
@@ -2463,39 +2496,18 @@ if rawArgs.isEmpty {
         stdoutIsTerminal: isatty(STDOUT_FILENO) != 0,
         launchAgentInstalled: isInstalledServiceBinary()
     )
-    if action == .kickstartService {
+    switch action {
+    case .kickstartService:
         let target = "gui/\(getuid())/\(LaunchAgentConfig.label)"
-        // After an update, KeepAlive may have respawned the old daemon, which can take several
-        // seconds to listen. Wait for it (up to ~15 s) while the service is loaded, so a slow
-        // start is not mistaken for "not running" and the old code left in place.
-        var runningVersion = installedServiceHealthVersion()
-        if runningVersion == nil, runLaunchctl(["print", target]).status == 0 {
-            let deadline = Date().addingTimeInterval(15)
-            while runningVersion == nil, Date() < deadline {
-                Thread.sleep(forTimeInterval: 0.5)
-                runningVersion = installedServiceHealthVersion()
-            }
-        }
-        let arguments = NoArgumentLaunch.kickstartArguments(
-            serviceTarget: target, runningVersion: runningVersion, thisVersion: appVersion,
-            isServiceBinary: isInstalledServiceBinary()
+        NoArgumentLaunch.launchInstalled(
+            updateRelaunch: consumeUpdateRelaunch(),
+            versionAfterUpdate: { versionAfterUpdate(target) },
+            restoreService: { restoreInstalledService(target, runningVersion: $0) },
+            showDesktop: runDesktopBrowser
         )
-        let result = runLaunchctl(arguments)
-        if result.status != 0 {
-            let detail = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            reportLaunchServicesProblem(
-                "Could not start the Vapor Browser service (launchctl \(arguments.joined(separator: " ")) exited \(result.status): \(detail)). Run `vapor-browser service install`."
-            )
-        } else if arguments.contains("-k") {
-            reportLaunchServicesProblem(
-                "Restarted the Vapor Browser service: it was running \(runningVersion ?? "?"), this bundle is \(appVersion)."
-            )
-        }
-        if consumeUpdateRelaunch() { exit(0) }
-    }
-    if action == .printHelp {
+    case .printHelp:
         printHelp()
-    } else {
+    case .openDesktop:
         runDesktopBrowser()
     }
     exit(0)

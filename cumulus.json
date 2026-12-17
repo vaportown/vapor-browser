@@ -1339,7 +1339,19 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "let action = NoArgumentLaunch.decide(", "end": "let result = runLaunchctl(arguments)"}
+          "range": {"start": "private func versionAfterUpdate(_ target: String) -> String? {", "end": "let result = runLaunchctl(arguments)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let action = NoArgumentLaunch.decide(", "end": "showDesktop: runDesktopBrowser"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func consumeUpdateRelaunch() -> Bool {", "end": "preferences.removeObject(forKey: pendingDesktopRelaunchVersionKey)"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+          "range": {"start": "package static func launchInstalled(", "end": "showDesktop()"}
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",

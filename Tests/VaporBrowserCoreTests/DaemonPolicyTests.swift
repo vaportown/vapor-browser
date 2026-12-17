@@ -101,6 +101,40 @@ final class DaemonPolicyTests: XCTestCase {
         )
     }
 
+    func testOpeningTheDesktopDoesNotWaitForServiceRecovery() {
+        let addressReady = DispatchSemaphore(value: 0)
+        let restored = DispatchSemaphore(value: 0)
+        NoArgumentLaunch.launchInstalled(updateRelaunch: false, versionAfterUpdate: {
+            XCTFail("An ordinary launch waited for the installed version")
+            return "old"
+        }, restoreService: { version in
+            XCTAssertEqual(NoArgumentLaunch.kickstartArguments(
+                serviceTarget: "test", runningVersion: version, thisVersion: "new"
+            ), ["kickstart", "test"])
+            guard addressReady.wait(timeout: .now() + 2) == .success else {
+                XCTFail("Service recovery blocked the desktop")
+                return
+            }
+            restored.signal()
+        }, showDesktop: {
+            addressReady.signal()
+        })
+        XCTAssertEqual(restored.wait(timeout: .now() + 2), .success)
+    }
+
+    func testUpdateRelaunchFinishesRestorationWithoutOpeningAWindow() {
+        let restored = DispatchSemaphore(value: 0)
+        NoArgumentLaunch.launchInstalled(updateRelaunch: true, versionAfterUpdate: { "old" }, restoreService: { version in
+            XCTAssertEqual(NoArgumentLaunch.kickstartArguments(
+                serviceTarget: "test", runningVersion: version, thisVersion: "new"
+            ), ["kickstart", "-k", "test"])
+            restored.signal()
+        }, showDesktop: {
+            XCTFail("An update opened the desktop")
+        })
+        XCTAssertEqual(restored.wait(timeout: .now()), .success)
+    }
+
     func testRelaunchRestartsAServiceRunningAnotherVersion() {
         let target = "gui/501/town.vapor.browser"
         XCTAssertEqual(
