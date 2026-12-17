@@ -562,6 +562,28 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("reading the first batch") { home.loadedCount == size && visible("Route 000") != nil }
         XCTAssertLessThan(controls(in: home).compactMap { $0 as? HistoryPageButton }.count, size / 2)
         XCTAssertEqual(home.loadedCount, size)
+        // The first page gesture must move the document even with no selection.
+        // The fixture alternates rows with and without a reason for the visit.
+        let first = scroll.documentVisibleRect
+        let firstRow = table.rows(in: first).location
+        XCTAssertTrue(home.navigate(keyCode: 121))
+        let second = scroll.documentVisibleRect
+        XCTAssertGreaterThan(table.rows(in: second).location, firstRow)
+        XCTAssertNil(visible("Route 000"))
+        XCTAssertEqual(pages().filter { $0.isAccessibilitySelected() }.count, 1)
+        XCTAssertTrue(controller.window.firstResponder === table)
+        XCTAssertTrue(home.navigate(keyCode: 116))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, first.minY, accuracy: 1)
+        XCTAssertEqual(table.rows(in: scroll.documentVisibleRect).location, firstRow)
+        XCTAssertNotNil(visible("Route 000"))
+        XCTAssertEqual(pages().filter { $0.isAccessibilitySelected() }.count, 1)
+        XCTAssertTrue(home.navigate(keyCode: 49))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, second.minY, accuracy: 1)
+        XCTAssertTrue(home.navigate(keyCode: 121))
+        XCTAssertGreaterThan(scroll.documentVisibleRect.minY, second.minY)
+        XCTAssertTrue(home.navigate(keyCode: 116))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, second.minY, accuracy: 1)
+        XCTAssertTrue(home.navigate(keyCode: 53))
         bottom()
         try await waitUntil("appending to the same document") { home.loadedCount == 2 * size }
         XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 0)

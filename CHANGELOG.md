@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.1
+
+- Press Page Down or Space in History to see the next entries immediately. Page Up returns to the same place even when some visits have an extra line of detail.
+
 ## 0.12.0
 
 - Approve a passkey sign-in when a page gives its embedded sign-in service permission to ask. Check both sites on the sheet before you use a profile passkey or choose **Use phone**.
