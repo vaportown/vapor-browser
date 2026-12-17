@@ -6,28 +6,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+echo "==> Checking the TLC installer and cache..."
+python3 -B "$SCRIPT_DIR/test_tla2tools.py"
+
 echo "==> Running trace validator self-test..."
 python3 "$SCRIPT_DIR/validate_trace.py" --self-test
-
-find_tla2tools() {
-    if [[ -n "${TLA2TOOLS_JAR:-}" && -f "$TLA2TOOLS_JAR" ]]; then
-        echo "$TLA2TOOLS_JAR"
-        return 0
-    fi
-    local candidates=(
-        "/tmp/tla2tools.jar"
-        "$HOME/.local/share/tla2tools.jar"
-        "/opt/homebrew/share/tla2tools.jar"
-        "/usr/local/lib/tla2tools.jar"
-    )
-    for c in "${candidates[@]}"; do
-        if [[ -f "$c" ]]; then
-            echo "$c"
-            return 0
-        fi
-    done
-    return 1
-}
 
 if ! java -version >/dev/null 2>&1; then
     if [[ "${CI:-false}" == "true" ]]; then
@@ -39,18 +22,24 @@ if ! java -version >/dev/null 2>&1; then
 fi
 
 JAR_PATH=""
-if JAR_PATH="$(find_tla2tools)"; then
-    echo "==> Found tla2tools.jar at $JAR_PATH"
+# Never run an unverified jar from a shared temporary directory, cache, or override.
+if [[ -n "${TLA2TOOLS_JAR:-}" ]]; then
+    JAR_PATH="$(python3 "$SCRIPT_DIR/tla2tools.py" --verify "$TLA2TOOLS_JAR")"
 elif [[ "${CI:-false}" == "true" ]]; then
-    mkdir -p "$HOME/.local/share"
-    JAR_PATH="$HOME/.local/share/tla2tools.jar"
-    echo "==> CI=true: downloading tla2tools.jar to $JAR_PATH..."
-    curl -fsSL -o "$JAR_PATH" \
-        "https://github.com/tlaplus/tlaplus/releases/latest/download/tla2tools.jar"
+    JAR_PATH="$(python3 "$SCRIPT_DIR/tla2tools.py")"
 else
-    echo "==> tla2tools.jar not found (set TLA2TOOLS_JAR or install to ~/.local/share/tla2tools.jar); skipping TLC."
-    exit 0
+    for candidate in "$HOME/.local/share/tla2tools.jar" "/opt/homebrew/share/tla2tools.jar" "/usr/local/lib/tla2tools.jar"; do
+        if [[ -f "$candidate" ]]; then
+            JAR_PATH="$(python3 "$SCRIPT_DIR/tla2tools.py" --verify "$candidate")"
+            break
+        fi
+    done
+    if [[ -z "${JAR_PATH:-}" ]]; then
+        echo "==> No TLC jar installed. Run python3 specs/tla2tools.py to enable local model checking."
+        exit 0
+    fi
 fi
+echo "==> Verified TLC at $JAR_PATH"
 
 TMP_META="$(mktemp -d)"
 trap 'rm -rf "$TMP_META"' EXIT

@@ -258,6 +258,7 @@ final class SimulationTests: XCTestCase {
 
         let seeds: [UInt64] = [1, 7, 42, 99, 2026]
         var traceURLs: [URL] = []
+        var expectedCounts: [String] = []
         defer {
             for url in traceURLs {
                 try? FileManager.default.removeItem(at: url)
@@ -270,11 +271,14 @@ final class SimulationTests: XCTestCase {
                 .appendingPathComponent("vapor-browser-spec-validate-seed-\(seed)-\(UUID().uuidString).jsonl")
             try jsonl.write(to: traceURL, atomically: true, encoding: .utf8)
             traceURLs.append(traceURL)
+            // Supply the independent ledger count. A valid JSONL prefix alone
+            // cannot reveal a dropped final event.
+            expectedCounts += ["--expected-steps", String(ledger.trace.count)]
         }
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["python3", validatorURL.path] + traceURLs.map(\.path)
+        process.arguments = ["python3", validatorURL.path] + expectedCounts + traceURLs.map(\.path)
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
