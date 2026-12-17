@@ -295,8 +295,22 @@ final class DesktopBrowserWindowTests: XCTestCase {
         controller.goBack()
         controller.addressField.stringValue = "Night train"
         controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.addressField))
-        try await waitUntil("finding local history in the address field") {
-            controller.suggestions.options.contains { $0.destination == .page(url) }
+        // Text matches are interactive before their local favicons arrive.
+        // A clock placeholder must not satisfy the screenshot checkpoint.
+        try await waitUntil("showing the saved rail icon beside the matching visit") {
+            guard controller.suggestions.options.contains(where: { $0.destination == .page(url) }),
+                  let match = rows(controller.suggestions).first(where: {
+                      $0.accessibilityLabel()?.contains("Night train timetable") == true
+                  }),
+                  let glyph = match.subviews.compactMap({ $0 as? NSImageView }).first,
+                  glyph.contentTintColor == nil,
+                  let image = glyph.image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
+            // AppKit can resample the 32px source for the display. Sample
+            // the solid blue between the rails at either backing scale.
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            guard let pixel = bitmap.colorAt(x: image.width / 2, y: image.height * 7 / 16)?.usingColorSpace(.sRGB)
+            else { return false }
+            return pixel.alphaComponent > 0.9 && pixel.blueComponent - pixel.redComponent > 0.25
         }
         controller.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(controller.addressSurface.bounds.width, controller.toolbar.bounds.width * 0.7)
@@ -325,6 +339,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(saved.first?.metadata["og:site_name"], "Night Rail")
         controller.goBack()
         XCTAssertFalse(controller.home.isHidden)
+        try await waitUntil("restoring the agent's visit beside the new personal visit") {
+            controller.home.loadedCount == 2 && row("Compare train routes")?.isAccessibilitySelected() == true
+        }
         controller.goForward()
         XCTAssertFalse(controller.webView.isHidden)
         XCTAssertEqual(controller.webView.url, url)
@@ -654,6 +671,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("returning to the anchored row after a new visit") {
             home.screen == .timeline && visible("Route 114") != nil
         }
+        XCTAssertEqual(visible("Route 114")?.isAccessibilitySelected(), true)
         XCTAssertGreaterThan(scroll.documentVisibleRect.minY, location)
         XCTAssertTrue(home.navigate(keyCode: 115))
         XCTAssertLessThanOrEqual(scroll.documentVisibleRect.minY, 1)
@@ -755,6 +773,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             home.source == .agent && visible("Route 113")?.isAccessibilitySelected() == true
         }
 
+        let agentCount = home.loadedCount + 1
         let newest = HistorySession(id: "newest", profile: "research", source: .agent)
         try await history.recordVisit(session: newest, id: newest.id, url: url,
                                       title: "Latest transfer", at: start.addingTimeInterval(4))
@@ -771,6 +790,57 @@ final class DesktopBrowserWindowTests: XCTestCase {
                                                  continuation: nil, revision: nil, through: "removed")
         XCTAssertEqual(missing.entries.count, size + BrowserHistoryFeed.rebuildChunkSize)
         XCTAssertTrue(missing.more)
+
+        // The session being read can itself become the newest one. Its
+        // former neighbours stay at the bottom of the timeline.
+        bottom()
+        try await waitUntil("reaching the last result after the arrivals") { home.loadedCount == agentCount }
+        bottom()
+        try await waitUntil("revealing Route 113 after the arrivals") { visible("Route 113") != nil }
+        XCTAssertTrue(home.navigate(keyCode: 119))
+        XCTAssertEqual(visible("Route 113")?.isAccessibilitySelected(), true)
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        try await waitUntil("opening the last session again") { home.screen == .session("113") && home.loadedCount == 1 }
+        let active = HistorySession(id: "113", profile: "research", source: .agent)
+        try await history.recordVisit(session: active, id: "arrival-board", url: url.appendingPathComponent("arrivals"),
+                                      title: "Arrival board", at: start.addingTimeInterval(5))
+        controller.goBack()
+        try await waitUntil("restoring Agents after another visit in Route 113") {
+            home.screen == .timeline && home.loadedCount == agentCount
+        }
+        let updated = try XCTUnwrap(visible("Arrival board"))
+        XCTAssertTrue(updated.isAccessibilitySelected())
+        XCTAssertEqual(updated.visibleRect.height, updated.bounds.height, accuracy: 1)
+        try await capture(controller, named: "13-active-session.png")
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        try await waitUntil("reopening the session from its new position") {
+            home.screen == .session("113") && home.loadedCount == 2
+        }
+        controller.goBack()
+        try await waitUntil("restoring the updated selection") { visible("Arrival board")?.isAccessibilitySelected() == true }
+
+        // A click takes precedence over a different keyboard selection.
+        let transfer = try XCTUnwrap(visible("Latest transfer"))
+        XCTAssertTrue(transfer.sendAction(transfer.action, to: transfer.target))
+        try await waitUntil("opening the clicked session") { home.screen == .session(newest.id) && home.loadedCount == 1 }
+        controller.goBack()
+        try await waitUntil("returning to both sessions") { home.screen == .timeline && visible("Latest transfer") != nil }
+        XCTAssertEqual(visible("Latest transfer")?.isAccessibilitySelected(), true)
+        XCTAssertEqual(visible("Arrival board")?.isAccessibilitySelected(), false)
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        XCTAssertEqual(home.screen, .session(newest.id))
+        controller.goBack()
+        try await waitUntil("returning to the clicked row") { visible("Latest transfer")?.isAccessibilitySelected() == true }
+        bottom()
+        try await waitUntil("scrolling away from the selected row") { visible("Route 111") != nil }
+        let readingTop = scroll.documentVisibleRect.minY
+        let last = HistorySession(id: "111", profile: "research", source: .agent)
+        try await history.recordVisit(session: last, id: last.id, url: url.appendingPathComponent(last.id),
+                                      title: "Departure board", at: start)
+        await home.checkForChanges()
+        try await waitUntil("refreshing the visible row after scrolling away") { visible("Departure board") != nil }
+        XCTAssertEqual(scroll.documentVisibleRect.minY, readingTop, accuracy: 1)
+        XCTAssertNil(visible("Latest transfer"))
         XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView }, "History never mounts a page, even after paging and Back")
     }
 
@@ -778,8 +848,10 @@ final class DesktopBrowserWindowTests: XCTestCase {
     func testSearchContinuationSeesAnArrivalDuringRanking() async throws {
         actor Model {
             var arrival: (@Sendable () async -> Void)?
+            var queries = 0
             func onNextQuery(_ action: @escaping @Sendable () async -> Void) { arrival = action }
             func embed(_ text: String) async -> HistoryVector? {
+                if text == "Route" { queries += 1 }
                 if text == "Route", let action = arrival {
                     arrival = nil
                     await action()
@@ -816,6 +888,25 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(second.entries.count, size + 3)
         XCTAssertEqual(Set(second.entries.map(\.id)).count, size + 3)
         XCTAssertFalse(second.more)
+
+        // One rebuild spans several bounded reads. A different visitor or
+        // another read must not reuse the previous ranking.
+        let depth = 2 * BrowserHistoryFeed.rebuildChunkSize + 1
+        let agent = HistorySession(id: "travel", profile: "research", source: .agent)
+        try await history.seedMatches(session: agent, count: depth + 1, url: url, at: start)
+        await history.waitForIndex()
+        let before = await model.queries
+        let matches = try await history.readFeed(.results("Route"), source: .agent, depth: depth,
+                                                 continuation: nil, revision: nil)
+        XCTAssertEqual(matches.entries.map(\.id), (0..<depth).map { String(format: "%04d", $0) })
+        XCTAssertTrue(matches.more)
+        let after = await model.queries
+        XCTAssertEqual(after - before, 1)
+        let personal = try await history.readFeed(.results("Route"), source: .human, depth: depth,
+                                                  continuation: nil, revision: nil)
+        XCTAssertEqual(personal.entries.map(\.id), second.entries.map(\.id))
+        let final = await model.queries
+        XCTAssertEqual(final - after, 1)
     }
 
     private func page(title: String, heading: String) -> String {
@@ -900,6 +991,13 @@ private enum DesktopFixtureError: LocalizedError {
 }
 
 private extension BrowserHistoryStore {
+    func seedMatches(session: HistorySession, count: Int, url: URL, at: Date) throws {
+        for index in 0..<count {
+            try recordVisit(session: session, id: String(format: "%04d", index), url: url,
+                            title: "Route planner", at: at)
+        }
+    }
+
     func seedArrivals(url: URL, at: Date) throws {
         for index in 0..<72 {
             let session = HistorySession(id: "arrival-\(index)", profile: "research", source: .agent)

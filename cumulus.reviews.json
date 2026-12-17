@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Mapped and walked all 18 offscreen Browser journeys with vlint 0.9.2 and full Xcode. Matched all 27 desktop and 33 handoff images to 84 steps and verified the three native runs against the unchanged limits. Inspected History 05 through 12 for the favicon, project, reason and selection. The two personal lists match byte for byte across Back and Forward. Compared both runners with the map and checked the pinned spec.",
-    "fingerprint": "ad866d71950a7eb8ced7e3a864c77846e1139633206381ed3fe010ac7cdf82f0"
+    "evidence": "Mapped and replayed 18 journeys with vlint 0.9.2 on bb8fa061 plus the History changes. Matched 87 steps to the two offscreen runners and their 28 desktop and 33 handoff images. Inspected History 05 through 13, including the project, reason, rail icon, restored selection and the moved session. The omnibar image matched across four fresh launches and the full replay. Back and Forward gave identical personal lists. The runner test for one reviewed command per journey passed. The cold native budget passed at 5127 ms across three runs.",
+    "fingerprint": "2e88347129f9c9ff249be26f75aaa54ff9d5dbaf10129adc4124769ab9d9d4e9"
   },
   "browser.mcp-config": {
     "assessment": "supported",

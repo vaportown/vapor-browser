@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.12
+
+- Back brings the session or page you opened in History into view and selects it, even when a new visit moves it up the list.
+- Refreshing a long list of search results reuses the local model’s scores across pages until history changes.
+
 ## 0.12.11
 
 - Release page data sooner when an automated load finishes, fails, or gives way to a new page. This reduces memory use during repeated loads of large inline pages.

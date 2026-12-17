@@ -182,7 +182,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 ## Cookie settings and session history journeys
 
 - Map and walk `inspect-site-cookies` with the pinned `vlint` command. The offscreen fixture uses two temporary WebKit stores and verifies the matching-session link, cancellation, individual deletion, and store-scoped clear-all.
-- Map and walk `browse-session-history` with the same pinned `vlint` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 12. Check the project and site icon, the arrival of a new visit, and the selected row after Back. Compare the personal lists before Back and after Forward. To isolate the scroll and recovery path, use `bash scripts/replay-desktop-browser.sh testContinuousHistoryAndReturnToPlace` with full Xcode on macOS. The fixture uses synthetic records and never opens a site.
+- Map and walk `browse-session-history` with the same pinned `vlint` command. Its synthetic history and offscreen window exercise Needs you, chronological sessions, history search, direct visit attribution, and Back and Forward navigation. Inspect checkpoints 05 through 13. Check the project and site icon, the arrival of a new visit, and the selected row after Back. Compare the personal lists before Back and after Forward. Verify that Back selects Arrival board after the open session moves to the top. To isolate the scroll and recovery path, use `bash scripts/replay-desktop-browser.sh testContinuousHistoryAndReturnToPlace` with full Xcode on macOS. The fixture uses synthetic records and never opens a site.
 
 ## Workflow confirmation journey
 

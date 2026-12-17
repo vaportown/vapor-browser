@@ -69,6 +69,7 @@ extension BrowserHistoryStore {
         let target = extending ? Feed.batchSize : max(Feed.batchSize, depth + (continuation == nil ? 0 : Feed.batchSize))
         let chunk = Feed.rebuildChunkSize
         var seen = Set<String>()
+        var search: LocalSearch?
         repeat {
             try Task.checkCancellation()
             // New visits may have pushed the saved viewport past the old
@@ -85,7 +86,9 @@ extension BrowserHistoryStore {
                 if case .session(let item) = cursor { after = item }
                 list = try timeline(limit: size + 1, source: source, after: after).map(Feed.Entry.session)
             case .results(let query):
-                list = try await localResults(query: query, source: source, limit: size + 1,
+                let ranking = search ?? LocalSearch(query: query, source: source)
+                search = ranking
+                list = try await localResults(ranking, limit: size + 1,
                                               offset: extending ? depth : batch.entries.count).map(Feed.Entry.visit)
             case .session(let id):
                 var after: HistoryVisit?
