@@ -164,11 +164,11 @@ Opening Vapor Browser from Finder or the Dock displays a chronological timeline 
 
 Press `⌘L` to focus the omnibar and enter a URL or hostname to navigate. Press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
 
-Choose **You** or **Agents** to filter sessions and search results. Scroll to read older entries. Open a session to see the pages it visited. Back returns to your place in the list. Use the arrow keys, Page Up, Page Down, Home and End to move through the list and Return to open a selection.
+Choose **You** or **Agents** to filter sessions and search results. Scroll to read older entries. Open a session to see the pages it visited. Back returns to your place in the list. Use the arrow keys to select an entry and Return to open it. Page Down or Space scrolls forward with some overlap. Page Up scrolls back. Home and End move to the ends of the loaded list.
 
 Browser records a site icon during an eligible visit. It can use an embedded image or request a small image from the same HTTPS origin without cookies. History and suggestions read the local cache. A site initial stands in for a missing icon in History.
 
-For persistent tabs opened from a linked Vapor session, History can show a verified project name and the session title. These labels stay out of agent searches. Use `--reason` to say why a page matters. Leave `--agent-session` unset to use the invoking session. A different ID groups visits under that ID without attaching the invoking session’s project or title.
+For persistent tabs opened from a linked Vapor session, History can show a verified project name and the session title. These labels stay out of agent searches. Use `--reason` to say why a page matters. Leave `--agent-session` unset to use the invoking session. A different ID adds a searchable tag without attaching the invoking session’s project or title. Each tab keeps its own visit history.
 
 ```sh
 vapor-browser open https://example.org/garden --profile research --reason "Find the planting guide"

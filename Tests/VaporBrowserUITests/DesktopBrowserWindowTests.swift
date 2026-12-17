@@ -69,7 +69,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertLessThan(controller.window.frame.maxX, 0)
         XCTAssertTrue(controller.addressField.isEditable)
         XCTAssertEqual(controller.addressField.stringValue, "")
-        XCTAssertFalse(controller.webView.configuration.websiteDataStore.isPersistent)
+        XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView })
         try await waitUntil("laying out the address field") {
             controller.window.contentView?.layoutSubtreeIfNeeded()
             return controller.addressField.bounds.width > 0 && controller.toolbar.bounds.height > 0
@@ -97,10 +97,14 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(requests.isEmpty, "History search must not open the web search")
         try await capture(controller, named: "history-no-matches.png")
         controller.goBack()
+        XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView }, "Searching history stays entirely in AppKit")
 
         controller.addressField.stringValue = start.absoluteString
         controller.submitAddress()
         try await waitForPage("Fixture", controller: controller)
+        XCTAssertFalse(controller.webView.configuration.websiteDataStore.isPersistent)
+        XCTAssertTrue(controller.webView.configuration.websiteDataStore === NativeTestApplication.statelessPages)
+        XCTAssertEqual(controller.content.subviews.compactMap { $0 as? WKWebView }, [controller.webView])
         XCTAssertEqual(requests, [start])
         XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
@@ -141,6 +145,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
 
         XCTAssertTrue(controller.open(restored))
         try await waitForPage("Recovered", controller: controller)
+        XCTAssertEqual(controller.content.subviews.compactMap { $0 as? WKWebView }, [controller.webView])
         XCTAssertEqual(requests, [start, restored])
         XCTAssertEqual(controller.webView.url, restored)
         XCTAssertEqual(controller.addressField.stringValue, restored.absoluteString)
@@ -562,6 +567,28 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("reading the first batch") { home.loadedCount == size && visible("Route 000") != nil }
         XCTAssertLessThan(controls(in: home).compactMap { $0 as? HistoryPageButton }.count, size / 2)
         XCTAssertEqual(home.loadedCount, size)
+        // The first page gesture must move the document even with no selection.
+        // The fixture alternates rows with and without a reason for the visit.
+        let first = scroll.documentVisibleRect
+        let firstRow = table.rows(in: first).location
+        XCTAssertTrue(home.navigate(keyCode: 121))
+        let second = scroll.documentVisibleRect
+        XCTAssertGreaterThan(table.rows(in: second).location, firstRow)
+        XCTAssertNil(visible("Route 000"))
+        XCTAssertEqual(pages().filter { $0.isAccessibilitySelected() }.count, 1)
+        XCTAssertTrue(controller.window.firstResponder === table)
+        XCTAssertTrue(home.navigate(keyCode: 116))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, first.minY, accuracy: 1)
+        XCTAssertEqual(table.rows(in: scroll.documentVisibleRect).location, firstRow)
+        XCTAssertNotNil(visible("Route 000"))
+        XCTAssertEqual(pages().filter { $0.isAccessibilitySelected() }.count, 1)
+        XCTAssertTrue(home.navigate(keyCode: 49))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, second.minY, accuracy: 1)
+        XCTAssertTrue(home.navigate(keyCode: 121))
+        XCTAssertGreaterThan(scroll.documentVisibleRect.minY, second.minY)
+        XCTAssertTrue(home.navigate(keyCode: 116))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, second.minY, accuracy: 1)
+        XCTAssertTrue(home.navigate(keyCode: 53))
         bottom()
         try await waitUntil("appending to the same document") { home.loadedCount == 2 * size }
         XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 0)
@@ -641,6 +668,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
                                                  continuation: nil, revision: nil, through: "removed")
         XCTAssertEqual(missing.entries.count, size + BrowserHistoryFeed.rebuildChunkSize)
         XCTAssertTrue(missing.more)
+        XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView }, "History never mounts a page, even after paging and Back")
     }
 
     @MainActor
@@ -716,11 +744,10 @@ final class DesktopBrowserWindowTests: XCTestCase {
         guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let content = try XCTUnwrap(controller.window.contentView)
         content.layoutSubtreeIfNeeded()
-        let page = controller.webView
         let bitmap = try NativeCheckpoint(size: content.bounds.size)
         bitmap.context.setFillColor(BrowserSurface.panel.cgColor)
         bitmap.context.fill(content.bounds)
-        if let url = page.url, DesktopBrowserWindowController.accepts(url), !page.isHidden {
+        if let page = controller.mountedPage, let url = page.url, DesktopBrowserWindowController.accepts(url), !page.isHidden {
             // Pixel verification tells us when WebKit has actually painted. An offscreen
             // window can wait for a throttled display frame if every snapshot asks to repaint.
             let configuration = WKSnapshotConfiguration()

@@ -24,7 +24,8 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     let toolbar: NSView = BrowserHeader()
     private var headerInset: NSLayoutConstraint?
     private var headerHeight: NSLayoutConstraint?
-    let webView: WKWebView
+    private let dataStore: WKWebsiteDataStore
+    private(set) var mountedPage: WKWebView?
     var filePicker = WebFilePicker()
     let home: BrowserHistoryView
     let suggestions = BrowserSuggestionView()
@@ -82,10 +83,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         let rect = NSRect(x: 0, y: 0, width: 1060, height: 720)
         let browserWindow = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
         window = browserWindow
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = dataStore
-        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        self.dataStore = dataStore
         super.init()
         if persistentStore { CookieObservations.shared.track(store: dataStore, profile: nil) }
         VaporWindowChrome.configure(window, title: "Vapor Browser", background: BrowserSurface.panel,
@@ -114,6 +112,19 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         home.checkPendingHandoffs = { [weak self] in await self?.onCheckPendingHandoffs?() }
         home.focusHandoff = { [weak self] handoff in self?.openHandoff(handoff) }
         installContent()
+        updateControls()
+    }
+
+    /// History, search and settings are local views. Mount a single page on the
+    /// first navigation, then retain it for Back, Forward and in-page state.
+    var webView: WKWebView {
+        if let mountedPage { return mountedPage }
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = dataStore
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let webView = WKWebView(frame: content.bounds, configuration: configuration)
+        mountedPage = webView
+        webView.isHidden = true
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -123,15 +134,17 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
                 self.updateSameDocumentAddress()
             }
         }
-        webView.isHidden = true
-        updateControls()
-        home.display(.timeline, monitor: false)
+        mount(webView)
+        return webView
     }
 
     public var isVisible: Bool { window.isVisible || window.isMiniaturized }
 
     public func show() {
         acceptsPageActivity = true
+        // An external URL can open before show(). Read history only if the
+        // window actually opens on it, and lay it out before the first frame.
+        if !home.isHidden { home.display(home.screen, resetPosition: false) }
         if offscreen {
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
             window.orderBack(nil)
@@ -141,7 +154,6 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             window.makeKeyAndOrderFront(nil)
             NSApplication.shared.activate()
         }
-        if !home.isHidden { home.display(home.screen, resetPosition: false) }
         if persistentStore, !sessionEnded, showingPage, !webView.isHidden, let committedURL {
             CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: committedURL)
         }
@@ -252,7 +264,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         setStatus("")
         showingPage = false
         restoring = false
-        webView.isHidden = true
+        mountedPage?.isHidden = true
         home.pause()
         settings?.isHidden = true
         home.isHidden = true
@@ -546,7 +558,6 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         toolbar.addSubview(divider)
         root.addSubview(content)
         root.addSubview(toolbar)
-        mount(webView)
         mount(home)
         root.addSubview(suggestions)
         // Keep the menu beside the field edges when there is room. At the minimum

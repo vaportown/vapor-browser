@@ -267,6 +267,10 @@
           "expect": "Train times appears before the model finishes. The selection stays on Train times when Rail map arrives or another window records matching visits. Entering an unsupported address clears the list, even if a search finishes later."
         },
         {
+          "action": "Press Page Down, Page Up and Space in History, then page forward and back again.",
+          "expect": "The first press moves past the top entry. Page Up restores the previous position and Space moves one page. The table retains focus with one selected entry visible."
+        },
+        {
           "action": "Scroll through 115 sessions with identical timestamps. Read all 53 visits in the last session and go back after a new visit arrives.",
           "expect": "The list loads on approach to its end, reuses visible rows and returns to the same visit. Home reveals the new visit. Arrow down and Return open the selected session even as another row arrives.",
           "image": "08-scroll-history.png"
