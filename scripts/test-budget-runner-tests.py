@@ -306,6 +306,8 @@ class BudgetRunnerTests(unittest.TestCase):
                 local = {k: v for k, v in env.items() if k != missing}
                 self.assertEqual(runner.required_view_cases(required, local), [pure, *binding])
                 self.assertEqual(runner.view_bridge(required, local), {})
+                with self.assertRaises(ValueError, msg=missing):
+                    runner.view_bridge(required, dict(local, VAPOR_VIEW_LAB_BINDING='1'))
 
     def test_only_explicit_independent_cases_leave_original_native_process(self):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testFutureCase'

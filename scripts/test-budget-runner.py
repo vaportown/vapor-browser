@@ -127,6 +127,8 @@ def required_view_cases(cases, environ):
 def view_bridge(cases, environ):
     """Require the combined test and its helper only in the hosted remote view process."""
     if not view_host_tests(environ):
+        if 'VAPOR_VIEW_LAB_BINDING' in environ:
+            raise ValueError('Use swift test --filter RemoteViewCodecTests for a local binding exercise')
         return {}
     if VIEW_PEER_CASE not in cases:
         raise ValueError('The hosted WebRTC test was not discovered')
