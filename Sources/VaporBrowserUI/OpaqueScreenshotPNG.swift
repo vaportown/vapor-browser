@@ -124,26 +124,33 @@ package enum OpaqueScreenshotPNG {
         // Raw DEFLATE. Each worker starts with an empty dictionary. A sync
         // flush ends on a byte boundary, and only the last block sets BFINAL.
         var stream = z_stream()
-        guard deflateInit2_(&stream, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
-                            ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
-        defer { _ = deflateEnd(&stream) }
-        var data = Data(count: Int(deflateBound(&stream, UInt(bytes.count))) + 32)
-        let checksum = rows.withUnsafeBytes { source -> UInt? in
-            guard let first = source.bindMemory(to: UInt8.self).baseAddress else { return nil }
-            let start = first + bytes.lowerBound
-            let complete = data.withUnsafeMutableBytes { output in
-                stream.next_in = UnsafeMutablePointer(mutating: start)
-                stream.avail_in = UInt32(bytes.count)
-                stream.next_out = output.bindMemory(to: UInt8.self).baseAddress
-                stream.avail_out = UInt32(output.count)
-                let result = deflate(&stream, last ? Z_FINISH : Z_SYNC_FLUSH)
-                return result == (last ? Z_STREAM_END : Z_OK) && stream.avail_in == 0 && stream.avail_out > 0
+        // zlib remembers the stream address until deflateEnd.
+        return withUnsafeMutablePointer(to: &stream) { state in
+            guard deflateInit2_(state, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
+                                ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
+            defer { _ = deflateEnd(state) }
+            var data = Data(count: Int(deflateBound(state, UInt(bytes.count))) + 32)
+            let checksum = rows.withUnsafeBytes { source -> UInt? in
+                guard let first = source.bindMemory(to: UInt8.self).baseAddress else { return nil }
+                let start = first + bytes.lowerBound
+                let complete = data.withUnsafeMutableBytes { output in
+                    defer {
+                        state.pointee.next_in = nil
+                        state.pointee.next_out = nil
+                    }
+                    state.pointee.next_in = UnsafeMutablePointer(mutating: start)
+                    state.pointee.avail_in = UInt32(bytes.count)
+                    state.pointee.next_out = output.bindMemory(to: UInt8.self).baseAddress
+                    state.pointee.avail_out = UInt32(output.count)
+                    let result = deflate(state, last ? Z_FINISH : Z_SYNC_FLUSH)
+                    return result == (last ? Z_STREAM_END : Z_OK) && state.pointee.avail_in == 0 && state.pointee.avail_out > 0
+                }
+                return complete ? adler32(1, start, UInt32(bytes.count)) : nil
             }
-            return complete ? adler32(1, start, UInt32(bytes.count)) : nil
+            guard let checksum else { return nil }
+            data.count = Int(state.pointee.total_out)
+            return Strip(data: data, checksum: checksum, byteCount: bytes.count)
         }
-        guard let checksum else { return nil }
-        data.count = Int(stream.total_out)
-        return Strip(data: data, checksum: checksum, byteCount: bytes.count)
     }
 }
 
