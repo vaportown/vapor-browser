@@ -293,12 +293,13 @@ class BudgetRunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.view_bridge(required, env)
             binary.chmod(0o700)
+            with self.assertRaisesRegex(ValueError, 'VAPOR_VIEW_LAB_BINDING=1'):
+                runner.view_bridge(required, env)
+            bound = dict(env, VAPOR_VIEW_LAB_BINDING='1')
             for absent in [case, *binding]:
                 with self.assertRaises(ValueError, msg=absent):
-                    runner.view_bridge([test for test in required if test != absent], env)
-            self.assertEqual(runner.view_bridge(runner.required_view_cases(required, env), env),
-                             {'VAPOR_VIEW_LAB_BRIDGE': str(binary)})
-            self.assertEqual(runner.view_bridge(required, dict(env, VAPOR_VIEW_LAB_BINDING='1')),
+                    runner.view_bridge([test for test in required if test != absent], bound)
+            self.assertEqual(runner.view_bridge(runner.required_view_cases(required, bound), bound),
                              {'VAPOR_VIEW_LAB_BRIDGE': str(binary), 'VAPOR_VIEW_LAB_BINDING': '1'})
             with self.assertRaises(ValueError):
                 runner.view_bridge(required, dict(env, VAPOR_VIEW_LAB_BINDING='typo'))

@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           # Fetch the public source anonymously outside the Browser checkout.
           # Never take a helper binary, branch, or URL from the pull request payload.
-          revision=0d5cf949c0ed8d90aadce74056b136d850041e3c
+          revision=96c9ed61bc59694f5d492eb3453bb695ae50c6f2
           source_dir="$(mktemp -d "$RUNNER_TEMP/view-peers.XXXXXX")"
           cd "$source_dir"
           git init -q
@@ -119,6 +119,7 @@ jobs:
           VAPOR_VIEW_RESULTS: ${{ runner.temp }}/remote-view-qualification.json
           # The remote view's web-view cases run only with this switch, under GitHub Actions.
           VAPOR_VIEW_HOST_TESTS: "1"
+          VAPOR_VIEW_LAB_BINDING: "1"
           VAPOR_VIEW_LAB_BRIDGE: ${{ steps.view_lab.outputs.bridge }}
         run: bash scripts/check-budgets.sh
       - name: Show remote view functional results

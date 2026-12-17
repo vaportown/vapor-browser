@@ -138,12 +138,9 @@ def view_bridge(cases, environ):
     path = Path(environ.get('VAPOR_VIEW_LAB_BRIDGE', ''))
     if not path.is_absolute() or path.name != 'view_lab' or not path.is_file() or not os.access(path, os.X_OK):
         raise ValueError('The hosted WebRTC test requires the pinned view_lab executable')
-    bridge = {'VAPOR_VIEW_LAB_BRIDGE': str(path)}
-    if 'VAPOR_VIEW_LAB_BINDING' in environ:
-        if environ['VAPOR_VIEW_LAB_BINDING'] != '1':
-            raise ValueError('The binding exercise requires VAPOR_VIEW_LAB_BINDING=1')
-        bridge['VAPOR_VIEW_LAB_BINDING'] = '1'
-    return bridge
+    if environ.get('VAPOR_VIEW_LAB_BINDING') != '1':
+        raise ValueError('The hosted WebRTC test requires VAPOR_VIEW_LAB_BINDING=1')
+    return {'VAPOR_VIEW_LAB_BRIDGE': str(path), 'VAPOR_VIEW_LAB_BINDING': '1'}
 
 def discover(text):
     groups = {name: [] for name in GROUPS}
