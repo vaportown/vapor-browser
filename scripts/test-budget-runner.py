@@ -46,9 +46,6 @@ LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimu
 # These two journeys load pages through the desktop address field.
 # Reuse their process-local WebKit store for the second navigation.
 WINDOW_UI = {
-    # Local handoff uses its own window and data URLs. It shares no files
-    # or checkpoint names with desktop navigation.
-    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     # The local and phone approval sheets use their own window, test keys,
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
@@ -56,21 +53,28 @@ WINDOW_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
 }
 # The scrolling and suggestion fixtures have their own history directories.
-# Run the file pickers alongside them so they can share the desktop window
-# setup. Each picker owns its files. The sheets use disposable keys and
-# separate checkpoints from the embedded sign-in and page dismissal tests.
+# Sheets use disposable keys and distinct checkpoints from embedded sign-in.
 HISTORY_UI = {
     UI + '.CookieSettingsTests/testContinuousCookieRowsAndRestoration',
     UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
-    UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
-    UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
     # The hidden tab uses its own test window, signing phone, and review image.
     UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
+}
+# These fixtures can share a nonpersistent store. The handoff uses data
+# URLs, each simulated site has a separate origin, and the picker owns its
+# files. Keep provider readback off the element picker's critical path.
+FIXTURE_UI = {
+    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
+    UI + '.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals',
+    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation',
+    UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
+    UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
 }
 INDEPENDENT_UI = {
     # Keep all stateless PageConditionTests that load a document on the
@@ -81,9 +85,7 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
-    # Simulated sites share a nonpersistent store but keep separate views
-    # per origin. Run the editor checks opposite Reddit and phone cancellation.
-    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    # Keep both Bluesky and all Substack cases with their process-local view.
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
     UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',
     UI + '.SocialCapabilityDOMTests/testSubstackHomeRequiresOneSelectedFeed',
@@ -215,7 +217,7 @@ def partition(module, cases):
         return [original, capability, private, catalog]
     if module != UI:
         return [cases]
-    groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI)
+    groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI, FIXTURE_UI)
     assigned = set().union(*groups)
     if len(assigned) != sum(map(len, groups)):
         raise ValueError('Overlapping native XCTest cases')
