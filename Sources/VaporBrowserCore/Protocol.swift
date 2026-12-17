@@ -1132,6 +1132,11 @@ public struct McpDispatcher: Sendable {
         guard let response = await handle(request) else {
             return nil
         }
+        // Escaped slashes in a large base64 string force the client to
+        // unescape and rebuild the entire string before it can save the PNG.
+        if request.method == "tools/call", request.params?["name"]?.stringValue == "browser_screenshot" {
+            encoder.outputFormatting.insert(.withoutEscapingSlashes)
+        }
         return try? encoder.encode(response)
     }
 
@@ -1185,6 +1190,7 @@ public struct McpDispatcher: Sendable {
     package func encodedReply(to command: DaemonCommand) async throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
+        if case .screenshot = command { encoder.outputFormatting.insert(.withoutEscapingSlashes) }
         return try await reply(to: command).encoded(using: encoder)
     }
 
