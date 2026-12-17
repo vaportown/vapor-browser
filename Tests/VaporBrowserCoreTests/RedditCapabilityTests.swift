@@ -143,7 +143,8 @@ final class RedditCapabilityTests: XCTestCase {
         let store = SiteCapabilityStore(
             capabilitiesRootURL: directory.appendingPathComponent("capabilities"),
             historyStore: BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite")),
-            builtInPackages: [package]
+            builtInPackages: [package],
+            pacing: .testing
         )
         let origin = "https://www.reddit.com"
         let driver = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(

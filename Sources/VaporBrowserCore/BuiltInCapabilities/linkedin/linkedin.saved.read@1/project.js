@@ -9,10 +9,10 @@ export function transform(envelope) {
   if (raw.pageMatches !== true) {
     return { ok: false, reason: 'Active LinkedIn tab is not on /my-items/saved-posts/.' };
   }
-  if (raw.containerFound !== true) {
+  if (raw.containerFound !== true || !Array.isArray(raw.items)) {
     return { ok: false, reason: 'linkedin_saved_dom_unavailable' };
   }
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const rawItems = raw.items;
   const items = rawItems
     .map((it) => ({
       id: String((it && (it.postUrn || it.id || it.url)) || '').trim(),
@@ -28,6 +28,9 @@ export function transform(envelope) {
     }))
     .filter((it) => it.id && (it.text || it.authorName || it.postUrn))
     .slice(0, maxItems);
+  if (rawItems.length && !items.length) {
+    return { ok: false, reason: 'linkedin_saved_dom_unavailable' };
+  }
   return {
     ok: true,
     inspectedCount: items.length,

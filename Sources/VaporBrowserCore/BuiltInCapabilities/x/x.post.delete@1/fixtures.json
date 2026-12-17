@@ -104,5 +104,47 @@
         "tweetStillPresent": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback could not confirm deletion of post 1900100200300400001.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "navigation_without_confirmation",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentPath": "/home",
+        "deletedNotice": false,
+        "errorText": "",
+        "toastText": "",
+        "tweetStillPresent": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "error_despite_deletion_toast",
+    "params": {
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentPath": "/home",
+        "deletedNotice": false,
+        "errorText": "Something went wrong.",
+        "toastText": "Your post was deleted",
+        "tweetStillPresent": false
+      }
+    }
   }
 ]

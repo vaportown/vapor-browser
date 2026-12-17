@@ -512,7 +512,7 @@
     },
     "browser.tools": {
       "maxAgeDays": 365,
-      "statement": "The MCP catalog exposes 29 tools over stdio and Streamable HTTP.",
+      "statement": "The MCP catalog exposes 30 tools over stdio and Streamable HTTP.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
@@ -572,7 +572,7 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-          "line": "XCTAssertEqual(tools.count, 29)"
+          "line": "XCTAssertEqual(tools.count, 30)"
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",

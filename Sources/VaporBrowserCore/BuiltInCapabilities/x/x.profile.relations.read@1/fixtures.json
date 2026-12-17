@@ -205,5 +205,57 @@
         "url": "https://x.com/i/api/graphql/abc/Followers"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "x_profile_relations_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_relations_rows",
+    "params": {
+      "handle": "example_org",
+      "maxItems": 10,
+      "tab": "following"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatches": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "x_profile_relations_schema_drift"
+    },
+    "mode": "project_network",
+    "name": "different_profile_in_relations",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "core": {
+                  "screen_name": "other_user"
+                },
+                "rest_id": "101",
+                "timeline": {
+                  "timeline": {
+                    "instructions": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/Followers"
+      }
+    ]
   }
 ]

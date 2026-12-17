@@ -115,5 +115,88 @@
       "articles": [],
       "containerFound": true
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X bookmarks instructions container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/bmk321/Bookmarks"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X post container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_post_in_visible_container",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "unrecognized": "layout"
+        }
+      ],
+      "containerFound": true
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "article": null,
+          "authorHandle": "ada_dev",
+          "authorName": "ada_dev",
+          "conversationId": null,
+          "createdAt": "",
+          "externalUrls": [],
+          "id": "1900100200300400001",
+          "inReplyToHandle": null,
+          "inReplyToId": null,
+          "media": [],
+          "mediaKind": "text",
+          "metrics": {
+            "bookmarks": 0,
+            "likes": 0,
+            "replies": 0,
+            "reposts": 0,
+            "views": 0
+          },
+          "permalink": "https://x.com/ada_dev/status/1900100200300400001",
+          "quotedPost": null,
+          "text": "Release notes"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "visible_bookmark",
+    "params": {},
+    "rawPayload": {
+      "articles": [
+        {
+          "authorHandle": "ada_dev",
+          "id": "1900100200300400001",
+          "text": "Release notes"
+        }
+      ],
+      "containerFound": true
+    }
   }
 ]

@@ -60,6 +60,17 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     var onDocumentLeaving: (() -> Void)?
     /// Called when the main frame starts loading another document, or its process ends.
     var onMainFrameNavigationStart: (() -> Void)?
+    private(set) var mainFrameStop: CapabilityHTTPStop? {
+        didSet { reportedMainFrameStop = false }
+    }
+    private(set) var reportedMainFrameStop = false
+
+    func checkMainFrameResponse() throws {
+        if let mainFrameStop {
+            reportedMainFrameStop = true
+            throw mainFrameStop
+        }
+    }
     weak var passkeyFrames: PasskeyFrames?
     var onPageCommit: ((WKWebView) -> Void)?
     var onPageFinish: ((WKWebView) -> Void)?
@@ -179,6 +190,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         filePicker.cancel()
+        mainFrameStop = nil
         phoneLoading?(true)
         passkeyFrames?.reset()
         onMainFrameNavigationStart?()
@@ -190,6 +202,11 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse {
+            mainFrameStop = CapabilityHTTPStop(
+                status: http.statusCode, retryAfterMs: CapabilityHTTPStop.delay(http.value(forHTTPHeaderField: "Retry-After"))
+            )
+        }
         if !phoneHeld, response.canShowMIMEType { passkeyFrames?.observe(response) }
         guard phoneHeld else { decisionHandler(response.canShowMIMEType ? .allow : .cancel); return }
         guard response.isForMainFrame, response.canShowMIMEType,
@@ -473,6 +490,7 @@ final class TabHandle {
     var diagnostics = TabDiagnosticBuffer(capacity: 100)
     var networkTapExchanges: [NetworkTapExchange] = []
     var networkTapNextSequence: UInt64 = 1
+    lazy var ephemeralCapturePacing = EphemeralCapturePacing()
     private var networkTapAttachment: (any TabNetworkTapAttachment)?
     var lastActiveAtMs: UInt64
     var inFlightCount: Int = 0

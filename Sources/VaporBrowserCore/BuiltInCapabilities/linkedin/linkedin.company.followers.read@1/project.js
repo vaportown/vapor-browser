@@ -143,7 +143,10 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
   if (raw.modalFound === true && raw.requestedTabFound === false) {
     return { ok: false, reason: 'Requested followerType tab (' + followerType + ') was not found in the followers modal.' };
   }
-  const rawFollowers = Array.isArray(raw.followers) ? raw.followers : [];
+  if (!Array.isArray(raw.followers)) {
+    return { ok: false, reason: 'linkedin_followers_dom_unavailable' };
+  }
+  const rawFollowers = raw.followers;
   const followers = rawFollowers.slice(0, maxItems).map((f) => ({
     name: String((f && f.name) || '').trim(),
     handle: String((f && f.handle) || '').trim(),
@@ -154,6 +157,9 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     entityType: String((f && f.entityType) || followerType)
   })).filter((f) => f.name || f.profileUrl);
 
+  if (rawFollowers.length && !followers.length) {
+    return { ok: false, reason: 'linkedin_followers_dom_unavailable' };
+  }
   return {
     ok: true,
     inspectedCount: followers.length,

@@ -64,5 +64,21 @@
       "modalFound": false,
       "pageMatchesCompany": false
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_followers_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_followers",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "analyticsContainerFound": true,
+      "modalFound": true,
+      "pageMatchesCompany": true
+    }
   }
 ]

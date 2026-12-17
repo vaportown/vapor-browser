@@ -57,6 +57,49 @@
         "editorCleared": true,
         "editorPresent": true,
         "errorAlert": "",
+        "pageMatchesUrn": true,
+        "snippetMatched": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the comment on the requested post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "editor_cleared_without_comment",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Helpful breakdown."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editorCleared": true,
+        "editorPresent": true,
+        "pageMatchesUrn": true,
+        "snippetMatched": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the comment on the requested post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "comment_on_another_post",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Helpful breakdown."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editorCleared": true,
+        "editorPresent": true,
+        "pageMatchesUrn": false,
         "snippetMatched": true
       }
     }

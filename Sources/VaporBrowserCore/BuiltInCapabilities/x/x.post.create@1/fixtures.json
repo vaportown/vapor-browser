@@ -84,5 +84,67 @@
         "toastText": ""
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created status link or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "matching_text_on_another_account",
+    "params": {
+      "text": "Shipping deterministic site capabilities for isolated WebKit profiles."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "matchingArticleId": "1900100200300400888",
+        "matchingPermalink": "https://x.com/other/status/1900100200300400888",
+        "matchingSnippet": "Shipping deterministic site capabilities for isolated WebKit profiles."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_error",
+    "params": {
+      "text": "Shipping deterministic site capabilities for isolated WebKit profiles."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "Something went wrong.",
+        "composerOpen": false,
+        "matchingArticleId": "1900400000000000099",
+        "matchingPermalink": "https://x.com/builder_a/status/1900400000000000099",
+        "matchingSnippet": "Shipping deterministic site capabilities for isolated WebKit profiles.",
+        "toastStatusUrl": "https://x.com/builder_a/status/1900400000000000099",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created status link or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unrelated_notification_links_to_post",
+    "params": {
+      "text": "Shipping deterministic site capabilities for isolated WebKit profiles."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "toastStatusUrl": "https://x.com/other/status/1900100200300400888",
+        "toastText": "Someone liked a post"
+      }
+    }
   }
 ]

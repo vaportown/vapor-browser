@@ -227,5 +227,60 @@
       "items": [],
       "pageMatchesMailbox": false
     }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "groupChat": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "senderName": "",
+            "text": "Release notes",
+            "timeLabel": ""
+          },
+          "mailbox": "personal",
+          "participants": [],
+          "threadId": "2-abc123",
+          "threadUrn": "urn:li:messagingThread:2-abc123",
+          "title": "Ada",
+          "unread": true,
+          "unreadCount": 1,
+          "url": "https://www.linkedin.com/messaging/thread/2-abc123/"
+        }
+      ],
+      "mailbox": "personal"
+    },
+    "mode": "project_dom",
+    "name": "visible_personal_inbox",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "snippet": "Release notes",
+          "threadId": "2-abc123",
+          "title": "Ada",
+          "unread": true,
+          "unreadCount": 1
+        }
+      ],
+      "pageMatchesMailbox": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_dm_inbox_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_inbox_rows",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatchesMailbox": true
+    }
   }
 ]

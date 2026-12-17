@@ -44,8 +44,8 @@
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.7 candidate, scripts/test-cli-output.py passed at 262,144 bytes, one byte above the limit, and with multibyte text. It compared saved replies with the inputs, tested invalid paths and failed writes after clear, and verified errors for 503, 204, and 202 plus the final ping. The same disposable fixture reported an incomplete feature response without changing the saved JSON checks. WebKitEngine.logs clears the buffer before it returns the entries.",
-    "fingerprint": "dcffc745d0832c57ae9368d7f9548b8cf46726cef5e6084aecfb562656c7a0ec"
+    "evidence": "Vapor Browser 0.13.0 build 60. scripts/test-cli-output.py passed at 262144 bytes, one byte over, and with a long title, a missing output path, and write failures. Compared private files and previews with the source JSON. WebKitEngine.logs clears the buffer before returning the entries to the CLI.",
+    "fingerprint": "50882bd16030c771bbc667460c0b787e7f384c0a85e8bd34d84bd20c2a68f35d"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.5 tree, 38 AgentSetupTests and 10 SnapshotTests passed. The packaged skill matches SKILL.md. Disposable custom and default homes for Claude Code, Codex, and Antigravity preserved local edits and linked files through previews, upgrade from the 0.12.4 skill, installation, and removal. The skill distinguishes conditional sign-in from tab sharing.",
-    "fingerprint": "9a848f8ffcbae285da002e18d29f8211e093afa8f5a2e27b6c261a4f59f140b6"
+    "evidence": "Vapor Browser 0.13.0 build 60. AgentSetupTests (38) and SnapshotTests (10) passed. Checked dry runs, marked blocks, always_on, previous paths, edited files, hard links, and directory links in temporary homes. The embedded skill matches SKILL.md, SHA-256 3552dcd9413752e873e157818aec32d7a2c485625ac28adb59dff1529adf485c.",
+    "fingerprint": "118f1a6a6b154e7ce768a06ee64ec847533ac1795bac68408729f9470059d34d"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -98,8 +98,8 @@
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "McpDispatcherTests passed. The README table, FAQ and catalog agree on all 29 names. I compared the names and schemas by retrieving tools/list over stdio and POST /mcp, exercised separate ephemeral tabs with snapshot and click, then verified reads, ordering, and a write boundary on the daemon and standalone WebKit transports.",
-    "fingerprint": "e1a7287f617010da0c5a00c40cadb6386f2445375c2805f6e598b99172d8559a"
+    "evidence": "Vapor Browser 0.13.0 build 60. All 16 McpDispatcherTests passed. The README table matches all 30 canonical tool names, including browser_op_health. The loopback site and daemon tests compared tools/list and health through stdio and POST /mcp and exercised both screenshot paths.",
+    "fingerprint": "bb50cec4b2d903b3d54eb7d2c8a2574ace2653883eb79cb7098aa46a1ebd90ed"
   },
   "browser.update-idle": {
     "assessment": "supported",

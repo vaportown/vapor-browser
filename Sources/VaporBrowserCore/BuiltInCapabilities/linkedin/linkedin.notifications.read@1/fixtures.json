@@ -224,5 +224,62 @@
       ],
       "pageMatches": true
     }
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/vnd.linkedin.normalized+json+2.1",
+        "x-restli-protocol-version": "2.0.0"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/voyager/api/voyagerIdentityDashNotificationCards?q=notifications&count=10"
+    },
+    "mode": "build_fetch",
+    "name": "request_notifications",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "origin": "https://www.linkedin.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "items": []
+      }
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxItems": 10,
+      "unreadOnly": false
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/voyagerIdentityDashNotificationCards?q=notifications&count=10"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_notifications_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_notification_rows",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "containerFound": true
+    }
   }
 ]

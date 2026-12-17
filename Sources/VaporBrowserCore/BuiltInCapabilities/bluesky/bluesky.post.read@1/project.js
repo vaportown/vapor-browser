@@ -356,7 +356,7 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true) {
       return { ok: false, reason: "Missing Bluesky postThreadScreen container in DOM payload." };
     }
     const pathname = decodePathname(dom.pathname || "").toLowerCase();
@@ -367,8 +367,13 @@ export function transform(envelope) {
     if (dom.notFound === true) {
       return { ok: false, reason: "Requested Bluesky post was deleted or not found." };
     }
-    if (!dom.anchor || typeof dom.anchor !== "object") {
+    if (!dom.anchor || typeof dom.anchor !== "object" || !(dom.anchor.authorHandle || dom.anchor.rkey || dom.anchor.text)) {
       return { ok: false, reason: "Missing anchor post item in Bluesky thread DOM payload." };
+    }
+    const anchorHandle = String(dom.anchor.authorHandle || "").toLowerCase();
+    if ((dom.anchor.rkey && dom.anchor.rkey !== wantedRkey) ||
+        (anchorHandle && !wantedActor.startsWith("did:") && anchorHandle !== wantedActor.toLowerCase())) {
+      return { ok: false, reason: "Bluesky anchor does not match the requested post." };
     }
     const toDomPost = (raw, fallbackHandle, fallbackDid, fallbackRkey) => {
       const obj = (raw && typeof raw === "object") ? raw : {};

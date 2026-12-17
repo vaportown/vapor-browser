@@ -306,7 +306,7 @@ function liUnwrapDom(payload) {
   if (mode === 'verify_readback') {
     const dom = liUnwrapDom(envelope && envelope.payload);
     const err = liClean(dom.errorAlert);
-    const confirmed = dom.composerOpen === false || dom.successToast === true;
+    const confirmed = dom.composerOpen === false && dom.successToast === true;
     if (confirmed && !err) {
       return { status: 'applied', output: { postUrn, text } };
     }
@@ -316,7 +316,7 @@ function liUnwrapDom(payload) {
     if (err) {
       return { status: 'unknown', output: null, reason: err };
     }
-    return { status: 'unknown', output: null, reason: 'Repost dialog remained open after submit.' };
+    return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm the repost.' };
   }
 
   return { ok: false, reason: 'Unsupported mode ' + mode };

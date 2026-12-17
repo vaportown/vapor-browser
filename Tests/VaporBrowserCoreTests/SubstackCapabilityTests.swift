@@ -15,7 +15,8 @@ final class SubstackCapabilityTests: XCTestCase {
         return SiteCapabilityStore(
             capabilitiesRootURL: directory.appendingPathComponent("capabilities"),
             historyStore: BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite")),
-            builtInPackages: [package]
+            builtInPackages: [package],
+            pacing: .testing
         )
     }
 
@@ -121,7 +122,7 @@ final class SubstackCapabilityTests: XCTestCase {
             payload["observedViewerHandle"] = payload["viewer"]
             await driver.configureReadFaults(
                 webMcpOutcome: .nilOutput, networkTapExchanges: [],
-                warmFetchResponse: WarmFetchResponse(status: 403, mimeType: "application/json", body: "{}"),
+                warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}"),
                 uiMacroSlice: .object(payload)
             )
             let result = try await store.run(request: CapabilityRunRequest(

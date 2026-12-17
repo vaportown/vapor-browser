@@ -81,5 +81,66 @@
         "toastText": "Whoops! You already said that."
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created quote post or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialogOpen": false,
+        "toastStatusUrl": "",
+        "toastText": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_error",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "Something went wrong.",
+        "dialogOpen": false,
+        "toastStatusUrl": "https://x.com/builder_a/status/1900100200300400888",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created quote post or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unrelated_notification_links_to_post",
+    "params": {
+      "text": "Worth reading.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialogOpen": false,
+        "toastStatusUrl": "https://x.com/other/status/1900100200300400888",
+        "toastText": "Someone liked a post"
+      }
+    }
   }
 ]

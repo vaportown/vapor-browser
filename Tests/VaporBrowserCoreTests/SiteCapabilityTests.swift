@@ -159,7 +159,7 @@ final class SiteCapabilityTests: XCTestCase {
         let store = SiteCapabilityStore(
             capabilitiesRootURL: capRoot,
             historyStore: BrowserHistoryStore(databaseURL: dbURL),
-            builtInPackages: [builtInBaseline]
+            builtInPackages: []
         )
 
         do {
@@ -227,7 +227,18 @@ final class SiteCapabilityTests: XCTestCase {
             XCTAssertEqual(perms.map { $0 & 0o777 }, 0o600, "Unexpected permissions on \(filename)")
         }
 
-        // User package overrides built-in package with matching CapabilityId.
+        let bundled = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("bundled", isDirectory: true),
+            historyStore: BrowserHistoryStore(databaseURL: dbURL),
+            builtInPackages: [builtInBaseline]
+        )
+        do {
+            _ = try await bundled.install(package: goodPackage)
+            XCTFail("A personal install replaced the bundled operation")
+        } catch is SiteCapabilityProblem {}
+        let original = try await bundled.inspect(id: capId)
+        XCTAssertEqual(original, builtInBaseline)
+
         let listed = try await store.list(domain: "x")
         XCTAssertEqual(listed.count, 1)
         XCTAssertEqual(listed.first?.source, .userInstalled)
@@ -320,6 +331,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: history,
             builtInPackages: [pkg],
+            pacing: .testing,
             transformEvaluator: evaluator
         )
 
@@ -346,9 +358,9 @@ final class SiteCapabilityTests: XCTestCase {
                 ),
             ],
             warmFetchResponse: WarmFetchResponse(
-                status: 503,
+                status: 200,
                 mimeType: "application/json",
-                body: #"{"error":"overloaded"}"#
+                body: #"{"renamed":[]}"#
             ),
             uiMacroSlice: .object([
                 "cards": .array([
@@ -471,6 +483,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
             builtInPackages: [pkg],
+            pacing: .testing,
             transformEvaluator: { _, env in
                 .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
             }
@@ -629,6 +642,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
             builtInPackages: [pkg],
+            pacing: .testing,
             transformEvaluator: { _, envelope in
                 switch envelope["mode"]?.stringValue {
                 case "build_fetch":
@@ -787,6 +801,7 @@ final class SiteCapabilityTests: XCTestCase {
             nowMs: 2_300
         )
         let plan2Id = try XCTUnwrap(plan2Receipt.planId)
+        let beforeFencedAttempt = await driver.counters()
 
         do {
             _ = try await store.confirm(
@@ -804,6 +819,7 @@ final class SiteCapabilityTests: XCTestCase {
         }
         let afterFencedAttempt = await driver.counters()
         XCTAssertEqual(afterFencedAttempt.warmFetchCalls, 1)
+        XCTAssertEqual(afterFencedAttempt.acquiredTabs, beforeFencedAttempt.acquiredTabs)
 
         // Cancelling an indeterminate write without readback is forbidden.
         do {
@@ -906,6 +922,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: capsURL,
             historyStore: BrowserHistoryStore(databaseURL: dbURL),
             builtInPackages: [readPkg, writePkg],
+            pacing: .testing,
             transformEvaluator: evaluator
         )
 
@@ -941,6 +958,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: capsURL,
             historyStore: BrowserHistoryStore(databaseURL: dbURL),
             builtInPackages: [readPkg, writePkg],
+            pacing: .testing,
             transformEvaluator: evaluator
         )
 
@@ -990,6 +1008,7 @@ final class SiteCapabilityTests: XCTestCase {
                 capabilitiesRootURL: capsURL,
                 historyStore: BrowserHistoryStore(databaseURL: dbURL),
                 builtInPackages: [readPkg, writePkg],
+                pacing: .testing,
                 transformEvaluator: evaluator
             )
             let observed = try await independentStore.run(
@@ -1030,6 +1049,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: capsURL,
             historyStore: BrowserHistoryStore(databaseURL: dbURL),
             builtInPackages: [readPkg, writePkg],
+            pacing: .testing,
             transformEvaluator: evaluator
         )
 
@@ -1267,6 +1287,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: capsRoot,
             historyStore: historyStore,
             builtInPackages: [readPkg, writePkg],
+            pacing: .testing,
             transformEvaluator: fastEvaluator
         )
 
@@ -1559,6 +1580,7 @@ final class SiteCapabilityTests: XCTestCase {
                             capabilitiesRootURL: capsRoot,
                             historyStore: historyStore,
                             builtInPackages: [readPkg, writePkg],
+                            pacing: .testing,
                             transformEvaluator: fastEvaluator
                         )
                     }
@@ -1619,6 +1641,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
             builtInPackages: [readPkg, writePkg],
+            pacing: .testing,
             transformEvaluator: { _, env in
                 switch env["mode"]?.stringValue {
                 case "project_network":
@@ -1657,7 +1680,7 @@ final class SiteCapabilityTests: XCTestCase {
                     responseBody: #"{"poisoned":true}"#
                 ),
             ],
-            warmFetchResponse: WarmFetchResponse(status: 500, mimeType: "application/json", body: "{}"),
+            warmFetchResponse: WarmFetchResponse(status: 404, mimeType: "application/json", body: "{}"),
             uiMacroSlice: .object(["ok": .bool(true)])
         )
         let readReceipt = try await store.run(
@@ -1734,7 +1757,8 @@ final class SiteCapabilityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: workspace) }
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
-            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            pacing: .testing
         )
         let gsc = BuiltInCapabilities.gscPerformanceQueriesV1
 
@@ -1800,7 +1824,8 @@ final class SiteCapabilityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: workspace) }
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
-            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            pacing: .testing
         )
         let apiCap = try CapabilityPackage(
             manifest: CapabilityManifest(
@@ -1958,7 +1983,8 @@ final class SiteCapabilityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: workspace) }
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
-            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite"))
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            pacing: .testing
         )
         let ahrefs = BuiltInCapabilities.ahrefsKeywordsOverviewV1
 
@@ -2230,6 +2256,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
             builtInPackages: [mirrorPkg],
+            pacing: .testing,
             transformEvaluator: { _, input in
                 switch input["mode"]?.stringValue {
                 case "build_fetch":
@@ -2490,6 +2517,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
             builtInPackages: [composePkg],
+            pacing: .testing,
             transformEvaluator: { _, _ in
                 .object(["status": .string("applied"), "output": .object(["ok": .bool(true)])])
             }
@@ -2576,7 +2604,8 @@ final class SiteCapabilityTests: XCTestCase {
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
-            builtInPackages: [deletePkg]
+            builtInPackages: [deletePkg],
+            pacing: .testing
         )
         let driver = SimulatedCapabilityHostDriver(
             snapshot: ViewerSubjectSnapshot(
@@ -3150,7 +3179,8 @@ final class SiteCapabilityTests: XCTestCase {
         let store1 = SiteCapabilityStore(
             capabilitiesRootURL: dir.appendingPathComponent("caps-1", isDirectory: true),
             historyStore: historyStore1,
-            builtInPackages: [pkg]
+            builtInPackages: [pkg],
+            pacing: .testing
         )
         let driver1 = SimulatedCapabilityHostDriver(snapshot: makeSnapshot())
         await driver1.configureWriteFaults(
@@ -3203,6 +3233,7 @@ final class SiteCapabilityTests: XCTestCase {
             capabilitiesRootURL: dir.appendingPathComponent("caps-toctou", isDirectory: true),
             historyStore: historyStore,
             builtInPackages: [pkg],
+            pacing: .testing,
             transformEvaluator: fastPreflightEvaluator
         )
         let driver = SimulatedCapabilityHostDriver(snapshot: makeSnapshot())
@@ -4053,7 +4084,8 @@ final class SiteCapabilityTests: XCTestCase {
         let historyStore = BrowserHistoryStore(databaseURL: tempDir.appendingPathComponent("history.sqlite"))
         let store = SiteCapabilityStore(
             capabilitiesRootURL: tempDir.appendingPathComponent("capabilities", isDirectory: true),
-            historyStore: historyStore
+            historyStore: historyStore,
+            pacing: .testing
         )
         let allDm = try await store.list(domain: nil, archetype: "social.dm")
         XCTAssertEqual(allDm.count, 7)
@@ -4203,7 +4235,8 @@ final class SiteCapabilityTests: XCTestCase {
         let customStore = SiteCapabilityStore(
             capabilitiesRootURL: tempDir.appendingPathComponent("capabilities2", isDirectory: true),
             historyStore: historyStore,
-            builtInPackages: [customPkg]
+            builtInPackages: [customPkg],
+            pacing: .testing
         )
         let driver = SimulatedCapabilityHostDriver(
             snapshot: ViewerSubjectSnapshot(
@@ -4413,7 +4446,8 @@ final class SiteCapabilityTests: XCTestCase {
         let historyStore = BrowserHistoryStore(databaseURL: tempDir.appendingPathComponent("history.sqlite"))
         let store = SiteCapabilityStore(
             capabilitiesRootURL: tempDir.appendingPathComponent("capabilities", isDirectory: true),
-            historyStore: historyStore
+            historyStore: historyStore,
+            pacing: .testing
         )
 
         // 1. All social graph capabilities are discoverable under the `social.graph` archetype prefix.
@@ -4860,7 +4894,8 @@ final class SiteCapabilityTests: XCTestCase {
         let historyStore = BrowserHistoryStore(databaseURL: tempDir.appendingPathComponent("history.sqlite"))
         let store = SiteCapabilityStore(
             capabilitiesRootURL: tempDir.appendingPathComponent("capabilities", isDirectory: true),
-            historyStore: historyStore
+            historyStore: historyStore,
+            pacing: .testing
         )
 
         // 1. Archetype discovery for analytics, saved, and org posts.
@@ -6095,12 +6130,19 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         return networkTapExchanges
     }
 
+    private var discoveryStop: CapabilityHTTPStop?
+
+    func setDiscoveryStop(_ stop: CapabilityHTTPStop) {
+        discoveryStop = stop
+    }
+
     func discoverGraphQLQueryId(
         tabId: String,
         operationName: String,
         bundleGlobals: [String]
     ) async throws -> String? {
-        nil
+        if let discoveryStop { throw discoveryStop }
+        return nil
     }
 
     func executeWarmFetch(

@@ -75,7 +75,7 @@ public struct EngramWritePlan: Codable, Equatable, Sendable {
 public enum EngramWritePhase: String, Codable, Sendable {
     case prepared, approved, cancelled, dispatched, indeterminate, settled
 
-    fileprivate var needsReadback: Bool { self == .dispatched || self == .indeterminate }
+    var needsReadback: Bool { self == .dispatched || self == .indeterminate }
 }
 
 public enum EngramReadback: Sendable {
@@ -167,7 +167,7 @@ public struct EngramLedger: Sendable {
         }
     }
 
-    private func hasUnresolvedWrite(in scope: EngramWriteScope) -> Bool {
+    func hasUnresolvedWrite(in scope: EngramWriteScope) -> Bool {
         let fence = Fence(scope)
         return entries.values.contains { $0.phase.needsReadback && Fence($0.plan.scope) == fence }
     }

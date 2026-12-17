@@ -75,5 +75,28 @@
         "toastText": "Your posts were sent"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky thread composer closed, but neither a confirmation toast nor a matching post on the feed was observed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "matchedRkey": "",
+        "modalStillOpen": false,
+        "onBskyOrigin": true,
+        "successToast": ""
+      }
+    }
   }
 ]

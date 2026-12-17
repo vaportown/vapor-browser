@@ -120,7 +120,7 @@ export function transform(envelope) {
       }
     }
 
-    if (!foundContainer) {
+    if (!foundContainer || (inspectedCount && !queries.length)) {
       return { ok: false, reason: "Missing Search Console query rows container in network payload." };
     }
 
@@ -167,6 +167,9 @@ export function transform(envelope) {
       });
     }
 
+    if (dom.rows.length && !queries.length) {
+      return { ok: false, reason: "Search Console returned unrecognized query rows." };
+    }
     return {
       ok: true,
       inspectedCount: dom.rows.length,

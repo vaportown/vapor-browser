@@ -223,7 +223,7 @@ export function transform(envelope) {
         reason: 'LinkedIn rejected the follow invitation: ' + errorAlert
       };
     }
-    if (modalClosed || successToast) {
+    if (modalClosed && successToast) {
       return {
         status: 'applied',
         output: {
@@ -236,7 +236,7 @@ export function transform(envelope) {
     return {
       status: 'unknown',
       output: null,
-      reason: 'Invite dialog remained open without confirmation toast.'
+      reason: 'LinkedIn did not confirm the follow invitation.'
     };
   }
 

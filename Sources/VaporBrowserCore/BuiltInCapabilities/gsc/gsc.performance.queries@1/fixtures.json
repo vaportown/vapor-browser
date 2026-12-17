@@ -105,5 +105,48 @@
         ]
       ]
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Search Console query rows container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxRows": 25
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://search.google.com/search-console/performance/search-analytics/data"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Query column header not found in Search Console DOM table."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_report_headers",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "headers": [
+        "Top pages",
+        "Clicks"
+      ],
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ]
+    }
   }
 ]

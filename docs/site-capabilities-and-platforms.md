@@ -10,6 +10,7 @@ Every site capability (`<domain>.<resource>.<verb>@<major>`) executes against a 
 
 ```text
 CLI or MCP call (`vapor-browser op run <id> --profile <name>`)
+  -> Return a matching receipt or reserve one site operation for this profile
   -> SQLite WAL receipt claim (`key`, canonical request signature)
   -> Tab acquisition + `ViewerSubjectParity` probe (cookie hash, handle, SSO origin check)
   -> Rung 0:  W3C WebMCP (`navigator.modelContext`)
@@ -24,6 +25,84 @@ Two invariants govern fallback across every site:
 
 - **Monotonic read bailout (`ReadOnlyBailout`):** Read capabilities (`safety: "read"`) descend in strict order from Rung 0 through Rung 2 up to `--max-rung`, recording `rungUsed`, `degradedFrom`, and `inspectedCount`.
 - **Single-transport confirmed writes (`ConfirmedWriteSafety`):** Write capabilities (`safety: "write_confirmed"`) prepare a 15-minute `EngramWritePlan`, verify live origin and subject parity before dispatch, fence concurrent unsettled writes per `(origin, subject, capability)` in `EngramLedger`, select one transport, refuse fallback retries once dispatch starts, and require `verify_readback` (`applied`, `absent`, or `unknown`).
+
+## Check a pause or a failing integration
+
+Use one named profile for Instagram and Threads to keep their sessions together. Sign in to each site when it asks. Check the selected viewer on each site before continuing.
+
+```sh
+vapor-browser op health --profile instagram
+vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
+vapor-browser op run threads.profile.read@1 --profile instagram --params '{"handle":"threads"}'
+```
+
+### When to wait
+
+Vapor Browser runs one site operation at a time per profile and registrable domain on this Mac. Instagram, threads.com, and threads.net share a limit. The two sites keep separate results and cookies. Another caller gets a busy response while the first caller holds the lock.
+
+A viewer probe can link a verified handle or subject across profiles. The first probe in a new profile can open a tab before Browser recognizes that viewer. Instagram and Threads do not supply a verified viewer ID to these reads. A profile you visit identifies the target, so Browser never treats it as the signed-in viewer.
+
+The limit covers reads, preparation, confirmation, reconciliation, and automatic capture scrolling. Manual browsing and direct tab commands have separate controls. Keep using the same profile and wait out a pause.
+
+| Result | Next action |
+| --- | --- |
+| An operation finished | Browser waits at least two seconds between operations, or five seconds after confirmation. Automated page steps start at least 500 ms apart. |
+| Another operation holds the lock | Wait for it to finish. The busy caller can reuse its key. |
+| Service or execution failure | Wait at least 30 seconds. |
+| Rate limit, sign-in, exhausted read paths, or uncertain write | Wait at least 60 seconds. Resolve any sign-in or write uncertainty before continuing. |
+| Repeated errors | The delay doubles up to 30 minutes. A longer `Retry-After` takes precedence. |
+
+A refusal ends the attempt, including a recognized API error inside HTTP 200. Browser can try a different read path when a projection rejects the response. A write uses one transport. If its result is `unknown`, verify the effect on the site. Record conclusive evidence with `op confirm <planId> --reconcile applied` or `--reconcile absent`. Leave the plan pending when the evidence is inconclusive.
+
+Choose a 64-character hexadecimal `--key` before a read. After an interruption, repeat the command with the same key, parameters, profile, and subject plus `--recover`. Recovery checks the receipt without visiting the site. A replay adds no health sample.
+
+### Read the health report
+
+`op health --profile <name>` and `browser_op_health` return up to 128 recent groups. Each group covers one site, operation, revision, and phase. The local history database keeps the last 100 observations per group for up to 31 days, with an overall cap of 8,192. An empty list means the profile has no recent observations.
+
+| Field | Meaning |
+| --- | --- |
+| `retryAfterMs` | Remaining wait for this profile and site when you requested the report. Zero means the deadline passed. An active operation can hold the lock. |
+| `successRate` | `successes / attempts`, from 0 to 1. Sign-in, wrong viewer, unavailable content, and cancellation do not count as attempts. The field is absent with no attempts. |
+| `phase` | A prepared plan, a confirmation, and a reconciliation have separate results. Automatic capture records the scroll result separately. |
+| `lastSuccessAtMs`, `lastFailureAtMs` | Most recent success and failure in the window, measured from the Unix epoch in milliseconds. |
+| `degraded` | Results with a failed earlier read path. Check `rungUsed` and `degradedFrom` in the receipt. |
+| `drift` | Reads that exhausted the eligible paths. Check a fixture before attributing the failure to a site change. |
+| `rejectedProjections` | Rejections by read path, including cases where a later path succeeded. |
+| `changedInputs` | Rejections with an unfamiliar structure after a previous success on the same path. |
+
+Browser compares bounded digests of field names and types. The network comparison samples the last response body. A different structure can reflect an optional field or an empty list. Health samples omit page values, request parameters, and viewer identifiers. The rate limiter keeps separate digests for viewer matching.
+
+## Repair a read
+
+Export a bundled read into a new directory. Save the `revisionDigest` printed by the command.
+
+```sh
+vapor-browser op export threads.profile.read@1 --out ./profile-read
+```
+
+For a local example, duplicate the `profile` case in `fixtures.json` and append it with a distinct name. In the copy, rename `rawPayload.description` to `rawPayload.bio`. Keep the expected result. Run this test and check that the new case fails.
+
+```sh
+vapor-browser op test --dir ./profile-read
+```
+
+In `project.js`, replace `clean(page.description)` with `clean(page.description ?? page.bio)`. Run the test again. When every case passes, use the revision from the export.
+
+```sh
+vapor-browser op repair ./profile-read --base <revisionDigest-from-export>
+vapor-browser op inspect threads.profile.read@1
+```
+
+A repair applies to this Browser installation across profiles. It changes the offline JavaScript projection. Browser keeps the bundled page steps, request builder, origins, and sign-in checks. A change to those rules or to a write requires a reviewed package update. Keep the manifest and every prior test case intact. Use synthetic fixtures without page text, personal details, or credentials.
+
+Browser checks that the prior projector fails at least one added case and the replacement passes them all. If the active revision changed during editing, export it again and reapply the change. To roll back, pass the revision printed by `op repair`.
+
+```sh
+vapor-browser op restore threads.profile.read@1 --base <revisionDigest-from-repair>
+```
+
+Use `op export <id> --bundled --out <new-directory>` to compare with the shipped files. When the bundled operation or its fixtures change, Browser stops using the local repair. Follow the restore command in the error, then retest before applying a new repair.
 
 ## Scaling across web and social sites
 
@@ -60,9 +139,11 @@ vapor-browser op install --dir ./caps/stripe-invoices
 
 The daemon scrubs every captured URL (removing credentials and redacting sensitive query keys and JWTs) and recursively redacts sensitive JSON fields before returning a `CapabilityCaptureSnapshot`. The CLI runs `SiteCapabilityCompiler` locally so the daemon never writes caller-chosen paths. Every scaffolded package includes positive, empty-match, and schema-drift fixtures graded offline inside `CQuickJS`.
 
-### Bundled 3-file catalog and site expansion roadmap
+### Package storage
 
-Starter built-in capabilities ship in the same 3-file package layout (`manifest.json`, `project.js`, and `fixtures.json`) as user-installed capabilities, stored under `Sources/VaporBrowserCore/BuiltInCapabilities/<domain>/<capability-id>/`, indexed by `catalog.json`, and bundled into `VaporBrowser.app/Contents/Resources/BuiltInCapabilities`. User and project overrides install under `~/.config/vapor-browser/capabilities/<domain>/<capability-id>/`.
+The app ships `manifest.json`, `project.js`, and `fixtures.json` for each operation in `Sources/VaporBrowserCore/BuiltInCapabilities`. The catalog lists the package IDs. Keep personal source files in a directory you control. Use a distinct ID for a personal package and run `op install --dir <directory>` after each edit.
+
+Browser saves a verified snapshot under `~/.config/vapor-browser/capabilities/<domain>/<capability-id>/`. It switches versions with an atomic rename. If Browser reports that local files predate verification, inspect the three files and reinstall personal packages from that directory. For a bundled ID, keep a copy of your edits and use the restore command from the error.
 
 ### Social platform matrix and modeling precedents
 

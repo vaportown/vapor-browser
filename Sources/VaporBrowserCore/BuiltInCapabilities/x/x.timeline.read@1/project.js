@@ -439,7 +439,7 @@ function inspectItemContent(itemContent, parentPromoted, state) {
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -520,6 +520,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToHandle: inReplyToHandleStr
     });
   }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
+  }
   return {
     ok: true,
     inspectedCount: payload.articles.length,
@@ -582,6 +585,18 @@ function interleaveRecords(primary, secondary) {
   return out;
 }
 
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === "TimelineTimelineCursor");
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === "TimelineTerminateTimeline" || i.type === "TimelineClearCache" || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
+}
+
 export function transform(envelope) {
   if (!envelope || typeof envelope !== "object") {
     return { ok: false, reason: "Invalid transform envelope." };
@@ -595,7 +610,7 @@ export function transform(envelope) {
     const containerExchanges = [];
     for (const ex of exchanges) {
       const instructions = findTimelineInstructions(ex.body);
-      if (instructions) {
+      if (instructions && recognizesInstructions(instructions)) {
         containerExchanges.push({
           feed: classifyTimelineFeed(ex.url),
           instructions

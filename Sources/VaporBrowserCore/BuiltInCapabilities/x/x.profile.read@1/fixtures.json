@@ -240,5 +240,182 @@
         "url": "https://x.com/i/api/1.1/hashflags.json"
       }
     ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [],
+      "profile": {
+        "avatarUrl": null,
+        "bannerUrl": null,
+        "bio": "",
+        "blueVerified": false,
+        "createdAt": "",
+        "followersCount": 1500,
+        "followingCount": 0,
+        "handle": "Ada_Dev",
+        "id": null,
+        "location": null,
+        "mediaPostCount": 0,
+        "name": "Ada",
+        "permalink": "https://x.com/Ada_Dev",
+        "pinnedTweetId": null,
+        "postCount": 0,
+        "verified": false,
+        "website": null
+      },
+      "tab": "posts"
+    },
+    "mode": "project_dom",
+    "name": "visible_profile_without_posts",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "profile": {
+        "followersCount": "1.5K",
+        "handle": "Ada_Dev",
+        "name": "Ada"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X profile handle does not match the requested profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_profile_handle",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "profile": {
+        "handle": "other_dev",
+        "name": "Other"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X profile handle does not match the requested profile."
+    },
+    "mode": "project_dom",
+    "name": "missing_profile_handle",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "profile": {
+        "name": "Ada"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X profile response does not match the requested profile."
+    },
+    "mode": "project_network",
+    "name": "different_handle_with_timeline",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "core": {
+                  "name": "Ada",
+                  "screen_name": "other_user"
+                },
+                "rest_id": "101"
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/UserByScreenName"
+      },
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "rest_id": "101",
+                "timeline": {
+                  "timeline": {
+                    "instructions": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/UserOriginalsTimeline"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X profile response does not match the requested profile."
+    },
+    "mode": "project_network",
+    "name": "different_user_id_in_timeline",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "core": {
+                  "name": "Ada",
+                  "screen_name": "ada_dev"
+                },
+                "rest_id": "101"
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/UserByScreenName"
+      },
+      {
+        "body": {
+          "data": {
+            "user": {
+              "result": {
+                "rest_id": "202",
+                "timeline": {
+                  "timeline": {
+                    "instructions": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc/UserOriginalsTimeline"
+      }
+    ]
   }
 ]

@@ -591,10 +591,9 @@ export function transform(envelope) {
       };
     }
     const toastText = typeof dom.toastText === "string" ? dom.toastText : "";
-    const currentPath = typeof dom.currentPath === "string" ? dom.currentPath : "";
-    const navigatedAway = dom.tweetStillPresent === false && currentPath.length > 0 && !currentPath.includes("/status/" + tweetId);
-    const deletedToast = /your post was deleted|post was deleted/i.test(toastText);
-    if (deletedToast || dom.deletedNotice === true || dom.tweetStillPresent === false || navigatedAway) {
+    const deletedToast = /\b(?:your )?post was deleted\b/i.test(toastText);
+    if (dom.tweetStillPresent === false && deletedToast) {
+      if (errorText) return { status: "unknown", output: null, reason: errorText };
       return {
         status: "applied",
         output: {

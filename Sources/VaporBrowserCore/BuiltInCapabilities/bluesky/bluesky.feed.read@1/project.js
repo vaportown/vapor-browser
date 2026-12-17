@@ -307,7 +307,7 @@ export function transform(envelope) {
       }
     }
 
-    if (!matchedFeedContainer) {
+    if (!matchedFeedContainer || (inspectedCount && !items.length)) {
       return {
         ok: false,
         reason: wantedActor
@@ -337,16 +337,18 @@ export function transform(envelope) {
     const pathname = decodePathname(dom.pathname || "").toLowerCase();
     if (wantedActor) {
       const expectedPrefix = "/profile/" + wantedActor.toLowerCase();
-      if (pathname !== expectedPrefix && !pathname.startsWith(expectedPrefix + "/")) {
+      if (pathname !== expectedPrefix && pathname !== expectedPrefix + "/") {
         return { ok: false, reason: "Bluesky tab pathname does not match requested profile " + wantedActor + "." };
       }
+    } else if (pathname !== "/") {
+      return { ok: false, reason: "Bluesky tab pathname does not match the home feed." };
     } else if (dom.signedOut === true && (!Array.isArray(dom.items) || dom.items.length === 0)) {
       return { ok: false, reason: "Bluesky home feed requires a signed-in profile." };
     }
-    if (dom.containerFound === false) {
+    if (dom.containerFound !== true || !Array.isArray(dom.items)) {
       return { ok: false, reason: "Missing Bluesky feed container in DOM payload." };
     }
-    const rawItems = Array.isArray(dom.items) ? dom.items : [];
+    const rawItems = dom.items;
     const seen = new Set();
     const items = [];
     for (const raw of rawItems) {
@@ -382,6 +384,9 @@ export function transform(envelope) {
         embedType: null,
         media: []
       });
+    }
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: "Missing Bluesky feed container in DOM payload." };
     }
     return {
       ok: true,

@@ -112,5 +112,82 @@
       "containerFound": true,
       "notifications": []
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X NotificationsTimeline container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "filter": "all",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/n1/NotificationsTimeline"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X notifications container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "missing_notification_rows",
+    "params": {},
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "filter": "all",
+      "items": [
+        {
+          "actors": [
+            {
+              "handle": "ada_dev",
+              "name": "Ada"
+            }
+          ],
+          "id": "n1",
+          "kind": "like",
+          "message": "Ada liked your post",
+          "post": null,
+          "targetTweetId": null,
+          "timestampMs": null,
+          "url": null
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "visible_notification",
+    "params": {},
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true,
+      "notifications": [
+        {
+          "actors": [
+            {
+              "handle": "ada_dev",
+              "name": "Ada"
+            }
+          ],
+          "id": "n1",
+          "message": "Ada liked your post"
+        }
+      ]
+    }
   }
 ]

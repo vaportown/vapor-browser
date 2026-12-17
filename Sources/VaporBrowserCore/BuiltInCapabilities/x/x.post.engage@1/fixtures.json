@@ -101,5 +101,46 @@
         "tweetFound": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "error_despite_like_state",
+    "params": {
+      "action": "like",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bookmarked": false,
+        "errorText": "Something went wrong.",
+        "liked": true,
+        "reposted": false,
+        "tweetFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Engagement state transition for 'unlike' was not observed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "missing_like_controls",
+    "params": {
+      "action": "unlike",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "liked": null,
+        "tweetFound": true
+      }
+    }
   }
 ]

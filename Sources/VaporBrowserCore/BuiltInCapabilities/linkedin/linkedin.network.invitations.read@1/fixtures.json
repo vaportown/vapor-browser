@@ -69,5 +69,18 @@
       "items": [],
       "pageMatches": false
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_invitations_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_invitations",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatches": true
+    }
   }
 ]

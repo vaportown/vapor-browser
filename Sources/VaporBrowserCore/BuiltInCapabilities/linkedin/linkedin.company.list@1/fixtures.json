@@ -69,5 +69,68 @@
         "url": "https://www.linkedin.com/voyager/api/organization/companies?q=admin&count=50"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/vnd.linkedin.normalized+json+2.1",
+        "x-restli-protocol-version": "2.0.0"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/voyager/api/organization/companies?q=admin&count=10"
+    },
+    "mode": "build_fetch",
+    "name": "request_administered_companies",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "origin": "https://www.linkedin.com"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "adminUrl": "https://www.linkedin.com/company/12345/admin/dashboard/",
+          "companyId": "12345",
+          "eligibleForInviteToFollow": null,
+          "followerCount": null,
+          "name": "Example Labs",
+          "slug": "",
+          "staffCount": null,
+          "url": "https://www.linkedin.com/company/12345/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "visible_admin_link",
+    "params": {},
+    "rawPayload": {
+      "items": [
+        {
+          "companyId": "12345",
+          "name": "Example Labs"
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_company_list_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_company_id",
+    "params": {},
+    "rawPayload": {
+      "items": [
+        {
+          "companyId": "abc"
+        }
+      ]
+    }
   }
 ]

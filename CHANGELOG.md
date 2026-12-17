@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.0
+
+- Run one site operation at a time per profile and site. Instagram and Threads share a limit when you use the same profile. Browser spaces calls, pauses after errors, and honors longer waits from the site.
+- Run `vapor-browser op health --profile <name>` to see recent success rates, failed reads, and retry times for each operation and revision.
+- Repair a bundled read with `op export`, `op test`, and `op repair`. Keep the bundled request rules and tests, add an example that reproduces the failure, and use `op restore` to roll back. Reinstall personal packages saved as three editable files with `op install --dir <directory>`.
+- Read tappable Threads profile headings and Instagram post captions that match the visible author and permalink. Site operations reject unrelated results and ambiguous write confirmations.
+
 ## 0.12.18
 
 - Browser cancels stalled requests in the built-in X and LinkedIn scripts. A timed-out check stops a write before confirmation. If the site may already have accepted it, Browser reports the outcome as unknown and leaves the write alone.

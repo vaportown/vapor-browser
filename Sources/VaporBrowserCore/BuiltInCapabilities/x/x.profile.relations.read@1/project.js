@@ -10,12 +10,14 @@ function toIntOrNull(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.floor(n) : null;
 }
-function extractTimeline(body) {
+function extractTimeline(body, handle) {
   let userResult = body && body.data && body.data.user && body.data.user.result;
   if (userResult && userResult.__typename === 'UserWithVisibilityResults' && userResult.user) {
     userResult = userResult.user;
   }
   if (!userResult || typeof userResult !== 'object') return null;
+  const owner = (userResult.core && userResult.core.screen_name) || (userResult.legacy && userResult.legacy.screen_name);
+  if (owner && cleanHandle(owner).toLowerCase() !== handle.toLowerCase()) return null;
   const tl = (userResult.timeline && userResult.timeline.timeline)
     || (userResult.timeline_v2 && userResult.timeline_v2.timeline);
   if (tl && Array.isArray(tl.instructions)) return tl.instructions;
@@ -52,6 +54,18 @@ const EXPECTED_OPS = {
   verified_followers: '/BlueVerifiedFollowers',
   followers_you_follow: '/FollowersYouKnow'
 };
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === 'TimelineTimelineCursor');
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === 'TimelineTerminateTimeline' || i.type === 'TimelineClearCache' || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
+}
+
 export function transform(envelope) {
   if (!envelope) return { ok: false, reason: 'missing_envelope' };
   const params = envelope.params || {};
@@ -79,8 +93,8 @@ export function transform(envelope) {
       if (!ex || Number(ex.status) !== 200 || !ex.body || typeof ex.body !== 'object') continue;
       const url = String(ex.url || '');
       if (!opPattern.test(url)) continue;
-      const instructions = extractTimeline(ex.body);
-      if (!instructions) continue;
+      const instructions = extractTimeline(ex.body, handle);
+      if (!instructions || !recognizesInstructions(instructions)) continue;
       sawContainer = true;
       for (const instr of instructions) {
         const entries = Array.isArray(instr && instr.entries) ? instr.entries : [];
@@ -125,10 +139,10 @@ export function transform(envelope) {
     if (raw.pageMatches !== true) {
       return { ok: false, reason: 'Active X tab does not match the requested profile relations view.' };
     }
-    if (raw.containerFound !== true) {
+    if (raw.containerFound !== true || !Array.isArray(raw.items)) {
       return { ok: false, reason: 'x_profile_relations_dom_unavailable' };
     }
-    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    const rawItems = raw.items;
     const items = rawItems.map((it) => ({
       id: String((it && it.id) || ''),
       handle: String((it && it.handle) || '').trim(),
@@ -142,6 +156,9 @@ export function transform(envelope) {
       followersCount: toIntOrNull(it && it.followersCount),
       followingCount: toIntOrNull(it && it.followingCount)
     })).filter((it) => it.handle).slice(0, maxItems);
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: 'x_profile_relations_dom_unavailable' };
+    }
     return {
       ok: true,
       inspectedCount: items.length,

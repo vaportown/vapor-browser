@@ -14,7 +14,7 @@ public actor BrowserHistoryStore {
         return home.appendingPathComponent("Library/Application Support/VaporBrowser/History/history.sqlite")
     }
 
-    private let databaseURL: URL
+    let databaseURL: URL
     private var database: HistorySQLite?
     let embedding: @Sendable (String) async -> HistoryVector?
     var indexTask: Task<Void, Never>?

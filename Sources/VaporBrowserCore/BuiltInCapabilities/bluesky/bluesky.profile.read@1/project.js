@@ -280,12 +280,12 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true) {
       return { ok: false, reason: "Missing Bluesky profile container in DOM payload." };
     }
     const pathname = decodePathname(dom.pathname || "").toLowerCase();
     const expected = "/profile/" + wantedActor.toLowerCase();
-    if (pathname !== expected && !pathname.startsWith(expected + "/")) {
+    if (pathname !== expected && pathname !== expected + "/") {
       return { ok: false, reason: "Bluesky tab pathname does not match requested profile " + wantedActor + "." };
     }
     if (dom.notFound === true) {

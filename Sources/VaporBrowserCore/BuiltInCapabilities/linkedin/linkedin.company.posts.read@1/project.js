@@ -25,10 +25,10 @@ export function transform(envelope) {
   if (raw.pageMatches !== true) {
     return { ok: false, reason: 'Active LinkedIn tab is not on the requested company page posts view.' };
   }
-  if (raw.containerFound !== true) {
+  if (raw.containerFound !== true || !Array.isArray(raw.items)) {
     return { ok: false, reason: 'linkedin_company_posts_dom_unavailable' };
   }
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const rawItems = raw.items;
   const items = rawItems
     .filter((it) => it && typeof it.postUrn === 'string' && /^urn:li:(?:activity|ugcPost|share):[0-9]{5,24}$/.test(it.postUrn.trim()))
     .map((it) => {
@@ -49,6 +49,9 @@ export function transform(envelope) {
       };
     })
     .slice(0, maxItems);
+  if (rawItems.length && !items.length) {
+    return { ok: false, reason: 'linkedin_company_posts_dom_unavailable' };
+  }
   return {
     ok: true,
     inspectedCount: items.length,

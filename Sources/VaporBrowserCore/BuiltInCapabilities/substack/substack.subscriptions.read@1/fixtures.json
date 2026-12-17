@@ -132,5 +132,23 @@
         "url": "https://substack.com/api/v1/subscriptions/page_v2"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/subscriptions/page_v2"
+    },
+    "mode": "build_fetch",
+    "name": "request_subscriptions",
+    "params": {},
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
   }
 ]

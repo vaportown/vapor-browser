@@ -339,6 +339,11 @@ function liUnwrapDom(payload) {
   if (mode === 'verify_readback') {
     const dom = liUnwrapDom(envelope && envelope.payload);
     const err = liClean(dom.errorAlert);
+    const reaction = action === 'like' || action === 'unlike';
+    if (dom.pageMatchesUrn === false || dom.focalFound !== true ||
+        (reaction && (dom.pageMatchesUrn !== true || dom.reactionFound !== true))) {
+      return { status: 'unknown', output: null, reason: 'LinkedIn did not show the requested post and controls.' };
+    }
     if (action === 'like') {
       if (dom.isLiked === true && !err) {
         return { status: 'applied', output: { postUrn, action } };

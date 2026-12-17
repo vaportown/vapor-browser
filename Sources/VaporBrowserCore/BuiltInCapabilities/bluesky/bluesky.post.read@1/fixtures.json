@@ -337,5 +337,72 @@
       ],
       "url": "https://bsky.app/profile/ada.bsky.social/post/3ktestpost0001"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing matching Bluesky thread XRPC response for ada.bsky.social post 3ktestpost0001."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "handle": "ada.bsky.social",
+      "maxReplies": 10,
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getPostThreadV2?anchor=at://ada.bsky.social/app.bsky.feed.post/3ktestpost0001"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky anchor does not match the requested post."
+    },
+    "mode": "project_dom",
+    "name": "different_anchor_on_matching_path",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "anchor": {
+        "authorHandle": "ada.bsky.social",
+        "rkey": "3kother000000",
+        "text": "Other post"
+      },
+      "containerFound": true,
+      "parents": [],
+      "pathname": "/profile/ada.bsky.social/post/3ktestpost0001",
+      "replies": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing anchor post item in Bluesky thread DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_anchor_on_matching_path",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "anchor": {
+        "changed": true
+      },
+      "containerFound": true,
+      "parents": [],
+      "pathname": "/profile/ada.bsky.social/post/3ktestpost0001",
+      "replies": []
+    }
   }
 ]

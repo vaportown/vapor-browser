@@ -92,5 +92,23 @@
         "url": "https://substack.com/api/v1/activity/unread"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/activity/unread"
+    },
+    "mode": "build_fetch",
+    "name": "request_unread_count",
+    "params": {},
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
   }
 ]

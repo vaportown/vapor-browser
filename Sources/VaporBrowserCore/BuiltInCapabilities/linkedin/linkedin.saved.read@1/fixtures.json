@@ -56,5 +56,18 @@
       "pageMatches": false,
       "url": "https://www.linkedin.com/feed/"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_saved_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_saved_rows",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatches": true
+    }
   }
 ]

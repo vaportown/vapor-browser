@@ -439,7 +439,7 @@ function inspectItemContent(itemContent, parentPromoted, state) {
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -520,6 +520,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToHandle: inReplyToHandleStr
     });
   }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
+  }
   return {
     ok: true,
     inspectedCount: payload.articles.length,
@@ -536,16 +539,16 @@ function findProfileTimelineInstructions(body) {
   return null;
 }
 
-function extractProfileUser(body, wantedHandleLower) {
-  const userRes = body && body.data && body.data.user && body.data.user.result;
-  if (!userRes || typeof userRes !== "object") return null;
-  if (userRes.timeline || userRes.timeline_v2) return null;
-  const user = normalizeGraphQLUserNode(userRes);
-  if (!user) return null;
-  if (wantedHandleLower && user.handle.toLowerCase() !== wantedHandleLower) {
-    return null;
-  }
-  return user;
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === "TimelineTimelineCursor");
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === "TimelineTerminateTimeline" || i.type === "TimelineClearCache" || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
 }
 
 export function transform(envelope) {
@@ -563,15 +566,24 @@ export function transform(envelope) {
     const bodies = unwrapNetworkBodies(envelope.payload);
     let profile = null;
     let foundTimeline = false;
+    let targetId = null;
     const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
 
     for (const body of bodies) {
-      const maybeProfile = extractProfileUser(body, wantedHandleLower);
-      if (maybeProfile) {
-        profile = maybeProfile;
+      const result = body && body.data && body.data.user && body.data.user.result;
+      if (!result) continue;
+      const user = normalizeGraphQLUserNode(result);
+      const id = String(result.rest_id || (user && user.id) || "").trim();
+      if ((user && user.handle.toLowerCase() !== wantedHandleLower) || (id && targetId && id !== targetId)) {
+        return { ok: false, reason: "X profile response does not match the requested profile." };
       }
+      if (id) targetId = id;
+      if (user && !result.timeline && !result.timeline_v2) profile = user;
       const instructions = findProfileTimelineInstructions(body);
       if (instructions) {
+        if (!recognizesInstructions(instructions)) {
+          return { ok: false, reason: "Unrecognized X profile timeline instructions." };
+        }
         foundTimeline = true;
         walkInstructionEntries(instructions, state);
       }
@@ -592,42 +604,38 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true) {
       return { ok: false, reason: "Missing X profile container in DOM payload." };
     }
-    let profile = null;
-    if (dom.profile && typeof dom.profile === "object") {
-      const handle = normalizeHandle(dom.profile.handle || wantedHandle);
-      if (handle) {
-        profile = {
-          id: dom.profile.id || null,
-          handle,
-          name: String(dom.profile.name || handle).trim() || handle,
-          bio: String(dom.profile.bio || "").trim(),
-          location: dom.profile.location || null,
-          website: dom.profile.website || null,
-          createdAt: String(dom.profile.createdAt || ""),
-          followersCount: parseCompactInt(dom.profile.followersCount),
-          followingCount: parseCompactInt(dom.profile.followingCount),
-          postCount: parseCompactInt(dom.profile.postCount),
-          mediaPostCount: parseCompactInt(dom.profile.mediaPostCount),
-          verified: Boolean(dom.profile.verified),
-          blueVerified: Boolean(dom.profile.blueVerified),
-          pinnedTweetId: dom.profile.pinnedTweetId || null,
-          avatarUrl: dom.profile.avatarUrl || null,
-          bannerUrl: dom.profile.bannerUrl || null,
-          permalink: "https://x.com/" + handle
-        };
-      }
+    const handle = normalizeHandle(dom.profile && dom.profile.handle || "");
+    if (!handle || handle.toLowerCase() !== wantedHandleLower) {
+      return { ok: false, reason: "X profile handle does not match the requested profile." };
     }
-    const normalized = normalizeDomTweetSlice({
-      containerFound: true,
-      articles: Array.isArray(dom.articles) ? dom.articles : []
-    });
-    const items = normalized.ok ? normalized.records.slice(0, maxItems).map((r) => r.post) : [];
+    const profile = {
+      id: dom.profile.id || null,
+      handle,
+      name: String(dom.profile.name || handle).trim() || handle,
+      bio: String(dom.profile.bio || "").trim(),
+      location: dom.profile.location || null,
+      website: dom.profile.website || null,
+      createdAt: String(dom.profile.createdAt || ""),
+      followersCount: parseCompactInt(dom.profile.followersCount),
+      followingCount: parseCompactInt(dom.profile.followingCount),
+      postCount: parseCompactInt(dom.profile.postCount),
+      mediaPostCount: parseCompactInt(dom.profile.mediaPostCount),
+      verified: Boolean(dom.profile.verified),
+      blueVerified: Boolean(dom.profile.blueVerified),
+      pinnedTweetId: dom.profile.pinnedTweetId || null,
+      avatarUrl: dom.profile.avatarUrl || null,
+      bannerUrl: dom.profile.bannerUrl || null,
+      permalink: "https://x.com/" + handle
+    };
+    const normalized = normalizeDomTweetSlice(dom);
+    if (!normalized.ok) return normalized;
+    const items = normalized.records.slice(0, maxItems).map((r) => r.post);
     return {
       ok: true,
-      inspectedCount: (Array.isArray(dom.articles) ? dom.articles.length : 0) + (profile ? 1 : 0),
+      inspectedCount: normalized.inspectedCount + 1,
       output: {
         tab,
         profile,

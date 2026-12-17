@@ -194,5 +194,92 @@
       "signedOut": false,
       "url": "https://bsky.app/profile/ada.bsky.social"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing matching Bluesky getAuthorFeed response for ada.bsky.social."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "handle": "ada.bsky.social",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=ada.bsky.social"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky tab pathname does not match requested profile ada.bsky.social."
+    },
+    "mode": "project_dom",
+    "name": "post_detail_is_not_a_feed",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pathname": "/profile/ada.bsky.social/post/3ktestpost0001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Bluesky feed container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "missing_feed_entries",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pathname": "/profile/ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "cursor": null,
+      "feedKind": "author",
+      "handle": "ada.bsky.social",
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "empty_profile_feed",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pathname": "/profile/ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky tab pathname does not match the home feed."
+    },
+    "mode": "project_dom",
+    "name": "another_page_in_place_of_home",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "items": [],
+      "pathname": "/profile/other.bsky.social"
+    }
   }
 ]

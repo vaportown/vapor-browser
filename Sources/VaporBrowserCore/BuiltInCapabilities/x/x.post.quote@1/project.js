@@ -1,6 +1,6 @@
 function extractStatusFromUrl(raw) {
   if (typeof raw !== "string") return null;
-  const m = raw.trim().match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+  const m = raw.trim().match(/^(?:https:\/\/x\.com)?\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
   if (!m) return null;
   return { permalink: "https://x.com/" + m[1] + "/status/" + m[2], tweetId: m[2] };
 }
@@ -42,24 +42,21 @@ export function transform(envelope) {
       (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
       raw;
     const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
-    const createdId = (fromToastUrl && fromToastUrl.tweetId) || "";
-    const permalink = (fromToastUrl && fromToastUrl.permalink) || null;
-    const sentToastMatched = typeof dom.toastText === "string" &&
-      /your post was sent|post was sent/i.test(dom.toastText) &&
-      dom.dialogOpen === false;
-
-    if ((createdId.length > 0 && createdId !== quotedTweetId) || sentToastMatched) {
+    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
+    const sentToastMatched = typeof dom.toastText === "string" && /^(?:your )?post was sent\b/i.test(dom.toastText.trim());
+    const created = fromToastUrl && fromToastUrl.tweetId !== quotedTweetId ? fromToastUrl : null;
+    if (dom.dialogOpen === false && sentToastMatched) {
+      if (composerError) return { status: "unknown", output: null, reason: composerError };
       return {
         status: "applied",
         output: {
-          tweetId: createdId && createdId !== quotedTweetId ? createdId : null,
+          tweetId: created ? created.tweetId : null,
           quotedTweetId,
-          permalink,
+          permalink: created ? created.permalink : null,
           text
         }
       };
     }
-    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
     if (composerError.length > 0 && dom.dialogOpen === true) {
       return { status: "absent", output: null, reason: composerError };
     }

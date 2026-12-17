@@ -39,5 +39,62 @@
         "successToast": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open page URL does not match target postUrn."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_target_before_repost",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Commentary"
+    },
+    "rawPayload": {
+      "dom": {
+        "focalFound": true,
+        "pageMatchesUrn": false,
+        "repostFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the repost.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Adding context for builders."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "successToast": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the repost.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_dialog_open",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001",
+      "text": "Adding context for builders."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": true,
+        "successToast": true
+      }
+    }
   }
 ]

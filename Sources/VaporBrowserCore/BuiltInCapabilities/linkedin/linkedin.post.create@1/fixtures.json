@@ -72,5 +72,41 @@
         "successToast": false
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "successToast": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_dialog_open",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": true,
+        "successToast": true
+      }
+    }
   }
 ]

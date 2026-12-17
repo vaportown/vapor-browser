@@ -156,5 +156,46 @@
       "search": "?q=grace&tab=user",
       "url": "https://bsky.app/search?q=grace&tab=user"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing matching Bluesky search XRPC response for query 'atproto' (top)."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxItems": 10,
+      "query": "atproto",
+      "tab": "top"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=atproto&sort=top"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Bluesky searchScreen container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "missing_people",
+    "params": {
+      "query": "grace",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pathname": "/search",
+      "posts": [],
+      "search": "?q=grace&tab=user"
+    }
   }
 ]

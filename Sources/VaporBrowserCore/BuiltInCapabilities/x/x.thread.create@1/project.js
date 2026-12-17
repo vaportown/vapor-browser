@@ -62,14 +62,18 @@ export function transform(envelope) {
     const posts = Array.isArray(params.posts) ? params.posts : [];
     const postCount = posts.length;
     const composerError = String(dom.composerError || '').trim();
-    const toastStatusUrl = String(dom.toastStatusUrl || '').trim();
-    const matchingPermalink = String(dom.matchingPermalink || '').trim();
-    const matchingArticleId = String(dom.matchingArticleId || '').trim();
     const toastText = String(dom.toastText || '').trim();
+    const sent = /^your posts? (?:was|were) sent\b/i.test(toastText);
+    const viewer = String(dom.viewerHandle || '').trim().toLowerCase();
+    const own = String(dom.matchingPermalink || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)$/i);
+    const ownPost = own && own[1].toLowerCase() === viewer && own[2] === dom.matchingArticleId
+      && dom.matchingSnippet && dom.matchingSnippet === String(posts[0] || '').trim();
+    const toast = sent && String(dom.toastStatusUrl || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
+    const status = toast || (ownPost ? own : null);
     const modalStillOpen = dom.modalStillOpen === true;
 
     if (composerError) {
-      if (!modalStillOpen && (toastStatusUrl || matchingArticleId)) {
+      if (!modalStillOpen && (sent || ownPost)) {
         return {
           status: 'unknown',
           output: null,
@@ -91,32 +95,14 @@ export function transform(envelope) {
       };
     }
 
-    const statusUrl = toastStatusUrl || matchingPermalink || '';
-    const idFromUrl = (() => {
-      const m = statusUrl.match(/\/status\/(\d+)/);
-      return m ? m[1] : matchingArticleId;
-    })();
-
-    if (statusUrl || matchingArticleId) {
+    if (dom.modalStillOpen === false && (sent || ownPost)) {
       return {
         status: 'applied',
         output: {
           postCount,
-          tweetId: idFromUrl || null,
-          permalink: statusUrl || null,
+          tweetId: status ? status[2] : null,
+          permalink: status ? 'https://x.com/' + status[1] + '/status/' + status[2] : null,
           toastText: toastText || null
-        }
-      };
-    }
-
-    if (/\byour posts? (?:was|were) sent\b/i.test(toastText)) {
-      return {
-        status: 'applied',
-        output: {
-          postCount,
-          tweetId: null,
-          permalink: null,
-          toastText
         }
       };
     }

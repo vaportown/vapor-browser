@@ -33,6 +33,11 @@ export function transform(envelope) {
     return { ok: false, reason: 'invalid_handle' };
   }
   const handle = String(dom.handle || '').trim();
+  const requested = String(params.handle || '').trim()
+    .replace(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\//i, '').replace(/^@+/, '').split(/[/?#]/)[0];
+  if (requested && requested.toLowerCase() !== handle.toLowerCase()) {
+    return { ok: false, reason: 'X lists response does not match the requested profile.' };
+  }
 
   if (dom.restOk === true && Array.isArray(dom.restLists)) {
     const mapped = [];
@@ -57,6 +62,9 @@ export function transform(envelope) {
         createdAt: String(row.created_at || '').trim(),
         url: 'https://x.com/i/lists/' + encodeURIComponent(listId)
       });
+    }
+    if (dom.restLists.length && !mapped.length) {
+      return { ok: false, reason: 'x_lists_schema_drift' };
     }
     const items = mapped.slice(0, maxItems);
     const hasMore = mapped.length > items.length || Boolean(dom.nextCursor);

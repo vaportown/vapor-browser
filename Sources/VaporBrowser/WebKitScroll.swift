@@ -15,12 +15,17 @@ extension WebKitEngine {
     /// Scrolls the window or a target container inside `request.tabId` while pumping scoped
     /// animation frames so virtualized feeds and data grids mount rows even when hidden offscreen.
     public func scroll(request: ScrollRequest) async throws -> ScrollResult {
+        try await scroll(request: request, expectedOrigin: nil)
+    }
+
+    func scroll(request: ScrollRequest, expectedOrigin: String?) async throws -> ScrollResult {
         let req = try request.validated()
         return try await withBusyTab(tabId: req.tabId) { tab in
             let rawResult = try await tab.webView.callAsyncJavaScript(
                 Self.virtualizedScrollJS,
                 arguments: [
                     "tabId": req.tabId,
+                    "expectedOrigin": expectedOrigin ?? "",
                     "direction": req.direction,
                     "pages": req.pages,
                     "count": req.count,
@@ -50,6 +55,9 @@ extension WebKitEngine {
     }
 
     private static let virtualizedScrollJS = """
+    if (expectedOrigin && location.origin !== expectedOrigin) {
+      return JSON.stringify({ok: false, error: 'The tab changed sites.'});
+    }
     let containerEl = null;
     if (typeof selector === 'string' && selector.length > 0) {
       try {

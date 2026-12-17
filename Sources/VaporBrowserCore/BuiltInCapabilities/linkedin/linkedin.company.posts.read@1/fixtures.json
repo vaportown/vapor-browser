@@ -81,5 +81,20 @@
       "pageMatches": false,
       "url": "https://www.linkedin.com/company/9999999/admin/page-posts/published/"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_company_posts_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_posts",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatches": true
+    }
   }
 ]

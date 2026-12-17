@@ -34,13 +34,16 @@ export function transform(envelope) {
     if (count > 1) {
       return { ok: false, reason: 'Multiple pending invitations matched; pass an exact invitationId.' };
     }
-    if (count === 0 || !dom.match) {
+    if (count !== 1 || !dom.match) {
       return { ok: false, reason: 'No matching pending LinkedIn invitation was found.' };
     }
     const m = dom.match;
     const invId = String(m.invitationId || '').trim();
     if (!/^[0-9]{1,32}$/.test(invId)) {
       return { ok: false, reason: 'Matched invitation card has an invalid invitationId.' };
+    }
+    if ((reqId && invId !== reqId) || (reqHandle && cleanHandle(m.senderHandle).toLowerCase() !== reqHandle.toLowerCase())) {
+      return { ok: false, reason: 'LinkedIn showed a different invitation.' };
     }
     if (action === 'accept' && m.hasAccept !== true) {
       return { ok: false, reason: 'Accept button is not visible on the matched invitation card.' };
@@ -61,7 +64,12 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const pageMatches = dom.pageMatches === true;
-    const invId = String(dom.invitationId || params.resolvedInvitationId || reqId || '').trim();
+    const invId = String(dom.invitationId || '').trim();
+    const resolvedId = String(params.resolvedInvitationId || '').trim();
+    if ((reqId && invId !== reqId) || (resolvedId && invId !== resolvedId) ||
+        (reqHandle && cleanHandle(dom.senderHandle).toLowerCase() !== reqHandle.toLowerCase())) {
+      return { status: 'unknown', output: null, reason: 'LinkedIn showed a different invitation.' };
+    }
     const validId = /^[0-9]{1,32}$/.test(invId);
     const cardGone = pageMatches && validId && dom.cardGone === true;
     if (errorAlert) {

@@ -210,5 +210,88 @@
         "url": "https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000001/"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "comments": [],
+        "post": null
+      }
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxComments": 10,
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "comments": [],
+        "post": null
+      }
+    },
+    "mode": "project_network",
+    "name": "another_post_in_the_response",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "included": [
+            {
+              "$type": "com.linkedin.voyager.feed.render.UpdateV2",
+              "commentary": {
+                "text": {
+                  "text": "Different post"
+                }
+              },
+              "updateMetadata": {
+                "urn": "urn:li:activity:7000000000000000002"
+              }
+            }
+          ]
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates/urn%3Ali%3Aactivity%3A7000000000000000001"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "comments": [],
+        "post": null
+      }
+    },
+    "mode": "project_dom",
+    "name": "another_post_on_page",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "comments": [],
+      "post": {
+        "activityUrn": "urn:li:activity:7000000000000000002",
+        "text": "Different post"
+      }
+    }
   }
 ]

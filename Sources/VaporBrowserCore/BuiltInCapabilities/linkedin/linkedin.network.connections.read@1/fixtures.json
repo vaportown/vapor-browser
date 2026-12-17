@@ -160,5 +160,61 @@
         "url": "https://www.linkedin.com/voyager/api/relationships/dash/connections?count=1&start=0"
       }
     ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "items": [
+        {
+          "connectedAtMs": null,
+          "connectedLabel": "",
+          "handle": "ada-lovelace",
+          "headline": "",
+          "id": "ada-lovelace",
+          "name": "Ada Lovelace",
+          "profileId": "",
+          "profileUrl": "https://www.linkedin.com/in/ada-lovelace/"
+        }
+      ],
+      "nextCursor": null,
+      "query": "ada",
+      "sort": "recent"
+    },
+    "mode": "project_dom",
+    "name": "visible_connection_filtered_by_name",
+    "params": {
+      "query": "ada"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": [
+        {
+          "handle": "ada-lovelace",
+          "id": "ada-lovelace",
+          "name": "Ada Lovelace",
+          "profileUrl": "https://www.linkedin.com/in/ada-lovelace/"
+        },
+        {
+          "handle": "grace",
+          "id": "grace",
+          "name": "Grace"
+        }
+      ],
+      "pageMatches": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_connections_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_connections",
+    "params": {},
+    "rawPayload": {
+      "containerFound": true,
+      "pageMatches": true
+    }
   }
 ]

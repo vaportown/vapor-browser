@@ -289,7 +289,10 @@ function liUnwrapDom(payload) {
 
   if (mode === 'project_dom') {
     const payload = (envelope && envelope.payload) || {};
-    const rawItems = Array.isArray(payload.items) ? payload.items : [];
+    if (!Array.isArray(payload.items)) {
+      return { ok: false, reason: 'linkedin_search_dom_unavailable' };
+    }
+    const rawItems = payload.items;
     const containerFound = payload.containerFound === true;
     const items = [];
     const seen = Object.create(null);
@@ -340,6 +343,9 @@ function liUnwrapDom(payload) {
       }
     }
 
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: 'linkedin_search_dom_unavailable' };
+    }
     return {
       ok: items.length > 0 || containerFound,
       inspectedCount: items.length,

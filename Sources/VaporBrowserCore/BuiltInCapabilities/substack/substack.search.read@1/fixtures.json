@@ -164,5 +164,26 @@
         "url": "https://substack.com/api/v1/top/search?query=rust"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/top/search?query=rust%20%26%20swift"
+    },
+    "mode": "build_fetch",
+    "name": "request_encoded_search",
+    "params": {
+      "query": "rust & swift",
+      "tab": "notes"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
   }
 ]

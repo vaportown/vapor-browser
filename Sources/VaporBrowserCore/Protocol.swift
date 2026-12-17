@@ -28,7 +28,7 @@ public enum JSONValue: Equatable, Hashable, Sendable {
     public var intValue: Int64? {
         switch self {
         case .int(let i): return i
-        case .double(let d) where d.rounded() == d: return Int64(d)
+        case .double(let d): return Int64(exactly: d)
         default: return nil
         }
     }
@@ -682,6 +682,11 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case opTest(id: CapabilityId)
     /// Installs a pre-loaded user capability package (CLI only; zero caller file paths in daemon).
     case opInstall(package: CapabilityPackage)
+    /// Reports profile-scoped operation outcomes without page data or viewer identifiers.
+    case opHealth(profile: String)
+    /// Publish or revert a local projector by its current revision. The CLI reads the editable files.
+    case opRepair(package: CapabilityPackage, base: String)
+    case opRestore(id: CapabilityId, base: String)
     /// Runs a site capability across the 4-rung escalation ladder.
     case opRun(CapabilityRunRequest)
     /// Prepares a two-phase confirmed write plan.
@@ -887,6 +892,9 @@ public protocol BrowserEngine: Sendable {
     func opInspect(id: CapabilityId) async throws -> CapabilityPackage
     func opTest(id: CapabilityId?, package: CapabilityPackage?) async throws -> CapabilityGradeReport
     func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary
+    func opHealth(profile: String) async throws -> [CapabilityHealth]
+    func opRepair(package: CapabilityPackage, base: String) async throws -> CapabilitySummary
+    func opRestore(id: CapabilityId, base: String) async throws -> CapabilitySummary
     func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt
     func opPrepare(request: CapabilityPrepareRequest) async throws -> CapabilityReceipt
     func opConfirm(request: CapabilityConfirmRequest) async throws -> CapabilityReceipt
@@ -932,6 +940,18 @@ public extension BrowserEngine {
 
     func opInstall(package: CapabilityPackage) async throws -> CapabilitySummary {
         throw BrowserEngineError.unsupported("op install")
+    }
+
+    func opHealth(profile: String) async throws -> [CapabilityHealth] {
+        throw BrowserEngineError.unsupported("op health")
+    }
+
+    func opRepair(package: CapabilityPackage, base: String) async throws -> CapabilitySummary {
+        throw BrowserEngineError.unsupported("op repair")
+    }
+
+    func opRestore(id: CapabilityId, base: String) async throws -> CapabilitySummary {
+        throw BrowserEngineError.unsupported("op restore")
     }
 
     func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt {
@@ -1353,6 +1373,15 @@ public struct McpDispatcher: Sendable {
                 guard permitsLocalHistory else { return .failure("Installing capabilities requires a local or authenticated listener.") }
                 let summary = try await engine.opInstall(package: package)
                 return .payload(summary)
+            case .opHealth(let profile):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                return .payload(try await engine.opHealth(profile: profile))
+            case .opRepair(let package, let base):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                return .payload(try await engine.opRepair(package: package, base: base))
+            case .opRestore(let id, let base):
+                guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
+                return .payload(try await engine.opRestore(id: id, base: base))
             case .opRun(let request):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let receipt = try await engine.opRun(request: request)

@@ -322,7 +322,7 @@ function liUnwrapDom(payload) {
       }
       return { status: 'unknown', output: null, reason: 'Post controls remained visible after delete confirmation.' };
     }
-    if (dom.postStillPresent === false && (dom.deletedToast === true || dom.notFoundBanner === true || dom.navigatedAway === true || dom.voyagerGone === true)) {
+    if (dom.postStillPresent === false && (dom.deletedToast === true || dom.voyagerGone === true)) {
       if (err) {
         return { status: 'unknown', output: null, reason: err };
       }

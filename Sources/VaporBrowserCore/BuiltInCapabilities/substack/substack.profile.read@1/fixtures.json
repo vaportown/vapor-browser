@@ -104,5 +104,70 @@
         "url": "https://substack.com/api/v1/user/ada_writer/public_profile"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/user/ada_writer/public_profile"
+    },
+    "mode": "build_fetch",
+    "name": "request_profile",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "bio": null,
+      "handle": "ada_writer",
+      "id": null,
+      "name": "Ada",
+      "photoUrl": null,
+      "publications": null,
+      "roughSubscribers": null,
+      "subscriptionsCount": null,
+      "url": "https://substack.com/@ada_writer"
+    },
+    "mode": "project_dom",
+    "name": "visible_profile_name",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": {
+      "name": "Ada",
+      "observedViewerHandle": "@reader",
+      "origin": "https://substack.com",
+      "pathname": "/@ada_writer",
+      "signedOut": false,
+      "viewer": "reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false
+    },
+    "mode": "project_dom",
+    "name": "different_profile_path",
+    "params": {
+      "handle": "ada_writer"
+    },
+    "rawPayload": {
+      "name": "Other",
+      "observedViewerHandle": "@reader",
+      "origin": "https://substack.com",
+      "pathname": "/@other",
+      "signedOut": false,
+      "viewer": "reader"
+    }
   }
 ]

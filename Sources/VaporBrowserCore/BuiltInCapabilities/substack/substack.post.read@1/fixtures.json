@@ -134,5 +134,102 @@
         "url": "https://substack.com/api/v1/reader/comment/1000001"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/reader/comment/1000001"
+    },
+    "mode": "build_fetch",
+    "name": "request_note",
+    "params": {
+      "handle": "ada_writer",
+      "noteId": "1000001"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "canReply": null,
+      "note": {
+        "authorHandle": "ada_writer",
+        "authorName": "Ada",
+        "createdAt": "",
+        "entityKey": "c-1000001",
+        "id": "1000001",
+        "metrics": {
+          "likes": null,
+          "replies": null,
+          "restacks": null
+        },
+        "publicationName": null,
+        "text": "Release notes",
+        "title": "",
+        "type": "note",
+        "url": "https://substack.com/@ada_writer/note/c-1000001"
+      },
+      "parentCount": null,
+      "parents": null
+    },
+    "mode": "project_dom",
+    "name": "visible_note_with_matching_author",
+    "params": {
+      "handle": "ada_writer",
+      "noteId": "1000001"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "comment": {
+            "body": "Release notes",
+            "handle": "ada_writer",
+            "id": 1000001,
+            "name": "Ada"
+          }
+        }
+      ],
+      "observedViewerHandle": "@reader",
+      "origin": "https://substack.com",
+      "pathname": "/@ada_writer/note/c-1000001",
+      "signedOut": false,
+      "viewer": "reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false
+    },
+    "mode": "project_dom",
+    "name": "different_author_same_note_id",
+    "params": {
+      "handle": "ada_writer",
+      "noteId": "1000001"
+    },
+    "rawPayload": {
+      "items": [
+        {
+          "comment": {
+            "body": "Other post",
+            "handle": "other",
+            "id": 1000001,
+            "name": "Other"
+          }
+        }
+      ],
+      "observedViewerHandle": "@reader",
+      "origin": "https://substack.com",
+      "pathname": "/@ada_writer/note/c-1000001",
+      "signedOut": false,
+      "viewer": "reader"
+    }
   }
 ]

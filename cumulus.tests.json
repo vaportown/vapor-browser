@@ -996,7 +996,7 @@
     },
     "tools.count": {
       "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-      "before": "XCTAssertEqual(tools.count, 29)",
+      "before": "XCTAssertEqual(tools.count, 30)",
       "after": "XCTAssertEqual(tools.count, 28)",
       "expect": [
         "browser.tools"
@@ -1518,7 +1518,7 @@
     "docs.catalog-command-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "29 MCP tools across",
+      "before": "30 MCP tools across",
       "after": "28 MCP tools across",
       "expect": [
         "browser.tools"
@@ -1527,7 +1527,7 @@
     "docs.catalog-faq-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "29 MCP tools over both",
+      "before": "30 MCP tools over both",
       "after": "26 MCP tools over both",
       "expect": [
         "browser.tools"

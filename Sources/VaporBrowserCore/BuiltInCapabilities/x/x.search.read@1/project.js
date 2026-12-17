@@ -439,7 +439,7 @@ function inspectItemContent(itemContent, parentPromoted, state) {
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -520,6 +520,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToHandle: inReplyToHandleStr
     });
   }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
+  }
   return {
     ok: true,
     inspectedCount: payload.articles.length,
@@ -579,6 +582,18 @@ function walkUserInstructionEntries(instructions, state) {
   }
 }
 
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === "TimelineTimelineCursor");
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === "TimelineTerminateTimeline" || i.type === "TimelineClearCache" || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
+}
+
 export function transform(envelope) {
   if (!envelope || typeof envelope !== "object") {
     return { ok: false, reason: "Invalid transform envelope." };
@@ -596,7 +611,7 @@ export function transform(envelope) {
       const state = { inspectedCount: 0, seenHandles: new Set(), users: [] };
       for (const body of bodies) {
         const instructions = findSearchInstructions(body);
-        if (instructions) {
+        if (instructions && recognizesInstructions(instructions)) {
           foundContainer = true;
           walkUserInstructionEntries(instructions, state);
         }
@@ -618,7 +633,7 @@ export function transform(envelope) {
     const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
     for (const body of bodies) {
       const instructions = findSearchInstructions(body);
-      if (instructions) {
+      if (instructions && recognizesInstructions(instructions)) {
         foundContainer = true;
         walkInstructionEntries(instructions, state);
       }
@@ -639,11 +654,12 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true ||
+        (tab === "people" && !Array.isArray(dom.users))) {
       return { ok: false, reason: "Missing X search results container in DOM payload." };
     }
     if (tab === "people") {
-      const rawUsers = Array.isArray(dom.users) ? dom.users : [];
+      const rawUsers = dom.users;
       const seen = new Set();
       const users = [];
       for (const u of rawUsers) {
@@ -670,6 +686,9 @@ export function transform(envelope) {
           bannerUrl: u.bannerUrl || null,
           permalink: "https://x.com/" + handle
         });
+      }
+      if (rawUsers.length && !users.length) {
+        return { ok: false, reason: "Missing X search results container in DOM payload." };
       }
       return {
         ok: true,

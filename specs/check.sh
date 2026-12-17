@@ -57,7 +57,7 @@ trap 'rm -rf "$TMP_META"' EXIT
 
 (
     cd "$SCRIPT_DIR"
-    for model in BrowserSession EngramExecution; do
+    for model in BrowserSession EngramExecution SiteAdmission; do
         echo "==> Running TLC on $model.tla..."
         java -XX:+UseParallelGC -cp "$JAR_PATH" tlc2.TLC \
             -deadlock -workers auto -metadir "$TMP_META/$model" \

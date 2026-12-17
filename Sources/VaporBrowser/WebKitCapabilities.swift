@@ -23,6 +23,7 @@ private struct WebMCPJSEnvelope: Decodable {
 private struct WarmFetchJSEnvelope: Decodable {
     let ok: Bool
     let status: Int?
+    let retryAfter: String?
     let mimeType: String?
     let body: String?
     let error: String?
@@ -41,6 +42,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     public static let isolatedWorldName = "VaporBrowserSiteCap"
 
     private let engine: WebKitEngine
+    private let traffic = CapabilityPageTraffic()
 
     public init(engine: WebKitEngine) {
         WebKitNetworkTap.installHook()
@@ -66,6 +68,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         if let explicitTabId, !explicitTabId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let tabId = explicitTabId.trimmingCharacters(in: .whitespacesAndNewlines)
             let tab = try engine.workflowTab(tabId)
+            guard tab.inFlightCount == 0, !tab.hasActiveHandoff, !tab.workflowActive else {
+                throw SiteCapabilityProblem("The tab is in use. Wait for the current action or sign-in to finish.")
+            }
             let expectedProfile = StoreId.isEphemeralProfile(profile)
                 ? profile.trimmingCharacters(in: .whitespacesAndNewlines)
                 : try StoreId.normalizeProfile(profile)
@@ -79,7 +84,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             let isBlank = currentURL == nil
                 || currentURL?.absoluteString.isEmpty == true
                 || currentURL?.absoluteString == "about:blank"
-            if currentOrigin != origin || (normalizedEntryPath != nil && isBlank) {
+            // A fresh, admitted attempt must not reapply the wait from a previous response.
+            if currentOrigin != origin || tab.delegate.reportedMainFrameStop || (normalizedEntryPath != nil && isBlank) {
                 _ = try await engine.navigate(tabId: tabId, url: destinationURL)
             }
             return (tabId, false)
@@ -88,7 +94,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let normalizedProfile = try StoreId.normalizeProfile(profile)
         let candidates = engine.openTabHandles(profile: normalizedProfile).filter { handle in
             handle.inFlightCount == 0
-                && !handle.hasActiveHandoff
+                && handle.delegate.mainFrameStop == nil
+                && !handle.isHumanHeld
                 && !handle.workflowActive
                 && (try? LearnedWorkflow.origin(of: handle.webView.url)) == origin
         }
@@ -132,6 +139,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             let liveURL = tab.webView.url
             let urlString = liveURL?.absoluteString ?? ""
             let liveOrigin = (try? LearnedWorkflow.origin(of: liveURL)) ?? ""
+            try self.traffic.bind(origin: liveOrigin, to: tab)
 
             if let probe, probe.signedOutOrigins.contains(liveOrigin) {
                 return ViewerSubjectSnapshot(
@@ -183,8 +191,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             let hasHandleSelector = !(probe.handleSelector?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
             let maxAttempts = hasHandleSelector ? 8 : 1
             for attempt in 0..<maxAttempts {
+                try self.traffic.check(tab)
                 let rawProbeResult = try? await tab.webView.callAsyncJavaScript(
-                    Self.subjectProbeJS,
+                    self.traffic.scoped(Self.subjectProbeJS),
                     arguments: [
                         "cookieName": subject == nil ? (probe.cookieName ?? "") : "",
                         "handleSelector": probe.handleSelector ?? "",
@@ -219,6 +228,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 try? await Task.sleep(for: .milliseconds(150))
             }
 
+            try self.traffic.check(tab)
             if subject == nil, let handle {
                 subject = handle.lowercased()
             }
@@ -243,8 +253,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let paramsJSON = try Self.encodeJSONString(JSONValue.object(params))
 
         return try await engine.withBusyTab(tabId: tabId) { tab in
+            try await self.traffic.beforeAction(on: tab)
             let raw = try await tab.webView.callAsyncJavaScript(
-                Self.tryWebMCPJS,
+                self.traffic.scoped(Self.tryWebMCPJS),
                 arguments: [
                     "toolName": trimmedTool,
                     "paramsJSON": paramsJSON,
@@ -252,6 +263,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 in: nil,
                 contentWorld: .page
             )
+            try self.traffic.check(tab)
             guard let jsonText = raw as? String,
                   let envelope = try? JSONDecoder().decode(WebMCPJSEnvelope.self, from: Data(jsonText.utf8))
             else {
@@ -284,6 +296,21 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
         let effectiveAllowedOrigins = allowedOrigins.isEmpty ? [tabOrigin] : allowedOrigins
 
+        func matches(_ exchange: NetworkTapExchange) -> Bool {
+            guard let exURL = URL(string: exchange.url),
+                  let exOrigin = try? LearnedWorkflow.origin(of: exURL),
+                  effectiveAllowedOrigins.contains(exOrigin) else { return false }
+            return urlSubstrings.contains { !$0.isEmpty && exchange.url.contains($0) }
+        }
+        func matchingExchanges(in tab: TabHandle) -> [NetworkTapExchange] {
+            tab.networkTapExchanges.filter(matches).sorted { $0.sequence < $1.sequence }
+        }
+
+        traffic.watch(matches)
+        func checkResponses() throws {
+            try traffic.check(engine.workflowTab(tabId))
+        }
+        try checkResponses()
         if !preSteps.isEmpty {
             _ = try await executeSteps(
                 tabId: tabId,
@@ -292,22 +319,6 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 params: params,
                 attachments: []
             )
-        }
-
-        func matchingExchanges(in tab: TabHandle) -> [NetworkTapExchange] {
-            tab.networkTapExchanges
-                .filter { exchange in
-                    guard let exURL = URL(string: exchange.url),
-                          let exOrigin = try? LearnedWorkflow.origin(of: exURL),
-                          effectiveAllowedOrigins.contains(exOrigin)
-                    else {
-                        return false
-                    }
-                    return urlSubstrings.contains { needle in
-                        !needle.isEmpty && exchange.url.contains(needle)
-                    }
-                }
-                .sorted { $0.sequence < $1.sequence }
         }
 
         let clampedWaitMs = min(max(waitMs, 0), 15_000)
@@ -334,19 +345,20 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
         if scrollPages > 0 {
             let clampedPages = min(max(scrollPages, 1), 50)
-            _ = try await engine.scroll(
-                request: ScrollRequest(
-                    tabId: tabId,
-                    direction: "down",
-                    pages: 1.3,
-                    count: clampedPages,
-                    settleMs: 350
+            for _ in 0..<clampedPages {
+                try Task.checkCancellation()
+                try checkResponses()
+                try await traffic.beforeAction(on: engine.workflowTab(tabId))
+                _ = try await engine.scroll(
+                    request: ScrollRequest(tabId: tabId, direction: "down", pages: 1.3, count: 1, settleMs: 500),
+                    expectedOrigin: tabOrigin
                 )
-            )
+            }
             // Let the final scroll-triggered pagination XHR/fetch complete.
             try? await Task.sleep(for: .milliseconds(450))
         }
 
+        try checkResponses()
         let finalTab = try engine.workflowTab(tabId)
         return matchingExchanges(in: finalTab)
     }
@@ -357,7 +369,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         bundleGlobals: [String]
     ) async throws -> String? {
         try await engine.withBusyTab(tabId: tabId) { tab in
-            await WebKitNetworkTap.discoverGraphQLQueryId(
+            try self.traffic.check(tab)
+            return await WebKitNetworkTap.discoverGraphQLQueryId(
                 in: tab.webView,
                 exchanges: tab.networkTapExchanges,
                 operationName: operationName,
@@ -437,8 +450,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     "Tab '\(tabId)' is on origin '\(currentOrigin)', expected '\(expectedOrigin)'."
                 )
             }
+            try await self.traffic.beforeAction(on: tab)
             let raw = try await tab.webView.callAsyncJavaScript(
-                Self.warmFetchJS,
+                self.traffic.scoped(Self.warmFetchJS),
                 arguments: [
                     "requestJSON": requestJSON,
                     "allowedOriginsJSON": allowedOriginsJSON,
@@ -446,6 +460,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 in: nil,
                 contentWorld: .page
             )
+            try self.traffic.check(tab)
             guard let jsonText = raw as? String,
                   let envelope = try? JSONDecoder().decode(WarmFetchJSEnvelope.self, from: Data(jsonText.utf8))
             else {
@@ -459,7 +474,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             return WarmFetchResponse(
                 status: envelope.status ?? 0,
                 mimeType: envelope.mimeType ?? "",
-                body: cappedBody
+                body: cappedBody,
+                retryAfterMs: CapabilityHTTPStop.delay(envelope.retryAfter)
             )
         }
     }
@@ -481,15 +497,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         )
 
         if let domExtractorJS, !domExtractorJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return try await engine.withBusyTab(tabId: tabId) { tab in
-                let raw = try await tab.webView.callAsyncJavaScript(
-                    domExtractorJS,
-                    arguments: ["params": Self.toFoundationObject(params)],
-                    in: nil,
-                    contentWorld: .world(name: Self.isolatedWorldName)
-                )
-                return Self.jsonValue(fromWebKitResult: raw)
-            }
+            return try await readPage(tabId: tabId, script: domExtractorJS, params: params)
         }
 
         return .object([
@@ -581,6 +589,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 else {
                     throw SiteCapabilityProblem("UI navigate target '\(expandedPath)' escaped origin '\(origin)'.")
                 }
+                try await traffic.beforeAction(on: engine.workflowTab(tabId))
                 _ = try await engine.navigate(tabId: tabId, url: destination)
                 await installOffscreenAnimationPump(tabId: tabId, incrementDepth: false)
                 if let settleMs = step.settleMs, settleMs > 0 {
@@ -615,17 +624,17 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
                 let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
                 let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
-                _ = try await engine.scroll(
-                    request: ScrollRequest(
-                        tabId: tabId,
-                        direction: direction,
-                        pages: pages,
-                        count: count,
-                        selector: resolvedSelector,
-                        countSelector: nil,
-                        settleMs: settleMs
+                for _ in 0..<count {
+                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+                    try await traffic.beforeAction(on: engine.workflowTab(tabId))
+                    _ = try await engine.scroll(
+                        request: ScrollRequest(
+                            tabId: tabId, direction: direction, pages: pages, count: 1,
+                            selector: resolvedSelector, countSelector: nil, settleMs: settleMs
+                        ),
+                        expectedOrigin: origin
                     )
-                )
+                }
 
             case .checkedClick, .checkedFill:
                 guard let locator = step.locator else {
@@ -636,6 +645,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let value = step.kind == .checkedFill ? try Self.resolveFillText(step: step, params: params) : ""
                 try Task.checkCancellation()
                 try await engine.withBusyTab(tabId: tabId) { tab in
+                    try await self.traffic.beforeAction(on: tab)
                     let result = try await tab.webView.callAsyncJavaScript(
                         program,
                         arguments: [
@@ -903,14 +913,33 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         script: String,
         params: [String: JSONValue]
     ) async throws -> JSONValue {
+        try await readPage(tabId: tabId, script: script, params: params)
+    }
+
+    private func readPage(tabId: String, script: String, params: [String: JSONValue]) async throws -> JSONValue {
         try await engine.withBusyTab(tabId: tabId) { tab in
+            if script.contains("fetch") {
+                try await self.traffic.beforeAction(on: tab)
+            } else {
+                try self.traffic.check(tab)
+            }
             let raw = try await tab.webView.callAsyncJavaScript(
-                script,
+                self.traffic.scoped(CapabilityPageTraffic.guarded(script)),
                 arguments: ["params": Self.toFoundationObject(params)],
                 in: nil,
                 contentWorld: .world(name: Self.isolatedWorldName)
             )
-            return Self.jsonValue(fromWebKitResult: raw)
+            try self.traffic.check(tab)
+            guard let envelope = raw as? [String: Any] else {
+                throw SiteCapabilityProblem("The page did not return an operation result.")
+            }
+            if let status = envelope["status"] as? Int,
+               let stop = CapabilityHTTPStop(
+                   status: status, retryAfterMs: CapabilityHTTPStop.delay(envelope["retryAfter"] as? String)
+               ) {
+                throw stop
+            }
+            return Self.jsonValue(fromWebKitResult: envelope["value"])
         }
     }
 
@@ -940,6 +969,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     private func verifyTabOrigin(tabId: String, expectedOrigin: String) throws {
         let tab = try engine.workflowTab(tabId)
+        try traffic.check(tab)
         let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
         guard currentOrigin == expectedOrigin else {
             throw SiteCapabilityProblem(
@@ -962,8 +992,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             locatorJSON = "null"
         }
         try await engine.withBusyTab(tabId: tabId) { tab in
+            try await self.traffic.beforeAction(on: tab)
             let raw = try await tab.webView.callAsyncJavaScript(
-                Self.uiStepActionJS,
+                self.traffic.scoped(Self.uiStepActionJS),
                 arguments: [
                     "actionKind": actionKind,
                     "locatorJSON": locatorJSON,
@@ -982,7 +1013,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             }
             self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
         }
-        let clampedSettle = min(max(settleMs, 0), 5_000)
+        let clampedSettle = min(max(settleMs, 150), 5_000)
         if clampedSettle > 0 {
             try await Task.sleep(for: .milliseconds(clampedSettle))
         }
@@ -1008,8 +1039,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let filesJSON = try Self.encodeJSONString(filesPayload)
 
         try await engine.withBusyTab(tabId: tabId) { tab in
+            try await self.traffic.beforeAction(on: tab)
             let raw = try await tab.webView.callAsyncJavaScript(
-                Self.uiStepActionJS,
+                self.traffic.scoped(Self.uiStepActionJS),
                 arguments: [
                     "actionKind": "attach_files",
                     "locatorJSON": locatorJSON,
@@ -1780,7 +1812,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     const allowedSet = new Set(Array.isArray(allowedList) ? allowedList : []);
-    allowedSet.add(window.location.origin);
+    if (!allowedSet.has(location.origin)) {
+      return JSON.stringify({ ok: false, error: 'The tab changed sites.' });
+    }
 
     if (!req || typeof req.path !== 'string' || !req.path.startsWith('/') || req.path.startsWith('//') || req.path.includes('://')) {
       return JSON.stringify({ ok: false, error: 'Warm fetch path must be relative.' });
@@ -1861,6 +1895,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       const mimeType = (res.headers && typeof res.headers.get === 'function')
         ? (res.headers.get('content-type') || '')
         : '';
+      const delay = res.headers?.get('retry-after') || '';
+      if (res.status === 429 || res.status === 401 || res.status === 403 ||
+          res.status === 408 || res.status >= 500) {
+        return JSON.stringify({ok: true, status: res.status, mimeType, body: '',
+          retryAfter: delay.length <= 80 ? delay : ''});
+      }
       let bodyText = await res.text();
       if (bodyText.startsWith(")]}',")) {
         const nl = bodyText.indexOf('\\n');
@@ -1875,6 +1915,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         ok: true,
         status: typeof res.status === 'number' ? res.status : 0,
         mimeType,
+        retryAfter: delay.length <= 80 ? delay : '',
         body: bodyText
       });
     } catch (err) {
@@ -2524,6 +2565,18 @@ extension WebKitEngine {
         try await SiteCapabilityStore.shared.install(package: package)
     }
 
+    public func opHealth(profile: String) async throws -> [CapabilityHealth] {
+        try await SiteCapabilityStore.shared.health(profile: profile)
+    }
+
+    public func opRepair(package: CapabilityPackage, base: String) async throws -> CapabilitySummary {
+        try await SiteCapabilityStore.shared.repair(package: package, base: base)
+    }
+
+    public func opRestore(id: CapabilityId, base: String) async throws -> CapabilitySummary {
+        try await SiteCapabilityStore.shared.restore(id: id, base: base)
+    }
+
     public func opRun(request: CapabilityRunRequest) async throws -> CapabilityReceipt {
         Self.installCapabilityHooks()
         let driver = WebKitCapabilityDriver(engine: self)
@@ -2571,22 +2624,39 @@ extension WebKitEngine {
             }
         } else {
             let clampedPages = min(max(request.scrollPages, 0), 20)
-            if clampedPages > 0 {
-                _ = try await scroll(
-                    request: ScrollRequest(
-                        tabId: request.tabId,
-                        direction: "down",
-                        pages: 1.3,
-                        count: clampedPages,
-                        settleMs: 350
-                    )
-                )
-            }
-            let clampedWait = min(max(request.waitMs, 0), 15_000)
-            if clampedWait > 0 {
-                let deadline = ContinuousClock.now + .milliseconds(clampedWait)
+            @MainActor func waitForTraffic() async throws {
+                let deadline = ContinuousClock.now + .milliseconds(min(max(request.waitMs, 0), 15_000))
                 while tab.networkTapExchanges.isEmpty && ContinuousClock.now < deadline {
                     try await Task.sleep(for: .milliseconds(100))
+                }
+            }
+            if clampedPages == 0 {
+                try await waitForTraffic()
+            } else {
+                guard tab.inFlightCount == 0, !tab.hasActiveHandoff, !tab.workflowActive else {
+                    throw SiteCapabilityProblem("Wait for the current action or sign-in to finish.")
+                }
+                let collect: @MainActor @Sendable () async throws -> Void = {
+                    let traffic = CapabilityPageTraffic()
+                    traffic.watch { _ in true }
+                    try traffic.bind(origin: initialOrigin, to: tab)
+                    for _ in 0..<clampedPages {
+                        try await traffic.beforeAction(on: tab)
+                        _ = try await self.scroll(
+                            request: ScrollRequest(tabId: request.tabId, pages: 1.3, count: 1, settleMs: 500),
+                            expectedOrigin: initialOrigin
+                        )
+                        try traffic.check(tab)
+                    }
+                    try await waitForTraffic()
+                    try traffic.check(tab)
+                }
+                if StoreId.isEphemeralProfile(tab.profile) {
+                    try await tab.ephemeralCapturePacing.scroll(collect)
+                } else {
+                    try await SiteCapabilityStore.shared.withCaptureScroll(
+                        profile: tab.profile, origin: initialOrigin, capability: request.capability, scroll: collect
+                    )
                 }
             }
         }

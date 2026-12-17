@@ -224,7 +224,7 @@ Read profiles, feeds, or posts in the WebKit profile you choose. Run `vapor-brow
 vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
 vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
 vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
-vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"threads","maxItems":10}'
+vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle":"threads","maxItems":10}'
 ```
 
 | Site | What you can read | What you can prepare for confirmation |
@@ -233,13 +233,15 @@ vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"
 | Substack | Feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count | A note or a change to a note’s like or save state |
 | Instagram and Threads | Visible profiles, feeds, and posts | Read only |
 
-An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
+Use the same profile name to open Instagram and Threads together. Each site can ask you to sign in separately. An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
 
 For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` checks the network response first. If it needs the page, it opens Replies and reads the visible list. The All tab can stay in the page while hidden.
 
 Use `op prepare` to review who is signed in, what will change, and where. Use `op confirm` with the plan ID only after the person approves the change.
 
-The catalog also covers X, LinkedIn, Bluesky, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install custom packages with `manifest.json`, `project.js`, and `fixtures.json` under `~/.config/vapor-browser/capabilities/`.
+The catalog also covers X, LinkedIn, Bluesky, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install personal packages with `op install --dir <directory>`. Each directory contains `manifest.json`, `project.js`, and `fixtures.json`.
+
+Run `vapor-browser op health --profile instagram` before retrying a failed read. Instagram and Threads share one limit in this profile. Wait for `retryAfterMs` to reach zero. If a page changes, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure.
 
 ```bash
 vapor-browser op list
@@ -344,7 +346,7 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 29 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 30 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
@@ -372,11 +374,12 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `capabilities` | `browser_capabilities` | List demonstrated workflows matching an open tab and their named string inputs. | `<tabId>` |
 | `run` | `browser_run` | Replay a demonstrated workflow with named string inputs and interactive step review. | `<tabId> <name>`, `--json <object>` |
 | `op list` | `browser_op_list` | List built-in and user-installed versioned site capabilities. | `--domain <prefix>`, `--archetype <prefix>` |
+| `op health` | `browser_op_health` | Read success rates, failures, and cooldowns by operation and revision. | `--profile <name>` |
 | `op run` | `browser_op_run` | Execute a read capability across the 4-rung ladder with keyed SQLite receipt replay. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach`, `--max-rung`, `--recover` |
 | `op prepare` | `browser_op_prepare` | Prepare a two-phase confirmed write plan after checking preflight guards, viewer subject parity, and write fences. | `<id> --profile <name>`, `--tab`, `--key`, `--subject`, `--params`, `--attach` |
 | `op test` | `browser_op_test` | Grade capability fixtures offline in the isolated QuickJS sandbox. | `[<id>]`, `--dir <path>` |
 
-Additional CLI utilities: `op inspect <id>`, `op capture <tabId> --as <id> --out <dir>`, `op install --dir <path>`, `op confirm <planId> [--cancel] [--no-prompt] [--reconcile applied|absent]`, `teach <tabId> --as <id> --capture-network --out <dir>`, `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
+Additional CLI utilities include `op inspect <id>`, `op export <id> --out <new-directory> [--bundled]`, `op repair <directory> --base <revision>`, `op restore <id> --base <revision>`, `op capture <tabId> --as <id> --out <dir>`, `op install --dir <path>`, `op confirm <planId> [--cancel] [--no-prompt] [--reconcile applied|absent]`, `teach <tabId> --as <id> --capture-network --out <dir>`, `health`, `profiles`, `login <profile> [url] [--message <text>]`, `service install|uninstall|status`, `serve [--listen <host:port>] [--max-tabs N] [--idle-ttl <dur>] [--auth-token-file <path>] [--allow-host <names>] [--allow-origin <origins>]`, `skill`, `mcp-config`, `check-updates`, and `telemetry status|enable|disable|reset`.
 
 ## Large snapshots and logs
 
@@ -515,7 +518,7 @@ Headless browsers start unauthenticated or lock one persistent Chrome profile to
 
 ### Does Vapor Browser work as a browser automation MCP server?
 
-Yes. Vapor Browser exposes 29 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
+Yes. Vapor Browser exposes 30 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
 
 ### How does snapshot-epoch clicking prevent stale agent clicks?
 
