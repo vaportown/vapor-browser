@@ -139,7 +139,7 @@ final class CookieSettingsTests: XCTestCase {
         let phone = CookieSettingsView.PhonePasskeys(enabled: { phoneEnabled }, setEnabled: { phoneEnabled = $0 })
         let view = CookieSettingsView(inventory: inventory, stores: stores, phonePasskeys: phone,
                                       onOpenWebsite: { site = $0 }) { opened = $0 }
-        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 740, height: 650),
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 420, height: 280),
                                        styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view
@@ -147,7 +147,6 @@ final class CookieSettingsTests: XCTestCase {
         defer { window.close() }
         await seedOtherStore.value
         await work.refresh()
-        window.setContentSize(NSSize(width: 420, height: 280))
         try click("Enable phone passkeys", in: view)
         XCTAssertTrue(phoneEnabled)
         view.layoutSubtreeIfNeeded()
@@ -228,8 +227,12 @@ final class CookieSettingsTests: XCTestCase {
 
     private func waitUntil(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(2)
-        while !condition() && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(8)) }
-        XCTAssertTrue(condition())
+        var ready = condition()
+        while !ready, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(8))
+            ready = condition()
+        }
+        XCTAssertTrue(ready)
     }
 
     private func dialog(in window: NSWindow) async throws -> NSView {

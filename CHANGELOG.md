@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.3
+
+- Scrolling through History reuses each row’s hover area and skips extra work when there are no saved site icons.
+- Browser groups retry updates for older visits when local history search cannot index them yet.
+
 ## 0.12.2
 
 - Site actions continue as soon as the next control or uploaded preview is ready. Browser watches for page changes, including updates inside open web components.

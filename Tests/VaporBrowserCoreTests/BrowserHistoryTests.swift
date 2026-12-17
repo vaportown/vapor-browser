@@ -168,6 +168,104 @@ final class BrowserHistoryTests: XCTestCase {
         await b.waitForIndex()
     }
 
+    func testUnavailableEmbeddingsWriteRetriesTogetherAndKeepTextSearch() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("history.sqlite")
+        let history = BrowserHistoryStore(databaseURL: file) { body in
+            if body.hasPrefix("Page 8\n") || body.hasPrefix("Page 9\n") {
+                do {
+                    let reader = try HistorySQLite(at: file, existingOnly: true)
+                    let delayed = try reader.rows("SELECT count(*) FROM pages WHERE retry>0") { $0.number(0) }
+                    XCTAssertEqual(delayed, [body.hasPrefix("Page 8\n") ? 0 : 8])
+                } catch { XCTFail("Cannot read the pending index: \(error)") }
+            }
+            return nil
+        }
+        let before = BrowserHistoryStore.ms(Date().addingTimeInterval(86400))
+        try await history.seedIndex(url: url, count: 9)
+        await history.waitForIndex()
+        let reader = try HistorySQLite(at: file, existingOnly: true)
+        let retries = try reader.rows("SELECT retry FROM pages WHERE model IS NULL") { $0.number(0) }
+        XCTAssertEqual(retries.count, 9)
+        XCTAssertTrue(retries.allSatisfy { $0 >= before })
+        let results = try await history.search(query: "page", profile: nil)
+        XCTAssertEqual(results.count, 9)
+    }
+
+    func testLateUnavailableEmbeddingCannotDelayAnotherWritersIndexOrEnrichedPage() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("history.sqlite")
+        let peer = BrowserHistoryStore(databaseURL: file) { _ in HistoryVector(model: "fixture/en/v1", values: [1, 0]) }
+        let address = url
+        let history = BrowserHistoryStore(databaseURL: file) { body in
+            if body.hasPrefix("Page 2\n") {
+                do {
+                    let session = HistorySession(id: "list", profile: "work", source: .agent)
+                    try await peer.recordVisit(session: session, id: "2", url: address, title: "Enriched")
+                    await peer.waitForIndex()
+                } catch { XCTFail("Cannot update history from the other connection: \(error)") }
+            }
+            return nil
+        }
+        try await history.seedIndex(url: address, count: 2)
+        await history.waitForIndex()
+        let reader = try HistorySQLite(at: file, existingOnly: true)
+        let titles = try reader.rows("SELECT title FROM pages WHERE model='fixture/en/v1' AND retry=0 ORDER BY id") { $0.string(0) }
+        XCTAssertEqual(titles, ["Page 1", "Enriched"])
+        let bands = try reader.rows("SELECT count(*) FROM buckets") { $0.number(0) }
+        XCTAssertEqual(bands, [8])
+    }
+
+    func testModelChangeRequeuesAnEarlierMissEvenWhenThePageDigestIsUnchanged() async throws {
+        actor Model {
+            var available = false
+            func embed(_ body: String, peer: BrowserHistoryStore) async -> HistoryVector? {
+                if !available {
+                    guard body.hasPrefix("Page 2\n") else { return nil }
+                    available = true
+                    // Opening the other connection queues both pages for the old model.
+                    do { _ = try await peer.revision() } catch { XCTFail("Cannot open the peer index: \(error)") }
+                    await peer.waitForIndex()
+                }
+                return HistoryVector(model: "apple-sentence/en/2/2", values: [0, 1])
+            }
+        }
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("history.sqlite")
+        let peer = BrowserHistoryStore(databaseURL: file) { _ in HistoryVector(model: "apple-sentence/en/1/2", values: [1, 0]) }
+        let model = Model()
+        let history = BrowserHistoryStore(databaseURL: file) { await model.embed($0, peer: peer) }
+        try await history.seedIndex(url: url, count: 2)
+        await history.waitForIndex()
+        let reader = try HistorySQLite(at: file, existingOnly: true)
+        let indexed = try reader.rows("SELECT title FROM pages WHERE model='apple-sentence/en/2/2' AND retry=0 ORDER BY id") { $0.string(0) }
+        XCTAssertEqual(indexed, ["Page 1", "Page 2"])
+        let models = try reader.rows("SELECT DISTINCT model FROM buckets") { $0.string(0) }
+        XCTAssertEqual(models, ["apple-sentence/en/2/2"])
+    }
+
+    func testCancelledIndexLeavesUnfinishedPagesDueWithoutDiscardingCompletedVectors() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("history.sqlite")
+        let history = BrowserHistoryStore(databaseURL: file) { body in
+            if body.hasPrefix("Page 1\n") { return HistoryVector(model: "fixture/en/v1", values: [1, 0]) }
+            XCTAssertTrue(body.hasPrefix("Page 2\n"))
+            withUnsafeCurrentTask { $0?.cancel() }
+            return nil
+        }
+        try await history.seedIndex(url: url, count: 3)
+        await history.waitForIndex()
+        let reader = try HistorySQLite(at: file, existingOnly: true)
+        let due = try reader.rows("SELECT title FROM pages WHERE model IS NULL AND retry=0 ORDER BY id") { $0.string(0) }
+        XCTAssertEqual(due, ["Page 2", "Page 3"])
+        let indexed = try reader.rows("SELECT title FROM pages WHERE model='fixture/en/v1'") { $0.string(0) }
+        XCTAssertEqual(indexed, ["Page 1"])
+    }
+
     func testPersistedQuantizedSemanticSearchAndModelIsolation() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -208,5 +306,15 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(lexical.map(\.id), ["b"])
         await reader.waitForIndex()
         await other.waitForIndex()
+    }
+}
+
+private extension BrowserHistoryStore {
+    /// Insert a complete queue before the index task takes its first snapshot.
+    func seedIndex(url: URL, count: Int) throws {
+        let session = HistorySession(id: "list", profile: "work", source: .agent)
+        for index in 1...count {
+            try recordVisit(session: session, id: String(index), url: url, title: "Page \(index)")
+        }
     }
 }

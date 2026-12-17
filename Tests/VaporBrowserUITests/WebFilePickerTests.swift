@@ -11,7 +11,6 @@ final class WebFilePickerTests: XCTestCase {
     func testUnfocusableParentAndConcurrentRequestsAreDeclined() {
         NativeTestApplication.start()
         let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
-        controller.window.animationBehavior = .none
         NativeTestApplication.show(controller)
         defer {
             controller.filePicker.cancel()
@@ -62,15 +61,19 @@ final class WebFilePickerTests: XCTestCase {
         }
         let presenter = TestFilePresenter()
         controller.filePicker = WebFilePicker(canPresent: { _ in true }, present: presenter.present)
-        controller.window.animationBehavior = .none
         defer {
             controller.filePicker.cancel()
             controller.window.close()
         }
+        // Use the external URL launch path. Size the page before its first
+        // layout so both snapshots cover the form at the same dimensions.
+        controller.window.setContentSize(NSSize(width: 640, height: 440))
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(controller.open(uploadURL))
         NativeTestApplication.show(controller)
         XCTAssertFalse(controller.window.canBecomeKey)
-        XCTAssertTrue(controller.open(uploadURL))
-        let page = controller.webView
+        XCTAssertTrue(controller.home.isHidden)
+        let page = try XCTUnwrap(controller.mountedPage)
         try await waitUntil("loading the file upload page", timeout: Self.pageLoad) { page.url == uploadURL && page.title == "Upload fixture" }
 
         _ = try await step("clicking the file field") {
