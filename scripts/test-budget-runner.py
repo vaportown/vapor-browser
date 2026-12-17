@@ -100,6 +100,11 @@ VIEW = 'VaporBrowserRemoteViewTests'
 # Remote view classes that open no web view: they run everywhere.
 VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests', 'RemoteViewCodecTests'}
 VIEW_PEER_CASE = VIEW + '.RemoteViewPeerTests/testWebKitInputChangesTheDecodedWebRTCFrame'
+VIEW_WATCH_CASES = {
+    VIEW + '.RemoteViewCodecTests/testWatchStatementsMatchRust',
+    VIEW + '.RemoteViewCodecTests/testWatchRefusesAChangedSelectionAndConsumesAnInterruptedOpening',
+    VIEW + '.RemoteViewCodecTests/testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe',
+}
 # Measurements and the second process they start: never in the required group.
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
 VIEW_SKIP_REASON = ('remote view web-view cases skipped: they open web views, override the key window, focus '
@@ -125,10 +130,18 @@ def view_bridge(cases, environ):
         return {}
     if VIEW_PEER_CASE not in cases:
         raise ValueError('The hosted WebRTC test was not discovered')
+    missing = VIEW_WATCH_CASES.difference(cases)
+    if missing:
+        raise ValueError('Missing WebRTC binding tests: ' + ', '.join(sorted(missing)))
     path = Path(environ.get('VAPOR_VIEW_LAB_BRIDGE', ''))
     if not path.is_absolute() or path.name != 'view_lab' or not path.is_file() or not os.access(path, os.X_OK):
         raise ValueError('The hosted WebRTC test requires the pinned view_lab executable')
-    return {'VAPOR_VIEW_LAB_BRIDGE': str(path)}
+    bridge = {'VAPOR_VIEW_LAB_BRIDGE': str(path)}
+    if 'VAPOR_VIEW_LAB_BINDING' in environ:
+        if environ['VAPOR_VIEW_LAB_BINDING'] != '1':
+            raise ValueError('The binding exercise requires VAPOR_VIEW_LAB_BINDING=1')
+        bridge['VAPOR_VIEW_LAB_BINDING'] = '1'
+    return bridge
 
 def discover(text):
     groups = {name: [] for name in GROUPS}

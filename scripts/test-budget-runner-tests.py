@@ -279,24 +279,33 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_webkit_peer_fixture_is_required_only_on_the_hosted_runner(self):
         case = runner.VIEW_PEER_CASE
         pure = 'VaporBrowserRemoteViewTests.RemoteViewCodecTests/testA'
+        binding = [runner.VIEW + '.RemoteViewCodecTests/testWatch' + name for name in (
+            'StatementsMatchRust', 'RefusesAChangedSelectionAndConsumesAnInterruptedOpening',
+            'VerifiesBothFingerprintsBeforeReadingOneKeyframe')]
+        required = [pure, case, *binding]
         hosted = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory).resolve() / 'view_lab'
             env = dict(hosted, VAPOR_VIEW_LAB_BRIDGE=str(binary))
             with self.assertRaises(ValueError):
-                runner.view_bridge([case], hosted)
+                runner.view_bridge(required, hosted)
             binary.touch()
             with self.assertRaises(ValueError):
-                runner.view_bridge([case], env)
+                runner.view_bridge(required, env)
             binary.chmod(0o700)
-            with self.assertRaises(ValueError):
-                runner.view_bridge([pure], env)
-            self.assertEqual(runner.view_bridge(runner.required_view_cases([pure, case], env), env),
+            for absent in [case, *binding]:
+                with self.assertRaises(ValueError, msg=absent):
+                    runner.view_bridge([test for test in required if test != absent], env)
+            self.assertEqual(runner.view_bridge(runner.required_view_cases(required, env), env),
                              {'VAPOR_VIEW_LAB_BRIDGE': str(binary)})
+            self.assertEqual(runner.view_bridge(required, dict(env, VAPOR_VIEW_LAB_BINDING='1')),
+                             {'VAPOR_VIEW_LAB_BRIDGE': str(binary), 'VAPOR_VIEW_LAB_BINDING': '1'})
+            with self.assertRaises(ValueError):
+                runner.view_bridge(required, dict(env, VAPOR_VIEW_LAB_BINDING='typo'))
             for missing in hosted:
                 local = {k: v for k, v in env.items() if k != missing}
-                self.assertEqual(runner.required_view_cases([pure, case], local), [pure])
-                self.assertEqual(runner.view_bridge([pure, case], local), {})
+                self.assertEqual(runner.required_view_cases(required, local), [pure, *binding])
+                self.assertEqual(runner.view_bridge(required, local), {})
 
     def test_only_explicit_independent_cases_leave_original_native_process(self):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testFutureCase'

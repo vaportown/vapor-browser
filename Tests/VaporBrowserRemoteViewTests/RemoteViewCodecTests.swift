@@ -66,24 +66,19 @@ final class RemoteViewCodecTests: XCTestCase {
         XCTAssertEqual(reads, 0)
     }
 
-    /// The default fixture uses fixed test bytes. Opting in requires a
-    /// helper that returns both fingerprints of its connected simulated peers.
+    /// Pass the verified frame through the hosted peers even when the pinned
+    /// helper predates B. An explicit B request must use the connected pair.
     func testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe() throws {
-        let peer: ViewLabPeer?
-        let connected: ViewLabFingerprints
-        if let binding = ProcessInfo.processInfo.environment["VAPOR_VIEW_LAB_BINDING"] {
-            guard binding == "1" else { return XCTFail("The binding exercise requires VAPOR_VIEW_LAB_BINDING=1.") }
-            peer = try XCTUnwrap(ViewLabPeer.fromEnvironment())
-        } else {
-            peer = nil
-        }
+        let binding = ProcessInfo.processInfo.environment["VAPOR_VIEW_LAB_BINDING"]
+        guard binding == nil || binding == "1" else { return XCTFail("Invalid binding exercise setting.") }
+        let peer = try ViewLabPeer.fromEnvironment()
         defer { peer?.stop() }
-        if let peer {
-            connected = try peer.fingerprints()
-        } else {
-            connected = try ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
+        func fingerprints() throws -> ViewLabFingerprints {
+            if binding == "1" { return try XCTUnwrap(peer).fingerprints() }
+            return try ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
         }
 
+        let connected = try fingerprints()
         var reads = 0
         let encoder = try RemoteViewEncoder(width: 320, height: 192)
         let markerFrame = try marker(light: false, sequence: 0x8123)
@@ -100,14 +95,14 @@ final class RemoteViewCodecTests: XCTestCase {
         }
         XCTAssertEqual(reads, 0)
         let visit = try ViewLabOpening(connected)
-        let current = try peer?.fingerprints() ?? connected
+        let current = try fingerprints()
         let received = try visit.read(visit.pin, at: 60_004, connected: current, frame: send)
         XCTAssertEqual(received, frame)
         let decoded = try ViewLabDecoder(keyframe: received).decode(received)
         XCTAssertEqual(ProbeMarker.decode(decoded, points: CGSize(width: 320, height: 192)), 0x8123)
         XCTAssertThrowsError(try visit.read(visit.pin, at: 60_004, connected: connected, frame: send))
         XCTAssertEqual(reads, 1)
-        try peer?.checkDisconnect(frame: frame, bound: true)
+        try peer?.checkDisconnect(frame: frame, bound: binding == "1")
     }
     #endif
 
