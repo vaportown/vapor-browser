@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.16
+
+- Return to a long History search faster. Going Back restores your position without repeating the same search for each page of results.
+
 ## 0.12.15
 
 - Keep **Use passkey** available when a site changes the address and immediately asks for a passkey on the new step. Leaving that step cancels the request.
