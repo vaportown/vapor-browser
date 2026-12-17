@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class PageConditionTests: StatelessPageTestCase {
     private func page() async throws -> WKWebView {
-        let view = takePage()
+        let view = takePage(.condition)
         let generation = UUID().uuidString
         try await loadPage(view, description: "Fresh condition fixture loaded") {
             view.loadHTMLString("<body data-generation='\(generation)'><p>Processing</p><input type=checkbox>", baseURL: nil)
@@ -60,6 +60,49 @@ final class PageConditionTests: StatelessPageTestCase {
         XCTAssertNil(PageCondition.nextCheck(after: last, until: deadline))
         XCTAssertNil(PageCondition.nextCheck(after: deadline, until: deadline))
         XCTAssertEqual(PageCondition.nextCheck(after: start, until: start + .seconds(2)), deadline)
+        XCTAssertEqual(PageCondition.nextCheck(after: start, until: start + .milliseconds(50)),
+                       start + .milliseconds(30))
+    }
+
+    func testActionCanObserveAnOpenShadowRootInItsOwnWorld() async throws {
+        let view = try await page()
+        let value = #"A "quoted" input [1]"#
+        for late in [false, true] {
+            _ = try await view.callAsyncJavaScript("""
+                const host = document.createElement('div');
+                document.body.replaceChildren(host);
+                if (!late) host.attachShadow({mode: 'open'});
+                // Signal a single pulse once the predicate has seen a root.
+                // Neither the document nor the next fallback can see it.
+                host.addEventListener('sampled', () => queueMicrotask(async () => {
+                    host.shadowRoot.textContent = value;
+                    await Promise.resolve();
+                    host.shadowRoot.textContent = 'Done';
+                }), {once: true});
+                """, arguments: ["late": late, "value": value], in: nil, contentWorld: .page)
+            let condition = PageCondition(
+                world: .world(name: "town.vapor.fixture"),
+                arguments: ["expected": value],
+                setup: "const host = document.querySelector('div');",
+                predicate: """
+                const root = host.shadowRoot;
+                if (!root) return false;
+                observe?.(root);
+                host.dispatchEvent(new Event('sampled'));
+                return root.textContent === expected;
+                """
+            )
+            var attach: Task<Void, Error>?
+            let ready = try await condition.wait(in: view, until: .now + .seconds(2)) {
+                guard late, attach == nil else { return }
+                // Attaching a shadow root alone fires no document mutation.
+                attach = Task { @MainActor in
+                    _ = try await view.evaluateJavaScript("void document.querySelector('div').attachShadow({mode: 'open'})")
+                }
+            }
+            try await attach?.value
+            XCTAssertTrue(ready, "late attachment = \(late)")
+        }
     }
 
     func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {

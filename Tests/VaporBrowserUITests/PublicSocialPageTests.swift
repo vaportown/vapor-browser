@@ -34,7 +34,7 @@ final class PublicSocialPageTests: XCTestCase {
         }
         for origin in origins {
             let config = WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
+            config.websiteDataStore = NativeTestApplication.statelessPages
             let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 620), configuration: config)
             views[origin] = view
             view.navigationDelegate = navigation

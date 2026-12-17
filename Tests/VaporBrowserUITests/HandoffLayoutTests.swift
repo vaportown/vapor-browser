@@ -7,7 +7,7 @@ import XCTest
 import VaporBrowserCore
 @testable import VaporBrowserUI
 
-final class HandoffLayoutTests: XCTestCase {
+final class HandoffLayoutTests: StatelessPageTestCase {
     // Dispatch the actual target and action, as in the element picker.
     // performClick blocks the offscreen run loop for its highlight animation.
     @MainActor
@@ -51,21 +51,18 @@ final class HandoffLayoutTests: XCTestCase {
     }
 
     @MainActor
-    func testVerificationPageAndHandoffControlsRemainUsable() throws {
-        _ = NSApplication.shared
-        NativeTestApplication.start()
+    func testVerificationPageAndHandoffControlsRemainUsable() async throws {
+        let page = takePage(.handoff)
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/verify"))
         let window = HandoffTestWindow(
             contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 650),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = NativeTestApplication.statelessPages
-        let page = WKWebView(frame: .zero, configuration: config)
         let footer = installHandoffContentView(
             in: window, webView: page, profile: "fixture",
             initialMessage: "Complete verification above, then choose Return to agent.",
-            initialURL: URL(string: "https://example.invalid/verify")
+            initialURL: url
         )
         let session = HandoffSession(window: window, footer: footer) { [weak page] status in
             HandoffResult(status: status, tabId: "tab_fixture", url: page?.url?.absoluteString ?? "", title: page?.title ?? "")
@@ -74,7 +71,7 @@ final class HandoffLayoutTests: XCTestCase {
         session.begin(message: "Complete verification above, then choose Return to agent.")
         window.showOffscreen()
         window.contentView?.layoutSubtreeIfNeeded()
-        page.loadHTMLString("""
+        let html = """
         <!doctype html><html><meta name="viewport" content="width=device-width">
         <style>body{margin:0;background:#f4f3ef;color:#222;font:16px -apple-system}
         main{margin:60px auto;padding:30px;max-width:420px}h1{font-size:28px}
@@ -90,10 +87,17 @@ final class HandoffLayoutTests: XCTestCase {
         <form onsubmit="event.preventDefault();document.querySelector('#result').textContent='Verification complete'">
         <label>Confirmation code<br><input id="code" value="123456" size="10"></label>
         <button type="submit">Verify</button></form><p id="result">Waiting for your confirmation</p></main></html>
-        """, baseURL: nil)
-        let deadline = Date().addingTimeInterval(5)
-        while page.isLoading && Date() < deadline { serviceWebKit(until: deadline) }
+        """
+        try await loadPage(page, description: "New verification document") {
+            page.loadSimulatedRequest(URLRequest(url: url), responseHTML: html)
+        }
+        XCTAssertEqual(page.url, url)
         XCTAssertFalse(page.isLoading)
+        let fresh = try await page.evaluateJavaScript("""
+            typeof window.clicks === 'undefined' && typeof window.reads === 'undefined'
+                && document.querySelector('#result').textContent === 'Waiting for your confirmation'
+            """)
+        XCTAssertEqual(fresh as? Bool, true)
         let initialText = try evaluate("document.querySelector('h1').textContent", page: page) as? String
         XCTAssertEqual(initialText, "Verify your sign-in")
         try capture(page: page, footer: footer, name: "01-verification-page.png")

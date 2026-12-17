@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.2
+
+- Site actions continue as soon as the next control or uploaded preview is ready. Browser watches for page changes, including updates inside open web components.
+
 ## 0.12.1
 
 - Open and search your history without starting a WebKit page. The first address you visit opens in your usual profile.

@@ -58,12 +58,13 @@ INDEPENDENT_UI = {
     # Keep all stateless PageConditionTests that load a document on the
     # same worker. Each gets a fresh navigation in one nonpersistent view.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
+    UI + '.PageConditionTests/testActionCanObserveAnOpenShadowRootInItsOwnWorld',
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
-    # Each site uses a nonpersistent WebKit store. Run the Substack
-    # editor checks opposite Reddit and the phone cancellation sheet.
+    # Simulated sites share a nonpersistent store but keep separate views
+    # per origin. Run the editor checks opposite Reddit and phone cancellation.
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
     UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',
@@ -180,6 +181,13 @@ def partition(module, cases):
     if missing:
         raise ValueError(f'Missing independent native cases: {sorted(missing)}')
     original = [case for case in cases if case not in assigned]
+    # A second process loading the shared WKWebView pays the full cold start.
+    # Keep pure clock tests here and require explicit placement for new pages.
+    for case in original:
+        if case.startswith(UI + '.PageConditionTests/') and case != (
+            UI + '.PageConditionTests/testMinimumWaitSchedulesAProbeBeforeTheDeadline'
+        ):
+            raise ValueError(f'Assign the new page fixture to INDEPENDENT_UI: {case}')
     if not original:
         raise ValueError('Missing original native XCTest cases')
     return [original] + [[case for case in cases if case in group] for group in groups]

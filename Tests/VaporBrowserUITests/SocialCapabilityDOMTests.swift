@@ -33,7 +33,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
             view = idle
         } else {
             let configuration = WKWebViewConfiguration()
-            configuration.websiteDataStore = .nonPersistent()
+            configuration.websiteDataStore = NativeTestApplication.statelessPages
             view = WKWebView(frame: NSRect(x: 0, y: 0, width: 840, height: 640), configuration: configuration)
         }
         Self.idle = nil

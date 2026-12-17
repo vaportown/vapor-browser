@@ -14,14 +14,33 @@ package struct PageCondition {
         case response(Bool)
     }
 
-    private static let world = WKContentWorld.world(name: "town.vapor.wait")
+    private let world: WKContentWorld
     private let script: String
+    private let arguments: [String: Any]
 
     package init(selector: String?, text: String?) {
+        self.init(world: .world(name: "town.vapor.wait"), arguments: [:],
+                  predicate: "return \(waitConditionJS(selector: selector, text: text))")
+    }
+
+    /// Use package-owned script bodies only. Bind locator values through WebKit.
+    /// Pass observe to helpers that enter a shadow root outside the document tree.
+    package init(world: WKContentWorld, arguments: [String: Any], setup: String = "", predicate: String) {
+        self.world = world
+        self.arguments = arguments
         script = """
-        const matches = () => \(waitConditionJS(selector: selector, text: text))
-        if (matches()) return true;
-        if (globalThis[key]) return false;
+        // Attaching a shadow root need not mutate the document. A native
+        // recheck must subscribe the original observer to newly found roots.
+        if (globalThis[key]) {
+            globalThis[key].recheck();
+            return false;
+        }
+        \(setup)
+        const matches = observe => {
+            \(predicate)
+        };
+        const roots = new Set([document]);
+        if (matches(root => roots.add(root))) return true;
         return await new Promise(resolve => {
             let timer, next = 0;
             const stop = () => finish(false);
@@ -32,11 +51,22 @@ package struct PageCondition {
                 delete globalThis[key];
                 resolve(matched);
             };
-            const check = () => {
+            const observe = root => observer.observe(root, {
+                subtree:true, childList:true, attributes:true, characterData:true
+            });
+            const check = (native = false) => {
+                clearTimeout(timer);
                 timer = undefined;
-                if (matches()) finish(true);
-                // Limit layout reads on pages that mutate continuously.
-                next = performance.now() + 8;
+                // Release detached roots when a component re-renders.
+                observer.disconnect();
+                observe(document);
+                try {
+                    if (matches(observe)) return finish(true);
+                } catch (_) {
+                    return finish(false);
+                }
+                // Observe the first change immediately, then limit layout reads.
+                next = native ? 0 : performance.now() + 8;
             };
             const observer = new MutationObserver(() => {
                 if (timer !== undefined) return;
@@ -44,14 +74,15 @@ package struct PageCondition {
                 if (delay > 0) timer = setTimeout(check, delay);
                 else check();
             });
-            globalThis[key] = stop;
+            globalThis[key] = {stop, recheck: () => check(true)};
             addEventListener('pagehide', stop);
-            observer.observe(document, {subtree:true, childList:true, attributes:true, characterData:true});
+            roots.forEach(observe);
+            roots.clear();
         });
         """
     }
 
-    // Leave time for one last WebKit reply, even at the 100 ms minimum.
+    // Leave time for one last WebKit reply, even for short action deadlines.
     package static func nextCheck(after now: ContinuousClock.Instant,
                                   until deadline: ContinuousClock.Instant) -> ContinuousClock.Instant? {
         let last = deadline - .milliseconds(20)
@@ -61,6 +92,8 @@ package struct PageCondition {
     package func wait(in view: WKWebView, until deadline: ContinuousClock.Instant,
                       validate: () throws -> Void) async throws -> Bool {
         let key = UUID().uuidString
+        var inputs = arguments
+        inputs["key"] = key
         let (signals, sender) = AsyncStream<Signal>.makeStream()
         let clock = ContinuousClock()
         let timer = Task {
@@ -71,15 +104,19 @@ package struct PageCondition {
             try await clock.sleep(until: deadline)
             sender.finish()
         }
+        var inFlight = 0
         defer {
             timer.cancel()
             sender.finish()
-            view.callAsyncJavaScript("globalThis[key]?.()", arguments: ["key": key],
-                                     in: nil, in: Self.world, completionHandler: nil)
+            // A resolved observer cleans itself up. Only a pending call can
+            // have left one behind, including when a fallback found the match.
+            if inFlight > 0 {
+                view.callAsyncJavaScript("globalThis[key]?.stop()", arguments: ["key": key],
+                                         in: nil, in: world, completionHandler: nil)
+            }
         }
         // Each wait installs one observer per document. A failed evaluation
         // during navigation retries on the next native tick.
-        var inFlight = 0
         sender.yield(.check)
         for await signal in signals {
             try Task.checkCancellation()
@@ -94,7 +131,7 @@ package struct PageCondition {
             // fallback alongside it if the page stops answering.
             guard inFlight < 2 else { continue }
             inFlight += 1
-            view.callAsyncJavaScript(script, arguments: ["key": key], in: nil, in: Self.world) { result in
+            view.callAsyncJavaScript(script, arguments: inputs, in: nil, in: world) { result in
                 sender.yield(.response((try? result.get()) as? Bool == true))
             }
         }
