@@ -33,6 +33,9 @@ SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
 # Keep the five navigation, history and suggestion journeys together. They
 # use a process-local fixture store and private history directories.
 WINDOW_UI = {
+    # The local and phone approval sheets use their own window, test keys,
+    # and three distinct checkpoints. Run them apart from phone cancellation.
+    UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
@@ -63,6 +66,9 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
+    # Both sign-in pages have private WebKit stores and disposable keys.
+    UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
+    UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',

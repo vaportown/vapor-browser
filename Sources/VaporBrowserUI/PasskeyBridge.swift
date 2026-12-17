@@ -32,7 +32,6 @@ public struct PasskeyEvent: Equatable, Sendable {
 /// spec[impl view.browser.profile-isolated+2] spec[impl view.browser.delegated-sign-in]
 @MainActor
 public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
-    private static let isolatedWorld = WKContentWorld.world(name: "VaporBrowserPasskey")
     private static let relatedOriginsCacheTTL: Duration = .seconds(300)
     private static let relatedOriginsCacheLimit = 64
     private static let maxConcurrentRelatedOriginFetches = 4
@@ -53,8 +52,6 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var running: [RequestID: Task<Void, Never>] = [:]
     private var relatedOriginsCache: [String: (expiresAt: ContinuousClock.Instant, approval: PasskeyRelyingParty.RelatedOrigin)] = [:]
     private var inFlightRelatedOriginFetches = 0
-    private var reportedFrameProbe = false
-    private var frameProbes: [PasskeyOrigin: Task<Void, Never>] = [:]
     private var frameProbeGeneration: UInt64 = 0
     package var suspendedForPhone = false {
         didSet { if suspendedForPhone { cancelAll() } }
@@ -93,7 +90,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Ends every running ceremony, closing any sheet it shows. Called when the page goes away.
     public func cancelAll() {
         for task in running.values { task.cancel() }
-        resetFrameProbe()
+        frameProbeGeneration &+= 1
     }
 
     /// A History API route change can leave the same document and frames alive.
@@ -104,17 +101,9 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         guard route(oldURL) != route(newURL) else { return }
         for (key, task) in running where key.frame != nil { task.cancel() }
-        resetFrameProbe()
+        frameProbeGeneration &+= 1
         footer.clearWebAuthnNotice()
         footer.updateLocation(url: newURL)
-    }
-
-    /// Cancels any in-flight delegated-iframe probe and resets deduplication for a new route.
-    private func resetFrameProbe() {
-        frameProbeGeneration &+= 1
-        for probe in frameProbes.values { probe.cancel() }
-        frameProbes.removeAll()
-        reportedFrameProbe = false
     }
 
     public func userContentController(
@@ -149,13 +138,13 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
                 replyHandler(["platform": true, "available": phonePasskeys?.isAvailable == true], nil)
                 return
             }
+            // Capability checks never start a ceremony or mark a sign-in as blocked.
             let generation = frameProbeGeneration
             Task { [weak self] in
                 guard let self, let web = message.webView,
                       await frames.verify(frame, in: web, origin: origin) != nil,
                       generation == frameProbeGeneration, !suspendedForPhone else {
                     replyHandler(["platform": false, "available": false], nil)
-                    if self?.frameProbeGeneration == generation { self?.handleFrameProbe(message: message) }
                     return
                 }
                 replyHandler(["platform": true, "available": phonePasskeys?.isAvailable == true], nil)
@@ -362,40 +351,10 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         return approval
     }
 
-    /// A passive frame can probe at the same time as the sign-in frame. Coalesce by
-    /// origin, and discard results from a previous navigation, including a same-URL reload.
-    private func handleFrameProbe(message: WKScriptMessage) {
-        guard !suspendedForPhone, !reportedFrameProbe, let webView = message.webView else { return }
-        let securityOrigin = message.frameInfo.securityOrigin
-        guard let origin = PasskeyOrigin.calling(
-            protocol: securityOrigin.protocol, host: securityOrigin.host, port: securityOrigin.port
-        ), frameProbes[origin] == nil, frameProbes.count < 8 else { return }
-        let generation = frameProbeGeneration
-        frameProbes[origin] = Task { @MainActor [weak self, weak webView] in
-            defer {
-                if let self, self.frameProbeGeneration == generation { self.frameProbes[origin] = nil }
-            }
-            guard let self, let webView, !Task.isCancelled else { return }
-            let delegated = try? await webView.callAsyncJavaScript(
-                Self.delegatedPasskeyIframeCheckJS,
-                arguments: ["targetOrigin": origin.serialized],
-                in: nil,
-                contentWorld: Self.isolatedWorld
-            )
-            guard delegated as? Bool == true, !Task.isCancelled, self.frameProbeGeneration == generation,
-                  !self.suspendedForPhone, !self.reportedFrameProbe else { return }
-            self.reportedFrameProbe = true
-            self.report(PasskeyEvent(operation: "frame-probe", rpID: origin.host, credentialPrefix: nil, error: "frame"))
-            self.onNotice?(.frame)
-        }
-    }
-
-    // A null target asks only whether a handoff needs navigation help.
-    // An explicit origin is required to report a probe from a child.
-    // A hint never grants sign-in permission.
+    // A handoff with no visible controls may need navigation help. This hint never
+    // grants permission or marks a credential request as failed.
     static let delegatedPasskeyIframeCheckJS = """
-    const hint = targetOrigin === null;
-    if (hint && (location.protocol !== 'https:' || !window.length)) return false;
+    if (location.protocol !== 'https:' || !window.length) return false;
     const delegated = (() => {
       const iframes = document.querySelectorAll('iframe[allow]');
       for (const iframe of iframes) {
@@ -406,8 +365,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         } else {
           try { iframeOrigin = new URL(rawSrc, location.href).origin; } catch (_) {}
         }
-        if (!iframeOrigin || (hint && !iframeOrigin.startsWith('https://'))) continue;
-        if (!hint && iframeOrigin !== targetOrigin) continue;
+        if (!iframeOrigin?.startsWith('https://')) continue;
 
         const allow = (iframe.getAttribute('allow') || '').toLowerCase();
         const directives = allow.split(';').map((part) => part.trim()).filter(Boolean);
@@ -415,8 +373,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
           const tokens = dir.split(/\\s+/).filter(Boolean);
           if (tokens.length === 0) continue;
           const feature = tokens[0];
-          if (feature !== 'publickey-credentials-get' && feature !== 'publickey-credentials-create') continue;
-          if (hint && feature !== 'publickey-credentials-get') continue;
+          if (feature !== 'publickey-credentials-get') continue;
           const allowlist = tokens.slice(1);
           if (allowlist.length === 0) return true;
           if (allowlist.includes("'none'")) continue;
@@ -436,7 +393,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
       }
       return false;
     })();
-    if (!hint || !delegated) return delegated;
+    if (!delegated) return false;
     // A page offering other sign-in choices needs no extra prompt.
     const choices = 'a[href],button,summary,textarea,select,input:not([type="hidden"]),' +
       '[role="button"],[role="link"],[role="textbox"][tabindex],[contenteditable]:not([contenteditable="false" i])';

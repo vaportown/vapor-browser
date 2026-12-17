@@ -196,7 +196,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         guard isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,
               !page.isLoading, let url = page.url, url.scheme == "https" else { return }
         let result = try? await page.callAsyncJavaScript(
-            PasskeyBridge.delegatedPasskeyIframeCheckJS, arguments: ["targetOrigin": NSNull()],
+            PasskeyBridge.delegatedPasskeyIframeCheckJS, arguments: [:],
             in: nil, contentWorld: .defaultClient
         )
         guard !Task.isCancelled, isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,

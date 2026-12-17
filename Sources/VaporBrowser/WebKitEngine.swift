@@ -652,7 +652,7 @@ final class TabHandle {
             delegate.onPageFinish = { [weak self] view in self?.enrichVisit(view) }
         }
         // History API navigation has no navigation-delegate commit. Observe URL changes to clear
-        // stale passkey notices and reset frame-probe deduplication on SPA route transitions (including
+        // stale passkey notices and cancel embedded requests on SPA route transitions (including
         // OAuth, SAML, and recovery routes excluded from history indexing) and record persistent visits.
         locationObserver = webView.observe(\.url, options: [.old, .new]) { [weak self] _, change in
             let oldURL = change.oldValue ?? nil

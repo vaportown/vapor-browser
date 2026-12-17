@@ -145,8 +145,20 @@ package final class PasskeyFrames {
       // An allow attribute added after navigation cannot grant access to a loaded frame.
       const changed = new WeakSet();
       new MutationObserver(records => {
-        for (const record of records) if (record.target instanceof HTMLIFrameElement) changed.add(record.target);
-      }).observe(document, {subtree:true, attributes:true, attributeFilter:['allow','sandbox','srcdoc','credentialless']});
+        // A site can append a blank frame, grant permission and set src in one turn.
+        // Walk backwards to check which src was in effect when permission changed.
+        const sources = new WeakMap();
+        for (let i = records.length - 1; i >= 0; --i) {
+          const { target: frame, attributeName: name, oldValue } = records[i];
+          if (!(frame instanceof HTMLIFrameElement)) continue;
+          if (name === 'src') { sources.set(frame, oldValue); continue; }
+          if (frame.getAttribute(name) === oldValue) continue;
+          const source = sources.has(frame) ? sources.get(frame) : frame.getAttribute('src');
+          if (name === 'allow' && !source && frame.contentDocument?.URL === 'about:blank') continue;
+          changed.add(frame);
+        }
+      }).observe(document, {subtree:true, attributeOldValue:true,
+        attributeFilter:['allow','sandbox','srcdoc','credentialless','src']});
       const delegated = (source, requester) => {
         for (const frame of document.querySelectorAll('iframe[allow][src]')) {
           if (frame.contentWindow !== source) continue;

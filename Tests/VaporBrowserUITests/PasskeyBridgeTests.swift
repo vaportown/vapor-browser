@@ -716,13 +716,14 @@ final class PasskeyBridgeTests: XCTestCase {
         let signIn = """
             <!doctype html><script>
             addEventListener('message', async e => {
-              if (e.source !== top || e.data !== 'sign-in') return;
+              if (e.source !== top || !['sign-in', 'probe'].includes(e.data)) return;
               const port = e.ports[0];
               const result = {};
               try {
                 const caps = await PublicKeyCredential.getClientCapabilities();
                 result.phone = caps.hybridTransport;
                 result.platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (e.data === 'probe') { port.postMessage(result); return; }
                 if (result.platform) {
                   result.silent = (await navigator.credentials.get({
                     mediation: 'silent', publicKey: { rpId: 'localhost', challenge: new Uint8Array([1]) }
@@ -748,14 +749,14 @@ final class PasskeyBridgeTests: XCTestCase {
             <!doctype html><script>
             window.seen = 0;
             addEventListener('message', () => ++window.seen, true);
-            window.ask = id => new Promise(resolve => {
+            window.ask = (id, mode) => new Promise(resolve => {
               const c = new MessageChannel();
               const timer = setTimeout(() => resolve({ error: 'FixtureTimeout' }), 5000);
               c.port1.onmessage = e => { clearTimeout(timer); resolve(e.data); };
               const frame = document.getElementById(id).contentWindow;
               const target = id === 'nested' ? frame[0] : frame;
               const site = id === 'restricted' ? '\(restricted.origin)' : '\(child.origin)';
-              target.postMessage('sign-in', site, [c.port2]);
+              target.postMessage(mode === 'probe' ? 'probe' : 'sign-in', site, [c.port2]);
             });
             </script>
             <iframe id="yes" allow="publickey-credentials-get" src="\(child.origin)/signin"></iframe>
@@ -775,12 +776,33 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.phonePasskeys = phone
         bridge.install(in: config.userContentController)
         defer { bridge.uninstall(from: config.userContentController) }
+        var notices: [PasskeyNotice] = []
+        bridge.onNotice = { notices.append($0) }
         let waiter = LoadWaiter()
         waiter.frames = bridge.frames
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: config)
         web.navigationDelegate = waiter
         web.load(URLRequest(url: try XCTUnwrap(URL(string: page.origin + "/"))))
         try await waiter.wait()
+        // Capability checks are passive. A sibling on the same site cannot speak for the sign-in frame.
+        let probes = try await run(web, """
+            const first = await ask('yes', 'probe');
+            const sibling = await ask('no', 'probe');
+            const again = await ask('yes', 'probe');
+            const frame = document.createElement('iframe');
+            frame.id = 'dynamic';
+            document.body.appendChild(frame);
+            frame.allow = 'publickey-credentials-get';
+            await new Promise(resolve => { frame.onload = resolve; frame.src = '\(child.origin)/sign-in'; });
+            const dynamic = await ask('dynamic', 'probe');
+            frame.allow = frame.allow;
+            const identical = await ask('dynamic', 'probe');
+            return { results: [first, sibling, again, dynamic, identical].map(p => p.platform) };
+            """, arguments: [:])
+        XCTAssertEqual(probes["results"] as? [Bool], [true, false, true, true, true])
+        XCTAssertEqual(notices, [], "A sibling probe must never block a working sign-in.")
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+
         let result = try await run(web, """
             const blocked = await Promise.all(['no', 'restricted', 'nested', 'denied', 'create'].map(ask));
             const yes = await ask('yes');
@@ -788,6 +810,7 @@ final class PasskeyBridgeTests: XCTestCase {
             """, arguments: [:])
         let blocked = try XCTUnwrap(result["blocked"] as? [[String: Any]])
         XCTAssertEqual(blocked.count, 5)
+        XCTAssertEqual(notices, Array(repeating: .frame, count: 5))
         for no in blocked {
             XCTAssertEqual(no["error"] as? String, "NotAllowedError")
             XCTAssertEqual(no["phone"] as? Bool, false)
@@ -900,7 +923,7 @@ final class PasskeyBridgeTests: XCTestCase {
             ("publickey-credentials-get 'none'", false),
             ("publickey-credentials-get https://different.test", false),
             ("publickey-credentials-get https://identity.test/path", false),
-            ("publickey-credentials-create", true),
+            ("publickey-credentials-create", false),
             ("publickey-credentials-get 'src'", true),
             ("camera 'none'; publickey-credentials-get https://identity.test", true),
             ("publickey-credentials-get *", true)
@@ -909,7 +932,7 @@ final class PasskeyBridgeTests: XCTestCase {
                 const document = new DOMParser().parseFromString('<iframe src="https://identity.test/login"></iframe>', 'text/html');
                 document.querySelector('iframe').setAttribute('allow', policy);
                 \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
-                """, arguments: ["targetOrigin": "https://identity.test", "policy": policy], in: nil, contentWorld: .defaultClient)
+                """, arguments: ["policy": policy], in: nil, contentWorld: .defaultClient)
             XCTAssertEqual(value as? Bool, allowed, policy)
         }
 
@@ -919,7 +942,7 @@ final class PasskeyBridgeTests: XCTestCase {
             let result = try await webView.callAsyncJavaScript("""
                 \(change)
                 \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
-                """, arguments: ["targetOrigin": NSNull()], in: nil, contentWorld: .defaultClient)
+                """, arguments: [:], in: nil, contentWorld: .defaultClient)
             return try XCTUnwrap(result as? Bool)
         }
         let waiting = try await silentFrame("""
@@ -1001,8 +1024,16 @@ final class PasskeyBridgeTests: XCTestCase {
             return { delegated };
             """, arguments: [:])
         XCTAssertEqual(delegatedProbe["delegated"] as? Bool, false)
-        for _ in 0..<40 where notices.isEmpty { try await Task.sleep(for: .milliseconds(15)) }
-        XCTAssertEqual(notices, [.frame], "A delegated frame must show the passkey notice.")
+        XCTAssertEqual(notices, [], "A capability check is not a failed sign-in.")
+        let rejected = try await run(webView, """
+            const frame = document.getElementById('delegated').contentWindow;
+            const error = await errorName(frame.navigator.credentials.get({
+              publicKey: { challenge: new Uint8Array(16) }
+            }));
+            return { error };
+            """, arguments: [:])
+        XCTAssertEqual(rejected["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(notices, [.frame], "A refused sign-in must show the passkey notice.")
         let footer = HandoffFooterView(profile: "sample", initialMessage: "Sign in.")
         footer.showWebAuthnBlockedNotice(.frame)
         let signIn = try XCTUnwrap(URL(string: "https://login.example.test/oauth/passkey"))
@@ -1022,8 +1053,7 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.suspendedForPhone = false
         bridge.pageURLChanged(from: code, to: signIn, footer: footer)
         _ = try await run(webView, probeAgain, arguments: [:])
-        for _ in 0..<50 where notices.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(notices, [.frame, .frame])
+        XCTAssertEqual(notices, [.frame], "A later capability check must not repeat the warning.")
     }
 
     // MARK: Helpers
