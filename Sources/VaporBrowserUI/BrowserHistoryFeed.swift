@@ -68,6 +68,10 @@ extension BrowserHistoryStore {
         var cursor = extending ? continuation : nil
         let target = extending ? Feed.batchSize : max(Feed.batchSize, depth + (continuation == nil ? 0 : Feed.batchSize))
         let chunk = Feed.rebuildChunkSize
+        // A ranked query sorts the entire matching history before applying
+        // its offset. Avoid repeating that sort for each screenful on Back.
+        // A missing anchor still gets just one ordinary lookahead chunk.
+        let window = if case .results = screen { Self.localResultWindow } else { chunk }
         var seen = Set<String>()
         var search: LocalSearch?
         repeat {
@@ -78,7 +82,7 @@ extension BrowserHistoryStore {
             if extra {
                 guard !extending, let visibleID, !seen.contains(visibleID) else { break }
             }
-            let size = extra ? chunk : min(chunk, target - batch.entries.count)
+            let size = extra ? chunk : min(window, target - batch.entries.count)
             let list: [Feed.Entry]
             switch screen {
             case .timeline:

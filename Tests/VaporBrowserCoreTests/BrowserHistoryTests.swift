@@ -44,6 +44,37 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(results.map(\.id), ["5"])
     }
 
+    func testLargeLocalSearchKeepsItsLookaheadAndPublicPageLimits() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let history = store(dir)
+        let agent = HistorySession(id: "work", profile: "work", source: .agent)
+        let human = HistorySession(id: "personal", profile: HistorySession.desktopProfile, source: .human)
+        try await history.recordVisit(session: agent, id: "0000", url: url, title: "Guide", at: epoch)
+        try await history.recordVisit(session: human, id: "personal", url: url, title: "Guide", at: epoch)
+        await history.waitForIndex()
+        let db = try HistorySQLite(at: dir.appendingPathComponent("history.sqlite"))
+        let depth = BrowserHistoryStore.localResultWindow
+        // Duplicate a visit in one statement so that all ranks and times tie.
+        try db.run("""
+            WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+            INSERT INTO visits(id,session,page,at)
+            SELECT printf('%04d',i),session,page,at FROM seq,visits WHERE id='0000'
+            """, [.int(Int64(depth + 1))])
+        try db.bump()
+        let expected = (0...depth).map { String(format: "%04d", $0) }
+        for query in ["Guide", "   "] {
+            let first = try await history.localResults(.init(query: query, source: .agent), limit: .max, offset: 0)
+            XCTAssertEqual(first.map(\.id), expected)
+            let next = try await history.localResults(.init(query: query, source: .agent), limit: 48, offset: depth)
+            XCTAssertEqual(next.map(\.id), [expected[depth], String(format: "%04d", depth + 1)])
+            let page = try await history.agentSearch(query: query, profile: "work", limit: .max)
+            XCTAssertEqual(page.map(\.id), Array(expected.prefix(200)))
+            let personal = try await history.desktopSearch(query: query, limit: .max)
+            XCTAssertEqual(personal.map(\.id), ["personal"])
+        }
+    }
+
     func testVisitEnrichmentRepetitionProvenanceAndReopen() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }

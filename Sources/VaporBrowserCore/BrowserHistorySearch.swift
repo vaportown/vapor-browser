@@ -157,6 +157,11 @@ extension BrowserHistoryStore {
         }
     }
 
+    // Restoring an already loaded list can rank a longer prefix in one
+    // statement. Only the local history window supplies a LocalSearch.
+    // Keep one extra visit to tell the window whether more results exist.
+    package static let localResultWindow = 3072
+
     package func localResults(_ search: LocalSearch, limit: Int, offset: Int) async throws -> [HistoryVisit] {
         try await ranked(query: search.query, scope: search.source.map(Scope.visitor) ?? .timeline(nil),
                          limit: limit, offset: offset, local: search)
@@ -189,6 +194,8 @@ extension BrowserHistoryStore {
         try Task.checkCancellation()
         let db = try db()
         guard limit > 0 else { return [] }
+        let count = min(local == nil ? Self.maxPageSize : Self.localResultWindow + 1, limit)
+        let bounds: [HistorySQLite.Value] = [.int(Int64(count)), .int(Int64(max(0, offset)))]
         let words = String(query.prefix(256)).split { !$0.isLetter && !$0.isNumber }.prefix(12)
         guard !words.isEmpty else {
             guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
@@ -201,7 +208,7 @@ extension BrowserHistoryStore {
                     WHERE \(scope.predicate) ORDER BY v.at DESC,v.id LIMIT ? OFFSET ?)
                 SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN recent r ON r.id=v.id
                 ORDER BY v.at DESC,v.id
-                """, scope.bindings + Self.pageBounds(limit, offset)
+                """, scope.bindings + bounds
             ) { Self.visit($0) }
         }
         let fts = words.map { "\"\($0)\"*" }.joined(separator: " AND ")
@@ -209,7 +216,6 @@ extension BrowserHistoryStore {
         // Each source has at most one hit per visit. Below the first K hits
         // there are K distinct visits ahead of this one, even after taking
         // their best scores. Apply the scope and identical tie breaks first.
-        let count = min(Self.maxPageSize, limit)
         let through = HistorySQLite.Value.int(Int64(min(max(0, offset), Int.max - count) + count))
         let window = scope.bindings + [through]
         let textWindow = [HistorySQLite.Value.text(fts)] + window
@@ -238,7 +244,7 @@ extension BrowserHistoryStore {
                 ORDER BY score DESC,at DESC,visit LIMIT ? OFFSET ?)
             SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN ranked r ON r.visit=v.id
             ORDER BY r.score DESC,v.at DESC,v.id
-            """, textWindow + textWindow + window + Self.pageBounds(limit, offset)
+            """, textWindow + textWindow + window + bounds
         ) { Self.visit($0) }
     }
 

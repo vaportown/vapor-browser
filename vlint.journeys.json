@@ -313,8 +313,8 @@
           "expect": "Route 046 is selected on the second page. Return reopens it even though Route 047 moved to the top."
         },
         {
-          "action": "Rebuild 385 local matches for Route under Agents, then switch to You.",
-          "expect": "The three batches of agent visits use one query embedding and keep their order. Selecting You starts a separate search and shows only personal visits."
+          "action": "Return to 385 matches for Route under Agents. Repeat after the saved visit disappears, then switch to You.",
+          "expect": "The first 385 visits keep their order. When the saved visit is missing, the extra read finds the last visit without repeating the query embedding. Selecting You starts a separate search and shows only personal visits."
         }
       ],
       "run": [

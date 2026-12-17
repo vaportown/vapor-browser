@@ -921,8 +921,8 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(Set(second.entries.map(\.id)).count, size + 3)
         XCTAssertFalse(second.more)
 
-        // One rebuild spans several bounded reads. A different visitor or
-        // another read must not reuse the previous ranking.
+        // Restore a long prefix. A missing anchor can require another read,
+        // and a different visitor must not reuse the previous ranking.
         let depth = 2 * BrowserHistoryFeed.rebuildChunkSize + 1
         let agent = HistorySession(id: "travel", profile: "research", source: .agent)
         try await history.seedMatches(session: agent, count: depth + 1, url: url, at: start)
@@ -934,11 +934,17 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(matches.more)
         let after = await model.queries
         XCTAssertEqual(after - before, 1)
+        let missing = try await history.readFeed(.results("Route"), source: .agent, depth: depth,
+                                                 continuation: nil, revision: nil, through: "removed")
+        XCTAssertEqual(missing.entries.map(\.id), (0...depth).map { String(format: "%04d", $0) })
+        XCTAssertFalse(missing.more)
+        let recovered = await model.queries
+        XCTAssertEqual(recovered - after, 1)
         let personal = try await history.readFeed(.results("Route"), source: .human, depth: depth,
                                                   continuation: nil, revision: nil)
         XCTAssertEqual(personal.entries.map(\.id), second.entries.map(\.id))
         let final = await model.queries
-        XCTAssertEqual(final - after, 1)
+        XCTAssertEqual(final - recovered, 1)
     }
 
     private func page(title: String, heading: String) -> String {
