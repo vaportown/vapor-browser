@@ -41,6 +41,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
     // spec[verify ui.button.effect] spec[verify ui.empty.next-action]
     @MainActor
     func testAddressNavigationAndRecovery() async throws {
+        // One slow cold launch can dominate this process on the virtual Mac.
+        // Keep phase times beside the result without logging URLs or paths.
+        var previous = CACurrentMediaTime()
+        var phases: [String] = []
+        func completed(_ phase: String) {
+            let now = CACurrentMediaTime()
+            phases.append("\(phase)=\(Int((now - previous) * 1_000))")
+            previous = now
+        }
+        defer { print("Desktop navigation (ms) " + phases.joined(separator: " ")) }
         NativeTestApplication.start()
         let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
         let unavailable = try XCTUnwrap(URL(string: "https://offline.example.invalid/"))
@@ -73,6 +83,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             controller.window.contentView?.layoutSubtreeIfNeeded()
             return controller.addressField.bounds.width > 0 && controller.toolbar.bounds.height > 0
         }
+        completed("launch")
         try await capture(controller, named: "01-address-on-launch.png")
         try verifyChrome(controller)
         let toolbar = controls(in: controller.toolbar).filter { $0.image != nil }
@@ -97,10 +108,12 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await capture(controller, named: "history-no-matches.png")
         controller.goBack()
         XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView }, "Searching history stays entirely in AppKit")
+        completed("local")
 
         controller.addressField.stringValue = start.absoluteString
         controller.submitAddress()
         try await waitForPage("Fixture", controller: controller)
+        completed("firstPage")
         XCTAssertFalse(controller.webView.configuration.websiteDataStore.isPersistent)
         XCTAssertTrue(controller.webView.configuration.websiteDataStore === NativeTestApplication.statelessPages)
         XCTAssertEqual(controller.content.subviews.compactMap { $0 as? WKWebView }, [controller.webView])
@@ -109,11 +122,15 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
         XCTAssertTrue(controller.addressField.accessibilityLabel()?.contains("DuckDuckGo") == true)
         XCTAssertFalse(controller.webView.isHidden)
-        let badge = await HistorySiteIcon.read(from: controller.webView, expected: start)
+        // The icon uses an isolated script world and a detached canvas. Both
+        // reads see the same committed document before the window resizes.
+        async let icon = HistorySiteIcon.read(from: controller.webView, expected: start)
+        try await capture(controller, named: "02-page-open.png")
+        let badge = await icon
         XCTAssertEqual(badge?.rgba.count, 4096)
         let stale = await HistorySiteIcon.read(from: controller.webView, expected: restored)
         XCTAssertNil(stale)
-        try await capture(controller, named: "02-page-open.png")
+        completed("pageAndIcon")
 
         controller.window.setContentSize(NSSize(width: 420, height: 280))
         controller.window.contentView?.layoutSubtreeIfNeeded()
@@ -141,9 +158,11 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(controller.webView.url, start)
         XCTAssertEqual(controller.window.contentView?.bounds.width ?? 0, 420, accuracy: 1)
         try await capture(controller, named: "navigation-declined.png")
+        completed("declined")
 
         XCTAssertTrue(controller.open(restored))
         try await waitForPage("Recovered", controller: controller)
+        completed("recovery")
         XCTAssertEqual(controller.content.subviews.compactMap { $0 as? WKWebView }, [controller.webView])
         XCTAssertEqual(requests, [start, restored])
         XCTAssertEqual(controller.webView.url, restored)
@@ -171,11 +190,14 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.noticeRow.isHidden, "page status does not replace the notice")
         for _ in 0..<(DesktopBrowserWindowController.noticeSeenSeconds + 2) { controller.tickNotice() }
         XCTAssertEqual(seen, 0)
-        controller.noticeDismiss.performClick(nil)
+        let dismiss = controller.noticeDismiss
+        XCTAssertTrue(dismiss.window === controller.window && dismiss.isEnabled && !dismiss.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(dismiss.sendAction(dismiss.action, to: dismiss.target))
         XCTAssertTrue(controller.noticeRow.isHidden)
         XCTAssertEqual(seen, 1)
         controller.dismissNotice()
         XCTAssertEqual(seen, 1, "seen is reported once")
+        completed("notice")
     }
 
     @MainActor

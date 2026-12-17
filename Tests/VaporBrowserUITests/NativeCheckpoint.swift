@@ -64,10 +64,15 @@ struct NativeCheckpoint {
         // Each native checkpoint contains readable controls. Detect a flat backing surface
         // without decoding its PNG or depending on a particular display profile or font.
         let first = (Int(pixels[0]), Int(pixels[1]), Int(pixels[2]))
+        // Sample exactly the same grid without an AppKit property lookup for
+        // every pixel, including the blank margins around a centered view.
+        let width = bitmap.pixelsWide
+        let rowBytes = bitmap.bytesPerRow
         var contrasting = 0
         for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
-            for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) {
-                let i = y * bitmap.bytesPerRow + x * 4
+            let row = y * rowBytes
+            for x in stride(from: 0, to: width, by: 2) {
+                let i = row + x * 4
                 if abs(Int(pixels[i]) - first.0) > 48 || abs(Int(pixels[i+1]) - first.1) > 48 || abs(Int(pixels[i+2]) - first.2) > 48 {
                     contrasting += 1
                     if contrasting >= 32 { break }
