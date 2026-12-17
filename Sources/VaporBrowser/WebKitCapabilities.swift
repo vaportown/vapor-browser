@@ -1841,6 +1841,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     const fetchInit = {
       method,
       headers,
+      // Abort both the request and body read. A stalled fetch blocks later MCP calls.
+      signal: AbortSignal.timeout(15_000),
       credentials: isSameOrigin ? 'same-origin' : 'include',
       redirect: 'follow'
     };
