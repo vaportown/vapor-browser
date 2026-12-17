@@ -914,8 +914,8 @@
     },
     "tools.catalog-filter": {
       "path": "Sources/VaporBrowserCore/Protocol.swift",
-      "before": "JSONValue.fromEncodable(mcpToolDefinitions())",
-      "after": "JSONValue.fromEncodable(mcpToolDefinitions().dropLast())",
+      "before": ".array(mcpToolDefinitions().map {",
+      "after": ".array(mcpToolDefinitions().dropLast().map {",
       "expect": [
         "browser.tools"
       ]

@@ -195,9 +195,25 @@ private func sanitizeInlineText(_ text: String) -> String {
 }
 
 private func escapeQuotedDisplay(_ text: String) -> String {
-    sanitizeInlineText(text)
+    // Most element names and values are already single-line labels. Leave
+    // Unicode trimming, escaping and whitespace folding to the full path.
+    if isPlainLabel(text) { return text }
+    return sanitizeInlineText(text)
         .replacingOccurrences(of: "\\", with: "\\\\")
         .replacingOccurrences(of: "\"", with: "\\\"")
+}
+
+private func isPlainLabel(_ text: String) -> Bool {
+    var space = true
+    for byte in text.utf8 {
+        switch byte {
+        case UInt8(ascii: " ") where !space: space = true
+        case UInt8(ascii: "\""), UInt8(ascii: "\\"): return false
+        case UInt8(ascii: "!")...UInt8(ascii: "~"): space = false
+        default: return false
+        }
+    }
+    return !space || text.isEmpty
 }
 
 /// Encodes a Swift `String` as a safe JavaScript string literal using JSON encoding
@@ -296,6 +312,20 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
         return tag;
       };
 
+      // A label can be outside the requested subtree. Index the document
+      // only if needed, keeping the first match even when its text is empty.
+      let labels;
+      const labelFor = (id) => {
+        if (!labels) {
+          labels = new Map();
+          for (const label of document.querySelectorAll('label[for]')) {
+            const key = label.getAttribute('for');
+            if (!labels.has(key)) labels.set(key, label);
+          }
+        }
+        return labels.get(id);
+      };
+
       const inferName = (el) => {
         const aria = el.getAttribute('aria-label');
         if (aria && aria.trim()) return aria.trim().slice(0, 160);
@@ -310,10 +340,9 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
           if (text) return text.slice(0, 160);
         }
         if (el.id) {
-          const label = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
-          if (label && (label.innerText || '').trim()) {
-            return label.innerText.trim().slice(0, 160);
-          }
+          const label = labelFor(el.id);
+          const text = label && (label.innerText || '').trim();
+          if (text) return text.slice(0, 160);
         }
         const placeholder = el.getAttribute('placeholder');
         if (placeholder && placeholder.trim()) return placeholder.trim().slice(0, 160);
@@ -351,14 +380,13 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
         return null;
       };
 
-      const seen = new Set();
-      const candidates = Array.from(root.querySelectorAll(selector));
+      // querySelectorAll already returns a static list of distinct matches.
+      const candidates = root.querySelectorAll(selector);
       const elements = [];
       let totalElementCount = 0;
 
       for (const el of candidates) {
-        if (seen.has(el) || !isVisible(el)) continue;
-        seen.add(el);
+        if (!isVisible(el)) continue;
         totalElementCount += 1;
         if (elements.length >= maxElements) continue;
         const ref = '@e' + totalElementCount;

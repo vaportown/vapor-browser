@@ -151,6 +151,9 @@ public enum ToolOutputCap {
         spillDirectory: URL? = nil,
         writeFile: ((Data, URL) throws -> Void)? = nil
     ) -> Data {
+        // In a UTF-8 JSON object from the daemon, no decoded string can
+        // contain more bytes than the entire response, even with escapes.
+        if response.count <= maxBytes, response.starts(with: "{\"".utf8) { return response }
         guard let toolName,
               cappedMcpTools.contains(toolName),
               let value = try? JSONDecoder().decode(JSONValue.self, from: response),

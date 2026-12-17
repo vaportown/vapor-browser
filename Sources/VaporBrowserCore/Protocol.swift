@@ -283,6 +283,22 @@ public struct McpCallToolResult: Codable, Equatable, Sendable {
     public static func text(_ text: String, isError: Bool = false) -> McpCallToolResult {
         McpCallToolResult(content: [.text(text)], isError: isError ? true : nil)
     }
+
+    // The response encoder writes these strings once, including large
+    // screenshots. Avoid re-encoding and parsing every content block first.
+    package var json: JSONValue {
+        let blocks: [JSONValue] = content.map { block in
+            var fields: [String: JSONValue] = ["type": .string(block.type)]
+            if let text = block.text { fields["text"] = .string(text) }
+            if let data = block.data { fields["data"] = .string(data) }
+            if let type = block.mimeType { fields["mimeType"] = .string(type) }
+            return .object(fields)
+        }
+        var result: [String: JSONValue] = ["content": .array(blocks)]
+        if let isError { result["isError"] = .bool(isError) }
+        if let structuredContent { result["structuredContent"] = .object(structuredContent) }
+        return .object(result)
+    }
 }
 
 // MARK: - Canonical MCP Tool Catalog
@@ -1014,6 +1030,12 @@ public extension BrowserEngine {
 
 /// Pure MCP JSON-RPC 2.0 & Daemon command dispatcher backed by any `BrowserEngine`.
 public struct McpDispatcher: Sendable {
+    // The catalog is fixed for this build. Keep request IDs and per-client
+    // session information outside the shared tool descriptions.
+    private static let catalog: JSONValue = .array(mcpToolDefinitions().map {
+        .object(["name": .string($0.name), "description": .string($0.description), "inputSchema": $0.inputSchema])
+    })
+
     public let engine: any BrowserEngine
     public let serverName: String
     public let serverVersion: String
@@ -1074,15 +1096,7 @@ public struct McpDispatcher: Sendable {
             return .success(id: request.id, result: .object([:]))
 
         case "tools/list":
-            do {
-                let encodedTools = try JSONValue.fromEncodable(mcpToolDefinitions())
-                return .success(id: request.id, result: .object(["tools": encodedTools]))
-            } catch {
-                return .failure(
-                    id: request.id,
-                    error: McpError(code: McpError.internalError, message: error.localizedDescription)
-                )
-            }
+            return .success(id: request.id, result: .object(["tools": Self.catalog]))
 
         case "tools/call":
             return await handleToolCall(id: request.id, params: request.params)
@@ -1130,8 +1144,51 @@ public struct McpDispatcher: Sendable {
         return tab.tabId
     }
 
+    // Keep large responses in their native type until the transport is known.
+    // In-process callers need a JSON tree. The HTTP writer only needs bytes.
+    private enum CommandReply: Sendable {
+        case success(JSONValue)
+        case failure(String)
+        case payload(any Encodable & Sendable, panelTabId: String? = nil)
+
+        func asResult() throws -> DaemonResult {
+            switch self {
+            case .success(let value): return .success(value)
+            case .failure(let message): return .failure(message)
+            case .payload(let value, let panel):
+                return DaemonResult(ok: true, data: try JSONValue.fromEncodable(value), panelTabId: panel)
+            }
+        }
+
+        private struct Success<Payload: Encodable>: Encodable {
+            let ok = true
+            let data: Payload
+            let panelTabId: String?
+        }
+
+        func encoded(using encoder: JSONEncoder) throws -> Data {
+            guard case .payload(let value, let panel) = self else { return try encoder.encode(asResult()) }
+            func encode<Payload: Encodable>(_ data: Payload) throws -> Data {
+                try encoder.encode(Success(data: data, panelTabId: panel))
+            }
+            do { return try encode(value) }
+            catch { return try encoder.encode(DaemonResult.failure(error.localizedDescription)) }
+        }
+    }
+
     /// Dispatches a typed `DaemonCommand` directly against the configured `BrowserEngine`.
     public func dispatchDaemonCommand(_ command: DaemonCommand) async -> DaemonResult {
+        do { return try await reply(to: command).asResult() }
+        catch { return .failure(error.localizedDescription) }
+    }
+
+    package func encodedReply(to command: DaemonCommand) async throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try await reply(to: command).encoded(using: encoder)
+    }
+
+    private func reply(to command: DaemonCommand) async -> CommandReply {
         do {
             switch command {
             case .health:
@@ -1160,12 +1217,12 @@ public struct McpDispatcher: Sendable {
                 let deleted = try await engine.deletePasskey(profile: profile, credentialId: credentialId)
                 return .success(.object(["deleted": .bool(deleted), "profile": .string(profile), "credentialId": .string(credentialId)]))
             case .sessionTabs:
-                return .success(try await JSONValue.fromEncodable(companionEngine().sessionTabs()))
+                return .payload(try await companionEngine().sessionTabs())
             case .sessionNeeds:
-                return .success(try await JSONValue.fromEncodable(companionEngine().sessionNeeds()))
+                return .payload(try await companionEngine().sessionNeeds())
             case .openSessionTab(let link):
                 guard link.isValid else { return .failure("Choose an active session on this Mac.") }
-                return .success(try await JSONValue.fromEncodable(companionEngine().openSessionTab(link: link)))
+                return .payload(try await companionEngine().openSessionTab(link: link))
             case let .focusSessionRequest(link, requestId):
                 guard link.isValid, requestId.utf8.count == 64 else { return .failure("Choose the request again in Vapor.") }
                 try await companionEngine().focusSessionRequest(link: link, requestId: requestId)
@@ -1176,7 +1233,7 @@ public struct McpDispatcher: Sendable {
                 }
                 let value = try await companionEngine().sessionTabAction(
                     tabId: tabId, documentId: documentId, link: link, action: action, requestId: requestId)
-                return .success(try JSONValue.fromEncodable(value))
+                return .payload(value)
             case let .pickElement(tabId, message):
                 guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       BrowserHistoryPrivacy.canStoreHandoffMessage(message) else {
@@ -1184,17 +1241,17 @@ public struct McpDispatcher: Sendable {
                 }
                 let answer = try await localSessionEngine().pickElement(
                     tabId: tabId, message: message, link: sessionClient?.link)
-                return .success(try JSONValue.fromEncodable(answer))
+                return .payload(answer)
             case .sessionContext(let id):
                 guard let link = sessionClient?.link, id.map({ UUID(uuidString: $0) != nil }) ?? true else {
                     return .failure("Run vapor-browser context inside the Vapor session that opened the tab.")
                 }
-                return .success(try await JSONValue.fromEncodable(localSessionEngine().sessionContext(link: link, id: id)))
+                return .payload(try await localSessionEngine().sessionContext(link: link, id: id))
             case .article(let documentId):
                 guard let link = sessionClient?.link, link.sessionId != nil, let id = UUID(uuidString: documentId) else {
                     return .failure("Choose the page with vapor-browser context in its original session.")
                 }
-                return .success(try await JSONValue.fromEncodable(localSessionEngine().article(link: link, documentId: id.uuidString)))
+                return .payload(try await localSessionEngine().article(link: link, documentId: id.uuidString))
             case .handoffStatus(let id):
                 guard UUID(uuidString: id) != nil else { return .failure("Invalid handoff request ID.") }
                 return .success(try await JSONValue.fromEncodable(engine.handoffStatus(id: id), dateEncoding: .iso8601))
@@ -1202,14 +1259,14 @@ public struct McpDispatcher: Sendable {
                 return .success(try await engine.teachWorkflow(tabId: tabId, name: name))
             case .browserRead(let key, let request, let recover):
                 guard permitsLocalHistory else { return .failure("Browser reads require a local or authenticated listener.") }
-                return .success(try await JSONValue.fromEncodable(engine.browserRead(key: key, request: request, recover: recover)))
+                return .payload(try await engine.browserRead(key: key, request: request, recover: recover))
             case .listWorkflows(let tabId):
                 return .success(try await engine.listWorkflows(tabId: tabId))
             case .runWorkflow(let tabId, let name, let inputs):
                 return .success(try await engine.runWorkflow(tabId: tabId, name: name, inputs: inputs))
             case .listTabs(let profile):
                 let tabs = try await engine.listTabs(profile: profile)
-                return .success(try JSONValue.fromEncodable(tabs))
+                return .payload(tabs)
             case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout, let agentSessionID, let reason):
                 let isEphemeral = ephemeral ?? false
                 if isEphemeral,
@@ -1223,30 +1280,29 @@ public struct McpDispatcher: Sendable {
                     keepOpenOnTimeout: keepOpenOnTimeout ?? false, agentSessionID: agentSessionID, reason: reason,
                     link: sessionClient?.link
                 )
-                return DaemonResult(ok: true, data: try JSONValue.fromEncodable(tab),
-                                    panelTabId: panelTab(tab, agentSessionID: agentSessionID))
+                return .payload(tab, panelTabId: panelTab(tab, agentSessionID: agentSessionID))
             case .navigate(let tabId, let url):
                 let tab = try await engine.navigate(tabId: tabId, url: url)
-                return .success(try JSONValue.fromEncodable(tab))
+                return .payload(tab)
             case .snapshot(let tabId, let selector, let maxElements):
                 let snap = try await engine.snapshot(tabId: tabId, selector: selector, maxElements: maxElements)
-                return .success(try JSONValue.fromEncodable(snap))
+                return .payload(snap)
             case .click(let tabId, let ref, let epoch):
                 let res = try await engine.click(tabId: tabId, ref: ref, epoch: epoch)
-                return .success(try JSONValue.fromEncodable(res))
+                return .payload(res)
             case .clickXY(let tabId, let x, let y):
                 let msg = try await engine.clickXY(tabId: tabId, x: x, y: y)
                 return .success(.object(["message": .string(msg)]))
             case .type(let tabId, let ref, let text, let epoch, let submit):
                 let res = try await engine.type(tabId: tabId, ref: ref, text: text, epoch: epoch, submit: submit)
-                return .success(try JSONValue.fromEncodable(res))
+                return .payload(res)
             case .eval(let tabId, let expression):
                 let res = try await engine.eval(tabId: tabId, expression: expression)
-                return .success(try JSONValue.fromEncodable(res))
+                return .payload(res)
             case .screenshot(let tabId, _, let annotate):
                 // The daemon never writes files; the CLI saves `--out` locally.
                 let res = try await engine.screenshot(tabId: tabId, path: nil, annotate: annotate)
-                return .success(try JSONValue.fromEncodable(res))
+                return .payload(res)
             case .press(let tabId, let key):
                 let msg = try await engine.press(tabId: tabId, key: key)
                 return .success(.object(["message": .string(msg)]))
@@ -1261,52 +1317,52 @@ public struct McpDispatcher: Sendable {
                 return .success(.object(["message": .string(msg)]))
             case .logs(let tabId, let clear):
                 let entries = try await engine.logs(tabId: tabId, clear: clear)
-                return .success(try JSONValue.fromEncodable(entries))
+                return .payload(entries)
             case .closeTab(let tabId):
                 let tab = try await engine.closeTab(tabId: tabId)
-                return .success(try JSONValue.fromEncodable(tab))
+                return .payload(tab)
             case .showWindow(let tabId, let visible, let message, let wait):
                 if visible && (wait == true) {
                     let handoff = try await engine.showWindowAndWait(tabId: tabId, message: message)
-                    return .success(try JSONValue.fromEncodable(handoff))
+                    return .payload(handoff)
                 }
                 let msg = try await engine.showWindow(tabId: tabId, visible: visible, message: message)
                 return .success(.object(["message": .string(msg)]))
             case .scroll(let request):
                 let res = try await engine.scroll(request: request)
-                return .success(try JSONValue.fromEncodable(res))
+                return .payload(res)
             case .opList(let domain, let archetype):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let items = try await engine.opList(domain: domain, archetype: archetype)
-                return .success(try JSONValue.fromEncodable(items))
+                return .payload(items)
             case .opInspect(let id):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let pkg = try await engine.opInspect(id: id)
-                return .success(try JSONValue.fromEncodable(pkg))
+                return .payload(pkg)
             case .opTest(let id):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let report = try await engine.opTest(id: id, package: nil)
-                return .success(try JSONValue.fromEncodable(report))
+                return .payload(report)
             case .opInstall(let package):
                 guard permitsLocalHistory else { return .failure("Installing capabilities requires a local or authenticated listener.") }
                 let summary = try await engine.opInstall(package: package)
-                return .success(try JSONValue.fromEncodable(summary))
+                return .payload(summary)
             case .opRun(let request):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let receipt = try await engine.opRun(request: request)
-                return .success(try JSONValue.fromEncodable(receipt))
+                return .payload(receipt)
             case .opPrepare(let request):
                 guard permitsLocalHistory else { return .failure("Site capabilities require a local or authenticated listener.") }
                 let receipt = try await engine.opPrepare(request: request)
-                return .success(try JSONValue.fromEncodable(receipt))
+                return .payload(receipt)
             case .opConfirm(let request):
                 guard permitsLocalHistory else { return .failure("Confirming writes requires a local or authenticated listener.") }
                 let receipt = try await engine.opConfirm(request: request)
-                return .success(try JSONValue.fromEncodable(receipt))
+                return .payload(receipt)
             case .opCapture(let request):
                 guard permitsLocalHistory else { return .failure("Capturing site capabilities requires a local or authenticated listener.") }
                 let snapshot = try await engine.opCapture(request: request)
-                return .success(try JSONValue.fromEncodable(snapshot))
+                return .payload(snapshot)
             }
         } catch {
             return .failure(error.localizedDescription)
@@ -1338,15 +1394,7 @@ public struct McpDispatcher: Sendable {
             toolResult = .text(error.localizedDescription, isError: true)
         }
 
-        do {
-            let encoded = try JSONValue.fromEncodable(toolResult)
-            return .success(id: id, result: encoded)
-        } catch {
-            return .failure(
-                id: id,
-                error: McpError(code: McpError.internalError, message: error.localizedDescription)
-            )
-        }
+        return .success(id: id, result: toolResult.json)
     }
 
     private func executeTool(name: String, args: [String: JSONValue]) async throws -> McpCallToolResult {

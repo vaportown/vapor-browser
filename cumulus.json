@@ -428,7 +428,7 @@
           "path": "Sources/VaporBrowser/HttpServer.swift",
           "range": {
             "start": "case (\"POST\", \"/rpc\"):",
-            "end": "let result = await dispatcher.dispatchDaemonCommand(command)"
+            "end": "let data = (try? await dispatcher.encodedReply(to: command)) ?? Data(\"{\\\"ok\\\":false,\\\"error\\\":\\\"Encoding failed\\\"}\".utf8)"
           }
         },
         {
@@ -520,6 +520,10 @@
             "start": "public func mcpToolDefinitions() -> [McpToolDefinition] {",
             "end": "// MARK: - Daemon HTTP / RPC Protocol Types"
           }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/Protocol.swift",
+          "range": {"start": "private static let catalog: JSONValue = .array(mcpToolDefinitions().map {", "end": "public let engine: any BrowserEngine"}
         },
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.10.9
+
+- Read controls on large forms and tables faster with `vapor-browser snapshot` and `browser_snapshot`. Browser looks up the labels once per snapshot.
+- Keep using other tabs while Browser compresses a screenshot. Saved PNGs keep the full pixel dimensions and display scale.
+
 ## 0.10.8
 
 - If a sign-in page embeds a passkey step and shows no controls, the handoff window explains how to go back or reload. The advice disappears when the page offers another choice.

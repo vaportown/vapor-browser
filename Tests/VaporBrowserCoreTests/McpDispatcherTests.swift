@@ -256,6 +256,48 @@ actor MockBrowserEngine: BrowserEngine {
 }
 
 final class McpDispatcherTests: XCTestCase {
+    func testMcpResultsKeepAllContentAndOptionalFields() throws {
+        for result: McpCallToolResult in [
+            .text(""),
+            .text("line 1\nline 2", isError: true),
+            .init(content: [.text("File"), .image(base64Data: "dGVzdA==")], isError: false,
+                  structuredContent: ["panelTabId": .string("tab_3")]),
+        ] {
+            XCTAssertEqual(result.json, try JSONValue.fromEncodable(result))
+        }
+    }
+
+    func testHTTPRepliesMatchInProcessValuesAndUseOneSnapshot() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let url = "https://example.org/items"
+        let bytes = try await dispatcher.encodedReply(to: .openTab(url: url, profile: "work"))
+        let opened = try JSONDecoder().decode(DaemonResult.self, from: bytes)
+        let tab = try XCTUnwrap(opened.data?["tabId"]?.stringValue)
+        await engine.seedDiagnostic(tabId: tab, entry: .init(timestampMs: 42, kind: .consoleError,
+                                                             message: "Quoted \"雪\"", url: url, status: nil))
+        for command: DaemonCommand in [
+            .health, .listTabs(profile: nil), .logs(tabId: tab), .eval(tabId: tab, expression: "🚀"),
+            .screenshot(tabId: tab, path: nil), .snapshot(tabId: "missing"),
+        ] {
+            let value = await dispatcher.dispatchDaemonCommand(command)
+            let wire = try await dispatcher.encodedReply(to: command)
+            XCTAssertEqual(wire, try encoder.encode(value))
+        }
+        let first = try await engine.snapshot(tabId: tab, selector: "main", maxElements: 1)
+        let snapshot = try await dispatcher.encodedReply(to: .snapshot(tabId: tab, selector: "main", maxElements: 1))
+        let expected = PageSnapshot(tabId: tab, profile: first.profile, url: first.url, title: first.title,
+                                    epoch: first.epoch + 1, elements: first.elements, textPreview: first.textPreview,
+                                    totalElementCount: first.totalElementCount, diagnosticSummary: first.diagnosticSummary)
+        XCTAssertEqual(snapshot, try encoder.encode(DaemonResult.success(.fromEncodable(expected))))
+        let stale = try await dispatcher.encodedReply(to: .click(tabId: tab, ref: "@e1", epoch: first.epoch))
+        XCTAssertFalse(try JSONDecoder().decode(DaemonResult.self, from: stale).ok)
+        let current = try await dispatcher.encodedReply(to: .click(tabId: tab, ref: "@e1", epoch: expected.epoch))
+        XCTAssertTrue(try JSONDecoder().decode(DaemonResult.self, from: current).ok)
+    }
+
     func testLinkedOpenReportsOnlyMatchingPersistentTabs() async throws {
         let env = ["VAPOR_SESSION_ID": "wrapper", "VAPOR_TASK_ID": "task"]
         let url = try XCTUnwrap(URL(string: "http://127.0.0.1:7846/rpc"))
@@ -282,6 +324,10 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertFalse(invalid.ok)
         let unlinked = await dispatcher.dispatchDaemonCommand(.article(documentId: UUID().uuidString))
         XCTAssertFalse(unlinked.ok)
+        let wire = try await linked.encodedReply(to: command)
+        let result = try JSONDecoder().decode(DaemonResult.self, from: wire)
+        XCTAssertNotNil(result.panelTabId)
+        XCTAssertEqual(result.panelTabId, result.data?["tabId"]?.stringValue)
     }
 
     func testUnprotectedRemoteListenerRejectsHistoryOnBothTransports() async throws {
@@ -436,6 +482,10 @@ final class McpDispatcherTests: XCTestCase {
 
         // 4. tools/list verifies the canonical tools
         let listResp = await dispatcher.handle(McpRequest(id: .int(2), method: "tools/list"))
+        XCTAssertEqual(listResp?.result?["tools"], try JSONValue.fromEncodable(mcpToolDefinitions()))
+        let repeated = await dispatcher.handle(McpRequest(id: .string("next"), method: "tools/list"))
+        XCTAssertEqual(repeated?.id, .string("next"))
+        XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
         XCTAssertEqual(tools.count, 29)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })

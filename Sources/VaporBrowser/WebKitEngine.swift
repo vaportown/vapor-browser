@@ -1249,9 +1249,8 @@ public final class WebKitEngine: SessionBrowserEngine {
                 image = try await handle.webView.takeSnapshot(configuration: config)
             }
 
-            guard let tiffData = image.tiffRepresentation,
-                  let bitmap = NSBitmapImageRep(data: tiffData),
-                  let pngData = bitmap.representation(using: .png, properties: [:])
+            guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let base64 = await ScreenshotEncoder.shared.base64PNG(pixels, pointSize: image.size)
             else {
                 throw WebKitEngineError.screenshotEncodingFailed
             }
@@ -1261,7 +1260,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             return BrowserScreenshotResult(
                 tabId: tabId,
                 mimeType: "image/png",
-                base64Data: pngData.base64EncodedString(),
+                base64Data: base64,
                 savedPath: nil
             )
         }

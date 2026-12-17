@@ -170,6 +170,21 @@ final class ToolOutputCapTests: XCTestCase {
         XCTAssertNil(ToolOutputCap.extractToolName(from: Data("not json".utf8)))
     }
 
+    func testSmallResponseShortcutAppliesOnlyToUTF8() throws {
+        let text = String(repeating: "雪", count: 400)
+        let result = McpCallToolResult.text(text)
+        let reply = McpResponse.success(id: .int(3), result: try .fromEncodable(result))
+        let utf8 = try JSONEncoder().encode(reply)
+        let utf16 = try XCTUnwrap(String(decoding: utf8, as: UTF8.self).data(using: .utf16))
+        XCTAssertLessThan(utf16.count, text.utf8.count)
+        XCTAssertEqual(ToolOutputCap.capMcpResponse(utf8, toolName: "browser_logs", maxBytes: utf8.count), utf8)
+        let capped = ToolOutputCap.capMcpResponse(utf16, toolName: "browser_logs", maxBytes: utf16.count,
+                                                 previewBytes: 24, spillDirectory: tempDir)
+        let json = try JSONDecoder().decode(JSONValue.self, from: capped)
+        let note = try XCTUnwrap(json["result"]?["content"]?.arrayValue?.first?["text"]?.stringValue)
+        XCTAssertTrue(note.contains("1200 bytes exceeded"))
+    }
+
     func testCapMcpResponseSpillsSnapshotAndLogsAndLeavesOtherToolsUntouched() throws {
         let largeText = String(repeating: "line\n", count: 400) // 2000 bytes
         let responseObj: JSONValue = .object([
