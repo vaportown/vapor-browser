@@ -659,11 +659,68 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await waitUntil("searching all visits") { home.screen == .results("Route") && home.loadedCount == size }
         bottom()
         try await waitUntil("scrolling search results") { home.loadedCount == 2 * size }
+        let searchTop = scroll.documentVisibleRect.minY
+        XCTAssertGreaterThan(searchTop, 0)
+        controller.showHistory()
+        controller.addressField.stringValue = "Route"
+        controller.submitAddress()
+        XCTAssertTrue(filter.sendAction(filter.action, to: filter.target))
+        try await waitUntil("filtering a second search for the same text") {
+            home.screen == .results("Route") && home.source == .agent && home.loadedCount == size
+        }
+        controller.goBack()
+        controller.goBack()
+        try await waitUntil("restoring the first unfiltered search") {
+            home.screen == .results("Route") && home.source == nil && home.loadedCount == 2 * size
+        }
+        XCTAssertEqual(scroll.documentVisibleRect.minY, searchTop, accuracy: 1)
         controller.goBack()
         try await waitUntil("returning to the selected visitor") { home.source == .agent && visible("Route 113") != nil }
         XCTAssertTrue(home.navigate(keyCode: 119))
+        let agentTop = scroll.documentVisibleRect.minY
         XCTAssertTrue(home.navigate(keyCode: 36))
         try await waitUntil("opening the last agent by keyboard") { home.screen == .session("113") && home.loadedCount == 1 }
+
+        // The two timelines in the window's Back list can have different
+        // filters, keyboard selections and positions.
+        let allSessions = try XCTUnwrap(controls(in: home).first { $0.accessibilityLabel() == "All sessions" })
+        XCTAssertTrue(allSessions.sendAction(allSessions.action, to: allSessions.target))
+        try await waitUntil("starting All sessions at the previous position") {
+            home.screen == .timeline && home.source == .agent && visible("Route 113") != nil
+        }
+        let you = try XCTUnwrap(controls(in: home).first { $0.accessibilityLabel() == "You" })
+        XCTAssertTrue(you.sendAction(you.action, to: you.target))
+        try await waitUntil("opening a separate personal timeline") { home.source == .human && visible("Latest arrival") != nil }
+        XCTAssertTrue(home.navigate(keyCode: 121))
+        let personalTop = scroll.documentVisibleRect.minY
+        let personalLabel = try XCTUnwrap(pages().first { $0.isAccessibilitySelected() }?.accessibilityLabel())
+        XCTAssertGreaterThan(personalTop, 0)
+        XCTAssertLessThan(personalTop, agentTop)
+        try await capture(controller, named: "10-personal-history.png")
+        controller.goBack()
+        controller.goBack()
+        XCTAssertEqual(home.source, .agent)
+        try await waitUntil("Back restoring the first timeline") {
+            home.screen == .timeline && visible("Route 113")?.isAccessibilitySelected() == true
+        }
+        XCTAssertEqual(scroll.documentVisibleRect.minY, agentTop, accuracy: 1)
+        try await capture(controller, named: "11-back-to-agents.png")
+        controller.goForward()
+        controller.goForward()
+        try await waitUntil("Forward restoring the second timeline") {
+            home.screen == .timeline && home.source == .human &&
+                pages().first { $0.isAccessibilitySelected() }?.accessibilityLabel() == personalLabel
+        }
+        XCTAssertEqual(scroll.documentVisibleRect.minY, personalTop, accuracy: 1)
+        try await capture(controller, named: "12-forward-to-you.png")
+        controller.goBack()
+        try await waitUntil("returning to the session between timelines") { home.screen == .session("113") && home.loadedCount == 1 }
+        // A new branch discards the personal timeline that used to be ahead.
+        controller.showHistory()
+        try await waitUntil("ignoring a discarded forward entry") {
+            home.screen == .timeline && home.source == .agent && visible("Route 113") != nil
+        }
+        controller.goBack()
         // New sessions push the entire previous viewport past the loaded prefix.
         try await history.seedArrivals(url: url, at: start.addingTimeInterval(3))
         controller.goBack()
@@ -674,9 +731,12 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let newest = HistorySession(id: "newest", profile: "research", source: .agent)
         try await history.recordVisit(session: newest, id: newest.id, url: url,
                                       title: "Latest transfer", at: start.addingTimeInterval(4))
-        home.display(.timeline, monitor: false, resetPosition: false)
+        home.resume(monitor: false)
         XCTAssertTrue(home.navigate(keyCode: 115))
-        try await waitUntil("respecting Home while the previous document reloads") {
+        // A second refresh starts before the suspended read can deliver a
+        // result. Its starting position must include the user's Home key.
+        home.refresh()
+        try await waitUntil("respecting Home across consecutive refreshes") {
             visible("Latest transfer") != nil && visible("Route 113") == nil
         }
 

@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.9
+
+- Back and Forward keep your filter, selection, and scroll position for each visit to History, even when you open the same list twice.
+
 ## 0.12.8
 
 - Annotated screenshots of hidden tabs appear sooner. Browser captures the updated page even when the tab has paused its animations.

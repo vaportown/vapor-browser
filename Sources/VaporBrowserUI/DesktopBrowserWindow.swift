@@ -144,7 +144,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         acceptsPageActivity = true
         // An external URL can open before show(). Read history only if the
         // window actually opens on it, and lay it out before the first frame.
-        if !home.isHidden { home.display(home.screen, resetPosition: false) }
+        if !home.isHidden { home.resume() }
         if offscreen {
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
             window.orderBack(nil)
@@ -269,10 +269,11 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         settings?.isHidden = true
         home.isHidden = true
         addressField.stringValue = ""
+        if remember { append(location) }
         switch location {
         case .history(let screen):
             home.isHidden = false
-            home.display(screen, resetPosition: remember && (screen != .timeline || home.screen == .timeline))
+            home.display(screen, at: current, returning: !remember)
             if case .results(let query) = screen { addressField.stringValue = query }
         case .settings:
             if settings == nil {
@@ -287,7 +288,6 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             settings?.isHidden = false
         case .page: return
         }
-        if remember { append(location) }
         updateControls()
     }
 
@@ -323,7 +323,10 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         case (.page(let a, let x), .page(let b, let y)) where a == b && x === y: return
         default: break
         }
-        trail.removeSubrange((current + 1)..<trail.count)
+        if current + 1 < trail.count {
+            home.discardForwardPositions(after: current)
+            trail.removeSubrange((current + 1)..<trail.count)
+        }
         trail.append(location)
         current = trail.count - 1
     }

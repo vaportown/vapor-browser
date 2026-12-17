@@ -276,9 +276,28 @@
           "image": "08-scroll-history.png"
         },
         {
-          "action": "Choose Agents, scroll to the oldest result, search for Route and scroll through more matches. Return with Back.",
-          "expect": "The filtered list reaches all 57 agent sessions. A visit arriving during ranking appears once without dropping older matches. Back restores the filter and the same place. No website opens.",
+          "action": "Choose Agents, scroll to the oldest result, search for Route and scroll through more matches. Open History, repeat the search and filter it to Agents. Go Back twice, then once more.",
+          "expect": "The filtered list reaches all 57 agent sessions. A visit arriving during ranking appears once without dropping older matches. Back restores the first search without the second search's filter, then the original Agents list. No website opens.",
           "image": "09-agent-history.png"
+        },
+        {
+          "action": "Open Route 113, choose All sessions, select You and press Page Down.",
+          "expect": "The new History entry starts at the last agent session. The You filter shows personal visits and Page Down selects a visible row.",
+          "image": "10-personal-history.png"
+        },
+        {
+          "action": "Go Back twice in quick succession.",
+          "expect": "The original Agents list returns with Route 113 selected in the same place.",
+          "image": "11-back-to-agents.png"
+        },
+        {
+          "action": "Go Forward twice.",
+          "expect": "Forward restores the personal list, selection and scroll position.",
+          "image": "12-forward-to-you.png"
+        },
+        {
+          "action": "Go Back and choose All sessions again. Go Back to Route 113, let new visits arrive and go Back to Agents. As the list refreshes, press Home and refresh again.",
+          "expect": "All sessions keeps the Agents filter and discards the old forward entry. Back keeps Route 113 selected through the arrivals. Home stays on the newest visit when the reads finish."
         }
       ],
       "run": [
