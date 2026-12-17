@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.10
+
+- Back and Forward keep your filter, selection, and scroll position for each visit to History, even when you open the same list twice.
+
 ## 0.12.9
 
 - Open the address field while the installed Browser service starts or recovers. Automatic updates still restart in the background.

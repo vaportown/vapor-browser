@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.5 tree, vlint 0.9.2 map and walk --all ran both offscreen commands for 18 journeys and 80 steps. The 57 distinct images matched the map. Inspected the narrow and wide offers and the separate phone review. Verified support probes, handoff interruption, and an approved response with a simulated phone. The budget runner verified all captures in each native attempt.",
-    "fingerprint": "8dd6a96e6cee0c596e1bc60b4d97594b716f54dbfacf1e19cb70693a36b60889"
+    "evidence": "Mapped and walked all 18 offscreen Browser journeys with vlint 0.9.2 and full Xcode. Matched all 27 desktop and 33 handoff images to 84 steps and verified the three native runs against the unchanged limits. Inspected History 05 through 12 for the favicon, project, reason and selection. The two personal lists match byte for byte across Back and Forward. Compared both runners with the map and checked the pinned spec.",
+    "fingerprint": "ad866d71950a7eb8ced7e3a864c77846e1139633206381ed3fe010ac7cdf82f0"
   },
   "browser.mcp-config": {
     "assessment": "supported",

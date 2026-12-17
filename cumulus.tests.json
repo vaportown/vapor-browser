@@ -1637,7 +1637,7 @@
     "docs.journey-history": {
       "kind": "document",
       "path": "AGENTS.md",
-      "before": "Inspect checkpoints 05 through 09",
+      "before": "Inspect checkpoints 05 through 12",
       "after": "Inspect checkpoints 02 through 04",
       "expect": [
         "browser.journeys"

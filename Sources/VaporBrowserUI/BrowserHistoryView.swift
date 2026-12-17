@@ -51,8 +51,10 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     private let boundary = VaporPageBoundary(frame: .zero)
     private var rows: [Row] = []
     private var feed = BrowserHistoryFeed()
-    private var places: [Screen: Place] = [:]
-    private var locationOrder: [Screen] = []
+    // Two entries in the window's Back list can show the same screen with
+    // different visitor filters, selections and scroll positions.
+    private var trailIndex = 0
+    private var places: [(index: Int, timeline: Bool, place: Place)] = []
     private var restore: Place?
     private(set) var source: HistorySource?
     private(set) var screen: Screen = .timeline
@@ -97,15 +99,38 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         table.fitWidth()
     }
 
-    func display(_ next: Screen, monitor: Bool = true, resetPosition: Bool = true) {
+    func resume(monitor: Bool = true) {
+        display(screen, at: trailIndex, returning: true, monitor: monitor)
+    }
+
+    func discardForwardPositions(after index: Int) {
+        places.removeAll { $0.index > index }
+    }
+
+    func display(_ next: Screen, at index: Int, returning: Bool, monitor: Bool = true) {
         if active { pause() }
-        let resuming = !resetPosition && next == screen && feed.revision != nil
+        let resuming = returning && index == trailIndex && next == screen && feed.revision != nil
+        if returning {
+            restore = places.first { $0.index == index }?.place
+        } else if next == .timeline && screen != .timeline {
+            // All sessions starts where the previous timeline left off.
+            // Further scrolling in this entry must not change the original.
+            restore = places.last { $0.timeline }?.place
+        } else {
+            restore = nil
+        }
+        trailIndex = index
         active = true
         screen = next
-        restore = resetPosition ? nil : places[screen]
         source = restore?.source
         header.update(screen: screen, source: source)
-        if !resuming { clear() }
+        if resuming {
+            // Mounted rows already carry the saved position. A new gesture
+            // must win even if another refresh interrupts the first read.
+            restore = nil
+        } else {
+            clear()
+        }
         refresh()
         guard monitor else { return }
         changeTask = Task { [weak self] in
@@ -182,11 +207,11 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     }
 
     func pause() {
-        if active, restore == nil {
-            locationOrder.removeAll { $0 == screen }
-            locationOrder.append(screen)
-            if locationOrder.count > 16 { places[locationOrder.removeFirst()] = nil }
-            places[screen] = place()
+        if active {
+            places.removeAll { $0.index == trailIndex }
+            // A second Back or Forward may arrive before the first read.
+            places.append((trailIndex, screen == .timeline, restore ?? place()))
+            if places.count > 16 { places.removeFirst() }
         }
         active = false
         generation += 1
@@ -217,6 +242,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         let revision = feed.revision, screen = screen, source = source
         refreshTask = Task { [weak self] in
             do {
+                try Task.checkCancellation()
                 let batch = try await history.readFeed(screen, source: source, depth: saved.depth,
                                                        continuation: continuation, revision: revision,
                                                        through: saved.lastVisibleID)
@@ -303,7 +329,6 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             selection = rows.firstIndex { identity($0) == selected }
         }
         table.reloadData()
-        table.layoutSubtreeIfNeeded()
         // A session can move to the head while its detail is open. Keep a
         // visible neighbour in place if its former neighbour disappears.
         let positions = (place?.anchors ?? []).compactMap { anchor -> CGFloat? in
@@ -314,6 +339,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             return table.rect(ofRow: index).minY + anchor.inset
         }.sorted()
         table.scrollTo(positions.isEmpty ? (place?.top ?? 0) : positions[positions.count / 2])
+        table.layoutSubtreeIfNeeded()
         updateBoundary()
     }
 

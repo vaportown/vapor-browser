@@ -102,22 +102,40 @@ extension HistoryIcon {
     }
 }
 
-/// Reused across timeline, local search and session detail rows.
+/// Reused across timeline, local search and session detail rows. The row is
+/// one keyboard and accessibility target. Draw its text and icons together
+/// so AppKit needn't lay out a separate view and backing layer per label.
 @MainActor
 final class HistoryPageButton: BrowserListRow {
     override var isFlipped: Bool { false }
-    private let tile = NSView()
-    private let imageView = NSImageView()
-    private let initial = BrowserSurface.label("", size: 14, weight: .semibold)
-    private let name = BrowserSurface.label("", size: 13.5, weight: .medium)
-    private let address = BrowserSurface.label("", size: 11.5, color: BrowserSurface.muted, mono: true)
-    private let project = BrowserSurface.label("", size: 11, weight: .medium, color: BrowserSurface.tint, mono: true)
-    private let folder = NSImageView()
-    private let purpose = BrowserSurface.label("", size: 12, color: BrowserSurface.muted)
-    private let time = BrowserSurface.label("", size: 11, color: BrowserSurface.muted, mono: true)
-    private let visitor = BrowserSurface.label("", size: 11, color: BrowserSurface.muted)
-    private let arrow = NSImageView()
-    private var extraLine = false
+
+    private static func label(_ size: CGFloat, weight: NSFont.Weight = .regular,
+                              color: NSColor = BrowserSurface.muted, mono: Bool = false) -> NSTextFieldCell {
+        let cell = NSTextFieldCell(textCell: "")
+        cell.font = mono ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
+        cell.textColor = color
+        cell.usesSingleLineMode = true
+        cell.lineBreakMode = .byTruncatingTail
+        return cell
+    }
+
+    private static func symbol(_ name: String, _ color: NSColor) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(paletteColors: [color]))
+    }
+
+    private static let folder = symbol("folder", BrowserSurface.tint)
+    private static let arrow = symbol("chevron.right", BrowserSurface.muted)
+    private let initial = label(14, weight: .semibold)
+    private let name = label(13.5, weight: .medium, color: BrowserSurface.ink)
+    private let address = label(11.5, mono: true)
+    private let project = label(11, weight: .medium, color: BrowserSurface.tint, mono: true)
+    private let purpose = label(12)
+    private let time = label(11, mono: true)
+    private let visitor = label(11)
+    private var icon: NSImage?
+    private var tileColor = NSColor.clear
+    private var session = false
 
     override init(activate: @escaping () -> Void) {
         super.init(activate: activate)
@@ -125,15 +143,6 @@ final class HistoryPageButton: BrowserListRow {
         address.lineBreakMode = .byTruncatingMiddle
         time.alignment = .right
         visitor.alignment = .right
-        folder.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-        folder.contentTintColor = BrowserSurface.tint
-        arrow.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)
-        arrow.contentTintColor = BrowserSurface.muted
-        BrowserSurface.layer(tile, radius: 7)
-        for view in [tile, imageView, initial, name, address, project, folder, purpose, time, visitor, arrow] {
-            view.setAccessibilityElement(false)
-            addSubview(view)
-        }
     }
 
     @available(*, unavailable)
@@ -147,59 +156,61 @@ final class HistoryPageButton: BrowserListRow {
         address.stringValue = location
         time.stringValue = timestamp
         visitor.stringValue = source ?? ""
-        arrow.isHidden = !session
         self.project.stringValue = project ?? ""
-        folder.isHidden = project == nil
         purpose.stringValue = detail ?? ""
-        extraLine = project != nil || detail != nil
-        let domain = host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
-        imageView.image = image
-        initial.isHidden = image != nil
-        tile.isHidden = image != nil
+        self.session = session
+        icon = image
         if image == nil {
-            let letter = domain.first.map { String($0).uppercased() } ?? "•"
-            initial.stringValue = letter
+            let domain = host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
+            initial.stringValue = domain.first.map { String($0).uppercased() } ?? "•"
             // A site monogram is available offline, including for pre-icon history.
             let hue = domain.utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }
             let color = NSColor(calibratedHue: CGFloat(hue) / 360, saturation: 0.38, brightness: 0.98, alpha: 1)
             initial.textColor = color
-            tile.layer?.backgroundColor = color.withAlphaComponent(0.13).cgColor
+            tileColor = color.withAlphaComponent(0.13)
         }
         let text = [title, location, source, project, detail, timestamp].compactMap { $0 }
         setAccessibilityLabel(text.joined(separator: ", "))
         toolTip = text.joined(separator: "\n")
-        needsLayout = true
+        needsDisplay = true
     }
 
-    override func layout() {
-        super.layout()
-        let mid = floor(bounds.midY)
-        tile.frame = NSRect(x: 8, y: mid - 14, width: 28, height: 28)
-        imageView.frame = tile.frame.insetBy(dx: 3, dy: 3)
-        initial.frame = tile.frame.insetBy(dx: 0, dy: 4)
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = frame.size != newSize
+        super.setFrameSize(newSize)
+        if changed { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let tile = NSRect(x: 8, y: floor(bounds.midY) - 14, width: 28, height: 28)
+        if let icon {
+            icon.draw(in: tile.insetBy(dx: 3, dy: 3))
+        } else {
+            tileColor.setFill()
+            NSBezierPath(roundedRect: tile, xRadius: 7, yRadius: 7).fill()
+            initial.draw(withFrame: tile.insetBy(dx: 0, dy: 4), in: self)
+        }
         let left: CGFloat = 46
         let top = bounds.height - 8
-        let right = bounds.width - (arrow.isHidden ? 9 : 27)
-        arrow.frame = NSRect(x: right + 7, y: mid - 6, width: 10, height: 12)
-        let clockWidth = min(BrowserSurface.textWidth(time), bounds.width * 0.42)
-        time.frame = NSRect(x: right - clockWidth, y: top - 17, width: clockWidth, height: 15)
-        name.frame = NSRect(x: left, y: top - 18, width: max(0, right - left - clockWidth - 10), height: 18)
-        let visitorWidth = min(BrowserSurface.textWidth(visitor), bounds.width * 0.30)
-        visitor.frame = NSRect(x: right - visitorWidth, y: top - 36, width: visitorWidth, height: 15)
-        address.frame = NSRect(x: left, y: top - 37, width: max(0, right - left - visitorWidth - 10), height: 16)
-        guard extraLine else {
-            folder.frame = .zero
-            project.frame = .zero
-            purpose.frame = .zero
-            return
+        let right = bounds.width - (session ? 27 : 9)
+        if session {
+            Self.arrow?.draw(in: NSRect(x: right + 7, y: floor(bounds.midY) - 6, width: 10, height: 12))
         }
+        let clockWidth = min(ceil(time.cellSize.width) + 4, bounds.width * 0.42)
+        time.draw(withFrame: NSRect(x: right - clockWidth, y: top - 17, width: clockWidth, height: 15), in: self)
+        name.draw(withFrame: NSRect(x: left, y: top - 18, width: max(0, right - left - clockWidth - 10), height: 18), in: self)
+        let visitorWidth = min(ceil(visitor.cellSize.width) + 4, bounds.width * 0.30)
+        visitor.draw(withFrame: NSRect(x: right - visitorWidth, y: top - 36, width: visitorWidth, height: 15), in: self)
+        address.draw(withFrame: NSRect(x: left, y: top - 37, width: max(0, right - left - visitorWidth - 10), height: 16), in: self)
         var start = left
-        if !folder.isHidden {
-            folder.frame = NSRect(x: left, y: top - 54, width: 13, height: 13)
-            let width = min(BrowserSurface.textWidth(project), bounds.width * 0.34)
-            project.frame = NSRect(x: left + 17, y: top - 56, width: width, height: 16)
+        if !project.stringValue.isEmpty {
+            Self.folder?.draw(in: NSRect(x: left, y: top - 54, width: 13, height: 13))
+            let width = min(ceil(project.cellSize.width) + 4, bounds.width * 0.34)
+            project.draw(withFrame: NSRect(x: left + 17, y: top - 56, width: width, height: 16), in: self)
             start += width + 28
         }
-        purpose.frame = NSRect(x: start, y: top - 56, width: max(0, right - start), height: 16)
+        if !purpose.stringValue.isEmpty {
+            purpose.draw(withFrame: NSRect(x: start, y: top - 56, width: max(0, right - start), height: 16), in: self)
+        }
     }
 }
