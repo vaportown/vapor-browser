@@ -5,23 +5,26 @@ import VaporBrowserCore
 import WebKit
 import XCTest
 
-@MainActor
-final class SnapshotPageTests: XCTestCase {
+// Share the stateless view with the other page reads, but load an entirely
+// new document before installing the query counters.
+extension PageConditionTests {
     func testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs() async throws {
-        NativeTestApplication.start()
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 560, height: 380), configuration: config)
-        view.loadHTMLString("""
-        <label for="a:b">Outside</label><label for="a:b">Second</label>
-        <label for="b">Override</label><label for="c"></label><label for="c">Late</label>
-        <button data-vapor-ref="@e99">Outside</button>
-        <main><input id="a:b"><input id="b" aria-label="Preferred" disabled>
-        <input id="c" placeholder="Fallback"><input type="hidden"><button hidden>Hidden</button>
-        <button role="button" id="d">Save</button><button id="e">Extra</button></main>
-        """, baseURL: nil)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while view.isLoading, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        let view = takePage()
+        let originalFrame = view.frame
+        defer { view.frame = originalFrame }
+        view.frame = CGRect(x: 0, y: 0, width: 560, height: 380)
+        try await loadPage(view, description: "Fresh snapshot fixture loaded") {
+            view.loadHTMLString("""
+            <label for="a:b">Outside</label><label for="a:b">Second</label>
+            <label for="b">Override</label><label for="c"></label><label for="c">Late</label>
+            <button data-vapor-ref="@e99">Outside</button>
+            <main><input id="a:b"><input id="b" aria-label="Preferred" disabled>
+            <input id="c" placeholder="Fallback"><input type="hidden"><button hidden>Hidden</button>
+            <button role="button" id="d">Save</button><button id="e">Extra</button></main>
+            """, baseURL: nil)
+        }
+        let fresh = try await view.evaluateJavaScript("typeof window.lookups === 'undefined'")
+        XCTAssertEqual(fresh as? Bool, true)
         _ = try await view.evaluateJavaScript("""
         window.lookups = 0;
         for (const method of ['querySelector','querySelectorAll']) {
