@@ -3142,6 +3142,36 @@
         "browser.update-idle"
       ]
     },
+    "update-idle.relaunch-route": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "updateRelaunch: consumeUpdateRelaunch(),",
+      "after": "updateRelaunch: false,",
+      "expect": ["browser.update-idle"]
+    },
+    "update-idle.relaunch-version": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "preferences.string(forKey: pendingDesktopRelaunchVersionKey) == appVersion",
+      "after": "preferences.string(forKey: pendingDesktopRelaunchVersionKey) != nil",
+      "expect": ["browser.update-idle"]
+    },
+    "update-idle.relaunch-restore": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "var runningVersion = installedServiceHealthVersion()",
+      "after": "var runningVersion = appVersion",
+      "expect": ["browser.update-idle"]
+    },
+    "update-idle.silent-relaunch": {
+      "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+      "before": "if updateRelaunch {",
+      "after": "if !updateRelaunch {",
+      "expect": ["browser.update-idle"]
+    },
+    "update-idle.launch-diagnostic": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "Could not start the Vapor Browser service (launchctl",
+      "after": "Unable to start the Vapor Browser service (launchctl",
+      "expect": []
+    },
     "update-idle.relaunch": {
       "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
       "before": "return [\"kickstart\", \"-k\", serviceTarget]",

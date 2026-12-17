@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.9
+
+- Open the address field while the installed Browser service starts or recovers. Automatic updates still restart in the background.
+
 ## 0.12.8
 
 - Annotated screenshots of hidden tabs appear sooner. Browser captures the updated page even when the tab has paused its animations.
