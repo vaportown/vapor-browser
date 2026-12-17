@@ -11,15 +11,19 @@ import XCTest
 final class BuiltInCapabilitiesTests: XCTestCase {
     #if canImport(JavaScriptCore)
     func testSiteScriptsRejectLateBodiesEvenWhenTheDOMProvidesAFallback() throws {
-        let lists = try XCTUnwrap(BuiltInCapabilities.package(id: "x.lists.read@1")?.manifest)
+        let readers = try ["x.lists.read@1", "x.dm.inbox.read@1", "x.dm.thread.read@1"].map { id in
+            (try XCTUnwrap(BuiltInCapabilities.package(id: id)).manifest.rung2DomExtractorJS, 2)
+        }
         let save = try XCTUnwrap(BuiltInCapabilities.package(id: "linkedin.post.engage@1")?.manifest)
-        for (script, count) in [(lists.rung2DomExtractorJS, 2), (save.writePreflightDomJS, 1), (save.writeReadbackDomJS, 1)] {
+        for (script, count) in readers + [(save.writePreflightDomJS, 1), (save.writeReadbackDomJS, 1)] {
             // Exercise the shipped bodies in a network-free context. Expire the
             // signal during json(), after fetch has successfully returned.
             let context = try XCTUnwrap(JSContext())
             let body = try XCTUnwrap(script)
             context.evaluateScript("""
-                const params = {action:'save', postUrn:'fixture'};
+                const params = {action:'save', postUrn:'fixture', conversationId:'1-2'};
+                let polls = 0;
+                const setTimeout = resolve => { polls++; resolve(); };
                 const location = {href:'/i/lists', pathname:'/i/lists'};
                 const document = {
                   cookie:'ct0=fixture; JSESSIONID=fixture',
@@ -53,6 +57,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
                 """)
             XCTAssertNil(context.exception)
             XCTAssertEqual(context.evaluateScript("outcome")?.toString(), "body expired")
+            XCTAssertEqual(context.evaluateScript("polls")?.toInt32(), 0)
             XCTAssertEqual(context.evaluateScript("used.length")?.toInt32(), Int32(count))
             XCTAssertEqual(context.evaluateScript("""
                 signals.length === 1 && signals[0].ms === 15000 && used.every(s => s === signals[0])
