@@ -499,18 +499,17 @@ final class VaporHttpServer: @unchecked Sendable {
             return response
 
         case ("POST", "/rpc"):
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
             let command: DaemonCommand
             do {
                 command = try JSONDecoder().decode(DaemonCommand.self, from: request.body)
             } catch {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
                 let failure = DaemonResult.failure("Invalid DaemonCommand JSON: \(error.localizedDescription)")
                 let data = (try? encoder.encode(failure)) ?? Data("{\"ok\":false,\"error\":\"Invalid JSON\"}".utf8)
                 return .json(data, status: 400, reason: "Bad Request")
             }
-            let result = await dispatcher.dispatchDaemonCommand(command)
-            let data = (try? encoder.encode(result)) ?? Data("{\"ok\":false,\"error\":\"Encoding failed\"}".utf8)
+            let data = (try? await dispatcher.encodedReply(to: command)) ?? Data("{\"ok\":false,\"error\":\"Encoding failed\"}".utf8)
             return .json(data)
 
         default:

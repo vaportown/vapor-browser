@@ -13,9 +13,9 @@
   },
   "browser.cli-mcp": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At e3d9845, sendDaemonRPC and HttpServer.swift route CLI requests through /rpc. The private login fixture received eight requests and none at the default host. Claude Code’s MCP guide describes tool search and fallback to loading tools up front. The skill leaves the choice to the client and promises no fixed savings. Cumulus 0.9.1 preserved the passage keys and text. The Anthropic lookup matched CI. Editing the URL reopened this review.",
-    "fingerprint": "aec00348380c7328ed4b209b8c375b0e025c02c4a382d84a3d83a865c3e9600b"
+    "date": "2026-12-17",
+    "evidence": "In 0.11.1, the CLI used POST /rpc for a snapshot and click. The private login fixture handled retry, completion, and cancellation on its chosen listener. The Claude Code MCP guide describes looking up tools on demand. The CLI example needs no MCP connection.",
+    "fingerprint": "325fe9bf1e4d71cb9648703a9fa0df41b4647bc9368c3df02bd17795637d525f"
   },
   "browser.install": {
     "assessment": "supported",
@@ -37,15 +37,15 @@
   },
   "browser.output": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Vapor Browser 0.9.3 passed 17 output and private storage tests. At 262,144 bytes the CLI returned the inline payload. One more byte produced a preview and a file with the full contents. Both stdio paths call the same limiter. The storage tests verified mode 0600 in a 0700 directory and refused links and a directory with wider permissions. An inherited macOS ACL prevented storage. Replacing a directory or a file prevented a success receipt. After an interrupted write, the replacement kept its contents.",
-    "fingerprint": "1c92c05a8dd06fcc07a72611011ffe54cd50777cf88dbda6e374cc6a347767fb"
+    "date": "2026-12-17",
+    "evidence": "In 0.11.1, ToolOutputCapTests, PrivateSpillTests, and the loopback CLI checks passed. The 262,144-byte reply stayed inline. One more byte produced a preview and a private file. Both stdio paths use the same limiter. The tests cover a different tool, UTF-16 input, Unicode boundaries, private permissions, links, swapped files, and interrupted writes.",
+    "fingerprint": "76a6d7524def534b2f1b42fffd1cd480fb79f1e3537812342773bdf7b17bf62c"
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "The 0.9.3 executable passed 20 loopback CLI calls and rejected five malformed output arguments before contacting the daemon. With a 300,000-byte title, the text receipt gave the path and byte count and the saved snapshot kept the title. The inline JSON, escaped Unicode, receipt fields, file contents, and explicit path agreed with the fixture. The daemon takes the entries and clears them before replying. With a failed write after --clear the CLI returned status 1 and a JSON warning. The private daemon checks passed.",
-    "fingerprint": "89e6f78769da49fc4a2a0cc72e7c24b53030fc43ccb3d2e7f2428524b171c4ec"
+    "date": "2026-12-17",
+    "evidence": "In 0.11.1, test-cli-output.py compared snapshot and log JSON with the original values. It confirmed a single request for each result, a receipt for a large title saved to a file, --clear on a failed write, and rejection of malformed --out arguments before dispatch.",
+    "fingerprint": "2fa43f20f40b4eb70b764a04362ae59fdac63ad83e1de56c0f9de22e4f489728"
   },
   "browser.platform": {
     "assessment": "supported",
@@ -55,9 +55,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "0.11.0 on eeaa1c0. A temporary home and loopback page shared one storage marker between two tabs in a named profile. A second profile and an ephemeral tab saw none. Local SQLite retained reasons for the three persistent visits only. Traced normalized identifiers through UUIDv5 and compared the README and both diagram themes. StoreId, linked MCP, login and lifecycle tests passed, as did the isolated CLI and daemon profile tests.",
-    "fingerprint": "7f8c4b9344d50a26fe5dc3a178f3a366a5c25f1f4e08d5f6e825d38ac67ccfef"
+    "date": "2026-12-17",
+    "evidence": "In 0.11.1, StoreIdTests, LoginHandoffTests, the ledger and dispatcher tests, and the CLI login fixture passed. Work with and without outer spaces shared a UUIDv5 result. Staging differed. The second of two isolated WebKit tabs received the fresh ref, click, and hide request. Both open paths use the ledger and the same persistent or ephemeral store selection.",
+    "fingerprint": "82ca6801d170d33a2ecebe4f2c8fcb5f6eea5e7db16fc96748323eb1451df671"
   },
   "browser.review": {
     "assessment": "supported",
@@ -91,9 +91,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "0.11.0 on eeaa1c0. The built CLI and temporary loopback service returned the same 29 names over stdio and HTTP. Each listed the reason parameter and opened, read and closed a disposable synthetic timetable tab. Compared the tool definitions, dispatcher, README and MCP tests.",
-    "fingerprint": "39305618ff445d6e1b3e8eeb36ad8f981bca79121b293fe382c5973c0fe1bc7f"
+    "date": "2026-12-17",
+    "evidence": "In 0.11.1, McpDispatcherTests verified the cached catalog against all definitions. Both stdio and POST /mcp returned the same 29 names and schemas on a synthetic page. They match the README table and count. Both transports listed the two test tabs.",
+    "fingerprint": "b983228782f3338d7a4dd7b60967d406d0d018eabe672e28cfd0819981507052"
   },
   "browser.update-idle": {
     "assessment": "supported",

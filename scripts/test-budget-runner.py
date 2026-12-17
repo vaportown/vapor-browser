@@ -31,19 +31,21 @@ SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
 # Keep the five navigation, history and suggestion journeys together. They
-# use a process-local fixture store and private history directories. The
-# three page waits each own a nonpersistent web view and no checkpoints.
+# use a process-local fixture store and private history directories.
 WINDOW_UI = {
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
+}
+INDEPENDENT_UI = {
+    # Run the three page waits alongside the desktop journeys. They use
+    # isolated WebKit fixtures and write no checkpoints. The window process
+    # spends most of its time painting and checking the navigation states.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
-}
-INDEPENDENT_UI = {
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
     # Each site uses a nonpersistent WebKit store. Run the Substack
     # editor checks opposite Reddit and the phone cancellation sheet.

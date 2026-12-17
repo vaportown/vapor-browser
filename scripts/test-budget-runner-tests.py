@@ -299,8 +299,8 @@ class BudgetRunnerTests(unittest.TestCase):
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
         windows = sorted(runner.WINDOW_UI)
-        self.assertEqual(len(independent), 16)
-        self.assertEqual(len(windows), 8)
+        self.assertEqual(len(independent), 19)
+        self.assertEqual(len(windows), 5)
         self.assertTrue(set(windows).isdisjoint(independent))
         with patch.object(runner, 'WINDOW_UI', set(windows + independent[:1])):
             with self.assertRaisesRegex(ValueError, 'Overlapping'):
@@ -317,7 +317,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
-        self.assertEqual(sum('.PageConditionTests/' in case for case in windows), 3)
+        self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 3)
+        self.assertFalse(any('.PageConditionTests/' in case for case in windows))
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)

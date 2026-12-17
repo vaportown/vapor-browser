@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.11.1
+
+- Read controls on large forms and tables faster with `vapor-browser snapshot` and `browser_snapshot`. Browser looks up the labels once per snapshot.
+- Keep using other tabs while Browser compresses a screenshot. Saved PNGs keep the full pixel dimensions and display scale.
+
 ## 0.11.0
 
 - The address field and navigation buttons share a single row with the Mac window controls.

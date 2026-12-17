@@ -1044,6 +1044,17 @@ private func sendDaemonRPC(
     command: DaemonCommand,
     timeoutSeconds: TimeInterval = 30
 ) -> Result<DaemonResult, Error> {
+    sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeoutSeconds) {
+        try JSONDecoder().decode(DaemonResult.self, from: $0)
+    }
+}
+
+private func sendDaemonRPC<Reply>(
+    daemonURL: String,
+    command: DaemonCommand,
+    timeoutSeconds: TimeInterval = 30,
+    decode: (Data) throws -> Reply
+) -> Result<Reply, Error> {
     let base = LoginHandoff.normalizeDaemonBaseURL(daemonURL)
     ensureLocalDaemonRunning(daemonURL: base)
 
@@ -1060,8 +1071,7 @@ private func sendDaemonRPC(
         return .failure(error)
     case .success((_, let data)):
         do {
-            let decoded = try JSONDecoder().decode(DaemonResult.self, from: data)
-            return .success(decoded)
+            return .success(try decode(data))
         } catch {
             let raw = String(decoding: data, as: UTF8.self)
             return .failure(NSError(
@@ -1069,6 +1079,27 @@ private func sendDaemonRPC(
                 code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "Failed to decode daemon response: \(raw)"]
             ))
+        }
+    }
+}
+
+private enum DaemonOutput<Payload: Decodable> {
+    case typed(Payload)
+    case raw(DaemonResult)
+
+    private struct Response: Decodable {
+        let ok: Bool
+        let data: Payload
+    }
+
+    init(_ bytes: Data, wantJSON: Bool = false) throws {
+        let decoder = JSONDecoder()
+        if !wantJSON, let reply = try? decoder.decode(Response.self, from: bytes), reply.ok {
+            self = .typed(reply.data)
+        } else {
+            // Keep unknown fields for JSON output and older or unexpected replies.
+            // Decode the same response. A second snapshot would invalidate its refs.
+            self = .raw(try decoder.decode(DaemonResult.self, from: bytes))
         }
     }
 }
@@ -1358,24 +1389,19 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
 
         switch sendDaemonRPC(
             daemonURL: base,
-            command: .snapshot(tabId: tabId, selector: selector, maxElements: maxElements)
+            command: .snapshot(tabId: tabId, selector: selector, maxElements: maxElements),
+            decode: { try DaemonOutput<PageSnapshot>($0, wantJSON: wantJSON) }
         ) {
         case .failure(let error):
             logStderr("RPC failed: \(error.localizedDescription)")
             return 1
-        case .success(let result):
+        case .success(.raw(let result)):
             guard result.ok, let data = result.data else {
                 logStderr("Error: \(result.error ?? "Unknown error")")
                 return 1
             }
-
-            guard !wantJSON,
-                  let encoded = try? JSONEncoder().encode(data),
-                  let snap = try? JSONDecoder().decode(PageSnapshot.self, from: encoded)
-            else {
-                return printCappedJSON(data, label: "snapshot", outPath: outPath)
-            }
-
+            return printCappedJSON(data, label: "snapshot", outPath: outPath)
+        case .success(.typed(let snap)):
             let outputText = formatCompactTree(snap)
             if let outPath, !outPath.isEmpty {
                 do {
@@ -1618,20 +1644,21 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         if let outPath, !outPath.isEmpty {
             switch sendDaemonRPC(
                 daemonURL: base,
-                command: .screenshot(tabId: tabId, path: nil, annotate: annotate)
+                command: .screenshot(tabId: tabId, path: nil, annotate: annotate),
+                decode: { try DaemonOutput<BrowserScreenshotResult>($0) }
             ) {
             case .failure(let error):
                 logStderr("RPC failed: \(error.localizedDescription)")
                 return 1
-            case .success(let result):
-                guard result.ok, let data = result.data else {
+            case .success(.raw(let result)):
+                if !result.ok || result.data == nil {
                     logStderr("Error: \(result.error ?? "Unknown error")")
-                    return 1
+                } else {
+                    logStderr("Error: Failed to decode PNG screenshot data from daemon.")
                 }
-                guard let encoded = try? JSONEncoder().encode(data),
-                      let shot = try? JSONDecoder().decode(BrowserScreenshotResult.self, from: encoded),
-                      let pngData = Data(base64Encoded: shot.base64Data)
-                else {
+                return 1
+            case .success(.typed(let shot)):
+                guard let pngData = Data(base64Encoded: shot.base64Data) else {
                     logStderr("Error: Failed to decode PNG screenshot data from daemon.")
                     return 1
                 }

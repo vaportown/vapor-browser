@@ -6,6 +6,21 @@ import VaporBrowserCore
 import XCTest
 
 final class SnapshotTests: XCTestCase {
+    func testCompactTreePreservesQuotesAndNormalizesMixedWhitespace() {
+        let snapshot = PageSnapshot(tabId: "tab", profile: "work", url: "about:blank", title: "Items", epoch: 9, elements: [
+            SnapshotElement(ref: "@e1", role: "button", name: "Open 123!", selector: "button", tag: "button"),
+            SnapshotElement(ref: "@e2", role: "textbox", name: "  New  line\t ", selector: "input", tag: "input",
+                            value: "a\\b \"c\"\r\n雪"),
+            SnapshotElement(ref: "@e3", role: "button", name: "\u{a0}Open\u{a0}", selector: "button", tag: "button"),
+        ], textPreview: "")
+        XCTAssertEqual(formatCompactTree(snapshot), """
+        [tab | profile: work | epoch: 9] Items — about:blank
+        @e1 [button] "Open 123!"
+        @e2 [textbox] "New line" value="a\\\\b \\"c\\" 雪"
+        @e3 [button] "Open"
+        """)
+    }
+
     func testFormatCompactTree() {
         let snapshot = PageSnapshot(
             tabId: "tab_1",
