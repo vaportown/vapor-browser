@@ -140,6 +140,24 @@ public enum NoArgumentLaunch {
 }
 
 extension NoArgumentLaunch {
+    /// An ordinary launch can start a missing service. Leave a version change
+    /// to the running service's idle checks, even if the app on disk is newer.
+    /// Only Sparkle's silent relaunch needs to check which version KeepAlive
+    /// started. Finish that recovery before this process exits.
+    package static func launchInstalled(
+        updateRelaunch: Bool,
+        versionAfterUpdate: () -> String?,
+        restoreService: @escaping @Sendable (String?) -> Void,
+        showDesktop: () -> Void
+    ) {
+        if updateRelaunch {
+            restoreService(versionAfterUpdate())
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { restoreService(nil) }
+        showDesktop()
+    }
+
     /// `launchctl` arguments for the LaunchServices start. Sparkle relaunches the app this way
     /// after installing an update; launchd's KeepAlive may already have restarted the previous
     /// version before the new bundle was in place. When the running daemon reports a different

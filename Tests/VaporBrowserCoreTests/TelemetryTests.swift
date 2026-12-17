@@ -469,6 +469,19 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertEqual(decide(idleForMs: 0), .waitForIdle(installedVersion: "0.8.0"))
     }
 
+    func testServiceVersionChangeWaitsForAnIdleMinuteOfSamples() {
+        func sample(_ activity: Range<UInt64>) -> ServiceRestartPolicy.Decision {
+            var tracker = ServiceIdleTracker()
+            let interval = UInt64(ServiceRestartPolicy.checkInterval * 1_000)
+            for now in stride(from: UInt64(0), through: 60_000, by: Int(interval)) {
+                tracker.observe(idle: !activity.contains(now), nowMs: now)
+            }
+            return decide(idleForMs: tracker.idleForMs(nowMs: 60_000))
+        }
+        XCTAssertEqual(sample(14_000..<16_000), .waitForIdle(installedVersion: "0.8.0"))
+        XCTAssertEqual(sample(16_000..<20_000), .restart(installedVersion: "0.8.0"))
+    }
+
     func testIdleMeansNoTabNoRequestNoWindowContinuously() {
         XCTAssertTrue(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: false))
         XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 1, inFlightRequests: 0, hasVisibleDesktopWindow: false),
