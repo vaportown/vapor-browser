@@ -125,6 +125,68 @@ final class BrowserHistoryTests: XCTestCase {
         await history.waitForIndex()
     }
 
+    func testSearchPagesMergeTextSessionAndVectorHitsAfterScoping() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let history = BrowserHistoryStore(databaseURL: dir.appendingPathComponent("history.sqlite")) { _ in
+            HistoryVector(model: "fixture/en/v1", values: [1, 0])
+        }
+        let work = HistorySession(id: "work", profile: "work", source: .agent, reason: "Route planner")
+        let other = HistorySession(id: "other", profile: "work", source: .agent)
+        let personal = HistorySession(id: "home", profile: HistorySession.desktopProfile, source: .human)
+        // More recent visits to the same page are out of scope. The work
+        // visits tie on time and match the page, session and vector at once.
+        for index in 0..<5 {
+            try await history.recordVisit(
+                session: personal, id: "home\(index)", url: url, title: "Route map", at: epoch.addingTimeInterval(60))
+        }
+        for id in ["c", "a", "b"] {
+            try await history.recordVisit(session: work, id: id, url: url, title: "Route map", at: epoch)
+        }
+        try await history.recordVisit(session: work, id: "d", url: url, title: "Train", at: epoch.addingTimeInterval(2))
+        try await history.recordVisit(session: other, id: "e", url: url, title: "Station", at: epoch.addingTimeInterval(3))
+        await history.waitForIndex()
+        let all = try await history.agentSearch(query: "rou", profile: "work")
+        XCTAssertEqual(all.map(\.id), ["a", "b", "c", "d", "e"])
+        var paged: [HistoryVisit] = []
+        for offset in [0, 2, 4, 6] {
+            paged += try await history.agentSearch(query: "rou", profile: "work", limit: 2, offset: offset)
+        }
+        XCTAssertEqual(paged, all)
+        let suggestions = try await history.textSuggestions(query: "rou", limit: 2)
+        XCTAssertEqual(suggestions.visits.map(\.id), ["home0", "home1"])
+        let recent = try await history.agentSearch(query: "  ", profile: "work", limit: 3, offset: 1)
+        XCTAssertEqual(recent.map(\.id), ["d", "a", "b"])
+        let beyond = try await history.desktopSearch(query: "rou", limit: Int.max, offset: Int.max)
+        XCTAssertTrue(beyond.isEmpty)
+    }
+
+    func testCancellingAnActiveSearchInterruptsSQLiteAndRestoresTheConnection() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let db = try HistorySQLite(at: dir.appendingPathComponent("history.sqlite"))
+        // Use the same connection in the same cancelled task. A lingering
+        // progress callback would interrupt the second statement too.
+        let work = Task { @MainActor in
+            let sql = """
+                WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<4000)
+                SELECT i FROM seq
+                """
+            var seen = 0
+            do {
+                _ = try db.searchRows(sql) { row in
+                    seen += 1
+                    if seen == 1 { withUnsafeCurrentTask { $0?.cancel() } }
+                    return row.number(0)
+                }
+                XCTFail("A superseded search finished scanning")
+            } catch is CancellationError {}
+            XCTAssertLessThan(seen, 4000)
+            XCTAssertEqual(try db.rows(sql) { $0.number(0) }.count, 4000)
+        }
+        try await work.value
+    }
+
     func testRequestsSurviveRestartAndTerminalResultsWinAcrossConnections() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -264,6 +326,29 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(due, ["Page 2", "Page 3"])
         let indexed = try reader.rows("SELECT title FROM pages WHERE model='fixture/en/v1'") { $0.string(0) }
         XCTAssertEqual(indexed, ["Page 1"])
+    }
+
+    func testCosinePreservesSignedScoresForSlicesAndMaximumDimensions() throws {
+        for width in [1, 7, 31, 512, 4096] {
+            let values = (0..<width).map { $0.isMultiple(of: 3) ? -1.0 : 1.0 }
+            let vector = try XCTUnwrap(HistoryVector(model: "fixture", values: values))
+            let data = Data([1, 2, 3] + (0..<width).map { UInt8(truncatingIfNeeded: $0 * 131 + 128) })
+            let slice = data.dropFirst(3)
+            var dot = 0, left = 0, right = 0
+            for (a, b) in zip(vector.bytes, slice) {
+                let x = Int(Int8(bitPattern: a)), y = Int(Int8(bitPattern: b))
+                dot += x * y
+                left += x * x
+                right += y * y
+            }
+            let expected = Double(dot) / sqrt(Double(left) * Double(right))
+            XCTAssertEqual(vector.cosine(slice).bitPattern, expected.bitPattern)
+            XCTAssertEqual(vector.cosine(vector.bytes), 1)
+            XCTAssertEqual(vector.cosine(Data(count: width)), 0)
+            XCTAssertEqual(vector.cosine(data), 0)
+        }
+        let longest = try XCTUnwrap(HistoryVector(model: "fixture", values: Array(repeating: 1, count: 4096)))
+        XCTAssertEqual(longest.cosine(Data(repeating: 128, count: 4096)), -1)
     }
 
     func testPersistedQuantizedSemanticSearchAndModelIsolation() async throws {

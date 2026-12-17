@@ -47,8 +47,9 @@ public actor BrowserHistoryStore {
     static func validID(_ s: String) -> Bool {
         !s.isEmpty && s.utf8.count <= 256 && s.rangeOfCharacter(from: .controlCharacters) == nil
     }
+    static let maxPageSize = 200
     static func pageBounds(_ limit: Int, _ offset: Int) -> [HistorySQLite.Value] {
-        [.int(Int64(max(0, min(200, limit)))), .int(Int64(max(0, offset)))]
+        [.int(Int64(max(0, min(maxPageSize, limit)))), .int(Int64(max(0, offset)))]
     }
 
     private static func touch(_ session: HistorySession, at: Int64, db: HistorySQLite) throws {
