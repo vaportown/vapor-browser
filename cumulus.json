@@ -1444,11 +1444,23 @@
     },
     "browser.update-status": {
       "maxAgeDays": 365,
-      "statement": "GET /v1/features reports the running version, protocol range, update mode, and open tab count. A pending update carries a version from Sparkle or a replacement on disk. Otherwise updatePending is null.",
+      "statement": "GET /v1/features reports the running version, protocol range, update mode, and open tab count. A pending update carries a version from Sparkle or a replacement on disk. Otherwise updatePending is null. The check-updates command identifies the CLI and the running service separately and takes the pending version from the service. A health check alone supplies only the version.",
       "sources": [
         {
           "path": "Sources/VaporBrowser/main.swift",
           "line": "private let appVersion = VaporBrowserVersion.current"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func installedServiceFeatures() -> DaemonFeatures? {", "end": "private func installedServiceHealthVersion() -> String? {"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func installedServiceHealthVersion() -> String? {", "end": "return (try? JSONDecoder().decode([String: String].self, from: data))?[\"version\"]"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"check-updates\":", "end": "print(\"Running service: v\\(running) (update status unavailable)\")"}
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
@@ -1515,11 +1527,16 @@
         },
         {
           "path": "README.md",
+          "quote": "The first line identifies the CLI",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
           "quote": "reports the waiting version in",
           "context": "line"
         }
       ],
-      "review": "Trace the GET route through the features provider and JSON encoder. Compare the startup version, a replacement on disk, and a pending Sparkle update. Test zero and multiple open tabs and the null response when no version is waiting."
+      "review": "Trace the GET route through the features provider and JSON encoder. Compare the startup version, a replacement on disk, and a pending Sparkle update. Test zero and multiple open tabs and the null response when no version is waiting. Run scripts/test-cli-output.py with a CLI whose version differs from the service."
     }
   }
 }
