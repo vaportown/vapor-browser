@@ -286,7 +286,10 @@ class BudgetRunnerTests(unittest.TestCase):
         pure = 'VaporBrowserRemoteViewTests.RemoteViewCodecTests/testA'
         binding = [runner.VIEW + '.RemoteViewCodecTests/testWatch' + name for name in (
             'StatementsMatchRust', 'RefusesAChangedSelectionAndConsumesAnInterruptedOpening',
-            'VerifiesBothFingerprintsBeforeReadingOneKeyframe')]
+            'VerifiesBothFingerprintsBeforeReadingOneKeyframe', 'RejectsMissingConflictingAndSubstitutedFingerprints',
+            'MediaTranscriptMatchesBothPackages')]
+        binding.extend(runner.VIEW + '.ViewLabWatchTests/test' + name for name in (
+            'FreshPulsesAndSignedPicturesCrossTheSameConnection', 'RefusalConsumesTheOfferAndFramesRequireTheFirstPulse'))
         required = [pure, case, *binding]
         hosted = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
         with tempfile.TemporaryDirectory() as directory:
@@ -301,19 +304,32 @@ class BudgetRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'VAPOR_VIEW_LAB_BINDING=1'):
                 runner.view_bridge(required, env)
             bound = dict(env, VAPOR_VIEW_LAB_BINDING='1')
+            watch = binary.with_name('watch_lab')
+            for invalid in ('', str(binary), str(watch), 'watch_lab'):
+                with self.assertRaisesRegex(ValueError, 'watch_lab'):
+                    runner.view_bridge(required, dict(bound, VAPOR_WATCH_LAB_BRIDGE=invalid))
+            watch.touch()
+            with self.assertRaisesRegex(ValueError, 'watch_lab'):
+                runner.view_bridge(required, dict(bound, VAPOR_WATCH_LAB_BRIDGE=str(watch)))
+            watch.chmod(0o700)
+            bound['VAPOR_WATCH_LAB_BRIDGE'] = str(watch)
             for absent in [case, *binding]:
                 with self.assertRaises(ValueError, msg=absent):
                     runner.view_bridge([test for test in required if test != absent], bound)
             self.assertEqual(runner.view_bridge(runner.required_view_cases(required, bound), bound),
-                             {'VAPOR_VIEW_LAB_BRIDGE': str(binary), 'VAPOR_VIEW_LAB_BINDING': '1'})
+                             {'VAPOR_VIEW_LAB_BRIDGE': str(binary), 'VAPOR_VIEW_LAB_BINDING': '1',
+                              'VAPOR_WATCH_LAB_BRIDGE': str(watch)})
             with self.assertRaises(ValueError):
                 runner.view_bridge(required, dict(env, VAPOR_VIEW_LAB_BINDING='typo'))
             for missing in hosted:
                 local = {k: v for k, v in env.items() if k != missing}
-                self.assertEqual(runner.required_view_cases(required, local), [pure, *binding])
+                self.assertEqual(runner.required_view_cases(required, local),
+                                 [pure, *[test for test in binding if '.RemoteViewCodecTests/' in test]])
                 self.assertEqual(runner.view_bridge(required, local), {})
                 with self.assertRaises(ValueError, msg=missing):
                     runner.view_bridge(required, dict(local, VAPOR_VIEW_LAB_BINDING='1'))
+                with self.assertRaises(ValueError, msg=missing):
+                    runner.view_bridge(required, dict(local, VAPOR_WATCH_LAB_BRIDGE=str(watch)))
 
     def test_only_explicit_independent_cases_leave_original_native_process(self):
         original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testFutureCase'

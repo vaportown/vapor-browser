@@ -116,6 +116,10 @@ VIEW_WATCH_CASES = {
     VIEW + '.RemoteViewCodecTests/testWatchStatementsMatchRust',
     VIEW + '.RemoteViewCodecTests/testWatchRefusesAChangedSelectionAndConsumesAnInterruptedOpening',
     VIEW + '.RemoteViewCodecTests/testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe',
+    VIEW + '.RemoteViewCodecTests/testWatchRejectsMissingConflictingAndSubstitutedFingerprints',
+    VIEW + '.RemoteViewCodecTests/testWatchMediaTranscriptMatchesBothPackages',
+    VIEW + '.ViewLabWatchTests/testFreshPulsesAndSignedPicturesCrossTheSameConnection',
+    VIEW + '.ViewLabWatchTests/testRefusalConsumesTheOfferAndFramesRequireTheFirstPulse',
 }
 # Measurements and the second process they start: never in the required group.
 VIEW_MEASURE = {'RemoteViewMeasurementTests', 'RemoteViewSecureInputChild'}
@@ -139,8 +143,8 @@ def required_view_cases(cases, environ):
 def view_bridge(cases, environ):
     """Require the combined test and its helper only in the hosted remote view process."""
     if not view_host_tests(environ):
-        if 'VAPOR_VIEW_LAB_BINDING' in environ:
-            raise ValueError('Use swift test --filter RemoteViewCodecTests for a local binding exercise')
+        if 'VAPOR_VIEW_LAB_BINDING' in environ or 'VAPOR_WATCH_LAB_BRIDGE' in environ:
+            raise ValueError('Use swift test --filter RemoteViewCodecTests or ViewLabWatchTests for a local binding exercise')
         return {}
     if VIEW_PEER_CASE not in cases:
         raise ValueError('The hosted WebRTC test was not discovered')
@@ -152,7 +156,10 @@ def view_bridge(cases, environ):
         raise ValueError('The hosted WebRTC test requires the pinned view_lab executable')
     if environ.get('VAPOR_VIEW_LAB_BINDING') != '1':
         raise ValueError('The hosted WebRTC test requires VAPOR_VIEW_LAB_BINDING=1')
-    return {'VAPOR_VIEW_LAB_BRIDGE': str(path), 'VAPOR_VIEW_LAB_BINDING': '1'}
+    watch = Path(environ.get('VAPOR_WATCH_LAB_BRIDGE', ''))
+    if watch != path.with_name('watch_lab') or not watch.is_file() or not os.access(watch, os.X_OK):
+        raise ValueError('The hosted WebRTC test requires the pinned watch_lab executable beside view_lab')
+    return {'VAPOR_VIEW_LAB_BRIDGE': str(path), 'VAPOR_VIEW_LAB_BINDING': '1', 'VAPOR_WATCH_LAB_BRIDGE': str(watch)}
 
 def discover(text):
     groups = {name: [] for name in GROUPS}

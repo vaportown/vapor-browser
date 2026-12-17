@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           # Fetch the public source anonymously outside the Browser checkout.
           # Never take a helper binary, branch, or URL from the pull request payload.
-          revision=96c9ed61bc59694f5d492eb3453bb695ae50c6f2
+          revision=062cdd4d5d701400a8c3952bb7b24baba3ca167f
           source_dir="$(mktemp -d "$RUNNER_TEMP/view-peers.XXXXXX")"
           cd "$source_dir"
           git init -q
@@ -111,8 +111,9 @@ jobs:
             git -c credential.helper= fetch --depth=1 --no-tags https://github.com/vaportown/vapor.git "$revision"
           test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = "$revision"
           git checkout --quiet --detach "$revision"
-          cargo build --locked --target-dir "$source_dir/target" -p vapor-view-peers --example view_lab
+          cargo build --locked --target-dir "$source_dir/target" -p vapor-view-peers --example view_lab --example watch_lab
           echo "bridge=$source_dir/target/debug/examples/view_lab" >> "$GITHUB_OUTPUT"
+          echo "watch=$source_dir/target/debug/examples/watch_lab" >> "$GITHUB_OUTPUT"
       - name: Build & test (warnings-as-errors) + enforce budgets
         env:
           VLINT_WALK_DIR: ${{ runner.temp }}/handoff-preview
@@ -121,6 +122,7 @@ jobs:
           VAPOR_VIEW_HOST_TESTS: "1"
           VAPOR_VIEW_LAB_BINDING: "1"
           VAPOR_VIEW_LAB_BRIDGE: ${{ steps.view_lab.outputs.bridge }}
+          VAPOR_WATCH_LAB_BRIDGE: ${{ steps.view_lab.outputs.watch }}
         run: bash scripts/check-budgets.sh
       - name: Show remote view functional results
         if: always()
