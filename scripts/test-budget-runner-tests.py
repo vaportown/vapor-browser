@@ -373,12 +373,21 @@ class BudgetRunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
 
+    def test_large_thread_projection_does_not_compete_with_bulk_fixture_grading(self):
+        # Both cases start QuickJS workers. The grader also fans out across cores.
+        grade = 'VaporBrowserCoreTests.BuiltInCapabilitiesTests/testEveryStarterPackagePassesOfflineFixtureGrading'
+        thread = 'VaporBrowserCoreTests.RedditCapabilityTests/testLargeThreadsStopAtACompleteCommentWithinTheOutputLimit'
+        groups = runner.INDEPENDENT_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE
+        cases = [CORE, runner.LEDGER_SIMULATION, grade, thread, *[f'{s}/testOther' for s in sorted(groups)]]
+        shards = runner.partition('VaporBrowserCoreTests', cases)
+        self.assertEqual(sum(grade in shard and thread in shard for shard in shards), 1)
+
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
             'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
-            'LinkedInWriteUncertaintyTests',
+            'RedditCapabilityTests',
         )]
-        suites = ['SiteCapabilityTests', 'RedditCapabilityTests',
+        suites = ['SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
                   'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests']
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'

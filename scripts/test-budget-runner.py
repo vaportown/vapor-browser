@@ -23,14 +23,16 @@ UI = 'VaporBrowserUITests'
 # The offline capability suites use bundled input or UUID-named temporary
 # stores. Keep these fixtures apart from the database and service tests.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'SiteCapabilityTests', 'RedditCapabilityTests',
+    'SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
     'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests',
 )}
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
-# create unique temporary stores and remove them at teardown.
+# create unique temporary stores and remove them at teardown. Keep the large
+# Reddit projection serial with bulk grading. Both launch time-limited workers
+# and the grader fills every available core.
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
-    'LinkedInWriteUncertaintyTests',
+    'RedditCapabilityTests',
 )}
 # Setup owns a fresh home and each health test owns its database and lock files.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}
