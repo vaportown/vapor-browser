@@ -91,16 +91,28 @@ extension BrowserHistoryStore {
         }
     }
 
+    // spec[impl view.browser.profile-isolated+2]
     package func localIcons(for visits: [HistoryVisit]) throws -> [HistoryIcon.Scope: HistoryIcon] {
-        let scopes = Set(visits.compactMap(HistoryIcon.Scope.init))
-        let keys = Dictionary(uniqueKeysWithValues: scopes.map { ($0.digest, $0) })
+        try Task.checkCancellation()
+        guard !visits.isEmpty else { return [:] }
+        let db = try db()
+        // A new cache needs no URL parsing or hashing. Check on each read
+        // because another browser process can commit the first icon.
+        let present = try db.rows("SELECT 1 FROM history_icons LIMIT 1") { $0.number(0) }
+        try Task.checkCancellation()
+        guard !present.isEmpty else { return [:] }
+        var keys: [Data: HistoryIcon.Scope] = [:]
+        for visit in visits {
+            try Task.checkCancellation()
+            if let scope = HistoryIcon.Scope(visit) { keys[scope.digest] = scope }
+        }
         var icons: [HistoryIcon.Scope: HistoryIcon] = [:]
         let digests = Array(keys.keys)
         for start in stride(from: 0, to: digests.count, by: 256) {
             try Task.checkCancellation()
             let batch = digests[start..<min(start + 256, digests.count)]
             let parameters = Array(repeating: "?", count: batch.count).joined(separator: ",")
-            _ = try db().rows(
+            _ = try db.rows(
                 "SELECT scope,pixels FROM history_icons WHERE scope IN (\(parameters)) AND length(pixels)=4096",
                 batch.map(HistorySQLite.Value.blob)
             ) { row in

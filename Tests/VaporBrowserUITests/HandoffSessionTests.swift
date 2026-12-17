@@ -26,6 +26,7 @@ enum NativeTestApplication {
     // Keep the machine's spelling service out of the fixture. Selection,
     // app-provided suggestions, and the native field editor stay enabled.
     static func show(_ controller: DesktopBrowserWindowController) {
+        controller.window.animationBehavior = .none
         controller.addressField.isAutomaticTextCompletionEnabled = false
         controller.show()
     }
@@ -163,8 +164,12 @@ final class HandoffSessionTests: XCTestCase {
         }
         func waitUntil(_ condition: () -> Bool) async throws {
             let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-            XCTAssertTrue(condition())
+            var ready = condition()
+            while !ready, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+                ready = condition()
+            }
+            XCTAssertTrue(ready)
         }
         let first = try XCTUnwrap(URL(string: "data:text/html,first"))
         let second = try XCTUnwrap(URL(string: "data:text/html,second"))

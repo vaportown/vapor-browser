@@ -39,6 +39,23 @@ final class HistoryIconTests: XCTestCase {
         }
     }
 
+    func testCancelledLookupStopsBeforeOpeningAnEmptyCache() async throws {
+        let database = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            .appendingPathComponent("history.sqlite")
+        defer { try? FileManager.default.removeItem(at: database.deletingLastPathComponent()) }
+        let history = BrowserHistoryStore(databaseURL: database, embedding: { _ in nil })
+        let lookup = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await history.localIcons(for: [])
+        }
+        do {
+            _ = try await lookup.value
+            XCTFail("A cancelled lookup must stop even with no eligible visits")
+        } catch is CancellationError {}
+        XCTAssertFalse(FileManager.default.fileExists(atPath: database.path))
+    }
+
+    // spec[verify view.browser.profile-isolated+2]
     func testCacheIsLocalScopedAndRequiresTheSameCommittedVisit() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -66,18 +83,22 @@ final class HistoryIconTests: XCTestCase {
         XCTAssertTrue(attempt)
         XCTAssertFalse(repeated)
         XCTAssertTrue(retry)
+        let reader = BrowserHistoryStore(databaseURL: database, embedding: { _ in nil })
+        let visits = try await reader.visits(sessionID: session.id, profile: nil)
+        XCTAssertTrue(visits.allSatisfy { $0.metadata.isEmpty && !$0.url.contains("token") })
+        let empty = try await reader.localIcons(for: visits)
+        XCTAssertTrue(empty.isEmpty)
         let revision = try await history.revision()
         try await history.saveIcon(icon, for: "a", session: session, url: url)
         let updated = try await history.revision()
         XCTAssertEqual(updated, revision + 1)
-        let reader = BrowserHistoryStore(databaseURL: database, embedding: { _ in nil })
-        let visits = try await reader.visits(sessionID: session.id, profile: nil)
-        XCTAssertTrue(visits.allSatisfy { $0.metadata.isEmpty && !$0.url.contains("token") })
         let cached = try await reader.localIcons(for: visits)
         XCTAssertEqual(cached, [scope: icon])
         let fresh = try await reader.needsIcon(for: scope)
         let stale = try await reader.needsIcon(for: scope, now: Date().addingTimeInterval(604_801))
         XCTAssertFalse(fresh)
         XCTAssertTrue(stale)
+        await history.waitForIndex()
+        await reader.waitForIndex()
     }
 }

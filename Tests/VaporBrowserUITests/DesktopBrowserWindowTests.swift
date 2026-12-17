@@ -60,7 +60,6 @@ final class DesktopBrowserWindowTests: XCTestCase {
             requests.append(url)
             return webView.loadSimulatedRequest(request, responseHTML: html)
         }
-        controller.window.animationBehavior = .none
         defer { controller.window.close() }
         NativeTestApplication.show(controller)
         XCTAssertTrue(controller.isVisible)
@@ -216,7 +215,6 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return webView.loadSimulatedRequest(request, responseHTML:
                 "<title>\(title)</title><meta property='og:site_name' content='Night Rail'><h1>Timetable</h1>")
         }
-        controller.window.animationBehavior = .none
         defer { controller.window.close() }
         let isolatedCookies = controller.webView.configuration.websiteDataStore
         controller.makeSettingsView = { callback in
@@ -428,11 +426,27 @@ final class DesktopBrowserWindowTests: XCTestCase {
         type("example.invalid")
         let first = try XCTUnwrap(controls(in: menu).first as? BrowserListRow)
         let last = try XCTUnwrap(controls(in: menu).last as? BrowserListRow)
+        func hoverAreas() -> [NSTrackingArea] {
+            first.trackingAreas.filter { $0.owner === first && $0.options.contains([.inVisibleRect, .mouseEnteredAndExited]) }
+        }
+        let hover = try XCTUnwrap(hoverAreas().first)
+        let entered = try XCTUnwrap(NSEvent.enterExitEvent(
+            with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: 0, context: nil, eventNumber: 1, trackingNumber: 0, userData: nil))
         XCTAssertEqual(first.toolTip, "Open https://example.invalid")
         menu.move(-1)
         XCTAssertTrue(last.isAccessibilitySelected())
+        // A detached row can leave the clip without receiving mouseExited.
+        first.mouseEntered(with: entered)
+        XCTAssertEqual(first.layer?.backgroundColor, BrowserSurface.hover.cgColor)
+        first.updateTrackingAreas()
+        XCTAssertEqual(first.layer?.backgroundColor, NSColor.clear.cgColor)
         type("trains")
         XCTAssertTrue(first.isDescendant(of: menu))
+        first.updateTrackingAreas()
+        first.updateTrackingAreas()
+        XCTAssertEqual(hoverAreas().count, 1)
+        XCTAssertTrue(hoverAreas().first === hover)
         XCTAssertTrue(first.isAccessibilitySelected())
         XCTAssertTrue(first.accessibilityLabel()?.contains("trains") == true)
         XCTAssertTrue(first.toolTip?.contains("trains") == true)
@@ -465,8 +479,8 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(invalid.isEmpty, "An invalid address must not quietly select the first history match")
         let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
         defer { controller.window.close() }
-        NativeTestApplication.show(controller)
         controller.window.setContentSize(NSSize(width: 420, height: 280))
+        NativeTestApplication.show(controller)
         let root = try XCTUnwrap(controller.window.contentView)
         root.layoutSubtreeIfNeeded()
         controller.updateSuggestions(input: "")
@@ -542,15 +556,17 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
         let start = Date(timeIntervalSince1970: 1_735_732_800)
         let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/"))
-        try await history.seedRoutes(url: url, start: start)
+        // Build the window while the store prepares the fixture. Showing the
+        // window starts the timeline read, so join the seed before then.
+        async let seeded: Void = history.seedRoutes(url: url, start: start)
         let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { _, _ in
             XCTFail("Browsing past sessions must stay local")
             return nil
         }
-        controller.window.animationBehavior = .none
         defer { controller.window.close() }
-        NativeTestApplication.show(controller)
         controller.window.setContentSize(NSSize(width: 560, height: 388))
+        try await seeded
+        NativeTestApplication.show(controller)
         let home = controller.home, scroll = home.scroll
         controller.window.contentView?.layoutSubtreeIfNeeded()
         let table = try XCTUnwrap(scroll.documentView as? NSTableView)
@@ -729,13 +745,13 @@ final class DesktopBrowserWindowTests: XCTestCase {
     @MainActor
     private func waitUntil(_ operation: @autoclosure () -> String, timeout: TimeInterval = 3, _ ready: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
-        while !ready() && Date() < deadline {
+        while !ready() {
+            guard Date() < deadline else {
+                // XCTest can report an earlier Swift error it observed instead of this one.
+                XCTFail("timed out: \(operation())")
+                throw DesktopFixtureError.timeout(operation())
+            }
             try await Task.sleep(for: .milliseconds(10))
-        }
-        if !ready() {
-            // XCTest can report an earlier Swift error it observed instead of this one.
-            XCTFail("timed out: \(operation())")
-            throw DesktopFixtureError.timeout(operation())
         }
     }
 

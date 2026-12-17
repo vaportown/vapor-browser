@@ -311,13 +311,13 @@ class BrowserListRow: NSButton {
     var activate: () -> Void
     var selected = false {
         didSet {
+            guard selected != oldValue else { return }
             setAccessibilitySelected(selected)
             updateSurface()
         }
     }
     private var hovered = false
-    private var tracking: NSTrackingArea?
-    override var isHighlighted: Bool { didSet { updateSurface() } }
+    override var isHighlighted: Bool { didSet { if isHighlighted != oldValue { updateSurface() } } }
 
     init(activate: @escaping () -> Void) {
         self.activate = activate
@@ -327,6 +327,11 @@ class BrowserListRow: NSButton {
         focusRingType = .none
         BrowserSurface.layer(self, radius: 6)
         self.title = ""
+        setAccessibilitySelected(false)
+        // AppKit follows the visible part of the row as the clip moves.
+        // Keep one area for its lifetime, including table-cell reuse.
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInActiveApp],
+                                       owner: self, userInfo: nil))
         target = self
         action = #selector(performAction)
     }
@@ -414,12 +419,12 @@ class BrowserListRow: NSButton {
     }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
         // Scrolling a tracked row out of the clip view can skip mouseExited.
-        if let window, !visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) { resetHover() }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInActiveApp], owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
+        guard hovered else { return }
+        guard let window, visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else {
+            resetHover()
+            return
+        }
     }
     override func mouseEntered(with event: NSEvent) { hovered = true; updateSurface() }
     override func mouseExited(with event: NSEvent) { hovered = false; updateSurface() }

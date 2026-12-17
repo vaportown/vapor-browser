@@ -15,18 +15,31 @@ extension BrowserHistoryStore {
         defer { indexTask = nil }
         do {
             let db = try db()
+            func dataVersion() throws -> Int64? {
+                try db.rows("PRAGMA data_version") { $0.number(0) }.first
+            }
+            var batchSize: Int64 = 8
             while !Task.isCancelled {
+                // Start watching peer commits before selecting the batch.
+                // A peer can write a vector even before our first await.
+                let version = batchSize > 1 ? try dataVersion() : nil
                 let pending = try db.rows(
                     """
-                    SELECT id,digest,title,meta,url FROM pages WHERE model IS NULL AND retry<=?
-                    ORDER BY retry,id LIMIT 8
-                    """, [.int(Self.ms(Date()))]
-                ) { ($0.number(0), $0.data(1), $0.string(2), $0.data(3), $0.string(4)) }
+                    SELECT id,digest,title,meta,url,retry FROM pages WHERE model IS NULL AND retry<=?
+                    ORDER BY retry,id LIMIT ?
+                    """, [.int(Self.ms(Date())), .int(batchSize)]
+                ) { ($0.number(0), $0.data(1), $0.string(2), $0.data(3), $0.string(4), $0.number(5)) }
                 if pending.isEmpty { return }
-                for (id, digest, title, metadata, url) in pending {
+                var unavailable: [(id: Int64, digest: Data, retry: Int64, next: Int64)] = []
+                for (id, digest, title, metadata, url, retry) in pending {
+                    if Task.isCancelled { break }
                     let body = Self.embeddingText(title: title, metadata: Self.fields(metadata), url: url)
-                    let vector = await embedding(body)
-                    if let vector { try refreshModel(vector.model, using: db) }
+                    guard let vector = await embedding(body) else {
+                        if Task.isCancelled { break }
+                        unavailable.append((id, digest, retry, Self.ms(Date().addingTimeInterval(86400))))
+                        continue
+                    }
+                    try refreshModel(vector.model, using: db)
                     try db.transaction {
                         // Another process may have enriched, deleted, indexed or reused this page ID while we awaited.
                         let live = try db.rows(
@@ -34,12 +47,6 @@ extension BrowserHistoryStore {
                             [.int(id), .blob(digest)]
                         ) { $0.number(0) }
                         guard !live.isEmpty else { return }
-                        guard let vector else {
-                            try db.run(
-                                "UPDATE pages SET retry=? WHERE id=?",
-                                [.int(Self.ms(Date().addingTimeInterval(86400))), .int(id)])
-                            return
-                        }
                         try db.run(
                             "UPDATE pages SET model=?,vector=? WHERE id=?",
                             [.text(vector.model), .blob(vector.bytes), .int(id)])
@@ -49,6 +56,22 @@ extension BrowserHistoryStore {
                                 [.text(vector.model), .int(Int64(band)), .int(bucket), .int(id)])
                         }
                         try db.bump()
+                    }
+                }
+                if !unavailable.isEmpty {
+                    // Batch only retry dates. A peer may have indexed a page
+                    // and invalidated its model again while we awaited another
+                    // vector. Re-read those pages one at a time under contention.
+                    try db.transaction {
+                        if let version, try dataVersion() != version {
+                            batchSize = 1
+                            return
+                        }
+                        for item in unavailable {
+                            try db.run(
+                                "UPDATE pages SET retry=? WHERE id=? AND digest=? AND retry=? AND model IS NULL",
+                                [.int(item.next), .int(item.id), .blob(item.digest), .int(item.retry)])
+                        }
                     }
                 }
                 await Task.yield()

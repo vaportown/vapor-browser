@@ -388,7 +388,6 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         case .page(let offset):
             let button = cell.content as? HistoryPageButton ?? HistoryPageButton(activate: {})
             bind(button, to: feed.entries[offset])
-            button.selected = selection == row
             cell.content = button
         case .request(let handoff):
             let subtitle = "\(handoff.profile) · Requested \(Self.timestamp(handoff.requestedAt))"
@@ -440,7 +439,8 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             if summary.visitCount > 1 { address += "  ·  \(summary.visitCount) visits" }
             time = Self.time(summary.lastActivity)
             project = feed.context[summary.id]?.project
-            detail = purpose(entry) == title ? nil : purpose(entry)
+            let reason = purpose(entry)
+            detail = reason == title ? nil : reason
         case .visit(let page):
             time = Self.timestamp(page.visitedAt)
             if case .session = screen {
@@ -453,7 +453,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
                 detail = purpose(entry)
             }
         }
-        let image = visit.flatMap(HistoryIcon.Scope.init).flatMap { feed.icons[$0]?.image() }
+        let image = feed.icons.isEmpty ? nil : visit.flatMap(HistoryIcon.Scope.init).flatMap { feed.icons[$0]?.image() }
         button.update(title: title, location: address, source: source, host: host, image: image, project: project,
                       detail: detail, timestamp: time, session: screen == .timeline) { [weak self] in self?.open(entry) }
     }
