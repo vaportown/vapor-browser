@@ -42,6 +42,18 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Called when a request fails for a reason the handoff footer explains.
     public var onNotice: ((PasskeyNotice) -> Void)?
     public var onEvent: ((PasskeyEvent) -> Void)?
+    package weak var handoffFooter: HandoffFooterView? {
+        didSet {
+            oldValue?.onPasskeyOffersEnded = nil
+            handoffFooter?.onPasskeyOffersEnded = { [weak self] in
+                guard let self else { return }
+                // A selection may already have advanced to a sheet, including one
+                // awaiting a phone. Returning control cancels that approval too.
+                for request in running.values where request.offerID != nil { request.task.cancel() }
+                frameProbeGeneration &+= 1
+            }
+        }
+    }
     package var phonePasskeys: (any PhonePasskeySession)?
     package var relatedOriginsFetcher: @Sendable (String) async -> Data? = PasskeyBridge.fetchRelatedOriginsDocument
     package let frames = PasskeyFrames()
@@ -49,7 +61,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         let id: String
         let frame: PasskeyOrigin?
     }
-    private var running: [RequestID: Task<Void, Never>] = [:]
+    private var running: [RequestID: (task: Task<Void, Never>, offerID: UUID?)] = [:]
     private var relatedOriginsCache: [String: (expiresAt: ContinuousClock.Instant, approval: PasskeyRelyingParty.RelatedOrigin)] = [:]
     private var inFlightRelatedOriginFetches = 0
     private var frameProbeGeneration: UInt64 = 0
@@ -82,6 +94,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     public func uninstall(from controller: WKUserContentController) {
         cancelAll()
         controller.removeScriptMessageHandler(forName: passkeyMessageHandlerName, contentWorld: .page)
+        handoffFooter = nil
         onSuspendedRequest = nil
         onNotice = nil
         onEvent = nil
@@ -89,7 +102,8 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     /// Ends every running ceremony, closing any sheet it shows. Called when the page goes away.
     public func cancelAll() {
-        for task in running.values { task.cancel() }
+        for request in running.values { request.task.cancel() }
+        handoffFooter?.endPasskeyOffer()
         frameProbeGeneration &+= 1
     }
 
@@ -100,7 +114,8 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             String(url.absoluteString.prefix { $0 != "#" })
         }
         guard route(oldURL) != route(newURL) else { return }
-        for (key, task) in running where key.frame != nil { task.cancel() }
+        for (key, request) in running where key.frame != nil || request.offerID != nil { request.task.cancel() }
+        footer.endPasskeyOffer()
         frameProbeGeneration &+= 1
         footer.clearWebAuthnNotice()
         footer.updateLocation(url: newURL)
@@ -118,11 +133,11 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         if suspendedForPhone {
-            // Capability detection can run on load. Only an actual ceremony interrupts sharing.
+            // Background checks and offers can arrive on load. They never end phone sharing.
             if op == "hybrid-capability" { replyHandler(["available": false], nil); return }
             if op == "abort" || op == "frame-probe" { replyHandler(["ok": true], nil); return }
             replyHandler(Self.failure(.notAllowed("Use a passkey on your Mac after sharing stops.")), nil)
-            onSuspendedRequest?()
+            if op != "conditional-get" { onSuspendedRequest?() }
             return
         }
         let frame = message.frameInfo
@@ -134,8 +149,10 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         if op == "frame-probe" || op == "hybrid-capability" {
+            let capabilities = ["platform": true, "available": phonePasskeys?.isAvailable == true,
+                                "conditional": handoffFooter?.supportsPasskeyOffers == true]
             guard !frame.isMainFrame else {
-                replyHandler(["platform": true, "available": phonePasskeys?.isAvailable == true], nil)
+                replyHandler(capabilities, nil)
                 return
             }
             // Capability checks never start a ceremony or mark a sign-in as blocked.
@@ -147,23 +164,27 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
                     replyHandler(["platform": false, "available": false], nil)
                     return
                 }
-                replyHandler(["platform": true, "available": phonePasskeys?.isAvailable == true], nil)
+                replyHandler(capabilities, nil)
             }
             return
         }
         let key = RequestID(id: id, frame: frame.isMainFrame ? nil : origin)
         if op == "abort" {
-            running[key]?.cancel()
+            if let request = running[key] {
+                request.task.cancel()
+                if let id = request.offerID { handoffFooter?.endPasskeyOffer(id: id) }
+            }
             replyHandler(["ok": true], nil)
             return
         }
-        if !frame.isMainFrame, op != "get" {
+        let conditional = op == "conditional-get"
+        if !frame.isMainFrame, op != "get", !conditional {
             report(PasskeyEvent(operation: "creation", rpID: nil, credentialPrefix: nil, error: "frame"))
             onNotice?(.frame)
             replyHandler(Self.failure(.notAllowed("To save a passkey, use the main page.")), nil)
             return
         }
-        guard op == "create" || op == "get", running[key] == nil else {
+        guard op == "create" || op == "get" || conditional, running[key] == nil else {
             replyHandler(Self.failure(.type("Malformed passkey request.")), nil)
             return
         }
@@ -179,7 +200,8 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
 
         let started = ContinuousClock.now
-        running[key] = Task { [weak self] in
+        let offerID = conditional ? UUID() : nil
+        let task = Task { [weak self] in
             guard let self else { replyHandler(Self.failure(.abort), nil); return }
             let reply: [String: Any]
             do {
@@ -190,7 +212,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
                 } else {
                     let options = try Self.decode(PasskeyRequestOptions.self, payload)
                     credential = try Self.object(await get(
-                        options, origin: origin, started: started, frame: frame, in: message.webView
+                        options, origin: origin, started: started, frame: frame, in: message.webView, offerID: offerID
                     ))
                 }
                 reply = ["ok": true, "credential": credential]
@@ -206,6 +228,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             running[key] = nil
             replyHandler(reply, nil)
         }
+        running[key] = (task, offerID)
     }
 
     private func register(
@@ -251,27 +274,60 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// a result. A canceled or navigated frame never receives a completed assertion.
     private func get(
         _ options: PasskeyRequestOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant,
-        frame: WKFrameInfo, in webView: WKWebView?
+        frame: WKFrameInfo, in webView: WKWebView?, offerID: UUID?
     ) async throws -> PasskeyAssertionResult {
-        if frame.isMainFrame {
+        if frame.isMainFrame && offerID == nil {
             return try await authenticate(options, origin: origin, started: started, topOrigin: nil)
         }
-        guard let webView, let grant = await frames.verify(frame, in: webView, origin: origin),
-              !suspendedForPhone else {
-            throw PasskeyError.notAllowed("This page did not authorize embedded passkey sign-in.", notice: .frame)
+        guard let webView else { throw PasskeyError.abort }
+        let grant: PasskeyFrames.Grant?
+        if frame.isMainFrame {
+            grant = nil
+        } else {
+            guard let verified = await frames.verify(frame, in: webView, origin: origin), !suspendedForPhone else {
+                throw PasskeyError.notAllowed("This page did not authorize embedded passkey sign-in.", notice: .frame)
+            }
+            grant = verified
+        }
+        func stillAuthorized() async -> Bool {
+            guard !Task.isCancelled, !suspendedForPhone else { return false }
+            if let grant {
+                guard await frames.verify(frame, in: webView, origin: origin) == grant else { return false }
+                return !Task.isCancelled && !suspendedForPhone
+            }
+            return webView.url.flatMap(PasskeyOrigin.init(url:)) == origin
+        }
+
+        if let offerID {
+            guard let handoffFooter, handoffFooter.supportsPasskeyOffers else {
+                throw PasskeyError.type("This window does not support conditional passkey sign-in.")
+            }
+            guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
+                throw PasskeyError.type("The challenge is missing or not binary.")
+            }
+            // Related sites need a network check. Leave it and all key lookups until
+            // the person selects the offer. A frame must use its own domain.
+            if grant != nil || PasskeyRelyingParty.candidateRelatedRPID(options.rpId, origin: origin) == nil {
+                _ = try PasskeyRelyingParty.resolveRPID(options.rpId, origin: origin)
+            }
+            try await handoffFooter.offerPasskey(id: offerID)
+            guard await stillAuthorized() else { throw PasskeyError.abort }
         }
         guard await presence.personCanRespond() else {
             throw PasskeyError.notAllowed("Show this tab to approve a passkey.", notice: .needsPerson)
         }
         try Task.checkCancellation()
-        let result = try await authenticate(options, origin: origin, started: started, topOrigin: grant.top)
-        guard await frames.verify(frame, in: webView, origin: origin) == grant,
-              !suspendedForPhone, !Task.isCancelled else { throw PasskeyError.abort }
+        let result = try await authenticate(
+            options, origin: origin, started: offerID == nil ? started : .now,
+            topOrigin: grant?.top, requireSelection: offerID != nil
+        )
+        guard await stillAuthorized() else { throw PasskeyError.abort }
         return result
     }
 
     private func authenticate(
-        _ options: PasskeyRequestOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant, topOrigin: PasskeyOrigin?
+        _ options: PasskeyRequestOptions, origin: PasskeyOrigin, started: ContinuousClock.Instant,
+        topOrigin: PasskeyOrigin?, requireSelection: Bool = false
     ) async throws -> PasskeyAssertionResult {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
@@ -293,7 +349,7 @@ public final class PasskeyBridge: NSObject, WKScriptMessageHandlerWithReply {
             do {
                 let (result, record) = try await authenticator.authenticate(
                     options, origin: origin, profile: profile, presence: presence,
-                    approval: approval, topOrigin: topOrigin
+                    approval: approval, topOrigin: topOrigin, requireSelection: requireSelection
                 )
                 try Task.checkCancellation()
                 report(PasskeyEvent(operation: "used", rpID: record.rpID, credentialPrefix: record.logID, error: nil))

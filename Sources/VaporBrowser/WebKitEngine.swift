@@ -622,6 +622,7 @@ final class TabHandle {
             guard self?.phoneHeld != true else { return }
             self?.diagnostics.append(entry)
         }
+        passkeyBridge.handoffFooter = footerView
         passkeyBridge.onEvent = { event in logStderr("\(event.summary) [\(profile) \(tabId)]") }
         passkeyBridge.onNotice = { [weak self] notice in
             guard let self, !self.delegate.phoneHeld else { return }

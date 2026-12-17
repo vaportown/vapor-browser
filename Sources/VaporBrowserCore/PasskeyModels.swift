@@ -293,7 +293,7 @@ public protocol PasskeyPresence: Sendable {
     func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool
     /// Offers the phone alongside the Mac when both can create the passkey.
     func chooseCreation(_ request: PasskeyCreationRequest, offersPhone: Bool) async -> PasskeyCreationChoice
-    /// Asks the person to approve signing in with a passkey a different page saved.
+    /// Asks the person to approve one passkey for a conditional request or a different origin.
     func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool
     /// Asks the person which of several passkeys `origin` may sign in with; nil when they decline.
     func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int?

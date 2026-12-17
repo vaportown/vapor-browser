@@ -472,7 +472,7 @@
         },
         {
           "action": "Show an embedded passkey step with no prompt or sign-in controls.",
-          "expect": "The footer explains the main page requirement and offers Back. The original instructions and Return to agent fit.",
+          "expect": "The footer explains when a QR code can appear and offers Back. The instructions and Return to agent fit.",
           "image": "footer-embedded-560.png"
         },
         {
@@ -487,7 +487,7 @@
         },
         {
           "action": "Open a page with a delegated passkey frame after a previous page.",
-          "expect": "The notice explains the main page requirement. Back fits beside the handoff controls.",
+          "expect": "The notice directs the person to another sign-in option. Back fits beside the handoff controls.",
           "image": "footer-frame-back-560.png"
         },
         {
@@ -511,6 +511,48 @@
         "Tests/VaporBrowserUITests/HandoffLayoutTests.swift",
         "Sources/VaporBrowserUI/HandoffSession.swift",
         "Tests/VaporBrowserUITests/HandoffSessionTests.swift"
+      ]
+    },
+    "review-passkey-offer": {
+      "title": "Choose when to start passkey sign-in",
+      "start": "An offscreen agent tab receives a conditional WebAuthn request. The page and phone in the tests use sample data.",
+      "steps": [
+        {
+          "action": "Check passkey support, then ask for a passkey.",
+          "expect": "Only a request offers Use passkey. No key is used and no phone is contacted."
+        },
+        {
+          "action": "Read the pending offer in a 560-point window.",
+          "expect": "Use passkey, iPhone, Back, Open link, Cancel, and Return to agent all fit.",
+          "image": "footer-offer-560.png"
+        },
+        {
+          "action": "Widen the window and choose Use passkey.",
+          "expect": "The request advances to approval without sharing the tab or returning control.",
+          "image": "footer-offer-1100.png"
+        },
+        {
+          "action": "Show a tab with a pending request and choose Use passkey.",
+          "expect": "The sheet names the site. The phone exchange waits until you choose Use phone.",
+          "image": "conditional-passkey-review.png"
+        },
+        {
+          "action": "Abort a request, change pages, share the tab, withdraw frame permission, or finish the handoff.",
+          "expect": "The interrupted request receives no assertion."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserCore/PasskeyScript.swift",
+        "Sources/VaporBrowserCore/PasskeyAuthenticator.swift",
+        "Sources/VaporBrowserUI/PasskeyBridge.swift",
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Sources/VaporBrowser/WebKitEngine.swift",
+        "Tests/VaporBrowserUITests/PasskeyBridgeTests.swift",
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
       ]
     },
     "choose-passkey": {
