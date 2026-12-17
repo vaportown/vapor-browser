@@ -8,7 +8,7 @@ import Foundation
 @testable import VaporTabLink
 #endif
 
-struct ViewLabFingerprints {
+struct ViewLabFingerprints: Equatable {
     let offer: Data
     let answer: Data
 
