@@ -335,7 +335,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                         "description": .string("Profile name for cookie/storage isolation (defaults to 'default'). Mutually exclusive with ephemeral: true."),
                     ]),
                     "agentSessionID": .object(["type": .string("string"), "description": .string("The originating agent conversation or job ID.")]),
-                    "reason": .object(["type": .string("string"), "description": .string("Why the agent opened this session.")]),
+                    "reason": .object(["type": .string("string"), "description": .string("For persistent tabs, briefly explain the visit in history, for example, Check train departure times. Omit prompts, credentials, paths, and personal details.")]),
                     "ephemeral": .object([
                         "type": .string("boolean"),
                         "description": .string("When true, open the tab with a disposable non-persistent WebKit store (mutually exclusive with profile)."),
@@ -1454,9 +1454,15 @@ public struct McpDispatcher: Sendable {
             }
             let tab = try await engine.openTab(url: url, profile: profile, ephemeral: ephemeral, keepOpenOnTimeout: false, agentSessionID: args["agentSessionID"]?.stringValue, reason: args["reason"]?.stringValue, link: sessionClient?.link)
             let opened = "Opened \(tab.tabId) (profile: \(tab.profile), epoch: \(tab.epoch)) -> \(tab.url)"
-            let target = panelTab(tab, agentSessionID: args["agentSessionID"]?.stringValue)
+            let target = panelTab(tab, agentSessionID: args["agentSessionID"]?.stringValue).map { id in
+                var result = ["panelTabId": JSONValue.string(id)]
+                if let historyID = SessionPanel.historyID(tab.sessionId, address: tab.url) {
+                    result["historySessionId"] = .string(historyID)
+                }
+                return result
+            }
             return McpCallToolResult(content: [.text(tab.warning.map { "\(opened)\nWarning: \($0)" } ?? opened)],
-                                     structuredContent: target.map { ["panelTabId": .string($0)] })
+                                     structuredContent: target)
 
         case "browser_navigate":
             let tabId = try requireString(args, "tabId")

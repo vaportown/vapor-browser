@@ -94,12 +94,14 @@ extension BrowserHistoryStore {
 
     private enum Scope {
         case timeline(String?)
+        case visitor(HistorySource)
         case agent(String)
         case desktop
         var predicate: String {
             switch self {
             case .timeline(nil): "1"
             case .timeline(.some): "s.profile=?"
+            case .visitor: "s.source=?"
             case .agent: "s.profile=? AND s.source='agent'"
             case .desktop: "s.profile=? AND s.source='human'"
             }
@@ -108,6 +110,7 @@ extension BrowserHistoryStore {
             switch self {
             case .timeline(nil): []
             case .timeline(.some(let profile)), .agent(let profile): [.text(profile)]
+            case .visitor(let source): [.text(source.rawValue)]
             case .desktop: [.text(HistorySession.desktopProfile)]
             }
         }
@@ -116,6 +119,9 @@ extension BrowserHistoryStore {
     public func search(query: String, profile: String?, limit: Int = 30, offset: Int = 0) async throws -> [HistoryVisit]
     {
         try await ranked(query: query, scope: .timeline(profile), limit: limit, offset: offset)
+    }
+    package func localResults(query: String, source: HistorySource?, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+        try await ranked(query: query, scope: source.map(Scope.visitor) ?? .timeline(nil), limit: limit, offset: offset)
     }
     public func agentSearch(query: String, profile: String, limit: Int = 30, offset: Int = 0) async throws
         -> [HistoryVisit]

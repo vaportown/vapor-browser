@@ -9,14 +9,33 @@ import XCTest
 @testable import VaporBrowserUI
 
 final class DesktopBrowserWindowTests: XCTestCase {
-    // Both journeys use distinct synthetic origins and never write site data. Sharing the
-    // ephemeral store lets WebKit reuse its network process while every window starts fresh.
-    @MainActor private static let fixtureStore = WKWebsiteDataStore.nonPersistent()
-
     @MainActor
     private func controls(in view: NSView) -> [NSButton] {
         if let button = view as? NSButton { return [button] }
         return view.subviews.flatMap(controls)
+    }
+
+    @MainActor
+    private func verifyChrome(_ controller: DesktopBrowserWindowController) throws {
+        let window = controller.window
+        XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
+        XCTAssertEqual(window.titleVisibility, .hidden)
+        let frame = try XCTUnwrap(window.contentView?.superview)
+        frame.layoutSubtreeIfNeeded()
+        let zoom = try XCTUnwrap(window.standardWindowButton(.zoomButton))
+        let buttons = controls(in: controller.toolbar).filter { $0.image != nil }
+        let inset = zoom.convert(zoom.bounds, to: frame).maxX
+        let address = controller.addressField.convert(controller.addressField.bounds, to: frame)
+        XCTAssertGreaterThan(address.width, 100)
+        for control: NSView in buttons + [controller.addressField as NSView] {
+            let box = control.convert(control.bounds, to: frame)
+            XCTAssertGreaterThan(box.minX, inset)
+            XCTAssertLessThanOrEqual(box.maxX, frame.bounds.width)
+            XCTAssertEqual(box.midY, address.midY, accuracy: 1)
+            let hit = frame.hitTest(NSPoint(x: box.midX, y: box.midY))
+            XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true, "\(control) underneath \(String(describing: hit))")
+        }
+        XCTAssertLessThanOrEqual(controller.toolbar.bounds.height, 48)
     }
 
     // spec[verify ui.button.effect] spec[verify ui.empty.next-action]
@@ -32,7 +51,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         ]
         var requests: [URL] = []
 
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true) { webView, request in
             if request.url == unavailable { return nil }
             guard let url = request.url, let html = pages[url] else {
                 XCTFail("The journey requested an unexpected address.")
@@ -43,7 +62,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         controller.window.animationBehavior = .none
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         XCTAssertTrue(controller.isVisible)
         XCTAssertFalse(controller.window.canBecomeKey)
         XCTAssertFalse(controller.window.canBecomeMain)
@@ -56,6 +75,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return controller.addressField.bounds.width > 0 && controller.toolbar.bounds.height > 0
         }
         try await capture(controller, named: "01-address-on-launch.png")
+        try verifyChrome(controller)
         let toolbar = controls(in: controller.toolbar).filter { $0.image != nil }
         XCTAssertEqual(toolbar.count, 5)
         for button in toolbar {
@@ -86,11 +106,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(controller.addressField.stringValue, start.absoluteString)
         XCTAssertTrue(controller.addressField.accessibilityLabel()?.contains("DuckDuckGo") == true)
         XCTAssertFalse(controller.webView.isHidden)
+        let badge = await HistorySiteIcon.read(from: controller.webView, expected: start)
+        XCTAssertEqual(badge?.rgba.count, 4096)
+        let stale = await HistorySiteIcon.read(from: controller.webView, expected: restored)
+        XCTAssertNil(stale)
         try await capture(controller, named: "02-page-open.png")
 
         controller.window.setContentSize(NSSize(width: 420, height: 280))
         controller.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(controller.window.contentView?.bounds.width ?? 0, 420, accuracy: 1)
+        try verifyChrome(controller)
         controller.addressField.stringValue = "file:///private/unsupported"
         controller.submitAddress()
         XCTAssertEqual(requests, [start])
@@ -162,13 +187,22 @@ final class DesktopBrowserWindowTests: XCTestCase {
         // can commit the two visits within one millisecond.
         let visit = Date(timeIntervalSince1970: 1_735_732_800)
         try await history.recordVisit(session: agent, id: "outbound", url: url, title: "Night train timetable", at: visit)
+        let context = try XCTUnwrap(HistorySessionContext(sessionID: "fixture-run", project: "Rail guide", title: "Plan the journey"))
+        try await history.attachLocalContext(context, sessionID: agent.id, tabID: "demo-tab")
+        let icon = try XCTUnwrap(HistoryIcon(rgba: Data((0..<1024).flatMap { index -> [UInt8] in
+            let x = index % 32, y = index / 32
+            if (x - 16) * (x - 16) + (y - 16) * (y - 16) >= 240 { return [0, 0, 0, 0] }
+            let rail = (8...23).contains(x) && ([10,11,16,17,22,23].contains(y) || [11,12,19,20].contains(x) && (7...26).contains(y))
+            return rail ? [255, 255, 255, 255] : [57, 117, 205, 255]
+        })))
+        try await history.saveIcon(icon, for: "outbound", session: agent, url: url)
         let storedRequest = try await history.beginHandoff(id: "request", session: agent, message: "Choose a departure time",
                                                            ownerID: "fixture", at: visit.addingTimeInterval(60))
         let user = HistorySession(id: "human", profile: HistorySession.desktopProfile, source: .human)
         let secondURL = try XCTUnwrap(URL(string: "https://atlas.example.invalid/stations"))
         try await history.recordVisit(session: user, id: "stations", url: secondURL, title: "Station atlas",
                                       at: visit.addingTimeInterval(120))
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { webView, request in
             guard let target = request.url, target.host == url.host else {
                 XCTFail("Only the rail fixture may be opened")
                 return nil
@@ -193,7 +227,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             opened.append(handoff.id)
             _ = try await history.finishHandoff(id: handoff.id, status: .done, at: visit.addingTimeInterval(180))
         }
-        controller.show()
+        NativeTestApplication.show(controller)
         func rows(_ view: NSView) -> [BrowserListRow] {
             if let row = view as? BrowserListRow { return [row] }
             return view.subviews.flatMap(rows)
@@ -215,6 +249,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let human = try XCTUnwrap(actual.firstIndex { $0.contains("Station atlas") })
         let agentVisit = try XCTUnwrap(actual.firstIndex { $0.contains("Compare train routes") })
         XCTAssertLessThan(human, agentVisit)
+        XCTAssertTrue(actual[agentVisit].contains("Rail guide"))
+        XCTAssertTrue(actual[agentVisit].contains("Night train timetable"))
+        XCTAssertTrue(actual[agentVisit].contains("rail.example.invalid/timetable"))
         try await capture(controller, named: "05-needs-you-and-history.png")
         func activate(_ text: String) throws {
             let button = try XCTUnwrap(row(text))
@@ -225,7 +262,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         controller.home.refresh()
         try await waitUntil("removing the completed request") { row("Choose a departure time") == nil }
         try activate("Compare train routes")
-        try await waitUntil("opening session details") { row("Night train timetable") != nil }
+        try await waitUntil("opening session details") {
+            row("Night train timetable") != nil && row("Compare train routes") == nil
+        }
         XCTAssertEqual(controller.home.screen, .session(agent.id))
         try await capture(controller, named: "06-session-details.png")
         controller.goBack()
@@ -272,7 +311,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.webView.isHidden)
 
         let initial = controller.desktopHistorySession.id
-        controller.show()
+        NativeTestApplication.show(controller)
         _ = try await controller.webView.evaluateJavaScript("history.pushState({}, '', '/later-services')")
         try await waitUntil("recording a same-document navigation") { controller.addressField.stringValue.hasSuffix("/later-services") }
         XCTAssertEqual(initial, controller.desktopHistorySession.id)
@@ -283,11 +322,11 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return controller.desktopHistorySession.id
         }
         controller.window.close()
-        controller.show()
+        NativeTestApplication.show(controller)
         let reopened = try await revisit("reopened")
         XCTAssertNotEqual(initial, reopened)
         controller.hide()
-        controller.show()
+        NativeTestApplication.show(controller)
         let afterQuit = try await revisit("after-quit")
         XCTAssertNotEqual(reopened, afterQuit)
         let oldVisits = try await history.visits(sessionID: initial, profile: HistorySession.desktopProfile)
@@ -320,12 +359,12 @@ final class DesktopBrowserWindowTests: XCTestCase {
         try await history.recordVisit(session: session, id: "1", url: train, title: "Train times")
         try await history.recordVisit(session: session, id: "2", url: rail, title: "Rail map")
         await history.waitForIndex()
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true, history: history) { _, _ in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { _, _ in
             XCTFail("Suggestions must stay local")
             return nil
         }
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         controller.updateSuggestions(input: "train")
         let menu = controller.suggestions
         try await waitUntil("showing the title while its embedding is unavailable") {
@@ -419,9 +458,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         let invalid = BrowserOmnibar.options(text: "file:///tmp/example", preferHistory: true, visits: visits)
         XCTAssertTrue(invalid.isEmpty, "An invalid address must not quietly select the first history match")
-        let controller = DesktopBrowserWindowController(dataStore: Self.fixtureStore, offscreen: true)
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         controller.window.setContentSize(NSSize(width: 420, height: 280))
         let root = try XCTUnwrap(controller.window.contentView)
         root.layoutSubtreeIfNeeded()
@@ -490,11 +529,169 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testContinuousHistoryAndReturnToPlace() async throws {
+        NativeTestApplication.start()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"), embedding: { _ in nil })
+        let start = Date(timeIntervalSince1970: 1_735_732_800)
+        let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/"))
+        try await history.seedRoutes(url: url, start: start)
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true, history: history) { _, _ in
+            XCTFail("Browsing past sessions must stay local")
+            return nil
+        }
+        controller.window.animationBehavior = .none
+        defer { controller.window.close() }
+        NativeTestApplication.show(controller)
+        controller.window.setContentSize(NSSize(width: 560, height: 388))
+        let home = controller.home, scroll = home.scroll
+        controller.window.contentView?.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(scroll.documentView as? NSTableView)
+        let size = BrowserHistoryFeed.batchSize
+        func pages() -> [HistoryPageButton] {
+            table.layoutSubtreeIfNeeded()
+            return controls(in: home).compactMap { $0 as? HistoryPageButton }.filter { !$0.visibleRect.isEmpty }
+        }
+        func visible(_ name: String) -> HistoryPageButton? { pages().first { $0.accessibilityLabel()?.contains(name) == true } }
+        func bottom() {
+            table.scrollRowToVisible(table.numberOfRows - 1)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        try await waitUntil("reading the first batch") { home.loadedCount == size && visible("Route 000") != nil }
+        XCTAssertLessThan(controls(in: home).compactMap { $0 as? HistoryPageButton }.count, size / 2)
+        XCTAssertEqual(home.loadedCount, size)
+        bottom()
+        try await waitUntil("appending to the same document") { home.loadedCount == 2 * size }
+        XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 0)
+        try await capture(controller, named: "08-scroll-history.png")
+        bottom()
+        try await waitUntil("reading the last batch") { home.loadedCount == 115 }
+        bottom()
+        try await waitUntil("showing the last result") { visible("Route 114") != nil }
+        let location = scroll.documentVisibleRect.minY
+        let action = try XCTUnwrap(visible("Route 114"))
+        XCTAssertTrue(action.sendAction(action.action, to: action.target))
+        try await waitUntil("opening the last session") { home.screen == .session("114") && home.loadedCount == size }
+        bottom()
+        try await waitUntil("appending older visits in the same session") { home.loadedCount == 53 }
+        bottom()
+        try await waitUntil("showing the oldest visit") { visible("Stop 52") != nil }
+        let newer = HistorySession(id: "fresh", profile: HistorySession.desktopProfile, source: .human)
+        try await history.recordVisit(session: newer, id: "fresh", url: url, title: "New arrival", at: start.addingTimeInterval(1))
+        controller.goBack()
+        try await waitUntil("returning to the anchored row after a new visit") {
+            home.screen == .timeline && visible("Route 114") != nil
+        }
+        XCTAssertGreaterThan(scroll.documentVisibleRect.minY, location)
+        XCTAssertTrue(home.navigate(keyCode: 115))
+        XCTAssertLessThanOrEqual(scroll.documentVisibleRect.minY, 1)
+        try await waitUntil("returning to the newest visit") { visible("New arrival") != nil }
+        let filter = try XCTUnwrap(controls(in: home).first { $0.accessibilityLabel() == "Agents" })
+        XCTAssertTrue(controller.window.makeFirstResponder(filter))
+        XCTAssertTrue(home.navigate(keyCode: 125))
+        XCTAssertTrue(controller.window.firstResponder === table)
+        XCTAssertEqual(visible("Route 000")?.isAccessibilitySelected(), true)
+        let latest = HistorySession(id: "latest", profile: HistorySession.desktopProfile, source: .human)
+        try await history.recordVisit(session: latest, id: "latest", url: url, title: "Latest arrival", at: start.addingTimeInterval(2))
+        await home.checkForChanges()
+        try await waitUntil("retaining keyboard selection as a row arrives") {
+            visible("Latest arrival") != nil && visible("Route 000")?.isAccessibilitySelected() == true
+        }
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        try await waitUntil("activating the same row") { home.screen == .session("000") && home.loadedCount == 1 }
+        controller.goBack()
+        try await waitUntil("restoring the selection") { visible("Route 000")?.isAccessibilitySelected() == true }
+        XCTAssertTrue(filter.sendAction(filter.action, to: filter.target))
+        try await waitUntil("filtering by the visitor in storage") { visible("Route 001") != nil && visible("Route 000") == nil }
+        bottom()
+        try await waitUntil("continuing the selected visitor") { home.loadedCount == 57 }
+        bottom()
+        try await waitUntil("reaching the last agent") { visible("Route 113") != nil }
+        XCTAssertTrue(pages().allSatisfy { $0.accessibilityLabel()?.contains("Agent · research") == true })
+        try await capture(controller, named: "09-agent-history.png")
+        controller.addressField.stringValue = "Route"
+        controller.submitAddress()
+        try await waitUntil("searching all visits") { home.screen == .results("Route") && home.loadedCount == size }
+        bottom()
+        try await waitUntil("scrolling search results") { home.loadedCount == 2 * size }
+        controller.goBack()
+        try await waitUntil("returning to the selected visitor") { home.source == .agent && visible("Route 113") != nil }
+        XCTAssertTrue(home.navigate(keyCode: 119))
+        XCTAssertTrue(home.navigate(keyCode: 36))
+        try await waitUntil("opening the last agent by keyboard") { home.screen == .session("113") && home.loadedCount == 1 }
+        // New sessions push the entire previous viewport past the loaded prefix.
+        try await history.seedArrivals(url: url, at: start.addingTimeInterval(3))
+        controller.goBack()
+        try await waitUntil("keeping the last agent visible and selected after a burst of new sessions") {
+            home.source == .agent && visible("Route 113")?.isAccessibilitySelected() == true
+        }
+
+        let newest = HistorySession(id: "newest", profile: "research", source: .agent)
+        try await history.recordVisit(session: newest, id: newest.id, url: url,
+                                      title: "Latest transfer", at: start.addingTimeInterval(4))
+        home.display(.timeline, monitor: false, resetPosition: false)
+        XCTAssertTrue(home.navigate(keyCode: 115))
+        try await waitUntil("respecting Home while the previous document reloads") {
+            visible("Latest transfer") != nil && visible("Route 113") == nil
+        }
+
+        let missing = try await history.readFeed(.results(""), source: nil, depth: size,
+                                                 continuation: nil, revision: nil, through: "removed")
+        XCTAssertEqual(missing.entries.count, size + BrowserHistoryFeed.rebuildChunkSize)
+        XCTAssertTrue(missing.more)
+    }
+
+    @MainActor
+    func testSearchContinuationSeesAnArrivalDuringRanking() async throws {
+        actor Model {
+            var arrival: (@Sendable () async -> Void)?
+            func onNextQuery(_ action: @escaping @Sendable () async -> Void) { arrival = action }
+            func embed(_ text: String) async -> HistoryVector? {
+                if text == "Route", let action = arrival {
+                    arrival = nil
+                    await action()
+                }
+                return HistoryVector(model: "fixture/en/v1", values: [0.3, 1, -0.7])
+            }
+        }
+        let model = Model()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"),
+                                          embedding: { await model.embed($0) })
+        let url = try XCTUnwrap(URL(string: "https://rail.example.invalid/"))
+        let session = HistorySession(id: "rail", profile: HistorySession.desktopProfile, source: .human)
+        let start = Date(timeIntervalSince1970: 1_735_732_800)
+        let size = BrowserHistoryFeed.batchSize
+        for index in 0..<(size + 2) {
+            try await history.recordVisit(session: session, id: "visit-\(index)", url: url,
+                                          title: "Route planner", at: start)
+        }
+        await history.waitForIndex()
+        let first = try await history.readFeed(.results("Route"), source: nil, depth: 0, continuation: nil, revision: nil)
+        XCTAssertEqual(first.entries.count, size)
+        await model.onNextQuery {
+            do {
+                try await history.recordVisit(session: session, id: "latest", url: url,
+                                              title: "Route planner", at: start.addingTimeInterval(1))
+            } catch { XCTFail("Could not add a visit during ranking: \(error)") }
+        }
+        let second = try await history.readFeed(.results("Route"), source: nil, depth: size,
+                                                continuation: first.entries.last, revision: first.revision)
+        XCTAssertNotEqual(second.revision, first.revision)
+        XCTAssertEqual(second.entries.first?.id, "latest")
+        XCTAssertEqual(second.entries.count, size + 3)
+        XCTAssertEqual(Set(second.entries.map(\.id)).count, size + 3)
+        XCTAssertFalse(second.more)
+    }
+
     private func page(title: String, heading: String) -> String {
         """
         <!doctype html><meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-        <link rel="icon" href="data:,">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src data:">
+        <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">
         <title>\(title)</title>
         <style>body{margin:34px;background:#f6f4ee;color:#222;font:16px -apple-system}h1{font-size:26px}</style>
         <h1>\(heading)</h1><p>Sample page for the standalone browser journey.</p>
@@ -549,6 +746,12 @@ final class DesktopBrowserWindowTests: XCTestCase {
             try bitmap.draw(controller.content, at: controller.content.frame.origin)
         }
         try bitmap.draw(controller.toolbar, at: controller.toolbar.frame.origin)
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            let button = try XCTUnwrap(controller.window.standardWindowButton(type))
+            let image = try XCTUnwrap(button.bitmapImageRepForCachingDisplay(in: button.bounds))
+            button.cacheDisplay(in: button.bounds, to: image)
+            bitmap.context.draw(try XCTUnwrap(image.cgImage), in: button.convert(button.bounds, to: content))
+        }
         if !controller.suggestions.isHidden { try bitmap.draw(controller.suggestions, at: controller.suggestions.frame.origin) }
         try bitmap.write(to: URL(fileURLWithPath: output, isDirectory: true).appendingPathComponent(name))
     }
@@ -562,6 +765,34 @@ private enum DesktopFixtureError: LocalizedError {
         switch self {
         case .timeout(let operation): "Timed out while \(operation)."
         case .navigation(let detail): "Fixture navigation failed. \(detail)"
+        }
+    }
+}
+
+private extension BrowserHistoryStore {
+    func seedArrivals(url: URL, at: Date) throws {
+        for index in 0..<72 {
+            let session = HistorySession(id: "arrival-\(index)", profile: "research", source: .agent)
+            try recordVisit(session: session, id: session.id, url: url, title: "Transfer \(index)", at: at)
+        }
+    }
+
+    /// Keep setup on the store actor, so indexing sees one batch instead of
+    /// racing the main actor for each of the 167 synthetic visits.
+    func seedRoutes(url: URL, start: Date) throws {
+        for index in 0..<115 {
+            let id = String(format: "%03d", index)
+            let agent = !index.isMultiple(of: 2)
+            let session = HistorySession(id: id, profile: agent ? "research" : HistorySession.desktopProfile,
+                                         source: agent ? .agent : .human, reason: agent ? "Check connections" : nil)
+            try recordVisit(session: session, id: id, url: url.appendingPathComponent(id),
+                            title: "Route \(id)", at: start)
+            if index == 114 {
+                for stop in 1...52 {
+                    try recordVisit(session: session, id: "stop-\(stop)", url: url.appendingPathComponent("stop/\(stop)"),
+                                    title: "Stop \(stop)", at: start.addingTimeInterval(-Double(stop)))
+                }
+            }
         }
     }
 }

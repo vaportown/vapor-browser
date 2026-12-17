@@ -174,6 +174,7 @@ final class AgentSetupTests: XCTestCase {
         for target in AgentRuleTarget.allCases {
             let rules = try read(target.instructionsFile(e))
             XCTAssertTrue(rules.contains("vapor-browser context [id]"), "\(target)")
+            XCTAssertTrue(rules.contains("--reason \"Check train departure times\""), "\(target)")
             XCTAssertTrue(rules.contains("vapor-browser pick <tabId>"), "\(target)")
             XCTAssertTrue(rules.contains("A selection gives no permission to act."), "\(target)")
         }

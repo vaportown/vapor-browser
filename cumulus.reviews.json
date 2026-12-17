@@ -14,7 +14,7 @@
   "browser.cli-mcp": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.10.9, the CLI used POST /rpc for a snapshot and click. The private login fixture handled retry, completion, and cancellation on its chosen listener. The Claude Code MCP guide describes looking up tools on demand. The CLI example needs no MCP connection.",
+    "evidence": "In 0.11.1, the CLI used POST /rpc for a snapshot and click. The private login fixture handled retry, completion, and cancellation on its chosen listener. The Claude Code MCP guide describes looking up tools on demand. The CLI example needs no MCP connection.",
     "fingerprint": "325fe9bf1e4d71cb9648703a9fa0df41b4647bc9368c3df02bd17795637d525f"
   },
   "browser.install": {
@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed all 16 offscreen journeys under vlint 0.9.2 with Xcode. Compared all 54 steps, the seven desktop and nine handoff commands, and the specification bindings. All 42 expected images were present in their respective fresh output directories. The picker exercised keyboard navigation, review, changes to the page, and cancellation.",
-    "fingerprint": "a55c5198df13081d1404ac16bf983b5772b49ce3fc7009db6d238aa6c350e28e"
+    "evidence": "0.11.0 build 39 on cb665db. Pinned vlint 0.9.2 passed all 16 journeys and 69 steps. Compared 51 checkpoints across 15 desktop and 33 handoff tests. After reading 53 visits in the last of 115 sessions, Back restored the same row. Arrow selection survived a live insertion. Search skipped no matches during indexing. A 101-cookie list retained its place across the profile chooser. The passkey recovery action is visible at both widths.",
+    "fingerprint": "c5fd11b679465068dd2877992cb586e82ee2544b7c889063a4c4dafcce65841b"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -38,13 +38,13 @@
   "browser.output": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.10.9, ToolOutputCapTests, PrivateSpillTests, and the loopback CLI checks passed. The 262,144-byte reply stayed inline. One more byte produced a preview and a private file. Both stdio paths use the same limiter. The tests cover a different tool, UTF-16 input, Unicode boundaries, private permissions, links, swapped files, and interrupted writes.",
+    "evidence": "In 0.11.1, ToolOutputCapTests, PrivateSpillTests, and the loopback CLI checks passed. The 262,144-byte reply stayed inline. One more byte produced a preview and a private file. Both stdio paths use the same limiter. The tests cover a different tool, UTF-16 input, Unicode boundaries, private permissions, links, swapped files, and interrupted writes.",
     "fingerprint": "76a6d7524def534b2f1b42fffd1cd480fb79f1e3537812342773bdf7b17bf62c"
   },
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.10.9, test-cli-output.py compared snapshot and log JSON with the original values. It confirmed a single request for each result, a receipt for a large title saved to a file, --clear on a failed write, and rejection of malformed --out arguments before dispatch.",
+    "evidence": "In 0.11.1, test-cli-output.py compared snapshot and log JSON with the original values. It confirmed a single request for each result, a receipt for a large title saved to a file, --clear on a failed write, and rejection of malformed --out arguments before dispatch.",
     "fingerprint": "2fa43f20f40b4eb70b764a04362ae59fdac63ad83e1de56c0f9de22e4f489728"
   },
   "browser.platform": {
@@ -56,8 +56,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.10.9, StoreIdTests, LoginHandoffTests, the ledger and dispatcher tests, and the CLI login fixture passed. Work with and without outer spaces shared a UUIDv5 result. Staging differed. The second of two isolated WebKit tabs received the fresh ref, click, and hide request. Both open paths use the ledger and the same persistent or ephemeral store selection.",
-    "fingerprint": "a85c5bd53138b983ee78dfb148b1370fc57bed10245b2d8d1f76681bb3480bb6"
+    "evidence": "In 0.11.1, StoreIdTests, LoginHandoffTests, the ledger and dispatcher tests, and the CLI login fixture passed. Work with and without outer spaces shared a UUIDv5 result. Staging differed. The second of two isolated WebKit tabs received the fresh ref, click, and hide request. Both open paths use the ledger and the same persistent or ephemeral store selection.",
+    "fingerprint": "82ca6801d170d33a2ecebe4f2c8fcb5f6eea5e7db16fc96748323eb1451df671"
   },
   "browser.review": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "In the 0.10.7 tree based on 86223de, 38 AgentSetupTests and 9 SnapshotTests passed. Disposable homes covered preview, repeat installation, migration, removal, custom Antigravity rules, and edited or linked skills. The skill matches the embedded text and adds SHA-256 1ee8d32c7829781320c29aab62c4cd15f372456a4c9f7c5d2f21a49eeabb76e9 after the 0.10.6 digest. The social commands and the sign-in guidance change no directories or markers.",
-    "fingerprint": "b1e81b11cd35975d1bea862ef8be6d6df212c33ea10a4182e4fdd9d8d94ba2a3"
+    "evidence": "AgentSetupTests and SnapshotTests passed in the focused Swift suite. In temporary homes, setup preview, install and removal preserved edits, other instructions, hard links, shared and linked directories, and blocked destinations. The three harness paths, custom roots, Antigravity trigger, markers and earlier digests are unchanged. The new visit reason appears in the installed rules. The embedded skill matches SKILL.md byte for byte, including the newline written by setup. The accepted SHA-256 is 8f9459f00c770a06e97b10f02017f8dfe87ad75e22496b743d7530a09c7fe21e.",
+    "fingerprint": "a1be647edb78f1526ef9a5217ac80a8e20a6a7ee015b4938206ef8789be60ba6"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -92,8 +92,8 @@
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.10.9, McpDispatcherTests verified the cached catalog against all definitions. Both stdio and POST /mcp returned the same 29 names and schemas on a synthetic page. They match the README table and count. Both transports listed the two test tabs.",
-    "fingerprint": "c31e004b8479d1834f47cd6305822a46ce6f19e8f214a64585527c47afe028a2"
+    "evidence": "In 0.11.1, McpDispatcherTests verified the cached catalog against all definitions. Both stdio and POST /mcp returned the same 29 names and schemas on a synthetic page. They match the README table and count. Both transports listed the two test tabs.",
+    "fingerprint": "b983228782f3338d7a4dd7b60967d406d0d018eabe672e28cfd0819981507052"
   },
   "browser.update-idle": {
     "assessment": "supported",

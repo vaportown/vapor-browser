@@ -30,10 +30,12 @@ final class HistorySQLite {
     }
 
     private let connection: OpaquePointer
-    init(at url: URL) throws {
+    init(at url: URL, existingOnly: Bool = false) throws {
         let fm = FileManager.default
         let directory = url.deletingLastPathComponent()
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        if !existingOnly {
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
         // Apple's SQLite checks every component for NOFOLLOW, including /var -> /private/var.
         // Resolve the existing directory only. Retain NOFOLLOW for the database itself.
         guard let resolvedDirectory = realpath(directory.path, nil) else {
@@ -43,13 +45,22 @@ final class HistorySQLite {
         let file = URL(fileURLWithPath: String(cString: resolvedDirectory), isDirectory: true)
             .appendingPathComponent(url.lastPathComponent)
         var db: OpaquePointer?
-        let code = sqlite3_open_v2(
-            file.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOFOLLOW, nil)
+        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW | (existingOnly ? 0 : SQLITE_OPEN_CREATE)
+        let code = sqlite3_open_v2(file.path, &db, flags, nil)
         guard code == SQLITE_OK, let db else {
             sqlite3_close_v2(db)
             throw BrowserHistoryError.storage(code)
         }
         connection = db
+        // A client adding context after navigation never initializes or upgrades the daemon's database.
+        if existingOnly {
+            sqlite3_busy_timeout(db, 100)
+            try exec("PRAGMA foreign_keys=ON")
+            guard try rows("PRAGMA user_version", map: { $0.number(0) }).first == 1 else {
+                throw BrowserHistoryError.unsupportedSchema
+            }
+            return
+        }
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         sqlite3_busy_timeout(db, 3000)
         try exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY")
@@ -58,6 +69,15 @@ final class HistorySQLite {
             guard version == 0 || version == 1 else { throw BrowserHistoryError.unsupportedSchema }
             if version == 0 { try exec(Self.schema) }
             try exec("""
+                CREATE TABLE IF NOT EXISTS history_session_context(
+                    session TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+                    wrapper TEXT NOT NULL, project TEXT, title TEXT
+                );
+                CREATE TABLE IF NOT EXISTS history_icons(
+                    scope BLOB PRIMARY KEY, pixels BLOB NOT NULL CHECK(length(pixels)=4096),
+                    saved INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS history_icons_age ON history_icons(saved);
                 CREATE TABLE IF NOT EXISTS browser_reads(key TEXT PRIMARY KEY, signature TEXT NOT NULL,
                     state TEXT NOT NULL, result TEXT, reason TEXT, created INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS browser_reads_age ON browser_reads(created);

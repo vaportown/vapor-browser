@@ -3,6 +3,7 @@
 
 import AppKit
 import VaporBrowserCore
+import VaporViewport
 import WebKit
 
 /// Person-operated desktop browser. All navigation, including links opened by Launch Services,
@@ -20,12 +21,13 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private var noticeSeen: (@MainActor () -> Void)?
     private var noticeKeySeconds = 0
     private var noticeTimer: Timer?
-    let toolbar = NSView()
+    let toolbar: NSView = BrowserHeader()
+    private var headerInset: NSLayoutConstraint?
+    private var headerHeight: NSLayoutConstraint?
     let webView: WKWebView
     var filePicker = WebFilePicker()
     let home: BrowserHistoryView
     let suggestions = BrowserSuggestionView()
-    private var suggestionWidth: NSLayoutConstraint?
     let addressSurface = NSView()
     let content = NSView()
 
@@ -86,8 +88,8 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         if persistentStore { CookieObservations.shared.track(store: dataStore, profile: nil) }
-        window.title = "Vapor Browser"
-        window.isReleasedWhenClosed = false
+        VaporWindowChrome.configure(window, title: "Vapor Browser", background: BrowserSurface.panel,
+                                    toolbarID: "VaporBrowserToolbar")
         window.contentMinSize = NSSize(width: 420, height: 280)
         window.initialFirstResponder = addressField
         window.delegate = self
@@ -258,7 +260,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         switch location {
         case .history(let screen):
             home.isHidden = false
-            home.display(screen)
+            home.display(screen, resetPosition: remember && (screen != .timeline || home.screen == .timeline))
             if case .results(let query) = screen { addressField.stringValue = query }
         case .settings:
             if settings == nil {
@@ -389,6 +391,9 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
                     if !first.visits.isEmpty {
                         self?.suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: first.visits),
                                                  preservingSelection: true)
+                        if let icons = try? await history.localIcons(for: first.visits), !Task.isCancelled {
+                            self?.suggestions.showIcons(icons)
+                        }
                     }
                     guard first.canExpand, let count = self?.suggestions.options.count,
                           count < BrowserOmnibar.suggestionLimit else { return }
@@ -397,6 +402,9 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
                 }
                 guard !Task.isCancelled else { return }
                 self?.suggestions.update(BrowserOmnibar.options(text: input, preferHistory: preferHistory, visits: visits), preservingSelection: true)
+                if let icons = try? await history.localIcons(for: visits), !Task.isCancelled {
+                    self?.suggestions.showIcons(icons)
+                }
             } catch { /* The typed address and search actions remain available. */ }
         }
     }
@@ -411,13 +419,25 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         sizeSuggestions()
     }
 
+    public func windowDidEnterFullScreen(_ notification: Notification) {
+        headerInset?.constant = 0
+    }
+
+    public func windowDidExitFullScreen(_ notification: Notification) {
+        let metrics = VaporWindowChrome.metrics(in: window)
+        headerInset?.constant = metrics.buttonsInset - 6
+        headerHeight?.constant = metrics.height
+    }
+
     private func sizeSuggestions() {
-        suggestionWidth?.constant = max(360, addressSurface.bounds.width)
         suggestions.fit(below: addressSurface)
     }
 
     private func handleShortcut(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        if flags.isEmpty, !home.isHidden, suggestions.isHidden, addressField.currentEditor() == nil,
+           !(window.firstResponder is NSButton && [36, 49, 76].contains(event.keyCode)),
+           home.navigate(keyCode: event.keyCode) { return true }
         if flags == .command {
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "l", "k": focusAddress()
@@ -442,17 +462,20 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         window.appearance = NSAppearance(named: .darkAqua)
         BrowserSurface.layer(root, color: BrowserSurface.panel)
         window.contentView = root
+        let metrics = VaporWindowChrome.metrics(in: window)
         BrowserSurface.layer(toolbar, color: BrowserSurface.panel)
-        BrowserSurface.layer(addressSurface, color: BrowserSurface.field, radius: 7)
+        BrowserSurface.layer(addressSurface, color: BrowserSurface.field, radius: 6)
         addressSurface.layer?.borderColor = BrowserSurface.rule.cgColor
         addressSurface.layer?.borderWidth = 1
-        addressField.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        addressField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         addressField.textColor = BrowserSurface.ink
         addressField.cell?.sendsActionOnEndEditing = false
         addressField.isBordered = false
         addressField.isBezeled = false
         addressField.drawsBackground = false
         addressField.usesSingleLineMode = true
+        addressField.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        addressField.setContentHuggingPriority(.init(1), for: .horizontal)
         addressField.lineBreakMode = .byTruncatingTail
         addressField.focusRingType = .none
         statusLabel.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
@@ -461,25 +484,27 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
-        let row = NSView()
+        let row = BrowserHeader()
+        let height = row.heightAnchor.constraint(equalToConstant: metrics.height)
+        headerHeight = height
         let buttons = [backButton, forwardButton, reloadButton, homeButton, settingsButton]
         for button in buttons {
             row.addSubview(button)
             button.centerYAnchor.constraint(equalTo: row.centerYAnchor).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 28).isActive = true
         }
         addressSurface.translatesAutoresizingMaskIntoConstraints = false
         row.addSubview(addressSurface)
         row.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: 34),
+            height,
             backButton.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            forwardButton.leadingAnchor.constraint(equalTo: backButton.trailingAnchor, constant: 5),
-            reloadButton.leadingAnchor.constraint(equalTo: forwardButton.trailingAnchor, constant: 5),
-            addressSurface.leadingAnchor.constraint(equalTo: reloadButton.trailingAnchor, constant: 5),
+            forwardButton.leadingAnchor.constraint(equalTo: backButton.trailingAnchor),
+            reloadButton.leadingAnchor.constraint(equalTo: forwardButton.trailingAnchor),
+            addressSurface.leadingAnchor.constraint(equalTo: reloadButton.trailingAnchor, constant: 4),
             addressSurface.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            homeButton.leadingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: 5),
-            settingsButton.leadingAnchor.constraint(equalTo: homeButton.trailingAnchor, constant: 5),
+            homeButton.leadingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: 4),
+            settingsButton.leadingAnchor.constraint(equalTo: homeButton.trailingAnchor),
             settingsButton.trailingAnchor.constraint(equalTo: row.trailingAnchor),
         ])
         noticeLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
@@ -506,14 +531,19 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         noticeRow.isHidden = true
         let controls = NSStackView(views: [row, statusLabel, noticeRow])
         controls.orientation = .vertical
-        controls.alignment = .leading
-        controls.spacing = 6
-        for view in [toolbar, content, addressSurface, addressField, controls, suggestions, noticeRow] {
+        controls.alignment = .trailing
+        controls.spacing = 4
+        let inset = row.leadingAnchor.constraint(equalTo: controls.leadingAnchor, constant: metrics.buttonsInset - 6)
+        headerInset = inset
+        let divider = NSView()
+        BrowserSurface.layer(divider, color: BrowserSurface.rule)
+        for view in [toolbar, content, addressSurface, addressField, controls, suggestions, noticeRow, divider] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         BrowserSurface.layer(content, color: BrowserSurface.panel)
         addressSurface.addSubview(addressField)
         toolbar.addSubview(controls)
+        toolbar.addSubview(divider)
         root.addSubview(content)
         root.addSubview(toolbar)
         mount(webView)
@@ -521,24 +551,32 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         root.addSubview(suggestions)
         // Keep the menu beside the field edges when there is room. At the minimum
         // window width, use the space below the toolbar buttons for longer addresses.
-        let width = suggestions.widthAnchor.constraint(equalToConstant: 360)
-        suggestionWidth = width
+        let width = suggestions.widthAnchor.constraint(equalTo: addressSurface.widthAnchor)
+        width.priority = .defaultLow
+        let centered = suggestions.centerXAnchor.constraint(equalTo: addressSurface.centerXAnchor)
+        centered.priority = .init(240)
         NSLayoutConstraint.activate([
             toolbar.topAnchor.constraint(equalTo: root.topAnchor), toolbar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            controls.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: 9),
-            controls.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: -9),
-            controls.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
-            controls.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -10),
-            row.widthAnchor.constraint(equalTo: controls.widthAnchor), statusLabel.widthAnchor.constraint(equalTo: controls.widthAnchor),
+            controls.topAnchor.constraint(equalTo: toolbar.topAnchor),
+            controls.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            controls.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 6),
+            controls.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -6),
+            divider.heightAnchor.constraint(equalToConstant: 1),
+            divider.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor), divider.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor),
+            divider.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            inset, row.trailingAnchor.constraint(equalTo: controls.trailingAnchor),
+            statusLabel.widthAnchor.constraint(equalTo: controls.widthAnchor),
             noticeRow.widthAnchor.constraint(equalTo: controls.widthAnchor),
-            addressSurface.heightAnchor.constraint(equalToConstant: 34),
+            addressSurface.heightAnchor.constraint(equalToConstant: 27),
             addressField.leadingAnchor.constraint(equalTo: addressSurface.leadingAnchor, constant: 9),
             addressField.trailingAnchor.constraint(equalTo: addressSurface.trailingAnchor, constant: -9),
             addressField.centerYAnchor.constraint(equalTo: addressSurface.centerYAnchor),
-            width,
-            suggestions.centerXAnchor.constraint(equalTo: addressSurface.centerXAnchor),
-            suggestions.topAnchor.constraint(equalTo: addressSurface.bottomAnchor, constant: 3),
+            width, centered, suggestions.widthAnchor.constraint(greaterThanOrEqualToConstant: 360),
+            suggestions.widthAnchor.constraint(greaterThanOrEqualTo: addressSurface.widthAnchor),
+            suggestions.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 8),
+            suggestions.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -8),
+            suggestions.topAnchor.constraint(equalTo: addressSurface.bottomAnchor, constant: 5),
             content.topAnchor.constraint(equalTo: toolbar.bottomAnchor), content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor), content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
         ])
@@ -632,13 +670,16 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         if addressField.placeholderAttributedString?.string != hint {
             let label = showingPage ? "Search DuckDuckGo or enter an address" : "Search history or enter an address"
             addressField.placeholderAttributedString = NSAttributedString(string: hint,
-                attributes: [.foregroundColor: BrowserSurface.muted, .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)])
+                attributes: [.foregroundColor: BrowserSurface.muted, .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)])
             addressField.setAccessibilityLabel(label)
             addressField.toolTip = label + " (⌘L)"
         }
         backButton.isEnabled = current > 0
         forwardButton.isEnabled = current + 1 < trail.count
-        reloadButton.isEnabled = showingPage
+        reloadButton.isEnabled = showingPage || !home.isHidden
+        let reloadLabel = showingPage ? "Reload page" : "Refresh history"
+        reloadButton.setLabel(reloadLabel)
+        reloadButton.toolTip = reloadLabel + " (⌘R)"
         settingsButton.isEnabled = persistentStore || makeSettingsView != nil
     }
 
@@ -674,7 +715,11 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             guard let document = await HistoryPageMetadata.read(from: webView, expectedURL: visit.url) else { return }
             await commit?.value
             do { try await history.recordVisit(session: session, id: visit.id, url: visit.url, title: document.title, metadata: document.fields, at: visit.date) }
-            catch { self?.setStatus("This page could not be saved to browsing history.") }
+            catch { self?.setStatus("This page could not be saved to browsing history."); return }
+            guard self?.persistentStore == true else { return }
+            await HistorySiteIcon.capture(in: webView, history: history, session: session, visitID: visit.id, url: visit.url) {
+                self?.visit?.id == visit.id && self?.showingPage == true && self?.acceptsPageActivity == true
+            }
         }
     }
 
@@ -787,13 +832,20 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
 }
 
 @MainActor
+private final class BrowserHeader: NSView {
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}
+
 private final class DesktopBrowserWindow: NSWindow {
     let offscreen: Bool
     var handleShortcut: ((NSEvent) -> Bool)?
 
     init(rect: NSRect, offscreen: Bool) {
         self.offscreen = offscreen
-        super.init(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        super.init(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                   backing: .buffered, defer: false)
     }
     override var canBecomeKey: Bool { !offscreen && super.canBecomeKey }
     override var canBecomeMain: Bool { !offscreen && super.canBecomeMain }
@@ -802,5 +854,9 @@ private final class DesktopBrowserWindow: NSWindow {
     }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         handleShortcut?(event) == true || super.performKeyEquivalent(with: event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if handleShortcut?(event) != true { super.keyDown(with: event) }
     }
 }

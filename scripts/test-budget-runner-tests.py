@@ -104,7 +104,8 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_run_judges_three_native_runs_by_each_tests_fastest_sum_and_by_startup(self):
         # The timings below assume four independent cases; pin the set so new ones keep them valid.
         independent = sorted(runner.INDEPENDENT_UI)[:4]
-        ui = independent + ['VaporBrowserUITests.HandoffLayoutTests/testA']
+        windows = [UI + 'Window']
+        ui = independent + windows + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
@@ -129,12 +130,14 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner.time, 'monotonic_ns', side_effect=clock), \
                     patch.object(runner, 'cpu_model', return_value=model), \
                     patch.object(runner, 'INDEPENDENT_UI', set(independent)), \
+                    patch.object(runner, 'WINDOW_UI', set(windows)), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                (package/'list.txt').write_text('\n'.join([CORE, *ui, view]))
+                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | {'VaporBrowserCoreTests.AgentSetupTests'}]
+                (package/'list.txt').write_text('\n'.join([CORE, *capability, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
@@ -142,7 +145,7 @@ class BudgetRunnerTests(unittest.TestCase):
         fast = (True, 4200, 1.0)  # sum 4,000 ms, startup 200 ms
         # Three runs always, even when the first is under both limits.
         self.assertEqual(scenario([fast] * 3), (0, 3))
-        self.assertIn("| `native_ui_test_sum_ms` (slower process, each test's fastest) | 4000 ms | "
+        self.assertIn("| `native_ui_test_sum_ms` (slowest process, each test's fastest) | 4000 ms | "
                       "whole runs 4200, 4200, 4200 | 9500 ms | PASS |", self.printed)
         self.assertIn('| `native_ui_startup_ms` (fastest of: whole run less its test sum) | 200 ms | | 1000 ms | PASS |',
                       self.printed)
@@ -191,13 +194,15 @@ class BudgetRunnerTests(unittest.TestCase):
         # The remote view group runs once, even over its limit.
         self.assertEqual(scenario([fast] * 3, view_runs=((True, 95000),)), (1, 3))
 
-    def test_per_test_fastest_sum_takes_each_tests_minimum_and_the_slower_process(self):
+    def test_per_test_fastest_sum_takes_each_tests_minimum_and_the_slowest_process(self):
         shards = [['A.X/a', 'A.X/b'], ['A.Y/c']]
         runs = [[{'A.X/a': 1.0, 'A.X/b': 3.0}, {'A.Y/c': 5.0}],
                 [{'A.X/a': 2.0, 'A.X/b': 1.5}, {'A.Y/c': 2.0}],
                 [{'A.X/a': 0.5, 'A.X/b': 2.0}, {'A.Y/c': 4.0}]]
         self.assertEqual(runner.per_test_fastest_sum(shards, runs), 2000)  # max(0.5 + 1.5, 2.0)
         self.assertEqual(runner.per_test_fastest_sum(shards, runs[:1]), 5000)
+        windows = [run + [{'A.Z/window': seconds}] for run, seconds in zip(runs, (4.0, 3.0, 6.0))]
+        self.assertEqual(runner.per_test_fastest_sum(shards + [['A.Z/window']], windows), 3000)
         with self.assertRaises(ValueError):
             runner.per_test_fastest_sum(shards, [[{'A.X/a': 1.0}, {'A.Y/c': 1.0}]])
         with self.assertRaises(ValueError):
@@ -290,29 +295,67 @@ class BudgetRunnerTests(unittest.TestCase):
                 self.assertEqual(runner.view_bridge([pure, case], local), {})
 
     def test_only_explicit_independent_cases_leave_original_native_process(self):
-        original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery'
+        original = 'VaporBrowserUITests.DesktopBrowserWindowTests/testFutureCase'
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
-        self.assertEqual(len(independent), 22)
+        windows = sorted(runner.WINDOW_UI)
+        self.assertEqual(len(independent), 16)
+        self.assertEqual(len(windows), 8)
+        self.assertTrue(set(windows).isdisjoint(independent))
+        with patch.object(runner, 'WINDOW_UI', set(windows + independent[:1])):
+            with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                runner.partition(runner.UI, [original] + windows + independent)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery', windows)
+        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 5)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', windows)
         self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', independent)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', windows)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
-        self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 3)
+        self.assertEqual(sum('.PageConditionTests/' in case for case in windows), 3)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)
-        cases = [independent[0], original, unknown, *independent[1:]]
-        self.assertEqual(runner.partition(runner.UI, cases), [[original, unknown], independent])
-        self.assertEqual(runner.partition('VaporBrowserCoreTests', [CORE]), [[CORE]])
-        for incomplete in (cases[1:], independent):
+        cases = [independent[0], original, unknown, *windows, *independent[1:]]
+        shards = runner.partition(runner.UI, cases)
+        self.assertEqual(shards, [[original, unknown], independent, windows])
+        results = [(self.shard_log(shard, True), 0) for shard in shards]
+        self.assertTrue(runner.verified_shards(cases, shards, results))
+        self.assertFalse(runner.verified_shards(cases, shards, results[:2]))
+        self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
+        for incomplete in (cases[1:], independent + windows, cases[:3] + cases[4:]):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
+
+    def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
+        suites = ['BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+                  'SubstackCapabilityTests', 'PublicSocialCapabilityTests']
+        capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
+        other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
+        setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome']
+        cases = [CORE, *capability, *setup, other]
+        shards = runner.partition('VaporBrowserCoreTests', cases)
+        self.assertEqual(shards, [[CORE, other], capability, setup])
+        results = [(self.shard_log(shard, True), 0) for shard in shards]
+        self.assertTrue(runner.verified_shards(cases, shards, results))
+        self.assertFalse(runner.verified_shards(cases, shards, results[:1]))
+        self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
+        self.assertFalse(runner.verified_shards(cases, shards, [results[0], (results[1][0], 1), results[2]]))
+        for missing in (capability + setup, cases[2:], [CORE], [CORE, *capability]):
+            with self.assertRaises(ValueError):
+                runner.partition('VaporBrowserCoreTests', missing)
+        self.assertEqual(runner.partition('VaporBrowserRemoteViewTests', [VIEW]), [[VIEW]])
+
+    def test_timing_summary_reports_incomplete_case_without_printing_its_output(self):
+        output = self.shard_log([UI], True, 0.273) + "Test Case '-[A.X pending]' started.\nPrivate message\n"
+        self.assertEqual(runner.timing_summary(output), {
+            "completed": 1, "unfinished": ["A.X/pending"], "slowestMs": [(UI, 273)]
+        })
 
     def test_each_shard_and_combined_identities_must_match(self):
         expected, shards = [CORE, UI], [[CORE], [UI]]
@@ -329,14 +372,16 @@ class BudgetRunnerTests(unittest.TestCase):
             self.assertFalse(runner.verified_shards(expected, shards, results))
 
     def test_independent_processes_are_dispatched_concurrently(self):
-        rendezvous = threading.Barrier(2, timeout=2)
+        rendezvous = threading.Barrier(3, timeout=3)
         def run(argv, **kwargs):
             rendezvous.wait()
             self.assertEqual(argv[:2], ['xctest', '-XCTest'])
             return subprocess.CompletedProcess(argv, 0, log(argv[2]))
         with patch.object(runner.subprocess, 'run', side_effect=run):
-            results = runner.execute_shards([[CORE], [UI]], 'xctest', 'bundle', {}, timeout=30)
-        self.assertTrue(runner.verified_shards([CORE, UI], [[CORE], [UI]], results))
+            cases = [UI, UI + 'Picker', UI + 'Window']
+            shards = [[case] for case in cases]
+            results = runner.execute_shards(shards, 'xctest', 'bundle', {}, timeout=30)
+        self.assertTrue(runner.verified_shards(cases, shards, results))
 
     def test_timeout_or_launch_error_fails_even_after_complete_output(self):
         for error in (subprocess.TimeoutExpired(['xctest'], 30, output=log(CORE).encode()),

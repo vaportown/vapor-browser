@@ -516,6 +516,12 @@ final class TabHandle {
     var previousReceipt: DurableHandoffReceipt?
     let sessionPage = SessionBrowserPage()
     private var committedVisit: (id: String, url: URL, at: Date, write: Task<Void, Never>)?
+
+    // The linked CLI process attaches session labels after the open reply.
+    // Let it see the committed visit even on an instant cache hit.
+    func waitForHistoryCommit() async {
+        await committedVisit?.write.value
+    }
     private var committedDocumentURL: URL?
     private var locationObserver: NSKeyValueObservation?
     private let diagnosticsHandler: TabDiagnosticsMessageHandler
@@ -737,7 +743,10 @@ final class TabHandle {
             guard self?.phoneHeld == false, self?.committedVisit?.id == visit.id else { return }
             do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: visit.id, url: visit.url,
                                                                   title: document.title, metadata: document.fields, at: visit.at) }
-            catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription) }
+            catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription); return }
+            await HistorySiteIcon.capture(in: view, history: .shared, session: session, visitID: visit.id, url: visit.url) {
+                self?.phoneHeld == false && self?.committedVisit?.id == visit.id
+            }
         }
     }
 
@@ -1051,6 +1060,7 @@ public final class WebKitEngine: SessionBrowserEngine {
                 }
             }
 
+            if link != nil, timeoutWarning == nil { await handle.waitForHistoryCommit() }
             let finalURL = handle.webView.url?.absoluteString ?? record.url
             let finalTitle = handle.webView.title ?? record.title
             handle.window.title = makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: finalTitle)

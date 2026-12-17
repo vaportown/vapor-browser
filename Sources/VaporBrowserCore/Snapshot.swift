@@ -690,7 +690,7 @@ public enum VaporSkillDocument {
 
     1. **Open or navigate** (profiles isolate cookies and storage: `default`, `work`, `staging`, and `claude:<id>`; add `--ephemeral` for a non-persistent tab):
        ```bash
-       vapor-browser open https://example.com --profile work
+       vapor-browser open https://example.com --profile work --reason "Check dashboard access"
        vapor-browser open https://example.com --ephemeral
        vapor-browser navigate <tabId> https://example.com/dashboard
        vapor-browser back <tabId>      # or: vapor-browser reload <tabId>
@@ -871,7 +871,9 @@ public enum VaporSkillDocument {
 
     ## Session history and polling handoffs
 
-    Use `open <url> --profile <name> --agent-session <id> --reason "<purpose>"` to record session provenance. Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for the person's direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"`. Poll `handoff status <request-id>` for `needsYou`, `done`, `cancelled`, or `interrupted`. Continue consequential actions only after the person completes the requested step and you verify the resulting page state.
+    When you open a persistent tab, give a short reason the person will recognize in history. Use `--reason "Check train departure times"` or the `reason` field of `browser_open`. Keep prompts, credentials, paths, and personal details out of the reason. In a local Vapor session, desktop history can also show the session title and project. Use `--agent-session <id>` only when you know the originating ID.
+
+    Search visits with `history search "<words>" --profile <name> [--limit N] [--offset N]`, or pass `--desktop` for the person's direct desktop browsing. Start a non-blocking persistent-profile handoff with `handoff request <tabId> --message "<instruction>"`. Poll `handoff status <request-id>` for `needsYou`, `done`, `cancelled`, or `interrupted`. Continue consequential actions only after the person completes the requested step and you verify the resulting page state.
 
     ## Daemon and packaging
 

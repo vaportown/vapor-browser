@@ -2,10 +2,17 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.10.9
+## 0.11.1
 
 - Read controls on large forms and tables faster with `vapor-browser snapshot` and `browser_snapshot`. Browser looks up the labels once per snapshot.
 - Keep using other tabs while Browser compresses a screenshot. Saved PNGs keep the full pixel dimensions and display scale.
+
+## 0.11.0
+
+- The address field and navigation buttons share a single row with the Mac window controls.
+- Filter history by your visits or agent visits. Scroll through sessions, search results, pages and cookies. Back returns to the place you left.
+- Recognize sites by their icons. History uses a local copy or a site initial, so browsing past visits works offline.
+- See why an agent opened a page. When the invoking Vapor session provides a verified project or session title, Browser shows it in local history. Agent searches exclude those labels.
 
 ## 0.10.8
 

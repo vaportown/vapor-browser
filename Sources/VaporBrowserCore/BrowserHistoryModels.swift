@@ -131,6 +131,8 @@ public enum BrowserHistoryPrivacy {
             let scheme = c.scheme?.lowercased(), ["http", "https"].contains(scheme),
             c.user == nil, c.password == nil, let domain = c.host?.lowercased(), !domain.isEmpty
         else { return nil }
+        // Ignore dots for mailbox exclusions only. The stored address and
+        // favicon must retain the original web origin, including a final dot.
         let host = domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
         let labels = host.split(separator: ".")
         let path = c.path.lowercased().split(separator: "/").map(String.init)
@@ -149,7 +151,7 @@ public enum BrowserHistoryPrivacy {
             !(host.hasSuffix("icloud.com") && path.contains("mail"))
         else { return nil }
         c.scheme = scheme
-        c.host = host
+        c.host = domain
         if c.port == (scheme == "https" ? 443 : 80) { c.port = nil }
         c.query = nil
         c.fragment = nil

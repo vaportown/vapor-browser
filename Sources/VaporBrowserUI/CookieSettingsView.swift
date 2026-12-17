@@ -25,8 +25,7 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
     private let prompt = WorkflowPrompt()
     private var busy = false
     private var feedback = ""
-    private var page = 0
-    private let pageSize = 35
+    private let entries = CookieList(frame: .zero)
     private let masthead = NSStackView()
     private let preferences = NSStackView()
     private let filter = BrowserInputField(label: "Filter cookies", placeholder: "Filter by site, provider, or cookie name", size: 13)
@@ -77,12 +76,23 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
         masthead.alignment = .centerY
         masthead.spacing = 8
         filter.delegate = self
+        entries.open = { [weak self] key in self?.navigate(.detail(key)) }
+        entries.choose = { [weak self] scope in
+            guard let self, let stores, !busy else { return }
+            inventory.changed = nil
+            inventory = stores.open(scope)
+            entries.reset()
+            filter.stringValue = ""
+            screen = .list
+            feedback = ""
+            listen()
+        }
         list.orientation = .vertical
         list.alignment = .leading
         list.spacing = 3
         [column, list].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         addSubview(column)
-        [preferences, masthead, filter, summary, scroll].forEach {
+        [preferences, masthead, filter, summary, entries, scroll].forEach {
             column.addArrangedSubview($0)
             $0.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
         }
@@ -123,7 +133,7 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
     }
 
     public func controlTextDidChange(_ obj: Notification) {
-        page = 0
+        entries.reset()
         feedback = ""
         scroll.contentView.scroll(to: .zero)
         render()
@@ -135,6 +145,18 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
     }
 
     private func render() {
+        if case .detail = screen {
+            entries.remember()
+            entries.isHidden = true
+            scroll.isHidden = false
+        } else {
+            scroll.isHidden = true
+        }
+        defer {
+            entries.isHidden = !scroll.isHidden
+            layoutSubtreeIfNeeded()
+            entries.table.layoutSubtreeIfNeeded()
+        }
         for stack in [preferences, masthead, list] { stack.arrangedSubviews.forEach { $0.removeFromSuperview() } }
         if case .list = screen { filter.isHidden = false } else { filter.isHidden = true }
         preferences.isHidden = filter.isHidden || phonePasskeys == nil
@@ -147,20 +169,7 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
             headerButton("Back", #selector(back))
             summary.stringValue = "Choose a browser or agent profile."
             guard let stores else { return }
-            for scope in stores.scopes() {
-                row(icon: "person.crop.rectangle", title: scope.title, subtitle: nil,
-                    trailing: scope == inventory.scope ? "Selected" : nil) { [weak self] in
-                    guard let self else { return }
-                    inventory.changed = nil
-                    inventory = stores.open(scope)
-                    page = 0
-                    filter.stringValue = ""
-                    screen = .list
-                    feedback = ""
-                    scroll.contentView.scroll(to: .zero)
-                    listen()
-                }
-            }
+            entries.display(scopes: stores.scopes(), selected: inventory.scope)
         case .list:
             if let phonePasskeys {
                 preferences.addArrangedSubview(BrowserSurface.label("Settings", size: 21, weight: .semibold))
@@ -187,9 +196,6 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
                     .contains { $0.localizedCaseInsensitiveContains(query) }
             }
             let total = inventory.items.reduce(0) { $0 + $1.count }
-            page = min(page, max(0, (filtered.count - 1) / pageSize))
-            let from = page * pageSize
-            let until = min(filtered.count, from + pageSize)
             if feedback.isEmpty {
                 if !inventory.ready { summary.stringValue = "Reading this cookie store…" }
                 else if total == 0 { summary.stringValue = "This store has no cookies." }
@@ -200,16 +206,7 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
                     summary.stringValue = query.isEmpty ? store : "\(matches) · \(store)"
                 }
             } else { summary.stringValue = feedback }
-            for item in filtered[from..<until] {
-                let attribution = CookieAttribution(item.key)
-                let subtitle = [item.key.domain, attribution.vendor == item.key.host ? nil : attribution.vendor,
-                                item.count > 1 ? "\(item.count) matching entries" : nil].compactMap { $0 }.joined(separator: "  ·  ")
-                row(icon: "circle.grid.2x2", title: item.key.name, subtitle: subtitle, trailing: "›") { [weak self] in
-                    self?.navigate(.detail(item.key))
-                }
-            }
-            if page > 0 { row(icon: "chevron.up", title: "Previous cookies", subtitle: nil) { [weak self] in self?.turnPage(-1) } }
-            if until < filtered.count { row(icon: "chevron.down", title: "More cookies", subtitle: nil) { [weak self] in self?.turnPage(1) } }
+            entries.display(cookies: filtered)
         case .detail(let key):
             headerButton("All cookies", #selector(back))
             summary.stringValue = feedback.isEmpty ? inventory.scope.title : feedback
@@ -281,7 +278,7 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
 
     @objc private func resetFilter() {
         filter.stringValue = ""
-        page = 0
+        entries.reset()
         navigate(.list)
         window?.makeFirstResponder(filter)
     }
@@ -301,7 +298,6 @@ public final class CookieSettingsView: NSView, NSTextFieldDelegate {
         return button
     }
 
-    private func turnPage(_ by: Int) { page += by; scroll.contentView.scroll(to: .zero); render() }
     @objc private func back() { navigate(.list) }
     @objc private func chooseStore() { navigate(.scopes) }
 
