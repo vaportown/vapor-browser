@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.11
+
+- Release page data sooner when an automated load finishes, fails, or gives way to a new page. This reduces memory use during repeated loads of large inline pages.
+
 ## 0.12.10
 
 - Back and Forward keep your filter, selection, and scroll position for each visit to History, even when you open the same list twice.

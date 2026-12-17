@@ -49,7 +49,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
     var allowsPhoneNavigation: ((URL?) -> Bool)?
     var phoneLoading: ((Bool) -> Void)?
     var endPhoneSession: (() -> Void)?
-    private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
+    private let waiters = NavigationWaiters()
     private var loadTracker = NavigationLoadTracker()
     /// Retains the active `WKNavigation` while `.loading` so `libmalloc` cannot reuse its address
     /// for a subsequent navigation (`ObjectIdentifier` ABA).
@@ -74,9 +74,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     func beginNavigation() {
         filePicker.cancel()
-        if !waiters.isEmpty {
-            resumeWaiters(with: .failure(CancellationError()))
-        }
+        waiters.finish(.failure(CancellationError()))
         pendingAgentURL = nil
         retainedNavigation = nil
         currentTargetDescription = nil
@@ -85,9 +83,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     /// Marks the main-frame navigation to exactly `url` as requested by the agent, not the page.
     func beginAgentNavigation(to url: URL) {
-        if !waiters.isEmpty {
-            resumeWaiters(with: .failure(CancellationError()))
-        }
+        waiters.finish(.failure(CancellationError()))
         pendingAgentURL = url
         retainedNavigation = nil
         currentTargetDescription = url.absoluteString
@@ -102,7 +98,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         if let immediate = loadTracker.bind(navigationID: navID, missingNavigationError: missingNavigationError) {
             pendingAgentURL = nil
             retainedNavigation = nil
-            resumeWaiters(with: immediate)
+            waiters.finish(immediate)
         }
     }
 
@@ -121,18 +117,12 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         case .loading:
             break
         }
-        let waiterId = UUID()
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            waiters[waiterId] = continuation
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(timeoutSeconds))
-                guard let self, self.waiters[waiterId] != nil else { return }
-                let error = WebKitEngineError.navigationTimedOut(urlDescription)
-                self.loadTracker.forceSettle(.failure(error))
-                self.pendingAgentURL = nil
-                self.retainedNavigation = nil
-                self.resumeWaiters(with: .failure(error))
-            }
+        try await waiters.wait(timeout: .seconds(timeoutSeconds)) { [weak self] in
+            let error = WebKitEngineError.navigationTimedOut(urlDescription)
+            self?.loadTracker.forceSettle(.failure(error))
+            self?.pendingAgentURL = nil
+            self?.retainedNavigation = nil
+            return error
         }
     }
 
@@ -140,20 +130,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         loadTracker.forceSettle(.failure(error))
         pendingAgentURL = nil
         retainedNavigation = nil
-        resumeWaiters(with: .failure(error))
-    }
-
-    private func resumeWaiters(with result: Result<Void, Error>) {
-        let current = waiters
-        waiters.removeAll()
-        for (_, cont) in current {
-            switch result {
-            case .success:
-                cont.resume()
-            case .failure(let err):
-                cont.resume(throwing: err)
-            }
-        }
+        waiters.finish(.failure(error))
     }
 
     // MARK: - WKNavigationDelegate
@@ -267,11 +244,11 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             onURLChange?(webView.url)
             pendingAgentURL = nil
             retainedNavigation = nil
-            resumeWaiters(with: .success(()))
+            waiters.finish(.success(()))
         case .failedBlankFallback:
             pendingAgentURL = nil
             retainedNavigation = nil
-            resumeWaiters(with: .failure(fallbackError))
+            waiters.finish(.failure(fallbackError))
         }
     }
 
@@ -287,7 +264,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         ) {
             pendingAgentURL = nil
             retainedNavigation = nil
-            resumeWaiters(with: .failure(wrapped))
+            waiters.finish(.failure(wrapped))
         }
     }
 
@@ -307,7 +284,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         ) {
             pendingAgentURL = nil
             retainedNavigation = nil
-            resumeWaiters(with: .failure(wrapped))
+            waiters.finish(.failure(wrapped))
         }
     }
 
@@ -321,7 +298,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         loadTracker.forceSettle(.failure(wrapped))
         pendingAgentURL = nil
         retainedNavigation = nil
-        resumeWaiters(with: .failure(wrapped))
+        waiters.finish(.failure(wrapped))
     }
 
     // MARK: - WKUIDelegate
