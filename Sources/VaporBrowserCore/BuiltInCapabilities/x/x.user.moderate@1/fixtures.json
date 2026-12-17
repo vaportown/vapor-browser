@@ -129,5 +129,44 @@
         "url": "https://x.com/grace_hopper"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether block succeeded for @grace_hopper.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_wrong_handle",
+    "params": {
+      "action": "block",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "isBlockedControl": false,
+        "toastText": "Blocked @elsewhere",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether mute succeeded for @grace_hopper.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_reversed_notice",
+    "params": {
+      "action": "mute",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "toastText": "Muted @grace_hopper, then undone",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
   }
 ]

@@ -58,30 +58,31 @@ export function transform(envelope) {
   if (envelope.mode === 'verify_readback') {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
-    const toast = String(dom.toastText || '').trim();
-    const strippedToast = toast.replace(/@[A-Za-z0-9_]{1,30}/g, '');
+    const page = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/?(?:[?#].*)?$/i.exec(String(dom.url || ''));
+    const toast = String(dom.toastText || '').trim().replace(/\s+/g, ' ');
+    // A global notice can refer to another profile or to the opposite action.
+    const notice = /^(?:you(?: have|['’]ve)? )?(muted|unmuted|blocked|unblocked) @([A-Za-z0-9_]{1,30})[.!]?$/i.exec(toast);
+    const verb = { mute: 'muted', unmute: 'unmuted', block: 'blocked', unblock: 'unblocked' }[action];
+    const confirmed = notice && notice[1].toLowerCase() === verb && notice[2].toLowerCase() === handle.toLowerCase();
     const isMuted = dom.isMutedBanner === true;
     const isBlocked = dom.isBlockedControl === true;
     const hasFollowButton = dom.hasFollowButton === true;
-    const muted = /\bmuted\b/i.test(strippedToast);
-    const unmuted = /\bunmuted\b/i.test(strippedToast);
-    const blocked = /\bblocked\b/i.test(strippedToast);
-    const unblocked = /\bunblocked\b/i.test(strippedToast);
-    const applied = (action === 'mute' && !unmuted && (isMuted || muted))
-      || (action === 'unmute' && !isMuted && !muted && unmuted)
-      || (action === 'block' && !unblocked && (isBlocked || blocked))
-      || (action === 'unblock' && !isBlocked && !blocked && (unblocked || hasFollowButton));
+    // Header text can include a profile bio. Require a notice naming the muted account.
+    const applied = (action === 'mute' && confirmed)
+      || (action === 'unmute' && !isMuted && confirmed)
+      || (action === 'block' && !hasFollowButton && (isBlocked || confirmed))
+      || (action === 'unblock' && !isBlocked && (confirmed || hasFollowButton));
     if (errorAlert) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'X reported an error while moderation signals were also seen: ' + errorAlert };
       }
       return { status: 'unknown', output: null, reason: 'X could not confirm ' + action + '. ' + errorAlert };
     }
-    const negated = /\b(?:not|no longer) (?:un)?(?:muted|blocked)\b/i.test(strippedToast);
-    if (applied && !negated) {
+    if (page && page[1].toLowerCase() === handle.toLowerCase() && applied &&
+        dom.toastConflict !== true && (!toast || confirmed)) {
       return {
         status: 'applied',
-        output: { handle, action, url: String(dom.url || ('https://x.com/' + handle)) }
+        output: { handle, action, url: dom.url }
       };
     }
     return { status: 'unknown', output: null, reason: 'Could not verify whether ' + action + ' succeeded for @' + handle + '.' };

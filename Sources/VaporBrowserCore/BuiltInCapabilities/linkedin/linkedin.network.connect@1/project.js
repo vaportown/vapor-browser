@@ -75,21 +75,33 @@ export function transform(envelope) {
   if (envelope.mode === 'verify_readback') {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
-    const toast = String(dom.toastText || '').trim();
+    const page = /^https:\/\/www\.linkedin\.com\/in\/([A-Za-z0-9._-]{1,120})\/?(?:[?#].*)?$/i.exec(String(dom.url || ''));
+    if (!page || page[1].toLowerCase() !== handle.toLowerCase() || dom.toastConflict === true) {
+      return { status: 'unknown', output: null, reason: 'Could not verify the LinkedIn profile and its notices.' };
+    }
+    const toast = String(dom.toastText || '').trim().replace(/\s+/g, ' ');
     const delayed = /\b(?:offline|timeout|timed out|delayed|pending confirmation|network (?:issue|problem)|connection (?:lost|interrupted))\b/i.test(toast);
     const isErrorToast = delayed || /\b(?:error|failed|could not|cannot|unable|weekly invitation|invitation limit|limit reached|invalid|try again|unavailable|something went wrong)\b/i.test(toast);
     const positiveDom = (action === 'connect' && dom.isPending === true)
       || (action === 'follow' && dom.isFollowing === true)
       || (action === 'unfollow' && dom.isFollowButton === true);
-    const positiveToast = !isErrorToast && (
-      (action === 'connect' && /\b(?:invitation\s+sent|sent\s+(?:an?\s+)?invitation|invitation\s+to\s+connect\s+sent)\b/i.test(toast))
-      || (action === 'follow' && (/\bfollowing\b/i.test(toast) && !/\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast)))
-      || (action === 'unfollow' && /\bno\s+longer\s+following\b|\bunfollowed\b/i.test(toast))
-    );
-    const applied = positiveDom || positiveToast;
+    // Match the whole notice. A global message can negate the action or name another member.
+    const name = String(dom.profileName || handle.replace(/[-_.]+/g, ' ')).trim().toLowerCase();
+    const message = toast.toLowerCase().replace(/[.!]$/, '').replace(/’/g, "'");
+    const member = name.replace(/’/g, "'");
+    const positiveToast = (action === 'connect' && (
+      /^(?:invitation(?: to connect)? sent|invitation sent\. expand your network|you sent an invitation)$/.test(message) ||
+      message === 'invitation sent to ' + member || message === 'you sent an invitation to ' + member
+    )) || (action === 'follow' && ['following ', 'you are following ', "you're following ", 'you are now following ', "you're now following "]
+      .some(prefix => message === prefix + member))
+      || (action === 'unfollow' && ['unfollowed ', 'you unfollowed ', 'you have unfollowed ', 'you are no longer following ', "you're no longer following "]
+        .some(prefix => message === prefix + member));
+    const reversed = (action === 'follow' && dom.isFollowButton === true)
+      || (action === 'unfollow' && dom.isFollowing === true);
+    const applied = !reversed && (positiveToast || (positiveDom && !toast));
     const effectiveError = errorAlert || (isErrorToast ? toast : '');
     if (effectiveError) {
-      if (applied) {
+      if (positiveDom || positiveToast) {
         return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while positive signals were also observed: ' + effectiveError };
       }
       const weeklyLimit = (value) => typeof value === 'string' && /^You['’]ve reached the weekly invitation limit\.?$/i.test(value.trim());
@@ -101,7 +113,7 @@ export function transform(envelope) {
     if (applied) {
       return {
         status: 'applied',
-        output: { handle, action, url: String(dom.url || ('https://www.linkedin.com/in/' + handle + '/')) }
+        output: { handle, action, url: dom.url }
       };
     }
     return { status: 'unknown', output: null, reason: 'Could not verify whether LinkedIn ' + action + ' succeeded for /in/' + handle + '/.' };

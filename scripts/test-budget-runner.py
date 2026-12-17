@@ -24,10 +24,10 @@ UI = 'VaporBrowserUITests'
 # stores. Keep them together, apart from the browser database and service tests.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
-    'SubstackCapabilityTests', 'PublicSocialCapabilityTests',
+    'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests',
 )}
-# Setup installs and removes files only in a fresh, UUID-named test home.
-SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
+# Setup owns a fresh home and each health test owns its database and lock files.
+PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}
 # This simulation keeps its seeded ledgers in memory. Let it follow the
 # filesystem tests, leaving the trace exporter and validator in the first process.
 LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
@@ -175,18 +175,20 @@ def bundle_for(active, module, package):
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
         suites = {case.partition('/')[0] for case in cases}
-        missing = (INDEPENDENT_CORE | {SETUP_CORE}) - suites
+        if INDEPENDENT_CORE & PRIVATE_CORE:
+            raise ValueError('Overlapping core XCTest suites')
+        assigned = INDEPENDENT_CORE | PRIVATE_CORE
+        missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
         capability = [case for case in cases if case.partition('/')[0] in INDEPENDENT_CORE]
         if LEDGER_SIMULATION not in cases:
             raise ValueError(f'Missing in-memory simulation: {LEDGER_SIMULATION}')
-        setup = [case for case in cases if case.partition('/')[0] == SETUP_CORE or case == LEDGER_SIMULATION]
-        assigned = INDEPENDENT_CORE | {SETUP_CORE}
+        private = [case for case in cases if case.partition('/')[0] in PRIVATE_CORE or case == LEDGER_SIMULATION]
         original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        return [original, capability, setup]
+        return [original, capability, private]
     if module != UI:
         return [cases]
     groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI)

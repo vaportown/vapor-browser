@@ -24,9 +24,13 @@ final class LinkedInWriteUncertaintyTests: XCTestCase {
             let sample = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["status"] == .string("applied") })
             var params = sample.params
             if let action { params["action"] = .string(action) }
+            var observed = dom
+            if package.manifest.id == connect.manifest.id, observed["url"] == nil {
+                observed["url"] = sample.rawPayload["domReadback"]?["url"]
+            }
             return (module: package.moduleSource, input: JSONValue.object([
                 "mode": .string("verify_readback"), "capability": .string(package.manifest.id.rawValue),
-                "params": .object(params), "payload": .object(["domReadback": .object(dom)]),
+                "params": .object(params), "payload": .object(["domReadback": .object(observed)]),
             ]))
         }
         let results = try runTransformsConcurrently(inputs)
@@ -90,6 +94,27 @@ final class LinkedInWriteUncertaintyTests: XCTestCase {
             (respond, "accept", ["pageMatches": .bool(true), "invitationId": .string("7500000000000000001"),
                                  "senderHandle": .string("grace-hopper"), "cardGone": .bool(true),
                                  "toastText": .string("Grace Hopper is now in your network.")], "applied"),
+        ])
+    }
+
+    func testProfileNoticesRejectNegationReversalAndOtherTargets() throws {
+        try check([
+            (connect, "connect", ["toastText": .string("No invitation sent.")], "unknown"),
+            (connect, "connect", ["toastText": .string("Invitation sent. Pending approval.")], "unknown"),
+            (connect, "connect", ["toastText": .string("Invitation sent. Then withdrawn."), "isPending": .bool(true)], "unknown"),
+            (connect, "connect", ["toastText": .string("Invitation sent to Ada.")], "unknown"),
+            (connect, "connect", ["toastText": .string("Invitation sent to Grace Hopper.")], "applied"),
+            (connect, "follow", ["toastText": .string("You are not following Ada.")], "unknown"),
+            (connect, "follow", ["toastText": .string("You are not following Grace Hopper."), "isFollowing": .bool(true)], "unknown"),
+            (connect, "follow", ["toastText": .string("You are following Ada.")], "unknown"),
+            (connect, "follow", ["toastText": .string("You are following Grace Hopper.")], "applied"),
+            (connect, "unfollow", ["toastText": .string("You have not unfollowed Ada.")], "unknown"),
+            (connect, "unfollow", ["toastText": .string("You are no longer following Grace Hopper.")], "applied"),
+            (connect, "unfollow", ["toastText": .string("You are following Grace Hopper."), "isFollowButton": .bool(true)], "unknown"),
+            (connect, "follow", ["isFollowButton": .bool(true), "isFollowing": .bool(true)], "unknown"),
+            (connect, "unfollow", ["isFollowButton": .bool(true), "isFollowing": .bool(true)], "unknown"),
+            (connect, "connect", ["url": .string("https://www.linkedin.com/in/ada/"), "isPending": .bool(true)], "unknown"),
+            (connect, "connect", ["url": .null, "isPending": .bool(true)], "unknown"),
         ])
     }
 

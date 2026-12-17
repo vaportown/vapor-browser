@@ -59,26 +59,30 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const state = String(dom.currentState || 'unknown');
-    const toast = String(dom.toastText || '').replace(/@[A-Za-z0-9_]{1,30}/g, '').trim();
-    const unfollowed = /\b(?:unfollowed|no longer following|not following)\b/i.test(toast);
-    const followed = /^(?:you(?: are|['’]re) (?:now )?)?following\b/i.test(toast);
+    const page = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/?(?:[?#].*)?$/i.exec(String(dom.url || ''));
+    const toast = String(dom.toastText || '').trim().replace(/\s+/g, ' ');
+    const notice = action === 'follow'
+      ? /^(?:(?:you(?: have|['’]ve)? )?followed|(?:you(?: are|['’]re) )?(?:now )?following) @([A-Za-z0-9_]{1,30})[.!]?$/i.exec(toast)
+      : /^(?:(?:you(?: have|['’]ve)? )?unfollowed|(?:you(?: are|['’]re) )?no longer following) @([A-Za-z0-9_]{1,30})[.!]?$/i.exec(toast);
+    const confirmed = notice && notice[1].toLowerCase() === handle.toLowerCase();
     const applied = action === 'follow'
-      ? !unfollowed && (state === 'following' || state === 'pending')
-      : action === 'unfollow' && !followed && state === 'not_following';
+      ? (state === 'following' || state === 'pending')
+      : action === 'unfollow' && state === 'not_following';
     if (errorAlert) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'X reported an error while state also flipped: ' + errorAlert };
       }
       return { status: 'unknown', output: null, reason: 'X could not confirm ' + action + '. ' + errorAlert };
     }
-    if (applied) {
+    if (page && page[1].toLowerCase() === handle.toLowerCase() && applied &&
+        dom.toastConflict !== true && (!toast || confirmed)) {
       return {
         status: 'applied',
         output: {
           handle,
           action,
           relationshipState: state,
-          url: String(dom.url || ('https://x.com/' + handle))
+          url: dom.url
         }
       };
     }

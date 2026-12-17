@@ -29,9 +29,13 @@ final class SocialWriteUncertaintyTests: XCTestCase {
             let package = try XCTUnwrap(BuiltInCapabilities.all.first { $0.manifest.id.rawValue == probe.id })
             let fixture = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["status"] == .string("applied") })
             let params = fixture.params.merging(probe.params) { _, override in override }
+            var observed = probe.dom
+            if ["x.user.follow@1", "x.user.moderate@1"].contains(probe.id), observed["url"] == nil {
+                observed["url"] = fixture.rawPayload["domReadback"]?["url"]
+            }
             return (package.moduleSource, .object([
                 "mode": .string("verify_readback"), "capability": .string(probe.id), "params": .object(params),
-                "payload": .object(["domReadback": .object(probe.dom), "dispatchResponse": probe.dispatch]),
+                "payload": .object(["domReadback": .object(observed), "dispatchResponse": probe.dispatch]),
             ]))
         }
         for (result, probe) in zip(try runTransformsConcurrently(cases), probes) {
@@ -106,6 +110,40 @@ final class SocialWriteUncertaintyTests: XCTestCase {
         conflict["composerCleared"] = .bool(true)
         probes.append(Probe("x.dm.send", conflict))
         probes.append(Probe("x.dm.send", ["errorAlert": .string("Message failed to send. Retrying.")]))
+        try check(probes)
+    }
+
+    func testProfileNoticesMustIdentifyTheRequestedActionAndTarget() throws {
+        let target = "https://x.com/grace_hopper"
+        var probes: [Probe] = []
+        for (action, verb) in [("block", "Blocked"), ("unblock", "Unblocked"), ("mute", "Muted"), ("unmute", "Unmuted")] {
+            func notice(_ text: String, _ expected: String = "unknown", url: String = target) -> Probe {
+                Probe("x.user.moderate", ["url": .string(url), "toastText": .string(text)],
+                      params: ["action": .string(action)], expected: expected)
+            }
+            probes += [
+                notice(verb + " @elsewhere"), notice(verb + " @grace_hopper2"),
+                notice("You were " + verb.lowercased() + " by @grace_hopper"),
+                notice(verb + " @grace_hopper, then undone"), notice(verb + " @grace_hopper. Waiting for confirmation."),
+                notice(verb + " @grace_hopper", url: "https://x.com/elsewhere"),
+                notice(verb + " @grace_hopper", "applied"), notice("You " + verb.lowercased() + " @Grace_Hopper.", "applied"),
+            ]
+        }
+        for notice in ["You followed @grace_hopper", "Followed @grace_hopper", "You did not unfollow @grace_hopper",
+                       "Unfollowed @elsewhere", "Unfollowed @grace_hopper, then undone"] {
+            probes.append(Probe("x.user.follow", [
+                "url": .string(target), "toastText": .string(notice), "currentState": .string("not_following"),
+            ], params: ["action": .string("unfollow")]))
+        }
+        probes.append(Probe("x.user.follow", [
+            "url": .string(target), "toastText": .string("You followed @Grace_Hopper."), "currentState": .string("following"),
+        ], expected: "applied"))
+        probes.append(Probe("x.user.follow", [
+            "url": .string("https://x.com/elsewhere"), "currentState": .string("following"),
+        ]))
+        probes.append(Probe("x.user.moderate", ["url": .null, "toastText": .string("Blocked @grace_hopper")]))
+        probes.append(Probe("x.user.moderate", ["isMutedBanner": .bool(true)], params: ["action": .string("mute")]))
+        probes.append(Probe("x.user.follow", ["url": .null, "currentState": .string("following")]))
         try check(probes)
     }
 

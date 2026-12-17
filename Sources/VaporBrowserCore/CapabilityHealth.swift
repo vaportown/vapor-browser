@@ -232,6 +232,7 @@ private final class OperationLock {
 /// Only the issuing history actor touches mutable state, after verifying the immutable owner.
 public final class CapabilityPermit: @unchecked Sendable {
     fileprivate let owner: BrowserHistoryStore
+    private let lockDirectory: URL
     fileprivate let scope: OperationScope
     fileprivate let capability: CapabilityId
     fileprivate let revision: String
@@ -245,15 +246,30 @@ public final class CapabilityPermit: @unchecked Sendable {
     fileprivate var deferred = false
     fileprivate var stopReserved = false
 
-    fileprivate init(owner: BrowserHistoryStore, scope: OperationScope, capability: CapabilityId,
-                     revision: String, phase: CapabilityPhase, policy: CapabilityPacing, started: Int64) {
+    fileprivate init(owner: BrowserHistoryStore, lockDirectory: URL, scope: OperationScope,
+                     capability: CapabilityId, revision: String, phase: CapabilityPhase,
+                     policy: CapabilityPacing, started: Int64) {
         self.owner = owner
+        self.lockDirectory = lockDirectory
         self.scope = scope
         self.capability = capability
         self.revision = revision
         self.phase = phase
         self.policy = policy
         self.latest = started
+    }
+
+    // The transaction acquires additional locks without calling back into the store.
+    // Resolve the directory once so all locks on this permit use the same location.
+    fileprivate func acquire(_ keys: Set<String>) throws {
+        for key in keys {
+            // Bound the set of permanent lock files. Unlinking a lock can let a second inode
+            // guard the same account. A collision only makes unrelated operations take turns.
+            let stripe = String(key.prefix(4))
+            if locks[stripe] == nil {
+                locks[stripe] = try OperationLock(directory: lockDirectory, name: stripe)
+            }
+        }
     }
 
     fileprivate var keys: Set<String> { (verifiedAliases ?? heldAliases).union([scope.primary]) }
@@ -295,31 +311,20 @@ extension BrowserHistoryStore {
             throw SiteCapabilityProblem("Use the revision digest of the installed operation.")
         }
         let now = Int64(clamping: nowMs)
+        let database = try db()
         let permit = CapabilityPermit(
-            owner: self, scope: scope, capability: capability, revision: revision,
+            owner: self, lockDirectory: databaseURL.deletingLastPathComponent().resolvingSymlinksInPath(),
+            scope: scope, capability: capability, revision: revision,
             phase: phase, policy: policy, started: now
         )
-        let database = try db()
-        try acquire([scope.primary], for: permit)
+        try permit.acquire([scope.primary])
         guard phase != .recover else { return permit }
         try database.transaction {
             permit.heldAliases = try database.operationAliases(scope.primary)
-            try acquire(permit.heldAliases, for: permit)
+            try permit.acquire(permit.heldAliases)
             try database.reserve(permit.keys, for: permit, at: now)
         }
         return permit
-    }
-
-    private func acquire(_ keys: Set<String>, for permit: CapabilityPermit) throws {
-        let directory = databaseURL.deletingLastPathComponent().resolvingSymlinksInPath()
-        for key in keys {
-            // Bound the set of permanent lock files. Unlinking a lock can let a second inode
-            // guard the same account. A collision only makes unrelated operations take turns.
-            let stripe = String(key.prefix(4))
-            if permit.locks[stripe] == nil {
-                permit.locks[stripe] = try OperationLock(directory: directory, name: stripe)
-            }
-        }
     }
 
     private func checkOwner(_ permit: CapabilityPermit) throws {
@@ -348,7 +353,7 @@ extension BrowserHistoryStore {
             }
             let missing = verified.subtracting(permit.heldAliases)
             do {
-                try acquire(missing, for: permit)
+                try permit.acquire(missing)
                 try database.reserve(missing, for: permit, at: now)
                 return nil
             } catch let deferred as CapabilityDeferral {

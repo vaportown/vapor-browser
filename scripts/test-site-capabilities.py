@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 
 """End-to-end WebKit verification for offscreen scroll, passive NetworkTap, 4-rung bailout, and write fencing."""
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import hashlib
 import http.server
@@ -801,6 +802,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         stderr=subprocess.STDOUT,
         text=True,
     )
+    # Each background check owns a separate browser profile. Join all
+    # checks before shutting down WebKit or the loopback servers.
+    workers = ThreadPoolExecutor(max_workers=2)
+    stopping = threading.Event()
     try:
         deadline = time.monotonic() + 20
         while True:
@@ -1092,68 +1097,75 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert provider_calls == [expected_path], (kind, provider_calls)
             print(f"PASS: {kind} refusal and cooldown", flush=True)
 
-        for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect", "paced", "followers", "invitable"]:
-            check_stop(kind)
+        # Keep the refusal cases and MCP checks in order because they share
+        # provider_calls. Their profiles are separate from the feed and writer.
+        def check_refusals_and_viewers():
+            for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect", "paced", "followers", "invitable"]:
+                if stopping.is_set():
+                    return
+                check_stop(kind)
 
-        # Verify both viewer identifiers on a synthetic dashboard.
-        source = Path(home) / "saved-source"
-        cli("op", "export", "reddit.saved.read@1", "--bundled", "--out", str(source))
-        probe = json.loads((source / "manifest.json").read_text())["subjectProbe"]
-        package = Path(home) / "viewer-probe"
-        package.mkdir()
-        (package / "manifest.json").write_text(json.dumps({
-            "schemaVersion": 1, "id": "local.viewer.read@1", "summary": "Verify a signed-in viewer.",
-            "allowedOrigins": [site_origin], "entryPathTemplate": "/viewer",
-            "safety": "read", "subjectProbe": probe, "parameters": [], "rung2DomExtractorJS": "return {};",
-        }))
-        (package / "project.js").write_text(
-            "export function transform(input) {return {ok:true,inspectedCount:1,output:{ok:true}};}"
-        )
-        (package / "fixtures.json").write_text(json.dumps([{
-            "name": "one", "mode": "project_dom", "rawPayload": {}, "expectedOutput": {"ok": True},
-            "expectedInspectedCount": 1,
-        }]))
-        cli("op", "install", "--dir", str(package))
-        for case in ("single", "multiple", "malformed"):
-            profile = f"viewer-{case}"
-            held = json.loads(cli("open", site_origin + "/viewer?case=" + case, "--profile", profile).stdout)["tabId"]
-            result = json.loads(cli("op", "run", "local.viewer.read@1", "--profile", profile,
-                                    "--tab", held, "--subject", "@t2_ada", "--key", make_key(profile)).stdout)
-            if case == "single":
-                assert result["state"] == "ok" and result["subject"] == "@t2_ada", result
-                assert result["handle"] == "@ada_builder", result
-            else:
-                assert result["state"] == "failed" and result["reason"] == "subject_mismatch", result
-                assert not result.get("subject"), result
-            cli("close", held)
-        print("PASS: observed viewer ID and dashboard handle", flush=True)
-
-        # Health is read-only on both MCP transports. Listing or checking it must not open a tab.
-        def mcp(message):
-            req = urllib.request.Request(daemon_base + "/mcp", data=json.dumps(message).encode(),
-                                         headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=10) as response:
-                http_result = json.load(response)["result"]
-            bridge = subprocess.run(
-                [str(binary), "mcp", "--url", daemon_base], input=json.dumps(message) + "\n",
-                env=environment, capture_output=True, text=True, timeout=20, check=True,
+            # Verify both viewer identifiers on a synthetic dashboard.
+            source = Path(home) / "saved-source"
+            cli("op", "export", "reddit.saved.read@1", "--bundled", "--out", str(source))
+            probe = json.loads((source / "manifest.json").read_text())["subjectProbe"]
+            package = Path(home) / "viewer-probe"
+            package.mkdir()
+            (package / "manifest.json").write_text(json.dumps({
+                "schemaVersion": 1, "id": "local.viewer.read@1", "summary": "Verify a signed-in viewer.",
+                "allowedOrigins": [site_origin], "entryPathTemplate": "/viewer",
+                "safety": "read", "subjectProbe": probe, "parameters": [], "rung2DomExtractorJS": "return {};",
+            }))
+            (package / "project.js").write_text(
+                "export function transform(input) {return {ok:true,inspectedCount:1,output:{ok:true}};}"
             )
-            return http_result, json.loads(bridge.stdout.strip().splitlines()[-1])["result"]
+            (package / "fixtures.json").write_text(json.dumps([{
+                "name": "one", "mode": "project_dom", "rawPayload": {}, "expectedOutput": {"ok": True},
+                "expectedInspectedCount": 1,
+            }]))
+            cli("op", "install", "--dir", str(package))
+            for case in ("single", "multiple", "malformed"):
+                profile = f"viewer-{case}"
+                held = json.loads(cli("open", site_origin + "/viewer?case=" + case, "--profile", profile).stdout)["tabId"]
+                result = json.loads(cli("op", "run", "local.viewer.read@1", "--profile", profile,
+                                        "--tab", held, "--subject", "@t2_ada", "--key", make_key(profile)).stdout)
+                if case == "single":
+                    assert result["state"] == "ok" and result["subject"] == "@t2_ada", result
+                    assert result["handle"] == "@ada_builder", result
+                else:
+                    assert result["state"] == "failed" and result["reason"] == "subject_mismatch", result
+                    assert not result.get("subject"), result
+                cli("close", held)
+            print("PASS: observed viewer ID and dashboard handle", flush=True)
 
-        catalogs = mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-        assert catalogs[0] == catalogs[1]
-        names = {tool["name"] for tool in catalogs[0]["tools"]}
-        assert len(names) == 30 and "browser_op_health" in names, names
-        assert names.isdisjoint({"browser_op_repair", "browser_op_install", "browser_op_restore"})
-        before = list(provider_calls)
-        for report in mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "browser_op_health", "arguments": {"profile": "stopped-tap"}}}):
-            assert not report.get("isError"), report
-            rows = json.loads(report["content"][0]["text"])
-            assert len(rows) == 1 and rows[0]["observations"] == 1
-            assert rows[0]["lastOutcome"] == "rate_limited" and rows[0]["successRate"] == 0
-        assert before == provider_calls
-        print("PASS: MCP catalogs and health over HTTP and stdio", flush=True)
+            # Health is read-only on both MCP transports. Listing or checking it must not open a tab.
+            def mcp(message):
+                req = urllib.request.Request(daemon_base + "/mcp", data=json.dumps(message).encode(),
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=10) as response:
+                    http_result = json.load(response)["result"]
+                bridge = subprocess.run(
+                    [str(binary), "mcp", "--url", daemon_base], input=json.dumps(message) + "\n",
+                    env=environment, capture_output=True, text=True, timeout=20, check=True,
+                )
+                return http_result, json.loads(bridge.stdout.strip().splitlines()[-1])["result"]
+
+            catalogs = mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            assert catalogs[0] == catalogs[1]
+            names = {tool["name"] for tool in catalogs[0]["tools"]}
+            assert len(names) == 30 and "browser_op_health" in names, names
+            assert names.isdisjoint({"browser_op_repair", "browser_op_install", "browser_op_restore"})
+            before = list(provider_calls)
+            for report in mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                    "name": "browser_op_health", "arguments": {"profile": "stopped-tap"}}}):
+                assert not report.get("isError"), report
+                rows = json.loads(report["content"][0]["text"])
+                assert len(rows) == 1 and rows[0]["observations"] == 1
+                assert rows[0]["lastOutcome"] == "rate_limited" and rows[0]["successRate"] == 0
+            assert before == provider_calls
+            print("PASS: MCP catalogs and health over HTTP and stdio", flush=True)
+
+        profile_checks = workers.submit(check_refusals_and_viewers)
 
         # 3. Verify offscreen WKWebView scroll pumps requestAnimationFrame for virtualized rows.
         opened = json.loads(cli("open", f"{site_origin}/feed", "--profile", "ops").stdout)
@@ -1534,6 +1546,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         paused = cli("op", "run", "local.feed.read@1", "--profile", "writes", "--key", make_key("paused"), expect_ok=False)
         assert paused.returncode != 0 and "paused" in paused.stderr, paused.stderr
         print("PASS: profile cooldown, unchanged write fence, and read replay", flush=True)
+
+        profile_checks.result()
 
         # 9. Cross-origin SSO redirect escalates to Rung 3 handoff when declared in signedOutOrigins,
         # and fails closed with origin_mismatch when undeclared.
@@ -1979,6 +1993,38 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert media_confirm["state"] == "ok", media_confirm
         assert media_confirm["output"]["files"][0]["name"] == "sample.png", media_confirm
         assert media_confirm["output"]["files"][0]["size"] == len(sample_png_bytes), media_confirm
+
+        # The media fixture was the last other writer to published_posts.
+        # Wait out the full cooldown and stalled POST alongside unrelated tabs.
+        def check_interrupted_write():
+            # Only reconciliation goes to the provider. Never repeat the unknown write.
+            remaining = cooldown("writes")
+            assert remaining <= 60_000
+            if stopping.wait(remaining / 1000):
+                return
+            reconciled = json.loads(
+                cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
+            )
+            assert reconciled["state"] == "ok", reconciled
+
+            # A timeout after dispatch must not retry the POST or fall back to the Publish button.
+            before_timeout = list(published_posts)
+            interrupted = [
+                "local.post.create@1", "--profile", "writes", "--tab", compose_tab,
+                "--key", make_key("write-timeout"), "--params", json.dumps({"text": "Interrupted response"}),
+            ]
+            plan = json.loads(cli("op", "prepare", *interrupted).stdout)
+            confirm = ["op", "confirm", plan["planId"], "--tab", compose_tab, "--no-prompt"]
+            uncertain = json.loads(cli(*confirm).stdout)
+            assert stalled_write_closed.wait(2), "WebKit left the partial response open"
+            assert uncertain["state"] == "unknown" and uncertain["rungUsed"] == "warm_fetch", uncertain
+            assert uncertain["degradedFrom"] == [] and uncertain["reason"] == "indeterminate_readback", uncertain
+            assert cli(*confirm, expect_ok=False).returncode != 0
+            assert json.loads(cli("op", "run", *interrupted, "--recover").stdout) == uncertain
+            assert published_posts == [*before_timeout, "Interrupted response"]
+            cli("close", compose_tab)
+
+        interrupted_write = workers.submit(check_interrupted_write)
 
         # 13. Verify RFC 6265 quoted CSRF cookie mirror (stripQuotes) and /in/<slug> handle normalization.
         csrf_pkg_dir = Path(home) / "pkg-quoted-csrf"
@@ -2526,6 +2572,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert bad_sel_res["reason"] == "all_eligible_rungs_failed", bad_sel_res
         assert bad_sel_res["degradedFrom"] == ["ui_macro"], bad_sel_res
 
+        print("PASS: modal and shadow checks", flush=True)
+
         # 16. Verify application/graphql passive NetworkTap capture and multi-item {{item}} .click expansion.
         gql_tap_dir = Path(home) / "pkg-graphql-tap"
         gql_tap_dir.mkdir(parents=True, exist_ok=True)
@@ -2584,12 +2632,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             encoding="utf-8",
         )
         cli("op", "install", "--dir", str(gql_tap_dir))
-        gql_res = json.loads(
-            cli("op", "run", "local.graphql.tap@1", "--profile", "invites", "--key", make_key("gql-tap-1")).stdout
-        )
-        assert gql_res["state"] == "ok" and gql_res["rungUsed"] == "network_tap", gql_res
-        assert gql_res["output"]["items"][0]["id"] == "gql-thread-1", gql_res
-
         multi_click_dir = Path(home) / "pkg-multi-click"
         multi_click_dir.mkdir(parents=True, exist_ok=True)
         (multi_click_dir / "manifest.json").write_text(
@@ -2655,43 +2697,55 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             encoding="utf-8",
         )
         cli("op", "install", "--dir", str(multi_click_dir))
-        mc_prep = json.loads(
-            cli(
-                "op",
-                "prepare",
-                "local.multi.click@1",
-                "--profile",
-                "invites",
-                "--key",
-                make_key("multi-click-1"),
-                "--params",
-                json.dumps({"ids": "alpha_1, beta_2, alpha_1"}),
-            ).stdout
-        )
-        assert mc_prep["state"] == "confirm_required", mc_prep
-        mc_res = json.loads(cli("op", "confirm", mc_prep["planId"], "--no-prompt").stdout)
-        assert mc_res["state"] == "ok", mc_res
-        assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
 
-        # 16b. Negative multi-item click checks: disabled target in write_confirmed never submits (settles unknown),
-        # and missing target, invalid identifier characters, and >25 items fail closed.
-        neg_disabled_prep = json.loads(
-            cli(
-                "op",
-                "prepare",
-                "local.multi.click@1",
-                "--profile",
-                "invites",
-                "--key",
-                make_key("multi-click-neg-disabled"),
-                "--params",
-                json.dumps({"ids": "alpha_1,gamma_3"}),
-            ).stdout
-        )
-        assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
-        neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
-        assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+        # Only this sequence uses the invites profile. Keep both writes
+        # behind its tap while the other profiles exercise their own pages.
+        def check_invitations():
+            gql_res = json.loads(
+                cli("op", "run", "local.graphql.tap@1", "--profile", "invites", "--key", make_key("gql-tap-1")).stdout
+            )
+            assert gql_res["state"] == "ok" and gql_res["rungUsed"] == "network_tap", gql_res
+            assert gql_res["output"]["items"][0]["id"] == "gql-thread-1", gql_res
 
+            mc_prep = json.loads(
+                cli(
+                    "op",
+                    "prepare",
+                    "local.multi.click@1",
+                    "--profile",
+                    "invites",
+                    "--key",
+                    make_key("multi-click-1"),
+                    "--params",
+                    json.dumps({"ids": "alpha_1, beta_2, alpha_1"}),
+                ).stdout
+            )
+            assert mc_prep["state"] == "confirm_required", mc_prep
+            mc_res = json.loads(cli("op", "confirm", mc_prep["planId"], "--no-prompt").stdout)
+            assert mc_res["state"] == "ok", mc_res
+            assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
+
+            # A disabled invitation target leaves the write unsettled.
+            neg_disabled_prep = json.loads(
+                cli(
+                    "op",
+                    "prepare",
+                    "local.multi.click@1",
+                    "--profile",
+                    "invites",
+                    "--key",
+                    make_key("multi-click-neg-disabled"),
+                    "--params",
+                    json.dumps({"ids": "alpha_1,gamma_3"}),
+                ).stdout
+            )
+            assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
+            neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
+            assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+
+        invitations = workers.submit(check_invitations)
+
+        # 16b. Missing targets, invalid identifiers, and more than 25 items fail closed.
         neg_multi_dir = Path(home) / "pkg-multi-click-neg"
         neg_multi_dir.mkdir(parents=True, exist_ok=True)
         (neg_multi_dir / "manifest.json").write_text(
@@ -2747,8 +2801,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 ).stdout
             )
             assert neg_res["state"] == "failed" and neg_res["degradedFrom"] == ["ui_macro"], (label, neg_res)
-
-        print("PASS: modal, shadow, and multi-click checks", flush=True)
 
         # 17. Verify repeat_group, array parameters, allowedValues enum normalization, testId interpolation, and --archetype filtering.
         repeat_dir = Path(home) / "pkg-thread-repeat"
@@ -3050,36 +3102,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "posted": ["Thread alpha", "Thread beta", "Thread gamma"],
         }, bsky_res
 
-        # Other independent fixtures have run while the profile cooled down.
-        # Only reconciliation goes to the provider. Never repeat the unknown write.
-        remaining = cooldown("writes")
-        assert remaining <= 60_000
-        if remaining:
-            time.sleep(remaining / 1000)
-        reconciled = json.loads(
-            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
-        )
-        assert reconciled["state"] == "ok", reconciled
-
-        # A timeout after dispatch must not retry the POST or fall back to the Publish button.
-        before_timeout = list(published_posts)
-        interrupted = [
-            "local.post.create@1", "--profile", "writes", "--tab", compose_tab,
-            "--key", make_key("write-timeout"), "--params", json.dumps({"text": "Interrupted response"}),
-        ]
-        plan = json.loads(cli("op", "prepare", *interrupted).stdout)
-        confirm = ["op", "confirm", plan["planId"], "--tab", compose_tab, "--no-prompt"]
-        uncertain = json.loads(cli(*confirm).stdout)
-        assert stalled_write_closed.wait(2), "WebKit left the partial response open"
-        assert uncertain["state"] == "unknown" and uncertain["rungUsed"] == "warm_fetch", uncertain
-        assert uncertain["degradedFrom"] == [] and uncertain["reason"] == "indeterminate_readback", uncertain
-        assert cli(*confirm, expect_ok=False).returncode != 0
-        assert json.loads(cli("op", "run", *interrupted, "--recover").stdout) == uncertain
-        assert published_posts == [*before_timeout, "Interrupted response"]
-        cli("close", compose_tab)
+        invitations.result()
+        print("PASS: multi-click and thread composition checks", flush=True)
+        interrupted_write.result()
+        print("PASS: cooldown, reconciliation, and interrupted write", flush=True)
 
         print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, repeat_group + matchIndex + dotted-handle scoping + /profile/<handle> normalization, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
+        stopping.set()
+        workers.shutdown(wait=True, cancel_futures=True)
         server.shutdown()
         api_server.shutdown()
         sso_server.shutdown()

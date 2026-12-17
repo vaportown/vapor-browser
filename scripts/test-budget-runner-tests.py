@@ -138,7 +138,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | {'VaporBrowserCoreTests.AgentSetupTests'}]
+                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | runner.PRIVATE_CORE]
                 (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.LEDGER_SIMULATION, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
@@ -364,10 +364,11 @@ class BudgetRunnerTests(unittest.TestCase):
 
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         suites = ['BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
-                  'SubstackCapabilityTests', 'PublicSocialCapabilityTests']
+                  'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests']
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
-        setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome']
+        setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome',
+                 'VaporBrowserCoreTests.CapabilityHealthTests/testTwoIsolatedConnections']
         simulation = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
         trace = 'VaporBrowserCoreTests.SimulationTests/testSimulationDeterminismAndTraceExport'
         cases = [CORE, *capability, *setup, simulation, trace, other]
@@ -378,6 +379,12 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.verified_shards(cases, shards, results[:1]))
         self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
         self.assertFalse(runner.verified_shards(cases, shards, [results[0], (results[1][0], 1), results[2]]))
+        for mandatory in [*capability, *setup, simulation]:
+            with self.assertRaises(ValueError, msg=mandatory):
+                runner.partition('VaporBrowserCoreTests', [case for case in cases if case != mandatory])
+        with patch.object(runner, 'PRIVATE_CORE', runner.PRIVATE_CORE | {'VaporBrowserCoreTests.SiteCapabilityTests'}):
+            with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                runner.partition('VaporBrowserCoreTests', cases)
         for missing in ([*capability, *setup, simulation], cases[2:], [CORE], [CORE, *capability, simulation],
                         [CORE, *capability, *setup]):
             with self.assertRaises(ValueError):
