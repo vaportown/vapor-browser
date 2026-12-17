@@ -38,6 +38,7 @@ daemon_base = f"http://127.0.0.1:{daemon_port}"
 
 published_posts: list[str] = []
 force_indeterminate_readback = False
+stalled_write_closed = threading.Event()
 
 
 class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
@@ -587,9 +588,24 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length > 0 else b"{}"
-        if self.path == "/api/publish":
+        if self.path in ("/api/publish", "/api/publish-and-stall"):
             payload = json.loads(raw.decode("utf-8"))
             published_posts.append(payload.get("text", ""))
+            if self.path == "/api/publish-and-stall":
+                # Accept the write but never finish the JSON reply. Wait for WebKit to cancel it.
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"ok":')
+                self.connection.settimeout(22)
+                try:
+                    if self.connection.recv(1) == b"":
+                        stalled_write_closed.set()
+                except ConnectionResetError:
+                    stalled_write_closed.set()
+                except socket.timeout:
+                    pass
+                return
             out = json.dumps({"ok": True, "id": f"post-{len(published_posts)}"}).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", out)
             return
@@ -1038,6 +1054,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                     "parameters": [
                         {"name": "text", "type": "string", "required": True, "summary": "Note body."}
                     ],
+                    "rung1": {"warmFetchEnabled": True},
                     "rung2Steps": [
                         {"kind": "wait_for", "locator": {"testId": "postInput"}, "timeoutMs": 4000},
                         {"kind": "fill", "locator": {"testId": "postInput"}, "paramName": "text"},
@@ -1058,6 +1075,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         (write_pkg_dir / "project.js").write_text(
             """
             export function transform(envelope) {
+              if (envelope.mode === 'build_fetch' && envelope.params.text === 'Interrupted response') {
+                return { method: 'POST', path: '/api/publish-and-stall', body: envelope.params };
+              }
               if (envelope.mode === 'verify_readback') {
                 const dom = envelope.payload && envelope.payload.domReadback ? envelope.payload.domReadback : {};
                 if (dom.createdId && dom.echoedText === envelope.params.text) {
@@ -1173,6 +1193,21 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
         )
         assert reconciled["state"] == "ok", reconciled
+
+        # A timeout after dispatch must not retry the POST or fall back to the Publish button.
+        interrupted = [
+            "local.post.create@1", "--profile", "ops", "--tab", compose_tab,
+            "--key", make_key("write-timeout"), "--params", json.dumps({"text": "Interrupted response"}),
+        ]
+        plan = json.loads(cli("op", "prepare", *interrupted).stdout)
+        confirm = ["op", "confirm", plan["planId"], "--tab", compose_tab, "--no-prompt"]
+        uncertain = json.loads(cli(*confirm).stdout)
+        assert stalled_write_closed.wait(2), "WebKit left the partial response open"
+        assert uncertain["state"] == "unknown" and uncertain["rungUsed"] == "warm_fetch", uncertain
+        assert uncertain["degradedFrom"] == [] and uncertain["reason"] == "indeterminate_readback", uncertain
+        assert cli(*confirm, expect_ok=False).returncode != 0
+        assert json.loads(cli("op", "run", *interrupted, "--recover").stdout) == uncertain
+        assert published_posts == ["Hello from verified write", "Indeterminate note", "Interrupted response"]
         cli("close", compose_tab)
 
         # 9. Cross-origin SSO redirect escalates to Rung 3 handoff when declared in signedOutOrigins,
