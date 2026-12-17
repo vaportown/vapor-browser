@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class PageConditionTests: StatelessPageTestCase {
     private func page() async throws -> WKWebView {
-        let view = takePage()
+        let view = takePage(.condition)
         let generation = UUID().uuidString
         try await loadPage(view, description: "Fresh condition fixture loaded") {
             view.loadHTMLString("<body data-generation='\(generation)'><p>Processing</p><input type=checkbox>", baseURL: nil)

@@ -7,24 +7,19 @@ import WebKit
 import XCTest
 @testable import VaporBrowserUI
 
-/// Keep one offscreen view per suite of stateless, same-origin fixtures.
-/// A concurrent test checks out a separate view. Only a matching new
-/// navigation can make the fixture ready, even when the URL is unchanged.
+/// Keep one idle view per family of stateless fixtures in this XCTest
+/// process. The picker and handoff layout use the same example.invalid
+/// origin. A concurrent test checks out a separate view. Only a matching
+/// new navigation can make a fixture ready, even for an unchanged URL.
 @MainActor
 class StatelessPageTestCase: XCTestCase {
-    private static var idle: [ObjectIdentifier: WKWebView] = [:]
+    enum Fixture { case handoff, condition }
+    private static var idle: [Fixture: WKWebView] = [:]
 
-    override class func tearDown() {
-        let suite = ObjectIdentifier(self)
-        Task { @MainActor in idle[suite] = nil }
-        super.tearDown()
-    }
-
-    func takePage() -> WKWebView {
+    func takePage(_ fixture: Fixture) -> WKWebView {
         NativeTestApplication.start()
-        let suite = ObjectIdentifier(type(of: self))
         let page: WKWebView
-        if let existing = Self.idle.removeValue(forKey: suite) {
+        if let existing = Self.idle.removeValue(forKey: fixture) {
             page = existing
         } else {
             let config = WKWebViewConfiguration()
@@ -33,8 +28,10 @@ class StatelessPageTestCase: XCTestCase {
         }
         addTeardownBlock { @MainActor in
             page.stopLoading()
+            page.navigationDelegate = nil
+            page.uiDelegate = nil
             page.removeFromSuperview()
-            Self.idle[suite] = page
+            Self.idle[fixture] = page
         }
         return page
     }
@@ -65,7 +62,7 @@ class StatelessPageTestCase: XCTestCase {
 @MainActor
 final class BrowserElementPickerTests: StatelessPageTestCase {
     func testSelectionNeedsNativeApprovalAndStaysInOneRequest() async throws {
-        let page = takePage()
+        let page = takePage(.handoff)
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 900, height: 414),
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -271,7 +268,7 @@ final class BrowserElementPickerTests: StatelessPageTestCase {
     }
 
     func testReactNamesAreReviewedAndCannotSurviveAChangedOwner() async throws {
-        let page = takePage()
+        let page = takePage(.handoff)
         let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 442),
                                        styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

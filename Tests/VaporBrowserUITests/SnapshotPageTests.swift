@@ -9,7 +9,7 @@ import XCTest
 // new document before installing the query counters.
 extension PageConditionTests {
     func testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs() async throws {
-        let view = takePage()
+        let view = takePage(.condition)
         let originalFrame = view.frame
         defer { view.frame = originalFrame }
         view.frame = CGRect(x: 0, y: 0, width: 560, height: 380)
