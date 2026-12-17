@@ -54,6 +54,51 @@ def rpc(command):
     return json.loads(raw)
 
 
+def check_conditional_route(tab):
+    """Keep the sign-in request made on the new route, then cancel it on departure."""
+    def evaluate(expression):
+        reply = rpc({"eval": {"tabId": tab, "expression": expression}})
+        assert reply["ok"], reply
+        return reply["data"]["value"]
+
+    def wait_for(field):
+        deadline = time.monotonic() + 10
+        while True:
+            result = evaluate("JSON.stringify(window.routeTest)")
+            state = json.loads(result)
+            if state.get(field):
+                return state
+            assert time.monotonic() < deadline, state
+            time.sleep(0.05)
+
+    # The site replaces a sign-in form with another step in the same JavaScript turn.
+    # Each capability check is a round trip through the native bridge.
+    assert evaluate("""(() => {
+      const state = window.routeTest = {};
+      const request = signal => navigator.credentials.get({
+        mediation: 'conditional', publicKey: { challenge: new Uint8Array([1, 2, 3]) }, signal
+      }).then(() => 'resolved', e => e.name);
+      (async () => {
+        const controller = new AbortController();
+        const old = request(controller.signal);
+        await PublicKeyCredential.isConditionalMediationAvailable();
+        controller.abort();
+        history.replaceState(null, '', '/sign-in?step=2');
+        request().then(name => state.current = name);
+        state.old = await old;
+        state.ready = await PublicKeyCredential.isConditionalMediationAvailable();
+      })();
+      return true;
+    })()""")
+    ready = wait_for("ready")
+    assert ready == {"old": "AbortError", "ready": True}, ready
+    # Returning to the same address cannot revive a request from the preceding visit.
+    assert evaluate("""history.pushState(null, '', '/done');
+        history.replaceState(null, '', '/sign-in?step=2'); true""")
+    left = wait_for("current")
+    assert left == {**ready, "current": "AbortError"}, left
+
+
 def check_hidden_capture(tab):
     """A hidden page can leave animation callbacks pending indefinitely."""
     def evaluate(expression):
@@ -391,6 +436,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         logged = rpc({"logs": {"tabId": local_tab, "clear": False}})["data"]
         assert [entry["message"] for entry in logged if entry["kind"] == "webauthn_blocked"] == [
             "Passkey request not served: needsPerson", "Passkey request not served: noSavedPasskey"], logged
+        check_conditional_route(local_tab)
+        print("PASS: a new passkey request survives a route change and stops when the page leaves that step")
         rpc({"closeTab": {"tabId": local_tab}})
         print("PASS: a hidden tab cannot save a passkey without a person, and a missing passkey is logged")
 

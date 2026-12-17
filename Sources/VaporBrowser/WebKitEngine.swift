@@ -629,18 +629,20 @@ final class TabHandle {
             delegate.onPageCommit = { [weak self] view in self?.recordCommit(view) }
             delegate.onPageFinish = { [weak self] view in self?.enrichVisit(view) }
         }
-        // History API navigation has no navigation-delegate commit. Observe URL changes to clear
-        // stale passkey notices and cancel embedded requests on SPA route transitions (including
-        // OAuth, SAML, and recovery routes excluded from history indexing) and record persistent visits.
+        // A site can change routes and request a passkey in one JavaScript turn. WebKit
+        // delivers the URL change on the main thread before the next script message.
+        // Cancel the previous route's requests here, before a new one can arrive.
+        // spec[impl view.browser.delegated-sign-in]
         locationObserver = webView.observe(\.url, options: [.old, .new]) { [weak self] _, change in
-            let oldURL = change.oldValue ?? nil
-            let newURL = change.newValue ?? nil
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if let oldURL, let newURL, self.webView.url == newURL {
+            if let oldURL = change.oldValue ?? nil, let newURL = change.newValue ?? nil {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
                     self.passkeyBridge.pageURLChanged(from: oldURL, to: newURL, footer: self.footerView)
                 }
-                guard self.historySession != nil else { return }
+            }
+            // History API changes have no navigation-delegate commit. Record only the final visit.
+            Task { @MainActor [weak self] in
+                guard let self, self.historySession != nil else { return }
                 self.observeSessionPage()
                 guard let last = self.committedDocumentURL, let url = self.webView.url,
                       !self.webView.isLoading, url != last,
