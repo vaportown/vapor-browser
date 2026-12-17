@@ -2604,7 +2604,7 @@ case "check-updates":
             print("The service reports no pending update. The CLI can come from a separate installation.")
         }
     } else if let running = installedServiceHealthVersion() {
-        print("Running service: v\(running) (predates update reporting)")
+        print("Running service: v\(running) (update status unavailable)")
     }
     print("Environment variables apply only to the process that has them. To turn updates off for the service, set [update] mode = \"off\" in ~/.config/vapor/config.toml.")
     finishCommand(0)

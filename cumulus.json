@@ -1444,7 +1444,7 @@
     },
     "browser.update-status": {
       "maxAgeDays": 365,
-      "statement": "GET /v1/features reports the running version, protocol range, update mode, and open tab count. A pending update carries a version from Sparkle or a replacement on disk. Otherwise updatePending is null. The check-updates command identifies the CLI and the running service separately and takes the pending version from the service.",
+      "statement": "GET /v1/features reports the running version, protocol range, update mode, and open tab count. A pending update carries a version from Sparkle or a replacement on disk. Otherwise updatePending is null. The check-updates command identifies the CLI and the running service separately and takes the pending version from the service. A health check alone supplies only the version.",
       "sources": [
         {
           "path": "Sources/VaporBrowser/main.swift",
@@ -1456,7 +1456,11 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "case \"check-updates\":", "end": "print(\"Running service: v\\(running) (predates update reporting)\")"}
+          "range": {"start": "private func installedServiceHealthVersion() -> String? {", "end": "return (try? JSONDecoder().decode([String: String].self, from: data))?[\"version\"]"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"check-updates\":", "end": "print(\"Running service: v\\(running) (update status unavailable)\")"}
         },
         {
           "path": "Sources/VaporBrowser/main.swift",

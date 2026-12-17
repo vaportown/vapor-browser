@@ -410,7 +410,7 @@ Running service: v0.8.0
 Service updates: auto
 ```
 
-The first line identifies the CLI. **Running service** shows the version at the installed service address. A standalone CLI can reach the helper bundled with Vapor for Mac. Waiting for an idle update won’t switch installations. If the service reports a pending version, look for **Service update waiting to install**.
+The first line identifies the CLI. **Running service** shows the version at the installed service address. A standalone CLI can reach the helper bundled with Vapor for Mac. Waiting for an idle update won’t switch installations. If the service reports a pending version, look for **Service update waiting to install**. If only the health check succeeds, the CLI shows **update status unavailable**.
 
 When an installer replaces the app on disk, the running service restarts into it under the same rule if `launchd` manages the service. It never restarts while a tab is open or a command is running. `GET /v1/features` reports the waiting version in `updatePending.version`. If no update is pending, `updatePending` is `null`. The `liveSessions` count tells you how many tabs are open.
 

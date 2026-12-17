@@ -3169,6 +3169,13 @@
       "expect": ["browser.update-status"],
       "expectBroken": ["browser.update-status"]
     },
+    "update-status.cli-health": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "update status unavailable)",
+      "after": "automatic updates disabled)",
+      "expect": ["browser.update-status"],
+      "expectBroken": ["browser.update-status"]
+    },
     "update-status.cli-env": {
       "path": "Sources/VaporBrowser/main.swift",
       "before": "Environment variables apply only to the process that has them.",

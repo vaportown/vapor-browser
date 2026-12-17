@@ -27,9 +27,9 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path != "/v1/features":
+        if self.path not in self.server.reports:
             return self.send_error(404)
-        data = json.dumps(self.server.features).encode()
+        data = json.dumps(self.server.reports[self.path]).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -67,19 +67,28 @@ def check_updates(server, home):
     }))
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
            "VAPOR_TELEMETRY_DISABLED": "1"}
-    for pending in (None, {"version": "0.0.2"}):
-        server.features = {
-            "version": "0.0.1", "daemonProtocol": {"min": 1, "max": 1}, "features": ["idle-restart"],
-            "liveSessions": 0, "updatePending": pending, "updates": {"mode": "auto" if pending else "off"},
-        }
-        lines = subprocess.run(
+
+    def report(features):
+        server.reports = {"/v1/features": features, "/health": {"version": "0.0.1"}}
+        return subprocess.run(
             [binary, "check-updates"], env=env, cwd=home, text=True, capture_output=True, timeout=15, check=True,
         ).stdout.splitlines()
+
+    for pending in (None, {"version": "0.0.2"}):
+        lines = report({
+            "version": "0.0.1", "daemonProtocol": {"min": 1, "max": 1}, "features": ["idle-restart"],
+            "liveSessions": 0, "updatePending": pending, "updates": {"mode": "auto" if pending else "off"},
+        })
         assert "Running service: v0.0.1" in lines, lines
         expected = ["Service update waiting to install: v0.0.2"] if pending else []
         assert [line for line in lines if line.startswith("Service update waiting")] == expected, lines
         assert not any("restarts into" in line for line in lines), lines
         assert any("reports no pending update" in line for line in lines) == (pending is None), lines
+
+    # Health can succeed even when a current service returns an incomplete feature report.
+    lines = report({"version": "0.0.1"})
+    assert "Running service: v0.0.1 (update status unavailable)" in lines, lines
+    assert not any("pending update" in line or "Service update" in line for line in lines), lines
 
 
 def exercise(server, home):

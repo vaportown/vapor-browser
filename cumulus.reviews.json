@@ -44,8 +44,8 @@
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.7 candidate, scripts/test-cli-output.py passed at 262,144 bytes, one byte above the limit, and with multibyte text. It compared saved replies with the inputs, tested invalid paths and failed writes after clear, and verified errors for 503, 204, and 202 plus the final ping. WebKitEngine.logs clears the buffer before it returns the entries.",
-    "fingerprint": "3391049c1273b0360140f42abad9617111d1b177501bd9af004d969c307d24a9"
+    "evidence": "On the 0.12.7 candidate, scripts/test-cli-output.py passed at 262,144 bytes, one byte above the limit, and with multibyte text. It compared saved replies with the inputs, tested invalid paths and failed writes after clear, and verified errors for 503, 204, and 202 plus the final ping. The same disposable fixture reported an incomplete feature response without changing the saved JSON checks. WebKitEngine.logs clears the buffer before it returns the entries.",
+    "fingerprint": "dcffc745d0832c57ae9368d7f9548b8cf46726cef5e6084aecfb562656c7a0ec"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -110,8 +110,8 @@
   "browser.update-status": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Replayed the 0.12.7 provider and HTTP encoder across 15 cases with 0, 1, and 16 tabs. Sparkle took precedence over a disk replacement. An unchanged startup mismatch returned null. With signed helpers on separate ports, the 0.12.7 CLI printed running versions 0.12.3 and 0.12.5. Tested 27 combinations of CLI, service, pending version, and tab count, plus six interrupted, malformed, and older service replies. Only a reported pending version appeared as an update.",
-    "fingerprint": "cecf653f1bca33d7a5d4e94e2ff765cbbf7ee2b2a499d95be23eee65e8b0897a"
+    "evidence": "Replayed the 0.12.7 provider and HTTP encoder across 15 cases with 0, 1, and 16 tabs. Sparkle took precedence over a disk replacement. An unchanged startup mismatch returned null. With signed helpers on separate ports, the 0.12.7 CLI printed running versions 0.12.3 and 0.12.5. Tested 27 combinations of CLI, service, pending version, and tab count, plus six interrupted, malformed, and older service replies. Only a reported pending version appeared as an update. A health reply after an incomplete feature report gave the version and marked update status unavailable.",
+    "fingerprint": "d7622cd1d8d01fad78962f6b41e3c3e7ecaa215189e7320642947df797c2477c"
   },
   "spec.pin": {
     "assessment": "supported",
