@@ -60,6 +60,39 @@ final class PageConditionTests: StatelessPageTestCase {
         XCTAssertNil(PageCondition.nextCheck(after: last, until: deadline))
         XCTAssertNil(PageCondition.nextCheck(after: deadline, until: deadline))
         XCTAssertEqual(PageCondition.nextCheck(after: start, until: start + .seconds(2)), deadline)
+        XCTAssertEqual(PageCondition.nextCheck(after: start, until: start + .milliseconds(50)),
+                       start + .milliseconds(30))
+    }
+
+    func testActionCanObserveAnOpenShadowRootInItsOwnWorld() async throws {
+        let view = try await page()
+        let value = #"A "quoted" input [1]"#
+        _ = try await view.evaluateJavaScript("""
+            const host = document.createElement('div');
+            document.body.append(host);
+            host.attachShadow({mode: 'open'}).innerHTML = '<p>Waiting</p>';
+            """)
+        let condition = PageCondition(
+            world: .world(name: "town.vapor.fixture"),
+            arguments: ["expected": value],
+            setup: "const root = document.querySelector('div').shadowRoot;",
+            predicate: "observe?.(root); return root.querySelector('p').textContent === expected;"
+        )
+        var update: Task<Void, Error>?
+        let ready = try await condition.wait(in: view, until: .now + .seconds(3)) {
+            guard update == nil else { return }
+            // The document observer and the native fallback both miss this pulse.
+            update = Task { @MainActor in
+                _ = try await view.callAsyncJavaScript("""
+                    const text = document.querySelector('div').shadowRoot.querySelector('p');
+                    text.textContent = value;
+                    await Promise.resolve();
+                    text.textContent = 'Done';
+                    """, arguments: ["value": value], in: nil, contentWorld: .page)
+            }
+        }
+        try await update?.value
+        XCTAssertTrue(ready)
     }
 
     func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {

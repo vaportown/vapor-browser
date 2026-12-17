@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.1
+
+- Site actions continue as soon as the next control or uploaded preview is ready. Browser watches for page changes, including updates inside open web components.
+
 ## 0.12.0
 
 - Approve a passkey sign-in when a page gives its embedded sign-in service permission to ask. Check both sites on the sheet before you use a profile passkey or choose **Use phone**.

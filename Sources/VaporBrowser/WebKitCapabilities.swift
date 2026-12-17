@@ -595,36 +595,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let timeoutMs = min(max(step.timeoutMs ?? 5_000, 50), 30_000)
                 let locatorJSON = try Self.encodeJSONString(locator)
                 let deadline = ContinuousClock.now + .milliseconds(timeoutMs)
-                var matched = false
-                while true {
-                    try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                    let found = try await engine.withBusyTab(tabId: tabId) { tab in
-                        let raw = try await tab.webView.callAsyncJavaScript(
-                            Self.uiStepActionJS,
-                            arguments: [
-                                "actionKind": "wait_for",
-                                "locatorJSON": locatorJSON,
-                                "valueText": "",
-                            ],
-                            in: nil,
-                            contentWorld: .world(name: Self.isolatedWorldName)
-                        )
-                        guard let text = raw as? String,
-                              let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
-                        else {
-                            return false
-                        }
-                        return env.ok && (env.matched == true)
-                    }
-                    if found {
-                        matched = true
-                        break
-                    }
-                    if ContinuousClock.now >= deadline {
-                        break
-                    }
-                    try await Task.sleep(for: .milliseconds(80))
-                }
+                let condition = PageCondition(
+                    world: .world(name: Self.isolatedWorldName),
+                    arguments: ["locatorJSON": locatorJSON],
+                    setup: Self.semanticLocatorJS + "\nconst locator = JSON.parse(locatorJSON);",
+                    predicate: "return Boolean(resolveSemanticLocator(locator, observe));"
+                )
+                let matched = try await waitForCondition(condition, tabId: tabId, origin: origin, until: deadline)
                 if !matched {
                     throw SiteCapabilityProblem("Timed out after \(timeoutMs)ms waiting for UI locator.")
                 }
@@ -951,6 +928,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     // MARK: - Internal Helpers
 
+    private func waitForCondition(
+        _ condition: PageCondition, tabId: String, origin: String, until deadline: ContinuousClock.Instant
+    ) async throws -> Bool {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            try await condition.wait(in: tab.webView, until: deadline) {
+                try self.verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
+            }
+        }
+    }
+
     private func verifyTabOrigin(tabId: String, expectedOrigin: String) throws {
         let tab = try engine.workflowTab(tabId)
         let currentOrigin = (try? LearnedWorkflow.origin(of: tab.webView.url)) ?? ""
@@ -1045,35 +1032,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         if let selector = readySelector?.trimmingCharacters(in: .whitespacesAndNewlines), !selector.isEmpty {
             let clampedTimeout = min(max(timeoutMs, 200), 30_000)
             let deadline = ContinuousClock.now + .milliseconds(clampedTimeout)
-            var ready = false
-            while true {
-                try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                let done = try await engine.withBusyTab(tabId: tabId) { tab in
-                    let raw = try await tab.webView.callAsyncJavaScript(
-                        Self.waitAttachmentReadyJS,
-                        arguments: [
-                            "readySelector": selector,
-                            "expectedCount": attachments.count,
-                        ],
-                        in: nil,
-                        contentWorld: .world(name: Self.isolatedWorldName)
-                    )
-                    guard let text = raw as? String,
-                          let env = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(text.utf8))
-                    else {
-                        return false
-                    }
-                    return env.ok && (env.matched == true)
-                }
-                if done {
-                    ready = true
-                    break
-                }
-                if ContinuousClock.now >= deadline {
-                    break
-                }
-                try await Task.sleep(for: .milliseconds(120))
-            }
+            let condition = PageCondition(
+                world: .world(name: Self.isolatedWorldName),
+                arguments: ["readySelector": selector, "expectedCount": attachments.count],
+                setup: Self.shadowSelectorHelpersJS,
+                predicate: Self.waitAttachmentReadyJS
+            )
+            let ready = try await waitForCondition(condition, tabId: tabId, origin: origin, until: deadline)
             if !ready {
                 throw SiteCapabilityProblem(
                     "Timed out after \(clampedTimeout)ms waiting for uploaded media preview to finish."
@@ -1957,7 +1922,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return out;
     };
 
-    const queryAllPiercing = (selector, baseRoot) => {
+    const queryAllPiercing = (selector, baseRoot, observe) => {
       const branches = splitTopLevel(String(selector || ''), ',');
       const syntaxProbe = document.createDocumentFragment();
       const seen = new Set();
@@ -1976,7 +1941,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             for (const h of r.querySelectorAll(parts[i])) nextMatches.push(h);
           }
           if (i < parts.length - 1) {
-            currentRoots = nextMatches.map((el) => el.shadowRoot || el).filter(Boolean);
+            currentRoots = nextMatches.map((el) => {
+              if (el.shadowRoot) observe?.(el.shadowRoot);
+              return el.shadowRoot || el;
+            });
           } else {
             for (const el of nextMatches) {
               if (!seen.has(el)) {
@@ -1991,14 +1959,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     };
     """#
 
-    private static let uiStepActionJS = shadowSelectorHelpersJS + #"""
-    let locator = null;
-    try {
-      locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
-    } catch (_) {
-      return JSON.stringify({ ok: false, error: 'Invalid SemanticLocator JSON.' });
-    }
-
+    private static let semanticLocatorJS = shadowSelectorHelpersJS + #"""
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const style = window.getComputedStyle(el);
@@ -2008,21 +1969,20 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     };
 
     const pickBest = (candidates, matchIndex) => {
-      const list = Array.from(candidates || []);
-      if (list.length === 0) return null;
-      const visible = list.filter(isVisible);
-      if (typeof matchIndex === 'string' && matchIndex.length > 0) {
-        if (visible.length === 0) return null;
-        if (matchIndex === 'last') {
-          return visible[visible.length - 1];
-        }
-        if (/^(?:0|[1-9][0-9]?)$/.test(matchIndex)) {
-          const idx = Number(matchIndex);
-          return idx < visible.length ? visible[idx] : null;
+      if (!candidates?.length) return null;
+      if (matchIndex === 'last') {
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isVisible(candidates[i])) return candidates[i];
         }
         return null;
       }
-      return visible[0] || list[0];
+      if (matchIndex && !/^(?:0|[1-9][0-9]?)$/.test(matchIndex)) return null;
+      let remaining = Number(matchIndex || 0);
+      for (const el of candidates) {
+        if (isVisible(el) && remaining-- === 0) return el;
+      }
+      // Unindexed locators historically accept a hidden fallback.
+      return matchIndex ? null : candidates[0];
     };
 
     const roleSelectorFor = (role) => {
@@ -2043,9 +2003,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     const resolveInRoot = (loc, root) => {
       const mIdx = (typeof loc.matchIndex === 'string' && loc.matchIndex.length > 0) ? loc.matchIndex : null;
       if (typeof loc.testId === 'string' && loc.testId.length > 0) {
-        const matches = Array.from(root.querySelectorAll('[data-testid]')).filter(
-          (el) => el.getAttribute('data-testid') === loc.testId
-        );
+        // Let WebKit filter common identifiers. Keep exact DOM-string matching
+        // for arbitrary values without ever interpreting them as CSS.
+        const matches = /^[A-Za-z0-9_.:-]+$/.test(loc.testId)
+          ? root.querySelectorAll('[data-testid="' + loc.testId + '"]')
+          : Array.from(root.querySelectorAll('[data-testid]')).filter(
+              (el) => el.getAttribute('data-testid') === loc.testId
+            );
         const found = pickBest(matches, mIdx);
         if (found) return found;
       }
@@ -2128,12 +2092,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return null;
     };
 
-    const resolveSemanticLocator = (loc) => {
+    const resolveSemanticLocator = (loc, observe) => {
       if (!loc || typeof loc !== 'object') return null;
       if (typeof loc.scopeSelector === 'string' && loc.scopeSelector.trim().length > 0) {
         let scopeRoots = [];
         try {
-          scopeRoots = queryAllPiercing(loc.scopeSelector, document);
+          scopeRoots = queryAllPiercing(loc.scopeSelector, document, observe);
         } catch (_) {
           return null;
         }
@@ -2152,6 +2116,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         const orderedRoots = visibleStyleRoots.slice().reverse();
         for (const root of orderedRoots) {
           if (root.shadowRoot) {
+            observe?.(root.shadowRoot);
             const shadowHit = resolveInRoot(loc, root.shadowRoot);
             if (shadowHit) return shadowHit;
           }
@@ -2163,9 +2128,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       return resolveInRoot(loc, document);
     };
 
-    if (actionKind === 'wait_for') {
-      const target = resolveSemanticLocator(locator);
-      return JSON.stringify({ ok: true, matched: Boolean(target) });
+    """#
+
+    private static let uiStepActionJS = semanticLocatorJS + #"""
+    let locator = null;
+    try {
+      locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
+    } catch (_) {
+      return JSON.stringify({ ok: false, error: 'Invalid SemanticLocator JSON.' });
     }
 
     if (actionKind === 'click' || actionKind === 'click_suppress_file_picker') {
@@ -2451,7 +2421,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
     """#
 
-    private static let waitAttachmentReadyJS = shadowSelectorHelpersJS + #"""
+    private static let waitAttachmentReadyJS = #"""
     const isVisible = (el) => {
       if (!el || el.nodeType !== 1) return false;
       const style = window.getComputedStyle(el);
@@ -2461,14 +2431,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     };
     let matches = [];
     try {
-      matches = queryAllPiercing(readySelector, document);
+      matches = queryAllPiercing(readySelector, document, observe);
     } catch (_) {
-      return JSON.stringify({ ok: false, matched: false });
+      return false;
     }
     const visibleMatches = matches.filter(isVisible);
     const preview = visibleMatches[visibleMatches.length - 1] || null;
     if (!preview) {
-      return JSON.stringify({ ok: true, matched: false });
+      return false;
     }
     const docOrShadow = (preview.getRootNode && preview.getRootNode()) || document;
     const visibleDialogs = Array.from(docOrShadow.querySelectorAll('dialog[data-testid="dialog"], [role="dialog"]')).filter(isVisible);
@@ -2482,38 +2452,38 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       || preview;
     const progressBars = Array.from(composerRoot.querySelectorAll('[role="progressbar"]')).filter(isVisible);
     if (progressBars.length > 0) {
-      return JSON.stringify({ ok: true, matched: false });
+      return false;
     }
     if ((preview.tagName === 'BUTTON' || preview.getAttribute('role') === 'button')
       && (preview.disabled || preview.getAttribute('aria-disabled') === 'true')) {
-      return JSON.stringify({ ok: true, matched: false });
+      return false;
     }
     const wantedCount = (typeof expectedCount === 'number' && expectedCount > 0) ? expectedCount : 1;
     const removeButtons = Array.from(composerRoot.querySelectorAll('button[aria-label*="Remove"], [aria-label="Remove media"]')).filter(isVisible);
     if (removeButtons.length > 0 && removeButtons.length < wantedCount) {
-      return JSON.stringify({ ok: true, matched: false });
+      return false;
     }
     if (removeButtons.length === 0 && wantedCount > 1) {
       const mediaPreviews = Array.from(composerRoot.querySelectorAll('img[src^="blob:"], video')).filter(isVisible);
       const observedCount = Math.max(mediaPreviews.length, visibleMatches.length);
       if (observedCount < wantedCount) {
-        return JSON.stringify({ ok: true, matched: false });
+        return false;
       }
     }
     const submitSelector = '[data-testid="tweetButton"], [data-testid="tweetButtonInline"], [data-view-name="share-post"], [data-testid="dm-composer-send-button"]';
     const submitBtn = Array.from((dialogRoot || docOrShadow).querySelectorAll(submitSelector)).find(isVisible);
     if (submitBtn && (submitBtn.disabled || submitBtn.getAttribute('aria-disabled') === 'true')) {
-      return JSON.stringify({ ok: true, matched: false });
+      return false;
     }
     if (dialogRoot) {
       const nextBtn = Array.from(dialogRoot.querySelectorAll('button')).find(
         (b) => /^Next$/i.test((b.innerText || '').trim()) && isVisible(b)
       );
       if (nextBtn && (nextBtn.disabled || nextBtn.getAttribute('aria-disabled') === 'true')) {
-        return JSON.stringify({ ok: true, matched: false });
+        return false;
       }
     }
-    return JSON.stringify({ ok: true, matched: true });
+    return true;
     """#
 }
 

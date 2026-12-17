@@ -135,7 +135,18 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
         const box = document.createElement('div');
         box.setAttribute('data-testid', 'attachments');
         box.textContent = uploadedFiles.map((f) => f.name + ':' + f.type + ':' + f.size).join(',');
+        // A preview can appear before the upload is ready for submission.
+        const progress = document.createElement('span');
+        progress.setAttribute('role', 'progressbar');
+        progress.textContent = 'Uploading';
+        slot.appendChild(progress);
+        const publish = document.getElementById('publish-btn');
+        publish.disabled = true;
         slot.appendChild(box);
+        setTimeout(() => {{
+          progress.remove();
+          publish.disabled = false;
+        }}, 40);
       }}
     }});
     document.getElementById('publish-btn').addEventListener('click', async () => {{
@@ -1502,7 +1513,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                             "locator": {"testId": "fileInput"},
                             "value": "[data-testid='attachments']",
                             "timeoutMs": 5000,
-                            "settleMs": 120,
+                            "settleMs": 0,
                         },
                         {"kind": "click", "locator": {"testId": "publishBtn"}, "settleMs": 300},
                     ],
@@ -2417,7 +2428,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                                 {
                                     "kind": "click",
                                     "locator": {"testId": "add-slot-btn", "scopeSelector": "#thread-composer"},
-                                    "settleMs": 30,
+                                    "settleMs": 0,
                                     "whenParam": "isFirst",
                                     "whenEquals": "false",
                                 },
