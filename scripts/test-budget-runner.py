@@ -51,6 +51,8 @@ HISTORY_UI = {
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
     UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
+    # The hidden tab uses its own test window, signing phone, and review image.
+    UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
 }
@@ -75,7 +77,11 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
-    # Both sign-in pages have private WebKit stores and disposable keys.
+    # These passkey fixtures own their views and keys. The footer records
+    # separate images from the phone approval sheet in the history process.
+    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
+    UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
+    UI + '.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate',
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
