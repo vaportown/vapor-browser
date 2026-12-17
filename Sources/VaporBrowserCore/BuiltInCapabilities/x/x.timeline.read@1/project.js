@@ -393,7 +393,7 @@ function walkInstructionEntries(instructions, state) {
     }
     if (Array.isArray(inst.moduleItems)) {
       for (const m of inst.moduleItems) {
-        entries.push({ content: m && m.item ? m.item : null });
+        entries.push({ content: m && m.item, promotedMetadata: m && m.promotedMetadata });
       }
     }
     for (const entry of entries) {
@@ -405,15 +405,16 @@ function walkInstructionEntries(instructions, state) {
       if (content.entryType === "TimelineTimelineCursor" || content.__typename === "TimelineTimelineCursor") {
         continue;
       }
+      const promoted = Boolean(entry.promotedMetadata || content.promotedMetadata);
       if (content.itemContent && typeof content.itemContent === "object") {
-        inspectItemContent(content.itemContent, Boolean(entry.promotedMetadata || content.promotedMetadata), state);
+        inspectItemContent(content.itemContent, promoted, state);
       }
       if (Array.isArray(content.items)) {
         for (const modItem of content.items) {
           const itemWrapper = modItem && modItem.item;
           const ic = itemWrapper && itemWrapper.itemContent;
           if (ic && typeof ic === "object") {
-            inspectItemContent(ic, Boolean(modItem.promotedMetadata || itemWrapper.promotedMetadata), state);
+            inspectItemContent(ic, promoted || Boolean(modItem.promotedMetadata || itemWrapper.promotedMetadata), state);
           }
         }
       }
@@ -432,7 +433,11 @@ function inspectItemContent(itemContent, parentPromoted, state) {
   if (parentPromoted || itemContent.promotedMetadata) return;
   const rawResult = itemContent.tweet_results && itemContent.tweet_results.result;
   const unwrapped = unwrapGraphQLTweetNode(rawResult);
-  if (!unwrapped) return;
+  if (!unwrapped) {
+    const node = rawResult && (rawResult.tweet || rawResult);
+    if (!node || !["TweetUnavailable", "TweetTombstone"].includes(node.__typename)) state.unreadableTweet = true;
+    return;
+  }
   if (state.seenIds.has(unwrapped.post.id)) return;
   state.seenIds.add(unwrapped.post.id);
   state.records.push(unwrapped);
@@ -633,6 +638,7 @@ export function transform(envelope) {
       for (const ex of matching) {
         walkInstructionEntries(ex.instructions, state);
       }
+      if (state.unreadableTweet && !state.records.length) return { ok: false, reason: "X returned posts in an unrecognized format." };
       return {
         ok: true,
         inspectedCount: state.inspectedCount,
@@ -657,6 +663,9 @@ export function transform(envelope) {
       }
       const balanced = interleaveRecords(forYouState.records, followingState.records);
       const merged = interleaveRecords(balanced, otherState.records);
+      if (!merged.length && (forYouState.unreadableTweet || followingState.unreadableTweet || otherState.unreadableTweet)) {
+        return { ok: false, reason: "X returned posts in an unrecognized format." };
+      }
       const totalInspected = forYouState.inspectedCount + followingState.inspectedCount + otherState.inspectedCount;
       return {
         ok: true,
@@ -671,6 +680,7 @@ export function transform(envelope) {
     for (const ex of containerExchanges) {
       walkInstructionEntries(ex.instructions, state);
     }
+    if (state.unreadableTweet && !state.records.length) return { ok: false, reason: "X returned posts in an unrecognized format." };
     return {
       ok: true,
       inspectedCount: state.inspectedCount,

@@ -63,39 +63,31 @@ export function transform(envelope) {
     const postCount = posts.length;
     const composerError = String(dom.composerError || '').trim();
     const toastText = String(dom.toastText || '').trim();
-    const sent = /^your posts? (?:was|were) sent\b/i.test(toastText);
+    const sent = /^your posts were sent(?:[.!]?\s+view(?: posts?)?)?[.!]?$/i.test(toastText);
     const viewer = String(dom.viewerHandle || '').trim().toLowerCase();
-    const own = String(dom.matchingPermalink || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)$/i);
-    const ownPost = own && own[1].toLowerCase() === viewer && own[2] === dom.matchingArticleId
-      && dom.matchingSnippet && dom.matchingSnippet === String(posts[0] || '').trim();
-    const toast = sent && String(dom.toastStatusUrl || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
-    const status = toast || (ownPost ? own : null);
+    const status = sent && String(dom.toastStatusUrl || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
     const modalStillOpen = dom.modalStillOpen === true;
 
     if (composerError) {
-      if (!modalStillOpen && (sent || ownPost)) {
-        return {
-          status: 'unknown',
-          output: null,
-          reason: 'Conflicting signals after thread dispatch: error toast "' + composerError + '" alongside a post match.'
-        };
+      // A transport error can arrive after the server accepted a thread.
+      if (modalStillOpen && !sent && /^Whoops[!.]? You already said that[.!]?$/i.test(composerError)) {
+        return { status: 'absent', output: null, reason: 'X rejected the thread: ' + composerError };
       }
-      return {
-        status: 'absent',
-        output: null,
-        reason: 'X rejected the thread: ' + composerError
-      };
+      return { status: 'unknown', output: null, reason: 'X could not confirm thread submission. ' + composerError };
     }
 
     if (modalStillOpen) {
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
         reason: 'X thread composer modal remained open after clicking Post all.'
       };
     }
 
-    if (dom.modalStillOpen === false && (sent || ownPost)) {
+    if (status && viewer && status[1].toLowerCase() !== viewer) {
+      return { status: 'unknown', output: null, reason: 'The confirmation link belongs to another X profile.' };
+    }
+    if (dom.modalStillOpen === false && sent) {
       return {
         status: 'applied',
         output: {
@@ -110,7 +102,7 @@ export function transform(envelope) {
     return {
       status: 'unknown',
       output: null,
-      reason: 'X thread composer closed, but neither a confirmation toast nor a matching timeline post was observed.'
+      reason: 'X did not confirm publishing the thread.'
     };
   }
 

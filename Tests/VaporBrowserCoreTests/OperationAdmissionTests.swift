@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
+import os
+import SQLite3
 import XCTest
 @testable import VaporBrowserCore
 
@@ -51,6 +53,120 @@ final class OperationAdmissionTests: XCTestCase {
                          expectedSubject: String? = nil, recover: Bool = false) -> CapabilityRunRequest {
         CapabilityRunRequest(key: String(repeating: key, count: 64), capability: package.manifest.id,
                              profile: profile, expectedSubject: expectedSubject, recover: recover)
+    }
+
+    private func interruptHealthWrite(at url: URL) throws -> HistorySQLite {
+        let database = try HistorySQLite(at: url)
+        try database.run("CREATE TABLE observed(state TEXT, deadline INTEGER)")
+        for event in ["INSERT", "UPDATE"] {
+            try database.run("""
+                CREATE TRIGGER observe_\(event) AFTER \(event) ON site_capability_receipts
+                WHEN NEW.state != 'running' BEGIN
+                    INSERT INTO observed SELECT NEW.state, MIN(deadline) FROM site_operation_limits;
+                END
+                """)
+        }
+        try database.run("""
+            CREATE TRIGGER interrupt_sample BEFORE INSERT ON site_operation_samples
+            BEGIN SELECT RAISE(ABORT, 'stop before health commit'); END
+            """)
+        return database
+    }
+
+    private func checkStop(
+        _ database: HistorySQLite, state: CapabilityReceiptState?, deadline: Int64,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        if let state {
+            let saved = try database.rows("SELECT deadline FROM observed WHERE state=?", [.text(state.rawValue)]) {
+                $0.number(0)
+            }
+            XCTAssertEqual(saved, [deadline], file: file, line: line)
+        }
+        let limits = try database.rows("SELECT deadline, cooldown, failures FROM site_operation_limits") {
+            [$0.number(0), $0.number(1), $0.number(2)]
+        }
+        XCTAssertEqual(Set(limits), [[deadline, 1, 0]], file: file, line: line)
+    }
+
+    func testReturnedReadStopsSurviveHealthRollbackAndPrecedeTheReceipt() async throws {
+        for state in [CapabilityReceiptState.handoffRequired, .ok, .failed] {
+            let root = try workspace()
+            let url = root.appendingPathComponent("history.sqlite")
+            let database = try interruptHealthWrite(at: url)
+            let package = try readPackage(tool: "list")
+            let store = SiteCapabilityStore(
+                capabilitiesRootURL: root.appendingPathComponent("caps"),
+                historyStore: BrowserHistoryStore(databaseURL: url), builtInPackages: [package],
+                pacing: .standard, transformEvaluator: { _, _ in .null }, clock: { 10_000 }
+            )
+            let browser = driver()
+            if state == .handoffRequired {
+                await browser.setSnapshot(ViewerSubjectSnapshot(origin: origin, url: origin, signedOut: true))
+            } else if state == .ok {
+                await browser.configureReadFaults(
+                    webMcpOutcome: .value(.object(["availability": .string("needs_sign_in")])),
+                    networkTapExchanges: [], warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "", body: ""),
+                    uiMacroSlice: .null
+                )
+            }
+            let read = request(package, key: "a")
+            do {
+                _ = try await store.run(request: read, driver: browser)
+                XCTFail("The health transaction should fail")
+            } catch BrowserHistoryError.storage(SQLITE_CONSTRAINT) {}
+            let replay = try await store.run(request: read, driver: browser)
+            XCTAssertEqual(replay.state, state)
+            if state == .failed { XCTAssertEqual(replay.reason, "all_eligible_rungs_failed") }
+            try checkStop(database, state: state, deadline: 70_000)
+        }
+    }
+
+    func testSuccessfulReadOnlyUpdatesEachAdmissionDeadlineOnce() async throws {
+        let root = try workspace()
+        let url = root.appendingPathComponent("history.sqlite")
+        let database = try HistorySQLite(at: url)
+        try database.run("CREATE TABLE changes_to_limits(scope TEXT)")
+        try database.run("""
+            CREATE TRIGGER count_updates AFTER UPDATE ON site_operation_limits
+            BEGIN INSERT INTO changes_to_limits VALUES(NEW.scope); END
+            """)
+        let package = try readPackage()
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: root.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: url), builtInPackages: [package],
+            pacing: .standard, transformEvaluator: Self.evaluator, clock: { 10_000 }
+        )
+        let read = request(package, key: "a")
+        let browser = driver()
+        let receipt = try await store.run(request: read, driver: browser)
+        XCTAssertEqual(receipt.state, .ok)
+        let replay = try await store.run(request: read, driver: browser)
+        XCTAssertEqual(replay, receipt)
+        let writes = try database.rows("SELECT COUNT(*) FROM changes_to_limits GROUP BY scope") { $0.number(0) }
+        XCTAssertEqual(writes, [1, 1])
+        let report = try await store.health(profile: "work")
+        XCTAssertEqual(report.map(\.observations), [1])
+        XCTAssertNil(report.first?.cooldownUntilMs)
+    }
+
+    func testCaptureStopSurvivesHealthRollback() async throws {
+        let root = try workspace()
+        let url = root.appendingPathComponent("history.sqlite")
+        let database = try interruptHealthWrite(at: url)
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: root.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: url), builtInPackages: [],
+            pacing: .standard, clock: { 10_000 }
+        )
+        let stop = try XCTUnwrap(CapabilityHTTPStop(status: 429, retryAfterMs: 95_000))
+        do {
+            try await store.withCaptureScroll(profile: "work", origin: origin, capability: readPackage().manifest.id) {
+                throw stop
+            }
+            XCTFail("The health transaction should fail")
+        } catch BrowserHistoryError.storage(SQLITE_CONSTRAINT) {}
+        try checkStop(database, state: nil, deadline: 105_000)
     }
 
     func testThrottledNetworkResponseStopsBeforeProjectionOrFallback() async throws {
@@ -355,7 +471,11 @@ final class OperationAdmissionTests: XCTestCase {
         XCTAssertEqual(counters.warmFetchCalls, 0)
     }
 
-    private func writeSetup() throws -> (CapabilityPackage, SiteCapabilityStore) {
+    private func writeSetup(
+        pacing: CapabilityPacing = .testing,
+        databaseURL: URL? = nil, readback: String = "applied",
+        clock: @escaping @Sendable () -> UInt64 = { SiteCapabilityStore.currentTimeMs() }
+    ) throws -> (CapabilityPackage, SiteCapabilityStore) {
         let package = try CapabilityPackage(
             manifest: CapabilityManifest(
                 id: CapabilityId(validating: "example.post.create@1"), summary: "Create one post.",
@@ -370,15 +490,51 @@ final class OperationAdmissionTests: XCTestCase {
         let root = try workspace()
         let store = SiteCapabilityStore(
             capabilitiesRootURL: root.appendingPathComponent("caps"),
-            historyStore: BrowserHistoryStore(databaseURL: root.appendingPathComponent("history.sqlite")),
-            builtInPackages: [package], pacing: .testing, transformEvaluator: { _, payload in
+            historyStore: BrowserHistoryStore(databaseURL: databaseURL ?? root.appendingPathComponent("history.sqlite")),
+            builtInPackages: [package], pacing: pacing, transformEvaluator: { _, payload in
                 if payload["mode"] == .string("build_fetch") {
                     return .object(["path": .string("/submit"), "method": .string("POST")])
                 }
-                return .object(["status": .string("applied")])
-            }
+                return .object(["status": .string(readback)])
+            }, clock: clock
         )
         return (package, store)
+    }
+
+    func testWriteStopsSurviveHealthRollbackAndPrecedeTheReceipt() async throws {
+        for handoff in [true, false] {
+            let url = try workspace().appendingPathComponent("history.sqlite")
+            let time = OSAllocatedUnfairLock(initialState: UInt64(10_000))
+            let (package, store) = try writeSetup(
+                pacing: .standard, databaseURL: url, readback: "absent", clock: { time.withLock { $0 } }
+            )
+            let browser = driver()
+            let prepare = CapabilityPrepareRequest(
+                key: String(repeating: "a", count: 64), capability: package.manifest.id, profile: "work"
+            )
+            var confirmation: CapabilityConfirmRequest?
+            if handoff {
+                await browser.setSnapshot(ViewerSubjectSnapshot(origin: origin, url: origin, signedOut: true))
+            } else {
+                let plan = try await store.prepare(request: prepare, driver: browser)
+                confirmation = CapabilityConfirmRequest(
+                    planId: try XCTUnwrap(plan.planId), approve: true, promptInWindow: false
+                )
+                time.withLock { $0 += 2_000 }
+            }
+            let database = try interruptHealthWrite(at: url)
+            do {
+                if let confirmation {
+                    _ = try await store.confirm(request: confirmation, driver: browser)
+                } else {
+                    _ = try await store.prepare(request: prepare, driver: browser)
+                }
+                XCTFail("The health transaction should fail")
+            } catch BrowserHistoryError.storage(SQLITE_CONSTRAINT) {}
+            let replay = try await store.prepare(request: prepare, driver: browser)
+            XCTAssertEqual(replay.reason, handoff ? "signed_out" : "readback_absent")
+            try checkStop(database, state: replay.state, deadline: handoff ? 70_000 : 42_000)
+        }
     }
 
     func testReplacementDuringReviewCannotDispatchThePreviousWrite() async throws {
@@ -456,6 +612,32 @@ final class OperationAdmissionTests: XCTestCase {
         XCTAssertEqual(row.attempts, 1)
         XCTAssertEqual(row.successRate, 0)
         XCTAssertEqual(row.observations, 3)
+    }
+
+    func testUnknownWriteKeepsItsMinimumWaitAcrossServiceErrors() async throws {
+        for (status, delay, wait) in [(503, nil, 60_000), (408, nil, 60_000), (403, nil, 60_000),
+                                     (503, UInt64(105_000), 105_000)] {
+            let time = OSAllocatedUnfairLock(initialState: UInt64(1_000))
+            let (package, store) = try writeSetup(pacing: .standard, clock: { time.withLock { $0 } })
+            let browser = driver()
+            let plan = try await store.prepare(
+                request: CapabilityPrepareRequest(key: String(repeating: "a", count: 64),
+                                                  capability: package.manifest.id, profile: "work"),
+                driver: browser
+            )
+            time.withLock { $0 += 2_000 }
+            let stop = try XCTUnwrap(CapabilityHTTPStop(status: status, retryAfterMs: delay))
+            await browser.setWarmFetchHook { throw stop }
+            let confirmation = CapabilityConfirmRequest(planId: try XCTUnwrap(plan.planId), approve: true, promptInWindow: false)
+            let result = try await store.confirm(request: confirmation, driver: browser)
+            XCTAssertEqual(result.state, .unknown)
+            XCTAssertEqual(result.reason, stop.reason)
+            let rows = try await store.health(profile: "work")
+            let row = try XCTUnwrap(rows.first { $0.phase == .confirm })
+            XCTAssertEqual(row.retryAfterMs, UInt64(wait), "HTTP \(status)")
+            XCTAssertEqual(row.attempts, 1)
+            XCTAssertEqual(row.successRate, 0)
+        }
     }
 
     func testWrite429KeepsTheFenceAndSkipsReadbackAndFallback() async throws {

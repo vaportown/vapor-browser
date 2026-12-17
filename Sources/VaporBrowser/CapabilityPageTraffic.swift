@@ -56,7 +56,7 @@ final class CapabilityPageTraffic {
         // Respect explicit throttles even during initial load. For other status
         // codes ignore unrelated background traffic from before the operation.
         var refusals: [CapabilityHTTPStop] = []
-        var rejected = Set<UInt64>()
+        var rejectedThrough: UInt64?
         for item in tab.networkTapExchanges where item.sequence > inspectedThrough {
             inspectedThrough = item.sequence
             let relevant = matches?(item) == true || (firstActionSequence.map { item.sequence >= $0 } == true
@@ -64,15 +64,62 @@ final class CapabilityPageTraffic {
             guard relevant || item.status == 429 || item.retryAfterMs != nil,
                   let stop = CapabilityHTTPStop.response(item) else { continue }
             refusals.append(stop)
-            rejected.insert(item.sequence)
+            rejectedThrough = item.sequence
         }
-        if let stop = CapabilityHTTPStop.strongestStop(refusals), let last = rejected.max() {
-            // Consume the refusal and stale results for this API. Keep other
-            // endpoints' evidence for the next operation on a reused tab.
-            tab.networkTapExchanges.removeAll {
-                rejected.contains($0.sequence) || ($0.sequence <= last && matches?($0) == true)
-            }
+        if let stop = CapabilityHTTPStop.strongestStop(refusals), let last = rejectedThrough {
+            // A throttle can arrive before the operation declares its endpoints.
+            // A reused tab must not return a response from before that refusal.
+            tab.networkTapExchanges.removeAll { $0.sequence <= last }
             throw stop
+        }
+    }
+
+    /// A single callback in the operation's isolated world spaces each request or
+    /// click against native actions too. Keep the original error if the script
+    /// catches the rejection or WebKit reports a generic JavaScript exception.
+    @MainActor
+    final class PageActions: NSObject, WKScriptMessageHandlerWithReply {
+        let name = "vaporAction" + UUID().uuidString
+        let world = WKContentWorld.world(name: WebKitCapabilityDriver.isolatedWorldName)
+        private let tab: TabHandle
+        private let traffic: CapabilityPageTraffic
+        private var pending: Task<Void, Never>?
+        private var closed = false
+        private(set) var failure: (any Error)?
+
+        init(_ tab: TabHandle, traffic: CapabilityPageTraffic) {
+            self.tab = tab
+            self.traffic = traffic
+            super.init()
+            tab.webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: world, name: name)
+        }
+
+        func close() {
+            closed = true
+            pending?.cancel()
+            tab.webView.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: world)
+        }
+
+        func userContentController(
+            _ controller: WKUserContentController, didReceive message: WKScriptMessage,
+            replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
+        ) {
+            guard !closed, failure == nil, pending == nil, message.frameInfo.isMainFrame,
+                  message.webView === tab.webView, message.name == name else {
+                replyHandler(nil, "The page action is unavailable.")
+                return
+            }
+            pending = Task { @MainActor in
+                defer { self.pending = nil }
+                do {
+                    try await self.traffic.beforeAction(on: self.tab)
+                    try Task.checkCancellation()
+                    replyHandler(true, nil)
+                } catch {
+                    self.failure = error
+                    replyHandler(nil, "The page action stopped.")
+                }
+            }
         }
     }
 
@@ -83,6 +130,7 @@ final class CapabilityPageTraffic {
         let codes = String(decoding: try JSONEncoder().encode(CapabilityHTTPStop.providerCodes), as: UTF8.self)
         return #"""
         const send = globalThis.fetch.bind(globalThis);
+        const beforePageAction = () => globalThis.webkit.messageHandlers[actionChannel].postMessage(null);
         const codes = \#(codes);
         const errorCode = value => {
           if (Number.isInteger(value) &&
@@ -122,15 +170,11 @@ final class CapabilityPageTraffic {
           try { return applicationError(JSON.parse(text + decoder.decode())); }
           catch (_) { return 0; }
         };
-        let pending = Promise.resolve(), refusal = null, last = null;
+        let pending = Promise.resolve(), refusal = null;
         const queuedFetch = (...args) => {
           const current = pending.then(async () => {
             if (refusal) throw new Error('Provider paused requests.');
-            if (last !== null) {
-              const wait = last + 500 - performance.now();
-              if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-            }
-            last = performance.now();
+            await beforePageAction();
             const signal = args[1]?.signal || args[0]?.signal || AbortSignal.timeout(15_000);
             let response, status;
             try {

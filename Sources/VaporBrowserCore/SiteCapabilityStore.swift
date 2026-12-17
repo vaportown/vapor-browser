@@ -422,26 +422,19 @@ public actor SiteCapabilityStore {
     // MARK: - Capability catalog and local repairs
 
     public func list(domain: String? = nil, archetype: String? = nil) throws -> [CapabilitySummary] {
-        var merged = builtInPackagesById
-        for userPackage in try loadAllUserPackages() {
-            merged[userPackage.manifest.id] = userPackage
-        }
-
         let normalizedFilter = domain?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+        var merged = builtInPackagesById
+        for userPackage in try loadAllUserPackages(domain: normalizedFilter) {
+            merged[userPackage.manifest.id] = userPackage
+        }
         let normalizedArchetype = archetype?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         let filtered = merged.values.filter { package in
-            if let filter = normalizedFilter, !filter.isEmpty {
-                let matchesDomain = package.manifest.id.domain == filter
-                    || package.manifest.allowedOrigins.contains { origin in
-                        Self.originMatchesDomain(origin, filter: filter)
-                    }
-                if !matchesDomain {
-                    return false
-                }
+            if let filter = normalizedFilter, !filter.isEmpty, !Self.matchesDomain(package.manifest, filter: filter) {
+                return false
             }
             if let archFilter = normalizedArchetype, !archFilter.isEmpty {
                 guard let pkgArch = package.manifest.archetype?.lowercased() else {
@@ -554,9 +547,8 @@ public actor SiteCapabilityStore {
         let validatedAttachments = try CapabilityAttachment.validateBatch(request.attachments)
         let attachmentDigests = validatedAttachments.map(\.digest)
         // Recovery verifies the original request even after a projector repair changed its revision.
-        let revision = request.recover
-            ? try await historyStore.capabilityReceiptRevision(key: request.key) ?? package.revisionDigest
-            : package.revisionDigest
+        let stored = request.recover ? try await historyStore.capabilityRecoveryRecord(key: request.key) : nil
+        let revision = stored?.receipt.revisionDigest ?? package.revisionDigest
         let signature = try Self.requestSignature(
             capability: manifest.id,
             revisionDigest: revision,
@@ -572,23 +564,25 @@ public actor SiteCapabilityStore {
             )
         }
 
-        if manifest.safety == .writeConfirmed {
-            if request.recover {
-                if let existing = try await historyStore.lookupCapabilityReceipt(
-                    key: request.key,
-                    signature: signature
-                ) {
-                    return existing
-                }
-                return CapabilityReceipt(
-                    key: request.key,
-                    capability: manifest.id,
-                    revisionDigest: package.revisionDigest,
-                    profile: normalizedProfile,
-                    origin: primaryOrigin,
-                    state: .missing
-                )
-            }
+        // Before 0.13 a request with --subject had the same digest as one
+        // without it. Only return a saved result whose observed viewer matches.
+        // Never rebind a key, change a write plan, or start work on this path.
+        if let stored, stored.signature != signature {
+            let receipt = stored.receipt
+            guard let expected = request.expectedSubject,
+                  receipt.key == request.key, receipt.capability == manifest.id, receipt.profile == normalizedProfile,
+                  receipt.state != .running, receipt.state != .handoffRequired,
+                  receipt.reason != "origin_mismatch", receipt.reason != "subject_mismatch",
+                  Self.matchesExpectedSubject(expected: expected, subject: receipt.subject, handle: receipt.handle),
+                  stored.signature == (try Self.requestSignature(
+                    capability: manifest.id, revisionDigest: revision, profile: normalizedProfile,
+                    params: resolvedParams, attachments: attachmentDigests
+                  ))
+            else { throw SiteCapabilityProblem("Receipt key is already bound to a different capability request.") }
+            return receipt
+        }
+
+        if manifest.safety == .writeConfirmed && !request.recover {
             return try await prepare(
                 request: CapabilityPrepareRequest(
                     key: request.key,
@@ -604,9 +598,11 @@ public actor SiteCapabilityStore {
             )
         }
 
-        let prior = try await historyStore.lookupCapabilityReceipt(key: request.key, signature: signature)
+        let prior = request.recover
+            ? stored?.receipt
+            : try await historyStore.lookupCapabilityReceipt(key: request.key, signature: signature)
         if let prior {
-            if !request.recover || prior.state != .running { return prior }
+            if manifest.safety == .writeConfirmed || !request.recover || prior.state != .running { return prior }
         } else if request.recover {
             return CapabilityReceipt(
                 key: request.key, capability: manifest.id, revisionDigest: revision,
@@ -653,7 +649,7 @@ public actor SiteCapabilityStore {
                         reason: stop?.reason ?? "driver_error", retryAfterMs: stop?.retryAfterMs
                     )
                     return try await self.historyStore.finishCapabilityRead(
-                        key: request.key, signature: signature, receipt: failed
+                        failed, signature: signature, permit: permit, nowMs: self.clock()
                     )
                 }
             ) { tabId in
@@ -666,6 +662,7 @@ public actor SiteCapabilityStore {
                 let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
                 let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
                 if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
+                    try await historyStore.reserveStop(permit, outcome: .signIn, retryAfterMs: nil, nowMs: clock())
                     let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                     let handoffId = try await driver.requestHumanHandoff(
                         tabId: tabId,
@@ -685,9 +682,7 @@ public actor SiteCapabilityStore {
                         reason: "signed_out"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: handoffReceipt
+                        handoffReceipt, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
@@ -704,15 +699,13 @@ public actor SiteCapabilityStore {
                         reason: "origin_mismatch"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: mismatch
+                        mismatch, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
                 if let expected = request.expectedSubject,
                    !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+                   !Self.matchesExpectedSubject(expected: expected, subject: snapshot.subject, handle: snapshot.handle)
                 {
                     let subjectMismatch = CapabilityReceipt(
                         key: request.key,
@@ -726,9 +719,7 @@ public actor SiteCapabilityStore {
                         reason: "subject_mismatch"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: subjectMismatch
+                        subjectMismatch, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
@@ -774,9 +765,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.webMCP)
@@ -876,9 +865,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.networkTap)
@@ -929,7 +916,7 @@ public actor SiteCapabilityStore {
                                     state: .failed, degradedFrom: degradedFrom, reason: "unsafe_read_method"
                                 )
                                 return try await historyStore.finishCapabilityRead(
-                                    key: request.key, signature: signature, receipt: blocked
+                                    blocked, signature: signature, permit: permit, nowMs: clock()
                                 )
                             }
                             let response = try await driver.executeWarmFetch(
@@ -984,9 +971,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.warmFetch)
@@ -1017,7 +1002,7 @@ public actor SiteCapabilityStore {
                                     handle: snapshot.handle, state: .failed, reason: "subject_mismatch"
                                 )
                                 return try await historyStore.finishCapabilityRead(
-                                    key: request.key, signature: signature, receipt: receipt
+                                    receipt, signature: signature, permit: permit, nowMs: clock()
                                 )
                             }
                         }
@@ -1050,9 +1035,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.uiMacro)
@@ -1074,9 +1057,7 @@ public actor SiteCapabilityStore {
                     reason: reason
                 )
                 return try await historyStore.finishCapabilityRead(
-                    key: request.key,
-                    signature: signature,
-                    receipt: failedReceipt
+                    failedReceipt, signature: signature, permit: permit, nowMs: clock()
                 )
             }
         }
@@ -1154,6 +1135,7 @@ public actor SiteCapabilityStore {
             let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
             let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
             if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
+                try await historyStore.reserveStop(permit, outcome: .signIn, retryAfterMs: nil, nowMs: clock())
                 let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                 let handoffId = try await driver.requestHumanHandoff(
                     tabId: tabId,
@@ -1200,7 +1182,7 @@ public actor SiteCapabilityStore {
 
             if let expected = request.expectedSubject,
                !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+               !Self.matchesExpectedSubject(expected: expected, subject: snapshot.subject, handle: snapshot.handle)
             {
                 let receipt = CapabilityReceipt(
                     key: request.key,
@@ -1419,6 +1401,7 @@ public actor SiteCapabilityStore {
                     attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 let reconciled = try await historyStore.reconcileCapabilityWrite(
+                    permit: permit,
                     plan: stored.plan,
                     liveScope: liveScope,
                     evidence: evidence,
@@ -1738,6 +1721,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .applied,
@@ -1764,6 +1748,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .definitivelyAbsent,
@@ -1772,6 +1757,7 @@ public actor SiteCapabilityStore {
                     )
 
                 case .unknown:
+                    try await historyStore.reserveStop(permit, outcome: .unknown, retryAfterMs: nil, nowMs: clock())
                     let unknownReceipt = CapabilityReceipt(
                         key: stored.receipt.key,
                         capability: manifest.id,
@@ -1790,6 +1776,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .unknown,
@@ -1805,7 +1792,9 @@ public actor SiteCapabilityStore {
                 let settleNowMs = nowMs ?? clock()
                 let stop = error as? CapabilityHTTPStop
                 try await historyStore.reserveStop(
-                    permit, outcome: stop.map { CapabilityOutcome.classify($0) } ?? .unknown,
+                    // The action may have reached the provider. Keep the longer
+                    // uncertainty delay even if the service reports a shorter outage.
+                    permit, outcome: .unknown,
                     retryAfterMs: stop?.retryAfterMs, nowMs: clock()
                 )
                 let indeterminateReceipt = CapabilityReceipt(
@@ -1827,6 +1816,7 @@ public actor SiteCapabilityStore {
                     attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 return try await historyStore.reconcileCapabilityWrite(
+                    permit: permit,
                     plan: stored.plan,
                     liveScope: activeScope,
                     evidence: .unknown,
@@ -2312,7 +2302,31 @@ public actor SiteCapabilityStore {
         return try localState(directory).package(id: id, bundled: builtInPackagesById[id])
     }
 
-    private func loadAllUserPackages() throws -> [CapabilityPackage] {
+    private static func matchesDomain(_ manifest: CapabilityManifest, filter: String) -> Bool {
+        manifest.id.domain == filter || manifest.allowedOrigins.contains { originMatchesDomain($0, filter: filter) }
+    }
+
+    /// An alias can use a different domain in its ID. Consult blocked files only
+    /// to report the original failure, never to select or execute a package.
+    private func blockedPackageMatches(_ id: CapabilityId, domain: String, root: URL) -> Bool {
+        if id.domain == domain { return true }
+        if let shipped = builtInPackagesById[id], Self.matchesDomain(shipped.manifest, filter: domain) { return true }
+        guard let directory = try? CapabilityDirectory(root: root, id: id, writing: false) else { return false }
+        if let bytes = try? directory.read(CapabilityDirectory.active),
+           let saved = try? JSONDecoder().decode(CapabilityRepair.Snapshot.self, from: bytes) {
+            switch saved.selection {
+            case .personal(let package), .repaired(let package, _):
+                return package.manifest.id == id && Self.matchesDomain(package.manifest, filter: domain)
+            case .restored: return false
+            }
+        }
+        guard let bytes = try? directory.read("manifest.json"),
+              let manifest = try? JSONDecoder().decode(CapabilityManifest.self, from: bytes), manifest.id == id
+        else { return false }
+        return Self.matchesDomain(manifest, filter: domain)
+    }
+
+    private func loadAllUserPackages(domain: String?) throws -> [CapabilityPackage] {
         let fm = FileManager.default
         let rootURL = capabilitiesRootURL.standardizedFileURL
         guard fm.fileExists(atPath: rootURL.path) else {
@@ -2346,8 +2360,11 @@ public actor SiteCapabilityStore {
                 else {
                     continue
                 }
-                if let package = try loadUserPackageIfPresent(id: id) {
-                    loaded.append(package)
+                do {
+                    if let package = try loadUserPackageIfPresent(id: id) { loaded.append(package) }
+                } catch {
+                    guard let domain, !domain.isEmpty, !blockedPackageMatches(id, domain: domain, root: rootURL)
+                    else { throw error }
                 }
             }
         }
@@ -2841,12 +2858,13 @@ public actor SiteCapabilityStore {
 
     private nonisolated static func matchesExpectedSubject(
         expected: String,
-        snapshot: ViewerSubjectSnapshot
+        subject: String?,
+        handle: String?
     ) -> Bool {
         let trimmedExpected = expected.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedExpected.isEmpty else { return true }
+        guard !trimmedExpected.isEmpty else { return false }
 
-        if let subject = snapshot.subject?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let subject = subject?.trimmingCharacters(in: .whitespacesAndNewlines),
            !subject.isEmpty,
            trimmedExpected == subject
         {
@@ -2855,7 +2873,7 @@ public actor SiteCapabilityStore {
         let normalizedExpected = normalizeHandle(trimmedExpected)
         guard !normalizedExpected.isEmpty else { return false }
 
-        if let handle = snapshot.handle?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let handle = handle?.trimmingCharacters(in: .whitespacesAndNewlines),
            !handle.isEmpty,
            normalizeHandle(handle) == normalizedExpected
         {
@@ -3335,9 +3353,9 @@ extension BrowserHistoryStore {
         )
     }
 
-    func capabilityReceiptRevision(key: String) throws -> String? {
-        try db().rows("SELECT receipt_json FROM site_capability_receipts WHERE key=?", [.text(key)]) {
-            try Self.decodeCapabilityReceipt($0.string(0)).revisionDigest
+    fileprivate func capabilityRecoveryRecord(key: String) throws -> (signature: String, receipt: CapabilityReceipt)? {
+        try db().rows("SELECT signature, receipt_json FROM site_capability_receipts WHERE key=?", [.text(key)]) {
+            ($0.string(0), try Self.decodeCapabilityReceipt($0.string(1)))
         }.first
     }
 
@@ -3441,10 +3459,10 @@ extension BrowserHistoryStore {
     }
 
     func finishCapabilityRead(
-        key: String,
-        signature: String,
-        receipt: CapabilityReceipt
+        _ receipt: CapabilityReceipt, signature: String, permit: CapabilityPermit, nowMs: UInt64
     ) throws -> CapabilityReceipt {
+        try reserveStop(permit, outcome: .classify(receipt), retryAfterMs: receipt.retryAfterMs, nowMs: nowMs)
+        let key = receipt.key
         let db = try db()
         let encoded = try Self.encodeCapabilityReceipt(receipt)
         return try db.transaction {
@@ -3845,12 +3863,14 @@ extension BrowserHistoryStore {
     }
 
     func reconcileCapabilityWrite(
+        permit: CapabilityPermit,
         plan: EngramWritePlan,
         liveScope: EngramWriteScope,
         evidence: EngramReadback,
         receipt: CapabilityReceipt,
         nowMs: UInt64
     ) throws -> CapabilityReceipt {
+        try reserveStop(permit, outcome: .classify(receipt), retryAfterMs: receipt.retryAfterMs, nowMs: nowMs)
         let db = try db()
         let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
         let encodedReceipt = try Self.encodeCapabilityReceipt(receipt)

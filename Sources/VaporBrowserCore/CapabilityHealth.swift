@@ -379,19 +379,19 @@ extension BrowserHistoryStore {
         _ permit: CapabilityPermit, outcome: CapabilityOutcome, retryAfterMs: UInt64?, nowMs: UInt64
     ) throws {
         try checkOwner(permit)
-        guard !permit.deferred, !permit.stopReserved, permit.phase != .recover, permit.policy.enabled else { return }
+        guard !permit.deferred, !permit.stopReserved, permit.phase != .recover,
+              permit.policy.cooldown(outcome, failures: 1, retryAfterMs: retryAfterMs) > 0 else { return }
         let now = max(permit.latest, Int64(clamping: nowMs))
         let database = try db()
-        permit.stopReserved = try database.transaction {
+        try database.transaction {
             var limit = try database.operationLimit(permit.keys)
             let wait = permit.policy.cooldown(
                 outcome, failures: limit.failures(after: outcome), retryAfterMs: retryAfterMs
             )
-            guard wait > 0 else { return false }
             limit.extend(from: now, gap: permit.policy.gap(permit.phase), wait: wait)
             try database.save(limit, for: permit.keys, at: now, preserveFailures: true)
-            return true
         }
+        permit.stopReserved = true
         permit.latest = now
     }
 
@@ -403,16 +403,15 @@ extension BrowserHistoryStore {
         try checkOwner(permit)
         defer { permit.locks.removeAll() }
         guard !permit.deferred, permit.phase != .recover else { return }
+        // Capture can finish without a receipt. Its deadline must survive a failed sample too.
+        try reserveStop(permit, outcome: outcome, retryAfterMs: retryAfterMs, nowMs: nowMs)
         let now = max(permit.latest, Int64(clamping: nowMs))
         let database = try db()
         try database.transaction {
             if permit.policy.enabled {
                 var limit = try database.operationLimit(permit.keys)
                 limit.failures = limit.failures(after: outcome)
-                let wait = permit.stopReserved ? 0 : permit.policy.cooldown(
-                    outcome, failures: limit.failures, retryAfterMs: retryAfterMs
-                )
-                limit.extend(from: now, gap: permit.policy.gap(permit.phase), wait: wait)
+                limit.extend(from: now, gap: permit.policy.gap(permit.phase), wait: 0)
                 try database.save(limit, for: permit.keys, at: now)
             }
             try database.sample(permit, outcome: outcome, degraded: degraded, at: now)

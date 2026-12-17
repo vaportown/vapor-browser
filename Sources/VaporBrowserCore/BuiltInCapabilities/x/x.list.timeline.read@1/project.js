@@ -122,8 +122,7 @@ function unwrapTweetResult(raw) {
   return raw;
 }
 
-function normalizeGraphQLTweet(raw) {
-  const t = unwrapTweetResult(raw);
+function normalizeGraphQLTweet(t) {
   if (!t || typeof t !== 'object') return null;
   const legacy = t.legacy || {};
   const id = String(t.rest_id || legacy.id_str || '').trim();
@@ -218,6 +217,20 @@ export function transform(envelope) {
     let listName = null;
     const items = [];
     const seen = new Set();
+    let unreadableTweet = false;
+    const addPost = (item) => {
+      if (!item || item.promotedMetadata) return;
+      if (!item.tweet_results && item.itemType !== 'TimelineTweet' && item.__typename !== 'TimelineTweet') return;
+      const node = unwrapTweetResult(item.tweet_results);
+      if (node && ['TweetUnavailable', 'TweetTombstone'].includes(node.__typename)) return;
+      const post = normalizeGraphQLTweet(node);
+      if (!post) {
+        unreadableTweet = true;
+      } else if (!seen.has(post.id)) {
+        seen.add(post.id);
+        items.push(post);
+      }
+    };
 
     for (const ex of exchanges) {
       const body = ex && ex.body;
@@ -251,22 +264,12 @@ export function transform(envelope) {
             nextCursor = content.value.trim();
             continue;
           }
-          if (content.itemContent && content.itemContent.promotedMetadata) continue;
-          if (content.itemContent && content.itemContent.tweet_results) {
-            const norm = normalizeGraphQLTweet(content.itemContent.tweet_results);
-            if (norm && !seen.has(norm.id)) {
-              seen.add(norm.id);
-              items.push(norm);
-            }
-          } else if (Array.isArray(content.items)) {
+          if (entry.promotedMetadata || content.promotedMetadata) continue;
+          addPost(content.itemContent);
+          if (Array.isArray(content.items)) {
             for (const sub of content.items) {
-              const ic = sub && sub.item && sub.item.itemContent;
-              if (!ic || ic.promotedMetadata || !ic.tweet_results) continue;
-              const norm = normalizeGraphQLTweet(ic.tweet_results);
-              if (norm && !seen.has(norm.id)) {
-                seen.add(norm.id);
-                items.push(norm);
-              }
+              if (!sub || sub.promotedMetadata || !sub.item || sub.item.promotedMetadata) continue;
+              addPost(sub.item.itemContent);
             }
           }
         }
@@ -279,6 +282,7 @@ export function transform(envelope) {
       }
       return { ok: false, reason: 'schema_drift: Missing data.list.tweets_timeline.timeline.instructions.' };
     }
+    if (unreadableTweet && !items.length) return { ok: false, reason: 'X returned posts in an unrecognized format.' };
     const sliced = items.slice(0, maxItems);
     return {
       ok: true,

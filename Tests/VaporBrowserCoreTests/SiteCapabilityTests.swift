@@ -5143,7 +5143,7 @@ final class SiteCapabilityTests: XCTestCase {
                 ]),
                 expectOk: nil,
                 expectStatus: "unknown",
-                expectReasonSub: "neither a confirmation toast",
+                expectReasonSub: "X did not confirm publishing",
                 expectIntField: nil
             ),
             CaseItem(
@@ -5661,7 +5661,7 @@ final class SiteCapabilityTests: XCTestCase {
                 ]),
                 expectOk: nil,
                 expectStatus: "unknown",
-                expectReasonSub: "neither a confirmation toast",
+                expectReasonSub: "Bluesky did not confirm publishing",
                 expectCount: nil
             ),
             CaseItem(
@@ -5730,7 +5730,7 @@ final class SiteCapabilityTests: XCTestCase {
                 expectCount: nil
             ),
             CaseItem(
-                label: "delete_modal_still_open_is_absent",
+                label: "delete_open_modal_needs_reconciliation",
                 module: deleteCap.moduleSource,
                 input: .object([
                     "mode": .string("verify_readback"),
@@ -5738,7 +5738,7 @@ final class SiteCapabilityTests: XCTestCase {
                     "payload": .object(["domReadback": .object(["onBskyOrigin": .bool(true), "confirmModalOpen": .bool(true), "anchorStillVisible": .bool(true), "deletedToast": .bool(false), "errorToast": .string("")])]),
                 ]),
                 expectOk: nil,
-                expectStatus: "absent",
+                expectStatus: "unknown",
                 expectReasonSub: "confirmation modal remained open",
                 expectCount: nil
             ),
@@ -5752,7 +5752,7 @@ final class SiteCapabilityTests: XCTestCase {
                 ]),
                 expectOk: nil,
                 expectStatus: "unknown",
-                expectReasonSub: "neither a confirmation toast",
+                expectReasonSub: "Bluesky did not confirm publishing",
                 expectCount: nil
             ),
             CaseItem(

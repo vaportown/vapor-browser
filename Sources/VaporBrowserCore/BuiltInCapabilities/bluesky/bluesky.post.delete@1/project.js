@@ -92,7 +92,7 @@ export function transform(envelope) {
       && dom.anchorStillVisible === false && dom.deletedToast === true;
 
     if (errorToast) {
-      if (positive) {
+      if (dom.deletedToast === true || /\bpost deleted\b/i.test(errorToast)) {
         return {
           status: "unknown",
           output: null,
@@ -100,14 +100,14 @@ export function transform(envelope) {
         };
       }
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
-        reason: "Bluesky rejected post deletion: " + errorToast
+        reason: "Bluesky could not confirm post deletion. " + errorToast
       };
     }
     if (confirmModalOpen) {
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
         reason: "Bluesky delete confirmation modal remained open."
       };

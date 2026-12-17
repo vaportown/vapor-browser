@@ -243,6 +243,10 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
     public let handleSelector: String?
     /// Optional attribute on `handleSelector` (for example `href`); when nil, reads trimmed `textContent`.
     public let handleAttribute: String?
+    /// A single element carrying the signed-in account ID, independent of the display handle.
+    public let viewerIdSelector: String?
+    /// The account ID comes from this attribute on the matched element.
+    public let viewerIdAttribute: String?
     /// CSS selector whose presence indicates a signed-out page or login wall.
     public let signedOutSelector: String?
     /// Optional SSO or authentication origins (for example `https://accounts.google.com`) that confirm signed-out state when redirected to.
@@ -252,18 +256,23 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         cookieName: String? = nil,
         handleSelector: String? = nil,
         handleAttribute: String? = nil,
+        viewerIdSelector: String? = nil,
+        viewerIdAttribute: String? = nil,
         signedOutSelector: String? = nil,
         signedOutOrigins: [String] = []
     ) {
         self.cookieName = cookieName
         self.handleSelector = handleSelector
         self.handleAttribute = handleAttribute
+        self.viewerIdSelector = viewerIdSelector
+        self.viewerIdAttribute = viewerIdAttribute
         self.signedOutSelector = signedOutSelector
         self.signedOutOrigins = signedOutOrigins
     }
 
     private enum CodingKeys: String, CodingKey {
-        case cookieName, handleSelector, handleAttribute, signedOutSelector, signedOutOrigins
+        case cookieName, handleSelector, handleAttribute, viewerIdSelector, viewerIdAttribute
+        case signedOutSelector, signedOutOrigins
     }
 
     public init(from decoder: Decoder) throws {
@@ -271,6 +280,8 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         self.cookieName = try c.decodeIfPresent(String.self, forKey: .cookieName)
         self.handleSelector = try c.decodeIfPresent(String.self, forKey: .handleSelector)
         self.handleAttribute = try c.decodeIfPresent(String.self, forKey: .handleAttribute)
+        self.viewerIdSelector = try c.decodeIfPresent(String.self, forKey: .viewerIdSelector)
+        self.viewerIdAttribute = try c.decodeIfPresent(String.self, forKey: .viewerIdAttribute)
         self.signedOutSelector = try c.decodeIfPresent(String.self, forKey: .signedOutSelector)
         self.signedOutOrigins = try c.decodeIfPresent([String].self, forKey: .signedOutOrigins) ?? []
     }
@@ -886,6 +897,18 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             }
         }
         if let subjectProbe {
+            if subjectProbe.viewerIdSelector != nil || subjectProbe.viewerIdAttribute != nil {
+                guard subjectProbe.cookieName == nil else {
+                    throw SiteCapabilityProblem("Choose either a viewer ID or a cookie to identify the account on '\(id)'.")
+                }
+                guard let selector = subjectProbe.viewerIdSelector, selector.utf8.count <= 1_024,
+                      !selector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      selector.rangeOfCharacter(from: .controlCharacters) == nil,
+                      let attribute = subjectProbe.viewerIdAttribute, attribute.utf8.count <= 128,
+                      attribute.range(of: #"^[A-Za-z_][A-Za-z0-9_.:-]*\z"#, options: .regularExpression) != nil else {
+                    throw SiteCapabilityProblem("Set viewerIdSelector to a CSS selector of up to 1024 bytes and viewerIdAttribute to an attribute name of up to 128 bytes on '\(id)'.")
+                }
+            }
             guard subjectProbe.signedOutOrigins.count <= 8 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-origin signedOutOrigins ceiling.")
             }

@@ -134,6 +134,83 @@ final class ProviderFixtureCoverageTests: XCTestCase {
         }
     }
 
+    func testUnreadableTweetResultsDoNotCountAsEmptyTimelines() throws {
+        let ids = ["timeline", "profile", "search", "notifications", "bookmarks", "list.timeline"]
+        let broken: JSONValue = .object([
+            "itemType": .string("TimelineTweet"), "tweet_results": .object(["changed": .bool(true)]),
+        ])
+        let incomplete: JSONValue = .object([
+            "itemType": .string("TimelineTweet"), "tweet_results": .object([
+                "result": .object(["changed": .bool(true)]),
+            ]),
+        ])
+        let cursor: JSONValue = .object([
+            "entryType": .string("TimelineTimelineCursor"), "cursorType": .string("Bottom"), "value": .string("123"),
+        ])
+        let promoted: JSONValue = .object([
+            "itemType": .string("TimelineTweet"), "promotedMetadata": .object([:]),
+            "tweet_results": .object(["changed": .bool(true)]),
+        ])
+        let promotedModule: JSONValue = .object([
+            "entryType": .string("TimelineTimelineModule"), "promotedMetadata": .object([:]),
+            "items": .array([.object(["item": .object(["itemContent": broken])])]),
+        ])
+        func hidden(_ type: String) -> JSONValue {
+            .object(["itemType": .string("TimelineTweet"), "tweet_results": .object([
+                "result": .object(["__typename": .string(type)]),
+            ])])
+        }
+        func replacingItems(in value: JSONValue, with item: JSONValue) -> JSONValue {
+            switch value {
+            case .object(var fields):
+                if fields["itemContent"] != nil {
+                    if item["entryType"] != nil { return item }
+                    fields["itemContent"] = item
+                    return .object(fields)
+                }
+                return .object(fields.mapValues { replacingItems(in: $0, with: item) })
+            case .array(let array):
+                return .array(array.map { replacingItems(in: $0, with: item) })
+            default:
+                return value
+            }
+        }
+        var cases: [(module: String, input: JSONValue)] = []
+        var expected: [(ok: Bool, label: String)] = []
+        for name in ids {
+            let id = "x.\(name).read@1"
+            let package = try XCTUnwrap(BuiltInCapabilities.all.first { $0.manifest.id.rawValue == id })
+            let sample = try XCTUnwrap(package.fixtures.first {
+                $0.mode == "project_network" && $0.expectedOutput["items"]?.arrayValue?.isEmpty == false
+            }, id)
+            let variants = [
+                ("unreadable", broken, false),
+                ("incomplete", incomplete, false),
+                ("cursor", cursor, true),
+                ("promoted", promoted, true),
+                ("promoted module", promotedModule, true),
+                ("tombstone", hidden("TweetTombstone"), true),
+                ("unavailable", hidden("TweetUnavailable"), true),
+            ]
+            for (label, item, accepted) in variants {
+                let payload = replacingItems(in: sample.rawPayload, with: item)
+                XCTAssertNotEqual(payload, sample.rawPayload, id)
+                cases.append((package.moduleSource, .object([
+                    "mode": .string(sample.mode), "capability": .string(id),
+                    "params": .object(sample.params), "payload": payload,
+                ])))
+                expected.append((accepted, "\(id) with \(label) posts"))
+            }
+        }
+        let results = try runTransformsConcurrently(cases)
+        for (result, check) in zip(results, expected) {
+            XCTAssertEqual(result["ok"], .bool(check.ok), check.label)
+            if check.ok {
+                XCTAssertEqual(result["output"]?["items"], .array([]), check.label)
+            }
+        }
+    }
+
     func testEachWriteCoversRefusalAndUncertainDispatch() {
         for package in BuiltInCapabilities.all where package.manifest.safety == .writeConfirmed {
             let id = package.manifest.id.rawValue

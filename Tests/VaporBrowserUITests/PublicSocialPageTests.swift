@@ -150,11 +150,35 @@ final class PublicSocialPageTests: XCTestCase {
                 """
             let post = BuiltInCapabilities.instagramPostReadV1
             try await check(post, "short_post_id", detail)
+            let authorLine = detail.replacingOccurrences(
+                of: "ada.dev</a>", with: #"ada.dev</a><time datetime="2026-03-12T10:00:03.000Z">3 days</time>"#
+            )
+            try await check(post, "short_post_id", authorLine)
+            let tagged = authorLine.replacingOccurrences(
+                of: ">\(caption)</span>", with: #">We published the <a href="/release/">release</a> notes.</span>"#
+            )
+            let timeLabel = authorLine.replacingOccurrences(
+                of: #"<time datetime="2026-03-12T10:00:03.000Z">"#,
+                with: #"<time role="link" datetime="2026-03-12T10:00:03.000Z">"#
+            )
+            try await check(post, "short_post_id", tagged)
             let hidden = detail.replacingOccurrences(of: #"<span dir="auto">"#, with: "<span hidden>")
             let wrong = detail.replacingOccurrences(of: "ada.dev on", with: "other on")
             let reply = detail.replacingOccurrences(of: ">\(caption)</span>", with: ">Deleted</span>")
                 .replacingOccurrences(of: "Unrelated reply.", with: caption)
-            for invalid in [hidden, wrong, reply] {
+            let wrappedReply = reply.replacingOccurrences(of: "<main>", with: "<main><div>")
+                .replacingOccurrences(of: #"<a href="/ada.dev/p/C/">"#, with: #"</div><a href="/ada.dev/p/C/">"#)
+            let unstampedReply = wrappedReply.replacingOccurrences(
+                of: #"<a href="/p/C/c/123/"><time datetime="\#(date)">March 12</time></a>"#, with: ""
+            )
+            let separateStamp = detail.replacingOccurrences(
+                of: "</span></div>", with: #"</span><time datetime="\#(date)">3 days</time></div>"#
+            )
+            let linkedReply = authorLine.replacingOccurrences(
+                of: #"<time datetime="2026-03-12T10:00:03.000Z">3 days</time>"#,
+                with: #"<a href="/p/C/c/123/"><time datetime="\#(date)">3 days</time></a>"#
+            )
+            for invalid in [hidden, wrong, reply, wrappedReply, unstampedReply, separateStamp, linkedReply, timeLabel] {
                 try await check(post, "short_post_id", invalid, reject: true)
             }
 

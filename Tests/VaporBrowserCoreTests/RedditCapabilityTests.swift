@@ -188,6 +188,131 @@ final class RedditCapabilityTests: XCTestCase {
         }
     }
 
+    func testSavedReaderRequiresBothTheAccountIDAndTheDashboardHandle() throws {
+        let package = BuiltInCapabilities.redditSavedReadV1
+        let report = try SiteCapabilityStore.grade(package: package)
+        XCTAssertTrue(report.passed, "\(report.results)")
+        let sample = try XCTUnwrap(package.fixtures.first { $0.name == "viewer_matches_requested_user" })
+        let viewer: [String: JSONValue] = [
+            "origin": .string("https://www.reddit.com"), "subject": .string("@t2_abc123"), "handle": .string("@Ada_Builder"),
+        ]
+        XCTAssertEqual(try run(package, sample, payload: viewer), sample.expectedOutput)
+        for subject in [
+            JSONValue.null, .string("@ada_builder"), .string("t2_abc123"), .string("@t2_"),
+            .string("@t2_a/b"), .string("@t2_" + String(repeating: "a", count: 33)), .array([.string("@t2_abc123")]),
+        ] {
+            var invalid = viewer
+            invalid["subject"] = subject
+            XCTAssertEqual(try run(package, sample, payload: invalid)["ok"], .bool(false))
+        }
+        for handle in [JSONValue.null, .string("@other"), .string("@t2_abc123"), .string("@ada_builder ")] {
+            var invalid = viewer
+            invalid["handle"] = handle
+            XCTAssertEqual(try run(package, sample, payload: invalid)["ok"], .bool(false))
+        }
+    }
+
+    func testViewerIDProbeRequiresAnExclusiveBoundedSelectorAndAttributePair() throws {
+        let original = BuiltInCapabilities.redditSavedReadV1.manifest
+        let encoded = try JSONEncoder().encode(original)
+        let saved = try XCTUnwrap(JSONDecoder().decode(CapabilityManifest.self, from: encoded).subjectProbe)
+        let profile = try XCTUnwrap(BuiltInCapabilities.redditProfileReadV1.manifest.subjectProbe)
+        let selector = try XCTUnwrap(profile.handleSelector)
+        let attribute = try XCTUnwrap(profile.handleAttribute)
+        XCTAssertEqual(saved.viewerIdSelector, selector)
+        XCTAssertEqual(saved.viewerIdAttribute, attribute)
+        XCTAssertEqual(saved.handleAttribute, "href")
+        XCTAssertTrue(saved.handleSelector?.contains("/dashboard/") == true)
+
+        func validate(selector: String?, attribute: String?, cookie: String? = nil) throws {
+            let probe = SubjectProbeSpec(cookieName: cookie, viewerIdSelector: selector, viewerIdAttribute: attribute)
+            try CapabilityManifest(
+                id: original.id, summary: original.summary, allowedOrigins: original.allowedOrigins,
+                safety: .read, subjectProbe: probe, rung1: original.rung1
+            ).validate()
+        }
+        try validate(selector: nil, attribute: nil, cookie: "session")
+        try validate(selector: selector, attribute: attribute)
+        XCTAssertThrowsError(try validate(selector: selector, attribute: attribute, cookie: "session"))
+        for invalid in [nil, "", "  ", "div\u{0}", String(repeating: "a", count: 1_025)] {
+            XCTAssertThrowsError(try validate(selector: invalid, attribute: attribute))
+        }
+        for invalid in [nil, "", " ", "data id", "href]", String(repeating: "x", count: 129)] {
+            XCTAssertThrowsError(try validate(selector: selector, attribute: invalid))
+        }
+    }
+
+    func testSavedReaderSharesTheRedditViewerLockAndCooldownAcrossProfiles() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = BuiltInCapabilities.redditSavedReadV1
+        let profile = BuiltInCapabilities.redditProfileReadV1
+        let sample = try XCTUnwrap(saved.fixtures.first { $0.name == "viewer_matches_requested_user" })
+        let origin = "https://www.reddit.com"
+        let database = directory.appendingPathComponent("history.sqlite")
+        func store(at time: UInt64 = 10_000) -> SiteCapabilityStore {
+            SiteCapabilityStore(
+                capabilitiesRootURL: directory.appendingPathComponent("capabilities"),
+                historyStore: BrowserHistoryStore(databaseURL: database), builtInPackages: [saved, profile],
+                pacing: .standard, clock: { time }
+            )
+        }
+        let first = store(), second = store()
+        let reader = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin + "/user/ada_builder/saved/", signedOut: false,
+            subject: sample.rawPayload["subject"]?.stringValue, handle: sample.rawPayload["handle"]?.stringValue
+        ))
+        let other = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin + "/user/other/", signedOut: false, subject: "@t2_abc123", handle: "@t2_abc123"
+        ))
+        await reader.configureReadFaults(
+            webMcpOutcome: .nilOutput, networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(status: 429, mimeType: "application/json", body: "{}", retryAfterMs: 95_000),
+            uiMacroSlice: .null
+        )
+        let competing = CapabilityRunRequest(
+            key: String(repeating: "b", count: 64), capability: profile.manifest.id,
+            profile: "other", params: ["handle": .string("other")]
+        )
+        await reader.setWarmFetchHook {
+            do {
+                _ = try await second.run(request: competing, driver: other)
+                XCTFail("The saved reader and profile reader used the same account concurrently")
+            } catch let busy as CapabilityDeferral {
+                XCTAssertNil(busy.retryAfterMs)
+            }
+        }
+        let receipt = try await first.run(request: CapabilityRunRequest(
+            key: String(repeating: "a", count: 64), capability: saved.manifest.id, profile: "saved",
+            expectedSubject: "@ada_builder", params: sample.params
+        ), driver: reader)
+        XCTAssertEqual(receipt.reason, "rate_limited")
+        do {
+            _ = try await store().run(request: competing, driver: other)
+            XCTFail("The linked account retried during the provider cooldown")
+        } catch let paused as CapabilityDeferral {
+            XCTAssertEqual(paused.retryAfterMs, 95_000)
+        }
+        let counts = await other.counters()
+        XCTAssertEqual(counts.acquiredTabs, 1)
+        XCTAssertEqual(counts.totalRungExecutions, 0)
+
+        // A shared cooldown never lets an old handle substitute for a changed viewer ID.
+        await reader.setSnapshot(ViewerSubjectSnapshot(
+            origin: origin, url: origin + "/user/ada_builder/saved/", signedOut: false,
+            subject: "@t2_changed", handle: "@ada_builder"
+        ))
+        let changed = try await store(at: 105_000).run(request: CapabilityRunRequest(
+            key: String(repeating: "c", count: 64), capability: saved.manifest.id, profile: "saved",
+            expectedSubject: "@t2_abc123", params: sample.params
+        ), driver: reader)
+        XCTAssertEqual(changed.reason, "subject_mismatch")
+        XCTAssertNil(changed.output)
+        let requests = await reader.counters()
+        XCTAssertEqual(requests.warmFetchCalls, 1)
+    }
+
     func testLargeThreadsStopAtACompleteCommentWithinTheOutputLimit() throws {
         let package = BuiltInCapabilities.redditPostReadV1
         let sample = try XCTUnwrap(package.fixtures.first)

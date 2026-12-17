@@ -62,6 +62,10 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         query = urllib.parse.parse_qs(parsed.query)
 
+        if parsed.path == "/limited" and "older" in query:
+            self._send(200, "application/json", b'{"items":[{"id":"old","title":"Old result"}]}')
+            return
+
         if parsed.path in ("/limited", "/unexpected", "/overloaded"):
             provider_calls.append(parsed.path)
             status = {"/limited": 429, "/unexpected": 200, "/overloaded": 503}[parsed.path]
@@ -72,6 +76,38 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             provider_calls.append(parsed.path)
             self._send(200, "application/json", b'{"errors":[{"extensions":{"code":"RATE_LIMITED"}}]}',
                        {"Retry-After": "105"})
+            return
+
+        if parsed.path == "/viewer":
+            case = query.get("case", ["single"])[0]
+            viewer = "t2_x/path/@t2_ada" if case == "malformed" else "t2_ada"
+            html = f'<shreddit-app logged-in-user-id="{viewer}">App</shreddit-app>'
+            if case == "multiple":
+                html += '<shreddit-app logged-in-user-id="t2_other">App</shreddit-app>'
+            html += '<a href="/user/ada_builder/dashboard/">Dashboard</a>'
+            self._send(200, "text/html", html.encode())
+            return
+
+        if parsed.path == "/company/77/admin/analytics/followers/":
+            html = """<!doctype html>
+            <div class="org-view-page-followers-modal org-invite-to-follow-picker__modal">
+              <li class="artdeco-list__item"><input id="invitee-picker-connection-item-1"></li>
+              <button>Show more results</button>
+            </div>
+            <script>
+            const button = document.querySelector('button');
+            button.addEventListener('click', () => {
+              const prior = Number(button.dataset.last);
+              const now = performance.now();
+              button.dataset.last = now;
+              if (now - prior < 490) button.dataset.tooFast = '1';
+              const n = document.querySelectorAll('input').length + 1;
+              button.insertAdjacentHTML('beforebegin',
+                  '<li class="artdeco-list__item"><input id="invitee-picker-connection-item-' + n + '"></li>');
+              if (location.search) fetch(n === 2 ? '/limited' : '/unexpected');
+            });
+            </script>"""
+            self._send(200, "text/html", html.encode())
             return
 
         if parsed.path == "/redirect-action":
@@ -93,7 +129,10 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
                   fetch('/api-pause');
                 </script>"""
             if "tap" in query:
-                html += "<script>fetch('/limited')</script>"
+                html += """<script>
+                  fetch('/limited?older=1').then(r => r.json()).then(() => fetch('/limited'))
+                    .then(r => r.text()).then(() => document.body.id = 'loaded');
+                </script>"""
             self._send(200, "text/html", html.encode())
             return
 
@@ -974,6 +1013,22 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 """
                 if kind == "inlineapi":
                     manifest["rung2DomExtractorJS"] = manifest["rung2DomExtractorJS"].replace("/limited", "/api-pause")
+            if kind in ("followers", "invitable", "paced"):
+                # Exercise the actual bundled pagination loops against a fast, synthetic list.
+                source = Path(home) / f"collector-{kind}"
+                view = "followers" if kind == "paced" else kind
+                cli("op", "export", f"linkedin.company.{view}.read@1", "--bundled", "--out", str(source))
+                collector = json.loads((source / "manifest.json").read_text())["rung2DomExtractorJS"]
+                manifest["entryPathTemplate"] = "/company/77/admin/analytics/followers/" + (
+                    "" if kind == "paced" else "?stop=1"
+                )
+                manifest["rung2DomExtractorJS"] = "const collect = async params => {\n" + collector + """
+                    };
+                    await collect({companyId:"77", loadMoreClicks:3});
+                    if (document.querySelector('button').dataset.tooFast || document.querySelectorAll('input').length !== 4)
+                      throw new Error('The list did not load three paced pages.');
+                    return {ok:true};
+                """
             if kind == "redirect":
                 manifest["entryPathTemplate"] = "/redirect-action"
             if kind in ("buttons", "redirect"):
@@ -996,12 +1051,22 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             profile = f"stopped-{kind}"
             provider_calls.clear()
             cmd = ["op", "run", cap_id, "--profile", profile, "--key", make_key(kind)]
+            if kind == "tap":
+                held = json.loads(cli("open", site_origin + "/pace?tap=1", "--profile", profile).stdout)["tabId"]
+                cli("wait", held, "--selector", "#loaded")
+                cmd += ["--tab", held]
             refusal = json.loads(cli(*cmd).stdout)
+            if kind == "paced":
+                assert refusal["state"] == "ok" and not provider_calls, (refusal, provider_calls)
+                print("PASS: paginated list clicks stay spaced apart", flush=True)
+                return
             if kind == "redirect":
                 assert refusal["state"] == "failed", refusal
                 assert provider_calls == ["/wrong-page"], provider_calls
                 print("PASS: redirect during pacing blocked the second action", flush=True)
                 return
+            if kind in ("followers", "invitable"):
+                assert provider_calls == ["/limited"], (kind, provider_calls)
             expected = "service_error" if kind == "page" else "rate_limited"
             assert refusal["state"] == "failed" and refusal["reason"] == expected, (kind, refusal)
             delay = 105_000 if kind in ("api", "inlineapi") else 90_000
@@ -1013,8 +1078,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert health[0]["lastOutcome"] == expected and delay - 30_000 < health[0]["retryAfterMs"] <= delay
             assert cli("op", "run", cap_id, "--profile", profile, expect_ok=False).returncode != 0
             if kind == "tap":
-                held = json.loads(cli("open", site_origin + "/pace", "--profile", profile).stdout)["tabId"]
+                # A passive capture inspects the same ring as the next read without making a request.
+                # The earlier success must not become usable again after consuming the refusal.
                 out = Path(home) / "paused-capture"
+                stale = cli("op", "capture", held, "--as", cap_id, "--out", str(out),
+                            "--scroll-pages", "0", "--wait-ms", "0", expect_ok=False)
+                assert "No JSON API responses" in stale.stderr and not out.exists(), stale
                 result = cli("op", "capture", held, "--as", cap_id, "--out", str(out),
                              "--scroll-pages", "1", "--wait-ms", "0", expect_ok=False)
                 assert "paused" in result.stderr and not out.exists(), result
@@ -1023,8 +1092,41 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert provider_calls == [expected_path], (kind, provider_calls)
             print(f"PASS: {kind} refusal and cooldown", flush=True)
 
-        for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect"]:
+        for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect", "paced", "followers", "invitable"]:
             check_stop(kind)
+
+        # Verify both viewer identifiers on a synthetic dashboard.
+        source = Path(home) / "saved-source"
+        cli("op", "export", "reddit.saved.read@1", "--bundled", "--out", str(source))
+        probe = json.loads((source / "manifest.json").read_text())["subjectProbe"]
+        package = Path(home) / "viewer-probe"
+        package.mkdir()
+        (package / "manifest.json").write_text(json.dumps({
+            "schemaVersion": 1, "id": "local.viewer.read@1", "summary": "Verify a signed-in viewer.",
+            "allowedOrigins": [site_origin], "entryPathTemplate": "/viewer",
+            "safety": "read", "subjectProbe": probe, "parameters": [], "rung2DomExtractorJS": "return {};",
+        }))
+        (package / "project.js").write_text(
+            "export function transform(input) {return {ok:true,inspectedCount:1,output:{ok:true}};}"
+        )
+        (package / "fixtures.json").write_text(json.dumps([{
+            "name": "one", "mode": "project_dom", "rawPayload": {}, "expectedOutput": {"ok": True},
+            "expectedInspectedCount": 1,
+        }]))
+        cli("op", "install", "--dir", str(package))
+        for case in ("single", "multiple", "malformed"):
+            profile = f"viewer-{case}"
+            held = json.loads(cli("open", site_origin + "/viewer?case=" + case, "--profile", profile).stdout)["tabId"]
+            result = json.loads(cli("op", "run", "local.viewer.read@1", "--profile", profile,
+                                    "--tab", held, "--subject", "@t2_ada", "--key", make_key(profile)).stdout)
+            if case == "single":
+                assert result["state"] == "ok" and result["subject"] == "@t2_ada", result
+                assert result["handle"] == "@ada_builder", result
+            else:
+                assert result["state"] == "failed" and result["reason"] == "subject_mismatch", result
+                assert not result.get("subject"), result
+            cli("close", held)
+        print("PASS: observed viewer ID and dashboard handle", flush=True)
 
         # Health is read-only on both MCP transports. Listing or checking it must not open a tab.
         def mcp(message):

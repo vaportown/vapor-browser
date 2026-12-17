@@ -12,6 +12,7 @@ private struct SubjectProbeJSEnvelope: Decodable {
     let signedOut: Bool
     let cookieValue: String?
     let rawHandle: String?
+    let viewerId: String?
 }
 
 private struct WebMCPJSEnvelope: Decodable {
@@ -189,15 +190,21 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             var signedOut = false
             var handle: String?
             let hasHandleSelector = !(probe.handleSelector?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-            let maxAttempts = hasHandleSelector ? 8 : 1
+            let needsViewerId = probe.viewerIdSelector != nil
+            let maxAttempts = hasHandleSelector || needsViewerId ? 8 : 1
             for attempt in 0..<maxAttempts {
                 try self.traffic.check(tab)
+                // Never combine an ID and a handle from different page snapshots.
+                if needsViewerId { subject = nil }
+                handle = nil
                 let rawProbeResult = try? await tab.webView.callAsyncJavaScript(
                     self.traffic.scoped(Self.subjectProbeJS),
                     arguments: [
                         "cookieName": subject == nil ? (probe.cookieName ?? "") : "",
                         "handleSelector": probe.handleSelector ?? "",
                         "handleAttribute": probe.handleAttribute ?? "",
+                        "viewerIdSelector": probe.viewerIdSelector ?? "",
+                        "viewerIdAttribute": probe.viewerIdAttribute ?? "",
                         "signedOutSelector": probe.signedOutSelector ?? "",
                     ],
                     in: nil,
@@ -217,19 +224,24 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                     {
                         subject = Self.opaqueCookieSubject(domain: pageHost, name: cookieName, value: docCookieVal)
                     }
-                    if let rawHandle = decoded.rawHandle {
+                    if needsViewerId, let id = decoded.viewerId,
+                       id.range(of: #"^[A-Za-z0-9_.-]{1,64}\z"#, options: .regularExpression) != nil {
+                        subject = "@" + id.lowercased()
+                    }
+                    if let rawHandle = decoded.rawHandle, !needsViewerId || subject != nil {
                         handle = Self.normalizeViewerHandle(rawHandle)
                     }
                 }
 
-                if signedOut || handle != nil || attempt + 1 >= maxAttempts {
+                let ready = (!hasHandleSelector || handle != nil) && (!needsViewerId || subject != nil)
+                if signedOut || ready || attempt + 1 >= maxAttempts {
                     break
                 }
                 try? await Task.sleep(for: .milliseconds(150))
             }
 
             try self.traffic.check(tab)
-            if subject == nil, let handle {
+            if !needsViewerId, subject == nil, let handle {
                 subject = handle.lowercased()
             }
 
@@ -918,17 +930,23 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     private func readPage(tabId: String, script: String, params: [String: JSONValue]) async throws -> JSONValue {
         try await engine.withBusyTab(tabId: tabId) { tab in
-            if script.contains("fetch") {
-                try await self.traffic.beforeAction(on: tab)
-            } else {
+            try self.traffic.check(tab)
+            let actions = CapabilityPageTraffic.PageActions(tab, traffic: self.traffic)
+            defer { actions.close() }
+            let raw: Any?
+            do {
+                raw = try await tab.webView.callAsyncJavaScript(
+                    self.traffic.scoped(CapabilityPageTraffic.guarded(script)),
+                    arguments: ["params": Self.toFoundationObject(params), "actionChannel": actions.name],
+                    in: nil,
+                    contentWorld: actions.world
+                )
+            } catch {
+                if let failure = actions.failure { throw failure }
                 try self.traffic.check(tab)
+                throw error
             }
-            let raw = try await tab.webView.callAsyncJavaScript(
-                self.traffic.scoped(CapabilityPageTraffic.guarded(script)),
-                arguments: ["params": Self.toFoundationObject(params)],
-                in: nil,
-                contentWorld: .world(name: Self.isolatedWorldName)
-            )
+            if let failure = actions.failure { throw failure }
             try self.traffic.check(tab)
             guard let envelope = raw as? [String: Any] else {
                 throw SiteCapabilityProblem("The page did not return an operation result.")
@@ -1713,7 +1731,17 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
       } catch (_) {}
     }
 
-    return JSON.stringify({ signedOut, cookieValue, rawHandle });
+    let viewerId = null;
+    if (viewerIdSelector && viewerIdAttribute && !signedOut) {
+      try {
+        const nodes = document.querySelectorAll(viewerIdSelector);
+        if (nodes.length === 1) {
+          const value = nodes[0].getAttribute(viewerIdAttribute);
+          if (value && value.length <= 64) viewerId = value;
+        }
+      } catch (_) {}
+    }
+    return JSON.stringify({ signedOut, cookieValue, rawHandle, viewerId });
     """
 
     private static let tryWebMCPJS = """

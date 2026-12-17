@@ -588,6 +588,7 @@ export function transform(envelope) {
   if (envelope.mode === "project_network") {
     const bodies = unwrapNetworkBodies(envelope.payload);
     let foundContainer = false;
+    let unreadableTweet = false;
     let inspectedCount = 0;
     const seenIds = new Set();
     const items = [];
@@ -607,6 +608,7 @@ export function transform(envelope) {
             continue;
           }
           const ic = content.itemContent;
+          if (entry.promotedMetadata || content.promotedMetadata || ic.promotedMetadata) continue;
           if (ic.itemType === "TimelineNotification" || ic.__typename === "TimelineNotification") {
             inspectedCount += 1;
             const id = String(ic.id || entryId || "").trim();
@@ -648,8 +650,13 @@ export function transform(envelope) {
           }
           if (ic.tweet_results || ic.itemType === "TimelineTweet" || ic.__typename === "TimelineTweet") {
             inspectedCount += 1;
-            const unwrapped = unwrapGraphQLTweetNode(ic.tweet_results && ic.tweet_results.result);
-            if (!unwrapped) continue;
+            const result = ic.tweet_results && ic.tweet_results.result;
+            const unwrapped = unwrapGraphQLTweetNode(result);
+            if (!unwrapped) {
+              const node = result && (result.tweet || result);
+              if (!node || !["TweetUnavailable", "TweetTombstone"].includes(node.__typename)) unreadableTweet = true;
+              continue;
+            }
             const id = "tweet-" + unwrapped.post.id;
             if (seenIds.has(id)) continue;
             seenIds.add(id);
@@ -671,6 +678,7 @@ export function transform(envelope) {
       }
     }
 
+    if (unreadableTweet && !items.length) return { ok: false, reason: "X returned posts in an unrecognized format." };
     if (!foundContainer) {
       return { ok: false, reason: "Missing X NotificationsTimeline container in network payload." };
     }

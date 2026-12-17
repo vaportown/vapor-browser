@@ -115,5 +115,25 @@
         "onBskyOrigin": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky delete confirmation modal remained open.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "open_delete_modal_after_dispatch",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorStillVisible": true,
+        "confirmModalOpen": true,
+        "onBskyOrigin": true
+      }
+    }
   }
 ]

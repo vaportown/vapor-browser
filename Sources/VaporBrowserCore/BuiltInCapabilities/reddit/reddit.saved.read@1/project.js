@@ -22,8 +22,9 @@ export function transform({ mode, params = {}, payload } = {}) {
   const limit = Math.min(100, Math.max(1, params.maxItems ?? 25));
   const path = "/user/" + handle + "/saved.json?limit=" + limit + "&raw_json=1";
   if (mode === "build_fetch") {
-    if (payload?.origin !== origin || clean(payload.handle).toLowerCase() !== "@" + handle.toLowerCase() ||
-        payload.subject !== payload.handle.toLowerCase()) {
+    if (payload?.origin !== origin ||
+        typeof payload.subject !== "string" || !/^@t2_[a-z0-9]{1,32}$/.test(payload.subject) ||
+        typeof payload.handle !== "string" || payload.handle.toLowerCase() !== "@" + handle.toLowerCase()) {
       return failure("Use the Reddit profile signed in as u/" + handle + ".");
     }
     return { ok: true, method: "GET", path, headers: { accept: "application/json" } };

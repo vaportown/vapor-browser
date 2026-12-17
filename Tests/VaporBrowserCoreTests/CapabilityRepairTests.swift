@@ -97,6 +97,129 @@ final class CapabilityRepairTests: XCTestCase {
         return ""
     }
 
+    func testFilteredDiscoveryIsolatesLegacyStaleAndCorruptPackagesWithoutHidingAliases() async throws {
+        let shipped = try package(), id = shipped.manifest.id
+        let instagram = try package(manifest: CapabilityManifest(
+            id: CapabilityId(validating: "instagram.posts.read@1"), summary: "Read posts.",
+            allowedOrigins: ["https://www.instagram.com"], safety: .read, rung2DomExtractorJS: "return {}"
+        ))
+        let alias = try package(2, manifest: CapabilityManifest(
+            id: CapabilityId(validating: "personal.posts.read@1"), summary: "Read posts.",
+            allowedOrigins: ["https://m.instagram.com"], safety: .read, rung2DomExtractorJS: "return {}"
+        ))
+        let directory = root.appendingPathComponent("sample/sample.feed.read@1")
+        _ = try SiteCapabilityCompiler.writePackage(shipped, toDirectory: directory.path)
+        let personal = store([instagram])
+        _ = try await personal.install(package: alias)
+        func check(_ catalog: SiteCapabilityStore, recovery: String) async throws {
+            let direct = try await catalog.list(domain: "  INstagram ")
+            XCTAssertEqual(direct, [instagram.summary])
+            let aliases = try await catalog.list(domain: "instagram.com")
+            XCTAssertEqual(aliases, [instagram.summary, alias.summary])
+            for filter in [nil, "", "sample", "example.org"] {
+                let problem = await rejection { _ = try await catalog.list(domain: filter) }
+                XCTAssertTrue(problem.contains(recovery))
+            }
+            _ = await rejection { _ = try await catalog.inspect(id: id) }
+        }
+        try await check(personal, recovery: "op install")
+        _ = try await personal.install(package: shipped)
+        // An upgrade adds a bundled ID that had a personal install.
+        let upgraded = store([instagram, shipped])
+        try await check(upgraded, recovery: "op restore")
+        try Data("partial".utf8).write(to: directory.appendingPathComponent(CapabilityDirectory.active))
+        try await check(upgraded, recovery: "op restore")
+        try await check(personal, recovery: "op install")
+    }
+
+    func testRecoveryOfLegacyViewerReceiptsRequiresTheOriginalRequestAndObservedViewer() async throws {
+        let db = BrowserHistoryStore(databaseURL: root.appendingPathComponent("history.db"))
+        let origin = "https://example.org"
+        let driver = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin, signedOut: false, subject: "other", handle: "@other"
+        ))
+        for safety in [CapabilitySafety.read, .writeConfirmed] {
+            let id = try CapabilityId(validating: safety == .read ? "sample.feed.read@1" : "sample.post.create@1")
+            let manifest = CapabilityManifest(
+                id: id, summary: "Work with posts.", allowedOrigins: [origin], safety: safety,
+                parameters: [CapabilityParamSpec(name: "text", type: .string, summary: "Post text.")],
+                rung2DomExtractorJS: "return {}"
+            )
+            let original = try package(manifest: manifest)
+            // Test an upgraded projector and an unchanged write revision.
+            let catalog = store([safety == .read ? try package(2, manifest: manifest) : original])
+            let key = String(repeating: safety == .read ? "a" : "b", count: 64)
+            let receipt = CapabilityReceipt(
+                key: key, capability: id, revisionDigest: original.revisionDigest, profile: "work", origin: origin,
+                subject: "viewer-id", handle: "@Viewer", state: safety == .read ? .ok : .unknown
+            )
+            // Before 0.13 the sorted signature omitted --subject, even when the caller supplied it.
+            let payload = #"{"capability":"\#(id)","params":{"text":"post"},"profile":"work","revisionDigest":"\#(original.revisionDigest)"}"#
+            let legacy = CapabilityRepair.digest(Data(payload.utf8))
+            _ = try await db.saveStandaloneCapabilityReceipt(receipt, signature: legacy, nowMs: 1)
+            func run(
+                _ subject: String, text: String = "post", profile: String = "work", recover: Bool = true
+            ) async throws -> CapabilityReceipt {
+                try await catalog.run(request: CapabilityRunRequest(
+                    key: key, capability: id, profile: profile, expectedSubject: subject,
+                    params: ["text": .string(text)], recover: recover
+                ), driver: driver)
+            }
+            for subject in ["viewer-id", "@viewer", "VIEWER"] {
+                let recovered = try await run(subject)
+                XCTAssertEqual(recovered, receipt)
+            }
+            _ = await rejection { _ = try await run("@other") }
+            _ = await rejection { _ = try await run(" ") }
+            _ = await rejection { _ = try await run("@viewer", text: "changed") }
+            _ = await rejection { _ = try await run("@viewer", profile: "other") }
+            _ = await rejection { _ = try await run("@viewer", recover: false) }
+            let unchanged = try await db.lookupCapabilityReceipt(key: key, signature: legacy)
+            XCTAssertEqual(unchanged, receipt)
+        }
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.acquiredTabs, 0)
+        XCTAssertEqual(counters.totalRungExecutions, 0)
+    }
+
+    func testRecoveryCannotInferALegacyViewerOrRelaxANewerSubjectBinding() async throws {
+        let db = BrowserHistoryStore(databaseURL: root.appendingPathComponent("history.db"))
+        let shipped = try package(), catalog = store([shipped]), id = shipped.manifest.id
+        let origin = "https://example.org"
+        let driver = SimulatedCapabilityHostDriver(snapshot: ViewerSubjectSnapshot(
+            origin: origin, url: origin, signedOut: false, subject: "viewer-id", handle: "@viewer"
+        ))
+        // The live tab cannot fill in missing evidence for a past result. A
+        // newer signature with an explicit viewer must match exactly, too.
+        let cases: [(CapabilityReceiptState, String?, String?, String?)] = [
+            (.ok, nil, nil, nil),
+            (.failed, "origin_mismatch", "@viewer", nil),
+            (.failed, "subject_mismatch", "@viewer", nil),
+            (.handoffRequired, "signed_out", "@viewer", nil),
+            (.ok, nil, "@viewer", "viewer-id"),
+        ]
+        for (index, (state, reason, handle, expected)) in cases.enumerated() {
+            let key = String(repeating: String(index), count: 64)
+            let receipt = CapabilityReceipt(
+                key: key, capability: id, revisionDigest: shipped.revisionDigest, profile: "work", origin: origin,
+                handle: handle, state: state, reason: reason
+            )
+            let signature = try SiteCapabilityStore.requestSignature(
+                capability: id, revisionDigest: shipped.revisionDigest, profile: "work", params: [:],
+                expectedSubject: expected
+            )
+            _ = try await db.saveStandaloneCapabilityReceipt(receipt, signature: signature, nowMs: 1)
+            for recover in [true, false] {
+                let request = CapabilityRunRequest(
+                    key: key, capability: id, profile: "work", expectedSubject: "@viewer", recover: recover
+                )
+                _ = await rejection { _ = try await catalog.run(request: request, driver: driver) }
+            }
+        }
+        let counters = await driver.counters()
+        XCTAssertEqual(counters.acquiredTabs, 0)
+    }
+
     func testRepairSurvivesReopeningAndRestoreRejectsAStaleBase() async throws {
         let shipped = try package(), second = try package(2), third = try package(3)
         let id = shipped.manifest.id
@@ -162,6 +285,10 @@ final class CapabilityRepairTests: XCTestCase {
         XCTAssertEqual(shipped.revisionDigest, changedTests.revisionDigest)
         let upgraded = store([changedTests])
         let stale = await rejection { _ = try await upgraded.inspect(id: id) }
+        let unrelated = try await upgraded.list(domain: "instagram")
+        XCTAssertTrue(unrelated.isEmpty)
+        let alias = await rejection { _ = try await upgraded.list(domain: "example.org") }
+        XCTAssertEqual(alias, stale)
         let previousKey = try XCTUnwrap(stale.split(separator: " ").last.map(String.init))
         XCTAssertTrue(LearnedWorkflow.isDigest(previousKey))
         let path = root.appendingPathComponent("sample/sample.feed.read@1").appendingPathComponent(CapabilityDirectory.active)
