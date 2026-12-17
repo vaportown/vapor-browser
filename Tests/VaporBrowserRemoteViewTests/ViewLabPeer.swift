@@ -25,14 +25,22 @@ enum ViewLabInput: Codable {
 /// Optional cross-repository fixture. The Rust example runs both WebRTC
 /// peers on a simulated link and replies with the receiving peer's bytes.
 final class ViewLabPeer {
-    private enum Failure: Error { case launch, record }
+    private enum Failure: Error { case launch, record, changedBinding }
+    private enum Binding { case disabled, connected(ViewLabFingerprints), refused }
+    private var binding = Binding.disabled
     private let process = Process()
     private let input = Pipe(), output = Pipe()
     private let finished = DispatchSemaphore(value: 0)
     private var deadline: DispatchWorkItem?
 
     static func fromEnvironment() throws -> ViewLabPeer? {
-        guard let path = ProcessInfo.processInfo.environment["VAPOR_VIEW_LAB_BRIDGE"] else { return nil }
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["VAPOR_VIEW_LAB_BINDING"]
+        guard requested == nil || requested == "1" else { throw Failure.launch }
+        guard let path = environment["VAPOR_VIEW_LAB_BRIDGE"] else {
+            guard requested == nil else { throw Failure.launch }
+            return nil
+        }
         guard path.hasPrefix("/"), path.hasSuffix("/view_lab"), FileManager.default.isExecutableFile(atPath: path)
         else { throw Failure.launch }
         let peer = ViewLabPeer()
@@ -51,6 +59,7 @@ final class ViewLabPeer {
         DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: deadline)
         do {
             try peer.receive("R", size: 0)
+            if requested == "1" { peer.binding = .connected(try peer.fingerprints()) }
             return peer
         } catch {
             peer.stop()
@@ -99,26 +108,49 @@ final class ViewLabPeer {
 
     /// Only the digest pair leaves the simulator. An older helper cannot
     /// satisfy an explicit request for the bound exercise.
-    func fingerprints() throws -> ViewLabFingerprints {
+    private func fingerprints() throws -> ViewLabFingerprints {
         try send("B", Data())
         return try ViewLabFingerprints(receive("B", size: 64))
     }
 
+    /// A failed query ends this exercise, even if a later reply would match.
+    @discardableResult
+    func checkedBinding() throws -> ViewLabFingerprints? {
+        switch binding {
+        case .disabled: return nil
+        case .refused: throw Failure.changedBinding
+        case let .connected(expected):
+            binding = .refused
+            let connected = try fingerprints()
+            guard connected == expected else { throw Failure.changedBinding }
+            binding = .connected(expected)
+            return connected
+        }
+    }
+
+    private func exchange(_ tag: Unicode.Scalar, _ bytes: Data) throws -> Data {
+        try checkedBinding()
+        try send(tag, bytes)
+        let delivered = try receive(tag, size: bytes.count)
+        try checkedBinding()
+        return delivered
+    }
+
     func frame(_ bytes: Data) throws -> Data {
-        try send("F", bytes)
-        return try receive("F", size: bytes.count)
+        try exchange("F", bytes)
     }
 
     func input(_ event: ViewLabInput) throws -> RemoteViewInputMessage {
         let bytes = try JSONEncoder().encode(event)
         guard bytes.count <= 12 * 1024 else { throw Failure.record }
-        try send("I", bytes)
-        let received = try receive("I", size: bytes.count)
+        let received = try exchange("I", bytes)
         guard received == bytes else { throw Failure.record }
         return try JSONDecoder().decode(ViewLabInput.self, from: received).message
     }
 
-    func checkDisconnect(frame: Data, bound: Bool = false) throws {
+    func checkDisconnect(frame: Data) throws {
+        let bound = try checkedBinding() != nil
+        binding = .refused
         try send("D", Data())
         try receive("D", size: 0)
         if bound {

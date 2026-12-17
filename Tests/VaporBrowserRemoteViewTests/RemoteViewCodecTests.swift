@@ -69,16 +69,10 @@ final class RemoteViewCodecTests: XCTestCase {
     /// Pass the verified frame through the hosted peers even when the pinned
     /// helper predates B. An explicit B request must use the connected pair.
     func testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe() throws {
-        let binding = ProcessInfo.processInfo.environment["VAPOR_VIEW_LAB_BINDING"]
-        guard binding == nil || binding == "1" else { return XCTFail("Invalid binding exercise setting.") }
         let peer = try ViewLabPeer.fromEnvironment()
         defer { peer?.stop() }
-        func fingerprints() throws -> ViewLabFingerprints {
-            if binding == "1" { return try XCTUnwrap(peer).fingerprints() }
-            return try ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
-        }
-
-        let connected = try fingerprints()
+        let observed = try peer?.checkedBinding()
+        let connected = try observed ?? ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
         var reads = 0
         let encoder = try RemoteViewEncoder(width: 320, height: 192)
         let markerFrame = try marker(light: false, sequence: 0x8123)
@@ -95,14 +89,46 @@ final class RemoteViewCodecTests: XCTestCase {
         }
         XCTAssertEqual(reads, 0)
         let visit = try ViewLabOpening(connected)
-        let current = try fingerprints()
+        let current = try peer?.checkedBinding() ?? connected
         let received = try visit.read(visit.pin, at: 60_004, connected: current, frame: send)
         XCTAssertEqual(received, frame)
         let decoded = try ViewLabDecoder(keyframe: received).decode(received)
         XCTAssertEqual(ProbeMarker.decode(decoded, points: CGSize(width: 320, height: 192)), 0x8123)
         XCTAssertThrowsError(try visit.read(visit.pin, at: 60_004, connected: connected, frame: send))
         XCTAssertEqual(reads, 1)
-        try peer?.checkDisconnect(frame: frame, bound: binding == "1")
+        try peer?.checkDisconnect(frame: frame)
+        if let observed { try checkReplacement(of: observed, frame: frame) }
+    }
+
+    /// Two independent connections must not satisfy one another's signatures.
+    /// Combine their digests to isolate the viewer and the host checks.
+    private func checkReplacement(of previous: ViewLabFingerprints, frame: Data) throws {
+        let peer = try XCTUnwrap(ViewLabPeer.fromEnvironment())
+        defer { peer.stop() }
+        let current = try XCTUnwrap(peer.checkedBinding())
+        guard previous.offer != current.offer, previous.answer != current.answer else {
+            return XCTFail("A replacement connection reused a fingerprint.")
+        }
+        var reads = 0
+        func send() throws -> Data {
+            reads += 1
+            return try peer.frame(frame)
+        }
+        for pair in [previous, try ViewLabFingerprints(previous.offer + current.answer),
+                     try ViewLabFingerprints(current.offer + previous.answer)] {
+            let old = try ViewLabOpening(pair)
+            XCTAssertThrowsError(try old.read(old.pin, at: 6, connected: current, frame: send))
+            XCTAssertThrowsError(try old.read(old.pin, at: 6, connected: pair, frame: send))
+        }
+        XCTAssertEqual(reads, 0)
+        let fresh = try ViewLabOpening(current)
+        let connected = try XCTUnwrap(peer.checkedBinding())
+        let received = try fresh.read(fresh.pin, at: 6, connected: connected, frame: send)
+        XCTAssertEqual(reads, 1)
+        XCTAssertEqual(received, frame)
+        let decoded = try ViewLabDecoder(keyframe: received).decode(received)
+        XCTAssertEqual(ProbeMarker.decode(decoded, points: CGSize(width: 320, height: 192)), 0x8123)
+        try peer.checkDisconnect(frame: frame)
     }
     #endif
 
