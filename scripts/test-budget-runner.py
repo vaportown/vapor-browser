@@ -77,10 +77,12 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
-    # These passkey fixtures own their views and keys. The footer records
-    # separate images from the phone approval sheet in the history process.
+    # These passkey fixtures own their views and keys. The notice, Back,
+    # and offer layouts capture separate images from the phone approval sheet.
     UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
+    UI + '.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth',
+    UI + '.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible',
     UI + '.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate',
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
