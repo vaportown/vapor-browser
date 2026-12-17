@@ -30,20 +30,29 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
-# The suggestion cases use AppKit without mounting a web view. Run them
-# beside the other local omnibar cases and still require their discovery.
-LOCAL_UI = {
-    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
-    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
-}
-# Keep the desktop journeys with named checkpoints together.
+# These two journeys load pages through the desktop address field.
+# Reuse their process-local WebKit store for the second navigation.
 WINDOW_UI = {
     # The local and phone approval sheets use their own window, test keys,
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
+}
+# The scrolling and suggestion fixtures have their own history directories.
+# Run the file pickers alongside them so they can share the desktop window
+# setup. Each picker owns its files. The sheets use disposable keys and
+# separate checkpoints from the embedded sign-in and page dismissal tests.
+HISTORY_UI = {
+    UI + '.CookieSettingsTests/testContinuousCookieRowsAndRestoration',
+    UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
+    UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
+    UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
+    UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
+    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
 }
 INDEPENDENT_UI = {
     # Keep all stateless PageConditionTests that load a document on the
@@ -62,17 +71,12 @@ INDEPENDENT_UI = {
     UI + '.SocialCapabilityDOMTests/testSubstackComparesApprovedTextAcrossFillAndPost',
     UI + '.SocialCapabilityDOMTests/testSubstackRequiresFreshNotesWithTheApprovedText',
     UI + '.SocialCapabilityDOMTests/testSubstackPreservesDraftsAndRejectsAmbiguousQuotes',
-    # Keep the element picker and the independent file picker on separate
-    # workers. The latter owns its windows, temporary files, and WebKit store.
-    UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
-    UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
     # Both sign-in pages have private WebKit stores and disposable keys.
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
-    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
@@ -168,17 +172,17 @@ def partition(module, cases):
         return [original, capability, setup]
     if module != UI:
         return [cases]
-    assigned = INDEPENDENT_UI | WINDOW_UI
-    if not INDEPENDENT_UI.isdisjoint(WINDOW_UI) or not LOCAL_UI.isdisjoint(assigned):
+    groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI)
+    assigned = set().union(*groups)
+    if len(assigned) != sum(map(len, groups)):
         raise ValueError('Overlapping native XCTest cases')
-    missing = (assigned | LOCAL_UI).difference(cases)
+    missing = assigned.difference(cases)
     if missing:
-        raise ValueError(f'Missing native cases: {sorted(missing)}')
+        raise ValueError(f'Missing independent native cases: {sorted(missing)}')
     original = [case for case in cases if case not in assigned]
-    if not set(original).difference(LOCAL_UI):
+    if not original:
         raise ValueError('Missing original native XCTest cases')
-    return [original, [case for case in cases if case in INDEPENDENT_UI],
-            [case for case in cases if case in WINDOW_UI]]
+    return [original] + [[case for case in cases if case in group] for group in groups]
 
 def identities_ok(expected, output):
     events = [(f'{cls}/{method}', state) for cls, method, state in EVENT.findall(output)]
