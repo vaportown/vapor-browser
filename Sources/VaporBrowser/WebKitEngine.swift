@@ -634,9 +634,9 @@ final class TabHandle {
         // Cancel the previous route's requests here, before a new one can arrive.
         // spec[impl view.browser.delegated-sign-in]
         locationObserver = webView.observe(\.url, options: [.old, .new]) { [weak self] _, change in
+            guard let self else { return }
             if let oldURL = change.oldValue ?? nil, let newURL = change.newValue ?? nil {
                 MainActor.assumeIsolated {
-                    guard let self else { return }
                     self.passkeyBridge.pageURLChanged(from: oldURL, to: newURL, footer: self.footerView)
                 }
             }
