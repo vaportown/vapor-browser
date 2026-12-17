@@ -43,12 +43,12 @@ WINDOW_UI = {
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
 }
 INDEPENDENT_UI = {
-    # Run the three page waits alongside the desktop journeys. They use
-    # isolated WebKit fixtures and write no checkpoints. The window process
-    # spends most of its time painting and checking the navigation states.
+    # Keep all stateless PageConditionTests that load a document on the
+    # same worker. Each gets a fresh navigation in one nonpersistent view.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
+    UI + '.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
     # Each site uses a nonpersistent WebKit store. Run the Substack
     # editor checks opposite Reddit and the phone cancellation sheet.
