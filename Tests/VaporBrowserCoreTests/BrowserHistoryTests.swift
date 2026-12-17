@@ -40,7 +40,7 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(humans.map(\.id), ["a"])
         let agents = try await reader.timeline(profile: "work", source: .agent)
         XCTAssertEqual(agents.map(\.id), ["b"])
-        let results = try await reader.localResults(query: "Guide", source: .human, limit: 50, offset: 0)
+        let results = try await reader.localResults(.init(query: "Guide", source: .human), limit: 50, offset: 0)
         XCTAssertEqual(results.map(\.id), ["5"])
     }
 
@@ -159,6 +159,9 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(recent.map(\.id), ["d", "a", "b"])
         let beyond = try await history.desktopSearch(query: "rou", limit: Int.max, offset: Int.max)
         XCTAssertTrue(beyond.isEmpty)
+        let (before, after) = try await history.semanticMatches(adding: other, url: url, at: epoch.addingTimeInterval(4))
+        XCTAssertEqual(before, all)
+        XCTAssertEqual(after.map(\.id), ["f", "e"])
     }
 
     func testCancellingAnActiveSearchInterruptsSQLiteAndRestoresTheConnection() async throws {
@@ -395,6 +398,18 @@ final class BrowserHistoryTests: XCTestCase {
 }
 
 private extension BrowserHistoryStore {
+    func semanticMatches(adding session: HistorySession, url: URL, at: Date) async throws -> ([HistoryVisit], [HistoryVisit]) {
+        let search = LocalSearch(query: "rou", source: .agent)
+        let first = try await localResults(search, limit: 4, offset: 0)
+        let rest = try await localResults(search, limit: 2, offset: 4)
+        // This page matches only through its vector. Reusing scores after
+        // the index changes would omit it from the next read.
+        try recordVisit(session: session, id: "f", url: url, title: "Platform", at: at)
+        await waitForIndex()
+        let updated = try await localResults(search, limit: 2, offset: 4)
+        return (first + rest, updated)
+    }
+
     /// Insert a complete queue before the index task takes its first snapshot.
     func seedIndex(url: URL, count: Int) throws {
         let session = HistorySession(id: "list", profile: "work", source: .agent)

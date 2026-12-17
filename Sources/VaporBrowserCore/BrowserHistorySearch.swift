@@ -143,9 +143,25 @@ extension BrowserHistoryStore {
     {
         try await ranked(query: query, scope: .timeline(profile), limit: limit, offset: offset)
     }
-    package func localResults(query: String, source: HistorySource?, limit: Int, offset: Int) async throws -> [HistoryVisit] {
-        try await ranked(query: query, scope: source.map(Scope.visitor) ?? .timeline(nil), limit: limit, offset: offset)
+
+    /// One read of a local results list can require several pages from SQLite.
+    /// Keep the bounded semantic scores with that read, never on the store.
+    package final class LocalSearch {
+        fileprivate let query: String
+        fileprivate let source: HistorySource?
+        fileprivate var scores: (store: BrowserHistoryStore, revision: Int64, sql: String)?
+
+        package init(query: String, source: HistorySource?) {
+            self.query = query
+            self.source = source
+        }
     }
+
+    package func localResults(_ search: LocalSearch, limit: Int, offset: Int) async throws -> [HistoryVisit] {
+        try await ranked(query: search.query, scope: search.source.map(Scope.visitor) ?? .timeline(nil),
+                         limit: limit, offset: offset, local: search)
+    }
+
     public func agentSearch(query: String, profile: String, limit: Int = 30, offset: Int = 0) async throws
         -> [HistoryVisit]
     {
@@ -168,7 +184,8 @@ extension BrowserHistoryStore {
         try db.rows("SELECT 1 FROM buckets LIMIT 1") { $0.number(0) }.first != nil
     }
 
-    private func ranked(query: String, scope: Scope, limit: Int, offset: Int, useVectors: Bool = true) async throws -> [HistoryVisit] {
+    private func ranked(query: String, scope: Scope, limit: Int, offset: Int, useVectors: Bool = true,
+                        local: LocalSearch? = nil) async throws -> [HistoryVisit] {
         try Task.checkCancellation()
         let db = try db()
         guard limit > 0 else { return [] }
@@ -188,6 +205,51 @@ extension BrowserHistoryStore {
             ) { Self.visit($0) }
         }
         let fts = words.map { "\"\($0)\"*" }.joined(separator: " AND ")
+        let vectors = try await semanticScores(query: query, scope: scope, db: db, useVectors: useVectors, local: local)
+        // Each source has at most one hit per visit. Below the first K hits
+        // there are K distinct visits ahead of this one, even after taking
+        // their best scores. Apply the scope and identical tie breaks first.
+        let count = min(Self.maxPageSize, limit)
+        let through = HistorySQLite.Value.int(Int64(min(max(0, offset), Int.max - count) + count))
+        let window = scope.bindings + [through]
+        let textWindow = [HistorySQLite.Value.text(fts)] + window
+        let sessionJoin = scope.bindings.isEmpty ? "" : "JOIN sessions s ON s.id=v.session"
+        return try db.searchRows(
+            """
+            WITH semantic(page,score) AS (\(vectors)),
+            page_hits AS (
+                SELECT v.id AS visit,v.at,2000 - f.rank AS score
+                FROM pages_fts f JOIN visits v ON v.page=f.rowid \(sessionJoin)
+                WHERE pages_fts MATCH ? AND \(scope.predicate)
+                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
+            session_hits AS (
+                SELECT v.id AS visit,v.at,1500 - f.rank AS score
+                FROM sessions_fts f JOIN sessions s ON s.rowid=f.rowid JOIN visits v ON v.session=s.id
+                WHERE sessions_fts MATCH ? AND \(scope.predicate)
+                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
+            related AS (
+                SELECT v.id AS visit,v.at,m.score
+                FROM semantic m JOIN visits v ON v.page=m.page \(sessionJoin)
+                WHERE \(scope.predicate)
+                ORDER BY m.score DESC,v.at DESC,v.id LIMIT ?),
+            hits AS (SELECT * FROM page_hits UNION ALL SELECT * FROM session_hits UNION ALL SELECT * FROM related),
+            ranked AS (
+                SELECT visit,max(score) AS score FROM hits GROUP BY visit,at
+                ORDER BY score DESC,at DESC,visit LIMIT ? OFFSET ?)
+            SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN ranked r ON r.visit=v.id
+            ORDER BY r.score DESC,v.at DESC,v.id
+            """, textWindow + textWindow + window + Self.pageBounds(limit, offset)
+        ) { Self.visit($0) }
+    }
+
+    private func semanticScores(query: String, scope: Scope, db: HistorySQLite, useVectors: Bool,
+                                local: LocalSearch?) async throws -> String {
+        // A peer can replace a page while we await the model. Save the
+        // revision from before that await so a later chunk recomputes it.
+        let version = try local.map { _ in try revision() }
+        if let scores = local?.scores, scores.store === self, scores.revision == version {
+            return scores.sql
+        }
         // Search remains available when the platform has no sentence model for this language.
         var neighbors: [(Int64, Int64)] = []
         if useVectors, try hasVectors(in: db), let vector = await embedding(String(query.prefix(256))) {
@@ -223,39 +285,7 @@ extension BrowserHistoryStore {
         let vectors =
             neighbors.isEmpty
             ? "SELECT NULL,0 WHERE 0" : "VALUES " + neighbors.map { "(\($0.0),\($0.1))" }.joined(separator: ",")
-        // Each source has at most one hit per visit. Below the first K hits
-        // there are K distinct visits ahead of this one, even after taking
-        // their best scores. Apply the scope and identical tie breaks first.
-        let count = min(Self.maxPageSize, limit)
-        let through = HistorySQLite.Value.int(Int64(min(max(0, offset), Int.max - count) + count))
-        let window = scope.bindings + [through]
-        let textWindow = [HistorySQLite.Value.text(fts)] + window
-        let sessionJoin = scope.bindings.isEmpty ? "" : "JOIN sessions s ON s.id=v.session"
-        return try db.searchRows(
-            """
-            WITH semantic(page,score) AS (\(vectors)),
-            page_hits AS (
-                SELECT v.id AS visit,v.at,2000 - f.rank AS score
-                FROM pages_fts f JOIN visits v ON v.page=f.rowid \(sessionJoin)
-                WHERE pages_fts MATCH ? AND \(scope.predicate)
-                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
-            session_hits AS (
-                SELECT v.id AS visit,v.at,1500 - f.rank AS score
-                FROM sessions_fts f JOIN sessions s ON s.rowid=f.rowid JOIN visits v ON v.session=s.id
-                WHERE sessions_fts MATCH ? AND \(scope.predicate)
-                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
-            related AS (
-                SELECT v.id AS visit,v.at,m.score
-                FROM semantic m JOIN visits v ON v.page=m.page \(sessionJoin)
-                WHERE \(scope.predicate)
-                ORDER BY m.score DESC,v.at DESC,v.id LIMIT ?),
-            hits AS (SELECT * FROM page_hits UNION ALL SELECT * FROM session_hits UNION ALL SELECT * FROM related),
-            ranked AS (
-                SELECT visit,max(score) AS score FROM hits GROUP BY visit,at
-                ORDER BY score DESC,at DESC,visit LIMIT ? OFFSET ?)
-            SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN ranked r ON r.visit=v.id
-            ORDER BY r.score DESC,v.at DESC,v.id
-            """, textWindow + textWindow + window + Self.pageBounds(limit, offset)
-        ) { Self.visit($0) }
+        if let version { local?.scores = (self, version, vectors) }
+        return vectors
     }
 }

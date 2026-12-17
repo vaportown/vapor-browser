@@ -259,7 +259,7 @@
         },
         {
           "action": "Return to history and type Night train in the omnibar.",
-          "expect": "Local and web search actions appear with a matching visit. Submitting the local search opens history results. Reopening a result records a separate human visit with Open Graph metadata. Back and Forward restore the result and page.",
+          "expect": "The matching visit shows its blue rail icon below the local and web search actions. Submitting the local search opens history results. Reopening a result records a separate human visit with Open Graph metadata. Back selects the agent’s visit beside your new visit. Forward restores the page.",
           "image": "07-omnibar-history.png"
         },
         {
@@ -298,6 +298,23 @@
         {
           "action": "Go Back and choose All sessions again. Go Back to Route 113, let new visits arrive and go Back to Agents. As the list refreshes, press Home and refresh again.",
           "expect": "All sessions keeps the Agents filter and discards the old forward entry. Back keeps Route 113 selected through the arrivals. Home stays on the newest visit when the reads finish."
+        },
+        {
+          "action": "Open Route 113 at the end of the Agents list. Let that agent visit Arrival board and go Back.",
+          "expect": "The session moves to the top. Arrival board appears selected with two visits and the agent’s reason. Return opens both visits.",
+          "image": "13-active-session.png"
+        },
+        {
+          "action": "Go Back, click Latest transfer, go Back, and press Return. Go Back again and scroll to Route 111 as its title changes.",
+          "expect": "Return opens Latest transfer. The title updates to Departure board without moving the list back to the selected session."
+        },
+        {
+          "action": "Open Route 046 in a list of 48 sessions. Update Route 047, add a session and go Back.",
+          "expect": "Route 046 is selected on the second page. Return reopens it even though Route 047 moved to the top."
+        },
+        {
+          "action": "Rebuild 385 local matches for Route under Agents, then switch to You.",
+          "expect": "The three batches of agent visits use one query embedding and keep their order. Selecting You starts a separate search and shows only personal visits."
         }
       ],
       "run": [

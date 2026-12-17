@@ -34,8 +34,11 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         case request(String)
     }
 
+    private typealias Anchor = (id: String, inset: CGFloat)
+
     private struct Place {
-        var anchors: [(id: String, inset: CGFloat)] = []
+        var anchors: [Anchor] = []
+        var opened: Anchor?
         var lastVisibleID: String?
         var selected: Selection?
         var top: CGFloat
@@ -56,6 +59,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     private var trailIndex = 0
     private var places: [(index: Int, timeline: Bool, place: Place)] = []
     private var restore: Place?
+    private var opening: Anchor?
     private(set) var source: HistorySource?
     private(set) var screen: Screen = .timeline
     var loadedCount: Int { feed.entries.count }
@@ -116,6 +120,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             // All sessions starts where the previous timeline left off.
             // Further scrolling in this entry must not change the original.
             restore = places.last { $0.timeline }?.place
+            restore?.opened = nil
         } else {
             restore = nil
         }
@@ -127,11 +132,13 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         if resuming {
             // Mounted rows already carry the saved position. A new gesture
             // must win even if another refresh interrupts the first read.
+            let opened = restore?.opened
             restore = nil
+            request(extend: false, resuming: opened)
         } else {
             clear()
+            refresh()
         }
-        refresh()
         guard monitor else { return }
         changeTask = Task { [weak self] in
             while !Task.isCancelled, self != nil {
@@ -210,7 +217,9 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         if active {
             places.removeAll { $0.index == trailIndex }
             // A second Back or Forward may arrive before the first read.
-            places.append((trailIndex, screen == .timeline, restore ?? place()))
+            var saved = restore ?? place()
+            if let opening { saved.opened = opening }
+            places.append((trailIndex, screen == .timeline, saved))
             if places.count > 16 { places.removeFirst() }
         }
         active = false
@@ -224,7 +233,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
 
     func refresh() { request(extend: false) }
 
-    private func request(extend: Bool) {
+    private func request(extend: Bool, resuming opened: Anchor? = nil) {
         guard active, !extend || (feed.more && refreshTask == nil) else { return }
         generation += 1
         let token = generation
@@ -238,14 +247,15 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         }
         let continuation = extend ? feed.entries.last : nil
         let initial = place()
-        let saved = restore ?? initial
+        var saved = restore ?? initial
+        if let opened { saved.opened = opened }
         let revision = feed.revision, screen = screen, source = source
         refreshTask = Task { [weak self] in
             do {
                 try Task.checkCancellation()
                 let batch = try await history.readFeed(screen, source: source, depth: saved.depth,
                                                        continuation: continuation, revision: revision,
-                                                       through: saved.lastVisibleID)
+                                                       through: saved.opened?.id ?? saved.lastVisibleID)
                 guard let self, token == generation, !Task.isCancelled else { return }
                 let appending = extend && batch.revision == revision && batch.pending == feed.pending
                 if appending {
@@ -329,8 +339,19 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             selection = rows.firstIndex { identity($0) == selected }
         }
         table.reloadData()
-        // A session can move to the head while its detail is open. Keep a
-        // visible neighbour in place if its former neighbour disappears.
+        table.scrollTo(restoredTop(place))
+        table.layoutSubtreeIfNeeded()
+        updateBoundary()
+    }
+
+    private func restoredTop(_ place: Place?) -> CGFloat {
+        // Back follows the opened session even if a new visit moved it
+        // ahead of its neighbours. Passive updates keep the reading position.
+        if let opened = place?.opened, let selection, place?.selected == .entry(opened.id) {
+            let rect = table.rect(ofRow: selection)
+            let inset = max(rect.height - scroll.contentSize.height, min(opened.inset, 0))
+            return rect.minY + inset
+        }
         let positions = (place?.anchors ?? []).compactMap { anchor -> CGFloat? in
             guard let index = rows.firstIndex(where: {
                 if case .page(let offset) = $0 { return feed.entries[offset].id == anchor.id }
@@ -338,9 +359,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             }) else { return nil }
             return table.rect(ofRow: index).minY + anchor.inset
         }.sorted()
-        table.scrollTo(positions.isEmpty ? (place?.top ?? 0) : positions[positions.count / 2])
-        table.layoutSubtreeIfNeeded()
-        updateBoundary()
+        return positions.isEmpty ? (place?.top ?? 0) : positions[positions.count / 2]
     }
 
     private func appendRows(from start: Int) {
@@ -413,7 +432,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             cell.content = label
         case .page(let offset):
             let button = cell.content as? HistoryPageButton ?? HistoryPageButton(activate: {})
-            bind(button, to: feed.entries[offset])
+            bind(button, to: feed.entries[offset], at: row)
             cell.content = button
         case .request(let handoff):
             let subtitle = "\(handoff.profile) · Requested \(Self.timestamp(handoff.requestedAt))"
@@ -444,7 +463,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         return reason?.nonEmpty ?? feed.context[entry.sessionID]?.title?.nonEmpty
     }
 
-    private func bind(_ button: HistoryPageButton, to entry: Entry) {
+    private func bind(_ button: HistoryPageButton, to entry: Entry, at row: Int) {
         let visit = entry.page
         let url = visit.flatMap { URL(string: $0.url) }
         let host = url?.host
@@ -481,13 +500,14 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         }
         let image = feed.icons.isEmpty ? nil : visit.flatMap(HistoryIcon.Scope.init).flatMap { feed.icons[$0]?.image() }
         button.update(title: title, location: address, source: source, host: host, image: image, project: project,
-                      detail: detail, timestamp: time, session: screen == .timeline) { [weak self] in self?.open(entry) }
+                      detail: detail, timestamp: time, session: screen == .timeline) { [weak self] in self?.open(entry, at: row) }
     }
 
     private func activate(_ row: Row) {
         switch row {
         case .request(let item): focusHandoff(item)
-        case .page(let offset): open(feed.entries[offset])
+        case .page(let offset):
+            if let selection { open(feed.entries[offset], at: selection) }
         case .address: focusAddress()
         case .search(_, let url): openURL(url)
         case .clearFilter: filter(nil)
@@ -497,7 +517,13 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         }
     }
 
-    private func open(_ entry: Entry) {
+    private func open(_ entry: Entry, at row: Int) {
+        guard active, rows.indices.contains(row), identity(rows[row]) == .entry(entry.id) else { return }
+        if selection != row { select(row, direction: 1, reveal: false) }
+        // Both destinations pause this view synchronously. A rejected URL
+        // must not affect a later visit to History.
+        opening = (entry.id, scroll.documentVisibleRect.minY - table.rect(ofRow: row).minY)
+        defer { opening = nil }
         switch entry {
         case .session(let item): showSession(item.id)
         case .visit(let item):
