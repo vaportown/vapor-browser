@@ -105,7 +105,8 @@ class BudgetRunnerTests(unittest.TestCase):
         # The timings below assume four independent cases; pin the set so new ones keep them valid.
         independent = sorted(runner.INDEPENDENT_UI)[:4]
         windows = [UI + 'Window']
-        ui = independent + windows + ['VaporBrowserUITests.HandoffLayoutTests/testA']
+        history = [UI + 'History']
+        ui = independent + windows + history + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
@@ -130,6 +131,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner.time, 'monotonic_ns', side_effect=clock), \
                     patch.object(runner, 'cpu_model', return_value=model), \
                     patch.object(runner, 'INDEPENDENT_UI', set(independent)), \
+                    patch.object(runner, 'HISTORY_UI', set(history)), \
                     patch.object(runner, 'WINDOW_UI', set(windows)), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
@@ -203,6 +205,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertEqual(runner.per_test_fastest_sum(shards, runs[:1]), 5000)
         windows = [run + [{'A.Z/window': seconds}] for run, seconds in zip(runs, (4.0, 3.0, 6.0))]
         self.assertEqual(runner.per_test_fastest_sum(shards + [['A.Z/window']], windows), 3000)
+        history = [run + [{'A.H/list': seconds}] for run, seconds in zip(windows, (5.5, 4.8, 5.0))]
+        self.assertEqual(runner.per_test_fastest_sum(shards + [['A.Z/window'], ['A.H/list']], history), 4800)
         with self.assertRaises(ValueError):
             runner.per_test_fastest_sum(shards, [[{'A.X/a': 1.0}, {'A.Y/c': 1.0}]])
         with self.assertRaises(ValueError):
@@ -299,41 +303,53 @@ class BudgetRunnerTests(unittest.TestCase):
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
         windows = sorted(runner.WINDOW_UI)
-        self.assertEqual(len(independent), 22)
-        self.assertEqual(len(windows), 6)
+        history = sorted(runner.HISTORY_UI)
+        self.assertEqual(len(independent), 19)
+        self.assertEqual(len(windows), 3)
+        self.assertEqual(len(history), 9)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking', history)
+        self.assertIn('VaporBrowserUITests.CookieSettingsTests/testContinuousCookieRowsAndRestoration', history)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', history)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey', independent)
-        self.assertTrue(set(windows).isdisjoint(independent))
-        with patch.object(runner, 'WINDOW_UI', set(windows + independent[:1])):
-            with self.assertRaisesRegex(ValueError, 'Overlapping'):
-                runner.partition(runner.UI, [original] + windows + independent)
+        for name, other in [('WINDOW_UI', independent), ('HISTORY_UI', windows), ('HISTORY_UI', independent)]:
+            with patch.object(runner, name, getattr(runner, name) | {other[0]}):
+                with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                    runner.partition(runner.UI, [original] + windows + independent + history)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery', windows)
-        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 5)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', windows)
+        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 2)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', windows)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', history)
         self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', windows)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', windows)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', history)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 4)
         self.assertIn('VaporBrowserUITests.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs', independent)
         self.assertFalse(any('.PageConditionTests/' in case for case in windows))
-        self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
+        self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', history)
+        self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', history)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)
-        cases = [independent[0], original, unknown, *windows, *independent[1:]]
+        cases = [independent[0], original, unknown, *windows, *history, *independent[1:]]
         shards = runner.partition(runner.UI, cases)
-        self.assertEqual(shards, [[original, unknown], independent, windows])
+        self.assertEqual(shards, [[original, unknown], independent, windows, history])
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
-        self.assertFalse(runner.verified_shards(cases, shards, results[:2]))
-        self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
-        for incomplete in (cases[1:], independent + windows, cases[:3] + cases[4:]):
+        self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
+        for index, (output, _) in enumerate(results):
+            failed = results.copy()
+            failed[index] = (output, 1)
+            self.assertFalse(runner.verified_shards(cases, shards, failed))
+        for incomplete in (cases[1:], independent + windows + history, cases[:3] + cases[4:],
+                           [case for case in cases if case != history[0]]):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
 
@@ -377,13 +393,13 @@ class BudgetRunnerTests(unittest.TestCase):
             self.assertFalse(runner.verified_shards(expected, shards, results))
 
     def test_independent_processes_are_dispatched_concurrently(self):
-        rendezvous = threading.Barrier(3, timeout=3)
+        rendezvous = threading.Barrier(4, timeout=3)
         def run(argv, **kwargs):
             rendezvous.wait()
             self.assertEqual(argv[:2], ['xctest', '-XCTest'])
             return subprocess.CompletedProcess(argv, 0, log(argv[2]))
         with patch.object(runner.subprocess, 'run', side_effect=run):
-            cases = [UI, UI + 'Picker', UI + 'Window']
+            cases = [UI, UI + 'Picker', UI + 'Window', UI + 'History']
             shards = [[case] for case in cases]
             results = runner.execute_shards(shards, 'xctest', 'bundle', {}, timeout=30)
         self.assertTrue(runner.verified_shards(cases, shards, results))
