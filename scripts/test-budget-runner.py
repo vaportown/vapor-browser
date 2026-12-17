@@ -51,8 +51,8 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
-    # Each site uses a nonpersistent WebKit store. Run the Substack
-    # editor checks opposite Reddit and the phone cancellation sheet.
+    # Simulated sites share a nonpersistent store but keep separate views
+    # per origin. Run the editor checks opposite Reddit and phone cancellation.
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
     UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',

@@ -11,7 +11,10 @@ import XCTest
 /// multiple journeys create and close independent offscreen windows.
 @MainActor
 enum NativeTestApplication {
-    private static let launched: Void = NSApplication.shared.finishLaunching()
+    private static let launched: Void = {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        NSApplication.shared.finishLaunching()
+    }()
     static func start() { _ = launched }
 
     // These simulated HTML pages write no website data. Each window keeps
@@ -139,7 +142,7 @@ final class HandoffSessionTests: XCTestCase {
                                    styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: .zero, configuration: configuration)
         let footer = installHandoffContentView(in: window, webView: page, profile: "sample", initialMessage: "Finish signing in.")
         let session = HandoffSession(window: window, footer: footer) { status in

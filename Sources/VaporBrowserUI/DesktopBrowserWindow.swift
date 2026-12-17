@@ -125,13 +125,15 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         }
         webView.isHidden = true
         updateControls()
-        home.display(.timeline, monitor: false)
     }
 
     public var isVisible: Bool { window.isVisible || window.isMiniaturized }
 
     public func show() {
         acceptsPageActivity = true
+        // Start one history read for the visible screen, before the first
+        // layout. A window opened directly to a URL doesn't need a timeline.
+        if !home.isHidden { home.display(home.screen, resetPosition: false) }
         if offscreen {
             window.setFrameOrigin(NSPoint(x: -12000, y: -12000))
             window.orderBack(nil)
@@ -141,7 +143,6 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             window.makeKeyAndOrderFront(nil)
             NSApplication.shared.activate()
         }
-        if !home.isHidden { home.display(home.screen, resetPosition: false) }
         if persistentStore, !sessionEnded, showingPage, !webView.isHidden, let committedURL {
             CookieObservations.shared.visit(profile: nil, tabID: desktopHistorySession.id, sessionID: desktopHistorySession.id, url: committedURL)
         }

@@ -243,6 +243,10 @@ private final class PhonePasskeyQRView: NSView {
 
 @MainActor
 enum BrowserQRCode {
+    // Share Core Image's rendering resources across small images. Each
+    // request gets a fresh filter and no cached intermediate images.
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
     static func image(_ payload: String, size: CGFloat) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(payload.utf8)
@@ -253,7 +257,7 @@ enum BrowserQRCode {
         guard scale >= 1 else { return nil }
         let transform = CGAffineTransform(scaleX: scale, y: scale)
         let raster = code.composited(over: CIImage(color: .white).cropped(to: quietZone)).transformed(by: transform)
-        guard let pixels = CIContext().createCGImage(raster, from: quietZone.applying(transform)) else { return nil }
+        guard let pixels = context.createCGImage(raster, from: quietZone.applying(transform)) else { return nil }
         return NSImage(cgImage: pixels, size: NSSize(width: pixels.width, height: pixels.height))
     }
 }
