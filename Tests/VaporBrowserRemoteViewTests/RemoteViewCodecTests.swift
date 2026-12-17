@@ -3,12 +3,114 @@
 
 #if VAPOR_REMOTE_VIEW_LAB
 import CoreVideo
+import CryptoKit
 import XCTest
 @testable import VaporBrowserRemoteView
 
 /// No window, page, capture or input injection. A moving marker and a fixed
 /// reference patch make a stale, blank or incorrectly decoded frame observable.
 final class RemoteViewCodecTests: XCTestCase {
+    #if compiler(>=6.2)
+    // spec[verify view.remote.biometric-presence+2]
+    func testWatchStatementsMatchRust() throws {
+        let pair = try ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
+        let pin = try ViewLabOpening(pair).pin
+        let nonce = Data(repeating: 7, count: 32)
+        let presence = ViewLabOpening.presence(pin, challenge: nonce, offer: pair.offer,
+                                               key: Data("viewer-key".utf8), time: 5)
+        let answer = ViewLabOpening.opened(pin, view: Data("v7".utf8), challenge: nonce, fingerprints: pair,
+                                           key: Data("host-key".utf8), payload: Data("test-answer".utf8))
+        func sha256(_ bytes: Data) -> String {
+            SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        }
+        // Produced by vapor_view::wire::{presence_statement, host_open_statement}.
+        XCTAssertEqual(sha256(presence), "53ef25508892156560541c412481b6f1fc17f199d645853c185165f53da38570")
+        XCTAssertEqual(sha256(answer), "cb86b50b60a0e9ffdd92a4c678103ae09dbbc287184368a14908996e0984f434")
+    }
+
+    func testWatchRefusesAChangedSelectionAndConsumesAnInterruptedOpening() throws {
+        let record = Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32)
+        let pair = try ViewLabFingerprints(record)
+        for invalid in [record.dropLast(), record + Data([0]), pair.offer + pair.offer,
+                        Data(count: 32) + pair.answer, pair.offer + Data(count: 32)] {
+            XCTAssertThrowsError(try ViewLabFingerprints(invalid))
+        }
+        var reads = 0
+        func read() -> Data {
+            reads += 1
+            return Data()
+        }
+        for change in [\ViewLabOpening.Pin.session, \.tab, \.handoff] {
+            let visit = try ViewLabOpening(pair)
+            var other = visit.pin
+            other[keyPath: change].append(0x31)
+            XCTAssertThrowsError(try visit.read(other, at: 5, connected: pair, frame: read))
+            XCTAssertThrowsError(try visit.read(visit.pin, at: 5, connected: pair, frame: read))
+        }
+        let withdrawn = try ViewLabOpening(pair)
+        XCTAssertThrowsError(try withdrawn.read(nil, at: 5, connected: pair, frame: read))
+        let replaced = try ViewLabOpening(pair)
+        XCTAssertThrowsError(try replaced.read(ViewLabOpening(pair).pin, at: 5, connected: pair, frame: read))
+        for time: UInt64 in [4, 60_005] {
+            let stale = try ViewLabOpening(pair)
+            XCTAssertThrowsError(try stale.read(stale.pin, at: time, connected: pair, frame: read))
+        }
+        let changed = try ViewLabOpening(pair)
+        changed.payload.append(0)
+        XCTAssertThrowsError(try changed.read(changed.pin, at: 5, connected: pair, frame: read))
+        let interrupted = try ViewLabOpening(pair)
+        XCTAssertThrowsError(try interrupted.read(interrupted.pin, at: 5, connected: pair) {
+            throw CocoaError(.fileReadUnknown)
+        })
+        XCTAssertThrowsError(try interrupted.read(interrupted.pin, at: 5, connected: pair, frame: read))
+        XCTAssertEqual(reads, 0)
+    }
+
+    /// The default fixture uses fixed test bytes. Opting in requires a
+    /// helper that returns both fingerprints of its connected simulated peers.
+    func testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe() throws {
+        let peer: ViewLabPeer?
+        let connected: ViewLabFingerprints
+        if let binding = ProcessInfo.processInfo.environment["VAPOR_VIEW_LAB_BINDING"] {
+            guard binding == "1" else { return XCTFail("The binding exercise requires VAPOR_VIEW_LAB_BINDING=1.") }
+            peer = try XCTUnwrap(ViewLabPeer.fromEnvironment())
+        } else {
+            peer = nil
+        }
+        defer { peer?.stop() }
+        if let peer {
+            connected = try peer.fingerprints()
+        } else {
+            connected = try ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
+        }
+
+        var reads = 0
+        let encoder = try RemoteViewEncoder(width: 320, height: 192)
+        let markerFrame = try marker(light: false, sequence: 0x8123)
+        let frame = try encoder.encodeAccessUnit(markerFrame, forceKeyframe: true).annexB
+        func send() throws -> Data {
+            reads += 1
+            return try peer?.frame(frame) ?? frame
+        }
+        for offset in [0, 32] {
+            var changed = connected.offer + connected.answer
+            changed[offset] ^= 1
+            let wrong = try ViewLabOpening(ViewLabFingerprints(changed))
+            XCTAssertThrowsError(try wrong.read(wrong.pin, at: 6, connected: connected, frame: send))
+        }
+        XCTAssertEqual(reads, 0)
+        let visit = try ViewLabOpening(connected)
+        let current = try peer?.fingerprints() ?? connected
+        let received = try visit.read(visit.pin, at: 60_004, connected: current, frame: send)
+        XCTAssertEqual(received, frame)
+        let decoded = try ViewLabDecoder(keyframe: received).decode(received)
+        XCTAssertEqual(ProbeMarker.decode(decoded, points: CGSize(width: 320, height: 192)), 0x8123)
+        XCTAssertThrowsError(try visit.read(visit.pin, at: 60_004, connected: connected, frame: send))
+        XCTAssertEqual(reads, 1)
+        try peer?.checkDisconnect(frame: frame, bound: true)
+    }
+    #endif
+
     /// Exercise the WebKit probe's eight-point cells without opening WebKit.
     /// The hosted test reads the same pattern after a click and a text edit.
     func testProbeMarkerSurvivesKeyAndDeltaCompression() throws {

@@ -97,6 +97,13 @@ final class ViewLabPeer {
         return try read(size)
     }
 
+    /// Only the digest pair leaves the simulator. An older helper cannot
+    /// satisfy an explicit request for the bound exercise.
+    func fingerprints() throws -> ViewLabFingerprints {
+        try send("B", Data())
+        return try ViewLabFingerprints(receive("B", size: 64))
+    }
+
     func frame(_ bytes: Data) throws -> Data {
         try send("F", bytes)
         return try receive("F", size: bytes.count)
@@ -111,9 +118,13 @@ final class ViewLabPeer {
         return try JSONDecoder().decode(ViewLabInput.self, from: received).message
     }
 
-    func checkDisconnect(frame: Data) throws {
+    func checkDisconnect(frame: Data, bound: Bool = false) throws {
         try send("D", Data())
         try receive("D", size: 0)
+        if bound {
+            try send("B", Data())
+            try receive("X", size: 0)
+        }
         try send("I", JSONEncoder().encode(ViewLabInput.text("late")))
         try receive("X", size: 0)
         try send("F", frame)
