@@ -203,11 +203,10 @@ function mapRestUser(u) {
           reason: 'X Chat reported an error while positive send signals were also observed: ' + errorAlert
         };
       }
-      return {
-        status: 'absent',
-        output: null,
-        reason: 'X Chat rejected the direct message: ' + errorAlert
-      };
+      if (/^Message failed to send[.!]?$/i.test(errorAlert)) {
+        return { status: 'absent', output: null, reason: 'X Chat rejected the direct message: ' + errorAlert };
+      }
+      return { status: 'unknown', output: null, reason: 'X Chat could not confirm delivery. ' + errorAlert };
     }
     if (confirmedMessage) {
       return {

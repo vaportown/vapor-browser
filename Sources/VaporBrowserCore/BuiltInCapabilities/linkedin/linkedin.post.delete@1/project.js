@@ -316,19 +316,14 @@ function liUnwrapDom(payload) {
   if (mode === 'verify_readback') {
     const dom = liUnwrapDom(envelope && envelope.payload);
     const err = liClean(dom.errorAlert);
+    if (err) return { status: 'unknown', output: null, reason: err };
     if (dom.postStillPresent === true) {
-      if (err) {
-        return { status: 'absent', output: null, reason: err };
-      }
       return { status: 'unknown', output: null, reason: 'Post controls remained visible after delete confirmation.' };
     }
     if (dom.postStillPresent === false && (dom.deletedToast === true || dom.voyagerGone === true)) {
-      if (err) {
-        return { status: 'unknown', output: null, reason: err };
-      }
       return { status: 'applied', output: { postUrn, deleted: true } };
     }
-    return { status: 'unknown', output: null, reason: err || 'Delete readback could not confirm post removal.' };
+    return { status: 'unknown', output: null, reason: 'Delete readback could not confirm post removal.' };
   }
 
   return { ok: false, reason: 'Unsupported mode ' + mode };

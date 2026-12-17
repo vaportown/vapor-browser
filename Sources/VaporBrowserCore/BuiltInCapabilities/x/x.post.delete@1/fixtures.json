@@ -88,10 +88,10 @@
     "expectedOutput": {
       "output": null,
       "reason": "Something went wrong.",
-      "status": "absent"
+      "status": "unknown"
     },
     "mode": "verify_readback",
-    "name": "readback_still_present_on_non_status_path_absent",
+    "name": "readback_delete_error_with_visible_post_is_unknown",
     "params": {
       "tweetId": "1900100200300400001"
     },

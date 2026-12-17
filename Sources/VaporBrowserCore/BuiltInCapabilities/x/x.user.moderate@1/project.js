@@ -63,17 +63,22 @@ export function transform(envelope) {
     const isMuted = dom.isMutedBanner === true;
     const isBlocked = dom.isBlockedControl === true;
     const hasFollowButton = dom.hasFollowButton === true;
-    const applied = (action === 'mute' && (isMuted || (/\bmuted\b/i.test(strippedToast) && !/\bunmuted\b/i.test(strippedToast))))
-      || (action === 'unmute' && !isMuted && /\bunmuted\b/i.test(strippedToast))
-      || (action === 'block' && (isBlocked || (/\bblocked\b/i.test(strippedToast) && !/\bunblocked\b/i.test(strippedToast))))
-      || (action === 'unblock' && !isBlocked && (/\bunblocked\b/i.test(strippedToast) || hasFollowButton));
+    const muted = /\bmuted\b/i.test(strippedToast);
+    const unmuted = /\bunmuted\b/i.test(strippedToast);
+    const blocked = /\bblocked\b/i.test(strippedToast);
+    const unblocked = /\bunblocked\b/i.test(strippedToast);
+    const applied = (action === 'mute' && !unmuted && (isMuted || muted))
+      || (action === 'unmute' && !isMuted && !muted && unmuted)
+      || (action === 'block' && !unblocked && (isBlocked || blocked))
+      || (action === 'unblock' && !isBlocked && !blocked && (unblocked || hasFollowButton));
     if (errorAlert) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'X reported an error while moderation signals were also seen: ' + errorAlert };
       }
-      return { status: 'absent', output: null, reason: 'X rejected ' + action + ': ' + errorAlert };
+      return { status: 'unknown', output: null, reason: 'X could not confirm ' + action + '. ' + errorAlert };
     }
-    if (applied) {
+    const negated = /\b(?:not|no longer) (?:un)?(?:muted|blocked)\b/i.test(strippedToast);
+    if (applied && !negated) {
       return {
         status: 'applied',
         output: { handle, action, url: String(dom.url || ('https://x.com/' + handle)) }

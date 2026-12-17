@@ -312,9 +312,6 @@ function liUnwrapDom(payload) {
     if (confirmed && !err) {
       return { status: 'applied', output: { text } };
     }
-    if (err && dom.composerOpen === true && dom.successToast !== true) {
-      return { status: 'absent', output: null, reason: err };
-    }
     if (err) {
       return { status: 'unknown', output: null, reason: err };
     }

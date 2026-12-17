@@ -580,10 +580,8 @@ export function transform(envelope) {
       (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
       raw;
     const errorText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
+    if (errorText) return { status: "unknown", output: null, reason: errorText };
     if (dom.tweetStillPresent === true) {
-      if (errorText.length > 0) {
-        return { status: "absent", output: null, reason: errorText };
-      }
       return {
         status: "unknown",
         output: null,
@@ -591,9 +589,8 @@ export function transform(envelope) {
       };
     }
     const toastText = typeof dom.toastText === "string" ? dom.toastText : "";
-    const deletedToast = /\b(?:your )?post was deleted\b/i.test(toastText);
+    const deletedToast = /^(?:your )?post was deleted[.!]?$/i.test(toastText.trim());
     if (dom.tweetStillPresent === false && deletedToast) {
-      if (errorText) return { status: "unknown", output: null, reason: errorText };
       return {
         status: "applied",
         output: {

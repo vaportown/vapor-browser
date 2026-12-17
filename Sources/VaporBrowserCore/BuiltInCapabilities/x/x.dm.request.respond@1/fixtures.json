@@ -145,10 +145,10 @@
     "expectedOutput": {
       "output": null,
       "reason": "Message request prompt remained visible after clicking delete on conversation 100000001-400000004.",
-      "status": "absent"
+      "status": "unknown"
     },
     "mode": "verify_readback",
-    "name": "readback_prompt_still_open_fails",
+    "name": "readback_visible_prompt_is_unknown",
     "params": {
       "action": "delete",
       "actionMode": "delete",

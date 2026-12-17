@@ -44,12 +44,17 @@ final class ProviderWriteReadbackTests: XCTestCase {
         }
         await fulfillment(of: [loaded], timeout: 5)
 
-        func check(_ package: CapabilityPackage, _ html: String, _ expected: String) async throws {
+        func check(
+            _ package: CapabilityPackage, _ html: String, _ expected: String,
+            profileIds: String? = nil, invited: Int64? = nil
+        ) async throws {
             let manifest = package.manifest
             let id = manifest.id.rawValue
             let page = try XCTUnwrap(pages[XCTUnwrap(manifest.allowedOrigins.first)])
             let sample = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["status"] == .string("applied") })
-            let params = try JSONSerialization.jsonObject(with: JSONEncoder().encode(sample.params))
+            var values = sample.params
+            if let profileIds { values["profileIds"] = .string(profileIds) }
+            let params = try JSONSerialization.jsonObject(with: JSONEncoder().encode(values))
             let script = try XCTUnwrap(manifest.writeReadbackDomJS)
             // The page is static. Advance the collector's bounded polling loop
             // on microtasks so negative cases never depend on elapsed time.
@@ -62,13 +67,14 @@ final class ProviderWriteReadbackTests: XCTestCase {
             let data = try JSONSerialization.data(withJSONObject: XCTUnwrap(raw))
             let dom = try JSONDecoder().decode(JSONValue.self, from: data)
             let input = JSONValue.object([
-                "mode": .string("verify_readback"), "capability": .string(id), "params": .object(sample.params),
+                "mode": .string("verify_readback"), "capability": .string(id), "params": .object(values),
                 "payload": .object(["domReadback": dom]),
             ])
             let result = try await Task.detached {
                 try EngramSandbox.transform(module: package.moduleSource, input: input)
             }.value
             XCTAssertEqual(result["status"], .string(expected), "\(id) with \(html)")
+            if let invited { XCTAssertEqual(result["output"]?["invitedCount"], .int(invited)) }
         }
 
         let linkedIn: [(CapabilityPackage, String, String)] = [
@@ -88,6 +94,25 @@ final class ProviderWriteReadbackTests: XCTestCase {
             try await check(package, toast(success) + toast("Waiting for approval"), "unknown")
             try await check(package, toast(success) + #"<div role="status">Delivery failed.</div>"#, "unknown")
         }
+
+        let invite = BuiltInCapabilities.linkedInCompanyInviteFollowersV1
+        let two = "ACoAA0000000002,ACoAA0000000003"
+        let partial = toast("1 invitation sent.")
+        let complete = toast("2 invitations were sent.")
+        try await check(invite, partial, "unknown", profileIds: two)
+        try await check(invite, partial + complete, "unknown", profileIds: two)
+        try await check(invite, complete + partial, "unknown", profileIds: two)
+        try await check(invite, toast("Invitations sent."), "unknown", profileIds: two)
+        try await check(invite, toast("Invitation sent.") + complete, "unknown", profileIds: two)
+        try await check(invite, toast("1 of 2 invitations sent.") + complete, "unknown", profileIds: two)
+        try await check(invite, toast("0 invitations sent.") + complete, "unknown", profileIds: two)
+        try await check(invite, complete, "unknown")
+        try await check(invite, complete, "applied", profileIds: two, invited: 2)
+        try await check(invite, complete + complete, "applied", profileIds: two + ",ACoAA0000000002", invited: 2)
+        try await check(invite, partial, "applied", profileIds: "ACoAA0000000002, ACoAA0000000002", invited: 1)
+        let picker = #"<div class="org-invite-to-follow-picker__modal">Invite</div>"#
+        try await check(invite, picker + toast("Network error"), "unknown", profileIds: two)
+        try await check(invite, picker + complete, "unknown", profileIds: two)
 
         let x = BuiltInCapabilities.xThreadCreateV1
         let oldThread = """

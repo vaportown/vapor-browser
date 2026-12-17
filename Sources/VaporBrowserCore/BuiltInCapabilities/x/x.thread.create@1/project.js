@@ -70,7 +70,8 @@ export function transform(envelope) {
 
     if (composerError) {
       // A transport error can arrive after the server accepted a thread.
-      if (modalStillOpen && !sent && /^Whoops[!.]? You already said that[.!]?$/i.test(composerError)) {
+      const duplicate = /^Whoops[!.]? You already said that[.!]?$/i;
+      if (modalStillOpen && !dom.toastStatusUrl && duplicate.test(composerError) && (!toastText || duplicate.test(toastText))) {
         return { status: 'absent', output: null, reason: 'X rejected the thread: ' + composerError };
       }
       return { status: 'unknown', output: null, reason: 'X could not confirm thread submission. ' + composerError };

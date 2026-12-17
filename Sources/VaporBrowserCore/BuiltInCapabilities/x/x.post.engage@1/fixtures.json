@@ -84,10 +84,10 @@
     "expectedOutput": {
       "output": null,
       "reason": "Something went wrong.",
-      "status": "absent"
+      "status": "unknown"
     },
     "mode": "verify_readback",
-    "name": "readback_repost_absent",
+    "name": "readback_repost_error_is_unknown",
     "params": {
       "action": "repost",
       "tweetId": "1900100200300400001"

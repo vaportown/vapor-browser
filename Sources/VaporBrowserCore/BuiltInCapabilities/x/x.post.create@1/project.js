@@ -86,7 +86,8 @@ export function transform(envelope) {
     const dispatchError = dispatchResponse && typeof dispatchResponse.validationError === "string"
       ? dispatchResponse.validationError.trim()
       : "";
-    const sentToastMatched = typeof dom.toastText === "string" && /^(?:your )?post was sent\b/i.test(dom.toastText.trim());
+    const toastText = typeof dom.toastText === "string" ? dom.toastText.trim() : "";
+    const sentToastMatched = /^(?:your )?post was sent(?:[.!]?\s+view(?: post)?)?[.!]?$/i.test(toastText);
     const created = fromDispatch || fromToastUrl;
     if (fromDispatch || (dom.composerOpen === false && sentToastMatched)) {
       if (composerError || dispatchError) {
@@ -102,12 +103,12 @@ export function transform(envelope) {
       };
     }
 
-    if ((composerError.length > 0 && dom.composerOpen === true) || dispatchError.length > 0) {
-      return {
-        status: "absent",
-        output: null,
-        reason: composerError || dispatchError
-      };
+    if (composerError || dispatchError) {
+      const duplicate = /^(?:Whoops[!.]? You already said that|Duplicate status rejected by composer)[.!]?$/i;
+      const rejected = !fromToastUrl && (!toastText || duplicate.test(toastText))
+        && (!composerError || (dom.composerOpen === true && duplicate.test(composerError)))
+        && (!dispatchError || duplicate.test(dispatchError));
+      return { status: rejected ? "absent" : "unknown", output: null, reason: composerError || dispatchError };
     }
 
     return {

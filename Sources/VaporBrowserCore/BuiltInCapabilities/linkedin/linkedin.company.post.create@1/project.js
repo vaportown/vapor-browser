@@ -162,9 +162,9 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         };
       }
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
-        reason: 'LinkedIn rejected the company post: ' + errorAlert
+        reason: 'LinkedIn did not confirm the company post.'
       };
     }
     if (modalClosed && successToast) {

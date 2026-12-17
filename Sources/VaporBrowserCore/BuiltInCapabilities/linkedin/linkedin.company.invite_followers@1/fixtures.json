@@ -171,5 +171,88 @@
         "successToast": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the full invitation count.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_partial_batch",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002,ACoAA0000000003,ACoAA0000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": true,
+        "successToast": true,
+        "reportedCount": 1
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the full invitation count.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflicting_totals",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002,ACoAA0000000003,ACoAA0000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": true,
+        "successToast": true,
+        "reportedCount": 2,
+        "countConflict": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the full invitation count.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_batch_without_a_total",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002,ACoAA0000000003,ACoAA0000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": true,
+        "successToast": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "companyId": "1000001",
+        "invited": true,
+        "invitedCount": 2
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_confirmed_unique_recipients",
+    "params": {
+      "companyId": "1000001",
+      "profileIds": "ACoAA0000000002,ACoAA0000000003,ACoAA0000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": true,
+        "successToast": true,
+        "reportedCount": 2
+      }
+    }
   }
 ]

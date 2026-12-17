@@ -59,14 +59,17 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const state = String(dom.currentState || 'unknown');
+    const toast = String(dom.toastText || '').replace(/@[A-Za-z0-9_]{1,30}/g, '').trim();
+    const unfollowed = /\b(?:unfollowed|no longer following|not following)\b/i.test(toast);
+    const followed = /^(?:you(?: are|['’]re) (?:now )?)?following\b/i.test(toast);
     const applied = action === 'follow'
-      ? (state === 'following' || state === 'pending')
-      : (state === 'not_following');
+      ? !unfollowed && (state === 'following' || state === 'pending')
+      : action === 'unfollow' && !followed && state === 'not_following';
     if (errorAlert) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'X reported an error while state also flipped: ' + errorAlert };
       }
-      return { status: 'absent', output: null, reason: 'X rejected ' + action + ': ' + errorAlert };
+      return { status: 'unknown', output: null, reason: 'X could not confirm ' + action + '. ' + errorAlert };
     }
     if (applied) {
       return {

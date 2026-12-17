@@ -76,7 +76,8 @@ export function transform(envelope) {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
     const errorAlert = String(dom.errorAlert || '').trim();
     const toast = String(dom.toastText || '').trim();
-    const isErrorToast = /\b(?:error|failed|could not|cannot|unable|weekly invitation|invitation limit|limit reached|invalid|try again|unavailable)\b/i.test(toast);
+    const delayed = /\b(?:offline|timeout|timed out|delayed|pending confirmation|network (?:issue|problem)|connection (?:lost|interrupted))\b/i.test(toast);
+    const isErrorToast = delayed || /\b(?:error|failed|could not|cannot|unable|weekly invitation|invitation limit|limit reached|invalid|try again|unavailable|something went wrong)\b/i.test(toast);
     const positiveDom = (action === 'connect' && dom.isPending === true)
       || (action === 'follow' && dom.isFollowing === true)
       || (action === 'unfollow' && dom.isFollowButton === true);
@@ -91,7 +92,11 @@ export function transform(envelope) {
       if (applied) {
         return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while positive signals were also observed: ' + effectiveError };
       }
-      return { status: 'absent', output: null, reason: 'LinkedIn rejected ' + action + ': ' + effectiveError };
+      const weeklyLimit = (value) => typeof value === 'string' && /^You['’]ve reached the weekly invitation limit\.?$/i.test(value.trim());
+      if (action === 'connect' && (!errorAlert || weeklyLimit(dom.errorAlert)) && (!toast || weeklyLimit(dom.toastText))) {
+        return { status: 'absent', output: null, reason: 'LinkedIn rejected connect: ' + effectiveError };
+      }
+      return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm ' + action + '.' };
     }
     if (applied) {
       return {

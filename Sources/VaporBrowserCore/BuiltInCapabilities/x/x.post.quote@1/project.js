@@ -43,7 +43,8 @@ export function transform(envelope) {
       raw;
     const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
     const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
-    const sentToastMatched = typeof dom.toastText === "string" && /^(?:your )?post was sent\b/i.test(dom.toastText.trim());
+    const toastText = typeof dom.toastText === "string" ? dom.toastText.trim() : "";
+    const sentToastMatched = /^(?:your )?post was sent(?:[.!]?\s+view(?: post)?)?[.!]?$/i.test(toastText);
     const created = fromToastUrl && fromToastUrl.tweetId !== quotedTweetId ? fromToastUrl : null;
     if (dom.dialogOpen === false && sentToastMatched) {
       if (composerError) return { status: "unknown", output: null, reason: composerError };
@@ -57,8 +58,11 @@ export function transform(envelope) {
         }
       };
     }
-    if (composerError.length > 0 && dom.dialogOpen === true) {
-      return { status: "absent", output: null, reason: composerError };
+    if (composerError) {
+      const duplicate = /^(?:Whoops[!.]? You already said that|Duplicate status rejected by composer)[.!]?$/i;
+      const rejected = dom.dialogOpen === true && !fromToastUrl && duplicate.test(composerError)
+        && (!toastText || duplicate.test(toastText));
+      return { status: rejected ? "absent" : "unknown", output: null, reason: composerError };
     }
     return {
       status: "unknown",

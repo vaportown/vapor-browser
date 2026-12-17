@@ -62,7 +62,10 @@ export function transform(envelope) {
 
   if (envelope.mode === 'verify_readback') {
     const dom = (envelope.payload && (envelope.payload.domReadback || envelope.payload.dom)) || envelope.payload || {};
-    const errorAlert = String(dom.errorAlert || '').trim();
+    const toast = String(dom.toastText || '').trim();
+    const delayed = /\b(?:offline|timeout|timed out|delayed|pending confirmation|network (?:issue|problem)|connection (?:lost|interrupted))\b/i.test(toast);
+    const isErrorToast = delayed || /\b(?:error|failed|could not|cannot|unable|try again|unavailable|something went wrong)\b/i.test(toast);
+    const errorAlert = String(dom.errorAlert || '').trim() || (isErrorToast ? toast : '');
     const pageMatches = dom.pageMatches === true;
     const invId = String(dom.invitationId || '').trim();
     const resolvedId = String(params.resolvedInvitationId || '').trim();
@@ -76,7 +79,7 @@ export function transform(envelope) {
       if (cardGone) {
         return { status: 'unknown', output: null, reason: 'LinkedIn reported an error while the invitation card also disappeared: ' + errorAlert };
       }
-      return { status: 'absent', output: null, reason: 'LinkedIn rejected invitation ' + action + ': ' + errorAlert };
+      return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm the invitation response.' };
     }
     if (cardGone) {
       return {

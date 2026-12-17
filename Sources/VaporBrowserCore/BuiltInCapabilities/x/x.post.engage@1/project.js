@@ -56,8 +56,8 @@ export function transform(envelope) {
       (action === "bookmark" && dom.bookmarked === true) ||
       (action === "unbookmark" && dom.bookmarked === false);
     const errText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
+    if (errText) return { status: "unknown", output: null, reason: errText };
     if (applied) {
-      if (errText) return { status: "unknown", output: null, reason: errText };
       return {
         status: "applied",
         output: {
@@ -68,9 +68,6 @@ export function transform(envelope) {
           bookmarked: Boolean(dom.bookmarked)
         }
       };
-    }
-    if (errText.length > 0) {
-      return { status: "absent", output: null, reason: errText };
     }
     return {
       status: "unknown",

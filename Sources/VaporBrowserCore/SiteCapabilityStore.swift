@@ -3231,7 +3231,8 @@ public actor SiteCapabilityStore {
         }
 
         let output: JSONValue? = value["output"] ?? (value.objectValue != nil ? value : nil)
-        return (evidence, output)
+        // Codable decodes a top-level null in the optional receipt field as nil on replay.
+        return (evidence, output == .null ? nil : output)
     }
 }
 
