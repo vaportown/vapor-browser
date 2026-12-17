@@ -10,9 +10,9 @@ final class WebFilePickerTests: XCTestCase {
     @MainActor
     func testUnfocusableParentAndConcurrentRequestsAreDeclined() {
         NativeTestApplication.start()
-        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true)
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
         controller.window.animationBehavior = .none
-        controller.show()
+        NativeTestApplication.show(controller)
         defer {
             controller.filePicker.cancel()
             controller.window.close()
@@ -53,7 +53,7 @@ final class WebFilePickerTests: XCTestCase {
         let contents = "Hello from the Vapor fixture."
         try contents.write(to: fixture, atomically: true, encoding: .utf8)
 
-        let controller = DesktopBrowserWindowController(dataStore: .nonPersistent(), offscreen: true) { webView, request in
+        let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true) { webView, request in
             guard request.url == uploadURL || request.url == nextURL else {
                 XCTFail("Expected a synthetic fixture URL only.")
                 return nil
@@ -67,7 +67,7 @@ final class WebFilePickerTests: XCTestCase {
             controller.filePicker.cancel()
             controller.window.close()
         }
-        controller.show()
+        NativeTestApplication.show(controller)
         XCTAssertFalse(controller.window.canBecomeKey)
         XCTAssertTrue(controller.open(uploadURL))
         let page = controller.webView

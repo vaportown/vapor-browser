@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.11.0
+
+- The address field and navigation buttons share a single row with the Mac window controls.
+- Filter history by your visits or agent visits. Scroll through sessions, search results, pages and cookies. Back returns to the place you left.
+- Recognize sites by their icons. History uses a local copy or a site initial, so browsing past visits works offline.
+- See why an agent opened a page. When the invoking Vapor session provides a verified project or session title, Browser shows it in local history. Agent searches exclude those labels.
+
 ## 0.10.8
 
 - If a sign-in page embeds a passkey step and shows no controls, the handoff window explains how to go back or reload. The advice disappears when the page offers another choice.

@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed all 16 offscreen journeys under vlint 0.9.2 with Xcode. Compared all 54 steps, the seven desktop and nine handoff commands, and the specification bindings. All 42 expected images were present in their respective fresh output directories. The picker exercised keyboard navigation, review, changes to the page, and cancellation.",
-    "fingerprint": "a55c5198df13081d1404ac16bf983b5772b49ce3fc7009db6d238aa6c350e28e"
+    "evidence": "0.11.0 build 39 on cb665db. Pinned vlint 0.9.2 passed all 16 journeys and 69 steps. Compared 51 checkpoints across 15 desktop and 33 handoff tests. After reading 53 visits in the last of 115 sessions, Back restored the same row. Arrow selection survived a live insertion. Search skipped no matches during indexing. A 101-cookie list retained its place across the profile chooser. The passkey recovery action is visible at both widths.",
+    "fingerprint": "c5fd11b679465068dd2877992cb586e82ee2544b7c889063a4c4dafcce65841b"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -56,8 +56,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "On cdd6a6f with article export, 91 focused tests passed. LoginHandoffTests and the private CLI replay verified retry and cancellation on the selected listener. A local daemon starts only on the default loopback address. The quickstart reads the second tab ID and snapshot before passing its ref and epoch to click, then the same ID to show. The linked CLI and MCP dispatcher tests opened two work tabs, omitted a private tab and a mismatched job from panel results, and kept new IDs distinct. StoreIdTests, LifecycleTests, and a synthetic ledger confirm work and padded work map to de2a5a12 while staging maps to 9dca83de in the shared UUIDv5 namespace. WebKit caches stores by normalized name and uses nonPersistent for temporary tabs, matching both architecture themes and the skill.",
-    "fingerprint": "79924e17e0542a865baf1e4b788faed1fa7fb3d96c23041f0af2ef0aa14e63ef"
+    "evidence": "0.11.0 on eeaa1c0. A temporary home and loopback page shared one storage marker between two tabs in a named profile. A second profile and an ephemeral tab saw none. Local SQLite retained reasons for the three persistent visits only. Traced normalized identifiers through UUIDv5 and compared the README and both diagram themes. StoreId, linked MCP, login and lifecycle tests passed, as did the isolated CLI and daemon profile tests.",
+    "fingerprint": "7f8c4b9344d50a26fe5dc3a178f3a366a5c25f1f4e08d5f6e825d38ac67ccfef"
   },
   "browser.review": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "In the 0.10.7 tree based on 86223de, 38 AgentSetupTests and 9 SnapshotTests passed. Disposable homes covered preview, repeat installation, migration, removal, custom Antigravity rules, and edited or linked skills. The skill matches the embedded text and adds SHA-256 1ee8d32c7829781320c29aab62c4cd15f372456a4c9f7c5d2f21a49eeabb76e9 after the 0.10.6 digest. The social commands and the sign-in guidance change no directories or markers.",
-    "fingerprint": "b1e81b11cd35975d1bea862ef8be6d6df212c33ea10a4182e4fdd9d8d94ba2a3"
+    "evidence": "AgentSetupTests and SnapshotTests passed in the focused Swift suite. In temporary homes, setup preview, install and removal preserved edits, other instructions, hard links, shared and linked directories, and blocked destinations. The three harness paths, custom roots, Antigravity trigger, markers and earlier digests are unchanged. The new visit reason appears in the installed rules. The embedded skill matches SKILL.md byte for byte, including the newline written by setup. The accepted SHA-256 is 8f9459f00c770a06e97b10f02017f8dfe87ad75e22496b743d7530a09c7fe21e.",
+    "fingerprint": "a1be647edb78f1526ef9a5217ac80a8e20a6a7ee015b4938206ef8789be60ba6"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -92,8 +92,8 @@
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Tree 4160ca32 passed McpDispatcherTests. An isolated WebKit fixture reported the same 29 names in tools/list on both stdio and HTTP, matching the README table and FAQ. Both transports listed the sample work tabs. The local stdio context command resolved the same document after a provider change and refused an unrelated wrapper.",
-    "fingerprint": "5b2ec1b3c874b884436005cedcb26e6033f5100414daf50de099956735f2ab0f"
+    "evidence": "0.11.0 on eeaa1c0. The built CLI and temporary loopback service returned the same 29 names over stdio and HTTP. Each listed the reason parameter and opened, read and closed a disposable synthetic timetable tab. Compared the tool definitions, dispatcher, README and MCP tests.",
+    "fingerprint": "39305618ff445d6e1b3e8eeb36ad8f981bca79121b293fe382c5973c0fe1bc7f"
   },
   "browser.update-idle": {
     "assessment": "supported",

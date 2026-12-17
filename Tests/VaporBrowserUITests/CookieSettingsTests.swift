@@ -72,6 +72,44 @@ final class CookieSettingsTests: XCTestCase {
         XCTAssertNil(bytes.range(of: Data("sessionid".utf8)))
     }
 
+    func testContinuousCookieRowsAndRestoration() throws {
+        NativeTestApplication.start()
+        let items = try (0..<101).map { CookieItem(try cookie(String(format: "item-%03d", $0))) }
+        let view = CookieList(frame: NSRect(x: 0, y: 0, width: 420, height: 280))
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 420, height: 280),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.showOffscreen()
+        defer { window.close() }
+        var opened: CookieKey?
+        view.open = { opened = $0 }
+        view.display(cookies: items)
+        view.layoutSubtreeIfNeeded()
+        let table = view.table
+        XCTAssertEqual(table.numberOfRows, 101)
+        table.scrollRowToVisible(items.count - 1)
+        table.layoutSubtreeIfNeeded()
+        try click("item-100,", in: view)
+        XCTAssertEqual(opened, items.last?.key)
+        let y = table.visibleRect.minY
+        XCTAssertGreaterThan(y, 3000)
+        XCTAssertNil(find("item-000,", in: view))
+        view.display(scopes: [.desktop, .profile("work")], selected: .desktop)
+        view.display(cookies: items)
+        XCTAssertEqual(table.visibleRect.minY, y, accuracy: 1)
+        view.display(cookies: Array(items.dropFirst()))
+        XCTAssertEqual(table.visibleRect.minY, y - table.rowHeight, accuracy: 1)
+        table.layoutSubtreeIfNeeded()
+        try checkpoint(view, name: "cookies-end.png")
+        view.reset()
+        view.display(cookies: Array(items.prefix(2)))
+        XCTAssertEqual(table.visibleRect.minY, 0, accuracy: 1)
+        try click("item-000,", in: view)
+        XCTAssertEqual(opened, items.first?.key)
+        XCTAssertNil(find("item-100,", in: view))
+    }
+
     func testInspectCancelThenRemoveFromOnlyOneStore() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

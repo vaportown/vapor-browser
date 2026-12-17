@@ -272,6 +272,14 @@ final class McpDispatcherTests: XCTestCase {
         let tool = await callTool(linked, id: 1, name: "browser_open",
                                   arguments: ["agentSessionID": .string("wrapper"), "profile": .string(" work ")])
         XCTAssertEqual(tool.structuredContent, ["panelTabId": .string("tab_3")])
+        let visit = await callTool(linked, id: 4, name: "browser_open",
+                                   arguments: ["url": .string("https://example.org/guide")])
+        let fields = try XCTUnwrap(visit.structuredContent)
+        XCTAssertEqual(Set(fields.keys), ["panelTabId", "historySessionId"])
+        XCTAssertNotNil(fields["historySessionId"]?.stringValue.flatMap(UUID.init(uuidString:)))
+        let privatePage = await callTool(linked, id: 5, name: "browser_open",
+                                         arguments: ["url": .string("https://example.org/inbox")])
+        XCTAssertNil(privatePage.structuredContent?["historySessionId"])
         for args: [String: JSONValue] in [
             ["ephemeral": .bool(true)], ["agentSessionID": .string("other")],
         ] {
