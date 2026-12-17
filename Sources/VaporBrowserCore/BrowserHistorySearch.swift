@@ -175,10 +175,15 @@ extension BrowserHistoryStore {
         let words = String(query.prefix(256)).split { !$0.isLetter && !$0.isNumber }.prefix(12)
         guard !words.isEmpty else {
             guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-            return try db.rows(
+            // One profile can span many sessions. Find its newest visits
+            // before opening the page and decoding metadata for each result.
+            return try db.searchRows(
                 """
-                SELECT \(Self.visitColumns) \(Self.visitJoin) WHERE \(scope.predicate)
-                ORDER BY v.at DESC,v.id LIMIT ? OFFSET ?
+                WITH recent AS (
+                    SELECT v.id FROM visits v JOIN sessions s ON s.id=v.session
+                    WHERE \(scope.predicate) ORDER BY v.at DESC,v.id LIMIT ? OFFSET ?)
+                SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN recent r ON r.id=v.id
+                ORDER BY v.at DESC,v.id
                 """, scope.bindings + Self.pageBounds(limit, offset)
             ) { Self.visit($0) }
         }
@@ -193,7 +198,7 @@ extension BrowserHistoryStore {
                 let values = [bucket] + (0..<8).map { bucket ^ (1 << $0) }
                 return "(b.band=\(band) AND b.bucket IN (\(values.map(String.init).joined(separator:","))))"
             }.joined(separator: " OR ")
-            let candidates = try db.rows(
+            let candidates = try db.searchRows(
                 """
                 WITH candidates AS (
                     SELECT b.page,count(*) AS matches FROM buckets b WHERE (\(clause)) AND b.model=?
@@ -217,23 +222,39 @@ extension BrowserHistoryStore {
         let vectors =
             neighbors.isEmpty
             ? "SELECT NULL,0 WHERE 0" : "VALUES " + neighbors.map { "(\($0.0),\($0.1))" }.joined(separator: ",")
-        return try db.rows(
+        // Each source has at most one hit per visit. Below the first K hits
+        // there are K distinct visits ahead of this one, even after taking
+        // their best scores. Apply the scope and identical tie breaks first.
+        let count = min(Self.maxPageSize, limit)
+        let through = HistorySQLite.Value.int(Int64(min(max(0, offset), Int.max - count) + count))
+        let window = scope.bindings + [through]
+        let textWindow = [HistorySQLite.Value.text(fts)] + window
+        let sessionJoin = scope.bindings.isEmpty ? "" : "JOIN sessions s ON s.id=v.session"
+        return try db.searchRows(
             """
             WITH semantic(page,score) AS (\(vectors)),
-            page_hits(page,score) AS (
-                SELECT rowid,2000 - rank FROM pages_fts WHERE pages_fts MATCH ?
-                UNION ALL SELECT page,score FROM semantic),
-            session_hits(session,score) AS (
-                SELECT s.id,1500 - f.rank FROM sessions_fts f JOIN sessions s ON s.rowid=f.rowid
-                WHERE sessions_fts MATCH ? AND \(scope.predicate)),
-            hits(visit,score) AS (
-                SELECT v.id,max(h.score) FROM page_hits h JOIN visits v ON v.page=h.page JOIN sessions s ON s.id=v.session
-                WHERE \(scope.predicate) GROUP BY v.id
-                UNION ALL SELECT v.id,h.score FROM session_hits h JOIN visits v ON v.session=h.session),
-            ranked(visit,score) AS (SELECT visit,max(score) FROM hits GROUP BY visit)
+            page_hits AS (
+                SELECT v.id AS visit,v.at,2000 - f.rank AS score
+                FROM pages_fts f JOIN visits v ON v.page=f.rowid \(sessionJoin)
+                WHERE pages_fts MATCH ? AND \(scope.predicate)
+                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
+            session_hits AS (
+                SELECT v.id AS visit,v.at,1500 - f.rank AS score
+                FROM sessions_fts f JOIN sessions s ON s.rowid=f.rowid JOIN visits v ON v.session=s.id
+                WHERE sessions_fts MATCH ? AND \(scope.predicate)
+                ORDER BY score DESC,v.at DESC,v.id LIMIT ?),
+            related AS (
+                SELECT v.id AS visit,v.at,m.score
+                FROM semantic m JOIN visits v ON v.page=m.page \(sessionJoin)
+                WHERE \(scope.predicate)
+                ORDER BY m.score DESC,v.at DESC,v.id LIMIT ?),
+            hits AS (SELECT * FROM page_hits UNION ALL SELECT * FROM session_hits UNION ALL SELECT * FROM related),
+            ranked AS (
+                SELECT visit,max(score) AS score FROM hits GROUP BY visit,at
+                ORDER BY score DESC,at DESC,visit LIMIT ? OFFSET ?)
             SELECT \(Self.visitColumns) \(Self.visitJoin) JOIN ranked r ON r.visit=v.id
-            ORDER BY r.score DESC,v.at DESC,v.id LIMIT ? OFFSET ?
-            """, [.text(fts), .text(fts)] + scope.bindings + scope.bindings + Self.pageBounds(limit, offset)
+            ORDER BY r.score DESC,v.at DESC,v.id
+            """, textWindow + textWindow + window + Self.pageBounds(limit, offset)
         ) { Self.visit($0) }
     }
 }

@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.5
+
+- History suggestions appear sooner as you type. Changing the search stops the previous lookup, even when a short prefix matches thousands of visits.
+
 ## 0.12.4
 
 - When an agent waits for a page in one tab, it can take a snapshot or read logs in another tab immediately. The MCP bridge keeps requests to the same tab in order and finishes earlier reads before any action changes a page.

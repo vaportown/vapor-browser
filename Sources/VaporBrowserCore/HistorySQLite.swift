@@ -138,6 +138,22 @@ final class HistorySQLite {
             throw error
         }
     }
+    /// A new keystroke can cancel the old search while SQLite is still
+    /// ranking its first row. Only install the handler for this synchronous
+    /// read on the history actor's connection. Writes must finish normally.
+    func searchRows<T>(_ sql: String, _ values: [Value] = [], map: (Row) throws -> T) throws -> [T] {
+        try Task.checkCancellation()
+        sqlite3_progress_handler(connection, 1000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+        defer { sqlite3_progress_handler(connection, 0, nil, nil) }
+        do {
+            let result = try rows(sql, values, map: map)
+            try Task.checkCancellation()
+            return result
+        } catch BrowserHistoryError.storage(SQLITE_INTERRUPT) where Task.isCancelled {
+            throw CancellationError()
+        }
+    }
+
     func rows<T>(_ sql: String, _ values: [Value] = [], map: (Row) throws -> T) throws -> [T] {
         var statement: OpaquePointer?
         let code = sqlite3_prepare_v2(connection, sql, -1, &statement, nil)
