@@ -315,50 +315,36 @@ public let passkeyUserScriptJS = #"""
       const signal = options.signal;
       return signal && signal.aborted ? rejected(abortReason(signal)) : resolved(null);
     }
-    if (options.mediation === 'conditional') {
-      // Vapor Browser reports no conditional mediation (no passkey autofill); a request that
-      // asks for it anyway waits, as in a browser where the person never picks a passkey,
-      // until the page aborts it.
-      const signal = options.signal;
-      return new PromiseC((resolve, reject) => {
-        if (!signal) return;
-        if (signal.aborted) { reject(abortReason(signal)); return; }
-        apply(addEventListener, signal, ['abort', () => reject(abortReason(signal)), { once: true }]);
-      });
-    }
-    return run('get', publicKey, options.signal);
+    return run(options.mediation === 'conditional' ? 'conditional-get' : 'get', publicKey, options.signal);
   };
   const lock = (object, key, value) => {
     try { defineProperty(object, key, { value, writable: false, configurable: false, enumerable: true }); } catch (_) {}
   };
   // A permission belongs to this document. Ask the bridge on every probe.
-  const frameProbe = () => post({ op: 'frame-probe', id: 'frame-probe' });
+  const capabilitiesProbe = () => inFrame
+    ? post({ op: 'frame-probe', id: 'frame-probe' })
+    : post({ op: 'hybrid-capability', id: 'hybrid-capability' });
   let isHttps = false;
   try { isHttps = w.location && w.location.protocol === 'https:'; } catch (_) {}
   lock(CC.prototype, 'create', createCredential);
   lock(CC.prototype, 'get', getCredential);
   lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() {
     if (!inFrame) return resolved(true);
-    return apply(then, frameProbe(), [(answer) => answer?.platform === true, () => false]);
+    return apply(then, capabilitiesProbe(), [(answer) => answer?.platform === true, () => false]);
   });
-  lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() { return resolved(false); });
+  lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() {
+    return apply(then, capabilitiesProbe(), [(answer) => answer?.conditional === true, () => false]);
+  });
   lock(PKC, 'getClientCapabilities', function getClientCapabilities() {
-    const capabilities = (hybridTransport, platform = !inFrame) => ({
-      conditionalCreate: false, conditionalGet: false, hybridTransport,
-      passkeyPlatformAuthenticator: platform, userVerifyingPlatformAuthenticator: platform,
+    const capabilities = (answer) => ({
+      conditionalCreate: false, conditionalGet: answer?.conditional === true,
+      hybridTransport: answer?.available === true,
+      passkeyPlatformAuthenticator: !inFrame || answer?.platform === true,
+      userVerifyingPlatformAuthenticator: !inFrame || answer?.platform === true,
       relatedOrigins: !inFrame && isHttps, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
       signalUnknownCredential: false, 'extension:credProps': true,
     });
-    if (inFrame) {
-      return apply(then, frameProbe(), [
-        (answer) => capabilities(answer?.available === true, answer?.platform === true),
-        () => capabilities(false),
-      ]);
-    }
-    return apply(then, post({ op: 'hybrid-capability', id: 'hybrid-capability' }), [
-      (answer) => capabilities(!!(answer && answer.available === true)),
-      () => capabilities(false),
-    ]);
+    return apply(then, capabilitiesProbe(), [capabilities, () => capabilities(null)]);
   });
 })();
 """#

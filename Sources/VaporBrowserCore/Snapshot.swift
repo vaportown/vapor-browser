@@ -855,7 +855,7 @@ public enum VaporSkillDocument {
 
     ## Passkeys
 
-    Each profile has its own passkeys. When one passkey matches and the main page has the origin that saved it, the agent can sign in without a click. For local passkeys, Vapor Browser reports user verification based on approval at save time and an unlocked Mac.
+    Each profile has its own passkeys. A regular request can use one matching passkey without a click on the main page that saved it. For local passkeys, Vapor Browser reports user verification based on approval at save time and an unlocked Mac.
 
     Open the tab for the person to save a new passkey, choose among several, or approve a sign-in from a different origin.
 
@@ -864,6 +864,8 @@ public enum VaporSkillDocument {
     ```
 
     A hidden window cannot save a passkey. After cancellation the tab refuses saves for 10 seconds. Related sites need a visible HTTPS page and a matching entry in the other site's `/.well-known/webauthn` document. Manage local passkeys with `vapor-browser passkeys <profile>` and `vapor-browser passkeys delete <profile> <credentialId>`.
+
+    If **Use passkey** appears in the tab, ask the person to choose it and review the request. A conditional request needs approval even for one saved passkey. **iPhone** shares the tab.
 
     Builds with phone support offer **Use phone** by default in visible tabs. The person approves the request and scans the QR code with Bluetooth on. They can disable phone passkeys in desktop Settings.
 

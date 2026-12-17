@@ -142,7 +142,8 @@ public struct PasskeyAuthenticator: Sendable {
 
     public func authenticate(
         _ options: PasskeyRequestOptions, origin: PasskeyOrigin, profile: String, presence: any PasskeyPresence,
-        approval: PasskeyRelyingParty.RelatedOrigin? = nil, topOrigin: PasskeyOrigin? = nil
+        approval: PasskeyRelyingParty.RelatedOrigin? = nil, topOrigin: PasskeyOrigin? = nil,
+        requireSelection: Bool = false
     ) async throws -> (result: PasskeyAssertionResult, record: PasskeyRecord) {
         guard let challenge = Base64URL.decode(options.challenge), !challenge.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
@@ -167,7 +168,7 @@ public struct PasskeyAuthenticator: Sendable {
         }
 
         let chosen: PasskeyRecord
-        if topOrigin == nil, candidates.count == 1, let saved = candidates[0].origin, saved == origin.serialized {
+        if !requireSelection, topOrigin == nil, candidates.count == 1, let saved = candidates[0].origin, saved == origin.serialized {
             // The page that saved this passkey, asking again: no sheet.
             chosen = candidates[0]
         } else {

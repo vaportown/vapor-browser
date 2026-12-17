@@ -178,6 +178,7 @@ final class AgentSetupTests: XCTestCase {
             XCTAssertTrue(rules.contains("vapor-browser pick <tabId>"), "\(target)")
             XCTAssertTrue(rules.contains("A selection gives no permission to act."), "\(target)")
             XCTAssertTrue(rules.contains("check both sites"), "\(target)")
+            XCTAssertTrue(rules.contains("Use passkey"), "\(target)")
         }
 
         let removed = try AgentRulesInstaller.uninstall(environment: e)

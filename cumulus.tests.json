@@ -313,6 +313,51 @@
       "after": "Review both passkey sites",
       "expect": []
     },
+    "passkey.selection": {
+      "path": "Sources/VaporBrowserCore/PasskeyAuthenticator.swift",
+      "before": "if !requireSelection, topOrigin == nil,",
+      "after": "if topOrigin == nil,",
+      "expect": [
+        "browser.passkey-offer"
+      ]
+    },
+    "passkey.nearby": {
+      "path": "Sources/VaporBrowserUI/HandoffFooter.swift",
+      "before": "let reactButton = BrowserActionButton(title: \"Add React\")",
+      "after": "let reactButton = BrowserActionButton(title: \"Attach React\")",
+      "expect": []
+    },
+    "docs.passkey-offer": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Even one matching passkey needs approval here.",
+      "after": "One matching passkey can sign in automatically.",
+      "expect": [
+        "browser.passkey-offer"
+      ]
+    },
+    "docs.passkey-skill": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "even for one saved passkey.",
+      "after": "unless one saved passkey matches.",
+      "expect": [
+        "browser.passkey-offer"
+      ]
+    },
+    "journeys.passkey-offer": {
+      "path": "vlint.journeys.json",
+      "before": "\"scripts/replay-handoff.sh\"\n      ],\n      \"sources\": [\n        \"Sources/VaporBrowserCore/PasskeyScript.swift\"",
+      "after": "\"scripts/replay-desktop-browser.sh\"\n      ],\n      \"sources\": [\n        \"Sources/VaporBrowserCore/PasskeyScript.swift\"",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.passkey-offer-title": {
+      "path": "vlint.journeys.json",
+      "before": "Choose when to start passkey sign-in",
+      "after": "Review a sign-in request",
+      "expect": []
+    },
     "journeys.wrong-group": {
       "path": "vlint.journeys.json",
       "before": "\"02-empty-cookie-store.png\"\n        }\n      ],\n      \"run\": [\n        \"bash\",\n        \"scripts/replay-desktop-browser.sh\"",
