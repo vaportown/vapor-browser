@@ -30,8 +30,13 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
-# Keep the five navigation, history and suggestion journeys together. They
-# use a process-local fixture store and private history directories.
+# The suggestion cases use AppKit without mounting a web view. Run them
+# beside the other local omnibar cases and still require their discovery.
+LOCAL_UI = {
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
+}
+# Keep the desktop journeys with named checkpoints together.
 WINDOW_UI = {
     # The local and phone approval sheets use their own window, test keys,
     # and three distinct checkpoints. Run them apart from phone cancellation.
@@ -39,8 +44,6 @@ WINDOW_UI = {
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
-    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
-    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
 }
 INDEPENDENT_UI = {
     # Keep all stateless PageConditionTests that load a document on the
@@ -165,14 +168,14 @@ def partition(module, cases):
         return [original, capability, setup]
     if module != UI:
         return [cases]
-    if not INDEPENDENT_UI.isdisjoint(WINDOW_UI):
-        raise ValueError('Overlapping native XCTest cases')
     assigned = INDEPENDENT_UI | WINDOW_UI
-    missing = assigned.difference(cases)
+    if not INDEPENDENT_UI.isdisjoint(WINDOW_UI) or not LOCAL_UI.isdisjoint(assigned):
+        raise ValueError('Overlapping native XCTest cases')
+    missing = (assigned | LOCAL_UI).difference(cases)
     if missing:
-        raise ValueError(f'Missing independent native cases: {sorted(missing)}')
+        raise ValueError(f'Missing native cases: {sorted(missing)}')
     original = [case for case in cases if case not in assigned]
-    if not original:
+    if not set(original).difference(LOCAL_UI):
         raise ValueError('Missing original native XCTest cases')
     return [original, [case for case in cases if case in INDEPENDENT_UI],
             [case for case in cases if case in WINDOW_UI]]

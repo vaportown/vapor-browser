@@ -130,6 +130,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner.time, 'monotonic_ns', side_effect=clock), \
                     patch.object(runner, 'cpu_model', return_value=model), \
                     patch.object(runner, 'INDEPENDENT_UI', set(independent)), \
+                    patch.object(runner, 'LOCAL_UI', set()), \
                     patch.object(runner, 'WINDOW_UI', set(windows)), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
@@ -300,7 +301,9 @@ class BudgetRunnerTests(unittest.TestCase):
         independent = sorted(runner.INDEPENDENT_UI)
         windows = sorted(runner.WINDOW_UI)
         self.assertEqual(len(independent), 22)
-        self.assertEqual(len(windows), 6)
+        local = sorted(runner.LOCAL_UI)
+        self.assertEqual(len(windows), 4)
+        self.assertEqual(len(local), 2)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey', independent)
@@ -309,15 +312,16 @@ class BudgetRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Overlapping'):
                 runner.partition(runner.UI, [original] + windows + independent)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery', windows)
-        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 5)
+        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 3)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', windows)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', windows)
         self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', windows)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', windows)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', local)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', local)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 4)
@@ -326,14 +330,18 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)
-        cases = [independent[0], original, unknown, *windows, *independent[1:]]
+        cases = [independent[0], original, unknown, *windows, *independent[1:], *local]
         shards = runner.partition(runner.UI, cases)
-        self.assertEqual(shards, [[original, unknown], independent, windows])
+        self.assertEqual(shards, [[original, unknown, *local], independent, windows])
+        with patch.object(runner, 'LOCAL_UI', set(local + windows[:1])):
+            with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                runner.partition(runner.UI, cases)
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:2]))
         self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
-        for incomplete in (cases[1:], independent + windows, cases[:3] + cases[4:]):
+        for incomplete in (cases[1:], independent + windows, independent + windows + local,
+                           cases[:3] + cases[4:], cases[:-1]):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
 
