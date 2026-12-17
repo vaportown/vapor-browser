@@ -6,7 +6,7 @@
       "max": 6000,
       "unit": "ms",
       "goal": 3000,
-      "note": "The two Foundation core XCTest processes share a 6 s wall clock on macOS CI. The clock starts after strict SwiftPM compilation and discovery and stops at the last exit. Every discovered case must run and pass."
+      "note": "The three Foundation core XCTest processes share a 6 s wall clock on macOS CI. The clock starts after strict SwiftPM compilation and discovery and stops at the last exit. Every discovered case must run and pass."
     },
     "native_ui_test_sum_ms": {
       "max": 9500,

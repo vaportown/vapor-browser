@@ -62,7 +62,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         controller.window.animationBehavior = .none
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         XCTAssertTrue(controller.isVisible)
         XCTAssertFalse(controller.window.canBecomeKey)
         XCTAssertFalse(controller.window.canBecomeMain)
@@ -227,7 +227,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             opened.append(handoff.id)
             _ = try await history.finishHandoff(id: handoff.id, status: .done, at: visit.addingTimeInterval(180))
         }
-        controller.show()
+        NativeTestApplication.show(controller)
         func rows(_ view: NSView) -> [BrowserListRow] {
             if let row = view as? BrowserListRow { return [row] }
             return view.subviews.flatMap(rows)
@@ -311,7 +311,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertFalse(controller.webView.isHidden)
 
         let initial = controller.desktopHistorySession.id
-        controller.show()
+        NativeTestApplication.show(controller)
         _ = try await controller.webView.evaluateJavaScript("history.pushState({}, '', '/later-services')")
         try await waitUntil("recording a same-document navigation") { controller.addressField.stringValue.hasSuffix("/later-services") }
         XCTAssertEqual(initial, controller.desktopHistorySession.id)
@@ -322,11 +322,11 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return controller.desktopHistorySession.id
         }
         controller.window.close()
-        controller.show()
+        NativeTestApplication.show(controller)
         let reopened = try await revisit("reopened")
         XCTAssertNotEqual(initial, reopened)
         controller.hide()
-        controller.show()
+        NativeTestApplication.show(controller)
         let afterQuit = try await revisit("after-quit")
         XCTAssertNotEqual(reopened, afterQuit)
         let oldVisits = try await history.visits(sessionID: initial, profile: HistorySession.desktopProfile)
@@ -364,7 +364,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return nil
         }
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         controller.updateSuggestions(input: "train")
         let menu = controller.suggestions
         try await waitUntil("showing the title while its embedding is unavailable") {
@@ -460,7 +460,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(invalid.isEmpty, "An invalid address must not quietly select the first history match")
         let controller = DesktopBrowserWindowController(dataStore: NativeTestApplication.statelessPages, offscreen: true)
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         controller.window.setContentSize(NSSize(width: 420, height: 280))
         let root = try XCTUnwrap(controller.window.contentView)
         root.layoutSubtreeIfNeeded()
@@ -544,7 +544,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         controller.window.animationBehavior = .none
         defer { controller.window.close() }
-        controller.show()
+        NativeTestApplication.show(controller)
         controller.window.setContentSize(NSSize(width: 560, height: 388))
         let home = controller.home, scroll = home.scroll
         controller.window.contentView?.layoutSubtreeIfNeeded()

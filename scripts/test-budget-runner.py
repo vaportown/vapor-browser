@@ -26,6 +26,8 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
     'SubstackCapabilityTests', 'PublicSocialCapabilityTests',
 )}
+# Setup installs and removes files only in a fresh, UUID-named test home.
+SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
 # Keep the five navigation, history and suggestion journeys together. They
@@ -143,14 +145,16 @@ def bundle_for(active, module, package):
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
         suites = {case.partition('/')[0] for case in cases}
-        missing = INDEPENDENT_CORE - suites
+        missing = (INDEPENDENT_CORE | {SETUP_CORE}) - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
         capability = [case for case in cases if case.partition('/')[0] in INDEPENDENT_CORE]
-        original = [case for case in cases if case.partition('/')[0] not in INDEPENDENT_CORE]
+        setup = [case for case in cases if case.partition('/')[0] == SETUP_CORE]
+        assigned = INDEPENDENT_CORE | {SETUP_CORE}
+        original = [case for case in cases if case.partition('/')[0] not in assigned]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        return [original, capability]
+        return [original, capability, setup]
     if module != UI:
         return [cases]
     if not INDEPENDENT_UI.isdisjoint(WINDOW_UI):
@@ -236,6 +240,20 @@ def retime(run_once, maximum, attempts=ATTEMPTS, always=False):
 def durations(output):
     """Each passed case's own duration in seconds, as XCTest reports it."""
     return {f'{cls}/{method}': float(seconds) for cls, method, seconds in DURATION.findall(output)}
+
+def timing_summary(output):
+    """Report where a worker spent its time even when it never reached the XCTest summary."""
+    elapsed = durations(output)
+    slow = sorted(elapsed.items(), key=lambda pair: -pair[1])[:3]
+    live = set()
+    for suite, method, event in EVENT.findall(output):
+        name = f'{suite}/{method}'
+        if event == 'started':
+            live.add(name)
+        else:
+            live.discard(name)
+    return {'completed': len(elapsed), 'unfinished': sorted(live),
+            'slowestMs': [(name, round(seconds * 1000)) for name, seconds in slow]}
 
 def per_test_fastest_sum(shards, runs):
     """runs: per run, per shard, {case: seconds}. For each process, the sum of each of its
@@ -414,6 +432,8 @@ def run(package, active, test_list):
                 verified = verified_shards(cases, shards, results)
                 record = {'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
                           'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed}
+                for number, (output, _) in enumerate(results, start=1):
+                    print(f'{module} process {number}: ' + json.dumps(timing_summary(output)))
                 if capture:
                     journeys = json.loads((package/'vlint.journeys.json').read_text())['journeys']
                     images = checkpoints(journeys, capture, before)

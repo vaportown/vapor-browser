@@ -19,6 +19,13 @@ enum NativeTestApplication {
     // process per XCTest shard. Profile, cookie and credential tests need
     // their own stores.
     static let statelessPages = WKWebsiteDataStore.nonPersistent()
+
+    // Keep the machine's spelling service out of the fixture. Selection,
+    // app-provided suggestions, and the native field editor stay enabled.
+    static func show(_ controller: DesktopBrowserWindowController) {
+        controller.addressField.isAutomaticTextCompletionEnabled = false
+        controller.show()
+    }
 }
 
 /// Visible to AppKit while remaining offscreen and unable to take keyboard focus.
@@ -29,6 +36,11 @@ final class HandoffTestWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     func showOffscreen() {
+        if let footer = contentView?.subviews.compactMap({ $0 as? HandoffFooterView }).first {
+            for field: NSTextField in [footer.messageLabel, footer.noticeLabel, footer.linkField] {
+                field.isAutomaticTextCompletionEnabled = false
+            }
+        }
         // AppKit normalizes the constructor's origin before first ordering.
         // Set it explicitly while hidden, and retain it across later ordering.
         animationBehavior = .none

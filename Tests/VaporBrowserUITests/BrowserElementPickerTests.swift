@@ -495,7 +495,7 @@ final class BrowserElementPickerTests: StatelessPageTestCase {
       <article>Reviews completed<strong>12</strong></article>
       <article>Changes merged<strong>8</strong></article>
     </main>
-    <aside><button id="private">private</button><input value="sample"></aside>
+    <aside><button id="private">private</button><input spellcheck="false" autocorrect="off" autocomplete="off" value="sample"></aside>
     <script>window.clicks = 0; addEventListener("click", () => window.clicks++);</script>
     """
 }

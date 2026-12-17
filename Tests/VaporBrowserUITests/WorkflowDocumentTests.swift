@@ -26,7 +26,7 @@ final class WorkflowDocumentTests: XCTestCase {
                                        styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = NativeTestApplication.statelessPages
         let page = WKWebView(frame: NSRect(x: 0, y: 0, width: 620, height: 430), configuration: config)
         window.contentView = page
         window.showOffscreen()
