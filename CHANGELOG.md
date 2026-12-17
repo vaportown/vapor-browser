@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.15
+
+- Keep **Use passkey** available when a site changes the address and immediately asks for a passkey on the new step. Leaving that step cancels the request.
+
 ## 0.12.14
 
 - Release the temporary pixel and compression buffers after each large opaque screenshot. Repeated captures of text and controls leave less memory in use.

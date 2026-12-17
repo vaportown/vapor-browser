@@ -614,6 +614,13 @@
           "line": "passkeyBridge.handoffFooter = footerView"
         },
         {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "range": {
+            "start": "locationObserver = webView.observe(\\.url, options: [.old, .new]) { [weak self] _, change in",
+            "end": "self.passkeyBridge.pageURLChanged(from: oldURL, to: newURL, footer: self.footerView)"
+          }
+        },
+        {
           "path": "Sources/VaporBrowserUI/PasskeyBridge.swift",
           "range": {
             "start": "package weak var handoffFooter: HandoffFooterView? {",
@@ -675,7 +682,7 @@
           "context": "line"
         }
       ],
-      "review": "Replay review-passkey-offer. Compare ordinary and conditional requests for the same local key, the phone review, a denied frame, and returning control during approval. Use synthetic WebKit pages."
+      "review": "Replay review-passkey-offer. Run the daemon hardening check for a route change followed immediately by a new request. Compare ordinary and conditional requests for the same local key, the phone review, a denied frame, and returning control during approval. Use synthetic WebKit pages."
     },
     "browser.journeys": {
       "maxAgeDays": 180,

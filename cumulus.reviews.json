@@ -50,8 +50,8 @@
   "browser.passkey-offer": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.5 tree, PasskeyBridgeTests and HandoffLayoutTests cover ordinary reuse, support probes, conditional requests, explicit review of one matching key, and a simulated phone. A hidden WebKit tab presented no sheet. After showing the tab, Use passkey opened a site review and the exchange waited for Use phone. A denied frame, a withdrawn grant, navigation, sharing, page abort, and returning control during approval prevented delivery. A valid offer superseded a rejected frame, stayed visible through a sibling refusal, and cleared the warning on approval. A session tab showed the missing-key notice and retained Hide. Disposable sites and a test signer only.",
-    "fingerprint": "3497390cc350a2dbc09a7afa750753ce8c1481cb949fd180d94fec7f921b3455"
+    "evidence": "Vapor Browser 0.12.15. The daemon hardening test failed at 0049903. WebKitEngine cancels the prior route’s passkey requests when WebKit reports a URL change. On loopback the new request survived replaceState, then stopped on leaving that step, including a return to the same address. In an offscreen TabHandle, a replacement request showed Use passkey and waited for Use phone before a simulated phone could answer. All 16 PasskeyBridgeTests passed. Replayed review-passkey-offer and the four related journeys. Checked both widths, separate phone approval, one saved passkey, a denied frame, page cancellation, and returning the tab. A capability check alone showed no offer.",
+    "fingerprint": "f46ec0d7e6fa2d8d660ef131352c53d65edbf01e574f080ce516343511170782"
   },
   "browser.platform": {
     "assessment": "supported",

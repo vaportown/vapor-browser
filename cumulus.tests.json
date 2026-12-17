@@ -321,6 +321,18 @@
         "browser.passkey-offer"
       ]
     },
+    "passkey.route": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "MainActor.assumeIsolated {",
+      "after": "Task { @MainActor in",
+      "expect": ["browser.passkey-offer"]
+    },
+    "passkey.route-control": {
+      "path": "Sources/VaporBrowser/WebKitEngine.swift",
+      "before": "Record only the final visit.",
+      "after": "Record the final visit.",
+      "expect": []
+    },
     "passkey.nearby": {
       "path": "Sources/VaporBrowserUI/HandoffFooter.swift",
       "before": "let reactButton = BrowserActionButton(title: \"Add React\")",
