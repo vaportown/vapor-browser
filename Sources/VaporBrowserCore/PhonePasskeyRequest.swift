@@ -14,6 +14,8 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
     /// The top-level origin requesting the ceremony when it is a validated related origin
     /// outside `rpID`'s registrable domain (nil for same-site ceremonies). Never sent to the worker.
     package let relatedOrigin: String?
+    /// Shown on both phone sheets. Only the client data hash goes to the worker.
+    package let frame: (origin: String, topOrigin: String)?
     package let clientDataHash: String
     private let user: PasskeyCreationOptions.User?
     private let excludeCredentials: [PasskeyCredentialDescriptor]?
@@ -37,6 +39,7 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
             throw PasskeyError.type("user.id must be 1 to 64 bytes.")
         }
         operation = .create
+        frame = nil
         rpID = try PasskeyRelyingParty.resolveRPID(
             options.rp.id, origin: origin, relatedOrigin: approval
         )
@@ -50,13 +53,17 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         credProps = options.credProps == true
     }
 
-    package init(_ options: PasskeyRequestOptions, origin: PasskeyOrigin, approval: PasskeyRelyingParty.RelatedOrigin? = nil) throws {
+    package init(
+        _ options: PasskeyRequestOptions, origin: PasskeyOrigin,
+        approval: PasskeyRelyingParty.RelatedOrigin? = nil, topOrigin: PasskeyOrigin? = nil
+    ) throws {
         operation = .get
+        frame = topOrigin.map { (origin.serialized, $0.serialized) }
         rpID = try PasskeyRelyingParty.resolveRPID(
             options.rpId, origin: origin, relatedOrigin: approval
         )
         relatedOrigin = PasskeyRelyingParty.isRegistrableSuffix(rpID, of: origin.host) ? nil : origin.serialized
-        clientDataJSON = try Self.clientData(.get, challenge: options.challenge, origin: origin)
+        clientDataJSON = try Self.clientData(.get, challenge: options.challenge, origin: origin, topOrigin: topOrigin)
         clientDataHash = Self.hash(clientDataJSON)
         user = nil
         excludeCredentials = nil
@@ -116,11 +123,15 @@ package struct PhonePasskeyRequest: Encodable, Sendable {
         return data
     }
 
-    private static func clientData(_ type: WebAuthnEncoding.CeremonyType, challenge: String, origin: PasskeyOrigin) throws -> Data {
+    private static func clientData(
+        _ type: WebAuthnEncoding.CeremonyType, challenge: String, origin: PasskeyOrigin, topOrigin: PasskeyOrigin? = nil
+    ) throws -> Data {
         guard let bytes = Base64URL.decode(challenge), !bytes.isEmpty else {
             throw PasskeyError.type("The challenge is missing or not binary.")
         }
-        return WebAuthnEncoding.clientDataJSON(type: type, challenge: bytes, origin: origin.serialized)
+        return WebAuthnEncoding.clientDataJSON(
+            type: type, challenge: bytes, origin: origin.serialized, topOrigin: topOrigin?.serialized
+        )
     }
 
     private static func hash(_ data: Data) -> String { Base64URL.encode(Data(SHA256.hash(data: data))) }

@@ -189,14 +189,18 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     }
 
     func refreshEmbeddedSignIn(on page: WKWebView) async {
+        guard window.attachedSheet == nil else {
+            footer.showEmbeddedSignInHelp(false)
+            return
+        }
         guard isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,
               !page.isLoading, let url = page.url, url.scheme == "https" else { return }
         let result = try? await page.callAsyncJavaScript(
-            PasskeyBridge.delegatedPasskeyIframeCheckJS, arguments: ["targetOrigin": NSNull()],
+            PasskeyBridge.delegatedPasskeyIframeCheckJS, arguments: [:],
             in: nil, contentWorld: .defaultClient
         )
         guard !Task.isCancelled, isActive, !isTornDown, footer.allowsNavigation, !footer.isWebAuthnBlocked,
-              !page.isLoading, page.url == url else { return }
+              window.attachedSheet == nil, !page.isLoading, page.url == url else { return }
         footer.showEmbeddedSignInHelp(result as? Bool == true)
     }
 

@@ -125,7 +125,9 @@ package final class WindowPhonePasskeys: PhonePasskeySession {
         let site = WindowPasskeyPresence.display(request.rpID, limit: 120)
         let title = request.operation == .create ? "Save a passkey on your phone" : "Sign in with your phone"
         let detail: String
-        if let relatedOrigin = request.relatedOrigin {
+        if let frame = request.frame {
+            detail = WindowPasskeyPresence.embeddedSignInText(origin: frame.origin, topOrigin: frame.topOrigin, site: request.rpID)
+        } else if let relatedOrigin = request.relatedOrigin {
             let requester = WindowPasskeyPresence.display(relatedOrigin, limit: 160)
             detail = request.operation == .create
                 ? "\(requester) wants to create a passkey for \(site) on your phone."
@@ -135,7 +137,7 @@ package final class WindowPhonePasskeys: PhonePasskeySession {
                 ? "Create a passkey for \(site) on your phone."
                 : "Use a passkey for \(site) from your phone."
         }
-        if !approved {
+        if !approved || request.frame != nil {
             let accepted = await prompt.ask(in: window, title: title, detail: detail, accept: "Use phone", armAfter: armDelay)
             guard ceremony?.id == id, !Task.isCancelled else { return }
             guard accepted else { finish(id, .failure(cancelled())); return }

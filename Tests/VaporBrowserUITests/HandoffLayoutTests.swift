@@ -337,11 +337,11 @@ final class HandoffLayoutTests: XCTestCase {
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(footer.openExternalButton.isHidden)
         assertTextFullyVisible(footer)
-        // A frame asked: passkeys work on the main page only, and another browser may still help.
+        // An unsupported embedded sign-in offers another route.
         footer.showWebAuthnBlockedNotice(.frame)
         XCTAssertTrue(footer.noticeLabel.stringValue.contains("option on the page"))
         window.contentView?.layoutSubtreeIfNeeded()
-        XCTAssertTrue(footer.noticeLabel.stringValue.contains("main page only"))
+        XCTAssertEqual(footer.noticeLabel.stringValue, HandoffFooterView.framePasskeyNotice)
         XCTAssertFalse(footer.openExternalButton.isHidden)
         assertTextFullyVisible(footer)
         assertActionsInside(footer)

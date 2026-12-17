@@ -3,6 +3,7 @@
 
 import AppKit
 import CryptoKit
+import Network
 import VaporBrowserCore
 import WebKit
 import XCTest
@@ -22,6 +23,14 @@ private final class ApprovingPresence: PasskeyPresence, @unchecked Sendable {
 
 @MainActor
 private final class LoadWaiter: NSObject, WKNavigationDelegate {
+    weak var frames: PasskeyFrames?
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { frames?.reset() }
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        frames?.observe(response)
+        decisionHandler(.allow)
+    }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { frames?.commit() }
     private var continuation: CheckedContinuation<Void, Error>?
     func wait() async throws {
         try await withCheckedThrowingContinuation { continuation = $0 }
@@ -218,7 +227,7 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(errors["abortedFirst"] as? String, "AbortError")
         XCTAssertEqual(errors["conditionalAborted"] as? String, "AbortError")
         XCTAssertEqual(errors["malformed"] as? String, "TypeError")
-        // Frames are refused, even same-origin ones: WebKit cannot show their ancestors.
+        // An inline document has no HTTP response or delegated sign-in permission.
         XCTAssertEqual(errors["frame"] as? String, "NotAllowedError")
         XCTAssertEqual(errors["frameUVPAA"] as? Bool, false, "A frame is told there is no platform authenticator.")
         XCTAssertEqual(notices, [.noSavedPasskey, .otherDevice, .frame])
@@ -608,6 +617,242 @@ final class PasskeyBridgeTests: XCTestCase {
     }
 
     @MainActor
+    func testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 560),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.showOffscreen()
+        let top = PasskeyOrigin(scheme: "https", host: "shop.example.org", port: 8443)
+        let child = PasskeyOrigin(scheme: "https", host: "login.example.com", port: nil)
+        let request = try PhonePasskeyRequest(.init(challenge: "AQ", rpId: "example.com"), origin: child, topOrigin: top)
+        func checkSites(_ sheet: NSWindow, line: UInt = #line) {
+            let text = labels(in: sheet).joined(separator: " ")
+            XCTAssertTrue(text.contains(top.serialized), text, line: line)
+            XCTAssertTrue(text.contains(child.serialized), text, line: line)
+            XCTAssertTrue(text.contains("to example.com"), text, line: line)
+            XCTAssertTrue(text.contains("Both sites"), text, line: line)
+            XCTAssertNil(sheet.defaultButtonCell, line: line)
+        }
+        var exchanges = 0
+        let phone = WindowPhonePasskeys(window: window, enabled: { true }, armDelay: .zero) { _, status in
+            exchanges += 1
+            try status(.qr("FIDO:/12345678901234567890123456"))
+            try await Task.sleep(for: .seconds(30))
+            throw PasskeyError.abort
+        }
+        // Even an approval passed in by a caller must not skip the sheet inside a frame.
+        let ceremony = Task { try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(30))) }
+        defer { ceremony.cancel() }
+        let prompt = try await attachedSheet(window)
+        checkSites(prompt)
+        XCTAssertEqual(exchanges, 0)
+        let usePhone = try button("Use phone", in: prompt)
+        for _ in 0..<200 where !usePhone.isEnabled { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(usePhone.isEnabled)
+        try saveCheckpoint(prompt, name: "embedded-passkey-approval.png")
+        usePhone.performClick(nil)
+        for _ in 0..<200 where exchanges == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(exchanges, 1)
+        let code = try await attachedSheet(window)
+        XCTAssertFalse(code === prompt)
+        checkSites(code)
+        try saveCheckpoint(code, name: "embedded-passkey-phone.png")
+        XCTAssertTrue(descendants(try XCTUnwrap(code.contentView)).contains { ($0 as? NSImageView)?.image != nil })
+        ceremony.cancel()
+        _ = await ceremony.result
+        XCTAssertNil(window.attachedSheet)
+
+        window.setContentSize(NSSize(width: 900, height: 560))
+        let presence = WindowPasskeyPresence(window: window)
+        presence.armDelay = .zero
+        let record = PasskeyRecord(credentialID: Data([4]), rpID: "example.com", origin: child.serialized, userName: "test",
+                                   userDisplayName: "User", createdAt: Date(), profile: "p", keyStorage: "memory")
+        let local = Task { await presence.chooseEmbeddedCredential([record], origin: child.serialized, topOrigin: top.serialized) }
+        defer { local.cancel() }
+        let confirm = try await attachedSheet(window)
+        checkSites(confirm)
+        let approve = try button("Sign in", in: confirm)
+        for _ in 0..<200 where !approve.isEnabled { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(approve.isEnabled)
+        try saveCheckpoint(confirm, name: "embedded-passkey-local.png")
+        try button("Cancel", in: confirm).performClick(nil)
+        let answer = await local.value
+        XCTAssertNil(answer)
+    }
+
+    @MainActor
+    func testFrameHeadersCanOnlyRestrictDelegation() throws {
+        let top = PasskeyOrigin(scheme: "https", host: "shop.example", port: nil)
+        let idp = PasskeyOrigin(scheme: "https", host: "login.example", port: 8443)
+        let url = try XCTUnwrap(URL(string: top.serialized))
+        let feature = "publickey-credentials-get"
+        for (header, cross, same) in [
+            ("camera=()", true, true), ("\(feature)=*", true, true),
+            ("\(feature)=()", false, false), ("\(feature)=(self)", false, true),
+            ("camera=(), \(feature)=(self \"https://login.example:8443\")", true, true),
+            ("\(feature)=(self \"https://login.example\")", false, true),
+            ("\(feature)=(\"https://login.example:8443\")", false, false),
+            ("\(feature)=*, \(feature)=()", false, false), ("\(feature)=(self", false, false)
+        ] {
+            let response = try XCTUnwrap(HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Permissions-Policy": header]
+            ))
+            let rule = PasskeyFrames.Policy(response: response)
+            XCTAssertEqual(rule.permits(idp, from: top), cross, header)
+            XCTAssertEqual(rule.permits(top, from: top), same, header)
+        }
+        let legacy = try XCTUnwrap(HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Feature-Policy": feature + " 'none'"]
+        ))
+        XCTAssertFalse(PasskeyFrames.Policy(response: legacy).permits(idp, from: top))
+    }
+
+    // spec[verify view.browser.delegated-sign-in]
+    @MainActor
+    func testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins() async throws {
+        NativeTestApplication.start()
+        let signIn = """
+            <!doctype html><script>
+            addEventListener('message', async e => {
+              if (e.source !== top || !['sign-in', 'probe'].includes(e.data)) return;
+              const port = e.ports[0];
+              const result = {};
+              try {
+                const caps = await PublicKeyCredential.getClientCapabilities();
+                result.phone = caps.hybridTransport;
+                result.platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (e.data === 'probe') { port.postMessage(result); return; }
+                if (result.platform) {
+                  result.silent = (await navigator.credentials.get({
+                    mediation: 'silent', publicKey: { rpId: 'localhost', challenge: new Uint8Array([1]) }
+                  })) === null;
+                }
+                const key = await navigator.credentials.get({ publicKey: {
+                  rpId: 'localhost', challenge: new Uint8Array([7, 8, 9])
+                }});
+                result.data = new TextDecoder().decode(key.response.clientDataJSON);
+                const b64 = x => btoa(String.fromCharCode(...new Uint8Array(x)));
+                result.signature = b64(key.response.signature);
+                result.auth = b64(key.response.authenticatorData);
+              } catch (error) { result.error = error.name; }
+              port.postMessage(result);
+            });
+            </script>
+            """
+        let child = try await SignInSite.start(signIn)
+        defer { child.listener.cancel() }
+        let restricted = try await SignInSite.start(signIn, policy: "publickey-credentials-get=()")
+        defer { restricted.listener.cancel() }
+        let page = try await SignInSite.start("""
+            <!doctype html><script>
+            window.seen = 0;
+            addEventListener('message', () => ++window.seen, true);
+            window.ask = (id, mode) => new Promise(resolve => {
+              const c = new MessageChannel();
+              const timer = setTimeout(() => resolve({ error: 'FixtureTimeout' }), 5000);
+              c.port1.onmessage = e => { clearTimeout(timer); resolve(e.data); };
+              const frame = document.getElementById(id).contentWindow;
+              const target = id === 'nested' ? frame[0] : frame;
+              const site = id === 'restricted' ? '\(restricted.origin)' : '\(child.origin)';
+              target.postMessage(mode === 'probe' ? 'probe' : 'sign-in', site, [c.port2]);
+            });
+            </script>
+            <iframe id="yes" allow="publickey-credentials-get" src="\(child.origin)/signin"></iframe>
+            <iframe id="no" src="\(child.origin)/signin"></iframe>
+            <iframe id="restricted" allow="publickey-credentials-get" src="\(restricted.origin)/signin"></iframe>
+            <iframe id="nested" allow="publickey-credentials-get"
+              srcdoc="<iframe allow='publickey-credentials-get' src='\(child.origin)/signin'></iframe>"></iframe>
+            <iframe id="denied" allow="publickey-credentials-get 'none'" src="\(child.origin)/signin"></iframe>
+            <iframe id="create" allow="publickey-credentials-create" src="\(child.origin)/signin"></iframe>
+            """)
+        defer { page.listener.cancel() }
+
+        let phone = SigningPhone()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let bridge = PasskeyBridge(profile: "fixture", store: InMemoryPasskeyStore(), presence: ApprovingPresence())
+        bridge.phonePasskeys = phone
+        bridge.install(in: config.userContentController)
+        defer { bridge.uninstall(from: config.userContentController) }
+        var notices: [PasskeyNotice] = []
+        bridge.onNotice = { notices.append($0) }
+        let waiter = LoadWaiter()
+        waiter.frames = bridge.frames
+        let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: config)
+        web.navigationDelegate = waiter
+        web.load(URLRequest(url: try XCTUnwrap(URL(string: page.origin + "/"))))
+        try await waiter.wait()
+        // Capability checks are passive. A sibling on the same site cannot speak for the sign-in frame.
+        let probes = try await run(web, """
+            const first = await ask('yes', 'probe');
+            const sibling = await ask('no', 'probe');
+            const again = await ask('yes', 'probe');
+            const frame = document.createElement('iframe');
+            frame.id = 'dynamic';
+            document.body.appendChild(frame);
+            frame.allow = 'publickey-credentials-get';
+            await new Promise(resolve => { frame.onload = resolve; frame.src = '\(child.origin)/sign-in'; });
+            const dynamic = await ask('dynamic', 'probe');
+            frame.allow = frame.allow;
+            const identical = await ask('dynamic', 'probe');
+            return { results: [first, sibling, again, dynamic, identical].map(p => p.platform) };
+            """, arguments: [:])
+        XCTAssertEqual(probes["results"] as? [Bool], [true, false, true, true, true])
+        XCTAssertEqual(notices, [], "A sibling probe must never block a working sign-in.")
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+
+        let result = try await run(web, """
+            const blocked = await Promise.all(['no', 'restricted', 'nested', 'denied', 'create'].map(ask));
+            const yes = await ask('yes');
+            return { blocked, yes, seen: window.seen };
+            """, arguments: [:])
+        let blocked = try XCTUnwrap(result["blocked"] as? [[String: Any]])
+        XCTAssertEqual(blocked.count, 5)
+        XCTAssertEqual(notices, Array(repeating: .frame, count: 5))
+        for no in blocked {
+            XCTAssertEqual(no["error"] as? String, "NotAllowedError")
+            XCTAssertEqual(no["phone"] as? Bool, false)
+            XCTAssertEqual(no["platform"] as? Bool, false)
+        }
+        let yes = try XCTUnwrap(result["yes"] as? [String: Any])
+        XCTAssertEqual(yes["phone"] as? Bool, true)
+        XCTAssertEqual(yes["platform"] as? Bool, true)
+        XCTAssertEqual(yes["silent"] as? Bool, true)
+        XCTAssertNil(yes["error"])
+        let expected = #"{"type":"webauthn.get","challenge":"BwgJ","origin":"\#(child.origin)","crossOrigin":true,"topOrigin":"\#(page.origin)"}"#
+        XCTAssertEqual(yes["data"] as? String, expected)
+        XCTAssertEqual(phone.seenRequests.first?.clientDataHash, Base64URL.encode(Data(SHA256.hash(data: Data(expected.utf8)))))
+        XCTAssertEqual(phone.seenRequests.count, 1)
+        XCTAssertFalse(phone.alreadyApproved)
+        XCTAssertEqual(result["seen"] as? Int, 0)
+        XCTAssertEqual(phone.seenRequests.first?.frame?.topOrigin, page.origin)
+        XCTAssertEqual(phone.seenRequests.first?.frame?.origin, child.origin)
+        let sig = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(yes["signature"] as? String)))
+        let auth = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(yes["auth"] as? String)))
+        let signature = try P256.Signing.ECDSASignature(derRepresentation: sig)
+        XCTAssertTrue(phone.key.publicKey.isValidSignature(signature, for: auth + Data(SHA256.hash(data: Data(expected.utf8)))))
+
+        // A sibling cannot borrow a grant from another element, even by changing its policy later.
+        let changed = try await run(web, """
+            document.getElementById('no').allow = 'publickey-credentials-get';
+            return await ask('no');
+            """, arguments: [:])
+        XCTAssertEqual(changed["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(phone.seenRequests.count, 1)
+
+        // Revoke the grant while the phone is answering. No signature may reach the page.
+        phone.onPerform = { [weak web] in
+            _ = try await web?.evaluateJavaScript("document.getElementById('yes').removeAttribute('allow')")
+        }
+        let revoked = try await run(web, "return await ask('yes');", arguments: [:])
+        XCTAssertEqual(revoked["error"] as? String, "AbortError")
+        XCTAssertNil(revoked["signature"])
+        XCTAssertEqual(phone.seenRequests.count, 2)
+    }
+
+    @MainActor
     func testRelatedOriginPhoneSignInAndDelegatedFrameRecovery() async throws {
         NativeTestApplication.start()
         let controller = WKUserContentController()
@@ -616,27 +861,7 @@ final class PasskeyBridgeTests: XCTestCase {
         var notices: [PasskeyNotice] = []
         bridge.onNotice = { notices.append($0) }
 
-        @MainActor final class RelatedPhone: PhonePasskeySession {
-            var isAvailable = true
-            var seenRequests: [PhonePasskeyRequest] = []
-            let key = P256.Signing.PrivateKey()
-            let credentialID = Data([10, 20, 30])
-            let userHandle = Data([40, 50])
-            func perform(_ request: PhonePasskeyRequest, approved: Bool, deadline: ContinuousClock.Instant) async throws -> PhonePasskeyReply {
-                seenRequests.append(request)
-                let flags = WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified
-                let authData = WebAuthnEncoding.authenticatorData(rpID: request.rpID, flags: flags, signCount: 0)
-                let hash = try XCTUnwrap(Base64URL.decode(request.clientDataHash))
-                let signature = try key.signature(for: authData + hash)
-                return .assertion(
-                    id: Base64URL.encode(credentialID),
-                    authenticatorData: Base64URL.encode(authData),
-                    signature: Base64URL.encode(signature.derRepresentation),
-                    userHandle: Base64URL.encode(userHandle)
-                )
-            }
-        }
-        let phone = RelatedPhone()
+        let phone = SigningPhone()
         bridge.phonePasskeys = phone
         bridge.relatedOriginsFetcher = { rpID in
             guard rpID == "accounts.meta.test" else { return nil }
@@ -698,7 +923,7 @@ final class PasskeyBridgeTests: XCTestCase {
             ("publickey-credentials-get 'none'", false),
             ("publickey-credentials-get https://different.test", false),
             ("publickey-credentials-get https://identity.test/path", false),
-            ("publickey-credentials-create", true),
+            ("publickey-credentials-create", false),
             ("publickey-credentials-get 'src'", true),
             ("camera 'none'; publickey-credentials-get https://identity.test", true),
             ("publickey-credentials-get *", true)
@@ -707,7 +932,7 @@ final class PasskeyBridgeTests: XCTestCase {
                 const document = new DOMParser().parseFromString('<iframe src="https://identity.test/login"></iframe>', 'text/html');
                 document.querySelector('iframe').setAttribute('allow', policy);
                 \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
-                """, arguments: ["targetOrigin": "https://identity.test", "policy": policy], in: nil, contentWorld: .defaultClient)
+                """, arguments: ["policy": policy], in: nil, contentWorld: .defaultClient)
             XCTAssertEqual(value as? Bool, allowed, policy)
         }
 
@@ -717,7 +942,7 @@ final class PasskeyBridgeTests: XCTestCase {
             let result = try await webView.callAsyncJavaScript("""
                 \(change)
                 \(PasskeyBridge.delegatedPasskeyIframeCheckJS)
-                """, arguments: ["targetOrigin": NSNull()], in: nil, contentWorld: .defaultClient)
+                """, arguments: [:], in: nil, contentWorld: .defaultClient)
             return try XCTUnwrap(result as? Bool)
         }
         let waiting = try await silentFrame("""
@@ -799,8 +1024,16 @@ final class PasskeyBridgeTests: XCTestCase {
             return { delegated };
             """, arguments: [:])
         XCTAssertEqual(delegatedProbe["delegated"] as? Bool, false)
-        for _ in 0..<40 where notices.isEmpty { try await Task.sleep(for: .milliseconds(15)) }
-        XCTAssertEqual(notices, [.frame], "A delegated frame must show the passkey notice.")
+        XCTAssertEqual(notices, [], "A capability check is not a failed sign-in.")
+        let rejected = try await run(webView, """
+            const frame = document.getElementById('delegated').contentWindow;
+            const error = await errorName(frame.navigator.credentials.get({
+              publicKey: { challenge: new Uint8Array(16) }
+            }));
+            return { error };
+            """, arguments: [:])
+        XCTAssertEqual(rejected["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(notices, [.frame], "A refused sign-in must show the passkey notice.")
         let footer = HandoffFooterView(profile: "sample", initialMessage: "Sign in.")
         footer.showWebAuthnBlockedNotice(.frame)
         let signIn = try XCTUnwrap(URL(string: "https://login.example.test/oauth/passkey"))
@@ -820,8 +1053,7 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.suspendedForPhone = false
         bridge.pageURLChanged(from: code, to: signIn, footer: footer)
         _ = try await run(webView, probeAgain, arguments: [:])
-        for _ in 0..<50 where notices.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(notices, [.frame, .frame])
+        XCTAssertEqual(notices, [.frame], "A later capability check must not repeat the warning.")
     }
 
     // MARK: Helpers
@@ -899,5 +1131,68 @@ final class PasskeyBridgeTests: XCTestCase {
     private func saveCheckpoint(_ sheet: NSWindow, name: String) throws {
         guard let dir = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"], let view = sheet.contentView else { return }
         try NativeCheckpoint.write(view: view, to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
+    }
+}
+
+/// Two loopback ports give WebKit distinct secure origins and actual HTTP response policies.
+/// A simulated load never reaches the navigation response delegate.
+private struct SignInSite {
+    let listener: NWListener
+    let origin: String
+
+    static func start(_ html: String, policy: String = "camera=()") async throws -> Self {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let listener = try NWListener(using: parameters)
+        let queue = DispatchQueue(label: "sign-in-site")
+        let response = Data(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+            + "Permissions-Policy: \(policy)\r\nCache-Control: no-store\r\nConnection: close\r\n"
+            + "Content-Length: \(html.utf8.count)\r\n\r\n" + html).utf8)
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { _, _, _, _ in
+                connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        let ready = AsyncThrowingStream<UInt16, Error> { continuation in
+            listener.stateUpdateHandler = { [weak listener] state in
+                switch state {
+                case .ready:
+                    if let port = listener?.port { continuation.yield(port.rawValue) }
+                    continuation.finish()
+                case .failed(let error): continuation.finish(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: queue)
+        }
+        for try await port in ready { return Self(listener: listener, origin: "http://localhost:\(port)") }
+        throw URLError(.cannotConnectToHost)
+    }
+}
+
+@MainActor
+private final class SigningPhone: PhonePasskeySession {
+    var isAvailable = true
+    var onPerform: (() async throws -> Void)?
+    var alreadyApproved = false
+    var seenRequests: [PhonePasskeyRequest] = []
+    let key = P256.Signing.PrivateKey()
+    let credentialID = Data([10, 20, 30])
+    let userHandle = Data([40, 50])
+    func perform(_ request: PhonePasskeyRequest, approved: Bool, deadline: ContinuousClock.Instant) async throws -> PhonePasskeyReply {
+        seenRequests.append(request)
+        alreadyApproved = approved
+        try await onPerform?()
+        let flags = WebAuthnEncoding.Flag.userPresent | WebAuthnEncoding.Flag.userVerified
+        let authData = WebAuthnEncoding.authenticatorData(rpID: request.rpID, flags: flags, signCount: 0)
+        let hash = try XCTUnwrap(Base64URL.decode(request.clientDataHash))
+        let signature = try key.signature(for: authData + hash)
+        return .assertion(
+            id: Base64URL.encode(credentialID),
+            authenticatorData: Base64URL.encode(authData),
+            signature: Base64URL.encode(signature.derRepresentation),
+            userHandle: Base64URL.encode(userHandle)
+        )
     }
 }

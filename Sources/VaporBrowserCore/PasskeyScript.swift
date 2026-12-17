@@ -17,8 +17,7 @@ public let passkeyMessageHandlerName = "vaporPasskey"
 /// The script stays out of opaque-origin documents (`self.origin === 'null'`: sandboxed frames,
 /// `data:` pages), which keep WebKit's own methods. `create()` needs transient user activation
 /// (a click or key press within the last few seconds), as WebKit's own WebAuthn does on macOS.
-/// Inside a frame the platform authenticator reports itself unavailable, since only the main
-/// page is served.
+/// In frames, capability checks and sign-in requests both require a grant from the main page.
 ///
 /// Results are objects whose prototypes are the page's own `PublicKeyCredential` and
 /// `AuthenticatorAttestationResponse` / `AuthenticatorAssertionResponse`, so `instanceof`
@@ -251,7 +250,7 @@ public let passkeyUserScriptJS = #"""
     return credential(StringC(r.id), response, json, () => ({}), r.authenticatorAttachment || 'platform');
   };
 
-  const nonce = StringC(Math.random()).slice(2, 12);
+  const nonce = w.crypto.randomUUID();
   let counter = 0;
   const run = (op, publicKey, signal) => new PromiseC((resolve, reject) => {
     if (signal && signal.aborted) { reject(abortReason(signal)); return; }
@@ -261,11 +260,14 @@ public let passkeyUserScriptJS = #"""
       if (settled) return;
       settled = true;
       try { post({ op: 'abort', id }); } catch (_) {}
-      reject(abortReason(signal));
+      finish();
+      reject(signal && signal.aborted ? abortReason(signal) : new DOMExceptionC('The operation was aborted.', 'AbortError'));
     };
     if (signal) apply(addEventListener, signal, ['abort', onAbort, { once: true }]);
+    if (inFrame) apply(addEventListener, w, ['pagehide', onAbort, { once: true }]);
     const finish = () => {
       settled = true;
+      if (inFrame) apply(removeEventListener, w, ['pagehide', onAbort]);
       if (signal) apply(removeEventListener, signal, ['abort', onAbort]);
     };
     let reply;
@@ -308,6 +310,11 @@ public let passkeyUserScriptJS = #"""
     if (!hasPublicKey(options)) return apply(origGet, this, arguments);
     let publicKey;
     try { publicKey = requestOptions(options.publicKey); } catch (error) { return rejected(error); }
+    // Every embedded assertion requires the person's approval. Silent requests cannot ask.
+    if (inFrame && options.mediation === 'silent') {
+      const signal = options.signal;
+      return signal && signal.aborted ? rejected(abortReason(signal)) : resolved(null);
+    }
     if (options.mediation === 'conditional') {
       // Vapor Browser reports no conditional mediation (no passkey autofill); a request that
       // asks for it anyway waits, as in a browser where the person never picks a passkey,
@@ -324,33 +331,29 @@ public let passkeyUserScriptJS = #"""
   const lock = (object, key, value) => {
     try { defineProperty(object, key, { value, writable: false, configurable: false, enumerable: true }); } catch (_) {}
   };
-  // The native bridge coalesces probes for the current route. A frame can survive a route change.
-  const reportFrameProbe = () => {
-    if (!inFrame) return;
-    try {
-      const reply = post({ op: 'frame-probe', id: 'frame-probe' });
-      if (reply) apply(then, reply, [() => {}, () => {}]);
-    } catch (_) {}
-  };
+  // A permission belongs to this document. Ask the bridge on every probe.
+  const frameProbe = () => post({ op: 'frame-probe', id: 'frame-probe' });
   let isHttps = false;
   try { isHttps = w.location && w.location.protocol === 'https:'; } catch (_) {}
   lock(CC.prototype, 'create', createCredential);
   lock(CC.prototype, 'get', getCredential);
   lock(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', function isUserVerifyingPlatformAuthenticatorAvailable() {
-    if (inFrame) reportFrameProbe();
-    return resolved(!inFrame);
+    if (!inFrame) return resolved(true);
+    return apply(then, frameProbe(), [(answer) => answer?.platform === true, () => false]);
   });
   lock(PKC, 'isConditionalMediationAvailable', function isConditionalMediationAvailable() { return resolved(false); });
   lock(PKC, 'getClientCapabilities', function getClientCapabilities() {
-    const capabilities = (hybridTransport) => ({
+    const capabilities = (hybridTransport, platform = !inFrame) => ({
       conditionalCreate: false, conditionalGet: false, hybridTransport,
-      passkeyPlatformAuthenticator: !inFrame, userVerifyingPlatformAuthenticator: !inFrame,
+      passkeyPlatformAuthenticator: platform, userVerifyingPlatformAuthenticator: platform,
       relatedOrigins: !inFrame && isHttps, signalAllAcceptedCredentials: false, signalCurrentUserDetails: false,
       signalUnknownCredential: false, 'extension:credProps': true,
     });
     if (inFrame) {
-      reportFrameProbe();
-      return resolved(capabilities(false));
+      return apply(then, frameProbe(), [
+        (answer) => capabilities(answer?.available === true, answer?.platform === true),
+        () => capabilities(false),
+      ]);
     }
     return apply(then, post({ op: 'hybrid-capability', id: 'hybrid-capability' }), [
       (answer) => capabilities(!!(answer && answer.available === true)),

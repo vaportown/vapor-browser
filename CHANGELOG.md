@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.0
+
+- Approve a passkey sign-in when a page gives its embedded sign-in service permission to ask. Check both sites on the sheet before you use a profile passkey or choose **Use phone**.
+- Embedded sign-ins always need your approval. If either page changes or the site withdraws permission, start again from the site.
+
 ## 0.11.1
 
 - Read controls on large forms and tables faster with `vapor-browser snapshot` and `browser_snapshot`. Browser looks up the labels once per snapshot.

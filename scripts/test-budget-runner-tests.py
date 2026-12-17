@@ -299,8 +299,11 @@ class BudgetRunnerTests(unittest.TestCase):
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
         windows = sorted(runner.WINDOW_UI)
-        self.assertEqual(len(independent), 20)
-        self.assertEqual(len(windows), 5)
+        self.assertEqual(len(independent), 22)
+        self.assertEqual(len(windows), 6)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', independent)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey', independent)
         self.assertTrue(set(windows).isdisjoint(independent))
         with patch.object(runner, 'WINDOW_UI', set(windows + independent[:1])):
             with self.assertRaisesRegex(ValueError, 'Overlapping'):

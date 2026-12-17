@@ -43,8 +43,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         + "Choose a sign-in option on the page."
     static let needsPersonNotice = "This page asked for a passkey while the window was hidden. "
         + "Try again on the page to review the request."
-    static let framePasskeyNotice = "An embedded page tried to use passkeys. Passkeys work on the main page only. "
-        + "Choose a sign-in option on the page."
+    static let framePasskeyNotice = "This embedded sign-in can’t use a passkey here. Choose another option on the page."
 
     static func noticeText(_ notice: PasskeyNotice) -> String {
         switch notice {
@@ -592,7 +591,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             let action = canGoBack && onBack != nil && allowsNavigation
                 ? "Try Back (⌘[) for another sign-in option."
                 : "If sign-in stalls, reload (⌘R)."
-            noticeLabel.stringValue = "Passkeys work on the main page only. " + action + " If this step repeats, choose Cancel."
+            noticeLabel.stringValue = "A phone QR code needs a passkey request from the site. " + action
+                + " If this step repeats, choose Cancel."
         }
         noticeLabel.isHidden = !showNotice && !isPicking
         onNavigationChange?(allowsNavigation)

@@ -52,7 +52,7 @@ public enum PasskeyNotice: String, Equatable, Sendable {
     case noSavedPasskey
     /// Saving a passkey, or using one another page saved, needs a person, and the window is hidden.
     case needsPerson
-    /// A frame inside the page asked; passkeys are served to the main page only.
+    /// The page did not delegate this sign-in, or the frame requested an unsupported operation.
     case frame
     case phoneBluetooth
     case phoneUnavailable
@@ -297,6 +297,8 @@ public protocol PasskeyPresence: Sendable {
     func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool
     /// Asks the person which of several passkeys `origin` may sign in with; nil when they decline.
     func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int?
+    /// Show both origins even when only one passkey matches the frame that saved it.
+    func chooseEmbeddedCredential(_ candidates: [PasskeyRecord], origin: String, topOrigin: String) async -> Int?
 }
 
 public enum PasskeyCreationChoice: Sendable {
@@ -306,6 +308,10 @@ public enum PasskeyCreationChoice: Sendable {
 }
 
 extension PasskeyPresence {
+    public func chooseEmbeddedCredential(_ candidates: [PasskeyRecord], origin: String, topOrigin: String) async -> Int? {
+        nil
+    }
+
     public func chooseCreation(_ request: PasskeyCreationRequest, offersPhone: Bool) async -> PasskeyCreationChoice {
         await confirmCreation(request) ? .mac : .cancel
     }

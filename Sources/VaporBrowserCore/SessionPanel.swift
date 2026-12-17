@@ -46,7 +46,7 @@ public struct SessionPanel {
         .object(fields.filter { ["host_id", "kind", "id"].contains($0.key) })
     }
 
-    // spec[impl field.agent.tabs]
+    // spec[impl field.agent.tabs+2]
     private func pin(_ app: String, title: String, target: String, in initial: [String: JSONValue]) -> Bool {
         var fields = initial
         let id = JSONValue.string(app + "-" + target)

@@ -182,7 +182,7 @@ The handoff footer wraps long instructions. **Open link** (`⌘L`) lets the pers
 
 ## Passkeys
 
-Each profile has its own passkeys. When one passkey matches and the page that saved it asks again, the agent can sign in without a click. Vapor Browser reports user verification based on the approval at save time and an unlocked Mac.
+Each profile has its own passkeys. When one passkey matches and the main page has the origin that saved it, the agent can sign in without a click. For local passkeys, Vapor Browser reports user verification based on approval at save time and an unlocked Mac.
 
 Open the tab for the person to save a new passkey, choose among several, or approve a sign-in from a different origin.
 
@@ -194,7 +194,7 @@ A hidden window cannot save a passkey. After cancellation the tab refuses saves 
 
 Builds with phone support offer **Use phone** by default in visible tabs. The person approves the request and scans the QR code with Bluetooth on. They can disable phone passkeys in desktop Settings.
 
-Only the main page can use passkeys. A delegated frame that checks passkey support can trigger a footer notice before sign-in starts. Ask the person to choose a sign-in option on the page. Suggest a code or an emailed link only if the site offers it. Keep passwords, codes, and sign-in links out of chat. Check `logs` for `webauthn_blocked`. Report an unavailable sign-in method instead of retrying. **Open externally** opens a different browser and leaves this profile signed out.
+An embedded sign-in needs permission from the main page and approval from the person every time. Ask the person to check both sites on the sheet. A support check alone cannot start a phone QR code. Only the main page can save a passkey. Ask the person to choose a sign-in option on the page. Suggest a code or an emailed link only if the site offers it. Keep passwords, codes, and sign-in links out of chat. Check `logs` for `webauthn_blocked`. Report an unavailable sign-in method instead of retrying. **Open externally** opens a different browser and leaves this profile signed out.
 
 ## Session history and polling handoffs
 

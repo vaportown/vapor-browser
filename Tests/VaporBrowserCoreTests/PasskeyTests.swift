@@ -17,6 +17,12 @@ private final class StubPresence: PasskeyPresence, @unchecked Sendable {
     private(set) var confirmations: [PasskeyCreationRequest] = []
     private(set) var signIns: [PasskeySignInRequest] = []
     private(set) var offered: [[PasskeyRecord]] = []
+    private(set) var embedded: [(requester: String, top: String)] = []
+
+    func chooseEmbeddedCredential(_ candidates: [PasskeyRecord], origin: String, topOrigin: String) async -> Int? {
+        embedded.append((origin, topOrigin))
+        return choice
+    }
 
     func personCanRespond() async -> Bool { present }
 
@@ -373,6 +379,13 @@ final class PasskeyTests: XCTestCase {
         let (second, _) = try await authenticator.register(creation(userID: Data([2])), origin: origin, profile: "p", presence: presence)
         let firstID = try XCTUnwrap(Base64URL.decode(first.id))
 
+        // An unsupported credential type cannot turn an allow list into a request for every key.
+        await expect("NotAllowedError") {
+            let bad = self.request(allow: [.init(type: "unknown", id: first.id)])
+            _ = try await authenticator.authenticate(bad, origin: self.origin, profile: "p", presence: presence)
+        }
+        XCTAssertTrue(presence.offered.isEmpty)
+
         // An excluded passkey: the person answers first, then the page learns it is registered.
         let asked = presence.confirmations.count
         await expect("InvalidStateError") {
@@ -421,6 +434,41 @@ final class PasskeyTests: XCTestCase {
         await expect("SecurityError") {
             _ = try await authenticator.authenticate(self.request(rpID: "github.io"), origin: self.origin, profile: "p", presence: presence)
         }
+    }
+
+    // spec[verify view.browser.delegated-sign-in]
+    func testEmbeddedSignInAlwaysNeedsConsentAndSignsTheRequestingAndTopOrigins() async throws {
+        let presence = StubPresence()
+        let authenticator = PasskeyAuthenticator(store: InMemoryPasskeyStore())
+        let (created, _) = try await authenticator.register(creation(), origin: origin, profile: "p", presence: presence)
+        let top = PasskeyOrigin(scheme: "https", host: "shop.example.org", port: 8443)
+        func sign(_ embedding: PasskeyOrigin) async throws -> PasskeyAssertionResult {
+            try await authenticator.authenticate(request(), origin: origin, profile: "p", presence: presence, topOrigin: embedding).result
+        }
+        presence.present = false
+        await expect("NotAllowedError") { _ = try await sign(top) }
+        XCTAssertTrue(presence.embedded.isEmpty)
+        presence.present = true
+        presence.choice = nil
+        await expect("NotAllowedError") { _ = try await sign(top) }
+        presence.choice = 0
+        let assertion = try await sign(top)
+        XCTAssertEqual(presence.embedded.map(\.top), [top.serialized, top.serialized])
+        XCTAssertEqual(presence.embedded.last?.requester, origin.serialized)
+        let client = try XCTUnwrap(Base64URL.decode(assertion.clientDataJSON))
+        let expected = #"{"type":"webauthn.get","challenge":"\#(Base64URL.encode(challenge))","origin":"https://login.example.com","crossOrigin":true,"topOrigin":"https://shop.example.org:8443"}"#
+        XCTAssertEqual(String(decoding: client, as: UTF8.self), expected)
+        let publicKey = try P256.Signing.PublicKey(derRepresentation: XCTUnwrap(Base64URL.decode(created.publicKey)))
+        let signature = try P256.Signing.ECDSASignature(derRepresentation: XCTUnwrap(Base64URL.decode(assertion.signature)))
+        let data = try XCTUnwrap(Base64URL.decode(assertion.authenticatorData))
+        XCTAssertTrue(publicKey.isValidSignature(signature, for: data + Data(SHA256.hash(data: client))))
+
+        let same = try await sign(origin)
+        XCTAssertEqual(presence.embedded.count, 3, "A matching origin never skips consent inside a frame.")
+        XCTAssertEqual(Base64URL.decode(same.clientDataJSON), WebAuthnEncoding.clientDataJSON(
+            type: .get, challenge: challenge, origin: origin.serialized
+        ))
+        XCTAssertTrue(presence.signIns.isEmpty && presence.offered.isEmpty)
     }
 
     func testSignInFromAnotherOriginOfTheSiteNeedsTheSheet() async throws {
@@ -606,7 +654,7 @@ final class PasskeyTests: XCTestCase {
         ))
     }
 
-    // spec[verify view.browser.profile-isolated]
+    // spec[verify view.browser.profile-isolated+2]
     func testRelatedPasskeyRequiresConsentAcrossOriginsAndStaysInOneProfile() async throws {
         let presence = StubPresence()
         let authenticator = PasskeyAuthenticator(store: InMemoryPasskeyStore())

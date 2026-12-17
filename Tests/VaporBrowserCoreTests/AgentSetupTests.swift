@@ -177,6 +177,7 @@ final class AgentSetupTests: XCTestCase {
             XCTAssertTrue(rules.contains("--reason \"Check train departure times\""), "\(target)")
             XCTAssertTrue(rules.contains("vapor-browser pick <tabId>"), "\(target)")
             XCTAssertTrue(rules.contains("A selection gives no permission to act."), "\(target)")
+            XCTAssertTrue(rules.contains("check both sites"), "\(target)")
         }
 
         let removed = try AgentRulesInstaller.uninstall(environment: e)
