@@ -379,6 +379,9 @@ final class McpDispatcherTests: XCTestCase {
         let key = String(repeating: "a", count: 64)
         for cmd in [
             DaemonCommand.opList(domain: nil),
+            .opHealth(profile: "work"),
+            .opRepair(package: BuiltInCapabilities.instagramFeedReadV1, base: key),
+            .opRestore(id: capId, base: key),
             .opInspect(id: capId),
             .opTest(id: capId),
             .opRun(CapabilityRunRequest(key: key, capability: capId, profile: "work")),
@@ -391,6 +394,7 @@ final class McpDispatcherTests: XCTestCase {
         }
         for (toolName, toolArgs) in [
             ("browser_op_list", [String: JSONValue]()),
+            ("browser_op_health", ["profile": .string("work")]),
             ("browser_op_test", ["capability": .string("x.timeline.read@1")]),
             ("browser_op_run", ["capability": .string("x.timeline.read@1"), "profile": .string("work")]),
             ("browser_op_prepare", ["capability": .string("x.post.create@1"), "profile": .string("work")]),
@@ -399,6 +403,73 @@ final class McpDispatcherTests: XCTestCase {
             XCTAssertEqual(capMcp.isError, true, "Expected remote unauthenticated listener to refuse \(toolName)")
             XCTAssertTrue(capMcp.content.first?.text?.contains("authenticated listener") == true)
         }
+    }
+
+    func testOperationHealthRequiresOneProfileAndExposesNoRepairTools() throws {
+        let health = SiteCapabilityCommand.opHealth
+        XCTAssertEqual(try health.command(["profile": .string("  work  ")]), .opHealth(profile: "work"))
+        for invalid in [[String: JSONValue](), ["profile": .string(" ")], ["profile": .string("../work")],
+                        ["profile": .string("work"), "domain": .string("x")], ["profile": .int(1)]] {
+            XCTAssertThrowsError(try health.command(invalid))
+        }
+        let names = Set(SiteCapabilityCommand.allCases.map(\.toolName))
+        XCTAssertTrue(names.isDisjoint(with: ["browser_op_repair", "browser_op_restore", "browser_op_install"]))
+    }
+
+    func testMalformedOperationArgumentsCannotDropRecoveryOrViewerChecks() throws {
+        let key = String(repeating: "a", count: 64)
+        let args: [String: JSONValue] = [
+            "capability": .string("sample.posts.read@1"), "profile": .string("work"),
+            "key": .string(key), "expectedSubject": .string("@reader"), "tabId": .string("tab_1"),
+        ]
+        for operation in [SiteCapabilityCommand.opRun, .opPrepare] {
+            for field in ["key", "expectedSubject", "tabId", "attachments", "params"] {
+                for invalid in [JSONValue.null, .string(" "), .int(1)] {
+                    var input = args
+                    input[field] = invalid
+                    XCTAssertThrowsError(try operation.command(input), "\(operation) accepted \(field) = \(invalid)")
+                }
+            }
+        }
+        for (field, value) in [
+            ("recover", JSONValue.string("true")), ("recover", .int(1)), ("recover", .null),
+            ("maxRung", .bool(false)), ("maxRung", .string("")), ("maxRung", .null),
+        ] {
+            var input = args
+            input[field] = value
+            XCTAssertThrowsError(try SiteCapabilityCommand.opRun.command(input), "Accepted \(field) = \(value)")
+        }
+        var recovery = args
+        recovery["recover"] = .bool(true)
+        recovery["maxRung"] = .string("warm_fetch")
+        let expected = try CapabilityRunRequest(
+            key: key, capability: CapabilityId(validating: "sample.posts.read@1"), profile: "work",
+            tabId: "tab_1", expectedSubject: "@reader", maxRung: .warmFetch, recover: true
+        )
+        XCTAssertEqual(try SiteCapabilityCommand.opRun.command(recovery), .opRun(expected))
+        recovery.removeValue(forKey: "key")
+        XCTAssertThrowsError(try SiteCapabilityCommand.opRun.command(recovery))
+    }
+
+    func testOperationAttachmentRejectsInvalidEncodingAndMissingDigestValue() throws {
+        let encoded = Data([0xff, 0xd8, 0xff]).base64EncodedString()
+        let media: [String: JSONValue] = [
+            "filename": .string("sample.jpg"), "mimeType": .string("image/jpeg"), "dataBase64": .string(encoded),
+        ]
+        func prepare(_ fields: [String: JSONValue]) throws -> DaemonCommand {
+            try SiteCapabilityCommand.opPrepare.command([
+                "capability": .string("sample.post.create@1"), "profile": .string("work"),
+                "attachments": .array([.object(fields)]),
+            ])
+        }
+        guard case .opPrepare(let request) = try prepare(media) else { return XCTFail("Expected preparation") }
+        XCTAssertEqual(request.attachments.map(\.dataBase64), [encoded])
+        var corrupt = media
+        corrupt["dataBase64"] = .string(encoded + "#")
+        XCTAssertThrowsError(try prepare(corrupt))
+        var incomplete = media
+        incomplete["sha256"] = .null
+        XCTAssertThrowsError(try prepare(incomplete))
     }
 
     func testPasskeyCommandsNeedALocalListenerAndAValidCredentialID() async throws {
@@ -521,7 +592,7 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(repeated?.id, .string("next"))
         XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 29)
+        XCTAssertEqual(tools.count, 30)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -550,6 +621,7 @@ final class McpDispatcherTests: XCTestCase {
             "browser_context",
             "browser_scroll",
             "browser_op_list",
+            "browser_op_health",
             "browser_op_run",
             "browser_op_prepare",
             "browser_op_test",

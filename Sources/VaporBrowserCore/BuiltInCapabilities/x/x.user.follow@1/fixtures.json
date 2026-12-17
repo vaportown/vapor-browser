@@ -109,5 +109,25 @@
         "errorAlert": "Rate limit exceeded"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether unfollow succeeded for @grace_hopper (observed state: not_following).",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_opposite_action",
+    "params": {
+      "action": "unfollow",
+      "handle": "grace_hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "currentState": "not_following",
+        "toastText": "You followed @grace_hopper",
+        "url": "https://x.com/grace_hopper"
+      }
+    }
   }
 ]

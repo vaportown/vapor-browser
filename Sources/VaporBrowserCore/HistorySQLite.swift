@@ -111,6 +111,7 @@ final class HistorySQLite {
                 CREATE INDEX IF NOT EXISTS site_capability_writes_fence
                     ON site_capability_writes(origin, subject, capability, phase);
                 """)
+            try exec(Self.capabilityHealthSchema)
             let writeColumns = try rows("PRAGMA table_info(site_capability_writes)") { $0.string(1) }
             if !writeColumns.contains("attachments_json") {
                 try exec("ALTER TABLE site_capability_writes ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]';")

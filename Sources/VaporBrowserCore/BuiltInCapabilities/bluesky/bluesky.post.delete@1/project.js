@@ -87,13 +87,12 @@ export function transform(envelope) {
     const dom = (payload && (payload.domReadback || payload.dom)) || payload || {};
     const onBskyOrigin = dom.onBskyOrigin === true;
     const confirmModalOpen = dom.confirmModalOpen === true;
-    const anchorStillVisible = dom.anchorStillVisible === true;
     const errorToast = String(dom.errorToast || "").trim();
-    const positive = onBskyOrigin && !confirmModalOpen && !anchorStillVisible &&
-      (dom.deletedToast === true || dom.deletedBanner === true || dom.navigatedAway === true);
+    const positive = onBskyOrigin && dom.confirmModalOpen === false
+      && dom.anchorStillVisible === false && dom.deletedToast === true;
 
     if (errorToast) {
-      if (positive) {
+      if (dom.deletedToast === true || /\bpost deleted\b/i.test(errorToast)) {
         return {
           status: "unknown",
           output: null,
@@ -101,14 +100,14 @@ export function transform(envelope) {
         };
       }
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
-        reason: "Bluesky rejected post deletion: " + errorToast
+        reason: "Bluesky could not confirm post deletion. " + errorToast
       };
     }
     if (confirmModalOpen) {
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
         reason: "Bluesky delete confirmation modal remained open."
       };

@@ -113,5 +113,56 @@
       "pathname": "/notifications",
       "url": "https://bsky.app/notifications"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Bluesky listNotifications XRPC response in network tap."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "filter": "mentions",
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://api.bsky.app/xrpc/app.bsky.notification.listNotifications?limit=25"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky tab pathname is not /notifications."
+    },
+    "mode": "project_dom",
+    "name": "another_notifications_path",
+    "params": {},
+    "rawPayload": {
+      "activeTab": "all",
+      "containerFound": true,
+      "items": [],
+      "pathname": "/notifications-other"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Bluesky notificationsScreen container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "missing_notification_rows",
+    "params": {},
+    "rawPayload": {
+      "activeTab": "all",
+      "containerFound": true,
+      "pathname": "/notifications"
+    }
   }
 ]

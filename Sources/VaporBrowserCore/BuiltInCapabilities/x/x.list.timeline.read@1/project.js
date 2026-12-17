@@ -122,8 +122,7 @@ function unwrapTweetResult(raw) {
   return raw;
 }
 
-function normalizeGraphQLTweet(raw) {
-  const t = unwrapTweetResult(raw);
+function normalizeGraphQLTweet(t) {
   if (!t || typeof t !== 'object') return null;
   const legacy = t.legacy || {};
   const id = String(t.rest_id || legacy.id_str || '').trim();
@@ -186,6 +185,18 @@ function normalizeGraphQLTweet(raw) {
   };
 }
 
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === 'TimelineTimelineCursor');
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === 'TimelineTerminateTimeline' || i.type === 'TimelineClearCache' || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
+}
+
 export function transform(envelope) {
   if (!envelope || typeof envelope !== 'object') {
     return { ok: false, reason: 'invalid_envelope' };
@@ -206,13 +217,27 @@ export function transform(envelope) {
     let listName = null;
     const items = [];
     const seen = new Set();
+    let unreadableTweet = false;
+    const addPost = (item) => {
+      if (!item || item.promotedMetadata) return;
+      if (!item.tweet_results && item.itemType !== 'TimelineTweet' && item.__typename !== 'TimelineTweet') return;
+      const node = unwrapTweetResult(item.tweet_results);
+      if (node && ['TweetUnavailable', 'TweetTombstone'].includes(node.__typename)) return;
+      const post = normalizeGraphQLTweet(node);
+      if (!post) {
+        unreadableTweet = true;
+      } else if (!seen.has(post.id)) {
+        seen.add(post.id);
+        items.push(post);
+      }
+    };
 
     for (const ex of exchanges) {
       const body = ex && ex.body;
       const listObj = body && body.data && body.data.list;
       const tl = listObj && listObj.tweets_timeline && listObj.tweets_timeline.timeline;
       const instructions = tl && Array.isArray(tl.instructions) ? tl.instructions : null;
-      if (!instructions) continue;
+      if (!instructions || !recognizesInstructions(instructions)) continue;
       sawAnyTimeline = true;
 
       // Verify listId parity against query variables and response payload when present.
@@ -239,22 +264,12 @@ export function transform(envelope) {
             nextCursor = content.value.trim();
             continue;
           }
-          if (content.itemContent && content.itemContent.promotedMetadata) continue;
-          if (content.itemContent && content.itemContent.tweet_results) {
-            const norm = normalizeGraphQLTweet(content.itemContent.tweet_results);
-            if (norm && !seen.has(norm.id)) {
-              seen.add(norm.id);
-              items.push(norm);
-            }
-          } else if (Array.isArray(content.items)) {
+          if (entry.promotedMetadata || content.promotedMetadata) continue;
+          addPost(content.itemContent);
+          if (Array.isArray(content.items)) {
             for (const sub of content.items) {
-              const ic = sub && sub.item && sub.item.itemContent;
-              if (!ic || ic.promotedMetadata || !ic.tweet_results) continue;
-              const norm = normalizeGraphQLTweet(ic.tweet_results);
-              if (norm && !seen.has(norm.id)) {
-                seen.add(norm.id);
-                items.push(norm);
-              }
+              if (!sub || sub.promotedMetadata || !sub.item || sub.item.promotedMetadata) continue;
+              addPost(sub.item.itemContent);
             }
           }
         }
@@ -267,6 +282,7 @@ export function transform(envelope) {
       }
       return { ok: false, reason: 'schema_drift: Missing data.list.tweets_timeline.timeline.instructions.' };
     }
+    if (unreadableTweet && !items.length) return { ok: false, reason: 'X returned posts in an unrecognized format.' };
     const sliced = items.slice(0, maxItems);
     return {
       ok: true,
@@ -287,10 +303,10 @@ export function transform(envelope) {
     if (dom.pageListId !== listId) {
       return { ok: false, reason: 'list_page_mismatch' };
     }
-    if (dom.containerFound !== true) {
+    if (dom.containerFound !== true || !Array.isArray(dom.articles)) {
       return { ok: false, reason: 'list_container_missing' };
     }
-    const rawArticles = Array.isArray(dom.articles) ? dom.articles : [];
+    const rawArticles = dom.articles;
     const items = [];
     const seen = new Set();
     for (const a of rawArticles) {
@@ -319,6 +335,9 @@ export function transform(envelope) {
         viewCount: parseCompactInt(a.viewCount)
       });
       if (items.length >= maxItems) break;
+    }
+    if (!items.length && rawArticles.some((a) => !a || a.isPromoted !== true)) {
+      return { ok: false, reason: 'list_container_missing' };
     }
     const listName = String(dom.listName || '').trim() || null;
     if (items.length === 0 && dom.emptyState === true && !listName) {

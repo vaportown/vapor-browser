@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 
 """End-to-end WebKit verification for offscreen scroll, passive NetworkTap, 4-rung bailout, and write fencing."""
+from concurrent.futures import ThreadPoolExecutor
+import copy
 import hashlib
 import http.server
 import json
@@ -37,6 +39,7 @@ sso_origin = f"http://127.0.0.1:{sso_port}"
 daemon_base = f"http://127.0.0.1:{daemon_port}"
 
 published_posts: list[str] = []
+provider_calls: list[str] = []
 force_indeterminate_readback = False
 stalled_write_closed = threading.Event()
 
@@ -59,6 +62,80 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         query = urllib.parse.parse_qs(parsed.query)
+
+        if parsed.path == "/limited" and "older" in query:
+            self._send(200, "application/json", b'{"items":[{"id":"old","title":"Old result"}]}')
+            return
+
+        if parsed.path in ("/limited", "/unexpected", "/overloaded"):
+            provider_calls.append(parsed.path)
+            status = {"/limited": 429, "/unexpected": 200, "/overloaded": 503}[parsed.path]
+            self._send(status, "text/html", b"<html>Wait before continuing.</html>", {"Retry-After": "90"})
+            return
+
+        if parsed.path == "/api-pause":
+            provider_calls.append(parsed.path)
+            self._send(200, "application/json", b'{"errors":[{"extensions":{"code":"RATE_LIMITED"}}]}',
+                       {"Retry-After": "105"})
+            return
+
+        if parsed.path == "/viewer":
+            case = query.get("case", ["single"])[0]
+            viewer = "t2_x/path/@t2_ada" if case == "malformed" else "t2_ada"
+            html = f'<shreddit-app logged-in-user-id="{viewer}">App</shreddit-app>'
+            if case == "multiple":
+                html += '<shreddit-app logged-in-user-id="t2_other">App</shreddit-app>'
+            html += '<a href="/user/ada_builder/dashboard/">Dashboard</a>'
+            self._send(200, "text/html", html.encode())
+            return
+
+        if parsed.path == "/company/77/admin/analytics/followers/":
+            html = """<!doctype html>
+            <div class="org-view-page-followers-modal org-invite-to-follow-picker__modal">
+              <li class="artdeco-list__item"><input id="invitee-picker-connection-item-1"></li>
+              <button>Show more results</button>
+            </div>
+            <script>
+            const button = document.querySelector('button');
+            button.addEventListener('click', () => {
+              const prior = Number(button.dataset.last);
+              const now = performance.now();
+              button.dataset.last = now;
+              if (now - prior < 490) button.dataset.tooFast = '1';
+              const n = document.querySelectorAll('input').length + 1;
+              button.insertAdjacentHTML('beforebegin',
+                  '<li class="artdeco-list__item"><input id="invitee-picker-connection-item-' + n + '"></li>');
+              if (location.search) fetch(n === 2 ? '/limited' : '/unexpected');
+            });
+            </script>"""
+            self._send(200, "text/html", html.encode())
+            return
+
+        if parsed.path == "/redirect-action":
+            html = f"""<!doctype html>
+            <button id="first" onclick="setTimeout(() => location.href='{api_origin}/wrong-page', 225)">First</button>
+            <button id="second">Second</button>
+            """
+            self._send(200, "text/html", html.encode())
+            return
+
+        if parsed.path == "/pace":
+            html = """<!doctype html>
+            <button id="first" onclick="fetch('/limited')">First</button>
+            <button id="second" onclick="fetch('/unexpected')">Second</button>
+            """
+            if "api" in query:
+                html += """<div style="height:6400px"></div><script>
+                  addEventListener('scroll', () => fetch('/unexpected'));
+                  fetch('/api-pause');
+                </script>"""
+            if "tap" in query:
+                html += """<script>
+                  fetch('/limited?older=1').then(r => r.json()).then(() => fetch('/limited'))
+                    .then(r => r.text()).then(() => document.body.id = 'loaded');
+                </script>"""
+            self._send(200, "text/html", html.encode())
+            return
 
         if parsed.path == "/feed":
             drift = "1" if query.get("drift") == ["1"] else "0"
@@ -118,7 +195,7 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 <html>
 <head><meta charset="utf-8"><title>Loopback Compose</title></head>
 <body>
-  <span id="viewer-handle">@builder_a</span>
+  <span id="viewer-handle">@writer</span>
   <textarea id="post-input" data-testid="postInput"></textarea>
   <input id="media-input" data-testid="fileInput" type="file" accept="image/png,image/jpeg" multiple />
   <div id="media-preview-slot"></div>
@@ -168,7 +245,10 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
   </script>
 </body>
 </html>"""
-            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            if "media" in query:
+                html = html.replace("@writer", "@media")
+            sid = "sub_media" if "media" in query else "sub_writer"
+            headers = {"Set-Cookie": f"viewer_sid={sid}; Path=/; HttpOnly"}
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
@@ -463,7 +543,7 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 <html>
 <head><meta charset="utf-8"><title>GraphQL Tap and Multi-Click Test</title></head>
 <body>
-  <a id="self-profile" href="https://127.0.0.1/in/ada-lovelace/">Ada Lovelace</a>
+  <a id="self-profile" href="https://127.0.0.1/in/invite-manager/">Ada Lovelace</a>
   <div id="invite-modal">
     <ul>
       <li><input type="checkbox" id="invitee-item-alpha_1-checkbox" /> Alpha</li>
@@ -485,7 +565,7 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
   </script>
 </body>
 </html>"""
-            headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
+            headers = {"Set-Cookie": "viewer_sid=sub_inviter; Path=/; HttpOnly"}
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
             return
 
@@ -626,6 +706,13 @@ class SiblingApiHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path in ("/wrong-page", "/wrong-click"):
+            provider_calls.append(parsed.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"""<button id="second" onclick="fetch('/wrong-click')">Second</button>""")
+            return
         if parsed.path in ("/v2/items.json", "/v2/warm.json"):
             payload = json.dumps(
                 {
@@ -715,6 +802,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         stderr=subprocess.STDOUT,
         text=True,
     )
+    # Each background check owns a separate browser profile. Join all
+    # checks before shutting down WebKit or the loopback servers.
+    workers = ThreadPoolExecutor(max_workers=2)
+    stopping = threading.Event()
     try:
         deadline = time.monotonic() + 20
         while True:
@@ -830,6 +921,251 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "gsc.performance.queries@1",
         ]:
             assert expected_id in listed_ids, listed_ids
+
+        # Export the daemon's active projector, repair one changed field, and roll back.
+        # This never navigates to a provider or permits a module to change its network scope.
+        repair_id = "threads.profile.read@1"
+        edit = Path(home) / "thread-profile"
+        exported = json.loads(cli("op", "export", repair_id, "--out", str(edit)).stdout)
+        base = exported["revisionDigest"]
+        assert base == next(item["revisionDigest"] for item in listed if item["id"] == repair_id)
+        assert edit.stat().st_mode & 0o777 == 0o700
+        assert all(path.stat().st_mode & 0o777 == 0o600 for path in edit.iterdir())
+        assert cli("op", "export", repair_id, "--out", str(edit), expect_ok=False).returncode != 0
+        rejected = cli("op", "install", "--dir", str(edit), expect_ok=False)
+        assert rejected.returncode != 0 and "choose a personal ID" in rejected.stderr, rejected.stderr
+        cases_file = edit / "fixtures.json"
+        cases = json.loads(cases_file.read_text())
+        extra = copy.deepcopy(next(case for case in cases if case["name"] == "profile"))
+        extra["name"] = "biography field"
+        extra["rawPayload"]["bio"] = extra["rawPayload"].pop("description")
+        cases_file.write_text(json.dumps(cases + [extra]))
+        assert cli("op", "test", "--dir", str(edit), expect_ok=False).returncode == 1
+        assert cli("op", "repair", str(edit), "--base", base, expect_ok=False).returncode != 0
+        projector = edit / "project.js"
+        projector.write_text(projector.read_text().replace("clean(page.description)", "clean(page.description ?? page.bio)"))
+        assert json.loads(cli("op", "test", "--dir", str(edit)).stdout)["passed"]
+        assert cli("op", "repair", str(edit), "--base", base, "--dry-run", expect_ok=False).returncode != 0
+        active = json.loads(cli("op", "repair", str(edit), "--base", base).stdout)
+        assert active["revisionDigest"] != base and active["id"] == repair_id
+        assert json.loads(cli("op", "inspect", repair_id).stdout)["revisionDigest"] == active["revisionDigest"]
+        assert cli("op", "restore", repair_id, "--base", base, expect_ok=False).returncode != 0
+        bundled = json.loads(cli("op", "export", repair_id, "--bundled", "--out", str(Path(home) / "original")).stdout)
+        assert bundled["revisionDigest"] == base
+        restored = json.loads(cli("op", "restore", repair_id, "--base", active["revisionDigest"]).stdout)
+        assert restored["revisionDigest"] == base
+        assert json.loads(cli("op", "health", "--profile", "ops").stdout) == []
+        assert cli("op", "health", expect_ok=False).returncode == 2
+        print("PASS: offline failure, local repair, stale-base refusal, and restore", flush=True)
+
+        # Round-trip both exact file limits through the CLI, RPC, verified store, and compiler.
+        # Indentation must never make an exported operation too large to reopen.
+        large = Path(home) / "original"
+        manifest = json.loads((large / "manifest.json").read_text())
+        manifest.update(id="local.large.read@1", allowedOrigins=[site_origin], rung2DomExtractorJS="return {}; // ")
+        large_cases = [copy.deepcopy(next(c for c in cases if c["name"] == "profile")) for _ in range(2)]
+        large_cases[1]["name"] = "second"
+        for case in large_cases:
+            case["rawPayload"]["padding"] = ""
+
+        def compact(value):
+            return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+
+        manifest_size, cases_size = 2 * 1024 * 1024, 4 * 1024 * 1024
+        manifest["rung2DomExtractorJS"] += "x" * (manifest_size - len(compact(manifest)))
+        padding = cases_size - len(compact(large_cases))
+        for case, length in zip(large_cases, (padding // 2, padding - padding // 2)):
+            case["rawPayload"]["padding"] = "x" * length
+        (large / "manifest.json").write_bytes(compact(manifest))
+        (large / "fixtures.json").write_bytes(compact(large_cases))
+        installed = json.loads(cli("op", "install", "--dir", str(large)).stdout)
+        roundtrip = Path(home) / "large-export"
+        copied = json.loads(cli("op", "export", manifest["id"], "--out", str(roundtrip)).stdout)
+        assert installed["revisionDigest"] == copied["revisionDigest"]
+        for filename, value, size in (("manifest.json", manifest, manifest_size),
+                                      ("fixtures.json", large_cases, cases_size)):
+            raw = (roundtrip / filename).read_bytes()
+            assert len(raw) == size and json.loads(raw) == value, (filename, len(raw))
+        assert json.loads(cli("op", "test", "--dir", str(roundtrip)).stdout)["passed"]
+        print("PASS: package round trip at both file limits", flush=True)
+
+        # Refusals can arrive while loading, tapping, scrolling, or reading a page.
+        # Each case has its own synthetic viewer. Do not wait out a live cooldown in this suite.
+        def check_stop(kind):
+            package = Path(home) / f"limit-{kind}"
+            package.mkdir()
+            cap_id = f"local.{kind}.read@1"
+            manifest = {
+                "schemaVersion": 1, "id": cap_id, "summary": "Stop on provider refusal.",
+                "allowedOrigins": [site_origin], "entryPathTemplate": "/pace",
+                "safety": "read", "parameters": [], "rung2DomExtractorJS": "return {ok:true};",
+            }
+            if kind == "page":
+                manifest["entryPathTemplate"] = "/overloaded"
+            if kind == "tap":
+                manifest["entryPathTemplate"] = "/pace?tap=1"
+                manifest["rung1"] = {"tapUrlSubstrings": ["/limited"], "tapWaitMs": 1000}
+            if kind == "api":
+                manifest["entryPathTemplate"] = "/pace?api=1"
+                manifest["rung1"] = {"tapUrlSubstrings": ["/api-pause"], "tapWaitMs": 1000, "tapScrollPages": 1}
+            if kind == "warm":
+                manifest["rung1"] = {"warmFetchEnabled": True}
+            if kind in ("inline", "inlineapi"):
+                # Even an extractor which catches the first rejection cannot submit the second request.
+                manifest["rung2DomExtractorJS"] = """
+                    try { await Promise.all([fetch('/limited'), fetch('/unexpected')]); } catch (_) {}
+                    return {ok:true};
+                """
+                if kind == "inlineapi":
+                    manifest["rung2DomExtractorJS"] = manifest["rung2DomExtractorJS"].replace("/limited", "/api-pause")
+            if kind in ("followers", "invitable", "paced"):
+                # Exercise the actual bundled pagination loops against a fast, synthetic list.
+                source = Path(home) / f"collector-{kind}"
+                view = "followers" if kind == "paced" else kind
+                cli("op", "export", f"linkedin.company.{view}.read@1", "--bundled", "--out", str(source))
+                collector = json.loads((source / "manifest.json").read_text())["rung2DomExtractorJS"]
+                manifest["entryPathTemplate"] = "/company/77/admin/analytics/followers/" + (
+                    "" if kind == "paced" else "?stop=1"
+                )
+                manifest["rung2DomExtractorJS"] = "const collect = async params => {\n" + collector + """
+                    };
+                    await collect({companyId:"77", loadMoreClicks:3});
+                    if (document.querySelector('button').dataset.tooFast || document.querySelectorAll('input').length !== 4)
+                      throw new Error('The list did not load three paced pages.');
+                    return {ok:true};
+                """
+            if kind == "redirect":
+                manifest["entryPathTemplate"] = "/redirect-action"
+            if kind in ("buttons", "redirect"):
+                manifest["rung2Steps"] = [
+                    {"kind": "click", "locator": {"cssSelector": selector}, "settleMs": 0}
+                    for selector in ["#first", "#second"]
+                ]
+            module = """
+            export function transform(input) {
+              if (input.mode === 'build_fetch') return {path: '/limited', method: 'GET'};
+              return {ok: true, inspectedCount: 1, output: {ok: true}};
+            }
+            """
+            fixtures = [{"name": "sample", "mode": "project_dom", "rawPayload": {"ok": True},
+                         "expectedOutput": {"ok": True}, "expectedInspectedCount": 1}]
+            (package / "manifest.json").write_text(json.dumps(manifest))
+            (package / "project.js").write_text(module)
+            (package / "fixtures.json").write_text(json.dumps(fixtures))
+            cli("op", "install", "--dir", str(package))
+            profile = f"stopped-{kind}"
+            provider_calls.clear()
+            cmd = ["op", "run", cap_id, "--profile", profile, "--key", make_key(kind)]
+            if kind == "tap":
+                held = json.loads(cli("open", site_origin + "/pace?tap=1", "--profile", profile).stdout)["tabId"]
+                cli("wait", held, "--selector", "#loaded")
+                cmd += ["--tab", held]
+            refusal = json.loads(cli(*cmd).stdout)
+            if kind == "paced":
+                assert refusal["state"] == "ok" and not provider_calls, (refusal, provider_calls)
+                print("PASS: paginated list clicks stay spaced apart", flush=True)
+                return
+            if kind == "redirect":
+                assert refusal["state"] == "failed", refusal
+                assert provider_calls == ["/wrong-page"], provider_calls
+                print("PASS: redirect during pacing blocked the second action", flush=True)
+                return
+            if kind in ("followers", "invitable"):
+                assert provider_calls == ["/limited"], (kind, provider_calls)
+            expected = "service_error" if kind == "page" else "rate_limited"
+            assert refusal["state"] == "failed" and refusal["reason"] == expected, (kind, refusal)
+            delay = 105_000 if kind in ("api", "inlineapi") else 90_000
+            assert refusal.get("retryAfterMs") == delay, refusal
+            assert refusal.get("output") is None
+            assert json.loads(cli(*cmd, "--recover").stdout) == refusal
+            health = json.loads(cli("op", "health", "--profile", profile).stdout)
+            assert len(health) == 1 and health[0]["observations"] == 1 and health[0]["successRate"] == 0
+            assert health[0]["lastOutcome"] == expected and delay - 30_000 < health[0]["retryAfterMs"] <= delay
+            assert cli("op", "run", cap_id, "--profile", profile, expect_ok=False).returncode != 0
+            if kind == "tap":
+                # A passive capture inspects the same ring as the next read without making a request.
+                # The earlier success must not become usable again after consuming the refusal.
+                out = Path(home) / "paused-capture"
+                stale = cli("op", "capture", held, "--as", cap_id, "--out", str(out),
+                            "--scroll-pages", "0", "--wait-ms", "0", expect_ok=False)
+                assert "No JSON API responses" in stale.stderr and not out.exists(), stale
+                result = cli("op", "capture", held, "--as", cap_id, "--out", str(out),
+                             "--scroll-pages", "1", "--wait-ms", "0", expect_ok=False)
+                assert "paused" in result.stderr and not out.exists(), result
+                cli("close", held)
+            expected_path = {"page": "/overloaded", "api": "/api-pause", "inlineapi": "/api-pause"}.get(kind, "/limited")
+            assert provider_calls == [expected_path], (kind, provider_calls)
+            print(f"PASS: {kind} refusal and cooldown", flush=True)
+
+        # Keep the refusal cases and MCP checks in order because they share
+        # provider_calls. Their profiles are separate from the feed and writer.
+        def check_refusals_and_viewers():
+            for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect", "paced", "followers", "invitable"]:
+                if stopping.is_set():
+                    return
+                check_stop(kind)
+
+            # Verify both viewer identifiers on a synthetic dashboard.
+            source = Path(home) / "saved-source"
+            cli("op", "export", "reddit.saved.read@1", "--bundled", "--out", str(source))
+            probe = json.loads((source / "manifest.json").read_text())["subjectProbe"]
+            package = Path(home) / "viewer-probe"
+            package.mkdir()
+            (package / "manifest.json").write_text(json.dumps({
+                "schemaVersion": 1, "id": "local.viewer.read@1", "summary": "Verify a signed-in viewer.",
+                "allowedOrigins": [site_origin], "entryPathTemplate": "/viewer",
+                "safety": "read", "subjectProbe": probe, "parameters": [], "rung2DomExtractorJS": "return {};",
+            }))
+            (package / "project.js").write_text(
+                "export function transform(input) {return {ok:true,inspectedCount:1,output:{ok:true}};}"
+            )
+            (package / "fixtures.json").write_text(json.dumps([{
+                "name": "one", "mode": "project_dom", "rawPayload": {}, "expectedOutput": {"ok": True},
+                "expectedInspectedCount": 1,
+            }]))
+            cli("op", "install", "--dir", str(package))
+            for case in ("single", "multiple", "malformed"):
+                profile = f"viewer-{case}"
+                held = json.loads(cli("open", site_origin + "/viewer?case=" + case, "--profile", profile).stdout)["tabId"]
+                result = json.loads(cli("op", "run", "local.viewer.read@1", "--profile", profile,
+                                        "--tab", held, "--subject", "@t2_ada", "--key", make_key(profile)).stdout)
+                if case == "single":
+                    assert result["state"] == "ok" and result["subject"] == "@t2_ada", result
+                    assert result["handle"] == "@ada_builder", result
+                else:
+                    assert result["state"] == "failed" and result["reason"] == "subject_mismatch", result
+                    assert not result.get("subject"), result
+                cli("close", held)
+            print("PASS: observed viewer ID and dashboard handle", flush=True)
+
+            # Health is read-only on both MCP transports. Listing or checking it must not open a tab.
+            def mcp(message):
+                req = urllib.request.Request(daemon_base + "/mcp", data=json.dumps(message).encode(),
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=10) as response:
+                    http_result = json.load(response)["result"]
+                bridge = subprocess.run(
+                    [str(binary), "mcp", "--url", daemon_base], input=json.dumps(message) + "\n",
+                    env=environment, capture_output=True, text=True, timeout=20, check=True,
+                )
+                return http_result, json.loads(bridge.stdout.strip().splitlines()[-1])["result"]
+
+            catalogs = mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            assert catalogs[0] == catalogs[1]
+            names = {tool["name"] for tool in catalogs[0]["tools"]}
+            assert len(names) == 30 and "browser_op_health" in names, names
+            assert names.isdisjoint({"browser_op_repair", "browser_op_install", "browser_op_restore"})
+            before = list(provider_calls)
+            for report in mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                    "name": "browser_op_health", "arguments": {"profile": "stopped-tap"}}}):
+                assert not report.get("isError"), report
+                rows = json.loads(report["content"][0]["text"])
+                assert len(rows) == 1 and rows[0]["observations"] == 1
+                assert rows[0]["lastOutcome"] == "rate_limited" and rows[0]["successRate"] == 0
+            assert before == provider_calls
+            print("PASS: MCP catalogs and health over HTTP and stdio", flush=True)
+
+        profile_checks = workers.submit(check_refusals_and_viewers)
 
         # 3. Verify offscreen WKWebView scroll pumps requestAnimationFrame for virtualized rows.
         opened = json.loads(cli("open", f"{site_origin}/feed", "--profile", "ops").stdout)
@@ -981,6 +1317,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert receipt_r1["degradedFrom"] == [], receipt_r1
         assert receipt_r1["output"]["items"][0]["id"] == "net-1", receipt_r1
 
+        ambiguous = cli("op", "run", "local.feed.read@1", "--profile", "ops",
+                        "--key", make_key("invalid-recovery"), "--recover=true", expect_ok=False)
+        assert ambiguous.returncode != 0
         recovered_r1 = json.loads(
             cli(
                 "op",
@@ -990,10 +1329,16 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "ops",
                 "--key",
                 key_r1,
+                "--subject",
+                "@builder_a",
                 "--recover",
             ).stdout
         )
         assert recovered_r1 == receipt_r1, (recovered_r1, receipt_r1)
+        history = json.loads(cli("op", "health", "--profile", "ops").stdout)
+        assert len(history) == 1 and history[0]["observations"] == history[0]["successes"] == 1, history
+        assert history[0]["successRate"] == 1 and history[0]["revision"] == receipt_r1["revisionDigest"]
+        assert not any(term in json.dumps(history) for term in ["builder_a", "sub_alpha", key_r1, "net-1"])
 
         # 6. ViewerSubjectParity fails closed on subject mismatch.
         mismatch = json.loads(
@@ -1112,7 +1457,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         )
         cli("op", "install", "--dir", str(write_pkg_dir))
 
-        compose_tab = json.loads(cli("open", f"{site_origin}/compose", "--profile", "ops").stdout)["tabId"]
+        compose_tab = json.loads(cli("open", f"{site_origin}/compose", "--profile", "writes").stdout)["tabId"]
 
         # Calling `op run` on a write capability prepares a plan without dispatching any side effect.
         prepared = json.loads(
@@ -1121,7 +1466,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "run",
                 "local.post.create@1",
                 "--profile",
-                "ops",
+                "writes",
                 "--tab",
                 compose_tab,
                 "--key",
@@ -1132,6 +1477,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         )
         assert prepared["state"] == "confirm_required" and prepared.get("planId"), prepared
         assert published_posts == [], f"unconfirmed write must never dispatch: {published_posts}"
+        for invalid in [["--cancel=true", "--no-prompt"], ["--reconcile"], ["--cancel", "--reconcile", "applied"]]:
+            refused = cli("op", "confirm", prepared["planId"], *invalid, expect_ok=False)
+            assert refused.returncode != 0, (invalid, refused.stdout)
+        assert published_posts == []
 
         confirmed = json.loads(
             cli(
@@ -1155,7 +1504,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "prepare",
                 "local.post.create@1",
                 "--profile",
-                "ops",
+                "writes",
                 "--tab",
                 compose_tab,
                 "--key",
@@ -1165,18 +1514,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             ).stdout
         )
         assert plan_2["state"] == "confirm_required", plan_2
-        indeterminate = json.loads(
-            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--no-prompt").stdout
-        )
-        assert indeterminate["state"] == "unknown", indeterminate
-
         plan_3 = json.loads(
             cli(
                 "op",
                 "prepare",
                 "local.post.create@1",
                 "--profile",
-                "ops",
+                "writes",
                 "--tab",
                 compose_tab,
                 "--key",
@@ -1185,30 +1529,25 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 json.dumps({"text": "Blocked while fenced"}),
             ).stdout
         )
+        indeterminate = json.loads(
+            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--no-prompt").stdout
+        )
+        assert indeterminate["state"] == "unknown", indeterminate
+
         blocked = cli("op", "confirm", plan_3["planId"], "--tab", compose_tab, "--no-prompt", expect_ok=False)
         assert blocked.returncode != 0, f"expected unsettled write fence to reject second dispatch: {blocked.stdout}"
         assert len(published_posts) == 2, published_posts
 
-        reconciled = json.loads(
-            cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
-        )
-        assert reconciled["state"] == "ok", reconciled
+        assert "Unsettled write fence" in blocked.stderr, blocked.stderr
+        def cooldown(profile):
+            report = json.loads(cli("op", "health", "--profile", profile).stdout)
+            return max(item["retryAfterMs"] for item in report)
+        assert cooldown("writes") > 0
+        paused = cli("op", "run", "local.feed.read@1", "--profile", "writes", "--key", make_key("paused"), expect_ok=False)
+        assert paused.returncode != 0 and "paused" in paused.stderr, paused.stderr
+        print("PASS: profile cooldown, unchanged write fence, and read replay", flush=True)
 
-        # A timeout after dispatch must not retry the POST or fall back to the Publish button.
-        interrupted = [
-            "local.post.create@1", "--profile", "ops", "--tab", compose_tab,
-            "--key", make_key("write-timeout"), "--params", json.dumps({"text": "Interrupted response"}),
-        ]
-        plan = json.loads(cli("op", "prepare", *interrupted).stdout)
-        confirm = ["op", "confirm", plan["planId"], "--tab", compose_tab, "--no-prompt"]
-        uncertain = json.loads(cli(*confirm).stdout)
-        assert stalled_write_closed.wait(2), "WebKit left the partial response open"
-        assert uncertain["state"] == "unknown" and uncertain["rungUsed"] == "warm_fetch", uncertain
-        assert uncertain["degradedFrom"] == [] and uncertain["reason"] == "indeterminate_readback", uncertain
-        assert cli(*confirm, expect_ok=False).returncode != 0
-        assert json.loads(cli("op", "run", *interrupted, "--recover").stdout) == uncertain
-        assert published_posts == ["Hello from verified write", "Indeterminate note", "Interrupted response"]
-        cli("close", compose_tab)
+        profile_checks.result()
 
         # 9. Cross-origin SSO redirect escalates to Rung 3 handoff when declared in signedOutOrigins,
         # and fails closed with origin_mismatch when undeclared.
@@ -1260,7 +1599,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "run",
                 "local.sso.read@1",
                 "--profile",
-                "ops",
+                "sso",
                 "--key",
                 make_key("sso-handoff"),
             ).stdout
@@ -1314,13 +1653,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "run",
                 "local.sso.undeclared@1",
                 "--profile",
-                "ops",
+                "no-sso",
                 "--key",
                 make_key("sso-undeclared"),
             ).stdout
         )
         assert undeclared_res["state"] == "failed", undeclared_res
         assert undeclared_res["reason"] == "origin_mismatch", undeclared_res
+
+        print("PASS: cross-origin refusal", flush=True)
 
         # 10. Sibling loopback API origin works in Rung 1a network_tap and Rung 1b warm_fetch,
         # while unallowlisted cross-origin responses are dropped.
@@ -1465,9 +1806,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "local.catalog.read@1",
                 "--out",
                 str(captured_dir),
+                "--scroll-pages", "1",
             ).stdout
         )
         assert capture_out["status"] == "scaffolded", capture_out
+        assert any(item["phase"] == "capture" and item["lastOutcome"] == "success"
+                   for item in json.loads(cli("op", "health", "--profile", "ops").stdout))
         assert capture_out["fixturesTotal"] >= 2, capture_out
         assert capture_out["fixturesPassed"] == capture_out["fixturesTotal"], capture_out
 
@@ -1530,7 +1874,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                     "id": "local.media.create@1",
                     "summary": "Compose with local PNG media attachment inside WebKit.",
                     "allowedOrigins": [site_origin],
-                    "entryPathTemplate": "/compose",
+                    "entryPathTemplate": "/compose?media=1",
                     "safety": "write_confirmed",
                     "allowsAttachments": True,
                     "subjectProbe": {
@@ -1650,6 +1994,38 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert media_confirm["output"]["files"][0]["name"] == "sample.png", media_confirm
         assert media_confirm["output"]["files"][0]["size"] == len(sample_png_bytes), media_confirm
 
+        # The media fixture was the last other writer to published_posts.
+        # Wait out the full cooldown and stalled POST alongside unrelated tabs.
+        def check_interrupted_write():
+            # Only reconciliation goes to the provider. Never repeat the unknown write.
+            remaining = cooldown("writes")
+            assert remaining <= 60_000
+            if stopping.wait(remaining / 1000):
+                return
+            reconciled = json.loads(
+                cli("op", "confirm", plan_2["planId"], "--tab", compose_tab, "--reconcile", "applied").stdout
+            )
+            assert reconciled["state"] == "ok", reconciled
+
+            # A timeout after dispatch must not retry the POST or fall back to the Publish button.
+            before_timeout = list(published_posts)
+            interrupted = [
+                "local.post.create@1", "--profile", "writes", "--tab", compose_tab,
+                "--key", make_key("write-timeout"), "--params", json.dumps({"text": "Interrupted response"}),
+            ]
+            plan = json.loads(cli("op", "prepare", *interrupted).stdout)
+            confirm = ["op", "confirm", plan["planId"], "--tab", compose_tab, "--no-prompt"]
+            uncertain = json.loads(cli(*confirm).stdout)
+            assert stalled_write_closed.wait(2), "WebKit left the partial response open"
+            assert uncertain["state"] == "unknown" and uncertain["rungUsed"] == "warm_fetch", uncertain
+            assert uncertain["degradedFrom"] == [] and uncertain["reason"] == "indeterminate_readback", uncertain
+            assert cli(*confirm, expect_ok=False).returncode != 0
+            assert json.loads(cli("op", "run", *interrupted, "--recover").stdout) == uncertain
+            assert published_posts == [*before_timeout, "Interrupted response"]
+            cli("close", compose_tab)
+
+        interrupted_write = workers.submit(check_interrupted_write)
+
         # 13. Verify RFC 6265 quoted CSRF cookie mirror (stripQuotes) and /in/<slug> handle normalization.
         csrf_pkg_dir = Path(home) / "pkg-quoted-csrf"
         csrf_pkg_dir.mkdir(parents=True, exist_ok=True)
@@ -1725,6 +2101,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert quoted_receipt["rungUsed"] == "warm_fetch", quoted_receipt
         assert quoted_receipt["handle"] == "@ada-lovelace", quoted_receipt
         assert quoted_receipt["output"]["items"][0]["header"] == "ajax:quoted_token_99", quoted_receipt
+
+        print("PASS: sibling reads, capture, media, and quoted request headers", flush=True)
 
         # 14. Verify modal dialog primitives: scopeSelector skips hidden/closed dialogs,
         # word-boundary label matching avoids matching "Unsave" for "Save", multi-line +
@@ -2157,11 +2535,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                     "allowedOrigins": [site_origin],
                     "entryPathTemplate": "/shadow-chat?mode=enter",
                     "safety": "read",
-                    "subjectProbe": {
-                        "cookieName": "viewer_sid",
-                        "handleSelector": "#self-profile",
-                        "handleAttribute": "href",
-                    },
                     "rung2Steps": [
                         {
                             "kind": "wait_for",
@@ -2190,7 +2563,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 "run",
                 "local.bad.selector@1",
                 "--profile",
-                "ops",
+                "invalid-selector",
                 "--key",
                 make_key("bad-selector-1"),
             ).stdout
@@ -2198,6 +2571,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert bad_sel_res["state"] == "failed", f"expected invalid whenSelectorAbsent to fail closed: {bad_sel_res}"
         assert bad_sel_res["reason"] == "all_eligible_rungs_failed", bad_sel_res
         assert bad_sel_res["degradedFrom"] == ["ui_macro"], bad_sel_res
+
+        print("PASS: modal and shadow checks", flush=True)
 
         # 16. Verify application/graphql passive NetworkTap capture and multi-item {{item}} .click expansion.
         gql_tap_dir = Path(home) / "pkg-graphql-tap"
@@ -2257,12 +2632,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             encoding="utf-8",
         )
         cli("op", "install", "--dir", str(gql_tap_dir))
-        gql_res = json.loads(
-            cli("op", "run", "local.graphql.tap@1", "--profile", "ops", "--key", make_key("gql-tap-1")).stdout
-        )
-        assert gql_res["state"] == "ok" and gql_res["rungUsed"] == "network_tap", gql_res
-        assert gql_res["output"]["items"][0]["id"] == "gql-thread-1", gql_res
-
         multi_click_dir = Path(home) / "pkg-multi-click"
         multi_click_dir.mkdir(parents=True, exist_ok=True)
         (multi_click_dir / "manifest.json").write_text(
@@ -2328,43 +2697,55 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             encoding="utf-8",
         )
         cli("op", "install", "--dir", str(multi_click_dir))
-        mc_prep = json.loads(
-            cli(
-                "op",
-                "prepare",
-                "local.multi.click@1",
-                "--profile",
-                "ops",
-                "--key",
-                make_key("multi-click-1"),
-                "--params",
-                json.dumps({"ids": "alpha_1, beta_2, alpha_1"}),
-            ).stdout
-        )
-        assert mc_prep["state"] == "confirm_required", mc_prep
-        mc_res = json.loads(cli("op", "confirm", mc_prep["planId"], "--no-prompt").stdout)
-        assert mc_res["state"] == "ok", mc_res
-        assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
 
-        # 16b. Negative multi-item click checks: disabled target in write_confirmed never submits (settles unknown),
-        # and missing target, invalid identifier characters, and >25 items fail closed.
-        neg_disabled_prep = json.loads(
-            cli(
-                "op",
-                "prepare",
-                "local.multi.click@1",
-                "--profile",
-                "ops",
-                "--key",
-                make_key("multi-click-neg-disabled"),
-                "--params",
-                json.dumps({"ids": "alpha_1,gamma_3"}),
-            ).stdout
-        )
-        assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
-        neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
-        assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+        # Only this sequence uses the invites profile. Keep both writes
+        # behind its tap while the other profiles exercise their own pages.
+        def check_invitations():
+            gql_res = json.loads(
+                cli("op", "run", "local.graphql.tap@1", "--profile", "invites", "--key", make_key("gql-tap-1")).stdout
+            )
+            assert gql_res["state"] == "ok" and gql_res["rungUsed"] == "network_tap", gql_res
+            assert gql_res["output"]["items"][0]["id"] == "gql-thread-1", gql_res
 
+            mc_prep = json.loads(
+                cli(
+                    "op",
+                    "prepare",
+                    "local.multi.click@1",
+                    "--profile",
+                    "invites",
+                    "--key",
+                    make_key("multi-click-1"),
+                    "--params",
+                    json.dumps({"ids": "alpha_1, beta_2, alpha_1"}),
+                ).stdout
+            )
+            assert mc_prep["state"] == "confirm_required", mc_prep
+            mc_res = json.loads(cli("op", "confirm", mc_prep["planId"], "--no-prompt").stdout)
+            assert mc_res["state"] == "ok", mc_res
+            assert mc_res["output"]["checked"] == ["invitee-item-alpha_1-checkbox", "invitee-item-beta_2-checkbox"], mc_res
+
+            # A disabled invitation target leaves the write unsettled.
+            neg_disabled_prep = json.loads(
+                cli(
+                    "op",
+                    "prepare",
+                    "local.multi.click@1",
+                    "--profile",
+                    "invites",
+                    "--key",
+                    make_key("multi-click-neg-disabled"),
+                    "--params",
+                    json.dumps({"ids": "alpha_1,gamma_3"}),
+                ).stdout
+            )
+            assert neg_disabled_prep["state"] == "confirm_required", neg_disabled_prep
+            neg_disabled_res = json.loads(cli("op", "confirm", neg_disabled_prep["planId"], "--no-prompt").stdout)
+            assert neg_disabled_res["state"] == "unknown" and neg_disabled_res["reason"] == "indeterminate_readback", neg_disabled_res
+
+        invitations = workers.submit(check_invitations)
+
+        # 16b. Missing targets, invalid identifiers, and more than 25 items fail closed.
         neg_multi_dir = Path(home) / "pkg-multi-click-neg"
         neg_multi_dir.mkdir(parents=True, exist_ok=True)
         (neg_multi_dir / "manifest.json").write_text(
@@ -2376,11 +2757,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                     "allowedOrigins": [site_origin],
                     "entryPathTemplate": "/graphql-multi",
                     "safety": "read",
-                    "subjectProbe": {
-                        "cookieName": "viewer_sid",
-                        "handleSelector": "#self-profile",
-                        "handleAttribute": "href",
-                    },
                     "parameters": [
                         {"name": "ids", "type": "string", "required": True, "summary": "Comma-separated IDs"}
                     ],
@@ -2417,7 +2793,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                     "run",
                     "local.multi.click.neg@1",
                     "--profile",
-                    "ops",
+                    f"negative-{label}",
                     "--key",
                     make_key(f"multi-click-neg-{label}"),
                     "--params",
@@ -2726,8 +3102,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "posted": ["Thread alpha", "Thread beta", "Thread gamma"],
         }, bsky_res
 
+        invitations.result()
+        print("PASS: multi-click and thread composition checks", flush=True)
+        interrupted_write.result()
+        print("PASS: cooldown, reconciliation, and interrupted write", flush=True)
+
         print("PASS: site capabilities E2E verified offscreen scroll, Rung 1a/1b sibling APIs, application/graphql tap, quoted CSRF mirror, modal dialog primitives, open Shadow DOM + selector guards, multi-item click expansion, repeat_group + matchIndex + dotted-handle scoping + /profile/<handle> normalization, SSO handoff, capture compiler, media attachments, Rung 2 bailout, and write fencing")
     finally:
+        stopping.set()
+        workers.shutdown(wait=True, cancel_futures=True)
         server.shutdown()
         api_server.shutdown()
         sso_server.shutdown()

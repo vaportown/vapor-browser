@@ -1,6 +1,6 @@
 function extractStatusFromUrl(raw) {
   if (typeof raw !== "string") return null;
-  const m = raw.trim().match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+  const m = raw.trim().match(/^(?:https:\/\/x\.com)?\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
   if (!m) return null;
   return { permalink: "https://x.com/" + m[1] + "/status/" + m[2], tweetId: m[2] };
 }
@@ -42,36 +42,27 @@ export function transform(envelope) {
       (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
       raw;
     const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
-    const fromArticleUrl = extractStatusFromUrl(dom.matchingPermalink || "");
-    const directArticleId = typeof dom.matchingArticleId === "string" && /^\d+$/.test(dom.matchingArticleId.trim())
-      ? dom.matchingArticleId.trim()
-      : "";
-    const createdId = (fromToastUrl && fromToastUrl.tweetId) ||
-      (fromArticleUrl && fromArticleUrl.tweetId) ||
-      directArticleId || "";
-    const permalink = (fromToastUrl && fromToastUrl.permalink) ||
-      (fromArticleUrl && fromArticleUrl.permalink) || null;
-    const wantedSnippet = text.trim().slice(0, 64);
-    const snippetMatched = wantedSnippet.length > 0 &&
-      typeof dom.matchingSnippet === "string" &&
-      dom.matchingSnippet.includes(wantedSnippet);
-    const sentToastMatched = typeof dom.toastText === "string" &&
-      /your post was sent|your reply was sent|reply was sent|post was sent/i.test(dom.toastText);
-
-    if ((createdId.length > 0 && createdId !== targetTweetId) || snippetMatched || sentToastMatched) {
+    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
+    const toastText = typeof dom.toastText === "string" ? dom.toastText.trim() : "";
+    const sentToastMatched = /^(?:your )?(?:post|reply) was sent(?:[.!]?\s+view(?: (?:post|reply))?)?[.!]?$/i.test(toastText);
+    const created = fromToastUrl && fromToastUrl.tweetId !== targetTweetId ? fromToastUrl : null;
+    if (dom.composerOpen === false && sentToastMatched) {
+      if (composerError) return { status: "unknown", output: null, reason: composerError };
       return {
         status: "applied",
         output: {
-          tweetId: createdId && createdId !== targetTweetId ? createdId : null,
+          tweetId: created ? created.tweetId : null,
           inReplyToId: targetTweetId,
-          permalink,
+          permalink: created ? created.permalink : null,
           text
         }
       };
     }
-    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
-    if (composerError.length > 0 && dom.composerOpen === true) {
-      return { status: "absent", output: null, reason: composerError };
+    if (composerError) {
+      const duplicate = /^(?:Whoops[!.]? You already said that|Duplicate status rejected by composer)[.!]?$/i;
+      const rejected = dom.composerOpen === true && !fromToastUrl && duplicate.test(composerError)
+        && (!toastText || duplicate.test(toastText));
+      return { status: rejected ? "absent" : "unknown", output: null, reason: composerError };
     }
     return {
       status: "unknown",

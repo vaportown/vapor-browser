@@ -398,5 +398,49 @@
       ],
       "containerFound": true
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X TweetDetail instructions container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxReplies": 10,
+      "tweetId": "1900200000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/xyz987/TweetDetail"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Requested tweetId was not present in captured thread payload."
+    },
+    "mode": "project_dom",
+    "name": "focal_post_missing",
+    "params": {
+      "maxReplies": 10,
+      "tweetId": "1900200000000000001"
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "authorHandle": "ada_dev",
+          "id": "1900100200300400001",
+          "text": "Release notes"
+        }
+      ],
+      "containerFound": true
+    }
   }
 ]

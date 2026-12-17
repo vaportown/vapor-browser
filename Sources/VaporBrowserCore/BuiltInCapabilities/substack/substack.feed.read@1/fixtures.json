@@ -192,5 +192,41 @@
       "tab": "for-you",
       "viewer": "reader"
     }
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/reader/feed?tab=following&type=base&cursor=page%2F2"
+    },
+    "mode": "build_fetch",
+    "name": "request_following_page",
+    "params": {
+      "cursor": "page/2",
+      "tab": "following"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false
+    },
+    "mode": "project_dom",
+    "name": "missing_viewer",
+    "params": {},
+    "rawPayload": {
+      "items": [],
+      "origin": "https://substack.com",
+      "pathname": "/",
+      "signedOut": false,
+      "tab": "for-you"
+    }
   }
 ]

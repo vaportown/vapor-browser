@@ -309,17 +309,15 @@ function liUnwrapDom(payload) {
   if (mode === 'verify_readback') {
     const dom = liUnwrapDom(envelope && envelope.payload);
     const err = liClean(dom.errorAlert);
-    const confirmed = dom.snippetMatched === true || (dom.editorPresent === true && dom.editorCleared === true);
+    const confirmed = dom.pageMatchesUrn === true && dom.snippetMatched === true
+      && dom.editorPresent === true && dom.editorCleared === true;
     if (confirmed && !err) {
       return { status: 'applied', output: { postUrn, text } };
-    }
-    if (err && dom.editorPresent === true && dom.editorCleared !== true && dom.snippetMatched !== true) {
-      return { status: 'absent', output: null, reason: err };
     }
     if (err) {
       return { status: 'unknown', output: null, reason: err };
     }
-    return { status: 'unknown', output: null, reason: 'Comment readback did not observe a rendered comment or cleared editor.' };
+    return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm the comment on the requested post.' };
   }
 
   return { ok: false, reason: 'Unsupported mode ' + mode };

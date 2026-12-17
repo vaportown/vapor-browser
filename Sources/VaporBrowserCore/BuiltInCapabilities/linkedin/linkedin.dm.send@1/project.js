@@ -220,7 +220,7 @@ export function transform(envelope) {
       };
     }
     const confirmedMessage = messageFound && (!composerPresent || composerCleared);
-    const positive = confirmedMessage || composerCleared;
+    const positive = confirmedMessage || dom.composerCleared === true;
 
     if (errorAlert) {
       if (positive) {
@@ -230,11 +230,11 @@ export function transform(envelope) {
           reason: 'LinkedIn reported an error while positive send signals were also observed: ' + errorAlert
         };
       }
-      return {
-        status: 'absent',
-        output: null,
-        reason: 'LinkedIn rejected the direct message: ' + errorAlert
-      };
+      // A delivery error can arrive before the thread catches up with the send.
+      if (typeof dom.errorAlert === 'string' && /^Message could not be sent\.?$/i.test(errorAlert)) {
+        return { status: 'absent', output: null, reason: 'LinkedIn rejected the direct message: ' + errorAlert };
+      }
+      return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm the direct message.' };
     }
     if (confirmedMessage) {
       const fromDom = validateResolvedThreadId(dom.resolvedThreadId || extractThreadId(dom.url || ''));

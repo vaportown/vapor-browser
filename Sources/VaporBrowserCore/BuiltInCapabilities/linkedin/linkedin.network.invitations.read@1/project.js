@@ -13,10 +13,10 @@ export function transform(envelope) {
   if (raw.pageMatches !== true) {
     return { ok: false, reason: 'Active LinkedIn tab is not on the requested invitation manager view.' };
   }
-  if (raw.containerFound !== true) {
+  if (raw.containerFound !== true || !Array.isArray(raw.items)) {
     return { ok: false, reason: 'linkedin_invitations_dom_unavailable' };
   }
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const rawItems = raw.items;
   const items = rawItems.map((it) => ({
     invitationId: String((it && it.invitationId) || '').trim(),
     handle: String((it && it.handle) || '').trim(),
@@ -26,6 +26,9 @@ export function transform(envelope) {
     mutualConnections: String((it && it.mutualConnections) || '').trim(),
     direction
   })).filter((it) => it.invitationId || it.handle).slice(0, maxItems);
+  if (rawItems.length && !items.length) {
+    return { ok: false, reason: 'linkedin_invitations_dom_unavailable' };
+  }
   return {
     ok: true,
     inspectedCount: items.length,

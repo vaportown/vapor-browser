@@ -79,5 +79,29 @@
         "urlMatchesTarget": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky post engagement state could not be confirmed as 'repost' after dispatch.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "repost_on_another_page",
+    "params": {
+      "action": "repost",
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorFound": true,
+        "errorToast": "",
+        "likeState": "unliked",
+        "repostActive": true,
+        "repostMenuOpen": false,
+        "urlMatchesTarget": false
+      }
+    }
   }
 ]

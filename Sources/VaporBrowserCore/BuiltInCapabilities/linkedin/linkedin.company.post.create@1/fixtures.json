@@ -63,5 +63,43 @@
         "successToast": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the company post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "companyId": "1000001",
+      "text": "Shipping our latest engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": true,
+        "successToast": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the company post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_dialog_open",
+    "params": {
+      "companyId": "1000001",
+      "text": "Shipping our latest engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalClosed": false,
+        "successToast": true
+      }
+    }
   }
 ]

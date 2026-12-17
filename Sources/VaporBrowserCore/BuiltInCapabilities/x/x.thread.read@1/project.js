@@ -439,7 +439,7 @@ function inspectItemContent(itemContent, parentPromoted, state) {
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -519,6 +519,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToId: inReplyToIdStr,
       inReplyToHandle: inReplyToHandleStr
     });
+  }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   return {
     ok: true,

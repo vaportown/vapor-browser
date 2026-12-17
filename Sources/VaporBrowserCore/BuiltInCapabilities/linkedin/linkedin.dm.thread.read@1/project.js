@@ -134,6 +134,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     const matchedPageMailboxes = new Set();
     let sawExplicitCompanyUrn = false;
     let sawValidContainer = false;
+    let sawRows = false;
     const escapedTid = threadId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const tidRe = new RegExp('(?:^|[:,/(])' + escapedTid + '(?:$|[,)/&])');
 
@@ -152,6 +153,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         if (explicitRe.test(decodedUrl)) sawExplicitCompanyUrn = true;
       }
       sawValidContainer = true;
+      if (elements.length) sawRows = true;
       for (const m of elements) {
         if (!m || typeof m !== 'object') continue;
         const messageId = String(m.entityUrn || m.backendUrn || '').trim();
@@ -173,7 +175,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         });
       }
     }
-    if (!sawValidContainer) {
+    if (!sawValidContainer || (sawRows && !byId.size)) {
       return { ok: false, reason: 'linkedin_dm_thread_schema_drift' };
     }
     if (companyId && matchedPageMailboxes.size > 1 && !sawExplicitCompanyUrn) {
@@ -199,10 +201,10 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     if (raw.pageMatchesThread !== true) {
       return { ok: false, reason: 'Active LinkedIn tab does not match the requested threadId.' };
     }
-    if (raw.containerFound !== true) {
+    if (raw.containerFound !== true || !Array.isArray(raw.messages)) {
       return { ok: false, reason: 'linkedin_dm_thread_dom_unavailable' };
     }
-    const rawMsgs = Array.isArray(raw.messages) ? raw.messages : [];
+    const rawMsgs = raw.messages;
     const clipped = rawMsgs.slice(-maxItems).map((m) => ({
       messageId: String((m && m.messageId) || ''),
       text: String((m && m.text) || ''),
@@ -212,7 +214,10 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
       senderHandle: String((m && m.senderHandle) || ''),
       senderProfileUrl: String((m && m.senderProfileUrl) || ''),
       timeLabel: String((m && m.timeLabel) || '')
-    }));
+    })).filter((m) => m.messageId || m.text.trim());
+    if (rawMsgs.length && !clipped.length) {
+      return { ok: false, reason: 'linkedin_dm_thread_dom_unavailable' };
+    }
     return {
       ok: true,
       inspectedCount: clipped.length,

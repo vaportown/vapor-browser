@@ -303,43 +303,22 @@ function liUnwrapDom(payload) {
   if (mode === 'project_network') {
     const exchanges = Array.isArray(envelope.payload) ? envelope.payload : [];
     const wantedLower = handle.toLowerCase();
+    const matches = (p) => p && wantedLower && liNormalizeHandle(p.publicIdentifier).toLowerCase() === wantedLower;
     for (const ex of exchanges) {
       const body = ex && ex.body;
       const included = body && Array.isArray(body.included) ? body.included : [];
       const byUrn = liIndexIncluded(included);
       const elemUrns = body && body.data && Array.isArray(body.data['*elements']) ? body.data['*elements'] : [];
-      let p = null;
-      for (const urn of elemUrns) {
-        const candidate = byUrn[urn];
-        if (candidate && typeof candidate.publicIdentifier === 'string' && candidate.publicIdentifier.length > 0) {
-          p = candidate;
-          break;
-        }
-      }
-      if (!p && wantedLower) {
-        p = included.find((inc) => inc
-          && inc.$type === 'com.linkedin.voyager.dash.identity.profile.Profile'
-          && typeof inc.publicIdentifier === 'string'
-          && inc.publicIdentifier.toLowerCase() === wantedLower)
-          || included.find((inc) => inc
-            && typeof inc.publicIdentifier === 'string'
-            && inc.publicIdentifier.toLowerCase() === wantedLower)
-          || null;
-      }
-      if (!p) {
-        p = included.find((inc) => inc
-          && inc.$type === 'com.linkedin.voyager.dash.identity.profile.Profile'
-          && typeof inc.publicIdentifier === 'string'
-          && inc.publicIdentifier.length > 0)
-          || null;
-      }
+      const p = elemUrns.map((urn) => byUrn[urn]).find(matches)
+        || included.find((inc) => matches(inc) && inc.$type === 'com.linkedin.voyager.dash.identity.profile.Profile')
+        || included.find(matches);
       if (!p) continue;
       const firstName = liClean(p.firstName);
       const lastName = liClean(p.lastName);
       const name = liClean([firstName, lastName].filter(Boolean).join(' '));
       const verified = Array.isArray(p.displayBadges)
         && p.displayBadges.some((b) => b && String(b.badgeType || '').toUpperCase().includes('VERIFIED'));
-      const pub = liNormalizeHandle(p.publicIdentifier) || handle;
+      const pub = liNormalizeHandle(p.publicIdentifier);
       const pidMatch = String(p.entityUrn || p.dashEntityUrn || '').match(/^urn:li:(?:fsd_profile|fs_miniProfile|fs_profile):([A-Za-z0-9_-]{8,120})$/);
       const profileId = pidMatch ? pidMatch[1] : '';
       const profile = {
@@ -366,7 +345,10 @@ function liUnwrapDom(payload) {
   if (mode === 'project_dom') {
     const payload = (envelope && envelope.payload) || {};
     const rawProfile = payload.profile && typeof payload.profile === 'object' ? payload.profile : {};
-    const pub = liNormalizeHandle(rawProfile.handle || handle);
+    const pub = liNormalizeHandle(rawProfile.handle);
+    if (!pub || pub.toLowerCase() !== handle.toLowerCase()) {
+      return { ok: false, reason: 'LinkedIn profile handle does not match the requested profile.' };
+    }
     const profile = {
       handle: pub,
       name: liClean(rawProfile.name),
@@ -380,6 +362,9 @@ function liUnwrapDom(payload) {
     if (typeof rawProfile.followers === 'string' && liClean(rawProfile.followers)) profile.followers = liClean(rawProfile.followers);
     if (typeof rawProfile.connections === 'string' && liClean(rawProfile.connections)) profile.connections = liClean(rawProfile.connections);
 
+    if (tab === 'posts' && !Array.isArray(payload.items)) {
+      return { ok: false, reason: 'linkedin_profile_posts_dom_unavailable' };
+    }
     const rawItems = Array.isArray(payload.items) ? payload.items : [];
     const items = [];
     for (const raw of rawItems) {
@@ -387,6 +372,9 @@ function liUnwrapDom(payload) {
       if (!parsed) continue;
       items.push(parsed);
       if (items.length >= maxItems) break;
+    }
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: 'linkedin_profile_posts_dom_unavailable' };
     }
     const inspectedCount = tab === 'posts' ? items.length : (profile.name ? 1 : 0);
     return {

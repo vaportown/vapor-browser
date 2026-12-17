@@ -69,9 +69,15 @@ public enum SiteCapabilityOriginPolicy {
 /// Actionable user-facing failure raised by site capability validation, grading, or execution.
 public struct SiteCapabilityProblem: Error, LocalizedError, Equatable, Sendable {
     public let message: String
+    let outcome: CapabilityOutcome
 
     public init(_ message: String) {
+        self.init(message, outcome: .failed)
+    }
+
+    init(_ message: String, outcome: CapabilityOutcome) {
         self.message = message
+        self.outcome = outcome
     }
 
     public var errorDescription: String? { message }
@@ -237,6 +243,10 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
     public let handleSelector: String?
     /// Optional attribute on `handleSelector` (for example `href`); when nil, reads trimmed `textContent`.
     public let handleAttribute: String?
+    /// A single element carrying the signed-in account ID, independent of the display handle.
+    public let viewerIdSelector: String?
+    /// The account ID comes from this attribute on the matched element.
+    public let viewerIdAttribute: String?
     /// CSS selector whose presence indicates a signed-out page or login wall.
     public let signedOutSelector: String?
     /// Optional SSO or authentication origins (for example `https://accounts.google.com`) that confirm signed-out state when redirected to.
@@ -246,18 +256,23 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         cookieName: String? = nil,
         handleSelector: String? = nil,
         handleAttribute: String? = nil,
+        viewerIdSelector: String? = nil,
+        viewerIdAttribute: String? = nil,
         signedOutSelector: String? = nil,
         signedOutOrigins: [String] = []
     ) {
         self.cookieName = cookieName
         self.handleSelector = handleSelector
         self.handleAttribute = handleAttribute
+        self.viewerIdSelector = viewerIdSelector
+        self.viewerIdAttribute = viewerIdAttribute
         self.signedOutSelector = signedOutSelector
         self.signedOutOrigins = signedOutOrigins
     }
 
     private enum CodingKeys: String, CodingKey {
-        case cookieName, handleSelector, handleAttribute, signedOutSelector, signedOutOrigins
+        case cookieName, handleSelector, handleAttribute, viewerIdSelector, viewerIdAttribute
+        case signedOutSelector, signedOutOrigins
     }
 
     public init(from decoder: Decoder) throws {
@@ -265,6 +280,8 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         self.cookieName = try c.decodeIfPresent(String.self, forKey: .cookieName)
         self.handleSelector = try c.decodeIfPresent(String.self, forKey: .handleSelector)
         self.handleAttribute = try c.decodeIfPresent(String.self, forKey: .handleAttribute)
+        self.viewerIdSelector = try c.decodeIfPresent(String.self, forKey: .viewerIdSelector)
+        self.viewerIdAttribute = try c.decodeIfPresent(String.self, forKey: .viewerIdAttribute)
         self.signedOutSelector = try c.decodeIfPresent(String.self, forKey: .signedOutSelector)
         self.signedOutOrigins = try c.decodeIfPresent([String].self, forKey: .signedOutOrigins) ?? []
     }
@@ -880,6 +897,18 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             }
         }
         if let subjectProbe {
+            if subjectProbe.viewerIdSelector != nil || subjectProbe.viewerIdAttribute != nil {
+                guard subjectProbe.cookieName == nil else {
+                    throw SiteCapabilityProblem("Choose either a viewer ID or a cookie to identify the account on '\(id)'.")
+                }
+                guard let selector = subjectProbe.viewerIdSelector, selector.utf8.count <= 1_024,
+                      !selector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      selector.rangeOfCharacter(from: .controlCharacters) == nil,
+                      let attribute = subjectProbe.viewerIdAttribute, attribute.utf8.count <= 128,
+                      attribute.range(of: #"^[A-Za-z_][A-Za-z0-9_.:-]*\z"#, options: .regularExpression) != nil else {
+                    throw SiteCapabilityProblem("Set viewerIdSelector to a CSS selector of up to 1024 bytes and viewerIdAttribute to an attribute name of up to 128 bytes on '\(id)'.")
+                }
+            }
             guard subjectProbe.signedOutOrigins.count <= 8 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-origin signedOutOrigins ceiling.")
             }
@@ -1157,6 +1186,9 @@ public struct CapabilityFixture: Codable, Equatable, Sendable {
 
 /// Complete capability bundle (`manifest.json` + QuickJS `project.js` + offline `fixtures`).
 public struct CapabilityPackage: Codable, Equatable, Sendable {
+    static let maxManifestBytes = 2 * 1024 * 1024
+    static let maxFixtureBytes = 4 * 1024 * 1024
+
     public let manifest: CapabilityManifest
     public let moduleSource: String
     public let fixtures: [CapabilityFixture]
@@ -1246,7 +1278,7 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
         let moduleURL = directoryURL.appendingPathComponent("project.js", isDirectory: false)
         let fixturesURL = directoryURL.appendingPathComponent("fixtures.json", isDirectory: false)
 
-        let manifestData = try readSafeRegularFile(manifestURL, label: manifestURL.path, maxBytes: 2 * 1024 * 1024)
+        let manifestData = try readSafeRegularFile(manifestURL, label: manifestURL.path, maxBytes: maxManifestBytes)
         let manifest: CapabilityManifest
         do {
             manifest = try JSONDecoder().decode(CapabilityManifest.self, from: manifestData)
@@ -1261,7 +1293,7 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
 
         var fixtures: [CapabilityFixture] = []
         if FileManager.default.fileExists(atPath: fixturesURL.path) {
-            let fixData = try readSafeRegularFile(fixturesURL, label: fixturesURL.path, maxBytes: 4 * 1024 * 1024)
+            let fixData = try readSafeRegularFile(fixturesURL, label: fixturesURL.path, maxBytes: maxFixtureBytes)
             do {
                 fixtures = try JSONDecoder().decode([CapabilityFixture].self, from: fixData)
             } catch {
@@ -1277,7 +1309,7 @@ public struct CapabilityPackage: Codable, Equatable, Sendable {
                let files = try? FileManager.default.contentsOfDirectory(at: subDir, includingPropertiesForKeys: nil)
             {
                 for file in files.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                    let data = try readSafeRegularFile(file, label: file.path, maxBytes: 4 * 1024 * 1024)
+                    let data = try readSafeRegularFile(file, label: file.path, maxBytes: maxFixtureBytes)
                     if let single = try? JSONDecoder().decode(CapabilityFixture.self, from: data) {
                         fixtures.append(single)
                     } else {
@@ -1408,6 +1440,7 @@ public struct NetworkTapExchange: Codable, Equatable, Sendable {
     public let status: Int
     public let mimeType: String
     public let responseBody: String
+    public let retryAfterMs: UInt64?
 
     public init(
         sequence: UInt64,
@@ -1416,7 +1449,8 @@ public struct NetworkTapExchange: Codable, Equatable, Sendable {
         method: String,
         status: Int,
         mimeType: String,
-        responseBody: String
+        responseBody: String,
+        retryAfterMs: UInt64? = nil
     ) {
         self.sequence = sequence
         self.timestampMs = timestampMs
@@ -1425,6 +1459,7 @@ public struct NetworkTapExchange: Codable, Equatable, Sendable {
         self.status = status
         self.mimeType = mimeType
         self.responseBody = responseBody
+        self.retryAfterMs = retryAfterMs
     }
 }
 
@@ -1543,6 +1578,7 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
     public let planId: String?
     public let handoffId: String?
     public let reason: String?
+    public let retryAfterMs: UInt64?
     public let attachments: [CapabilityAttachmentDigest]?
 
     public init(
@@ -1561,6 +1597,7 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
         planId: String? = nil,
         handoffId: String? = nil,
         reason: String? = nil,
+        retryAfterMs: UInt64? = nil,
         attachments: [CapabilityAttachmentDigest]? = nil
     ) {
         self.key = key
@@ -1578,6 +1615,7 @@ public struct CapabilityReceipt: Codable, Equatable, Sendable {
         self.planId = planId
         self.handoffId = handoffId
         self.reason = reason
+        self.retryAfterMs = retryAfterMs
         self.attachments = attachments
     }
 }
@@ -1836,11 +1874,13 @@ public struct WarmFetchResponse: Codable, Equatable, Sendable {
     public let status: Int
     public let mimeType: String
     public let body: String
+    public let retryAfterMs: UInt64?
 
-    public init(status: Int, mimeType: String, body: String) {
+    public init(status: Int, mimeType: String, body: String, retryAfterMs: UInt64? = nil) {
         self.status = status
         self.mimeType = mimeType
         self.body = body
+        self.retryAfterMs = retryAfterMs
     }
 }
 

@@ -207,36 +207,32 @@ export function transform(envelope) {
     const errorAlert = String(dom.errorAlert || '').trim();
     const modalClosed = dom.modalClosed === true;
     const successToast = dom.successToast === true;
-    const positive = modalClosed || successToast;
-
     if (errorAlert) {
-      if (positive) {
-        return {
-          status: 'unknown',
-          output: null,
-          reason: 'LinkedIn reported an error while positive invite signals were also observed: ' + errorAlert
-        };
-      }
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
-        reason: 'LinkedIn rejected the follow invitation: ' + errorAlert
+        reason: 'LinkedIn could not confirm the follow invitation. ' + errorAlert
       };
     }
-    if (modalClosed || successToast) {
+    if (modalClosed && successToast) {
+      const count = parsedIds.ok ? parsedIds.ids.length : 0;
+      if (!companyId || count === 0 || dom.countConflict === true ||
+          (dom.reportedCount == null ? count !== 1 : dom.reportedCount !== count)) {
+        return { status: 'unknown', output: null, reason: 'LinkedIn did not confirm the full invitation count.' };
+      }
       return {
         status: 'applied',
         output: {
           invited: true,
-          companyId: companyId || String(params.companyId || ''),
-          invitedCount: parsedIds.ok ? parsedIds.ids.length : 0
+          companyId,
+          invitedCount: count
         }
       };
     }
     return {
       status: 'unknown',
       output: null,
-      reason: 'Invite dialog remained open without confirmation toast.'
+      reason: 'LinkedIn did not confirm the follow invitation.'
     };
   }
 

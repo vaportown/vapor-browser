@@ -8,6 +8,7 @@ import Foundation
 public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
     case scroll = "scroll"
     case opList = "op_list"
+    case opHealth = "op_health"
     case opRun = "op_run"
     case opPrepare = "op_prepare"
     case opTest = "op_test"
@@ -76,6 +77,18 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                             "description": .string("Optional cross-platform archetype or prefix filter such as 'social.dm' or 'social.post.create'."),
                         ]),
                     ]),
+                    "additionalProperties": .bool(false),
+                ])
+            )
+
+        case .opHealth:
+            return McpToolDefinition(
+                name: toolName,
+                description: "Read success rates, layout failures, and cooldowns for a profile. Wait for retryAfterMs before resuming.",
+                inputSchema: .object([
+                    "type": .string("object"),
+                    "properties": .object(["profile": nonEmptyString]),
+                    "required": .array([.string("profile")]),
                     "additionalProperties": .bool(false),
                 ])
             )
@@ -209,6 +222,13 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
     }
 
     public func command(_ args: [String: JSONValue]) throws -> DaemonCommand {
+        try command(args) { try Self.parseMCPAttachments(args["attachments"]) }
+    }
+
+    /// The CLI and MCP share validation. Read local files or decode media only after the request passes.
+    package func command(
+        _ args: [String: JSONValue], loadAttachments: () throws -> [CapabilityAttachment]
+    ) throws -> DaemonCommand {
         let allowed = tool.inputSchema["properties"]?.objectValue ?? [:]
         guard args.keys.allSatisfy({ allowed[$0] != nil }) else {
             throw WorkflowArgumentError(detail: "Unrecognized argument for \(toolName).")
@@ -219,6 +239,14 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                 throw WorkflowArgumentError(detail: "Expected a non-empty string for '\(key)'.")
             }
             return raw
+        }
+
+        func optionalString(_ key: String) throws -> String? {
+            guard let field = args[key] else { return nil }
+            guard let value = field.stringValue, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw WorkflowArgumentError(detail: "Expected a non-empty string for '\(key)'.")
+            }
+            return value
         }
 
         switch self {
@@ -286,16 +314,29 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             }
             return .opList(domain: domain, archetype: archetype)
 
-        case .opRun:
+        case .opHealth:
+            return .opHealth(profile: try StoreId.normalizeProfile(requireNonEmpty("profile")))
+
+        case .opRun, .opPrepare:
             let capId = try CapabilityId(validating: requireNonEmpty("capability"))
             let profile = try StoreId.normalizeProfile(requireNonEmpty("profile"))
-            let recover = args["recover"]?.boolValue ?? false
+            let tabId = try optionalString("tabId")
+            let expectedSubject = try optionalString("expectedSubject")
+            let recover: Bool
+            if let field = args["recover"] {
+                guard let value = field.boolValue else {
+                    throw WorkflowArgumentError(detail: "'recover' must be a boolean.")
+                }
+                recover = value
+            } else {
+                recover = false
+            }
             let key: String
-            if let explicitKey = args["key"]?.stringValue, !explicitKey.isEmpty {
-                guard LearnedWorkflow.isDigest(explicitKey) else {
+            if let supplied = args["key"] {
+                guard let value = supplied.stringValue, Self.isValidReceiptKey(value) else {
                     throw WorkflowArgumentError(detail: "'key' must be a 64-character lowercase hex digest.")
                 }
-                key = explicitKey
+                key = value
             } else {
                 guard !recover else {
                     throw WorkflowArgumentError(detail: "'key' is required when 'recover' is true.")
@@ -312,62 +353,26 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
                 params = [:]
             }
             let maxRung: CapabilityRung?
-            if let rawMax = args["maxRung"]?.stringValue, !rawMax.isEmpty {
-                guard let parsed = CapabilityRung(rawValue: rawMax) else {
-                    throw WorkflowArgumentError(detail: "Invalid 'maxRung' value '\(rawMax)'.")
+            if let raw = try optionalString("maxRung") {
+                guard let parsed = CapabilityRung(rawValue: raw) else {
+                    throw WorkflowArgumentError(detail: "Choose a supported value for 'maxRung'.")
                 }
                 maxRung = parsed
             } else {
                 maxRung = nil
             }
-            let attachments = try Self.parseMCPAttachments(args["attachments"])
-            return .opRun(
-                CapabilityRunRequest(
-                    key: key,
-                    capability: capId,
-                    profile: profile,
-                    tabId: args["tabId"]?.stringValue,
-                    expectedSubject: args["expectedSubject"]?.stringValue,
-                    params: params,
-                    maxRung: maxRung,
-                    recover: recover,
-                    attachments: attachments
-                )
-            )
-
-        case .opPrepare:
-            let capId = try CapabilityId(validating: requireNonEmpty("capability"))
-            let profile = try StoreId.normalizeProfile(requireNonEmpty("profile"))
-            let key: String
-            if let explicitKey = args["key"]?.stringValue, !explicitKey.isEmpty {
-                guard LearnedWorkflow.isDigest(explicitKey) else {
-                    throw WorkflowArgumentError(detail: "'key' must be a 64-character lowercase hex digest.")
-                }
-                key = explicitKey
-            } else {
-                key = Self.freshReceiptKey()
+            let attachments = try loadAttachments()
+            if self == .opPrepare {
+                return .opPrepare(CapabilityPrepareRequest(
+                    key: key, capability: capId, profile: profile, tabId: tabId,
+                    expectedSubject: expectedSubject, params: params, attachments: attachments
+                ))
             }
-            let params: [String: JSONValue]
-            if let rawParams = args["params"] {
-                guard let obj = rawParams.objectValue else {
-                    throw WorkflowArgumentError(detail: "'params' must be a JSON object.")
-                }
-                params = obj
-            } else {
-                params = [:]
-            }
-            let attachments = try Self.parseMCPAttachments(args["attachments"])
-            return .opPrepare(
-                CapabilityPrepareRequest(
-                    key: key,
-                    capability: capId,
-                    profile: profile,
-                    tabId: args["tabId"]?.stringValue,
-                    expectedSubject: args["expectedSubject"]?.stringValue,
-                    params: params,
-                    attachments: attachments
-                )
-            )
+            return .opRun(CapabilityRunRequest(
+                key: key, capability: capId, profile: profile, tabId: tabId,
+                expectedSubject: expectedSubject, params: params, maxRung: maxRung,
+                recover: recover, attachments: attachments
+            ))
 
         case .opTest:
             let capId = try CapabilityId(validating: requireNonEmpty("capability"))
@@ -433,7 +438,7 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
     }
 
     private static func parseMCPAttachments(_ raw: JSONValue?) throws -> [CapabilityAttachment] {
-        guard let raw, raw != .null else { return [] }
+        guard let raw else { return [] }
         guard let array = raw.arrayValue else {
             throw WorkflowArgumentError(detail: "'attachments' must be an array of attachment objects.")
         }
@@ -456,14 +461,14 @@ public enum SiteCapabilityCommand: String, CaseIterable, Sendable {
             else {
                 throw WorkflowArgumentError(detail: "Each attachment requires string fields 'filename', 'mimeType', and 'dataBase64'.")
             }
-            guard let decoded = Data(base64Encoded: dataBase64, options: [.ignoreUnknownCharacters]),
+            guard let decoded = Data(base64Encoded: dataBase64),
                   !decoded.isEmpty
             else {
                 throw WorkflowArgumentError(detail: "Attachment '\(filename)' contains invalid base64 data.")
             }
             let computedSha = SHA256.hash(data: decoded).map { String(format: "%02x", $0) }.joined()
             let shaToUse: String
-            if let rawSha = obj["sha256"], rawSha != .null {
+            if let rawSha = obj["sha256"] {
                 guard let shaStr = rawSha.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
                       !shaStr.isEmpty
                 else {

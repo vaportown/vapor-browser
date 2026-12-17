@@ -147,7 +147,7 @@
     "expectedOutput": {
       "output": null,
       "reason": "X thread composer modal remained open after clicking Post all.",
-      "status": "absent"
+      "status": "unknown"
     },
     "mode": "verify_readback",
     "name": "readback_modal_open_blocks_feed_false_positive",
@@ -166,6 +166,118 @@
         "toastStatusUrl": "",
         "toastText": "",
         "url": "https://x.com/compose/post"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X did not confirm publishing the thread.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "",
+        "modalStillOpen": false,
+        "toastText": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X did not confirm publishing the thread.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "different_account_same_opening",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "matchingArticleId": "1900100200300400888",
+        "matchingPermalink": "https://x.com/other/status/1900100200300400888",
+        "matchingSnippet": "First post in thread",
+        "modalStillOpen": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X did not confirm publishing the thread.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unrelated_notification_links_to_post",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalStillOpen": false,
+        "toastStatusUrl": "https://x.com/other/status/1900100200300400888",
+        "toastText": "Someone liked a post"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X did not confirm publishing the thread.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "same_account_stale_thread_match",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "matchingArticleId": "123456789",
+        "matchingPermalink": "https://x.com/ada/status/123456789",
+        "matchingSnippet": "First post in thread",
+        "modalStillOpen": false,
+        "viewerHandle": "ada"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "X thread composer modal remained open after clicking Post all.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_open_composer",
+    "params": {
+      "posts": [
+        "First post in thread",
+        "Second post in thread"
+      ]
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalStillOpen": true,
+        "toastText": "Your posts were sent."
       }
     }
   }

@@ -88,10 +88,10 @@ export function transform(envelope) {
     const toastText = String(dom.toastText || "").trim();
     const matchedRkey = String(dom.matchedRkey || "").trim();
     const matchedPermalink = String(dom.matchedPermalink || "").trim();
-    const hasPositive = onBskyOrigin && !modalStillOpen && Boolean(successToast || matchedRkey);
+    const hasPositive = onBskyOrigin && dom.modalStillOpen === false && /^your post was sent(?:[.!]?\s+view(?: posts?)?)?[.!]?$/i.test(successToast);
 
     if (errorToast) {
-      if (hasPositive) {
+      if (successToast || /\byour posts? (?:was|were) sent\b/i.test(errorToast)) {
         return {
           status: "unknown",
           output: null,
@@ -99,17 +99,13 @@ export function transform(envelope) {
         };
       }
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
-        reason: "Bluesky rejected the post: " + errorToast
+        reason: "Bluesky could not confirm post submission. " + errorToast
       };
     }
     if (modalStillOpen) {
-      return {
-        status: "absent",
-        output: null,
-        reason: "Bluesky composer modal remained open after clicking Post."
-      };
+      return { status: "unknown", output: null, reason: "The Bluesky composer remained open after submission." };
     }
     if (hasPositive) {
       return {
@@ -124,7 +120,7 @@ export function transform(envelope) {
     return {
       status: "unknown",
       output: null,
-      reason: "Bluesky composer closed, but neither a confirmation toast nor a matching post on the feed was observed."
+      reason: "Bluesky did not confirm publishing the post."
     };
   }
 

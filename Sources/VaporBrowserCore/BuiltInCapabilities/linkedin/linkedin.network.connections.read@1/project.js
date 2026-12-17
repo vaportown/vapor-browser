@@ -136,13 +136,13 @@ export function transform(envelope) {
     if (raw.pageMatches !== true) {
       return { ok: false, reason: 'Active LinkedIn tab is not on the connections page.' };
     }
-    if (raw.containerFound !== true) {
+    if (raw.containerFound !== true || !Array.isArray(raw.items)) {
       return { ok: false, reason: 'linkedin_connections_dom_unavailable' };
     }
     if (start > 0) {
       return { ok: false, reason: 'Cursor pagination requires LinkedIn Voyager REST; DOM fallback only supports offset 0.' };
     }
-    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    const rawItems = raw.items;
     let items = rawItems.map((it) => ({
       id: String((it && it.id) || ''),
       profileId: String((it && it.profileId) || ''),
@@ -153,6 +153,9 @@ export function transform(envelope) {
       connectedAtMs: null,
       connectedLabel: String((it && it.connectedLabel) || '')
     })).filter((it) => it.handle || it.name);
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: 'linkedin_connections_dom_unavailable' };
+    }
     if (query) {
       const q = query.toLowerCase();
       items = items.filter((it) => (it.name + ' ' + it.headline + ' ' + it.handle).toLowerCase().includes(q));

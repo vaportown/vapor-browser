@@ -108,5 +108,25 @@
         "url": "https://substack.com/api/v1/activity-feed-web?filter=restacks"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/activity-feed-web?filter=replies"
+    },
+    "mode": "build_fetch",
+    "name": "request_replies",
+    "params": {
+      "filter": "replies"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
   }
 ]

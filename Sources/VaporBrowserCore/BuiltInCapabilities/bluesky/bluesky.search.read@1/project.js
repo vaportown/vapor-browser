@@ -276,6 +276,7 @@ export function transform(envelope) {
             permalink: "https://bsky.app/profile/" + (handle || did)
           });
         }
+        if (body.actors.length && !items.length) continue;
         return {
           ok: true,
           inspectedCount: body.actors.length,
@@ -304,6 +305,7 @@ export function transform(envelope) {
         seen.add(key);
         items.push(post);
       }
+      if (body.posts.length && !items.length) continue;
       return {
         ok: true,
         inspectedCount: body.posts.length,
@@ -321,7 +323,8 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true ||
+        !Array.isArray(tab === "people" ? dom.people : dom.posts)) {
       return { ok: false, reason: "Missing Bluesky searchScreen container in DOM payload." };
     }
     const pathname = decodePathname(dom.pathname || "").toLowerCase();
@@ -341,7 +344,10 @@ export function transform(envelope) {
       return { ok: false, reason: "Bluesky search URL tab does not match requested tab '" + tab + "'." };
     }
     if (tab === "people") {
-      const rawPeople = (Array.isArray(dom.people) ? dom.people : []).filter((p) => p && typeof p === "object");
+      const rawPeople = dom.people.filter((p) => p && typeof p.handle === "string" && p.handle.trim());
+      if (dom.people.length && !rawPeople.length) {
+        return { ok: false, reason: "Missing Bluesky searchScreen container in DOM payload." };
+      }
       const items = rawPeople.slice(0, maxItems).map((p) => ({
         did: null,
         handle: typeof p.handle === "string" ? p.handle.toLowerCase() : null,
@@ -357,7 +363,10 @@ export function transform(envelope) {
         output: { query, tab, count: items.length, cursor: null, items }
       };
     }
-    const rawPosts = (Array.isArray(dom.posts) ? dom.posts : []).filter((raw) => raw && typeof raw === "object");
+    const rawPosts = dom.posts.filter((post) => post && (post.authorHandle || post.rkey || post.text));
+    if (dom.posts.length && !rawPosts.length) {
+      return { ok: false, reason: "Missing Bluesky searchScreen container in DOM payload." };
+    }
     const items = rawPosts.slice(0, maxItems).map((raw) => ({
       uri: null,
       cid: null,

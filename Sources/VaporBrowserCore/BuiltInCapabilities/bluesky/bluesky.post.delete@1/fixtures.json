@@ -72,5 +72,68 @@
         "onBskyOrigin": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky post deletion could not be confirmed in readback.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "navigation_without_confirmation",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorStillVisible": false,
+        "confirmModalOpen": false,
+        "deletedBanner": false,
+        "deletedToast": false,
+        "errorToast": "",
+        "navigatedAway": true,
+        "onBskyOrigin": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky post deletion could not be confirmed in readback.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "missing_visibility_evidence",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "deletedToast": true,
+        "onBskyOrigin": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky delete confirmation modal remained open.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "open_delete_modal_after_dispatch",
+    "params": {
+      "handle": "ada.bsky.social",
+      "rkey": "3ktestpost0001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "anchorStillVisible": true,
+        "confirmModalOpen": true,
+        "onBskyOrigin": true
+      }
+    }
   }
 ]

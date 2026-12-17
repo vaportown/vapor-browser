@@ -55,6 +55,8 @@ export function transform(envelope) {
       (action === "unrepost" && dom.reposted === false) ||
       (action === "bookmark" && dom.bookmarked === true) ||
       (action === "unbookmark" && dom.bookmarked === false);
+    const errText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
+    if (errText) return { status: "unknown", output: null, reason: errText };
     if (applied) {
       return {
         status: "applied",
@@ -66,10 +68,6 @@ export function transform(envelope) {
           bookmarked: Boolean(dom.bookmarked)
         }
       };
-    }
-    const errText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
-    if (errText.length > 0) {
-      return { status: "absent", output: null, reason: errText };
     }
     return {
       status: "unknown",

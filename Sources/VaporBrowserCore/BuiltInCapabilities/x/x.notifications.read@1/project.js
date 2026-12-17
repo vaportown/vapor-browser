@@ -439,7 +439,7 @@ function inspectItemContent(itemContent, parentPromoted, state) {
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -520,6 +520,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToHandle: inReplyToHandleStr
     });
   }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
+  }
   return {
     ok: true,
     inspectedCount: payload.articles.length,
@@ -561,6 +564,18 @@ function resolveNotificationUrl(rawUrl) {
   return "https://x.com/" + trimmed;
 }
 
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === "TimelineTimelineCursor");
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === "TimelineTerminateTimeline" || i.type === "TimelineClearCache" || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
+}
+
 export function transform(envelope) {
   if (!envelope || typeof envelope !== "object") {
     return { ok: false, reason: "Invalid transform envelope." };
@@ -573,13 +588,14 @@ export function transform(envelope) {
   if (envelope.mode === "project_network") {
     const bodies = unwrapNetworkBodies(envelope.payload);
     let foundContainer = false;
+    let unreadableTweet = false;
     let inspectedCount = 0;
     const seenIds = new Set();
     const items = [];
 
     for (const body of bodies) {
       const instructions = findNotificationInstructions(body);
-      if (!instructions) continue;
+      if (!instructions || !recognizesInstructions(instructions)) continue;
       foundContainer = true;
       for (const inst of instructions) {
         if (!inst || typeof inst !== "object" || !Array.isArray(inst.entries)) continue;
@@ -592,6 +608,7 @@ export function transform(envelope) {
             continue;
           }
           const ic = content.itemContent;
+          if (entry.promotedMetadata || content.promotedMetadata || ic.promotedMetadata) continue;
           if (ic.itemType === "TimelineNotification" || ic.__typename === "TimelineNotification") {
             inspectedCount += 1;
             const id = String(ic.id || entryId || "").trim();
@@ -633,8 +650,13 @@ export function transform(envelope) {
           }
           if (ic.tweet_results || ic.itemType === "TimelineTweet" || ic.__typename === "TimelineTweet") {
             inspectedCount += 1;
-            const unwrapped = unwrapGraphQLTweetNode(ic.tweet_results && ic.tweet_results.result);
-            if (!unwrapped) continue;
+            const result = ic.tweet_results && ic.tweet_results.result;
+            const unwrapped = unwrapGraphQLTweetNode(result);
+            if (!unwrapped) {
+              const node = result && (result.tweet || result);
+              if (!node || !["TweetUnavailable", "TweetTombstone"].includes(node.__typename)) unreadableTweet = true;
+              continue;
+            }
             const id = "tweet-" + unwrapped.post.id;
             if (seenIds.has(id)) continue;
             seenIds.add(id);
@@ -656,6 +678,7 @@ export function transform(envelope) {
       }
     }
 
+    if (unreadableTweet && !items.length) return { ok: false, reason: "X returned posts in an unrecognized format." };
     if (!foundContainer) {
       return { ok: false, reason: "Missing X NotificationsTimeline container in network payload." };
     }
@@ -671,14 +694,15 @@ export function transform(envelope) {
 
   if (envelope.mode === "project_dom") {
     const dom = envelope.payload;
-    if (!dom || typeof dom !== "object" || dom.containerFound === false) {
+    if (!dom || typeof dom !== "object" || dom.containerFound !== true || !Array.isArray(dom.notifications)) {
       return { ok: false, reason: "Missing X notifications container in DOM payload." };
     }
     const items = [];
-    const rawNotifs = Array.isArray(dom.notifications) ? dom.notifications : [];
+    const rawNotifs = dom.notifications;
     for (const n of rawNotifs) {
       if (!n || typeof n !== "object" || !n.message) continue;
       const message = String(n.message).trim();
+      if (!message) continue;
       items.push({
         id: String(n.id || ("dom-" + items.length)),
         kind: classifyNotificationKind("", message),
@@ -690,27 +714,26 @@ export function transform(envelope) {
         post: null
       });
     }
-    const normalizedTweets = normalizeDomTweetSlice({
-      containerFound: true,
-      articles: Array.isArray(dom.articles) ? dom.articles : []
-    });
-    if (normalizedTweets.ok) {
-      for (const rec of normalizedTweets.records) {
-        items.push({
-          id: "tweet-" + rec.post.id,
-          kind: filter === "mentions" ? "mention" : "reply",
-          message: rec.post.text,
-          timestampMs: null,
-          actors: [{ handle: rec.post.authorHandle, name: rec.post.authorName }],
-          targetTweetId: rec.post.id,
-          url: rec.post.permalink,
-          post: rec.post
-        });
-      }
+    if (rawNotifs.length && !items.length) {
+      return { ok: false, reason: "Missing X notifications container in DOM payload." };
+    }
+    const normalizedTweets = normalizeDomTweetSlice(dom);
+    if (!normalizedTweets.ok) return normalizedTweets;
+    for (const rec of normalizedTweets.records) {
+      items.push({
+        id: "tweet-" + rec.post.id,
+        kind: filter === "mentions" ? "mention" : "reply",
+        message: rec.post.text,
+        timestampMs: null,
+        actors: [{ handle: rec.post.authorHandle, name: rec.post.authorName }],
+        targetTweetId: rec.post.id,
+        url: rec.post.permalink,
+        post: rec.post
+      });
     }
     return {
       ok: true,
-      inspectedCount: rawNotifs.length + (Array.isArray(dom.articles) ? dom.articles.length : 0),
+      inspectedCount: rawNotifs.length + normalizedTweets.inspectedCount,
       output: {
         filter,
         items: items.slice(0, maxItems)

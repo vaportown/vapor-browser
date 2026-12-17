@@ -202,5 +202,20 @@
       "containerFound": true,
       "pageListId": "84839422"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "list_container_missing"
+    },
+    "mode": "project_dom",
+    "name": "missing_list_articles",
+    "params": {
+      "listId": "84839422"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "pageListId": "84839422"
+    }
   }
 ]

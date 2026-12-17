@@ -79,13 +79,16 @@ Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scr
 
 Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Ahrefs, and Google Search Console.
 
-Use `op run` for reads. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies.
+Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies.
+
+Run one operation at a time per account. Instagram and Threads share a limit in the same profile. Check `op health --profile <name>` after an error. Wait for `retryAfterMs` before trying again. Never switch profiles, tools, or request paths to bypass a pause.
 
 Use `op prepare` for writes. Show the person the account, action, and target. Run `op confirm` only with their approval for that plan.
 
 ```bash
 vapor-browser op list
 vapor-browser op list --domain reddit
+vapor-browser op health --profile instagram
 vapor-browser op list --archetype social.dm
 vapor-browser op test [x.timeline.read@1 | --dir ./my-capability]
 vapor-browser op install --dir ./my-capability
@@ -123,7 +126,7 @@ vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":
 vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
 vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
 vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
-vapor-browser op run threads.feed.read@1 --profile threads --params '{"handle":"threads","maxItems":10}'
+vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle":"threads","maxItems":10}'
 vapor-browser op prepare reddit.post.create@1 --profile reddit --params '{"subreddit":"test","title":"Release notes","body":"The build passed."}'
 vapor-browser op prepare substack.note.create@1 --profile substack --params '{"text":"The build passed."}'
 vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png
@@ -147,9 +150,20 @@ vapor-browser op prepare bluesky.user.follow@1 --profile bluesky --params '{"han
 vapor-browser op confirm <planId>
 ```
 
-Install custom packages under `~/.config/vapor-browser/capabilities/`. A read can use a page tool, JSON response, same-origin request, or rendered content, depending on the package. Use `--key <64-hex>` and `--recover` to retrieve a read receipt.
+Install custom packages under `~/.config/vapor-browser/capabilities/`. A read can use a page tool, JSON response, same-origin request, or rendered content, depending on the package. Choose `--key <64-hex>` before a read. Repeat the same key, profile, parameters, and `--subject` with `--recover` to check the receipt without repeating the action.
 
-For writes, `--subject <handle>` checks the signed-in account. The CLI reads `--attach` files and verifies their SHA-256 digests. Vapor Browser checks the account and target before acting. It blocks conflicting writes and never retries a write after dispatch. Inspect the site before repeating an action with an uncertain result.
+If `changedInputs` or `rejectedProjections` grows, check which step failed. Avoid live retries while diagnosing a change. Export a bundled read to a new directory. Add a synthetic failing case to `fixtures.json`, keep every earlier case, and fix the projection in `project.js`. Keep page data and credentials out of fixtures. Leave `manifest.json` alone.
+
+```bash
+vapor-browser op export threads.profile.read@1 --out ./profile-read
+vapor-browser op test --dir ./profile-read
+vapor-browser op repair ./profile-read --base <revisionDigest-from-export>
+vapor-browser op restore threads.profile.read@1 --base <revisionDigest-from-repair>
+```
+
+Run `op repair` after every case passes. Use `op restore` only to roll back. A changed page script, request, or write needs a reviewed package update. Never install code from a page or change a write to make it pass.
+
+For writes, `--subject <handle>` checks the signed-in account. The CLI reads `--attach` files and verifies their SHA-256 digests. Vapor Browser checks the account and target before acting. It blocks conflicting writes and never retries a write after dispatch. If the result is `unknown`, stop. Verify the outcome on the site before using `op confirm <planId> --reconcile applied|absent`. Never guess.
 
 ## Vision fallback (`<canvas>` and custom widgets)
 

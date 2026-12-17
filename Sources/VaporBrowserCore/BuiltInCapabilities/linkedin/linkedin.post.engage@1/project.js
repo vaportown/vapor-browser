@@ -339,21 +339,20 @@ function liUnwrapDom(payload) {
   if (mode === 'verify_readback') {
     const dom = liUnwrapDom(envelope && envelope.payload);
     const err = liClean(dom.errorAlert);
+    const reaction = action === 'like' || action === 'unlike';
+    if (dom.pageMatchesUrn === false || dom.focalFound !== true ||
+        (reaction && (dom.pageMatchesUrn !== true || dom.reactionFound !== true))) {
+      return { status: 'unknown', output: null, reason: 'LinkedIn did not show the requested post and controls.' };
+    }
     if (action === 'like') {
       if (dom.isLiked === true && !err) {
         return { status: 'applied', output: { postUrn, action } };
-      }
-      if (err && dom.isLiked === false) {
-        return { status: 'absent', output: null, reason: err };
       }
       return { status: 'unknown', output: null, reason: err || 'Reaction button did not transition to an active reaction.' };
     }
     if (action === 'unlike') {
       if (dom.isLiked === false && !err) {
         return { status: 'applied', output: { postUrn, action } };
-      }
-      if (err && dom.isLiked === true) {
-        return { status: 'absent', output: null, reason: err };
       }
       return { status: 'unknown', output: null, reason: err || 'Reaction button remained reacted after unlike.' };
     }
@@ -367,17 +366,11 @@ function liUnwrapDom(payload) {
       if ((dom.hasUnsave === true || dom.savedToast === true) && !err) {
         return { status: 'applied', output: { postUrn, action } };
       }
-      if (err && dom.hasSave === true && dom.hasUnsave !== true) {
-        return { status: 'absent', output: null, reason: err };
-      }
       return { status: 'unknown', output: null, reason: err || 'Post did not transition to saved state.' };
     }
     if (action === 'unsave') {
       if ((dom.hasSave === true || dom.unsavedToast === true) && !err) {
         return { status: 'applied', output: { postUrn, action } };
-      }
-      if (err && dom.hasUnsave === true && dom.hasSave !== true) {
-        return { status: 'absent', output: null, reason: err };
       }
       return { status: 'unknown', output: null, reason: err || 'Post did not transition to unsaved state.' };
     }

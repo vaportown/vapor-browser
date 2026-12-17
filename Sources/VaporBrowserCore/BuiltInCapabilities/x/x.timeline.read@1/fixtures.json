@@ -845,5 +845,45 @@
         "url": "https://x.com/i/api/graphql/rich123/HomeTimeline"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X home timeline instructions container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/abc123/HomeTimeline"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X post container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_post_in_visible_container",
+    "params": {
+      "maxItems": 30
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "unrecognized": "layout"
+        }
+      ],
+      "containerFound": true
+    }
   }
 ]

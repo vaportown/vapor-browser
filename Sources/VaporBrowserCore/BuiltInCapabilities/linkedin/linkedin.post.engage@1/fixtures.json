@@ -57,7 +57,51 @@
       "dom": {
         "errorAlert": "",
         "focalFound": true,
-        "isLiked": true
+        "isLiked": true,
+        "pageMatchesUrn": true,
+        "reactionFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not show the requested post and controls.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "like_on_another_post",
+    "params": {
+      "action": "like",
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "focalFound": true,
+        "isLiked": true,
+        "pageMatchesUrn": false,
+        "reactionFound": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not show the requested post and controls.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "missing_reaction_button",
+    "params": {
+      "action": "unlike",
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "focalFound": true,
+        "isLiked": false,
+        "pageMatchesUrn": true,
+        "reactionFound": false
       }
     }
   }

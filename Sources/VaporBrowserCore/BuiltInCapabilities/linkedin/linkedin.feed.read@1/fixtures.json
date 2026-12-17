@@ -436,5 +436,67 @@
         }
       ]
     }
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/vnd.linkedin.normalized+json+2.1",
+        "x-restli-protocol-version": "2.0.0"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/voyager/api/feed/updates?q=feed&count=18"
+    },
+    "mode": "build_fetch",
+    "name": "request_feed",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "origin": "https://www.linkedin.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "items": []
+      }
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "includeSponsored": false,
+      "maxItems": 10
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "status": 200,
+        "url": "https://www.linkedin.com/voyager/api/feed/updates?q=feed&count=10"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": false,
+      "output": {
+        "items": []
+      }
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_post",
+    "params": {},
+    "rawPayload": {
+      "items": [
+        {
+          "changed": "layout"
+        }
+      ]
+    }
   }
 ]

@@ -2,7 +2,7 @@
 # Copyright 2026 XTE Industries LLC
 # SPDX-License-Identifier: FSL-1.1-MIT
 
-"""Check update, snapshot, and log output using one loopback daemon and disposable storage."""
+"""Check operation arguments and CLI output using one loopback daemon and disposable storage."""
 import http.server
 import json
 import os
@@ -91,10 +91,79 @@ def check_updates(server, home):
     assert not any("pending update" in line or "Service update" in line for line in lines), lines
 
 
+def check_operations(server, home, url):
+    # The stub records RPC commands without opening a tab or acting on a plan.
+    server.data = {}
+    plan = str(uuid.uuid4())
+    key = "a" * 64
+    target = ["sample.posts.read@1", "--profile", "work"]
+
+    def op(*args, reject=False):
+        server.commands = []
+        result = subprocess.run(
+            [binary, "op", *args], cwd=home, capture_output=True, timeout=15,
+            env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+                 "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
+        )
+        if reject:
+            assert not server.commands and result.returncode == 2, (args, result.returncode, server.commands)
+            return
+        assert result.returncode == 0 and len(server.commands) == 1, (args, result.stderr)
+        return server.commands[0]
+
+    op("capture", "tab_1", "--as", target[0], "--out", "scratch", "--dry-run", reject=True)
+    op("capture", "tab_1", "--as", target[0], "--out", "scratch", "--dir", "other", reject=True)
+    op("inspect", target[0], "extra", reject=True)
+    op("list", "--domain", "example", "--domain=another", reject=True)
+    op("health", "--profile", "work", "--unknown", reject=True)
+    op("restore", target[0], "--base", key, "--dry-run", reject=True)
+    for flags in [
+        ["--cancel=true", "--no-prompt"], ["--reconcile"], ["--reconcile", "unknown"],
+        ["--cancel", "--reconcile=applied"], ["--cancel", "--cancel"], ["--no-prompt", "extra"],
+    ]:
+        op("confirm", plan, *flags, reject=True)
+    for flags in [
+        ["--recover=true"], ["--recover"], ["--key"], ["--key", key, "--key=" + key],
+        ["--subject", "--recover"], ["--subject="], ["--profile=other"], ["--params", "{}", "--json={}"],
+        ["--dry-run"], ["--attach"], ["extra"],
+    ]:
+        op("run", *target, *flags, reject=True)
+    op("prepare", *target, "--recover", reject=True)
+    op("prepare", *target, "--max-rung", "warm_fetch", reject=True)
+    # An older service would allow a personal install to shadow a bundled ID.
+    package = home / "projector"
+    package.mkdir()
+    manifest = {"id": target[0], "summary": "Read posts.", "safety": "read",
+                "allowedOrigins": ["https://example.org"], "rung2DomExtractorJS": "return {}"}
+    (package / "manifest.json").write_text(json.dumps(manifest))
+    (package / "project.js").write_text("export function transform() { return {ok:true,output:[]}; }")
+    (package / "fixtures.json").write_text(json.dumps([
+        {"name": "empty", "mode": "project_dom", "rawPayload": {}, "expectedOutput": []},
+    ]))
+    op("install", "--dir", package, "--dry-run", reject=True)
+    op("install", "--dir", package, "--from", package, reject=True)
+    assert op("install", "--from", package)["opInstall"]["package"]["manifest"]["id"] == target[0]
+    manifest["id"] = "threads.profile.read@1"
+    (package / "manifest.json").write_text(json.dumps(manifest))
+    op("install", "--dir", package, reject=True)
+    cancel = op("confirm", plan, "--cancel")["opConfirm"]["_0"]
+    assert not cancel["approve"] and not cancel["promptInWindow"]
+    reconcile = op("confirm", plan, "--reconcile=absent")["opConfirm"]["_0"]
+    assert reconcile["reconcileReadback"] == "absent" and not reconcile["promptInWindow"]
+    lookup = op("run", *target, "--key=" + key, "--recover", "--subject", "@reader")["opRun"]["_0"]
+    assert lookup["recover"] and lookup["key"] == key and lookup["expectedSubject"] == "@reader"
+    for name in ["first.png", "second.png"]:
+        (home / name).write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+    for verb, command in [("run", "opRun"), ("prepare", "opPrepare")]:
+        request = op(verb, *target, "--attach", "first.png", "--json={}", "--attach=second.png")[command]["_0"]
+        assert [a["filename"] for a in request["attachments"]] == ["first.png", "second.png"]
+
+
 def exercise(server, home):
     assert server.server_port != 7846
     check_updates(server, home)
     url = f"http://127.0.0.1:{server.server_port}"
+    check_operations(server, home, url)
     marker = uuid.uuid4().hex
 
     # A notification needs no reply. An identified call must never leave
@@ -236,4 +305,4 @@ with tempfile.TemporaryDirectory() as directory, http.server.HTTPServer(("127.0.
         thread.join(timeout=5)
         assert not thread.is_alive(), "loopback server did not stop"
 
-print("Snapshot and log JSON passed inline, file, and write failure checks.")
+print("Operation arguments, snapshot and log output, and write failure checks passed.")

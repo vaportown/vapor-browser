@@ -131,6 +131,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     const matchedPageMailboxes = new Set();
     let sawExplicitCompanyUrn = false;
     let sawValidContainer = false;
+    let sawRows = false;
     for (const ex of exchanges) {
       if (!ex || Number(ex.status) !== 200 || !ex.body || typeof ex.body !== 'object') continue;
       const decodedUrl = safeDecode(ex.url || '');
@@ -145,6 +146,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         if (explicitRe.test(decodedUrl)) sawExplicitCompanyUrn = true;
       }
       sawValidContainer = true;
+      if (elements.length) sawRows = true;
       for (const c of elements) {
         if (!c || typeof c !== 'object') continue;
         const threadId = extractThreadId(c.backendUrn || c.conversationUrl || c.entityUrn || '');
@@ -191,7 +193,7 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         });
       }
     }
-    if (!sawValidContainer) {
+    if (!sawValidContainer || (sawRows && !byId.size)) {
       return { ok: false, reason: 'linkedin_dm_inbox_schema_drift' };
     }
     if (companyId && matchedPageMailboxes.size > 1 && !sawExplicitCompanyUrn) {
@@ -215,10 +217,10 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     if (raw.pageMatchesMailbox !== true) {
       return { ok: false, reason: 'Active LinkedIn tab does not match the requested messaging mailbox.' };
     }
-    if (raw.containerFound !== true) {
+    if (raw.containerFound !== true || !Array.isArray(raw.items)) {
       return { ok: false, reason: 'linkedin_dm_inbox_dom_unavailable' };
     }
-    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    const rawItems = raw.items;
     let items = rawItems.map((it) => {
       const tid = String((it && it.threadId) || '').trim();
       const url = tid
@@ -245,6 +247,9 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
         mailbox
       };
     }).filter((it) => it.title || it.threadId);
+    if (rawItems.length && !items.length) {
+      return { ok: false, reason: 'linkedin_dm_inbox_dom_unavailable' };
+    }
     if (unreadOnly) {
       items = items.filter((it) => it.unread === true);
     }

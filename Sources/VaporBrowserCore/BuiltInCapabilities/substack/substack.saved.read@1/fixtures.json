@@ -102,5 +102,26 @@
         "url": "https://substack.com/api/v1/inbox/top?inboxType=saved&limit=20"
       }
     ]
+  },
+  {
+    "expectedOutput": {
+      "headers": {
+        "accept": "application/json"
+      },
+      "method": "GET",
+      "ok": true,
+      "path": "/api/v1/inbox/top?inboxType=saved&limit=10"
+    },
+    "mode": "build_fetch",
+    "name": "request_saved_posts",
+    "params": {
+      "maxItems": 10,
+      "tab": "saved"
+    },
+    "rawPayload": {
+      "handle": "@reader",
+      "origin": "https://substack.com",
+      "subject": "@reader"
+    }
   }
 ]

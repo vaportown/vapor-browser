@@ -84,5 +84,36 @@
       ],
       "tab": "people"
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_search_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_search_rows",
+    "params": {
+      "query": "Ada"
+    },
+    "rawPayload": {
+      "containerFound": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "items": [],
+      "query": "Ada",
+      "tab": "posts"
+    },
+    "mode": "project_dom",
+    "name": "empty_search",
+    "params": {
+      "query": "Ada"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "items": []
+    }
   }
 ]

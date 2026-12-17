@@ -225,6 +225,7 @@ export function transform(envelope) {
         }
         const rows = findKeywordRows(body);
         if (!rows) continue;
+        if (rows.length && !rows.some((row) => row && String(row.keyword || row.term || "").trim())) continue;
         foundContainer = true;
         for (const row of rows) {
           inspectedCount += 1;
@@ -331,6 +332,9 @@ export function transform(envelope) {
         });
       }
 
+      if (dom.rows.length && !keywords.length) {
+        return { ok: false, reason: "Ahrefs returned unrecognized keyword rows." };
+      }
       return {
         ok: true,
         inspectedCount: dom.rows.length,

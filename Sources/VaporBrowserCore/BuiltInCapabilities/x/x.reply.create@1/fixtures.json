@@ -87,5 +87,70 @@
         "toastText": ""
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created reply or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "matching_text_on_another_account",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "matchingArticleId": "1900100200300400888",
+        "matchingPermalink": "https://x.com/other/status/1900100200300400888",
+        "matchingSnippet": "Great writeup."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Something went wrong.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_error",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerError": "Something went wrong.",
+        "composerOpen": false,
+        "matchingArticleId": "1900100200300400999",
+        "matchingPermalink": "https://x.com/builder_a/status/1900100200300400999",
+        "matchingSnippet": "Great writeup.",
+        "toastStatusUrl": "https://x.com/builder_a/status/1900100200300400999",
+        "toastText": "Your post was sent."
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Readback did not observe a created reply or validation error.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "unrelated_notification_links_to_post",
+    "params": {
+      "text": "Great writeup.",
+      "tweetId": "1900100200300400001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "toastStatusUrl": "https://x.com/other/status/1900100200300400888",
+        "toastText": "Someone liked a post"
+      }
+    }
   }
 ]

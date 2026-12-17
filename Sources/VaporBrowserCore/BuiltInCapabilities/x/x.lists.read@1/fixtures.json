@@ -155,5 +155,21 @@
       "handle": "bad handle!",
       "invalidHandle": true
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "X lists response does not match the requested profile."
+    },
+    "mode": "project_dom",
+    "name": "different_requested_list_owner",
+    "params": {
+      "handle": "ada_dev"
+    },
+    "rawPayload": {
+      "handle": "other_user",
+      "restLists": [],
+      "restOk": true
+    }
   }
 ]

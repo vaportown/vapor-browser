@@ -189,5 +189,62 @@
         "url": "https://www.linkedin.com/in/grace-hopper/"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether LinkedIn connect succeeded for /in/grace-hopper/.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_no_invitation",
+    "params": {
+      "action": "connect",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "toastText": "No invitation sent.",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether LinkedIn follow succeeded for /in/grace-hopper/.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_negated_follow",
+    "params": {
+      "action": "follow",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "toastText": "You are not following Grace Hopper.",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Could not verify whether LinkedIn unfollow succeeded for /in/grace-hopper/.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_negated_unfollow",
+    "params": {
+      "action": "unfollow",
+      "handle": "grace-hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "toastText": "You have not unfollowed Grace Hopper.",
+        "url": "https://www.linkedin.com/in/grace-hopper/"
+      }
+    }
   }
 ]

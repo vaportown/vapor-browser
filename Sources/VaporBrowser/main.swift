@@ -72,8 +72,6 @@ private func printHelp() {
       press <tabId> <key>                   Dispatch a keyboard key press (e.g. Enter, Escape, Tab)
       scroll <tabId> [--direction down|up] [--pages <N>] [--count <N>] [--selector <css>] [--count-selector <css>]
                                             Scroll a tab or container and pump animation frames for virtualized lists
-      op <list|inspect|test|install|run|prepare|confirm> [options]
-                                            Discover, grade, install, and execute 4-rung site capabilities
       wait <tabId> [--selector <css>] [--text <str>] [--timeout <secs>]
                                             Wait until a selector and/or text appears (default timeout: 10s)
       back <tabId>                          Navigate backward in tab history
@@ -85,7 +83,12 @@ private func printHelp() {
       teach <tabId> --as <name> [--capture-network --out <dir>]
                                             Record a UI workflow, or capture scrubbed JSON routes into a capability package
       op <list|inspect|test|install|run|prepare|confirm|capture> [options]
-                                            Inspect, test, scaffold, or run versioned 4-rung site capabilities
+                                            Inspect, test, scaffold, or run site operations
+      op health --profile <name>            Read success rates and cooldowns by operation and revision
+      op export <id> --out <new-dir> [--bundled]
+                                            Copy the active operation or the CLI's bundled version for editing
+      op repair <dir> --base <revision>     Test and apply a local read projector against the active revision
+      op restore <id> --base <revision>     Return to the bundled operation
       capabilities <tabId>                  List workflows available in this tab
       run <tabId> <name> [--json <object>]   Replay a workflow with named string inputs
       close <tabId>                         Close an open tab
@@ -117,24 +120,6 @@ private func flagValue(_ name: String, in args: [String]) -> String? {
         }
     }
     return nil
-}
-
-private func flagValues(_ name: String, in args: [String]) -> [String] {
-    var out: [String] = []
-    var i = 0
-    while i < args.count {
-        if args[i] == name, i + 1 < args.count {
-            out.append(args[i + 1])
-            i += 2
-            continue
-        }
-        let prefix = "\(name)="
-        if args[i].hasPrefix(prefix) {
-            out.append(String(args[i].dropFirst(prefix.count)))
-        }
-        i += 1
-    }
-    return out
 }
 
 private func hasFlag(_ names: [String], in args: [String]) -> Bool {
@@ -1751,17 +1736,100 @@ private func runAsyncCLI<T: Sendable>(_ operation: @escaping @Sendable () async 
     return try box.take()
 }
 
+// A missing or misspelled flag must never change which action the caller requested.
+private func operationOptions(
+    _ args: [String], values: Set<String>, switches: Set<String> = [], aliases: [String: String] = [:]
+) throws -> (positionals: [String], flags: [String: String], attachments: [String]) {
+    var positionals: [String] = []
+    var flags: [String: String] = [:]
+    var attachments: [String] = []
+    var iterator = args.makeIterator()
+    while let arg = iterator.next() {
+        guard arg.hasPrefix("-") else {
+            guard !arg.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw SiteCapabilityProblem("Supply a nonempty operation argument.")
+            }
+            positionals.append(arg)
+            continue
+        }
+        let parts = arg.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        let option = String(parts[0])
+        let name = aliases[option] ?? option
+        guard flags[name] == nil else { throw SiteCapabilityProblem("Supply \(name) once.") }
+        if switches.contains(name) {
+            guard parts.count == 1 else { throw SiteCapabilityProblem("\(name) does not take a value.") }
+            flags[name] = ""
+            continue
+        }
+        guard name == "--url" || values.contains(name) else {
+            throw SiteCapabilityProblem("Unknown option '\(name)'.")
+        }
+        guard let value = parts.count == 2 ? String(parts[1]) : iterator.next(),
+              (parts.count == 2 || !value.hasPrefix("-")),
+              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SiteCapabilityProblem("Supply a value for \(name).")
+        }
+        if name == "--attach" {
+            guard attachments.count < CapabilityAttachment.maxCount else {
+                throw SiteCapabilityProblem("Use up to \(CapabilityAttachment.maxCount) attachments.")
+            }
+            attachments.append(value)
+        } else {
+            flags[name] = value
+        }
+    }
+    return (positionals, flags, attachments)
+}
+
+private func exportOperation(
+    id: CapabilityId, directory: String, bundled: Bool, daemonURL: String?
+) throws -> Int32 {
+    let package: CapabilityPackage
+    if bundled {
+        package = try runAsyncCLI { try await SiteCapabilityStore.shared.bundled(id: id) }
+    } else if let daemonURL {
+        let response = try sendDaemonRPC(daemonURL: daemonURL, command: .opInspect(id: id)).get()
+        guard response.ok, let data = response.data else {
+            throw SiteCapabilityProblem(response.error ?? "Cannot inspect this operation.")
+        }
+        let remote = try JSONDecoder().decode(CapabilityPackage.self, from: JSONEncoder().encode(data))
+        package = try CapabilityPackage(
+            manifest: remote.manifest, moduleSource: remote.moduleSource, fixtures: remote.fixtures, source: remote.source
+        )
+        guard package.manifest.id == id, package.revisionDigest == remote.revisionDigest else {
+            throw SiteCapabilityProblem("The daemon returned a different operation or revision.")
+        }
+    } else {
+        package = try runAsyncCLI { try await SiteCapabilityStore.shared.inspect(id: id) }
+    }
+    let output = URL(fileURLWithPath: (directory as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    let written = try SiteCapabilityCompiler.writePackage(package, toDirectory: output.path)
+    printPrettyJSON(.object([
+        "directory": .string(written.path),
+        "capability": .string(id.rawValue),
+        "revisionDigest": .string(package.revisionDigest),
+        "source": .string(package.source.rawValue),
+    ]))
+    return 0
+}
+
 private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicitDaemonURL: Bool) -> Int32 {
     guard let action = args.first else {
-        logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm|capture> [options]")
+        logStderr("Usage: vapor-browser op <list|inspect|test|install|run|prepare|confirm|capture|health|export|repair|restore> [options]")
         return 2
     }
     let sub = Array(args.dropFirst())
     do {
         switch action {
         case "list":
-            let domain = flagValue("--domain", in: sub)
-            let archetype = flagValue("--archetype", in: sub)
+            let (pos, flags, _) = try operationOptions(sub, values: ["--domain", "--archetype"])
+            guard pos.isEmpty else {
+                logStderr("Usage: vapor-browser op list [--domain <domain>] [--archetype <archetype>]")
+                return 2
+            }
+            let domain = flags["--domain"]
+            let archetype = flags["--archetype"]
             if !hasExplicitDaemonURL {
                 let items = try runAsyncCLI {
                     try await SiteCapabilityStore.shared.list(domain: domain, archetype: archetype)
@@ -1772,8 +1840,8 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             return executeRPC(daemonURL: daemonURL, command: .opList(domain: domain, archetype: archetype))
 
         case "inspect":
-            let pos = positionalArgs(in: sub, valueFlags: ["--url"])
-            guard let rawId = pos.first else {
+            let (pos, _, _) = try operationOptions(sub, values: [])
+            guard pos.count == 1, let rawId = pos.first else {
                 logStderr("Usage: vapor-browser op inspect <capability-id>")
                 return 2
             }
@@ -1787,10 +1855,49 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             }
             return executeRPC(daemonURL: daemonURL, command: .opInspect(id: capId))
 
+        case "health":
+            let (pos, flags, _) = try operationOptions(sub, values: ["--profile"])
+            guard pos.isEmpty, let profile = flags["--profile"] else {
+                logStderr("Usage: vapor-browser op health --profile <name>")
+                return 2
+            }
+            let command = try SiteCapabilityCommand.opHealth.command(["profile": .string(profile)])
+            return executeRPC(daemonURL: daemonURL, command: command)
+
+        case "export":
+            let (pos, flags, _) = try operationOptions(sub, values: ["--out"], switches: ["--bundled"])
+            guard pos.count == 1, let directory = flags["--out"] else {
+                logStderr("Usage: vapor-browser op export <id> --out <new-directory> [--bundled]")
+                return 2
+            }
+            return try exportOperation(
+                id: CapabilityId(validating: pos[0]), directory: directory,
+                bundled: flags["--bundled"] != nil, daemonURL: hasExplicitDaemonURL ? daemonURL : nil
+            )
+
+        case "repair", "restore":
+            let (pos, flags, _) = try operationOptions(sub, values: ["--base"])
+            guard pos.count == 1, let base = flags["--base"], base.utf8.count == 64,
+                  base.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+                let target = action == "repair" ? "<directory>" : "<id>"
+                logStderr("Usage: vapor-browser op \(action) \(target) --base <64-hex-revision>")
+                return 2
+            }
+            let command: DaemonCommand
+            if action == "repair" {
+                command = .opRepair(package: try SiteCapabilityCommand.loadPackageDirectory(at: pos[0]), base: base)
+            } else {
+                command = .opRestore(id: try CapabilityId(validating: pos[0]), base: base)
+            }
+            return executeRPC(daemonURL: daemonURL, command: command, timeoutSeconds: 120)
+
         case "test":
-            let dirPath = flagValue("--dir", in: sub) ?? flagValue("--from", in: sub)
-            let pos = positionalArgs(in: sub, valueFlags: ["--url", "--dir", "--from"])
-            if let dirPath {
+            let (pos, flags, _) = try operationOptions(sub, values: ["--dir"], aliases: ["--from": "--dir"])
+            guard pos.isEmpty || (pos.count == 1 && flags["--dir"] == nil) else {
+                logStderr("Usage: vapor-browser op test [<id> | --dir <package-dir>]")
+                return 2
+            }
+            if let dirPath = flags["--dir"] {
                 let pkg = try SiteCapabilityCommand.loadPackageDirectory(at: dirPath)
                 let report = try SiteCapabilityStore.grade(package: pkg)
                 printPrettyJSON(try JSONValue.fromEncodable(report))
@@ -1833,140 +1940,64 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             return reports.allSatisfy(\.passed) ? 0 : 1
 
         case "install":
-            guard let dirPath = flagValue("--dir", in: sub) ?? flagValue("--from", in: sub) else {
+            let (pos, flags, _) = try operationOptions(sub, values: ["--dir"], aliases: ["--from": "--dir"])
+            guard pos.isEmpty, let dirPath = flags["--dir"] else {
                 logStderr("Usage: vapor-browser op install --dir <package-dir>")
                 return 2
             }
             let pkg = try SiteCapabilityCommand.loadPackageDirectory(at: dirPath)
+            // An older running service can predate the daemon's bundled-ID restriction.
+            guard BuiltInCapabilities.package(id: pkg.manifest.id.rawValue) == nil else {
+                throw SiteCapabilityProblem("Use op repair for a bundled read or choose a personal ID.")
+            }
             return executeRPC(daemonURL: daemonURL, command: .opInstall(package: pkg))
 
-        case "run":
-            let pos = positionalArgs(
-                in: sub,
-                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--max-rung", "--attach"]
+        case "run", "prepare":
+            let isRun = action == "run"
+            var options: Set<String> = ["--profile", "--tab", "--key", "--subject", "--params", "--attach"]
+            if isRun { options.insert("--max-rung") }
+            let (pos, flags, paths) = try operationOptions(
+                sub, values: options, switches: isRun ? ["--recover"] : [], aliases: ["--json": "--params"]
             )
-            guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
-                logStderr("Usage: vapor-browser op run <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--attach <file>] [--max-rung <rung>] [--recover]")
+            guard pos.count == 1, let profile = flags["--profile"] else {
+                let extra = isRun ? " [--max-rung <rung>] [--recover]" : ""
+                logStderr("Usage: vapor-browser op \(action) <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--attach <file>]\(extra)")
                 return 2
             }
-            let capId = try CapabilityId(validating: rawId)
-            let normalizedProfile = try StoreId.normalizeProfile(targetProfile)
-            let recover = hasFlag(["--recover"], in: sub)
-            let key: String
-            if let explicitKey = flagValue("--key", in: sub) {
-                guard SiteCapabilityCommand.isValidReceiptKey(explicitKey) else {
-                    logStderr("Error: --key must be a 64-character lowercase hex digest.")
-                    return 2
+            var fields: [String: JSONValue] = ["capability": .string(pos[0]), "profile": .string(profile)]
+            fields["key"] = flags["--key"].map(JSONValue.string)
+            fields["tabId"] = flags["--tab"].map(JSONValue.string)
+            fields["expectedSubject"] = flags["--subject"].map(JSONValue.string)
+            fields["maxRung"] = flags["--max-rung"].map(JSONValue.string)
+            if flags["--recover"] != nil { fields["recover"] = .bool(true) }
+            if let raw = flags["--params"] {
+                guard let params = try? JSONDecoder().decode(JSONValue.self, from: Data(raw.utf8)) else {
+                    throw SiteCapabilityProblem("--params must be a JSON object.")
                 }
-                key = explicitKey
-            } else {
-                guard !recover else {
-                    logStderr("Error: --key is required with --recover.")
-                    return 2
-                }
-                key = SiteCapabilityCommand.freshReceiptKey()
+                fields["params"] = params
             }
-            let params: [String: JSONValue]
-            if let rawParams = flagValue("--params", in: sub) ?? flagValue("--json", in: sub) {
-                guard let decoded = try? JSONDecoder().decode(JSONValue.self, from: Data(rawParams.utf8)),
-                      let obj = decoded.objectValue
-                else {
-                    logStderr("Error: --params must be a JSON object.")
-                    return 2
-                }
-                params = obj
-            } else {
-                params = [:]
+            let operation: SiteCapabilityCommand = isRun ? .opRun : .opPrepare
+            let command = try operation.command(fields) {
+                try CapabilityAttachment.validateBatch(paths.map { try SiteCapabilityCommand.loadAttachment(at: $0) })
             }
-            let maxRung: CapabilityRung?
-            if let rawMax = flagValue("--max-rung", in: sub) {
-                guard let parsed = CapabilityRung(rawValue: rawMax) else {
-                    logStderr("Error: Invalid --max-rung '\(rawMax)'.")
-                    return 2
-                }
-                maxRung = parsed
-            } else {
-                maxRung = nil
-            }
-            let attachPaths = flagValues("--attach", in: sub)
-            let attachments = try CapabilityAttachment.validateBatch(
-                try attachPaths.map { try SiteCapabilityCommand.loadAttachment(at: $0) }
-            )
-            let req = CapabilityRunRequest(
-                key: key,
-                capability: capId,
-                profile: normalizedProfile,
-                tabId: flagValue("--tab", in: sub),
-                expectedSubject: flagValue("--subject", in: sub),
-                params: params,
-                maxRung: maxRung,
-                recover: recover,
-                attachments: attachments
-            )
-            return executeRPC(daemonURL: daemonURL, command: .opRun(req), timeoutSeconds: 120)
-
-        case "prepare":
-            let pos = positionalArgs(
-                in: sub,
-                valueFlags: ["--url", "--profile", "--tab", "--key", "--subject", "--params", "--json", "--attach"]
-            )
-            guard let rawId = pos.first, let targetProfile = flagValue("--profile", in: sub) else {
-                logStderr("Usage: vapor-browser op prepare <capability-id> --profile <name> [--tab <tabId>] [--key <64-hex>] [--subject <handle>] [--params <json>] [--attach <file>]")
-                return 2
-            }
-            let capId = try CapabilityId(validating: rawId)
-            let normalizedProfile = try StoreId.normalizeProfile(targetProfile)
-            let key: String
-            if let explicitKey = flagValue("--key", in: sub) {
-                guard SiteCapabilityCommand.isValidReceiptKey(explicitKey) else {
-                    logStderr("Error: --key must be a 64-character lowercase hex digest.")
-                    return 2
-                }
-                key = explicitKey
-            } else {
-                key = SiteCapabilityCommand.freshReceiptKey()
-            }
-            let params: [String: JSONValue]
-            if let rawParams = flagValue("--params", in: sub) ?? flagValue("--json", in: sub) {
-                guard let decoded = try? JSONDecoder().decode(JSONValue.self, from: Data(rawParams.utf8)),
-                      let obj = decoded.objectValue
-                else {
-                    logStderr("Error: --params must be a JSON object.")
-                    return 2
-                }
-                params = obj
-            } else {
-                params = [:]
-            }
-            let attachPaths = flagValues("--attach", in: sub)
-            let attachments = try CapabilityAttachment.validateBatch(
-                try attachPaths.map { try SiteCapabilityCommand.loadAttachment(at: $0) }
-            )
-            let req = CapabilityPrepareRequest(
-                key: key,
-                capability: capId,
-                profile: normalizedProfile,
-                tabId: flagValue("--tab", in: sub),
-                expectedSubject: flagValue("--subject", in: sub),
-                params: params,
-                attachments: attachments
-            )
-            return executeRPC(daemonURL: daemonURL, command: .opPrepare(req), timeoutSeconds: 60)
+            return executeRPC(daemonURL: daemonURL, command: command, timeoutSeconds: isRun ? 120 : 60)
 
         case "confirm":
-            let pos = positionalArgs(in: sub, valueFlags: ["--url", "--tab", "--reconcile"])
-            guard let planId = pos.first else {
-                logStderr("Usage: vapor-browser op confirm <plan-id> [--tab <tabId>] [--cancel] [--no-prompt] [--reconcile applied|absent]")
+            let (pos, flags, _) = try operationOptions(
+                sub, values: ["--tab", "--reconcile"], switches: ["--cancel", "--no-prompt"]
+            )
+            let cancel = flags["--cancel"] != nil
+            let reconcile = flags["--reconcile"]?.lowercased()
+            guard pos.count == 1, UUID(uuidString: pos[0]) != nil,
+                  reconcile == nil || (!cancel && (reconcile == "applied" || reconcile == "absent")) else {
+                logStderr("Usage: vapor-browser op confirm <plan-id> [--tab <tabId>] [--cancel | --reconcile applied|absent] [--no-prompt]")
                 return 2
             }
-            let cancel = hasFlag(["--cancel"], in: sub)
-            let noPrompt = hasFlag(["--no-prompt"], in: sub)
-            let reconcile = flagValue("--reconcile", in: sub)
             let req = CapabilityConfirmRequest(
-                planId: planId,
-                tabId: flagValue("--tab", in: sub),
+                planId: pos[0],
+                tabId: flags["--tab"],
                 approve: !cancel,
-                promptInWindow: !noPrompt && !cancel && reconcile == nil,
+                promptInWindow: flags["--no-prompt"] == nil && !cancel && reconcile == nil,
                 reconcileReadback: reconcile
             )
             return executeRPC(daemonURL: daemonURL, command: .opConfirm(req), timeoutSeconds: 3600)
@@ -1975,7 +2006,7 @@ private func runSiteCapabilityCLI(args: [String], daemonURL: String, hasExplicit
             return runSiteCapabilityCaptureCLI(args: sub, daemonURL: daemonURL, forceInteractive: false)
 
         default:
-            logStderr("Unknown op subcommand '\(action)'. Expected: list, inspect, test, install, run, prepare, confirm, or capture.")
+            logStderr("Unknown op subcommand '\(action)'. Run vapor-browser --help for the available operations.")
             return 2
         }
     } catch {
@@ -1989,13 +2020,20 @@ private func runSiteCapabilityCaptureCLI(
     daemonURL: String,
     forceInteractive: Bool
 ) -> Int32 {
-    let pos = positionalArgs(
-        in: args,
-        valueFlags: ["--url", "--as", "--out", "--dir", "--scroll-pages", "--wait-ms", "--message"]
-    )
-    guard let tabId = pos.first,
-          let rawCapId = flagValue("--as", in: args),
-          let outDir = flagValue("--out", in: args) ?? flagValue("--dir", in: args)
+    let pos: [String]
+    let flags: [String: String]
+    do {
+        (pos, flags, _) = try operationOptions(
+            args, values: ["--as", "--out", "--scroll-pages", "--wait-ms", "--message"],
+            switches: forceInteractive ? ["--capture-network", "--interactive"] : ["--interactive"],
+            aliases: ["--dir": "--out"]
+        )
+    } catch {
+        logStderr(error.localizedDescription)
+        return 2
+    }
+    guard pos.count == 1, let tabId = pos.first,
+          let rawCapId = flags["--as"], let outDir = flags["--out"]
     else {
         if forceInteractive {
             logStderr("Usage: vapor-browser teach <tabId> --as <capability-id> --capture-network --out <dir> [--message \"...\"]")
@@ -2008,7 +2046,7 @@ private func runSiteCapabilityCaptureCLI(
     do {
         let capId = try CapabilityId(validating: rawCapId)
         let scrollPages: Int
-        if let rawScroll = flagValue("--scroll-pages", in: args) {
+        if let rawScroll = flags["--scroll-pages"] {
             guard let parsed = Int(rawScroll), (0...20).contains(parsed) else {
                 logStderr("Error: --scroll-pages must be an integer between 0 and 20.")
                 return 2
@@ -2018,7 +2056,7 @@ private func runSiteCapabilityCaptureCLI(
             scrollPages = 0
         }
         let waitMs: Int
-        if let rawWait = flagValue("--wait-ms", in: args) {
+        if let rawWait = flags["--wait-ms"] {
             guard let parsed = Int(rawWait), (0...15_000).contains(parsed) else {
                 logStderr("Error: --wait-ms must be an integer between 0 and 15000.")
                 return 2
@@ -2027,8 +2065,8 @@ private func runSiteCapabilityCaptureCLI(
         } else {
             waitMs = 1500
         }
-        let interactive = forceInteractive || hasFlag(["--interactive"], in: args)
-        let message = flagValue("--message", in: args)
+        let interactive = forceInteractive || flags["--interactive"] != nil
+        let message = flags["--message"]
 
         let req = CapabilityCaptureRequest(
             tabId: tabId,

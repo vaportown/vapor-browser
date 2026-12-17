@@ -95,7 +95,7 @@
     "rawPayload": {
       "handle": "@ada_builder",
       "origin": "https://www.reddit.com",
-      "subject": "@ada_builder"
+      "subject": "@t2_abc123"
     }
   },
   {
@@ -111,7 +111,39 @@
     "rawPayload": {
       "handle": "@grace_dev",
       "origin": "https://www.reddit.com",
-      "subject": "@grace_dev"
+      "subject": "@t2_abc123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use the Reddit profile signed in as u/ada_builder."
+    },
+    "mode": "build_fetch",
+    "name": "missing_viewer_id",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "handle": "@ada_builder",
+      "origin": "https://www.reddit.com",
+      "subject": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use the Reddit profile signed in as u/ada_builder."
+    },
+    "mode": "build_fetch",
+    "name": "missing_dashboard_handle",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "handle": null,
+      "origin": "https://www.reddit.com",
+      "subject": "@t2_abc123"
     }
   },
   {

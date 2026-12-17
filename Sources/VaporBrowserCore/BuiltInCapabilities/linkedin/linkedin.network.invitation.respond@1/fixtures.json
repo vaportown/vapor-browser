@@ -114,5 +114,53 @@
         "toastText": ""
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "LinkedIn showed a different invitation."
+    },
+    "mode": "verify_preflight",
+    "name": "mismatched_invitation_id",
+    "params": {
+      "action": "accept",
+      "invitationId": "7500000000000000002"
+    },
+    "rawPayload": {
+      "dom": {
+        "match": {
+          "hasAccept": true,
+          "hasIgnore": true,
+          "invitationId": "7500000000000000001",
+          "senderHandle": "grace-hopper",
+          "senderName": "Grace Hopper"
+        },
+        "matchCount": 1,
+        "pageMatches": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn showed a different invitation.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "mismatched_invitation_after_dispatch",
+    "params": {
+      "action": "accept",
+      "invitationId": "7500000000000000002"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "cardGone": true,
+        "errorAlert": "",
+        "invitationId": "7500000000000000001",
+        "pageMatches": true,
+        "senderHandle": "grace-hopper",
+        "toastText": ""
+      }
+    }
   }
 ]

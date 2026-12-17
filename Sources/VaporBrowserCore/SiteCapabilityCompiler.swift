@@ -218,16 +218,27 @@ public enum SiteCapabilityCompiler {
             throw SiteCapabilityProblem("Output directory '\(dirURL.path)' must not be a symbolic link.")
         }
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let manifestData = try encoder.encode(package.manifest)
+        let manifestData = try editableJSON(package.manifest, maxBytes: CapabilityPackage.maxManifestBytes)
         let moduleData = Data(package.moduleSource.utf8)
-        let fixturesData = try encoder.encode(package.fixtures)
+        let fixturesData = try editableJSON(package.fixtures, maxBytes: CapabilityPackage.maxFixtureBytes)
 
         try writePrivateFile(manifestData, to: dirURL.appendingPathComponent("manifest.json"))
         try writePrivateFile(moduleData, to: dirURL.appendingPathComponent("project.js"))
         try writePrivateFile(fixturesData, to: dirURL.appendingPathComponent("fixtures.json"))
         return dirURL
+    }
+
+    /// Keep a working copy readable unless indentation would prevent reloading it.
+    static func editableJSON<T: Encodable>(_ value: T, maxBytes: Int) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let formatted = try encoder.encode(value)
+        if formatted.count <= maxBytes { return formatted }
+        let compact = try CapabilityRepair.encode(value)
+        guard compact.count <= maxBytes else {
+            throw SiteCapabilityProblem("Reduce the package file to \(maxBytes) bytes or fewer.")
+        }
+        return compact
     }
 
     // MARK: - Candidate Discovery & Projection Synthesis

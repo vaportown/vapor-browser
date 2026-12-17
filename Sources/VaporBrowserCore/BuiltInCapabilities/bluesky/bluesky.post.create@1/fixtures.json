@@ -88,5 +88,43 @@
         "toastText": "Failed to send"
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky did not confirm publishing the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "matching_feed_item_without_confirmation",
+    "params": {
+      "text": "Hello Bluesky from Vapor Browser."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "matchedPermalink": "https://bsky.app/profile/ada.bsky.social/post/3koldpost0001",
+        "matchedRkey": "3koldpost0001",
+        "modalStillOpen": false,
+        "onBskyOrigin": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The Bluesky composer remained open after submission.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "open_composer_after_dispatch",
+    "params": {
+      "text": "Hello Bluesky from Vapor Browser."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "modalStillOpen": true,
+        "onBskyOrigin": true
+      }
+    }
   }
 ]

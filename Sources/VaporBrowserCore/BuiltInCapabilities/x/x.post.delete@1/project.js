@@ -580,10 +580,8 @@ export function transform(envelope) {
       (raw.dom && typeof raw.dom === "object" ? raw.dom : null) ||
       raw;
     const errorText = typeof dom.errorText === "string" ? dom.errorText.trim() : "";
+    if (errorText) return { status: "unknown", output: null, reason: errorText };
     if (dom.tweetStillPresent === true) {
-      if (errorText.length > 0) {
-        return { status: "absent", output: null, reason: errorText };
-      }
       return {
         status: "unknown",
         output: null,
@@ -591,10 +589,8 @@ export function transform(envelope) {
       };
     }
     const toastText = typeof dom.toastText === "string" ? dom.toastText : "";
-    const currentPath = typeof dom.currentPath === "string" ? dom.currentPath : "";
-    const navigatedAway = dom.tweetStillPresent === false && currentPath.length > 0 && !currentPath.includes("/status/" + tweetId);
-    const deletedToast = /your post was deleted|post was deleted/i.test(toastText);
-    if (deletedToast || dom.deletedNotice === true || dom.tweetStillPresent === false || navigatedAway) {
+    const deletedToast = /^(?:your )?post was deleted[.!]?$/i.test(toastText.trim());
+    if (dom.tweetStillPresent === false && deletedToast) {
       return {
         status: "applied",
         output: {

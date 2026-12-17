@@ -71,5 +71,26 @@
         "urlMatchesTarget": true
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Bluesky profile follow state could not be confirmed as 'follow' after dispatch.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "contradictory_follow_controls",
+    "params": {
+      "action": "follow",
+      "handle": "grace.bsky.social"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "errorToast": "",
+        "followBtnPresent": true,
+        "unfollowBtnPresent": true,
+        "urlMatchesTarget": true
+      }
+    }
   }
 ]

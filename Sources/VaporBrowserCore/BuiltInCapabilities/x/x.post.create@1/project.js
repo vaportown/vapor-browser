@@ -1,6 +1,6 @@
 function extractStatusFromUrl(raw) {
   if (typeof raw !== "string") return null;
-  const m = raw.trim().match(/\/([A-Za-z0-9_]{1,30})\/status\/(\d+)/);
+  const m = raw.trim().match(/^(?:https:\/\/x\.com)?\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
   if (!m) return null;
   return {
     permalink: "https://x.com/" + m[1] + "/status/" + m[2],
@@ -82,54 +82,33 @@ export function transform(envelope) {
 
     const fromDispatch = extractCreatedIdFromDispatch(dispatchResponse);
     const fromToastUrl = extractStatusFromUrl(dom.toastStatusUrl || "");
-    const fromArticleUrl = extractStatusFromUrl(dom.matchingPermalink || "");
-    const directArticleId = typeof dom.matchingArticleId === "string" && /^\d+$/.test(dom.matchingArticleId.trim())
-      ? dom.matchingArticleId.trim()
+    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
+    const dispatchError = dispatchResponse && typeof dispatchResponse.validationError === "string"
+      ? dispatchResponse.validationError.trim()
       : "";
-
-    const tweetId =
-      (fromDispatch && fromDispatch.tweetId) ||
-      (fromToastUrl && fromToastUrl.tweetId) ||
-      (fromArticleUrl && fromArticleUrl.tweetId) ||
-      directArticleId ||
-      "";
-    const permalink =
-      (fromDispatch && fromDispatch.permalink) ||
-      (fromToastUrl && fromToastUrl.permalink) ||
-      (fromArticleUrl && fromArticleUrl.permalink) ||
-      null;
-
-    const wantedSnippet = composedText.trim().slice(0, 64);
-    const snippetMatched =
-      wantedSnippet.length > 0 &&
-      typeof dom.matchingSnippet === "string" &&
-      dom.matchingSnippet.includes(wantedSnippet);
-    const sentToastMatched =
-      typeof dom.toastText === "string" &&
-      /your post was sent|post was sent/i.test(dom.toastText) &&
-      dom.composerOpen === false;
-
-    if (tweetId.length > 0 || snippetMatched || sentToastMatched) {
+    const toastText = typeof dom.toastText === "string" ? dom.toastText.trim() : "";
+    const sentToastMatched = /^(?:your )?post was sent(?:[.!]?\s+view(?: post)?)?[.!]?$/i.test(toastText);
+    const created = fromDispatch || fromToastUrl;
+    if (fromDispatch || (dom.composerOpen === false && sentToastMatched)) {
+      if (composerError || dispatchError) {
+        return { status: "unknown", output: null, reason: composerError || dispatchError };
+      }
       return {
         status: "applied",
         output: {
-          tweetId: tweetId.length > 0 ? tweetId : null,
-          permalink,
+          tweetId: created ? created.tweetId : null,
+          permalink: created ? created.permalink : null,
           text: composedText
         }
       };
     }
 
-    const composerError = typeof dom.composerError === "string" ? dom.composerError.trim() : "";
-    const dispatchError = dispatchResponse && typeof dispatchResponse.validationError === "string"
-      ? dispatchResponse.validationError.trim()
-      : "";
-    if ((composerError.length > 0 && dom.composerOpen === true) || dispatchError.length > 0) {
-      return {
-        status: "absent",
-        output: null,
-        reason: composerError || dispatchError
-      };
+    if (composerError || dispatchError) {
+      const duplicate = /^(?:Whoops[!.]? You already said that|Duplicate status rejected by composer)[.!]?$/i;
+      const rejected = !fromToastUrl && (!toastText || duplicate.test(toastText))
+        && (!composerError || (dom.composerOpen === true && duplicate.test(composerError)))
+        && (!dispatchError || duplicate.test(dispatchError));
+      return { status: rejected ? "absent" : "unknown", output: null, reason: composerError || dispatchError };
     }
 
     return {

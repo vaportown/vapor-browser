@@ -49,6 +49,7 @@ public actor SiteCapabilityStore {
     private let builtInPackagesById: [CapabilityId: CapabilityPackage]
     private let transformEvaluator: @Sendable (String, JSONValue) throws -> JSONValue
     private let clock: @Sendable () -> UInt64
+    private let pacing: CapabilityPacing
 
     public init(
         capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
@@ -59,14 +60,7 @@ public actor SiteCapabilityStore {
             capabilitiesRootURL: capabilitiesRootURL,
             historyStore: historyStore,
             builtInPackages: builtInPackages,
-            transformEvaluator: { module, input in
-                try EngramSandbox.transform(
-                    module: module,
-                    input: input,
-                    maxInputBytes: EngramSandbox.maxInputJSONBytes
-                )
-            },
-            clock: { SiteCapabilityStore.currentTimeMs() }
+            pacing: .standard
         )
     }
 
@@ -74,9 +68,13 @@ public actor SiteCapabilityStore {
         capabilitiesRootURL: URL = SiteCapabilityStore.defaultCapabilitiesRootURL(),
         historyStore: BrowserHistoryStore = .shared,
         builtInPackages: [CapabilityPackage]? = nil,
-        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue,
+        pacing: CapabilityPacing,
+        transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue = { module, input in
+            try EngramSandbox.transform(module: module, input: input, maxInputBytes: EngramSandbox.maxInputJSONBytes)
+        },
         clock: @escaping @Sendable () -> UInt64 = { SiteCapabilityStore.currentTimeMs() }
     ) {
+        self.pacing = pacing
         self.capabilitiesRootURL = capabilitiesRootURL
         self.stagedAttachmentsRootURL = capabilitiesRootURL
             .deletingLastPathComponent()
@@ -421,29 +419,22 @@ public actor SiteCapabilityStore {
         }
     }
 
-    // MARK: - Catalog Management (`list`, `inspect`, `install`)
+    // MARK: - Capability catalog and local repairs
 
     public func list(domain: String? = nil, archetype: String? = nil) throws -> [CapabilitySummary] {
-        var merged = builtInPackagesById
-        for userPackage in try loadAllUserPackages() {
-            merged[userPackage.manifest.id] = userPackage
-        }
-
         let normalizedFilter = domain?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+        var merged = builtInPackagesById
+        for userPackage in try loadAllUserPackages(domain: normalizedFilter) {
+            merged[userPackage.manifest.id] = userPackage
+        }
         let normalizedArchetype = archetype?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         let filtered = merged.values.filter { package in
-            if let filter = normalizedFilter, !filter.isEmpty {
-                let matchesDomain = package.manifest.id.domain == filter
-                    || package.manifest.allowedOrigins.contains { origin in
-                        Self.originMatchesDomain(origin, filter: filter)
-                    }
-                if !matchesDomain {
-                    return false
-                }
+            if let filter = normalizedFilter, !filter.isEmpty, !Self.matchesDomain(package.manifest, filter: filter) {
+                return false
             }
             if let archFilter = normalizedArchetype, !archFilter.isEmpty {
                 guard let pkgArch = package.manifest.archetype?.lowercased() else {
@@ -461,70 +452,81 @@ public actor SiteCapabilityStore {
             .map(\.summary)
     }
 
+    // Cache only the checksum of bytes that passed this process's fixture checks.
+    private var verifiedPackages: [CapabilityId: String] = [:]
+
+    public func bundled(id: CapabilityId) throws -> CapabilityPackage {
+        guard let package = builtInPackagesById[id] else {
+            throw SiteCapabilityProblem("No bundled operation matches '\(id)'. Run vapor-browser op list.")
+        }
+        return package
+    }
+
     public func inspect(id: CapabilityId) throws -> CapabilityPackage {
-        _ = try CapabilityId(validating: id.rawValue)
-        if let userPackage = try loadUserPackageIfPresent(id: id) {
-            return userPackage
+        if let local = try loadUserPackageIfPresent(id: id) { return local }
+        return try bundled(id: id)
+    }
+
+    private func writableDirectory(_ id: CapabilityId) throws -> CapabilityDirectory {
+        let root = try resolvedPackageDirectories(for: id).root
+        guard let directory = try CapabilityDirectory(root: root, id: id, writing: true) else {
+            throw CapabilityDirectory.invalid()
         }
-        if let builtIn = builtInPackagesById[id] {
-            return builtIn
-        }
-        throw SiteCapabilityProblem("Unknown site capability '\(id.rawValue)'.")
+        return directory
+    }
+
+    private func localState(_ directory: CapabilityDirectory) throws -> CapabilityRepair.LocalState {
+        try CapabilityRepair.state(
+            in: directory, bundled: builtInPackagesById[directory.id], verified: &verifiedPackages, using: transformEvaluator
+        )
     }
 
     public func install(package: CapabilityPackage) throws -> CapabilitySummary {
-        let candidate = try CapabilityPackage(
-            manifest: package.manifest,
-            moduleSource: package.moduleSource,
-            fixtures: package.fixtures,
-            source: .userInstalled
-        )
-        let report = try Self.grade(package: candidate, transformEvaluator: transformEvaluator)
-        guard report.passed else {
-            let failing = report.results
-                .filter { !$0.passed }
-                .map { item in
-                    if let detail = item.detail, !detail.isEmpty {
-                        return "\(item.name): \(detail)"
-                    }
-                    return item.name
-                }
-            let suffix = failing.isEmpty
-                ? "Provide at least one passing offline fixture."
-                : failing.joined(separator: "; ")
-            throw SiteCapabilityProblem(
-                "Capability '\(candidate.manifest.id)' failed offline fixture grading (\(suffix))."
-            )
+        let id = package.manifest.id
+        guard builtInPackagesById[id] == nil else {
+            throw SiteCapabilityProblem("'\(id)' ships with Vapor Browser. Use op repair for a read or choose a personal ID.")
         }
-
-        let directories = try resolvedPackageDirectories(for: candidate.manifest.id)
-        try Self.ensurePrivateDirectory(directories.root)
-        try Self.ensurePrivateDirectory(directories.domain)
-        try Self.ensurePrivateDirectory(directories.package)
-
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let manifestBytes = try encoder.encode(candidate.manifest)
-        let moduleBytes = Data(candidate.moduleSource.utf8)
-        let fixtureBytes = try encoder.encode(candidate.fixtures)
-
-        try Self.writeAtomicPrivateFile(
-            manifestBytes,
-            named: "manifest.json",
-            in: directories.package
-        )
-        try Self.writeAtomicPrivateFile(
-            moduleBytes,
-            named: "project.js",
-            in: directories.package
-        )
-        try Self.writeAtomicPrivateFile(
-            fixtureBytes,
-            named: "fixtures.json",
-            in: directories.package
-        )
-
+        let candidate = try CapabilityRepair.candidate(package)
+        try CapabilityRepair.grade(candidate, using: transformEvaluator)
+        let directory = try writableDirectory(id)
+        var previous: CapabilityPackage?
+        if case .active(let active) = try localState(directory) { previous = active }
+        verifiedPackages[id] = try directory.publish(.personal(package: candidate), previous: previous)
         return candidate.summary
+    }
+
+    public func repair(package: CapabilityPackage, base: String) throws -> CapabilitySummary {
+        let id = package.manifest.id
+        let shipped = try bundled(id: id)
+        let candidate = try CapabilityRepair.candidate(package)
+        let directory = try writableDirectory(id)
+        let current = try localState(directory).package(id: id, bundled: shipped) ?? shipped
+        guard current.revisionDigest == base else { throw Self.revisionChanged(id) }
+        try CapabilityRepair.verify(candidate, replacing: current, using: transformEvaluator)
+        let fingerprint = try CapabilityRepair.fingerprint(shipped)
+        verifiedPackages[id] = try directory.publish(.repaired(package: candidate, bundled: fingerprint))
+        return candidate.summary
+    }
+
+    public func restore(id: CapabilityId, base: String) throws -> CapabilitySummary {
+        let shipped = try bundled(id: id)
+        let directory = try writableDirectory(id)
+        switch try localState(directory) {
+        case .none:
+            guard base == shipped.revisionDigest else { throw Self.revisionChanged(id) }
+            return shipped.summary
+        case .active(let active):
+            guard base == active.revisionDigest else { throw Self.revisionChanged(id) }
+        case .blocked(_, let recovery):
+            guard base == recovery else { throw Self.revisionChanged(id) }
+        }
+        _ = try directory.publish(.restored(id: id))
+        verifiedPackages.removeValue(forKey: id)
+        return shipped.summary
+    }
+
+    private static func revisionChanged(_ id: CapabilityId) -> SiteCapabilityProblem {
+        SiteCapabilityProblem("The revision of '\(id)' changed. Run vapor-browser op inspect \(id) before trying again.")
     }
 
     // MARK: - 4-Rung Read Execution & Write Delegation
@@ -544,11 +546,15 @@ public actor SiteCapabilityStore {
         }
         let validatedAttachments = try CapabilityAttachment.validateBatch(request.attachments)
         let attachmentDigests = validatedAttachments.map(\.digest)
+        // Recovery verifies the original request even after a projector repair changed its revision.
+        let stored = request.recover ? try await historyStore.capabilityRecoveryRecord(key: request.key) : nil
+        let revision = stored?.receipt.revisionDigest ?? package.revisionDigest
         let signature = try Self.requestSignature(
             capability: manifest.id,
-            revisionDigest: package.revisionDigest,
+            revisionDigest: revision,
             profile: normalizedProfile,
             params: resolvedParams,
+            expectedSubject: request.expectedSubject,
             attachments: attachmentDigests
         )
 
@@ -558,23 +564,25 @@ public actor SiteCapabilityStore {
             )
         }
 
-        if manifest.safety == .writeConfirmed {
-            if request.recover {
-                if let existing = try await historyStore.lookupCapabilityReceipt(
-                    key: request.key,
-                    signature: signature
-                ) {
-                    return existing
-                }
-                return CapabilityReceipt(
-                    key: request.key,
-                    capability: manifest.id,
-                    revisionDigest: package.revisionDigest,
-                    profile: normalizedProfile,
-                    origin: primaryOrigin,
-                    state: .missing
-                )
-            }
+        // Before 0.13 a request with --subject had the same digest as one
+        // without it. Only return a saved result whose observed viewer matches.
+        // Never rebind a key, change a write plan, or start work on this path.
+        if let stored, stored.signature != signature {
+            let receipt = stored.receipt
+            guard let expected = request.expectedSubject,
+                  receipt.key == request.key, receipt.capability == manifest.id, receipt.profile == normalizedProfile,
+                  receipt.state != .running, receipt.state != .handoffRequired,
+                  receipt.reason != "origin_mismatch", receipt.reason != "subject_mismatch",
+                  Self.matchesExpectedSubject(expected: expected, subject: receipt.subject, handle: receipt.handle),
+                  stored.signature == (try Self.requestSignature(
+                    capability: manifest.id, revisionDigest: revision, profile: normalizedProfile,
+                    params: resolvedParams, attachments: attachmentDigests
+                  ))
+            else { throw SiteCapabilityProblem("Receipt key is already bound to a different capability request.") }
+            return receipt
+        }
+
+        if manifest.safety == .writeConfirmed && !request.recover {
             return try await prepare(
                 request: CapabilityPrepareRequest(
                     key: request.key,
@@ -590,31 +598,60 @@ public actor SiteCapabilityStore {
             )
         }
 
-        if let prior = try await historyStore.claimCapabilityRead(
-            key: request.key,
-            signature: signature,
-            capability: manifest.id,
-            revisionDigest: package.revisionDigest,
-            profile: normalizedProfile,
-            origin: primaryOrigin,
-            recover: request.recover,
-            nowMs: nowMs
-        ) {
-            return prior
+        let prior = request.recover
+            ? stored?.receipt
+            : try await historyStore.lookupCapabilityReceipt(key: request.key, signature: signature)
+        if let prior {
+            if manifest.safety == .writeConfirmed || !request.recover || prior.state != .running { return prior }
+        } else if request.recover {
+            return CapabilityReceipt(
+                key: request.key, capability: manifest.id, revisionDigest: revision,
+                profile: normalizedProfile, origin: primaryOrigin, state: .missing
+            )
         }
 
-        let entryPath = try Self.resolveEntryPath(
-            manifest: manifest,
-            params: resolvedParams
+        // A package upgrade can change its origin. Recovery takes the original
+        // reader's lock and never evaluates a new path or opens a tab.
+        let entryPath = request.recover ? nil : try Self.resolveEntryPath(manifest: manifest, params: resolvedParams)
+        let permit = try await admit(
+            profile: normalizedProfile, origin: prior?.origin ?? primaryOrigin, package: package,
+            phase: request.recover ? .recover : .read, revision: revision
         )
+        // Another process can own the same receipt. Only its owner may turn a running
+        // read into an interruption after the operating system releases the lock.
+        defer { withExtendedLifetime(permit) {} }
+        if let prior = try await historyStore.claimCapabilityRead(
+            key: request.key, signature: signature, capability: manifest.id,
+            revisionDigest: revision, profile: normalizedProfile, origin: primaryOrigin,
+            recover: request.recover, nowMs: nowMs
+        ) { return prior }
 
+        // Settle the receipt before releasing the permit. A simultaneous recovery
+        // must never replace an observed failure with an interruption.
         do {
             return try await withAcquiredTab(
+                permit: permit,
                 driver: driver,
                 profile: normalizedProfile,
                 explicitTabId: request.tabId,
                 origin: primaryOrigin,
-                entryPath: entryPath
+                entryPath: entryPath,
+                onFailure: { error in
+                    if error is CapabilityDeferral {
+                        try await self.historyStore.releaseUnstartedRead(key: request.key, signature: signature)
+                        return nil
+                    }
+                    if error is CancellationError { return nil }
+                    let stop = error as? CapabilityHTTPStop
+                    let failed = CapabilityReceipt(
+                        key: request.key, capability: manifest.id, revisionDigest: package.revisionDigest,
+                        profile: normalizedProfile, origin: primaryOrigin, state: .failed,
+                        reason: stop?.reason ?? "driver_error", retryAfterMs: stop?.retryAfterMs
+                    )
+                    return try await self.historyStore.finishCapabilityRead(
+                        failed, signature: signature, permit: permit, nowMs: self.clock()
+                    )
+                }
             ) { tabId in
                 let snapshot = try await driver.probeSubject(
                     tabId: tabId,
@@ -625,6 +662,7 @@ public actor SiteCapabilityStore {
                 let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
                 let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
                 if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
+                    try await historyStore.reserveStop(permit, outcome: .signIn, retryAfterMs: nil, nowMs: clock())
                     let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                     let handoffId = try await driver.requestHumanHandoff(
                         tabId: tabId,
@@ -644,9 +682,7 @@ public actor SiteCapabilityStore {
                         reason: "signed_out"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: handoffReceipt
+                        handoffReceipt, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
@@ -663,15 +699,13 @@ public actor SiteCapabilityStore {
                         reason: "origin_mismatch"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: mismatch
+                        mismatch, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
                 if let expected = request.expectedSubject,
                    !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+                   !Self.matchesExpectedSubject(expected: expected, subject: snapshot.subject, handle: snapshot.handle)
                 {
                     let subjectMismatch = CapabilityReceipt(
                         key: request.key,
@@ -685,12 +719,11 @@ public actor SiteCapabilityStore {
                         reason: "subject_mismatch"
                     )
                     return try await historyStore.finishCapabilityRead(
-                        key: request.key,
-                        signature: signature,
-                        receipt: subjectMismatch
+                        subjectMismatch, signature: signature, permit: permit, nowMs: clock()
                     )
                 }
 
+                try await historyStore.bindViewer(permit, viewer: snapshot, nowMs: clock())
                 let ceiling = request.maxRung ?? .handoff
                 var degradedFrom: [CapabilityRung] = []
 
@@ -706,6 +739,8 @@ public actor SiteCapabilityStore {
                             toolName: toolName,
                             params: resolvedParams
                         )
+                    } catch let stop as CapabilityHTTPStop {
+                        throw stop
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -713,6 +748,7 @@ public actor SiteCapabilityStore {
                     }
 
                     if let rawOutput = webMcpOutput {
+                        if let stop = CapabilityHTTPStop.applicationError(in: rawOutput) { throw stop }
                         let scrubbed = Self.scrubSecrets(rawOutput)
                         let receipt = CapabilityReceipt(
                             key: request.key,
@@ -729,9 +765,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.webMCP)
@@ -767,12 +801,14 @@ public actor SiteCapabilityStore {
                             }
                             return true
                         }
+                        if let stop = CapabilityHTTPStop.strongest(eligibleExchanges) { throw stop }
                         // Bound cumulative network payload bytes to fit inside EngramSandbox.maxInputJSONBytes
                         // while preserving chronological order and favoring the newest captured exchanges.
                         let maxBatchBytes = 3_400_000
                         var selectedReversed: [NetworkTapExchange] = []
                         var runningBytes = 0
                         for exchange in eligibleExchanges.reversed() {
+                            guard (200..<300).contains(exchange.status) else { break }
                             let bodyBytes = exchange.responseBody.utf8.count
                             if !selectedReversed.isEmpty && runningBytes + bodyBytes > maxBatchBytes {
                                 break
@@ -782,11 +818,14 @@ public actor SiteCapabilityStore {
                                 runningBytes += bodyBytes
                             }
                         }
-                        let parsedBodies: [JSONValue] = selectedReversed.reversed().compactMap { exchange in
+                        let parsedBodies: [JSONValue] = try selectedReversed.reversed().compactMap { exchange in
                             guard let data = exchange.responseBody.data(using: .utf8),
                                   let json = try? JSONDecoder().decode(JSONValue.self, from: data)
                             else {
                                 return nil
+                            }
+                            if let stop = CapabilityHTTPStop.applicationError(in: json, retryAfterMs: exchange.retryAfterMs) {
+                                throw stop
                             }
                             return .object([
                                 "url": .string(exchange.url),
@@ -796,14 +835,13 @@ public actor SiteCapabilityStore {
                             ])
                         }
                         if !parsedBodies.isEmpty {
-                            let transformed = try evaluateTransform(
-                                package: package,
-                                mode: "project_network",
-                                params: resolvedParams,
-                                payload: .array(parsedBodies)
+                            tapProjection = try await project(
+                                package: package, params: resolvedParams, payload: .array(parsedBodies),
+                                rung: .networkTap, permit: permit
                             )
-                            tapProjection = Self.extractProjection(from: transformed)
                         }
+                    } catch let stop as CapabilityHTTPStop {
+                        throw stop
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -827,9 +865,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.networkTap)
@@ -859,8 +895,10 @@ public actor SiteCapabilityStore {
                             "subject": snapshot.subject.map(JSONValue.string) ?? .null,
                             "handle": snapshot.handle.map(JSONValue.string) ?? .null,
                         ])
+                        // A repaired projector may interpret a response. The bundled package
+                        // alone chooses the method, path, and headers sent to a bundled site.
                         let built = try evaluateTransform(
-                            package: package,
+                            package: builtInPackagesById[manifest.id] ?? package,
                             mode: "build_fetch",
                             params: resolvedParams,
                             payload: buildPayload
@@ -870,16 +908,31 @@ public actor SiteCapabilityStore {
                             defaultCookieMirrors: rung1.cookieMirrors,
                             allowedOrigins: allowedRung1Origins
                         ) {
+                            // A passive tap may observe a POST. Generating one needs a write plan.
+                            guard ["GET", "HEAD"].contains(warmRequest.method) else {
+                                let blocked = CapabilityReceipt(
+                                    key: request.key, capability: manifest.id, revisionDigest: package.revisionDigest,
+                                    profile: normalizedProfile, origin: observedOrigin,
+                                    state: .failed, degradedFrom: degradedFrom, reason: "unsafe_read_method"
+                                )
+                                return try await historyStore.finishCapabilityRead(
+                                    blocked, signature: signature, permit: permit, nowMs: clock()
+                                )
+                            }
                             let response = try await driver.executeWarmFetch(
                                 tabId: tabId,
                                 expectedOrigin: observedOrigin,
                                 allowedOrigins: allowedRung1Origins,
                                 request: warmRequest
                             )
+                            if let stop = CapabilityHTTPStop(status: response.status, retryAfterMs: response.retryAfterMs) {
+                                throw stop
+                            }
                             if (200..<300).contains(response.status),
                                let bodyData = response.body.data(using: .utf8),
                                let bodyJSON = try? JSONDecoder().decode(JSONValue.self, from: bodyData)
                             {
+                                if let stop = CapabilityHTTPStop.applicationError(in: bodyJSON, retryAfterMs: response.retryAfterMs) { throw stop }
                                 let targetOrigin = warmRequest.origin ?? observedOrigin
                                 let exchange: JSONValue = .object([
                                     "url": .string(targetOrigin + warmRequest.path),
@@ -887,15 +940,14 @@ public actor SiteCapabilityStore {
                                     "status": .int(Int64(response.status)),
                                     "body": bodyJSON,
                                 ])
-                                let projected = try evaluateTransform(
-                                    package: package,
-                                    mode: "project_network",
-                                    params: resolvedParams,
-                                    payload: .array([exchange])
+                                warmProjection = try await project(
+                                    package: package, params: resolvedParams, payload: .array([exchange]),
+                                    rung: .warmFetch, permit: permit
                                 )
-                                warmProjection = Self.extractProjection(from: projected)
                             }
                         }
+                    } catch let stop as CapabilityHTTPStop {
+                        throw stop
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -919,9 +971,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.warmFetch)
@@ -952,17 +1002,16 @@ public actor SiteCapabilityStore {
                                     handle: snapshot.handle, state: .failed, reason: "subject_mismatch"
                                 )
                                 return try await historyStore.finishCapabilityRead(
-                                    key: request.key, signature: signature, receipt: receipt
+                                    receipt, signature: signature, permit: permit, nowMs: clock()
                                 )
                             }
                         }
-                        let projected = try evaluateTransform(
-                            package: package,
-                            mode: "project_dom",
-                            params: resolvedParams,
-                            payload: rawSlice
+                        domProjection = try await project(
+                            package: package, params: resolvedParams, payload: rawSlice,
+                            rung: .uiMacro, permit: permit
                         )
-                        domProjection = Self.extractProjection(from: projected)
+                    } catch let stop as CapabilityHTTPStop {
+                        throw stop
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -986,9 +1035,7 @@ public actor SiteCapabilityStore {
                             output: scrubbed
                         )
                         return try await historyStore.finishCapabilityRead(
-                            key: request.key,
-                            signature: signature,
-                            receipt: receipt
+                            receipt, signature: signature, permit: permit, nowMs: clock()
                         )
                     }
                     degradedFrom.append(.uiMacro)
@@ -1010,28 +1057,9 @@ public actor SiteCapabilityStore {
                     reason: reason
                 )
                 return try await historyStore.finishCapabilityRead(
-                    key: request.key,
-                    signature: signature,
-                    receipt: failedReceipt
+                    failedReceipt, signature: signature, permit: permit, nowMs: clock()
                 )
             }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            let failedReceipt = CapabilityReceipt(
-                key: request.key,
-                capability: manifest.id,
-                revisionDigest: package.revisionDigest,
-                profile: normalizedProfile,
-                origin: primaryOrigin,
-                state: .failed,
-                reason: "driver_error: \(error.localizedDescription)"
-            )
-            return try await historyStore.finishCapabilityRead(
-                key: request.key,
-                signature: signature,
-                receipt: failedReceipt
-            )
         }
     }
 
@@ -1068,6 +1096,7 @@ public actor SiteCapabilityStore {
             revisionDigest: package.revisionDigest,
             profile: normalizedProfile,
             params: resolvedParams,
+            expectedSubject: request.expectedSubject,
             attachments: attachmentDigests
         )
 
@@ -1083,7 +1112,14 @@ public actor SiteCapabilityStore {
             params: resolvedParams
         )
 
+        let permit = try await admit(
+            profile: normalizedProfile, origin: primaryOrigin, package: package, phase: .prepare
+        )
+        if let existing = try await historyStore.lookupCapabilityReceipt(key: request.key, signature: signature) {
+            return existing
+        }
         return try await withAcquiredTab(
+            permit: permit,
             driver: driver,
             profile: normalizedProfile,
             explicitTabId: request.tabId,
@@ -1099,6 +1135,7 @@ public actor SiteCapabilityStore {
             let isAllowedOrigin = manifest.allowedOrigins.contains(observedOrigin)
             let isDeclaredSignedOutOrigin = manifest.subjectProbe?.signedOutOrigins.contains(observedOrigin) == true
             if (isAllowedOrigin || isDeclaredSignedOutOrigin) && (snapshot.signedOut || isDeclaredSignedOutOrigin) {
+                try await historyStore.reserveStop(permit, outcome: .signIn, retryAfterMs: nil, nowMs: clock())
                 let message = "Sign in to \(primaryOrigin) in profile '\(normalizedProfile)', then choose Return to agent."
                 let handoffId = try await driver.requestHumanHandoff(
                     tabId: tabId,
@@ -1145,7 +1182,7 @@ public actor SiteCapabilityStore {
 
             if let expected = request.expectedSubject,
                !expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               !Self.matchesExpectedSubject(expected: expected, snapshot: snapshot)
+               !Self.matchesExpectedSubject(expected: expected, subject: snapshot.subject, handle: snapshot.handle)
             {
                 let receipt = CapabilityReceipt(
                     key: request.key,
@@ -1165,6 +1202,7 @@ public actor SiteCapabilityStore {
                 )
             }
 
+            try await historyStore.bindViewer(permit, viewer: snapshot, nowMs: clock())
             guard let resolvedSubject = Self.resolveWriteSubject(from: snapshot) else {
                 throw SiteCapabilityProblem("Write capabilities require an observable signed-in subject.")
             }
@@ -1260,16 +1298,40 @@ public actor SiteCapabilityStore {
             throw SiteCapabilityProblem("Invalid write plan identifier '\(request.planId)'.")
         }
 
-        let stored = try await historyStore.loadCapabilityWrite(planId: planUUID)
+        // Cancellation stays local, even if the package changed or the site asked us to wait.
+        if !request.approve, request.reconcileReadback == nil {
+            let cancelled = try await historyStore.cancelCapabilityWrite(
+                planId: planUUID,
+                reason: "cancelled",
+                nowMs: initialNowMs
+            )
+            deleteStagedAttachments(for: planUUID)
+            return cancelled
+        }
+
+        let stored = try await historyStore.loadCapabilityWrite(
+            planId: planUUID, forDispatch: request.reconcileReadback == nil
+        )
         let package = try inspect(id: stored.capabilityId)
         let manifest = package.manifest
-        let entryPath = try Self.resolveEntryPath(
-            manifest: manifest,
-            params: stored.params
-        )
+        let original = stored.plan.scope
+        guard manifest.safety == .writeConfirmed, manifest.id.rawValue == original.capability,
+              manifest.allowedOrigins.contains(original.origin) else {
+            throw SiteCapabilityProblem("This write plan needs an operation that covers the original site.")
+        }
+        let sameRevision = package.revisionDigest == original.revision
+        guard request.reconcileReadback != nil || sameRevision else {
+            throw SiteCapabilityProblem("The operation changed. Cancel this plan and prepare a new one.")
+        }
+        // A new version may verify the viewer to record evidence for an old write.
+        // Never interpolate the old inputs into a different version's URL.
+        let entryPath = sameRevision ? try Self.resolveEntryPath(manifest: manifest, params: stored.params) : nil
 
-        // Branch 1: Explicit readback reconciliation of an indeterminate write fence.
+        // Explicit readback reconciliation of an indeterminate write fence.
         if let rawReconcile = request.reconcileReadback {
+            guard stored.ledgerPhase.needsReadback else {
+                throw SiteCapabilityProblem("Only a pending write can receive readback evidence.")
+            }
             let normalizedReconcile = rawReconcile
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .lowercased()
@@ -1280,7 +1342,12 @@ public actor SiteCapabilityStore {
                 ? .applied
                 : .definitivelyAbsent
 
+            let permit = try await admit(
+                profile: stored.plan.scope.profile, origin: stored.plan.scope.origin,
+                package: package, phase: .reconcile, revision: original.revision
+            )
             return try await withAcquiredTab(
+                permit: permit,
                 driver: driver,
                 profile: stored.plan.scope.profile,
                 explicitTabId: request.tabId,
@@ -1294,7 +1361,7 @@ public actor SiteCapabilityStore {
                 )
                 guard !snapshot.signedOut else {
                     throw SiteCapabilityProblem(
-                        "Cannot reconcile write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                        "Cannot reconcile write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin).", outcome: .signIn
                     )
                 }
                 guard let liveSubject = Self.resolveWriteSubject(from: snapshot) else {
@@ -1306,14 +1373,15 @@ public actor SiteCapabilityStore {
                     origin: observedOrigin,
                     subject: liveSubject,
                     capability: manifest.id.rawValue,
-                    revision: package.revisionDigest
+                    revision: original.revision
                 )
                 guard liveScope == stored.plan.scope else {
                     throw SiteCapabilityProblem(
-                        "Live viewer scope does not match write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                        "Live viewer scope does not match write plan '\(planUUID.uuidString)' (subject_mismatch).", outcome: .wrongViewer
                     )
                 }
 
+                try await historyStore.bindViewer(permit, viewer: snapshot, nowMs: clock())
                 let targetState: CapabilityReceiptState = (evidence == .applied) ? .ok : .cancelled
                 let updatedReceipt = CapabilityReceipt(
                     key: stored.receipt.key,
@@ -1333,6 +1401,7 @@ public actor SiteCapabilityStore {
                     attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 let reconciled = try await historyStore.reconcileCapabilityWrite(
+                    permit: permit,
                     plan: stored.plan,
                     liveScope: liveScope,
                     evidence: evidence,
@@ -1344,18 +1413,7 @@ public actor SiteCapabilityStore {
             }
         }
 
-        // Branch 2: Explicit rejection / cancellation before dispatch.
-        if !request.approve {
-            let cancelled = try await historyStore.cancelCapabilityWrite(
-                planId: planUUID,
-                reason: "cancelled",
-                nowMs: initialNowMs
-            )
-            deleteStagedAttachments(for: planUUID)
-            return cancelled
-        }
-
-        // Branch 3: Approved two-phase dispatch with pre-write WAL checkpoint and zero post-dispatch bailout.
+        // Approved two-phase dispatch with pre-write WAL checkpoint and zero post-dispatch bailout.
         guard stored.ledgerPhase == .prepared else {
             throw SiteCapabilityProblem(
                 "Write plan '\(planUUID.uuidString)' cannot dispatch from phase '\(stored.ledgerPhase.rawValue)'."
@@ -1366,7 +1424,12 @@ public actor SiteCapabilityStore {
             throw SiteCapabilityProblem("Write plan '\(planUUID.uuidString)' has expired.")
         }
 
+        let permit = try await admit(
+            profile: stored.plan.scope.profile, origin: stored.plan.scope.origin,
+            package: package, phase: .confirm
+        )
         return try await withAcquiredTab(
+            permit: permit,
             driver: driver,
             profile: stored.plan.scope.profile,
             explicitTabId: request.tabId,
@@ -1380,7 +1443,7 @@ public actor SiteCapabilityStore {
             )
             guard !snapshot.signedOut else {
                 throw SiteCapabilityProblem(
-                    "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                    "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin).", outcome: .signIn
                 )
             }
             guard let liveSubject = Self.resolveWriteSubject(from: snapshot) else {
@@ -1396,10 +1459,11 @@ public actor SiteCapabilityStore {
             )
             guard liveScope == stored.plan.scope else {
                 throw SiteCapabilityProblem(
-                    "Live viewer subject '\(liveScope.subject)' on '\(liveScope.origin)' does not match prepared write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                    "Live viewer subject '\(liveScope.subject)' on '\(liveScope.origin)' does not match prepared write plan '\(planUUID.uuidString)' (subject_mismatch).", outcome: .wrongViewer
                 )
             }
 
+            try await historyStore.bindViewer(permit, viewer: snapshot, nowMs: clock())
             // Load and verify immutable staged media bytes before prompting or dispatching.
             let stagedAttachments = try loadVerifiedStagedAttachments(
                 for: planUUID,
@@ -1467,7 +1531,7 @@ public actor SiteCapabilityStore {
                 )
                 guard !postSnapshot.signedOut else {
                     throw SiteCapabilityProblem(
-                        "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin)."
+                        "Cannot confirm write plan '\(planUUID.uuidString)' while signed out of \(stored.plan.scope.origin).", outcome: .signIn
                     )
                 }
                 guard let postSubject = Self.resolveWriteSubject(from: postSnapshot) else {
@@ -1483,9 +1547,10 @@ public actor SiteCapabilityStore {
                 )
                 guard postScope == stored.plan.scope else {
                     throw SiteCapabilityProblem(
-                        "Live viewer subject '\(postScope.subject)' on '\(postScope.origin)' changed during confirmation for write plan '\(planUUID.uuidString)' (subject_mismatch)."
+                        "Live viewer subject '\(postScope.subject)' on '\(postScope.origin)' changed during confirmation for write plan '\(planUUID.uuidString)' (subject_mismatch).", outcome: .wrongViewer
                     )
                 }
+                try await historyStore.bindViewer(permit, viewer: postSnapshot, nowMs: clock())
                 let postPreflight = try await runWritePreflight(
                     package: package,
                     tabId: tabId,
@@ -1517,6 +1582,12 @@ public actor SiteCapabilityStore {
                 activePreflightResolved = postPreflight.resolved
             }
 
+            // Reviewing a plan can take minutes. Recheck the active bytes after
+            // every suspension that could let an install supersede this approval.
+            try Task.checkCancellation()
+            guard try inspect(id: stored.capabilityId).revisionDigest == original.revision else {
+                throw SiteCapabilityProblem("The operation changed. Cancel this plan and prepare a new one.", outcome: .cancelled)
+            }
             let dispatchNowMs = nowMs ?? clock()
             guard dispatchNowMs < stored.plan.expiresAt else {
                 deleteStagedAttachments(for: planUUID)
@@ -1579,9 +1650,16 @@ public actor SiteCapabilityStore {
                         allowedOrigins: allowedOrigins,
                         request: warmRequest
                     )
+                    if let stop = CapabilityHTTPStop(status: response.status, retryAfterMs: response.retryAfterMs) {
+                        throw stop
+                    }
+                    guard (200..<300).contains(response.status) else {
+                        throw SiteCapabilityProblem("The site did not confirm this request. Reconcile the pending change.")
+                    }
                     let decodedBody = response.body.data(using: .utf8)
                         .flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }
                         ?? .string(response.body)
+                    if let stop = CapabilityHTTPStop.applicationError(in: decodedBody, retryAfterMs: response.retryAfterMs) { throw stop }
                     fetchPayload = .object([
                         "status": .int(Int64(response.status)),
                         "mimeType": .string(response.mimeType),
@@ -1643,6 +1721,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .applied,
@@ -1669,6 +1748,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .definitivelyAbsent,
@@ -1677,6 +1757,7 @@ public actor SiteCapabilityStore {
                     )
 
                 case .unknown:
+                    try await historyStore.reserveStop(permit, outcome: .unknown, retryAfterMs: nil, nowMs: clock())
                     let unknownReceipt = CapabilityReceipt(
                         key: stored.receipt.key,
                         capability: manifest.id,
@@ -1695,6 +1776,7 @@ public actor SiteCapabilityStore {
                         attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                     )
                     return try await historyStore.reconcileCapabilityWrite(
+                        permit: permit,
                         plan: stored.plan,
                         liveScope: activeScope,
                         evidence: .unknown,
@@ -1703,9 +1785,18 @@ public actor SiteCapabilityStore {
                     )
                 }
             } catch is CancellationError {
-                throw CancellationError()
+                // The caller was interrupted, but the durable fence means the
+                // provider may have received the action.
+                throw InterruptedDispatch()
             } catch {
                 let settleNowMs = nowMs ?? clock()
+                let stop = error as? CapabilityHTTPStop
+                try await historyStore.reserveStop(
+                    // The action may have reached the provider. Keep the longer
+                    // uncertainty delay even if the service reports a shorter outage.
+                    permit, outcome: .unknown,
+                    retryAfterMs: stop?.retryAfterMs, nowMs: clock()
+                )
                 let indeterminateReceipt = CapabilityReceipt(
                     key: stored.receipt.key,
                     capability: manifest.id,
@@ -1720,10 +1811,12 @@ public actor SiteCapabilityStore {
                     inspectedCount: 0,
                     output: nil,
                     planId: planUUID.uuidString,
-                    reason: "indeterminate_readback",
+                    reason: stop?.reason ?? "indeterminate_readback",
+                    retryAfterMs: stop?.retryAfterMs,
                     attachments: stored.attachmentDigests.isEmpty ? nil : stored.attachmentDigests
                 )
                 return try await historyStore.reconcileCapabilityWrite(
+                    permit: permit,
                     plan: stored.plan,
                     liveScope: activeScope,
                     evidence: .unknown,
@@ -2011,6 +2104,8 @@ public actor SiteCapabilityStore {
                 {
                     return discovered
                 }
+            } catch let stop as CapabilityHTTPStop {
+                throw stop
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -2040,33 +2135,134 @@ public actor SiteCapabilityStore {
         return try transformEvaluator(package.moduleSource, envelope)
     }
 
+    private func project(
+        package: CapabilityPackage, params: [String: JSONValue], payload: JSONValue,
+        rung: CapabilityRung, permit: CapabilityPermit
+    ) async throws -> (inspectedCount: Int, output: JSONValue)? {
+        let result: (inspectedCount: Int, output: JSONValue)?
+        do {
+            let value = try evaluateTransform(
+                package: package, mode: rung == .uiMacro ? "project_dom" : "project_network",
+                params: params, payload: payload
+            )
+            result = Self.extractProjection(from: value)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            result = nil
+        }
+        let check = CapabilityProjection(rung: rung, payload: payload, accepted: result != nil)
+        try await historyStore.noteProjection(check, for: permit)
+        return result
+    }
+
+    public func health(profile: String) async throws -> [CapabilityHealth] {
+        try await historyStore.operationHealth(profile: Self.validateProfile(profile), nowMs: clock())
+    }
+
+    /// Scaffolding reads the open page passively unless a caller requests scrolling.
+    /// Record active collection separately from running a provider package.
+    public func withCaptureScroll(
+        profile: String, origin: String, capability: CapabilityId,
+        scroll: @MainActor @Sendable () async throws -> Void
+    ) async throws {
+        let permit = try await admit(
+            profile: profile, origin: origin, capability: capability, phase: .capture,
+            revision: LearnedWorkflow.digest("vapor-browser:scroll-capture:1")
+        )
+        do {
+            try await scroll()
+        } catch {
+            try await historyStore.finishOperation(
+                permit, outcome: CapabilityOutcome.classify(error), degraded: false,
+                retryAfterMs: (error as? CapabilityHTTPStop)?.retryAfterMs, nowMs: clock()
+            )
+            throw error
+        }
+        try await historyStore.finishOperation(
+            permit, outcome: .success, degraded: false, retryAfterMs: nil, nowMs: clock()
+        )
+    }
+
+    private func admit(
+        profile: String, origin: String, package: CapabilityPackage, phase: CapabilityPhase,
+        revision: String? = nil
+    ) async throws -> CapabilityPermit {
+        try await admit(
+            profile: profile, origin: origin, capability: package.manifest.id,
+            phase: phase, revision: revision ?? package.revisionDigest
+        )
+    }
+
+    private func admit(
+        profile: String, origin: String, capability: CapabilityId, phase: CapabilityPhase, revision: String
+    ) async throws -> CapabilityPermit {
+        func start() async throws -> CapabilityPermit {
+            try Task.checkCancellation()
+            return try await historyStore.beginOperation(
+                profile: profile, origin: origin, capability: capability,
+                revision: revision, phase: phase, nowMs: clock(), policy: pacing
+            )
+        }
+        do { return try await start() }
+        catch let deferred as CapabilityDeferral {
+            // Space consecutive commands once. Contention and site cooldowns go
+            // back to the caller without opening a tab or consuming its key.
+            guard deferred.spacingOnly, let delay = deferred.retryAfterMs, delay <= 5_000 else { throw deferred }
+            try await Task.sleep(for: .milliseconds(delay))
+            return try await start()
+        }
+    }
+
+    private struct InterruptedDispatch: Error {}
+
     private func withAcquiredTab(
+        permit: CapabilityPermit,
         driver: any SiteCapabilityHostDriver,
         profile: String,
         explicitTabId: String?,
         origin: String,
         entryPath: String?,
+        onFailure: ((any Error) async throws -> CapabilityReceipt?)? = nil,
         operation: (String) async throws -> CapabilityReceipt
     ) async throws -> CapabilityReceipt {
-        let acquired = try await driver.acquireTab(
-            profile: profile,
-            explicitTabId: explicitTabId,
-            origin: origin,
-            entryPath: entryPath
-        )
+        var temporary: String?
+        let receipt: CapabilityReceipt
         do {
-            let output = try await operation(acquired.tabId)
-            // Keep temporary tabs open when a human sign-in handoff was requested on that tab.
-            if acquired.openedTemporary, output.state != .handoffRequired {
-                await driver.releaseTemporaryTab(tabId: acquired.tabId)
-            }
-            return output
+            try Task.checkCancellation()
+            let acquired = try await driver.acquireTab(
+                profile: profile, explicitTabId: explicitTabId, origin: origin, entryPath: entryPath
+            )
+            if acquired.openedTemporary { temporary = acquired.tabId }
+            try Task.checkCancellation()
+            receipt = try await operation(acquired.tabId)
         } catch {
-            if acquired.openedTemporary {
-                await driver.releaseTemporaryTab(tabId: acquired.tabId)
+            let interrupted = error is InterruptedDispatch
+            let outcome: CapabilityOutcome = interrupted ? .unknown : .classify(error)
+            let retry = (error as? CapabilityHTTPStop)?.retryAfterMs
+            // A failure receipt must never outlive the delay that protects a
+            // fresh key. Reserve the delay before tab cleanup or ledger writes.
+            do {
+                try await historyStore.reserveStop(permit, outcome: outcome, retryAfterMs: retry, nowMs: clock())
+            } catch {
+                if let temporary { await driver.releaseTemporaryTab(tabId: temporary) }
+                throw error
             }
+            if let temporary { await driver.releaseTemporaryTab(tabId: temporary) }
+            let failed = try await onFailure?(error)
+            try await historyStore.finishOperation(
+                permit, outcome: outcome, degraded: false, retryAfterMs: retry, nowMs: clock()
+            )
+            if interrupted { throw CancellationError() }
+            if let failed { return failed }
             throw error
         }
+        if let temporary, receipt.state != .handoffRequired { await driver.releaseTemporaryTab(tabId: temporary) }
+        try await historyStore.finishOperation(
+            permit, outcome: CapabilityOutcome.classify(receipt), degraded: !receipt.degradedFrom.isEmpty,
+            retryAfterMs: receipt.retryAfterMs, nowMs: clock()
+        )
+        return receipt
     }
 
     // MARK: - Filesystem Validation & Package Persistence
@@ -2101,49 +2297,36 @@ public actor SiteCapabilityStore {
     }
 
     private func loadUserPackageIfPresent(id: CapabilityId) throws -> CapabilityPackage? {
-        let directories = try resolvedPackageDirectories(for: id)
-        let fm = FileManager.default
-        let manifestURL = directories.package.appendingPathComponent("manifest.json", isDirectory: false)
-        let moduleURL = directories.package.appendingPathComponent("project.js", isDirectory: false)
-        let fixturesURL = directories.package.appendingPathComponent("fixtures.json", isDirectory: false)
-
-        guard fm.fileExists(atPath: manifestURL.path) else {
-            return nil
-        }
-        guard try !Self.isSymbolicLink(at: directories.package),
-              try !Self.isSymbolicLink(at: manifestURL),
-              try !Self.isSymbolicLink(at: moduleURL),
-              try !Self.isSymbolicLink(at: fixturesURL)
-        else {
-            throw SiteCapabilityProblem(
-                "Capability '\(id.rawValue)' must not contain symbolic links."
-            )
-        }
-
-        let manifestData = try Data(contentsOf: manifestURL)
-        let moduleData = try Data(contentsOf: moduleURL)
-        let fixturesData = try Data(contentsOf: fixturesURL)
-
-        let decoder = JSONDecoder()
-        let manifest = try decoder.decode(CapabilityManifest.self, from: manifestData)
-        guard manifest.id == id else {
-            throw SiteCapabilityProblem(
-                "Capability manifest identifier '\(manifest.id)' does not match directory '\(id)'."
-            )
-        }
-        guard let moduleSource = String(data: moduleData, encoding: .utf8) else {
-            throw SiteCapabilityProblem("Capability '\(id)' project.js is not valid UTF-8.")
-        }
-        let fixtures = try decoder.decode([CapabilityFixture].self, from: fixturesData)
-        return try CapabilityPackage(
-            manifest: manifest,
-            moduleSource: moduleSource,
-            fixtures: fixtures,
-            source: .userInstalled
-        )
+        let root = try resolvedPackageDirectories(for: id).root
+        guard let directory = try CapabilityDirectory(root: root, id: id, writing: false) else { return nil }
+        return try localState(directory).package(id: id, bundled: builtInPackagesById[id])
     }
 
-    private func loadAllUserPackages() throws -> [CapabilityPackage] {
+    private static func matchesDomain(_ manifest: CapabilityManifest, filter: String) -> Bool {
+        manifest.id.domain == filter || manifest.allowedOrigins.contains { originMatchesDomain($0, filter: filter) }
+    }
+
+    /// An alias can use a different domain in its ID. Consult blocked files only
+    /// to report the original failure, never to select or execute a package.
+    private func blockedPackageMatches(_ id: CapabilityId, domain: String, root: URL) -> Bool {
+        if id.domain == domain { return true }
+        if let shipped = builtInPackagesById[id], Self.matchesDomain(shipped.manifest, filter: domain) { return true }
+        guard let directory = try? CapabilityDirectory(root: root, id: id, writing: false) else { return false }
+        if let bytes = try? directory.read(CapabilityDirectory.active),
+           let saved = try? JSONDecoder().decode(CapabilityRepair.Snapshot.self, from: bytes) {
+            switch saved.selection {
+            case .personal(let package), .repaired(let package, _):
+                return package.manifest.id == id && Self.matchesDomain(package.manifest, filter: domain)
+            case .restored: return false
+            }
+        }
+        guard let bytes = try? directory.read("manifest.json"),
+              let manifest = try? JSONDecoder().decode(CapabilityManifest.self, from: bytes), manifest.id == id
+        else { return false }
+        return Self.matchesDomain(manifest, filter: domain)
+    }
+
+    private func loadAllUserPackages(domain: String?) throws -> [CapabilityPackage] {
         let fm = FileManager.default
         let rootURL = capabilitiesRootURL.standardizedFileURL
         guard fm.fileExists(atPath: rootURL.path) else {
@@ -2177,8 +2360,11 @@ public actor SiteCapabilityStore {
                 else {
                     continue
                 }
-                if let package = try loadUserPackageIfPresent(id: id) {
-                    loaded.append(package)
+                do {
+                    if let package = try loadUserPackageIfPresent(id: id) { loaded.append(package) }
+                } catch {
+                    guard let domain, !domain.isEmpty, !blockedPackageMatches(id, domain: domain, root: rootURL)
+                    else { throw error }
                 }
             }
         }
@@ -2493,6 +2679,7 @@ public actor SiteCapabilityStore {
         let revisionDigest: String
         let profile: String
         let params: [String: JSONValue]
+        let expectedSubject: String?
         let attachments: [CapabilityAttachmentDigest]?
     }
 
@@ -2501,6 +2688,7 @@ public actor SiteCapabilityStore {
         revisionDigest: String,
         profile: String,
         params: [String: JSONValue],
+        expectedSubject: String? = nil,
         attachments: [CapabilityAttachmentDigest] = []
     ) throws -> String {
         let payload = RequestSignaturePayload(
@@ -2508,6 +2696,7 @@ public actor SiteCapabilityStore {
             revisionDigest: revisionDigest,
             profile: profile,
             params: params,
+            expectedSubject: expectedSubject,
             attachments: attachments.isEmpty ? nil : attachments
         )
         let encoder = JSONEncoder()
@@ -2659,7 +2848,7 @@ public actor SiteCapabilityStore {
         return host == filter || host.hasSuffix("." + filter)
     }
 
-    private nonisolated static func normalizeHandle(_ raw: String) -> String {
+    fileprivate nonisolated static func normalizeHandle(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.hasPrefix("@") {
             trimmed.removeFirst()
@@ -2669,12 +2858,13 @@ public actor SiteCapabilityStore {
 
     private nonisolated static func matchesExpectedSubject(
         expected: String,
-        snapshot: ViewerSubjectSnapshot
+        subject: String?,
+        handle: String?
     ) -> Bool {
         let trimmedExpected = expected.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedExpected.isEmpty else { return true }
+        guard !trimmedExpected.isEmpty else { return false }
 
-        if let subject = snapshot.subject?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let subject = subject?.trimmingCharacters(in: .whitespacesAndNewlines),
            !subject.isEmpty,
            trimmedExpected == subject
         {
@@ -2683,7 +2873,7 @@ public actor SiteCapabilityStore {
         let normalizedExpected = normalizeHandle(trimmedExpected)
         guard !normalizedExpected.isEmpty else { return false }
 
-        if let handle = snapshot.handle?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let handle = handle?.trimmingCharacters(in: .whitespacesAndNewlines),
            !handle.isEmpty,
            normalizeHandle(handle) == normalizedExpected
         {
@@ -2768,47 +2958,53 @@ public actor SiteCapabilityStore {
         return parts.joined(separator: " | ")
     }
 
+    /// New regression cases must exercise inputs that the live read can receive.
+    nonisolated static func validateRepairFixture(_ fixture: CapabilityFixture, for manifest: CapabilityManifest) throws {
+        let rungs = manifest.supportedRungs
+        let supported = switch fixture.mode {
+        case "project_dom": rungs.contains(.uiMacro)
+        case "project_network": rungs.contains(.networkTap) || rungs.contains(.warmFetch)
+        default: false
+        }
+        guard supported, !fixture.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SiteCapabilityProblem("Add a named project_dom or project_network fixture for a read that uses that mode.")
+        }
+        let resolved = try resolveParameters(manifest: manifest, supplied: fixture.params)
+        guard resolved == mergedFixtureParameters(manifest: manifest, supplied: fixture.params) else {
+            throw SiteCapabilityProblem("Use the parameter values the projector receives after normalization.")
+        }
+    }
+
     private nonisolated static func verifyFixtureOutput(
         mode: String,
         actual: JSONValue,
         expectedOutput: JSONValue,
         expectedInspectedCount: Int?
     ) -> (passed: Bool, detail: String?) {
-        if actual == expectedOutput {
-            if let expectedCount = expectedInspectedCount {
-                guard actual["inspectedCount"]?.intValue == Int64(expectedCount) else {
-                    let got = actual["inspectedCount"]?.intValue.map(String.init) ?? "nil"
-                    return (false, "Expected inspectedCount \(expectedCount), got \(got).")
-                }
-            }
-            return (true, nil)
+        if let expectedCount = expectedInspectedCount,
+           actual["inspectedCount"]?.intValue != Int64(expectedCount) {
+            let got = actual["inspectedCount"]?.intValue.map(String.init) ?? "nil"
+            return (false, "Expected inspectedCount \(expectedCount), got \(got).")
         }
 
         switch mode {
         case "project_network", "project_dom":
             if expectedOutput["ok"]?.boolValue == false {
-                return (false, "Negative projection fixture output did not match expectedOutput.")
-            }
-            guard actual["ok"]?.boolValue == true else {
-                let reason = actual["reason"]?.stringValue ?? "ok != true"
-                return (false, "Transform returned non-ok result (\(reason)).")
-            }
-            if let expectedCount = expectedInspectedCount {
-                guard actual["inspectedCount"]?.intValue == Int64(expectedCount) else {
-                    let got = actual["inspectedCount"]?.intValue.map(String.init) ?? "nil"
-                    return (false, "Expected inspectedCount \(expectedCount), got \(got).")
+                guard actual == expectedOutput else {
+                    return (false, "Negative projection fixture output did not match expectedOutput.")
                 }
-            } else if let countVal = actual["inspectedCount"] {
-                guard let count = countVal.intValue, count >= 0 else {
-                    return (false, "inspectedCount must be a non-negative integer.")
+            } else {
+                guard let projection = extractProjection(from: actual) else {
+                    return (false, "Return a successful projection with an output field and a valid inspectedCount.")
                 }
-            }
-            guard let outputField = actual["output"], outputField == expectedOutput else {
-                return (false, "Projected output did not match fixture expectedOutput.")
+                guard actual == expectedOutput || projection.output == expectedOutput else {
+                    return (false, "Projected output did not match fixture expectedOutput.")
+                }
             }
             return (true, nil)
 
         case "build_fetch", "verify_preflight", "verify_readback":
+            if actual == expectedOutput { return (true, nil) }
             if actual["ok"]?.boolValue == true {
                 if let nestedOutput = actual["output"], nestedOutput == expectedOutput {
                     return (true, nil)
@@ -3035,7 +3231,8 @@ public actor SiteCapabilityStore {
         }
 
         let output: JSONValue? = value["output"] ?? (value.objectValue != nil ? value : nil)
-        return (evidence, output)
+        // Codable decodes a top-level null in the optional receipt field as nil on replay.
+        return (evidence, output == .null ? nil : output)
     }
 }
 
@@ -3157,6 +3354,19 @@ extension BrowserHistoryStore {
         )
     }
 
+    fileprivate func capabilityRecoveryRecord(key: String) throws -> (signature: String, receipt: CapabilityReceipt)? {
+        try db().rows("SELECT signature, receipt_json FROM site_capability_receipts WHERE key=?", [.text(key)]) {
+            ($0.string(0), try Self.decodeCapabilityReceipt($0.string(1)))
+        }.first
+    }
+
+    func releaseUnstartedRead(key: String, signature: String) throws {
+        try db().run(
+            "DELETE FROM site_capability_receipts WHERE key=? AND signature=? AND state='running'",
+            [.text(key), .text(signature)]
+        )
+    }
+
     func lookupCapabilityReceipt(
         key: String,
         signature: String
@@ -3250,10 +3460,10 @@ extension BrowserHistoryStore {
     }
 
     func finishCapabilityRead(
-        key: String,
-        signature: String,
-        receipt: CapabilityReceipt
+        _ receipt: CapabilityReceipt, signature: String, permit: CapabilityPermit, nowMs: UInt64
     ) throws -> CapabilityReceipt {
+        try reserveStop(permit, outcome: .classify(receipt), retryAfterMs: receipt.retryAfterMs, nowMs: nowMs)
+        let key = receipt.key
         let db = try db()
         let encoded = try Self.encodeCapabilityReceipt(receipt)
         return try db.transaction {
@@ -3396,7 +3606,7 @@ extension BrowserHistoryStore {
         }
     }
 
-    func loadCapabilityWrite(planId: UUID) throws -> StoredCapabilityWriteRecord {
+    func loadCapabilityWrite(planId: UUID, forDispatch: Bool = false) throws -> StoredCapabilityWriteRecord {
         let db = try db()
         return try db.transaction {
             let row = try db.rows(
@@ -3484,7 +3694,15 @@ extension BrowserHistoryStore {
                     "Write plan '\(planId.uuidString)' is missing from the Engram write ledger."
                 )
             }
+            // Avoid contacting the provider or asking for approval for a blocked plan.
+            // beginDispatch checks again in the transaction that records the write.
+            if forDispatch, ledgerPhase == .prepared, ledger.hasUnresolvedWrite(in: scope) {
+                throw Self.mapLedgerError(EngramLedgerError.unresolvedWrite, planId: planId, scope: scope, db: db)
+            }
             let receipt = try Self.decodeCapabilityReceipt(row.receiptJSON)
+            if forDispatch, ledgerPhase == .prepared {
+                try Self.refusePendingViewerWrite(in: db, scope: scope, handle: receipt.handle)
+            }
 
             return StoredCapabilityWriteRecord(
                 capabilityId: capabilityId,
@@ -3582,6 +3800,27 @@ extension BrowserHistoryStore {
         }
     }
 
+    /// A different sign-in can change the cookie-derived subject. A matching
+    /// verified handle may only block a duplicate. It never authorizes a write
+    /// or releases a pending one in place of the original subject.
+    private static func refusePendingViewerWrite(
+        in db: HistorySQLite, scope: EngramWriteScope, handle: String?
+    ) throws {
+        let viewer = SiteCapabilityStore.normalizeHandle(handle ?? "")
+        guard !viewer.isEmpty else { return }
+        let blocked = try db.rows("""
+            SELECT w.plan_id, r.receipt_json
+            FROM site_capability_writes w JOIN site_capability_receipts r ON r.key=w.receipt_key
+            WHERE w.origin=? AND w.capability=? AND w.subject<>? AND w.phase IN ('dispatched','indeterminate')
+            """, [.text(scope.origin), .text(scope.capability), .text(scope.subject)]) { row -> String? in
+                let receipt = try Self.decodeCapabilityReceipt(row.string(1))
+                return SiteCapabilityStore.normalizeHandle(receipt.handle ?? "") == viewer ? row.string(0) : nil
+            }
+        if let id = blocked.compactMap({ $0 }).first {
+            throw SiteCapabilityProblem("The same viewer has a pending write. Reconcile plan '\(id)' in its original profile.")
+        }
+    }
+
     func beginCapabilityWriteDispatch(
         plan: EngramWritePlan,
         liveScope: EngramWriteScope,
@@ -3593,6 +3832,7 @@ extension BrowserHistoryStore {
         let encodedReceipt = try Self.encodeCapabilityReceipt(preDispatchReceipt)
 
         try db.transaction {
+            try Self.refusePendingViewerWrite(in: db, scope: liveScope, handle: preDispatchReceipt.handle)
             var ledger = try Self.loadEngramLedger(db)
             do {
                 try ledger.approve(plan, now: nowMs)
@@ -3624,12 +3864,14 @@ extension BrowserHistoryStore {
     }
 
     func reconcileCapabilityWrite(
+        permit: CapabilityPermit,
         plan: EngramWritePlan,
         liveScope: EngramWriteScope,
         evidence: EngramReadback,
         receipt: CapabilityReceipt,
         nowMs: UInt64
     ) throws -> CapabilityReceipt {
+        try reserveStop(permit, outcome: .classify(receipt), retryAfterMs: receipt.retryAfterMs, nowMs: nowMs)
         let db = try db()
         let timestamp = Int64(min(nowMs, UInt64(Int64.max)))
         let encodedReceipt = try Self.encodeCapabilityReceipt(receipt)

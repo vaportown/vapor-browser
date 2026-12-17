@@ -141,7 +141,10 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
   if (raw.searchInputFound === false) {
     return { ok: false, reason: 'Invite dialog search input was not found for query filtering.' };
   }
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  if (!Array.isArray(raw.items)) {
+    return { ok: false, reason: 'linkedin_invitees_dom_unavailable' };
+  }
+  const rawItems = raw.items;
   const items = rawItems.slice(0, maxItems).map((it) => ({
     profileId: String((it && it.profileId) || '').trim(),
     checkboxId: String((it && it.checkboxId) || '').trim(),
@@ -152,6 +155,9 @@ function pathMatchesLinkedInThread(pathname, threadId, companyId) {
     statusLabel: String((it && it.statusLabel) || '').trim()
   })).filter((it) => it.profileId);
 
+  if (rawItems.length && !items.length) {
+    return { ok: false, reason: 'linkedin_invitees_dom_unavailable' };
+  }
   return {
     ok: true,
     inspectedCount: items.length,

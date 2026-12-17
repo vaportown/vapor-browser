@@ -62,61 +62,40 @@ export function transform(envelope) {
     const posts = Array.isArray(params.posts) ? params.posts : [];
     const postCount = posts.length;
     const composerError = String(dom.composerError || '').trim();
-    const toastStatusUrl = String(dom.toastStatusUrl || '').trim();
-    const matchingPermalink = String(dom.matchingPermalink || '').trim();
-    const matchingArticleId = String(dom.matchingArticleId || '').trim();
     const toastText = String(dom.toastText || '').trim();
+    const sent = /^your posts were sent(?:[.!]?\s+view(?: posts?)?)?[.!]?$/i.test(toastText);
+    const viewer = String(dom.viewerHandle || '').trim().toLowerCase();
+    const status = sent && String(dom.toastStatusUrl || '').match(/^https:\/\/x\.com\/([A-Za-z0-9_]{1,30})\/status\/(\d+)(?:[/?#]|$)/i);
     const modalStillOpen = dom.modalStillOpen === true;
 
     if (composerError) {
-      if (!modalStillOpen && (toastStatusUrl || matchingArticleId)) {
-        return {
-          status: 'unknown',
-          output: null,
-          reason: 'Conflicting signals after thread dispatch: error toast "' + composerError + '" alongside a post match.'
-        };
+      // A transport error can arrive after the server accepted a thread.
+      const duplicate = /^Whoops[!.]? You already said that[.!]?$/i;
+      if (modalStillOpen && !dom.toastStatusUrl && duplicate.test(composerError) && (!toastText || duplicate.test(toastText))) {
+        return { status: 'absent', output: null, reason: 'X rejected the thread: ' + composerError };
       }
-      return {
-        status: 'absent',
-        output: null,
-        reason: 'X rejected the thread: ' + composerError
-      };
+      return { status: 'unknown', output: null, reason: 'X could not confirm thread submission. ' + composerError };
     }
 
     if (modalStillOpen) {
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
         reason: 'X thread composer modal remained open after clicking Post all.'
       };
     }
 
-    const statusUrl = toastStatusUrl || matchingPermalink || '';
-    const idFromUrl = (() => {
-      const m = statusUrl.match(/\/status\/(\d+)/);
-      return m ? m[1] : matchingArticleId;
-    })();
-
-    if (statusUrl || matchingArticleId) {
-      return {
-        status: 'applied',
-        output: {
-          postCount,
-          tweetId: idFromUrl || null,
-          permalink: statusUrl || null,
-          toastText: toastText || null
-        }
-      };
+    if (status && viewer && status[1].toLowerCase() !== viewer) {
+      return { status: 'unknown', output: null, reason: 'The confirmation link belongs to another X profile.' };
     }
-
-    if (/\byour posts? (?:was|were) sent\b/i.test(toastText)) {
+    if (dom.modalStillOpen === false && sent) {
       return {
         status: 'applied',
         output: {
           postCount,
-          tweetId: null,
-          permalink: null,
-          toastText
+          tweetId: status ? status[2] : null,
+          permalink: status ? 'https://x.com/' + status[1] + '/status/' + status[2] : null,
+          toastText: toastText || null
         }
       };
     }
@@ -124,7 +103,7 @@ export function transform(envelope) {
     return {
       status: 'unknown',
       output: null,
-      reason: 'X thread composer closed, but neither a confirmation toast nor a matching timeline post was observed.'
+      reason: 'X did not confirm publishing the thread.'
     };
   }
 

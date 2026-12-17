@@ -62,5 +62,20 @@
       "modalFound": false,
       "pageMatchesCompany": true
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "linkedin_invitees_dom_unavailable"
+    },
+    "mode": "project_dom",
+    "name": "missing_invitees",
+    "params": {
+      "companyId": "1000001"
+    },
+    "rawPayload": {
+      "modalFound": true,
+      "pageMatchesCompany": true
+    }
   }
 ]

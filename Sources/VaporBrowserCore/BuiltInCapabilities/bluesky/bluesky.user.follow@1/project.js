@@ -106,9 +106,9 @@ export function transform(envelope) {
         };
       }
       return {
-        status: "absent",
+        status: "unknown",
         output: null,
-        reason: "Bluesky rejected " + action + ": " + errorToast
+        reason: "Bluesky could not confirm " + action + ". " + errorToast
       };
     }
     if (applied) {

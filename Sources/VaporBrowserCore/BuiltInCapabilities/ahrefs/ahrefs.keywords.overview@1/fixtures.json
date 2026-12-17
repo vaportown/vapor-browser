@@ -254,5 +254,51 @@
       },
       "rows": []
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Ahrefs keywords container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "country": "us",
+      "maxRows": 25
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keKeywordsOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Keyword column header or overview card not found in Ahrefs DOM."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_report_headers",
+    "params": {
+      "country": "us"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ]
+    }
   }
 ]

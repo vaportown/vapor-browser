@@ -312,7 +312,7 @@ function liUnwrapDom(payload) {
         u2 = included.find((inc) => inc && inc.$type === 'com.linkedin.voyager.feed.render.UpdateV2') || null;
       }
       const post = liExtractUpdateV2(u2, byUrn, wrapper, 0);
-      if (!post) continue;
+      if (!post || !postUrn || post.activityUrn !== postUrn) continue;
 
       const comments = [];
       const seenComment = Object.create(null);
@@ -349,7 +349,9 @@ function liUnwrapDom(payload) {
   if (mode === 'project_dom') {
     const payload = (envelope && envelope.payload) || {};
     const post = liNormalizeDomPost(payload.post);
-    if (!post) return { ok: false, inspectedCount: 0, output: { post: null, comments: [] } };
+    if (!post || !postUrn || post.activityUrn !== postUrn) {
+      return { ok: false, inspectedCount: 0, output: { post: null, comments: [] } };
+    }
     const rawComments = Array.isArray(payload.comments) ? payload.comments : [];
     const comments = [];
     for (const c of rawComments) {

@@ -93,14 +93,14 @@ export function transform(envelope) {
         };
       }
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
         reason: 'X Chat reported an error while attempting to ' + action + ' DM request ' + cid + ': ' + errorAlert
       };
     }
     if (dom.promptStillPresent === true) {
       return {
-        status: 'absent',
+        status: 'unknown',
         output: null,
         reason: 'Message request prompt remained visible after clicking ' + action + ' on conversation ' + cid + '.'
       };
@@ -145,7 +145,7 @@ export function transform(envelope) {
         reason: 'Request prompt disappeared after clicking delete on ' + cid + ', but removal from the message requests list could not be confirmed.'
       };
     }
-    return { status: 'absent', output: null, reason: 'invalid_action' };
+    return { status: 'unknown', output: null, reason: 'invalid_action' };
   }
 
   return { ok: false, reason: 'unsupported_mode' };

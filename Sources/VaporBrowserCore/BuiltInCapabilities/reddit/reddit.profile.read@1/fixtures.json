@@ -110,5 +110,22 @@
       "pathname": "/user/ada_builder/",
       "signedOut": false
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Reddit profile and retry."
+    },
+    "mode": "project_dom",
+    "name": "wrong_profile_path",
+    "params": {
+      "handle": "ada_builder"
+    },
+    "rawPayload": {
+      "heading": "ada_builder",
+      "origin": "https://www.reddit.com",
+      "pathname": "/user/other/",
+      "signedOut": false
+    }
   }
 ]

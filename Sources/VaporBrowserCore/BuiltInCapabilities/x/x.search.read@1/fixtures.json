@@ -212,5 +212,107 @@
       "containerFound": true,
       "users": []
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X SearchTimeline container in network payload."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "maxItems": 10,
+      "query": "vapor browser",
+      "tab": "latest"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://x.com/i/api/graphql/srch1/SearchTimeline"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X post container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_post_in_visible_container",
+    "params": {
+      "query": "no_matches_xyz",
+      "tab": "top"
+    },
+    "rawPayload": {
+      "articles": [
+        {
+          "unrecognized": "layout"
+        }
+      ],
+      "containerFound": true
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "items": [
+        {
+          "avatarUrl": null,
+          "bannerUrl": null,
+          "bio": "",
+          "blueVerified": false,
+          "createdAt": "",
+          "followersCount": 0,
+          "followingCount": 0,
+          "handle": "ada_dev",
+          "id": null,
+          "location": null,
+          "mediaPostCount": 0,
+          "name": "Ada",
+          "permalink": "https://x.com/ada_dev",
+          "pinnedTweetId": null,
+          "postCount": 0,
+          "verified": false,
+          "website": null
+        }
+      ],
+      "query": "Ada",
+      "tab": "people"
+    },
+    "mode": "project_dom",
+    "name": "visible_person",
+    "params": {
+      "query": "Ada",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "users": [
+        {
+          "handle": "ada_dev",
+          "name": "Ada"
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing X search results container in DOM payload."
+    },
+    "mode": "project_dom",
+    "name": "missing_people",
+    "params": {
+      "query": "Ada",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "articles": [],
+      "containerFound": true
+    }
   }
 ]

@@ -372,13 +372,18 @@ function liUnwrapDom(payload) {
       return { ok: false, reason: 'Active LinkedIn tab is not on the requested company notifications page.' };
     }
     const containerFound = payload.containerFound === true;
-    const rawItems = Array.isArray(payload.items) ? payload.items : [];
+    if (!Array.isArray(payload.items)) {
+      return { ok: false, reason: 'linkedin_notifications_dom_unavailable' };
+    }
+    const rawItems = payload.items;
     const items = [];
+    let recognized = false;
     const seenDom = Object.create(null);
     for (const raw of rawItems) {
       if (!raw || typeof raw !== 'object') continue;
       const headline = liClean(raw.headline || raw.text);
       if (!headline) continue;
+      recognized = true;
       const isRead = Boolean(raw.read === true);
       if (unreadOnly && isRead) continue;
       const dkey = liClean(raw.entityUrn || raw.activityUrn || raw.url || '') + '|' + headline.slice(0, 80);
@@ -396,6 +401,9 @@ function liUnwrapDom(payload) {
       if (companyId) entry.companyId = companyId;
       items.push(entry);
       if (items.length >= maxItems) break;
+    }
+    if (rawItems.length && !recognized) {
+      return { ok: false, reason: 'linkedin_notifications_dom_unavailable' };
     }
     const out = companyId ? { companyId, tab, items } : { items };
     return { ok: items.length > 0 || (containerFound && (unreadOnly || Boolean(companyId))), inspectedCount: items.length, output: out };

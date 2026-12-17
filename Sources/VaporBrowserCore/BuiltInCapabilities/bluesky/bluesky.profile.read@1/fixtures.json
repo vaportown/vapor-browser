@@ -105,5 +105,42 @@
       "url": "https://bsky.app/profile/ada.bsky.social",
       "viewerFollowing": false
     }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing matching Bluesky getProfile XRPC response for ada.bsky.social."
+    },
+    "mode": "project_network",
+    "name": "unrecognized_response_body",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "changed": []
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=ada.bsky.social"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky tab pathname does not match requested profile ada.bsky.social."
+    },
+    "mode": "project_dom",
+    "name": "profile_path_has_post_suffix",
+    "params": {
+      "handle": "ada.bsky.social"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "displayName": "Ada",
+      "pathname": "/profile/ada.bsky.social/post/3ktestpost0001"
+    }
   }
 ]

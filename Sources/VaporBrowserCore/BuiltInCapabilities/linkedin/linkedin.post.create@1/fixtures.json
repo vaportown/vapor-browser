@@ -58,10 +58,10 @@
     "expectedOutput": {
       "output": null,
       "reason": "Something went wrong. Please try again.",
-      "status": "absent"
+      "status": "unknown"
     },
     "mode": "verify_readback",
-    "name": "readback_absent_on_error_alert_with_composer_open",
+    "name": "readback_unknown_on_error_alert_with_composer_open",
     "params": {
       "text": "Sharing our engineering update."
     },
@@ -70,6 +70,42 @@
         "composerOpen": true,
         "errorAlert": "Something went wrong. Please try again.",
         "successToast": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "closed_without_confirmation",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": false,
+        "successToast": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "LinkedIn did not confirm the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "confirmation_with_dialog_open",
+    "params": {
+      "text": "Sharing our engineering update."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerOpen": true,
+        "successToast": true
       }
     }
   }

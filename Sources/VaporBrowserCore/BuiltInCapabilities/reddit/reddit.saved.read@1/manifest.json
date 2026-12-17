@@ -28,7 +28,9 @@
   "subjectProbe": {
     "handleAttribute": "href",
     "handleSelector": "body:has(shreddit-app[logged-in-user-id^=\"t2_\"]:not([logged-in-user-id=\"t2_\"], [user-logged-in=\"false\"])) a[href^=\"/user/\"]:is([href$=\"/dashboard/\"], [href$=\"/performance/\"], [href$=\"/dashboard\"], [href$=\"/performance\"]):not(shreddit-post *, shreddit-comment *, article *, [role=\"dialog\"] *)",
-    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]",
+    "viewerIdAttribute": "logged-in-user-id",
+    "viewerIdSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])"
   },
   "summary": "Read the signed-in Reddit profile’s saved posts and comments."
 }

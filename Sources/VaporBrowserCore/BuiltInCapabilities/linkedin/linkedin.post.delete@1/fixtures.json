@@ -83,5 +83,25 @@
         "postStillPresent": false
       }
     }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Delete readback could not confirm post removal.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "navigation_without_confirmation",
+    "params": {
+      "postUrn": "urn:li:activity:7000000000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "deletedToast": false,
+        "navigatedAway": true,
+        "notFoundBanner": true,
+        "postStillPresent": false
+      }
+    }
   }
 ]

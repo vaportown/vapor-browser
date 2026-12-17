@@ -393,7 +393,7 @@ function walkInstructionEntries(instructions, state) {
     }
     if (Array.isArray(inst.moduleItems)) {
       for (const m of inst.moduleItems) {
-        entries.push({ content: m && m.item ? m.item : null });
+        entries.push({ content: m && m.item, promotedMetadata: m && m.promotedMetadata });
       }
     }
     for (const entry of entries) {
@@ -405,15 +405,16 @@ function walkInstructionEntries(instructions, state) {
       if (content.entryType === "TimelineTimelineCursor" || content.__typename === "TimelineTimelineCursor") {
         continue;
       }
+      const promoted = Boolean(entry.promotedMetadata || content.promotedMetadata);
       if (content.itemContent && typeof content.itemContent === "object") {
-        inspectItemContent(content.itemContent, Boolean(entry.promotedMetadata || content.promotedMetadata), state);
+        inspectItemContent(content.itemContent, promoted, state);
       }
       if (Array.isArray(content.items)) {
         for (const modItem of content.items) {
           const itemWrapper = modItem && modItem.item;
           const ic = itemWrapper && itemWrapper.itemContent;
           if (ic && typeof ic === "object") {
-            inspectItemContent(ic, Boolean(modItem.promotedMetadata || itemWrapper.promotedMetadata), state);
+            inspectItemContent(ic, promoted || Boolean(modItem.promotedMetadata || itemWrapper.promotedMetadata), state);
           }
         }
       }
@@ -432,14 +433,18 @@ function inspectItemContent(itemContent, parentPromoted, state) {
   if (parentPromoted || itemContent.promotedMetadata) return;
   const rawResult = itemContent.tweet_results && itemContent.tweet_results.result;
   const unwrapped = unwrapGraphQLTweetNode(rawResult);
-  if (!unwrapped) return;
+  if (!unwrapped) {
+    const node = rawResult && (rawResult.tweet || rawResult);
+    if (!node || !["TweetUnavailable", "TweetTombstone"].includes(node.__typename)) state.unreadableTweet = true;
+    return;
+  }
   if (state.seenIds.has(unwrapped.post.id)) return;
   state.seenIds.add(unwrapped.post.id);
   state.records.push(unwrapped);
 }
 
 function normalizeDomTweetSlice(payload) {
-  if (!payload || typeof payload !== "object" || payload.containerFound === false || !Array.isArray(payload.articles)) {
+  if (!payload || typeof payload !== "object" || payload.containerFound !== true || !Array.isArray(payload.articles)) {
     return { ok: false, reason: "Missing X post container in DOM payload." };
   }
   const seenIds = new Set();
@@ -520,6 +525,9 @@ function normalizeDomTweetSlice(payload) {
       inReplyToHandle: inReplyToHandleStr
     });
   }
+  if (!records.length && payload.articles.some((a) => !a || a.isPromoted !== true)) {
+    return { ok: false, reason: "Missing X post container in DOM payload." };
+  }
   return {
     ok: true,
     inspectedCount: payload.articles.length,
@@ -532,6 +540,18 @@ function findBookmarkInstructions(body) {
   const v1 = body && body.data && body.data.bookmark_timeline && body.data.bookmark_timeline.timeline;
   if (v1 && Array.isArray(v1.instructions)) return v1.instructions;
   return null;
+}
+
+function recognizesInstructions(instructions) {
+  const hasContent = (entry) => {
+    const c = entry && entry.content;
+    return c && (c.itemContent || Array.isArray(c.items) || c.cursorType || c.entryType === "TimelineTimelineCursor");
+  };
+  return !instructions.length || instructions.some((i) => i && (
+    i.type === "TimelineTerminateTimeline" || i.type === "TimelineClearCache" || hasContent(i.entry) ||
+    (Array.isArray(i.entries) && (!i.entries.length || i.entries.some(hasContent))) ||
+    (Array.isArray(i.moduleItems) && (!i.moduleItems.length || i.moduleItems.some((m) => m && m.item)))
+  ));
 }
 
 export function transform(envelope) {
@@ -547,7 +567,7 @@ export function transform(envelope) {
     const state = { inspectedCount: 0, seenIds: new Set(), records: [] };
     for (const body of bodies) {
       const instructions = findBookmarkInstructions(body);
-      if (instructions) {
+      if (instructions && recognizesInstructions(instructions)) {
         foundContainer = true;
         walkInstructionEntries(instructions, state);
       }
@@ -555,6 +575,7 @@ export function transform(envelope) {
     if (!foundContainer) {
       return { ok: false, reason: "Missing X bookmarks instructions container in network payload." };
     }
+    if (state.unreadableTweet && !state.records.length) return { ok: false, reason: "X returned posts in an unrecognized format." };
     return {
       ok: true,
       inspectedCount: state.inspectedCount,

@@ -156,7 +156,8 @@ enum WebKitNetworkTap {
                 method: method.uppercased(),
                 status: status,
                 mimeType: mimeType,
-                responseBody: responseBody
+                responseBody: responseBody,
+                retryAfterMs: CapabilityHTTPStop.delay(body["retryAfter"] as? String)
             )
             owner.networkTapExchanges.append(exchange)
             if owner.networkTapExchanges.count > WebKitNetworkTap.maxRingEntries {
@@ -242,6 +243,17 @@ enum WebKitNetworkTap {
           && aParts[aParts.length - 2] === bParts[bParts.length - 2];
       };
 
+      // Record a refusal even if the response is empty, HTML, or too large.
+      // The page receives its response unchanged. Only the retry delay survives the handoff.
+      const refused = (url, method, status, header) => {
+        if (status !== 401 && status !== 403 && status !== 408 && status !== 429 &&
+            !(status >= 500 && status < 600)) return false;
+        const retryAfter = header() || '';
+        postTap({url, method, status, mimeType: '', responseBody: 'null',
+          retryAfter: retryAfter.length <= 80 ? retryAfter : ''});
+        return true;
+      };
+
       const resolveCandidateUrl = (input) => {
         if (location.protocol !== 'http:' && location.protocol !== 'https:') {
           return null;
@@ -318,6 +330,7 @@ enum WebKitNetworkTap {
                   if (!isSameSiteCandidate(parsedFinal)) return;
                   finalHref = parsedFinal.href;
                 }
+                if (refused(finalHref, method, res.status, () => res.headers?.get('retry-after'))) return;
                 const rawCt = (res.headers && typeof res.headers.get === 'function')
                   ? (res.headers.get('content-type') || '')
                   : '';
@@ -342,6 +355,7 @@ enum WebKitNetworkTap {
                       method,
                       status,
                       mimeType: rawCt || 'application/json',
+                      retryAfter: (res.headers?.get('retry-after') || '').slice(0, 81),
                       responseBody: cleanText
                     });
                   } catch (_) {}
@@ -384,7 +398,6 @@ enum WebKitNetworkTap {
                     const current = xhrMeta.get(this);
                     if (!current || !current.url) return;
                     const rt = this.responseType || '';
-                    if (rt !== '' && rt !== 'text' && rt !== 'json') return;
                     let finalHref = current.url;
                     if (this.responseURL) {
                       const parsedResp = new URL(this.responseURL, location.href);
@@ -394,6 +407,8 @@ enum WebKitNetworkTap {
                       const parsedReq = new URL(current.url, location.href);
                       if (!isSameSiteCandidate(parsedReq)) return;
                     }
+                    if (refused(finalHref, current.method || 'GET', this.status, () => this.getResponseHeader('retry-after'))) return;
+                    if (rt !== '' && rt !== 'text' && rt !== 'json') return;
                     const rawCt = (typeof this.getResponseHeader === 'function'
                       ? this.getResponseHeader('content-type')
                       : '') || '';
@@ -412,6 +427,7 @@ enum WebKitNetworkTap {
                       method: current.method || 'GET',
                       status: typeof this.status === 'number' ? this.status : 0,
                       mimeType: rawCt || 'application/json',
+                      retryAfter: (this.getResponseHeader('retry-after') || '').slice(0, 81),
                       responseBody: cleanText
                     });
                   } catch (_) {}
