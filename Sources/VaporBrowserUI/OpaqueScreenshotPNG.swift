@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Accelerate
+import Darwin
 import Foundation
 import ImageIO
 import os
@@ -71,6 +72,15 @@ package enum OpaqueScreenshotPNG {
         return value
     }
 
+    // These short-lived buffers are sized for uncompressed pixels even
+    // when the final PNG is small. Return their pages to the kernel after
+    // each capture instead of leaving them in the allocator's large cache.
+    private static func scratch(_ count: Int) -> Data? {
+        guard let bytes = mmap(nil, count, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0),
+              bytes != MAP_FAILED else { return nil }
+        return Data(bytesNoCopy: bytes, count: count, deallocator: .unmap)
+    }
+
     private static func filteredRGB(_ image: CGImage) -> Data? {
         let width = image.width
         let height = image.height
@@ -84,7 +94,7 @@ package enum OpaqueScreenshotPNG {
 
         // Leave one byte at the start of each scanline for its PNG filter.
         // Reserve the full vImage stride even after offsetting its destination.
-        var rows = Data(count: row * height + 1)
+        guard var rows = scratch(row * height + 1) else { return nil }
         let converted = rows.withUnsafeMutableBytes { buffer -> Bool in
             guard let base = buffer.bindMemory(to: UInt8.self).baseAddress else { return false }
             var input = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: start), height: vImagePixelCount(height),
@@ -129,7 +139,7 @@ package enum OpaqueScreenshotPNG {
             guard deflateInit2_(state, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
                                 ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
             defer { _ = deflateEnd(state) }
-            var data = Data(count: Int(deflateBound(state, UInt(bytes.count))) + 32)
+            guard var data = scratch(Int(deflateBound(state, UInt(bytes.count))) + 32) else { return nil }
             let checksum = rows.withUnsafeBytes { source -> UInt? in
                 guard let first = source.bindMemory(to: UInt8.self).baseAddress else { return nil }
                 let start = first + bytes.lowerBound
@@ -148,8 +158,8 @@ package enum OpaqueScreenshotPNG {
                 return complete ? adler32(1, start, UInt32(bytes.count)) : nil
             }
             guard let checksum else { return nil }
-            data.count = Int(state.pointee.total_out)
-            return Strip(data: data, checksum: checksum, byteCount: bytes.count)
+            // Keep the mapping's original length for unmap.
+            return Strip(data: data.prefix(Int(state.pointee.total_out)), checksum: checksum, byteCount: bytes.count)
         }
     }
 }

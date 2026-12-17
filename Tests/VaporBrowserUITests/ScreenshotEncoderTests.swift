@@ -47,6 +47,31 @@ final class ScreenshotEncoderTests: XCTestCase {
         XCTAssertEqual(Data(bytes: try XCTUnwrap(decoded.data), count: before.count), before)
     }
 
+    func testSmallCompressedOutputsOutliveTheirLargeWorkBuffers() throws {
+        // Keep each result until all three sets of scratch mappings are gone.
+        let width = 521, height = 517
+        let colors: [UInt32] = [0xffff0000, 0xff00ff00, 0xff0000ff]
+        let images = try colors.map { color in
+            try autoreleasepool {
+                let source = try canvas(width, height)
+                let pixels = try XCTUnwrap(source.data).bindMemory(to: UInt32.self, capacity: width * height)
+                pixels.initialize(repeating: color, count: width * height)
+                let image = try XCTUnwrap(source.makeImage())
+                let size = CGSize(width: width, height: height)
+                return try XCTUnwrap(OpaqueScreenshotPNG.encode(image, pointSize: size))
+            }
+        }
+        for (color, data) in zip(colors, images) {
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            let result = try canvas(width, height)
+            result.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let bytes = try XCTUnwrap(result.data)
+            XCTAssertEqual(bytes.load(as: UInt32.self), color)
+            XCTAssertEqual(bytes.load(fromByteOffset: 4 * (width * height - 1), as: UInt32.self), color)
+        }
+    }
+
     func testTransparentLastPixelAndOtherColorSpacesUseImageIO() async throws {
         let side = 513
         let size = CGSize(width: side, height: side)
