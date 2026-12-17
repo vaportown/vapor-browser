@@ -54,6 +54,8 @@ final class SimulationTests: XCTestCase {
 
         for step in 0..<steps {
             let openTabs = ledger.listTabs()
+            let countBefore = ledger.trace.count
+            var expectedEvents = 1
             let op = rng.nextInt(upperBound: 100)
 
             if openTabs.isEmpty || op < 20 {
@@ -110,7 +112,9 @@ final class SimulationTests: XCTestCase {
                 }
             } else if op < 78 {
                 // Attempt action on a previously observed handle (could be fresh, stale epoch, or closed tab).
-                if !handles.isEmpty {
+                if handles.isEmpty {
+                    expectedEvents = 0
+                } else {
                     let h = handles[rng.nextInt(upperBound: handles.count)]
                     let isCurrentlyOpen = ledger.tab(for: h.tabId) != nil
                     let currentEpoch = ledger.tab(for: h.tabId)?.epoch
@@ -152,7 +156,9 @@ final class SimulationTests: XCTestCase {
                     try ledger.validateAction(tabId: target.tabId, ref: "@e999", expectedEpoch: target.epoch)
                 )
             } else {
-                // Close an open tab, then verify closed tab rejects navigate/snapshot/action.
+                // Close and rejected action each emit a record. Failed navigation
+                // and snapshot calls exit before recording a state change.
+                expectedEvents = 2
                 let target = openTabs[rng.nextInt(upperBound: openTabs.count)]
                 do {
                     _ = try ledger.closeTab(tabId: target.tabId, expectedProfile: target.profile)
@@ -165,6 +171,10 @@ final class SimulationTests: XCTestCase {
                 XCTAssertThrowsError(try ledger.validateAction(tabId: target.tabId, ref: "@e1", expectedEpoch: target.epoch))
             }
 
+            XCTAssertEqual(
+                ledger.trace.count - countBefore, expectedEvents,
+                "Wrong event count for seed \(seed), step \(step), op \(op)"
+            )
             // Assert all formal invariants after EVERY step.
             let violations = ledger.checkInvariants()
             XCTAssertTrue(

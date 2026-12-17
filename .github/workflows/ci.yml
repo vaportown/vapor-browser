@@ -62,7 +62,7 @@ jobs:
           fi
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
-          DIFF="$(git diff --name-only "$BASE" "$HEAD")"
+          DIFF="$(git diff --no-renames --name-only "$BASE" "$HEAD")"
           echo "$DIFF" | grep -Eq '^(Sources/|Tests/|specs/validate_trace\.py$|Vendor/VaporTabLink|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|vlint\.journeys\.json$|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
           echo "$DIFF" | grep -Eq '^(specs/|Sources/|Tests/VaporBrowserCoreTests/SimulationTests\.swift$|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
 
