@@ -562,8 +562,8 @@
         {
           "path": "Sources/VaporBrowser/McpStdio.swift",
           "range": {
-            "start": "request.httpMethod = \"POST\"",
-            "end": "request.httpBody = localScreenshot?.forwarded ?? requestData"
+            "start": "template.httpMethod = \"POST\"",
+            "end": "let (data, response) = try await session.data(for: request)"
           }
         },
         {
@@ -656,20 +656,26 @@
           }
         },
         {
-          "path": "Sources/VaporBrowser/McpStdio.swift",
-          "line": "let toolName = ToolOutputCap.extractToolName(from: requestData)"
+          "path": "Sources/VaporBrowserCore/McpStdioReads.swift",
+          "range": {
+            "start": "package var toolName: String? {",
+            "end": "let line = await reply(data, name)"
+          }
         },
         {
           "path": "Sources/VaporBrowser/McpStdio.swift",
-          "line": "writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))"
+          "line": "serve { [template] requestData, toolName in"
         },
         {
           "path": "Sources/VaporBrowser/McpStdio.swift",
-          "line": "let toolName = ToolOutputCap.extractToolName(from: original)"
+          "line": "serve { payload, _ in await dispatcher.handleJSON(payload) }"
         },
         {
           "path": "Sources/VaporBrowser/McpStdio.swift",
-          "line": "writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))"
+          "range": {
+            "start": "McpStdioReads.run(read: readRequest, reply: { original, name in",
+            "end": "}, write: writeStdoutLine)"
+          }
         },
         {
           "path": "Sources/VaporBrowser/main.swift",

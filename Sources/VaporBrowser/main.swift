@@ -2545,12 +2545,7 @@ case "mcp":
         finishCommand(0)
     } else {
         let daemonURL = flagValue("--url", in: subArgs) ?? defaultDaemonURL
-        let semaphore = DispatchSemaphore(value: 0)
-        Task.detached {
-            await McpStdio.runDaemonProxy(daemonURL: daemonURL)
-            semaphore.signal()
-        }
-        semaphore.wait()
+        McpStdio.runDaemonProxy(daemonURL: daemonURL)
         finishCommand(0)
     }
 
