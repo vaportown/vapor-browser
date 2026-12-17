@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.18
+
+- Browser cancels stalled requests in the built-in X and LinkedIn scripts. A timed-out check stops a write before confirmation. If the site may already have accepted it, Browser reports the outcome as unknown and leaves the write alone.
+
 ## 0.12.17
 
 - Browser asks WebKit to cancel an in-tab request after 15 seconds, freeing queued commands when a site stops responding. If the site may have accepted a write, Browser reports the outcome as unknown without submitting it again.
