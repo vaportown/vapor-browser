@@ -29,10 +29,12 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
 # create unique temporary stores and remove them at teardown. Keep the large
 # Reddit projection serial with bulk grading. Both launch time-limited workers
-# and the grader fills every available core.
+# and the grader fills every available core. The in-memory MCP tests use
+# the same process-local catalog for opRepair. The ledger tests use only
+# synthetic data and can run here while the larger history tests do I/O.
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
-    'RedditCapabilityTests',
+    'RedditCapabilityTests', 'McpDispatcherTests', 'EngramLedgerTests',
 )}
 # Setup owns a fresh home and each health test owns its database and lock files.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}

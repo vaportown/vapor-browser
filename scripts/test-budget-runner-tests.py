@@ -385,7 +385,7 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
             'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
-            'RedditCapabilityTests',
+            'RedditCapabilityTests', 'McpDispatcherTests', 'EngramLedgerTests',
         )]
         suites = ['SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
                   'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests']
