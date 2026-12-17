@@ -138,7 +138,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | runner.PRIVATE_CORE]
+                capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE]
                 (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.LEDGER_SIMULATION, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
@@ -374,8 +374,21 @@ class BudgetRunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.partition(runner.UI, incomplete)
 
+    def test_large_thread_projection_does_not_compete_with_bulk_fixture_grading(self):
+        # Both cases start QuickJS workers. The grader also fans out across cores.
+        grade = 'VaporBrowserCoreTests.BuiltInCapabilitiesTests/testEveryStarterPackagePassesOfflineFixtureGrading'
+        thread = 'VaporBrowserCoreTests.RedditCapabilityTests/testLargeThreadsStopAtACompleteCommentWithinTheOutputLimit'
+        groups = runner.INDEPENDENT_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE
+        cases = [CORE, runner.LEDGER_SIMULATION, grade, thread, *[f'{s}/testOther' for s in sorted(groups)]]
+        shards = runner.partition('VaporBrowserCoreTests', cases)
+        self.assertEqual(sum(grade in shard and thread in shard for shard in shards), 1)
+
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
-        suites = ['BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+        catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
+            'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+            'RedditCapabilityTests', 'McpDispatcherTests', 'EngramLedgerTests',
+        )]
+        suites = ['SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
                   'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests']
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
@@ -383,22 +396,28 @@ class BudgetRunnerTests(unittest.TestCase):
                  'VaporBrowserCoreTests.CapabilityHealthTests/testTwoIsolatedConnections']
         simulation = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
         trace = 'VaporBrowserCoreTests.SimulationTests/testSimulationDeterminismAndTraceExport'
-        cases = [CORE, *capability, *setup, simulation, trace, other]
+        cases = [CORE, *capability, *setup, simulation, trace, *catalog, other]
         shards = runner.partition('VaporBrowserCoreTests', cases)
-        self.assertEqual(shards, [[CORE, trace, other], capability, [*setup, simulation]])
+        self.assertEqual(shards, [[CORE, trace, other], capability, [*setup, simulation], catalog])
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
-        self.assertFalse(runner.verified_shards(cases, shards, results[:1]))
-        self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
-        self.assertFalse(runner.verified_shards(cases, shards, [results[0], (results[1][0], 1), results[2]]))
-        for mandatory in [*capability, *setup, simulation]:
+        self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
+        for index, (output, _) in enumerate(results):
+            failed = results.copy()
+            failed[index] = (output, 1)
+            self.assertFalse(runner.verified_shards(cases, shards, failed), index)
+            failed[index] = (self.shard_log(shards[index][1:], True), 0)
+            self.assertFalse(runner.verified_shards(cases, shards, failed), index)
+        for mandatory in [*capability, *setup, *catalog, simulation]:
             with self.assertRaises(ValueError, msg=mandatory):
                 runner.partition('VaporBrowserCoreTests', [case for case in cases if case != mandatory])
-        with patch.object(runner, 'PRIVATE_CORE', runner.PRIVATE_CORE | {'VaporBrowserCoreTests.SiteCapabilityTests'}):
-            with self.assertRaisesRegex(ValueError, 'Overlapping'):
-                runner.partition('VaporBrowserCoreTests', cases)
-        for missing in ([*capability, *setup, simulation], cases[2:], [CORE], [CORE, *capability, simulation],
-                        [CORE, *capability, *setup]):
+        for group, other_group in [('PRIVATE_CORE', 'INDEPENDENT_CORE'), ('CATALOG_CORE', 'PRIVATE_CORE'),
+                                   ('INDEPENDENT_CORE', 'CATALOG_CORE')]:
+            with patch.object(runner, group, getattr(runner, group) | getattr(runner, other_group)):
+                with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                    runner.partition('VaporBrowserCoreTests', cases)
+        for missing in ([*capability, *setup, *catalog, simulation], [CORE], [CORE, *capability, simulation],
+                        [CORE, *capability, *setup, *catalog]):
             with self.assertRaises(ValueError):
                 runner.partition('VaporBrowserCoreTests', missing)
         self.assertEqual(runner.partition('VaporBrowserRemoteViewTests', [VIEW]), [[VIEW]])
@@ -406,7 +425,8 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_timing_summary_reports_incomplete_case_without_printing_its_output(self):
         output = self.shard_log([UI], True, 0.273) + "Test Case '-[A.X pending]' started.\nPrivate message\n"
         self.assertEqual(runner.timing_summary(output), {
-            "completed": 1, "unfinished": ["A.X/pending"], "slowestMs": [(UI, 273)]
+            "completed": 1, "unfinished": ["A.X/pending"], "reportedTestSumMs": 273,
+            "slowestMs": [(UI, 273)]
         })
 
     def test_each_shard_and_combined_identities_must_match(self):

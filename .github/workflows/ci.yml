@@ -62,9 +62,9 @@ jobs:
           fi
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
-          DIFF="$(git diff --name-only "$BASE" "$HEAD")"
-          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|Vendor/VaporTabLink|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|vlint\.journeys\.json$|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
-          echo "$DIFF" | grep -Eq '^(specs/|Sources/|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
+          DIFF="$(git diff --no-renames --name-only "$BASE" "$HEAD")"
+          echo "$DIFF" | grep -Eq '^(Sources/|Tests/|specs/validate_trace\.py$|Vendor/VaporTabLink|PhonePasskeys/|Package\.(swift|resolved)|scripts/|skills/|mcpb/|budgets\.json|vlint\.journeys\.json$|\.github/workflows/ci\.yml)' && echo "swift=true" >> "$GITHUB_OUTPUT" || echo "swift=false" >> "$GITHUB_OUTPUT"
+          echo "$DIFF" | grep -Eq '^(specs/|Sources/|Tests/VaporBrowserCoreTests/SimulationTests\.swift$|\.github/workflows/ci\.yml)' && echo "tla=true" >> "$GITHUB_OUTPUT" || echo "tla=false" >> "$GITHUB_OUTPUT"
 
   macos:
     name: macOS (Swift build & test)
@@ -299,7 +299,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.local/share/tla2tools.jar
-          key: tla2tools-latest-v2
+          key: tla2tools-${{ hashFiles('specs/tla2tools.py') }}
       - name: Run TLA+ and trace checks
         run: bash specs/check.sh
       - name: Save cached tla2tools.jar
@@ -307,7 +307,7 @@ jobs:
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.local/share/tla2tools.jar
-          key: tla2tools-latest-v2
+          key: tla2tools-${{ hashFiles('specs/tla2tools.py') }}
 
   required:
     name: Required

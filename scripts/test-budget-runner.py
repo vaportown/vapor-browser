@@ -21,10 +21,20 @@ EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|ski
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
 # The offline capability suites use bundled input or UUID-named temporary
-# stores. Keep them together, apart from the browser database and service tests.
+# stores. Keep these fixtures apart from the database and service tests.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+    'SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
     'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests',
+)}
+# The catalog checks use bundled fixtures and fresh transforms. Repair tests
+# create unique temporary stores and remove them at teardown. Keep the large
+# Reddit projection serial with bulk grading. Both launch time-limited workers
+# and the grader fills every available core. The in-memory MCP tests use
+# the same process-local catalog for opRepair. The ledger tests use only
+# synthetic data and can run here while the larger history tests do I/O.
+CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
+    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+    'RedditCapabilityTests', 'McpDispatcherTests', 'EngramLedgerTests',
 )}
 # Setup owns a fresh home and each health test owns its database and lock files.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}
@@ -187,9 +197,10 @@ def bundle_for(active, module, package):
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
         suites = {case.partition('/')[0] for case in cases}
-        if INDEPENDENT_CORE & PRIVATE_CORE:
+        groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE)
+        assigned = set().union(*groups)
+        if len(assigned) != sum(map(len, groups)):
             raise ValueError('Overlapping core XCTest suites')
-        assigned = INDEPENDENT_CORE | PRIVATE_CORE
         missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
@@ -200,7 +211,8 @@ def partition(module, cases):
         original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        return [original, capability, private]
+        catalog = [case for case in cases if case.partition('/')[0] in CATALOG_CORE]
+        return [original, capability, private, catalog]
     if module != UI:
         return [cases]
     groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI)
@@ -305,7 +317,9 @@ def timing_summary(output):
             live.add(name)
         else:
             live.discard(name)
+    # A diagnostic only. The budget still includes startup and the last exit.
     return {'completed': len(elapsed), 'unfinished': sorted(live),
+            'reportedTestSumMs': round(sum(elapsed.values()) * 1000),
             'slowestMs': [(name, round(seconds * 1000)) for name, seconds in slow]}
 
 def per_test_fastest_sum(shards, runs):
