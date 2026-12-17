@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.14
+
+- Release the temporary pixel and compression buffers after each large opaque screenshot. Repeated captures of text and controls leave less memory in use.
+
 ## 0.12.13
 
 - Capture and save full-resolution screenshots faster in the CLI and MCP. Large, opaque sRGB captures compress in parallel and keep their original pixels and display scale.

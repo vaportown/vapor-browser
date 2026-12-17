@@ -139,7 +139,7 @@ class BudgetRunnerTests(unittest.TestCase):
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
                 capability = [f'{suite}/testFixture' for suite in runner.INDEPENDENT_CORE | {'VaporBrowserCoreTests.AgentSetupTests'}]
-                (package/'list.txt').write_text('\n'.join([CORE, *capability, *ui, view]))
+                (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.LEDGER_SIMULATION, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
@@ -311,7 +311,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', history)
         self.assertEqual(len(independent), 25)
-        self.assertEqual(len(windows), 3)
+        self.assertEqual(len(windows), 4)
+        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', windows)
         self.assertEqual(len(history), 10)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking', history)
         self.assertIn('VaporBrowserUITests.CookieSettingsTests/testContinuousCookieRowsAndRestoration', history)
@@ -367,15 +368,18 @@ class BudgetRunnerTests(unittest.TestCase):
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
         setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome']
-        cases = [CORE, *capability, *setup, other]
+        simulation = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
+        trace = 'VaporBrowserCoreTests.SimulationTests/testSimulationDeterminismAndTraceExport'
+        cases = [CORE, *capability, *setup, simulation, trace, other]
         shards = runner.partition('VaporBrowserCoreTests', cases)
-        self.assertEqual(shards, [[CORE, other], capability, setup])
+        self.assertEqual(shards, [[CORE, trace, other], capability, [*setup, simulation]])
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:1]))
         self.assertFalse(runner.verified_shards(cases, shards, [*results[:2], (results[2][0], 1)]))
         self.assertFalse(runner.verified_shards(cases, shards, [results[0], (results[1][0], 1), results[2]]))
-        for missing in (capability + setup, cases[2:], [CORE], [CORE, *capability]):
+        for missing in ([*capability, *setup, simulation], cases[2:], [CORE], [CORE, *capability, simulation],
+                        [CORE, *capability, *setup]):
             with self.assertRaises(ValueError):
                 runner.partition('VaporBrowserCoreTests', missing)
         self.assertEqual(runner.partition('VaporBrowserRemoteViewTests', [VIEW]), [[VIEW]])
