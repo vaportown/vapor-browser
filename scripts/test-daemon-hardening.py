@@ -54,6 +54,33 @@ def rpc(command):
     return json.loads(raw)
 
 
+def check_hidden_capture(tab):
+    """A hidden page can leave animation callbacks pending indefinitely."""
+    def evaluate(expression):
+        reply = rpc({"eval": {"tabId": tab, "expression": expression}})
+        assert reply["ok"], reply
+        return reply["data"]["value"]
+
+    def capture(annotate):
+        reply = rpc({"screenshot": {"tabId": tab, "annotate": annotate}})
+        assert reply["ok"] and reply["data"]["base64Data"]
+        return reply["data"]["base64Data"]
+
+    assert evaluate("""
+        document.body.innerHTML = '<button style="margin:40px">Open</button>';
+        window.requestedFrames = 0;
+        window.requestAnimationFrame = () => ++window.requestedFrames;
+        true
+    """)
+    snapshot = rpc({"snapshot": {"tabId": tab}})
+    assert snapshot["ok"] and snapshot["data"]["elements"]
+    plain = capture(False)
+    assert capture(True) != plain, "Badges missing from the annotated capture"
+    assert evaluate("window.requestedFrames") == 0, "Capture waited for the page's animation clock"
+    assert evaluate("document.getElementById('__vapor_annotate_overlay__') === null")
+    assert capture(False) == plain, "Badges left on the page"
+
+
 def raw_exchange(payload, timeout=10):
     with socket.create_connection(("127.0.0.1", port), timeout=timeout) as sock:
         sock.sendall(payload)
@@ -382,6 +409,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert bridged.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         print("PASS: the daemon never writes screenshot paths; the CLI --out and the MCP bridge save locally")
 
+        check_hidden_capture(tab)
+        print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
         rpc({"closeTab": {"tabId": tab}})
     except BaseException:
         log.flush()

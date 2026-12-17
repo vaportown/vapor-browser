@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.8
+
+- Annotated screenshots of hidden tabs appear sooner. Browser captures the updated page even when the tab has paused its animations.
+
 ## 0.12.7
 
 - Run `vapor-browser check-updates` to see which Browser version serves agent tabs. When the CLI and service versions differ, the command reports whether the service has an update waiting to install.

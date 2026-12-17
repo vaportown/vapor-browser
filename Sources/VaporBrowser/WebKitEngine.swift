@@ -1248,13 +1248,10 @@ public final class WebKitEngine: SessionBrowserEngine {
             if annotate {
                 _ = try await handle.webView.evaluateJavaScript(annotateOverlayJS)
                 do {
-                    _ = try? await handle.webView.callAsyncJavaScript(
-                        "await new Promise(r => { let done = false; const fin = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 100); }); return true;",
-                        arguments: [:],
-                        in: nil,
-                        contentWorld: .page
-                    )
                     let config = WKSnapshotConfiguration()
+                    // Hidden tabs can suspend the page's animation clock.
+                    // Ask WebKit to include the pending overlay in this capture.
+                    config.afterScreenUpdates = true
                     image = try await handle.webView.takeSnapshot(configuration: config)
                 } catch {
                     _ = try? await handle.webView.evaluateJavaScript(removeAnnotateOverlayJS)
