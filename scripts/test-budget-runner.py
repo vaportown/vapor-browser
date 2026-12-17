@@ -21,10 +21,16 @@ EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|ski
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
 # The offline capability suites use bundled input or UUID-named temporary
-# stores. Keep them together, apart from the browser database and service tests.
+# stores. Keep these fixtures apart from the database and service tests.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'SiteCapabilityTests', 'RedditCapabilityTests',
+    'SiteCapabilityTests', 'RedditCapabilityTests',
     'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests',
+)}
+# The catalog checks use bundled fixtures and fresh transforms. Repair tests
+# create unique temporary stores and remove them at teardown.
+CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
+    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+    'LinkedInWriteUncertaintyTests',
 )}
 # Setup owns a fresh home and each health test owns its database and lock files.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}
@@ -190,9 +196,10 @@ def bundle_for(active, module, package):
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
         suites = {case.partition('/')[0] for case in cases}
-        if INDEPENDENT_CORE & PRIVATE_CORE:
+        groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE)
+        assigned = set().union(*groups)
+        if len(assigned) != sum(map(len, groups)):
             raise ValueError('Overlapping core XCTest suites')
-        assigned = INDEPENDENT_CORE | PRIVATE_CORE
         missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
@@ -203,7 +210,8 @@ def partition(module, cases):
         original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        return [original, capability, private]
+        catalog = [case for case in cases if case.partition('/')[0] in CATALOG_CORE]
+        return [original, capability, private, catalog]
     if module != UI:
         return [cases]
     groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI)
