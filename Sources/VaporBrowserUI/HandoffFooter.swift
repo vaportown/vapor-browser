@@ -73,6 +73,9 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     let reactButton = BrowserActionButton(title: "Add React")
     var onReact: (() -> Void)?
     let phoneButton = BrowserActionButton(title: "iPhone")
+    let passkeyButton = BrowserActionButton(title: "Use passkey", variant: .accent)
+    private var passkeyOffer: (id: UUID, choice: CheckedContinuation<Bool, Never>)?
+    var onPasskeyOffersEnded: (() -> Void)?
     let cancelButton: BrowserActionButton
     let doneButton: BrowserActionButton
     private let statusDot = NSView()
@@ -93,8 +96,10 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         }
     }
 
+    var supportsPasskeyOffers: Bool { isHandoffActive || isBrowsing }
+
     var allowsNavigation: Bool {
-        (isHandoffActive || isBrowsing) && !isPicking && !isLinkEntryVisible && phoneStatus == nil && !navigationSuspended
+        supportsPasskeyOffers && !isPicking && !isLinkEntryVisible && phoneStatus == nil && !navigationSuspended
     }
 
     var canGoBack = false {
@@ -172,6 +177,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         openLinkButton.keyEquivalentModifierMask = [.command]
         openLinkButton.toolTip = "Open a link in this window, such as a sign-in link from an email (⌘L)"
         phoneButton.toolTip = "Pair your iPhone or share this tab"
+        passkeyButton.toolTip = "Review the site’s sign-in request and choose a passkey."
 
         cancelButton = BrowserActionButton(title: "Cancel")
         cancelButton.keyEquivalentModifierMask = []
@@ -197,6 +203,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             (openExternalButton, #selector(handleOpenExternalClick)),
             (openLinkButton, #selector(handleOpenLinkClick)),
             (phoneButton, #selector(handlePhoneClick)),
+            (passkeyButton, #selector(handlePasskeyClick)),
             (reactButton, #selector(handleReactClick)),
             (cancelButton, #selector(handleCancelClick)),
             (doneButton, #selector(handleDoneClick)),
@@ -211,7 +218,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkCloseButton,
-                     linkOpenButton, backButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton] as [NSView] {
+                     linkOpenButton, backButton, openExternalButton, phoneButton, passkeyButton, openLinkButton,
+                     reactButton, cancelButton, doneButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
         }
@@ -286,9 +294,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         if isLinkEntryVisible {
             return candidate(width: width, actions: actions, besideActions: true, textWidth: max(80, width - textX - Metrics.horizontalPadding))
         }
-        let below = candidate(width: width, actions: actions, besideActions: false,
-                              textWidth: max(80, width - textX - Metrics.horizontalPadding))
-        let besideWidth = width - textX - Metrics.horizontalPadding - actions - Metrics.columnGap
+        // Keep the passkey choice beside the instruction so it never displaces Cancel
+        // or Return to agent on a narrow handoff.
+        let offer = passkeyButton.isHidden ? 0 : passkeyButton.intrinsicContentSize.width + Metrics.columnGap
+        let textRoom = width - textX - Metrics.horizontalPadding - offer
+        let below = candidate(width: width, actions: actions, besideActions: false, textWidth: max(80, textRoom))
+        let besideWidth = textRoom - actions - Metrics.columnGap
         guard besideWidth >= (isPicking ? 510 : Metrics.minimumTextWidthBesideActions) else { return below }
         let beside = candidate(width: width, actions: actions, besideActions: true, textWidth: besideWidth)
         // Never take the shorter arrangement because it cuts text the other one shows whole.
@@ -311,6 +322,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         // Reserve the space for a path before the click. Changing the viewport
         // height could move the element between selection and review.
         let measured = block
+        if !passkeyButton.isHidden { block = max(block, Metrics.buttonHeight) }
         if isPicking, let font = noticeLabel.font {
             let column = ("M" as NSString).size(withAttributes: [.font: font]).width
             let lineCount = 1 + ceil(CGFloat(BrowserPickedElement.selectorLimit) * column / textWidth)
@@ -376,7 +388,15 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         place(hairline, NSRect(x: 0, y: 0, width: width, height: 1))
 
-        var topRegion = plan.actionsBesideText ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
+        var topRegion = plan.actionsBesideText || !passkeyButton.isHidden
+            ? max(plan.textBlockHeight, Metrics.buttonHeight) : plan.textBlockHeight
+        if !passkeyButton.isHidden {
+            place(passkeyButton, NSRect(
+                x: textX + plan.textWidth + Metrics.columnGap,
+                y: Metrics.verticalPadding + (topRegion - Metrics.buttonHeight) / 2,
+                width: passkeyButton.intrinsicContentSize.width, height: Metrics.buttonHeight
+            ))
+        }
         if isPicking {
             topRegion = plan.height - 2 * Metrics.verticalPadding
                 - (plan.actionsBesideText ? 0 : Metrics.stackGap + Metrics.buttonHeight)
@@ -524,6 +544,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public func finishHandoff(status: String) {
         isHandoffActive = false
         isBrowsing = false
+        onPasskeyOffersEnded?()
+        endPasskeyOffer()
         if isPicking {
             isPicking = false
             noticeLabel.maximumNumberOfLines = Self.maxNoticeLines
@@ -581,8 +603,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private func updateActions() {
         let editing = isLinkEntryVisible
         let sharing = phoneStatus != nil
-        let active = isHandoffActive && !editing && !sharing
-        let showNotice = active && !isPicking && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation))
+        let local = !editing && !sharing
+        let active = isHandoffActive && local
+        passkeyButton.isHidden = passkeyOffer == nil || !allowsNavigation
+        passkeyButton.isEnabled = !passkeyButton.isHidden
+        let showNotice = supportsPasskeyOffers && local && !isPicking && passkeyOffer == nil
+            && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation))
         if showNotice, let webAuthnNotice {
             let back = canGoBack && onBack != nil && allowsNavigation && webAuthnNotice == .frame
                 ? " Choose Back (⌘[) to return to the previous page." : ""
@@ -613,6 +639,49 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         for view in [linkField, linkCloseButton, linkOpenButton] as [NSView] { view.isHidden = !editing }
         let color = showNotice ? BrowserSurface.warning : isHandoffActive ? BrowserSurface.tint : BrowserSurface.muted
         statusDot.layer?.backgroundColor = color.cgColor
+    }
+
+    /// A conditional request can arrive before a person opens the tab. Wait without
+    /// inspecting saved keys or interrupting whatever the person is doing on the page.
+    func offerPasskey(id: UUID = UUID()) async throws {
+        guard supportsPasskeyOffers, !Task.isCancelled else { throw PasskeyError.abort }
+        guard passkeyOffer == nil else {
+            throw PasskeyError.notAllowed("Another passkey request is waiting.")
+        }
+        let selected = await withTaskCancellationHandler {
+            await withCheckedContinuation { (choice: CheckedContinuation<Bool, Never>) in
+                guard !Task.isCancelled else { choice.resume(returning: false); return }
+                // A valid request supersedes a refusal from an earlier frame.
+                webAuthnNotice = nil
+                embeddedSignIn = false
+                passkeyOffer = (id, choice)
+                updateActions()
+                contentChanged()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.endPasskeyOffer(id: id)
+            }
+        }
+        guard selected, !Task.isCancelled else { throw PasskeyError.abort }
+    }
+
+    func endPasskeyOffer(id: UUID? = nil, selected: Bool = false) {
+        guard let offer = passkeyOffer, id == nil || offer.id == id else { return }
+        passkeyOffer = nil
+        if selected {
+            // Another frame can fail while the person considers this offer.
+            webAuthnNotice = nil
+            embeddedSignIn = false
+        }
+        updateActions()
+        contentChanged()
+        offer.choice.resume(returning: selected)
+    }
+
+    @objc private func handlePasskeyClick() {
+        guard allowsNavigation, !passkeyButton.isHidden else { return }
+        endPasskeyOffer(selected: true)
     }
 
     // MARK: Open link

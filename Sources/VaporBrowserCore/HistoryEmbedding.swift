@@ -18,18 +18,26 @@ struct HistoryVector: Sendable {
 
     func cosine(_ other: Data) -> Double {
         guard bytes.count == other.count else { return 0 }
-        var dot = 0
-        var left = 0
-        var right = 0
-        for (a, b) in zip(bytes, other) {
-            let x = Int(Int8(bitPattern: a))
-            let y = Int(Int8(bitPattern: b))
-            dot += x * y
-            left += x * x
-            right += y * y
+        // Traversing two Data iterators dominates the work for hundreds
+        // of candidates. Borrow the bytes, including the offset of a slice.
+        return bytes.withUnsafeBytes { (a: UnsafeRawBufferPointer) in
+            other.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
+                var dot: Int32 = 0
+                var left: Int32 = 0
+                var right: Int32 = 0
+                // The initializer caps dimensions at 4096. Even 4096 * 128²
+                // fits in Int32, so the compiler can vectorize these sums.
+                for i in a.indices {
+                    let x = Int32(Int8(bitPattern: a[i]))
+                    let y = Int32(Int8(bitPattern: b[i]))
+                    dot &+= x &* y
+                    left &+= x &* x
+                    right &+= y &* y
+                }
+                guard left > 0, right > 0 else { return 0 }
+                return Double(dot) / sqrt(Double(left) * Double(right))
+            }
         }
-        guard left > 0, right > 0 else { return 0 }
-        return Double(dot) / sqrt(Double(left) * Double(right))
     }
 
     /// Four 8-bit locality-sensitive hash bands, from deterministic sparse random projections.

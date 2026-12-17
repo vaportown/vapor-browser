@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.0 tree, vlint 0.9.2 map and walk --all with Xcode ran both offscreen commands, 17 journeys and 74 steps. Matched the 54 distinct PNGs. Inspected the four handoff checkpoints, narrow and wide footer recovery and three synthetic embedded sign-in sheets. The loopback WebKit test checks rejection and interrupted delivery against view.browser.delegated-sign-in. All 24 runner tests passed.",
-    "fingerprint": "129d938748e225f433a3151ce58b12def112bd6c440bbb8686958d79693a8cf7"
+    "evidence": "On the 0.12.5 tree, vlint 0.9.2 map and walk --all ran both offscreen commands for 18 journeys and 80 steps. The 57 distinct images matched the map. Inspected the narrow and wide offers and the separate phone review. Verified support probes, handoff interruption, and an approved response with a simulated phone. The budget runner verified all captures in each native attempt.",
+    "fingerprint": "8dd6a96e6cee0c596e1bc60b4d97594b716f54dbfacf1e19cb70693a36b60889"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -46,6 +46,12 @@
     "date": "2026-12-17",
     "evidence": "I ran the current CLI output test on disposable snapshots and logs. Byte limits, JSON receipts, saved content, long titles, invalid or missing paths and failed writes after clear passed. The WebKit log handler clears before returning the entries. I also reproduced missing stdio replies for HTTP 503, 204 and 202, verified one error per request ID, kept the notification silent and received a final ping.",
     "fingerprint": "4b5f25c2a75ff0a1a082c60c471975164a258e2dff987293540410780d1bf440"
+  },
+  "browser.passkey-offer": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On the 0.12.5 tree, PasskeyBridgeTests and HandoffLayoutTests cover ordinary reuse, support probes, conditional requests, explicit review of one matching key, and a simulated phone. A hidden WebKit tab presented no sheet. After showing the tab, Use passkey opened a site review and the exchange waited for Use phone. A denied frame, a withdrawn grant, navigation, sharing, page abort, and returning control during approval prevented delivery. A valid offer superseded a rejected frame, stayed visible through a sibling refusal, and cleared the warning on approval. A session tab showed the missing-key notice and retained Hide. Disposable sites and a test signer only.",
+    "fingerprint": "3497390cc350a2dbc09a7afa750753ce8c1481cb949fd180d94fec7f921b3455"
   },
   "browser.platform": {
     "assessment": "supported",
@@ -80,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.0 tree, 38 AgentSetupTests and 10 SnapshotTests passed, including symlink, blocked file, migration and idempotence cases. Compared the bundled skill, the installed bytes and 0.11.1 digest 8f9459f00c77. Replayed setup-agents for all three harnesses in disposable default and custom homes. Verified preview, previous-version replacement, marked blocks, always_on and removal. Edited skills and both names, inodes, link counts and contents of hard links to a legacy file and an unrelated file survived.",
-    "fingerprint": "f20133b2659940862ec78ccc59a2eedb2c1cb6f58204c58ddea2aa93ff35ddc9"
+    "evidence": "On the 0.12.5 tree, 38 AgentSetupTests and 10 SnapshotTests passed. The packaged skill matches SKILL.md. Disposable custom and default homes for Claude Code, Codex, and Antigravity preserved local edits and linked files through previews, upgrade from the 0.12.4 skill, installation, and removal. The skill distinguishes conditional sign-in from tab sharing.",
+    "fingerprint": "9a848f8ffcbae285da002e18d29f8211e093afa8f5a2e27b6c261a4f59f140b6"
   },
   "browser.tab-limits": {
     "assessment": "supported",

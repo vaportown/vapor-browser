@@ -597,6 +597,86 @@
       ],
       "review": "Run McpDispatcherTests and compare the canonical tools/list names and count with the README table and FAQ. Verify each transport with synthetic tabs."
     },
+    "browser.passkey-offer": {
+      "maxAgeDays": 180,
+      "statement": "In an agent tab, a conditional passkey request can offer Use passkey. A support check cannot show it. Selecting the offer requires separate approval, even for one matching local key. Returning the tab cancels the request.",
+      "sources": [
+        {
+          "path": "Sources/VaporBrowserCore/PasskeyScript.swift",
+          "range": {
+            "start": "const getCredential = function get(options) {",
+            "end": "conditionalCreate: false, conditionalGet: answer?.conditional === true,"
+          },
+          "url": "https://www.w3.org/TR/credential-management-1/#dom-credentialmediationrequirement-conditional"
+        },
+        {
+          "path": "Sources/VaporBrowser/WebKitEngine.swift",
+          "line": "passkeyBridge.handoffFooter = footerView"
+        },
+        {
+          "path": "Sources/VaporBrowserUI/PasskeyBridge.swift",
+          "range": {
+            "start": "package weak var handoffFooter: HandoffFooterView? {",
+            "end": "package var phonePasskeys: (any PhonePasskeySession)?"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserUI/PasskeyBridge.swift",
+          "range": {
+            "start": "public func userContentController(",
+            "end": "private func register("
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserUI/PasskeyBridge.swift",
+          "range": {
+            "start": "private func get(",
+            "end": "func validateRelatedOriginIfNeeded("
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserCore/PasskeyAuthenticator.swift",
+          "range": {
+            "start": "public func authenticate(",
+            "end": "let secret: PasskeySecret?"
+          }
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffFooter.swift",
+          "line": "let passkeyButton = BrowserActionButton(title: \"Use passkey\", variant: .accent)"
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffFooter.swift",
+          "range": {
+            "start": "public func finishHandoff(status: String) {",
+            "end": "// MARK: Open link"
+          }
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "A regular sign-in needs no click",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
+          "quote": "**Use passkey** appears in the tab",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "A regular request can use one matching passkey",
+          "context": "line"
+        },
+        {
+          "path": "skills/vapor-browser/SKILL.md",
+          "quote": "A conditional request needs approval",
+          "context": "line"
+        }
+      ],
+      "review": "Replay review-passkey-offer. Compare ordinary and conditional requests for the same local key, the phone review, a denied frame, and returning control during approval. Use synthetic WebKit pages."
+    },
     "browser.journeys": {
       "maxAgeDays": 180,
       "statement": "The documented vlint journeys replay the browser tests with offscreen fixtures.",
@@ -617,6 +697,7 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/choose-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/use-phone-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/approve-embedded-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/review-passkey-offer/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/teach-workflow/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {
           "path": "scripts/test-budget-runner.py",
@@ -641,7 +722,7 @@
           }
         }
       ],
-      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "approve-embedded-passkey", "point-to-an-element", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
+      "mentions": ["vlint map --summary", "vlint walk --all", "inspect-site-cookies", "complete-browser-handoff", "approve-embedded-passkey", "review-passkey-offer", "point-to-an-element", "confirm-workflow-step", "browse-from-address", "attach-a-file", "browse-session-history", "`vlint` visual journeys", "`vlint.journeys.json`"],
       "review": "Use the pinned vlint map and walk commands with full Xcode. Verify the desktop and handoff commands for every journey, compare the expected images with fresh files under .vlint, and check the spec bindings. Keep native windows offscreen."
     },
     "browser.output": {

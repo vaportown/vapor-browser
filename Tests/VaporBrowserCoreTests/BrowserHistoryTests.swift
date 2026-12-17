@@ -328,6 +328,29 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(indexed, ["Page 1"])
     }
 
+    func testCosinePreservesSignedScoresForSlicesAndMaximumDimensions() throws {
+        for width in [1, 7, 31, 512, 4096] {
+            let values = (0..<width).map { $0.isMultiple(of: 3) ? -1.0 : 1.0 }
+            let vector = try XCTUnwrap(HistoryVector(model: "fixture", values: values))
+            let data = Data([1, 2, 3] + (0..<width).map { UInt8(truncatingIfNeeded: $0 * 131 + 128) })
+            let slice = data.dropFirst(3)
+            var dot = 0, left = 0, right = 0
+            for (a, b) in zip(vector.bytes, slice) {
+                let x = Int(Int8(bitPattern: a)), y = Int(Int8(bitPattern: b))
+                dot += x * y
+                left += x * x
+                right += y * y
+            }
+            let expected = Double(dot) / sqrt(Double(left) * Double(right))
+            XCTAssertEqual(vector.cosine(slice).bitPattern, expected.bitPattern)
+            XCTAssertEqual(vector.cosine(vector.bytes), 1)
+            XCTAssertEqual(vector.cosine(Data(count: width)), 0)
+            XCTAssertEqual(vector.cosine(data), 0)
+        }
+        let longest = try XCTUnwrap(HistoryVector(model: "fixture", values: Array(repeating: 1, count: 4096)))
+        XCTAssertEqual(longest.cosine(Data(repeating: 128, count: 4096)), -1)
+    }
+
     func testPersistedQuantizedSemanticSearchAndModelIsolation() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -12,12 +12,16 @@ import XCTest
 /// Stands in for the person: approves every creation without a sheet, picks the first passkey.
 private final class ApprovingPresence: PasskeyPresence, @unchecked Sendable {
     private(set) var confirmations: [PasskeyCreationRequest] = []
+    private(set) var signIns: [PasskeySignInRequest] = []
     func personCanRespond() async -> Bool { true }
     func confirmCreation(_ request: PasskeyCreationRequest) async -> Bool {
         confirmations.append(request)
         return true
     }
-    func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool { true }
+    func confirmSignIn(_ request: PasskeySignInRequest) async -> Bool {
+        signIns.append(request)
+        return true
+    }
     func chooseCredential(_ candidates: [PasskeyRecord], origin: String) async -> Int? { 0 }
 }
 
@@ -241,6 +245,272 @@ final class PasskeyBridgeTests: XCTestCase {
             """, arguments: [:])
         XCTAssertEqual(opaque["origin"] as? String, "null")
         XCTAssertEqual(opaque["native"] as? Bool, true)
+    }
+
+    @MainActor
+    func testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever() async throws {
+        NativeTestApplication.start()
+        let controller = WKUserContentController()
+        let bridge = PasskeyBridge(profile: "fixture", store: InMemoryPasskeyStore(), presence: ApprovingPresence())
+        let phone = SigningPhone()
+        bridge.phonePasskeys = phone
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let web = try await load(controller: controller)
+        let result = try await run(web, """
+            const supported = await PublicKeyCredential.isConditionalMediationAvailable();
+            const outcome = errorName(navigator.credentials.get({
+              publicKey: { challenge: new Uint8Array([1,2,3]) }, mediation: 'conditional'
+            }));
+            return { supported, result: await Promise.race([
+              outcome, new Promise(resolve => setTimeout(() => resolve('pending'), 1000))
+            ]) };
+            """, arguments: [:])
+        XCTAssertEqual(result["supported"] as? Bool, false)
+        XCTAssertEqual(result["result"] as? String, "TypeError")
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+
+        // A person can also view a session tab without an active handoff.
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Session tab")
+        footer.beginBrowsing()
+        bridge.handoffFooter = footer
+        bridge.onNotice = { footer.showWebAuthnBlockedNotice($0) }
+        phone.isAvailable = false
+        _ = try await web.evaluateJavaScript("""
+            window.response = navigator.credentials.get({
+              publicKey: {challenge:new Uint8Array([1,2,3])}, mediation:'conditional'
+            }).then(() => ({}), e => ({error:e.name}));
+            true
+            """)
+        try await waitForPasskey(footer)
+        footer.passkeyButton.performClick(nil)
+        let unavailable = try await run(web, "return await window.response", arguments: [:])
+        XCTAssertEqual(unavailable["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertFalse(footer.cancelButton.isHidden)
+        XCTAssertEqual(footer.cancelButton.title, "Hide")
+        XCTAssertTrue(footer.doneButton.isHidden)
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+    }
+
+    /// spec[verify view.browser.native-ui-suppressed]
+    @MainActor
+    func testConditionalGetFromHiddenTabWaitsForBothPhoneChoices() async throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 480),
+                                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let controller = WKUserContentController()
+        let bridge = PasskeyBridge(profile: "fixture", store: InMemoryPasskeyStore(), presence: WindowPasskeyPresence(window: window))
+        let phone = SigningPhone()
+        bridge.phonePasskeys = WindowPhonePasskeys(window: window, enabled: { true }, armDelay: .zero) { request, status in
+            try status(.connected)
+            return try await phone.perform(request, approved: true, deadline: .now.advanced(by: .seconds(30)))
+        }
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let web = try await load(controller: controller)
+        let footer = installHandoffContentView(in: window, webView: web, profile: "fixture",
+                                                initialMessage: "Sign in, then choose Return to agent.", initialURL: web.url)
+        bridge.handoffFooter = footer
+        _ = try await web.evaluateJavaScript("""
+            window.signIn = navigator.credentials.get({
+              publicKey:{challenge:new Uint8Array([7,8,9])}, mediation:'conditional'
+            }).then(c => ({id:c.id}), e => ({error:e.name}));
+            true
+            """)
+        try await waitForPasskey(footer)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertNil(window.attachedSheet)
+        window.showOffscreen()
+        XCTAssertNil(window.attachedSheet)
+        footer.passkeyButton.performClick(nil)
+        let review = try await attachedSheet(window)
+        XCTAssertTrue(labels(in: review).joined().contains("login.example.test"))
+        XCTAssertNil(review.defaultButtonCell)
+        let confirm = try button("Use phone", in: review)
+        for _ in 0..<200 where !confirm.isEnabled { try await Task.sleep(for: .milliseconds(5)) }
+        try saveCheckpoint(review, name: "conditional-passkey-review.png")
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+        guard confirm.isEnabled else { return XCTFail("The review did not enable phone approval.") }
+        confirm.performClick(nil)
+        let outcome = try await run(web, """
+            return await Promise.race([signIn, new Promise(resolve => setTimeout(() => resolve({error:'waiting'}), 3000))]);
+            """, arguments: [:])
+        XCTAssertEqual(outcome["id"] as? String, Base64URL.encode(phone.credentialID))
+        XCTAssertEqual(phone.seenRequests.count, 1)
+        XCTAssertNil(window.attachedSheet)
+        XCTAssertTrue(footer.isHandoffActive)
+    }
+
+    /// spec[verify view.browser.profile-isolated+2]
+    @MainActor
+    func testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd() async throws {
+        NativeTestApplication.start()
+        let controller = WKUserContentController()
+        let presence = ApprovingPresence()
+        let bridge = PasskeyBridge(profile: "fixture", store: InMemoryPasskeyStore(), presence: presence)
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Sign in and return.")
+        bridge.handoffFooter = footer
+        let phone = SigningPhone()
+        bridge.phonePasskeys = phone
+        bridge.install(in: controller)
+        defer { bridge.uninstall(from: controller) }
+        let web = try await load(controller: controller)
+        let support = try await run(web, """
+            const caps = await PublicKeyCredential.getClientCapabilities();
+            return { conditional: await PublicKeyCredential.isConditionalMediationAvailable(),
+                     get: caps.conditionalGet, create: caps.conditionalCreate };
+            """, arguments: [:])
+        XCTAssertEqual(support["conditional"] as? Bool, true)
+        XCTAssertEqual(support["get"] as? Bool, true)
+        XCTAssertEqual(support["create"] as? Bool, false)
+        XCTAssertTrue(footer.passkeyButton.isHidden, "A support check must never offer a credential.")
+        let invalid = try await run(web, """
+            return {error: await errorName(navigator.credentials.get({
+              publicKey: {challenge: new Uint8Array()}, mediation: 'conditional'
+            }))};
+            """, arguments: [:])
+        XCTAssertEqual(invalid["error"] as? String, "TypeError")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+
+        func request() async throws {
+            _ = try await web.evaluateJavaScript("""
+                window.control = new AbortController();
+                window.result = navigator.credentials.get({mediation: 'conditional', signal: control.signal,
+                  publicKey: {challenge: new Uint8Array([7, 8, 9]), rpId: 'example.test'}
+                }).then(c => ({ id: c.id, data: b64(c.response.clientDataJSON) }), e => ({ error: e.name }));
+                true
+                """)
+            try await waitForPasskey(footer)
+        }
+        func result() async throws -> [String: Any] {
+            try await run(web, "return await window.result", arguments: [:])
+        }
+
+        try await request()
+        XCTAssertTrue(phone.seenRequests.isEmpty)
+        let duplicate = try await run(web, """
+            return { error: await errorName(navigator.credentials.get({
+              publicKey: {challenge: new Uint8Array([6])}, mediation: 'conditional'
+            })) };
+            """, arguments: [:])
+        XCTAssertEqual(duplicate["error"] as? String, "NotAllowedError")
+        footer.showLinkEntry()
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        footer.hideLinkEntry()
+        XCTAssertFalse(footer.passkeyButton.isHidden)
+        footer.passkeyButton.performClick(nil)
+        let first = try await result()
+        XCTAssertEqual(first["id"] as? String, Base64URL.encode(phone.credentialID))
+        try assertClientData(decoded(first["data"]), type: "webauthn.get", challenge: Data([7, 8, 9]))
+        XCTAssertFalse(phone.alreadyApproved, "The offer opens a review. Only the next sheet can authorize phone use.")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        XCTAssertEqual(phone.seenRequests.count, 1)
+
+        try await request()
+        _ = try await web.evaluateJavaScript("control.abort(); true")
+        let aborted = try await result()
+        XCTAssertEqual(aborted["error"] as? String, "AbortError")
+        try await waitForPasskey(footer, hidden: true)
+
+        // A page can replace a request in one event. The cancelled task's cleanup
+        // must not discard the offer for its replacement.
+        try await request()
+        _ = try await web.evaluateJavaScript("""
+            control.abort();
+            window.result = navigator.credentials.get({mediation:'conditional',
+              publicKey:{challenge:new Uint8Array([9])}
+            }).then(() => ({error:"unexpected"}), e => ({error:e.name}));
+            true
+            """)
+        _ = try await run(web, "return {ready:await PublicKeyCredential.isConditionalMediationAvailable()}", arguments: [:])
+        try await waitForPasskey(footer)
+        bridge.pageURLChanged(from: try XCTUnwrap(web.url), to: try XCTUnwrap(URL(string: "https://login.example.test/next")), footer: footer)
+        let navigated = try await result()
+        XCTAssertEqual(navigated["error"] as? String, "AbortError")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        try await request()
+        bridge.suspendedForPhone = true
+        let sharing = try await result()
+        XCTAssertEqual(sharing["error"] as? String, "AbortError")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        var interruptions = 0
+        bridge.onSuspendedRequest = { interruptions += 1 }
+        let background = try await run(web, """
+            const supported = await PublicKeyCredential.isConditionalMediationAvailable();
+            const error = await errorName(navigator.credentials.get({
+              publicKey: {challenge: new Uint8Array([5])}, mediation: 'conditional'
+            }));
+            return {supported, error};
+            """, arguments: [:])
+        XCTAssertEqual(background["supported"] as? Bool, false)
+        XCTAssertEqual(background["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(interruptions, 0, "An automatic offer cannot interrupt phone sharing.")
+        let explicit = try await run(web, """
+            return {error: await errorName(navigator.credentials.get({
+              publicKey: {challenge: new Uint8Array([5])}
+            }))};
+            """, arguments: [:])
+        XCTAssertEqual(explicit["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(interruptions, 1)
+        bridge.suspendedForPhone = false
+
+        try await request()
+        phone.onPerform = { footer.finishHandoff(status: "done") }
+        footer.passkeyButton.performClick(nil)
+        let late = try await result()
+        XCTAssertEqual(late["error"] as? String, "AbortError")
+        XCTAssertNil(late["id"])
+        phone.onPerform = nil
+        let stopped = try await run(web, """
+            const caps = await PublicKeyCredential.getClientCapabilities();
+            const outcome = errorName(navigator.credentials.get({
+              publicKey: {challenge: new Uint8Array([1])}, mediation: 'conditional'
+            }));
+            return { supported: caps.conditionalGet, result: await Promise.race([
+              outcome, new Promise(resolve => setTimeout(() => resolve('pending'), 1000))
+            ]) };
+            """, arguments: [:])
+        XCTAssertEqual(stopped["supported"] as? Bool, false)
+        XCTAssertEqual(stopped["result"] as? String, "TypeError")
+        footer.beginHandoff(message: "Sign in again.")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+
+        // Saving one passkey for this exact origin must not turn a conditional
+        // request into a silent sign-in, even in a profile that permits ordinary reuse.
+        let saved = try await run(web, """
+            const c = await navigator.credentials.create({publicKey:{
+              rp: { id: 'example.test', name: 'Example' },
+              user: { id: new Uint8Array([1]), name: 'test', displayName: 'Test' },
+              challenge: new Uint8Array([1]), pubKeyCredParams: [{type:'public-key',alg:-7}]
+            }});
+            return { id: c.id };
+            """, arguments: [:])
+        try await request()
+        XCTAssertEqual(presence.signIns.count, 0)
+        footer.passkeyButton.performClick(nil)
+        let local = try await result()
+        XCTAssertEqual(local["id"] as? String, try XCTUnwrap(saved["id"] as? String))
+        XCTAssertEqual(presence.signIns.count, 1)
+        try await request()
+        footer.finishHandoff(status: "done")
+        let returned = try await result()
+        XCTAssertEqual(returned["error"] as? String, "AbortError")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        XCTAssertEqual(presence.signIns.count, 1)
+        XCTAssertEqual(phone.seenRequests.count, 2)
+    }
+
+    @MainActor
+    private func waitForPasskey(_ footer: HandoffFooterView, hidden: Bool = false) async throws {
+        for _ in 0..<200 where footer.passkeyButton.isHidden != hidden { try await Task.sleep(for: .milliseconds(5)) }
+        guard footer.passkeyButton.isHidden == hidden else {
+            XCTFail("The pending request must control the passkey button.")
+            throw PasskeyError.abort
+        }
     }
 
     /// The consent copy names the site, the profile, and the user, cleaned of control characters.
@@ -716,12 +986,13 @@ final class PasskeyBridgeTests: XCTestCase {
         let signIn = """
             <!doctype html><script>
             addEventListener('message', async e => {
-              if (e.source !== top || !['sign-in', 'probe'].includes(e.data)) return;
+              if (e.source !== top || !['sign-in', 'conditional', 'probe'].includes(e.data)) return;
               const port = e.ports[0];
               const result = {};
               try {
                 const caps = await PublicKeyCredential.getClientCapabilities();
                 result.phone = caps.hybridTransport;
+                result.conditional = caps.conditionalGet;
                 result.platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
                 if (e.data === 'probe') { port.postMessage(result); return; }
                 if (result.platform) {
@@ -729,7 +1000,7 @@ final class PasskeyBridgeTests: XCTestCase {
                     mediation: 'silent', publicKey: { rpId: 'localhost', challenge: new Uint8Array([1]) }
                   })) === null;
                 }
-                const key = await navigator.credentials.get({ publicKey: {
+                const key = await navigator.credentials.get({ mediation: e.data === 'conditional' ? 'conditional' : 'optional', publicKey: {
                   rpId: 'localhost', challenge: new Uint8Array([7, 8, 9])
                 }});
                 result.data = new TextDecoder().decode(key.response.clientDataJSON);
@@ -756,7 +1027,7 @@ final class PasskeyBridgeTests: XCTestCase {
               const frame = document.getElementById(id).contentWindow;
               const target = id === 'nested' ? frame[0] : frame;
               const site = id === 'restricted' ? '\(restricted.origin)' : '\(child.origin)';
-              target.postMessage(mode === 'probe' ? 'probe' : 'sign-in', site, [c.port2]);
+              target.postMessage(typeof mode === 'string' ? mode : 'sign-in', site, [c.port2]);
             });
             </script>
             <iframe id="yes" allow="publickey-credentials-get" src="\(child.origin)/signin"></iframe>
@@ -777,9 +1048,15 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.install(in: config.userContentController)
         defer { bridge.uninstall(from: config.userContentController) }
         var notices: [PasskeyNotice] = []
-        bridge.onNotice = { notices.append($0) }
         let waiter = LoadWaiter()
         waiter.frames = bridge.frames
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Confirm the sites.")
+        footer.onPhone = {}
+        bridge.onNotice = { notice in
+            notices.append(notice)
+            footer.showWebAuthnBlockedNotice(notice)
+        }
+        bridge.handoffFooter = footer
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: config)
         web.navigationDelegate = waiter
         web.load(URLRequest(url: try XCTUnwrap(URL(string: page.origin + "/"))))
@@ -814,10 +1091,12 @@ final class PasskeyBridgeTests: XCTestCase {
         for no in blocked {
             XCTAssertEqual(no["error"] as? String, "NotAllowedError")
             XCTAssertEqual(no["phone"] as? Bool, false)
+            XCTAssertEqual(no["conditional"] as? Bool, false)
             XCTAssertEqual(no["platform"] as? Bool, false)
         }
         let yes = try XCTUnwrap(result["yes"] as? [String: Any])
         XCTAssertEqual(yes["phone"] as? Bool, true)
+        XCTAssertEqual(yes["conditional"] as? Bool, true)
         XCTAssertEqual(yes["platform"] as? Bool, true)
         XCTAssertEqual(yes["silent"] as? Bool, true)
         XCTAssertNil(yes["error"])
@@ -842,6 +1121,43 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(changed["error"] as? String, "NotAllowedError")
         XCTAssertEqual(phone.seenRequests.count, 1)
 
+        // Only a permitted frame may offer a passkey. Selecting it requires a
+        // fresh grant, and phone approval must still name the exact two origins.
+        let denied = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
+        XCTAssertEqual(denied["error"] as? String, "NotAllowedError")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertFalse(footer.openExternalButton.isHidden)
+        _ = try await web.evaluateJavaScript("window.response = ask('yes','conditional'); true")
+        try await waitForPasskey(footer)
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A previous rejection must not contradict the offer.")
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        XCTAssertFalse(footer.phoneButton.isHidden)
+        let sibling = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
+        XCTAssertEqual(sibling["error"] as? String, "NotAllowedError")
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A sibling cannot displace an authorized offer.")
+        XCTAssertFalse(footer.passkeyButton.isHidden)
+        XCTAssertEqual(phone.seenRequests.count, 1)
+        footer.passkeyButton.performClick(nil)
+        let conditional = try await run(web, "return await window.response", arguments: [:])
+        XCTAssertEqual(conditional["data"] as? String, expected)
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        _ = try await run(web, "return await ask('denied', 'probe')", arguments: [:])
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        _ = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
+        XCTAssertFalse(footer.noticeLabel.isHidden, "A later refusal must be explained.")
+        XCTAssertFalse(phone.alreadyApproved)
+        XCTAssertEqual(phone.seenRequests.count, 2)
+        _ = try await web.evaluateJavaScript("window.response = ask('dynamic','conditional'); true")
+        try await waitForPasskey(footer)
+        _ = try await web.evaluateJavaScript("document.getElementById('dynamic').removeAttribute('allow'); true")
+        footer.passkeyButton.performClick(nil)
+        let expired = try await run(web, "return await window.response", arguments: [:])
+        XCTAssertEqual(expired["error"] as? String, "AbortError")
+        XCTAssertEqual(phone.seenRequests.count, 2)
+
         // Revoke the grant while the phone is answering. No signature may reach the page.
         phone.onPerform = { [weak web] in
             _ = try await web?.evaluateJavaScript("document.getElementById('yes').removeAttribute('allow')")
@@ -849,7 +1165,7 @@ final class PasskeyBridgeTests: XCTestCase {
         let revoked = try await run(web, "return await ask('yes');", arguments: [:])
         XCTAssertEqual(revoked["error"] as? String, "AbortError")
         XCTAssertNil(revoked["signature"])
-        XCTAssertEqual(phone.seenRequests.count, 2)
+        XCTAssertEqual(phone.seenRequests.count, 3)
     }
 
     @MainActor

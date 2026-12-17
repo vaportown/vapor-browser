@@ -213,6 +213,7 @@ extension BrowserHistoryStore {
                 """, [.text(vector.model)] + scope.bindings + [.text(vector.model)] + scope.bindings
             ) { ($0.number(0), $0.data(1)) }
             for (page, bytes) in candidates {
+                try Task.checkCancellation()
                 let score = vector.cosine(bytes)
                 if score >= 0.35 { neighbors.append((page, Int64((score * 1000).rounded()))) }
             }

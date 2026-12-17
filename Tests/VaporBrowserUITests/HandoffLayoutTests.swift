@@ -246,6 +246,60 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         assertTextFullyVisible(footer)
     }
 
+    /// spec[verify ui.action.primary]
+    @MainActor
+    func testPasskeyOfferKeepsReturnAndPhoneSharingSeparate() async throws {
+        NativeTestApplication.start()
+        let window = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 560, height: 388),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let page = WKWebView(frame: .zero, configuration: nonPersistentConfiguration())
+        let footer = installHandoffContentView(
+            in: window, webView: page, profile: "work", initialMessage: "Sign in, then choose Return to agent."
+        )
+        footer.updateLocation(url: URL(string: "https://shop.example.test/signin"))
+        var shares = 0
+        footer.onPhone = { shares += 1 }
+        footer.onBack = {}
+        footer.canGoBack = true
+        footer.showEmbeddedSignInHelp(true)
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        let choice = Task { try await footer.offerPasskey() }
+        defer { choice.cancel() }
+        for _ in 0..<200 where footer.passkeyButton.isHidden { try await Task.sleep(for: .milliseconds(5)) }
+        guard !footer.passkeyButton.isHidden else { return XCTFail("Expected an offer for the pending request.") }
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A request has arrived. Hide the explanation for a missing request.")
+        for width in [560, 640, 900, 1100] {
+            window.setContentSize(NSSize(width: width, height: 388))
+            window.contentView?.layoutSubtreeIfNeeded()
+            for button in [footer.passkeyButton, footer.backButton, footer.doneButton, footer.cancelButton,
+                           footer.phoneButton, footer.openLinkButton] {
+                XCTAssertFalse(button.isHidden)
+                XCTAssertTrue(button.isEnabled)
+            }
+            assertTextFullyVisible(footer)
+            assertActionsInside(footer)
+            if width == 560 || width == 1100 {
+                try captureFooter(footer, name: "footer-offer-\(width).png")
+            }
+        }
+        footer.navigationSuspended = true
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        footer.navigationSuspended = false
+        footer.showPhoneStatus("Sharing this tab")
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        footer.showPhoneStatus(nil)
+        XCTAssertFalse(footer.passkeyButton.isHidden)
+        footer.passkeyButton.performClick(nil)
+        try await choice.value
+        XCTAssertEqual(shares, 0)
+        XCTAssertTrue(footer.passkeyButton.isHidden)
+        XCTAssertTrue(footer.isHandoffActive)
+    }
+
     @MainActor
     func testPasskeyNoticeKeepsTheAgentInstructionVisible() throws {
         _ = NSApplication.shared

@@ -167,6 +167,8 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 
 - Run `vlint walk approve-embedded-passkey` with the same pinned package and full Xcode. Allow loopback connections for the synthetic sites. Inspect both origins on the two confirmation sheets and the sample phone QR sheet. The replay uses disposable keys and requires neither a phone nor a signed-in profile.
 
+- Run `vlint walk review-passkey-offer` with the same package. Inspect **Use passkey** at 560 and 1100 points and the **Use phone** review sheet. Confirm that a support check leaves the button hidden and returning control cancels the request.
+
 ## Standalone browser journey
 
 - Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vaportown-vlint-0.9.2.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
