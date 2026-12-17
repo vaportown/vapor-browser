@@ -44,8 +44,8 @@
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "The current CLI passed test-cli-output.py with disposable snapshots and logs. I checked byte boundaries, JSON receipts, exact saved content, long titles, omitted or invalid paths, and write failures after clear. WebKitEngine.logs reads the entries and applies clear before the client receives the reply.",
-    "fingerprint": "46be3e99f63440fffb3473cead22e85a1cd532526c30557e26357429d2f79e2d"
+    "evidence": "I ran the current CLI output test on disposable snapshots and logs. Byte limits, JSON receipts, saved content, long titles, invalid or missing paths and failed writes after clear passed. The WebKit log handler clears before returning the entries. I also reproduced missing stdio replies for HTTP 503, 204 and 202, verified one error per request ID, kept the notification silent and received a final ping.",
+    "fingerprint": "4b5f25c2a75ff0a1a082c60c471975164a258e2dff987293540410780d1bf440"
   },
   "browser.platform": {
     "assessment": "supported",

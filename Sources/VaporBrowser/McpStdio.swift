@@ -48,7 +48,14 @@ enum McpStdio {
             do {
                 let (data, response) = try await session.data(for: request)
                 if let http = response as? HTTPURLResponse {
-                    if http.statusCode == 202 || data.isEmpty { return nil }
+                    // A notification can be acknowledged without a body.
+                    // A caller waiting on an ID still needs a terminal result.
+                    if http.statusCode == 202 || data.isEmpty {
+                        return errorResponse(
+                            requestData: requestData,
+                            message: "Daemon returned HTTP \(http.statusCode) without a JSON-RPC reply."
+                        )
+                    }
                     if http.statusCode >= 400 {
                         let bodyStr = String(decoding: data, as: UTF8.self)
                         return errorResponse(

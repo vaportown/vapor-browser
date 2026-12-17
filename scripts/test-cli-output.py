@@ -26,8 +26,17 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        assert self.path == "/rpc"
         command = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/mcp":
+            status = {"unavailable": 503, "empty": 204, "ack": 202, 0: 200, None: 202}[command.get("id")]
+            data = b'{"jsonrpc":"2.0","id":0,"result":{}}' if status == 200 else b""
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        assert self.path == "/rpc"
         self.server.commands.append(command)
         payload = json.dumps({"ok": True, "data": self.server.data}, ensure_ascii=False).encode()
         self.send_response(200)
@@ -41,6 +50,22 @@ def exercise(server, home):
     assert server.server_port != 7846
     url = f"http://127.0.0.1:{server.server_port}"
     marker = uuid.uuid4().hex
+
+    # A notification needs no reply. An identified call must never leave
+    # the client waiting when the HTTP peer sends no response body.
+    requests = [{"jsonrpc": "2.0", "method": "notifications/initialized"}]
+    requests += [{"jsonrpc": "2.0", "id": key, "method": "ping"} for key in ("unavailable", "empty", "ack", 0)]
+    bridge = subprocess.run(
+        [binary, "mcp", "--url", url],
+        input="\n".join(map(json.dumps, requests)), text=True, capture_output=True, timeout=15, check=True,
+        env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+             "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"}, cwd=home,
+    )
+    replies = [json.loads(line) for line in bridge.stdout.splitlines()]
+    assert [r["id"] for r in replies] == ["unavailable", "empty", "ack", 0], replies
+    for reply, status in zip(replies[:3], (503, 204, 202)):
+        assert str(status) in reply["error"]["message"], reply
+    assert replies[-1]["result"] == {}
 
     def run(data, command, *flags, fail=False, limit=False):
         server.data = data
@@ -162,6 +187,7 @@ with tempfile.TemporaryDirectory() as directory, http.server.HTTPServer(("127.0.
         exercise(daemon, Path(directory).resolve())
     finally:
         daemon.shutdown()
-        thread.join()
+        thread.join(timeout=5)
+        assert not thread.is_alive(), "loopback server did not stop"
 
 print("Snapshot and log JSON passed inline, file, and write failure checks.")
