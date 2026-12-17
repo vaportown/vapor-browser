@@ -13,7 +13,7 @@ import VaporBrowserCore
 enum McpStdio {
     /// Runs the stdio MCP bridge forwarding requests to a running `vapor-browser serve` daemon
     /// via `POST <daemonURL>/mcp`.
-    static func runDaemonProxy(daemonURL: String) async {
+    static func runDaemonProxy(daemonURL: String) {
         let baseURL = daemonURL.hasSuffix("/") ? String(daemonURL.dropLast()) : daemonURL
         let daemonBase = baseURL.hasSuffix("/mcp") ? String(baseURL.dropLast(4)) : baseURL
         let mcpEndpoint = baseURL.hasSuffix("/mcp") ? baseURL : "\(baseURL)/mcp"
@@ -22,9 +22,7 @@ enum McpStdio {
             return
         }
 
-        await Task.detached {
-            ensureLocalDaemonRunning(daemonURL: daemonBase)
-        }.value
+        ensureLocalDaemonRunning(daemonURL: daemonBase)
 
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 3600
@@ -36,59 +34,48 @@ enum McpStdio {
 
         logStderr("MCP stdio bridge started (forwarding to \(mcpEndpoint))")
 
-        while let line = readLine(strippingNewline: true) {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty {
-                continue
-            }
+        template.timeoutInterval = config.timeoutIntervalForRequest
+        template.httpMethod = "POST"
+        template.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        template.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = daemonAuthToken() {
+            template.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
 
-            let requestData = Data(trimmed.utf8)
-            let toolName = ToolOutputCap.extractToolName(from: requestData)
-            // A screenshot `path` is written here, on the agent's machine, never by the daemon.
-            let localScreenshot = McpClientScreenshot.extractPath(from: requestData)
+        serve { [template] requestData, toolName in
             var request = template
-            request.timeoutInterval = config.timeoutIntervalForRequest
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            if let token = daemonAuthToken() {
-                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            }
-            request.httpBody = localScreenshot?.forwarded ?? requestData
-
+            request.httpBody = requestData
             do {
                 let (data, response) = try await session.data(for: request)
                 if let http = response as? HTTPURLResponse {
+                    // A notification can be acknowledged without a body.
+                    // A caller waiting on an ID still needs a terminal result.
                     if http.statusCode == 202 || data.isEmpty {
-                        // Notification accepted — no response required on stdout.
-                        continue
+                        return errorResponse(
+                            requestData: requestData,
+                            message: "Daemon returned HTTP \(http.statusCode) without a JSON-RPC reply."
+                        )
                     }
                     if http.statusCode >= 400 {
                         let bodyStr = String(decoding: data, as: UTF8.self)
-                        writeErrorResponse(
+                        return errorResponse(
                             requestData: requestData,
                             message: "Daemon returned HTTP \(http.statusCode): \(bodyStr)"
                         )
-                        continue
                     }
                 }
                 if toolName == "browser_open", let page = SessionPanel.openedPage(request: requestData, reply: data) {
                     SessionPanel.local(mcpEndpoint)?.reportOpen(page.tabID, historySessionID: page.historySessionID)
                 }
-                if let localScreenshot {
-                    writeStdoutLine(McpClientScreenshot.saveImage(response: data, to: localScreenshot.path, write: writeLocalFile))
-                } else {
-                    writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))
-                }
+                return data
             } catch {
                 logStderr("Failed to forward MCP request to \(mcpEndpoint): \(error.localizedDescription)")
-                writeErrorResponse(
+                return errorResponse(
                     requestData: requestData,
                     message: "Cannot reach vapor-browser daemon at \(baseURL) (\(error.localizedDescription)). Start it with `vapor-browser serve` or run `vapor-browser mcp --standalone`."
                 )
             }
         }
-
         logStderr("MCP stdio bridge reached EOF; exiting.")
     }
 
@@ -104,33 +91,7 @@ enum McpStdio {
         logStderr("MCP stdio standalone server started (in-process WebKitEngine)")
 
         DispatchQueue.global(qos: .userInitiated).async {
-            while let line = readLine(strippingNewline: true) {
-                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    continue
-                }
-                let original = Data(trimmed.utf8)
-                let toolName = ToolOutputCap.extractToolName(from: original)
-                let localScreenshot = McpClientScreenshot.extractPath(from: original)
-                let payload = localScreenshot?.forwarded ?? original
-                let semaphore = DispatchSemaphore(value: 0)
-                let box = ResponseBox()
-
-                Task {
-                    box.data = await dispatcher.handleJSON(payload)
-                    semaphore.signal()
-                }
-                semaphore.wait()
-
-                if let reply = box.data, !reply.isEmpty {
-                    if let localScreenshot {
-                        writeStdoutLine(McpClientScreenshot.saveImage(response: reply, to: localScreenshot.path, write: writeLocalFile))
-                    } else {
-                        writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))
-                    }
-                }
-            }
-
+            serve { payload, _ in await dispatcher.handleJSON(payload) }
             logStderr("MCP stdio standalone server reached EOF; exiting.")
             DispatchQueue.main.async {
                 NSApp.terminate(nil)
@@ -138,6 +99,27 @@ enum McpStdio {
         }
 
         app.run()
+    }
+
+    private static func serve(_ dispatch: @escaping @Sendable (Data, String?) async -> Data?) {
+        McpStdioReads.run(read: readRequest, reply: { original, name in
+            // Save screenshots on the agent's machine. Keep file writes in input order.
+            let local = name == "browser_screenshot" || name == nil
+                ? McpClientScreenshot.extractPath(from: original) : nil
+            guard let response = await dispatch(local?.forwarded ?? original, name), !response.isEmpty else { return nil }
+            if let local {
+                return McpClientScreenshot.saveImage(response: response, to: local.path, write: writeLocalFile)
+            }
+            return ToolOutputCap.capMcpResponse(response, toolName: name)
+        }, write: writeStdoutLine)
+    }
+
+    private static func readRequest() -> Data? {
+        while let line = readLine(strippingNewline: true) {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return Data(trimmed.utf8) }
+        }
+        return nil
     }
 
     private static func writeLocalFile(_ data: Data, _ path: String) throws {
@@ -154,27 +136,15 @@ enum McpStdio {
         FileHandle.standardOutput.write(output)
     }
 
-    private static func writeErrorResponse(requestData: Data, message: String) {
-        let parsedId = (try? JSONDecoder().decode(McpRequest.self, from: requestData))?.id
-        // Per JSON-RPC 2.0, notifications (id == nil) do not receive error responses.
-        if parsedId == nil,
-           let parsed = try? JSONDecoder().decode(McpRequest.self, from: requestData),
-           parsed.id == nil
-        {
-            return
-        }
+    private static func errorResponse(requestData: Data, message: String) -> Data? {
+        let request = try? JSONDecoder().decode(McpRequest.self, from: requestData)
+        if let request, request.id == nil { return nil }
         let errResp = McpResponse.failure(
-            id: parsedId,
+            id: request?.id,
             error: McpError(code: McpError.internalError, message: message)
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        if let encoded = try? encoder.encode(errResp) {
-            writeStdoutLine(encoded)
-        }
+        return try? encoder.encode(errResp)
     }
-}
-
-private final class ResponseBox: @unchecked Sendable {
-    var data: Data?
 }

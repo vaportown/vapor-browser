@@ -38,14 +38,14 @@
   "browser.output": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.11.1, ToolOutputCapTests, PrivateSpillTests, and the loopback CLI checks passed. The 262,144-byte reply stayed inline. One more byte produced a preview and a private file. Both stdio paths use the same limiter. The tests cover a different tool, UTF-16 input, Unicode boundaries, private permissions, links, swapped files, and interrupted writes.",
-    "fingerprint": "76a6d7524def534b2f1b42fffd1cd480fb79f1e3537812342773bdf7b17bf62c"
+    "evidence": "ToolOutputCapTests and PrivateSpillTests passed, including exact and one-byte-over limits, multibyte previews, ACLs, links, name collisions, interrupted writes and swapped files. The shared stdio handler was exercised with real tabs in both modes. A synthetic proxy also returned 12 concurrent log and snapshot payloads over the cap, saved intact as distinct owner-only files. Eval stayed inline and two ordered screenshot writes left the later image.",
+    "fingerprint": "0e1458f2113aee83adb281668c331d8b4863997ff2fd4108bbf14072e8375b0e"
   },
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.11.1, test-cli-output.py compared snapshot and log JSON with the original values. It confirmed a single request for each result, a receipt for a large title saved to a file, --clear on a failed write, and rejection of malformed --out arguments before dispatch.",
-    "fingerprint": "2fa43f20f40b4eb70b764a04362ae59fdac63ad83e1de56c0f9de22e4f489728"
+    "evidence": "I ran the current CLI output test on disposable snapshots and logs. Byte limits, JSON receipts, saved content, long titles, invalid or missing paths and failed writes after clear passed. The WebKit log handler clears before returning the entries. I also reproduced missing stdio replies for HTTP 503, 204 and 202, verified one error per request ID, kept the notification silent and received a final ping.",
+    "fingerprint": "4b5f25c2a75ff0a1a082c60c471975164a258e2dff987293540410780d1bf440"
   },
   "browser.platform": {
     "assessment": "supported",
@@ -92,8 +92,8 @@
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 0.11.1, McpDispatcherTests verified the cached catalog against all definitions. Both stdio and POST /mcp returned the same 29 names and schemas on a synthetic page. They match the README table and count. Both transports listed the two test tabs.",
-    "fingerprint": "b983228782f3338d7a4dd7b60967d406d0d018eabe672e28cfd0819981507052"
+    "evidence": "McpDispatcherTests passed. The README table, FAQ and catalog agree on all 29 names. I compared the names and schemas by retrieving tools/list over stdio and POST /mcp, exercised separate ephemeral tabs with snapshot and click, then verified reads, ordering, and a write boundary on the daemon and standalone WebKit transports.",
+    "fingerprint": "e1a7287f617010da0c5a00c40cadb6386f2445375c2805f6e598b99172d8559a"
   },
   "browser.update-idle": {
     "assessment": "supported",

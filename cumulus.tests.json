@@ -983,8 +983,8 @@
     },
     "tools.proxy": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "await McpStdio.runDaemonProxy(daemonURL: daemonURL)",
-      "after": "await McpStdio.runDaemonProxy(daemonURL: defaultDaemonURL)",
+      "before": "McpStdio.runDaemonProxy(daemonURL: daemonURL)",
+      "after": "McpStdio.runDaemonProxy(daemonURL: defaultDaemonURL)",
       "expect": [
         "browser.tools"
       ]
@@ -1007,16 +1007,16 @@
     },
     "tools.stdio": {
       "path": "Sources/VaporBrowser/McpStdio.swift",
-      "before": "request.httpMethod = \"POST\"",
-      "after": "request.httpMethod = \"PUT\"",
+      "before": "template.httpMethod = \"POST\"",
+      "after": "template.httpMethod = \"PUT\"",
       "expect": [
         "browser.tools"
       ]
     },
     "tools.stdio-payload": {
       "path": "Sources/VaporBrowser/McpStdio.swift",
-      "before": "localScreenshot?.forwarded ?? requestData",
-      "after": "localScreenshot?.forwarded ?? Data()",
+      "before": "request.httpBody = requestData",
+      "after": "request.httpBody = Data()",
       "expect": [
         "browser.tools"
       ]
@@ -1768,9 +1768,10 @@
     },
     "output.proxy": {
       "path": "Sources/VaporBrowser/McpStdio.swift",
-      "before": "writeStdoutLine(ToolOutputCap.capMcpResponse(data, toolName: toolName))",
-      "after": "writeStdoutLine(data)",
+      "before": "serve { [template] requestData, toolName in",
+      "after": "serveWithoutCap { [template] requestData, toolName in",
       "expect": [
+        "browser.tools",
         "browser.output",
         "browser.output-json"
       ],
@@ -1780,8 +1781,8 @@
     },
     "output.standalone": {
       "path": "Sources/VaporBrowser/McpStdio.swift",
-      "before": "writeStdoutLine(ToolOutputCap.capMcpResponse(reply, toolName: toolName))",
-      "after": "writeStdoutLine(reply)",
+      "before": "serve { payload, _ in await dispatcher.handleJSON(payload) }",
+      "after": "serveWithoutCap { payload, _ in await dispatcher.handleJSON(payload) }",
       "expect": [
         "browser.output",
         "browser.output-json"
@@ -1789,6 +1790,13 @@
       "expectBroken": [
         "browser.output"
       ]
+    },
+    "output.shared": {
+      "path": "Sources/VaporBrowser/McpStdio.swift",
+      "before": "return ToolOutputCap.capMcpResponse(response, toolName: name)",
+      "after": "return response",
+      "expect": ["browser.output", "browser.output-json"],
+      "expectBroken": []
     },
     "output.short": {
       "path": "Sources/VaporBrowser/main.swift",
