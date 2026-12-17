@@ -28,11 +28,17 @@ INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 )}
 # Setup installs and removes files only in a fresh, UUID-named test home.
 SETUP_CORE = 'VaporBrowserCoreTests.AgentSetupTests'
+# This simulation keeps its seeded ledgers in memory. Let it follow the
+# filesystem tests, leaving the trace exporter and validator in the first process.
+LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
 # These two journeys load pages through the desktop address field.
 # Reuse their process-local WebKit store for the second navigation.
 WINDOW_UI = {
+    # Local handoff uses its own window and data URLs. It shares no files
+    # or checkpoint names with desktop navigation.
+    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     # The local and phone approval sheets use their own window, test keys,
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
@@ -173,9 +179,11 @@ def partition(module, cases):
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
         capability = [case for case in cases if case.partition('/')[0] in INDEPENDENT_CORE]
-        setup = [case for case in cases if case.partition('/')[0] == SETUP_CORE]
+        if LEDGER_SIMULATION not in cases:
+            raise ValueError(f'Missing in-memory simulation: {LEDGER_SIMULATION}')
+        setup = [case for case in cases if case.partition('/')[0] == SETUP_CORE or case == LEDGER_SIMULATION]
         assigned = INDEPENDENT_CORE | {SETUP_CORE}
-        original = [case for case in cases if case.partition('/')[0] not in assigned]
+        original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
         if not original:
             raise ValueError('Missing original core XCTest cases')
         return [original, capability, setup]
