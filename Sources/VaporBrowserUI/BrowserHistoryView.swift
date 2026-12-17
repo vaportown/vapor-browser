@@ -44,6 +44,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     }
 
     private let history: BrowserHistoryStore?
+    private static let detailedRowHeight: CGFloat = 73
     private let header = HistoryHeader(frame: .zero)
     let scroll = BrowserSurface.scrollView()
     private let table = BrowserTable(frame: .zero)
@@ -357,9 +358,9 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         case .page(let index):
             let entry = feed.entries[index]
             if case .session = screen {
-                return Self.description(entry.page) == nil ? 54 : 73
+                return Self.description(entry.page) == nil ? 54 : Self.detailedRowHeight
             }
-            return (feed.context[entry.sessionID]?.project != nil || purpose(entry) != nil) ? 73 : 54
+            return (feed.context[entry.sessionID]?.project != nil || purpose(entry) != nil) ? Self.detailedRowHeight : 54
         default: return 54
         }
     }
@@ -478,15 +479,43 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         }
     }
 
-    private func select(_ start: Int, direction: Int) {
+    private func select(_ start: Int, direction: Int, reveal: Bool = true) {
         var index = start
         while rows.indices.contains(index), !rows[index].actionable { index += direction }
         guard rows.indices.contains(index) else { return }
         if let selection { button(at: selection)?.selected = false }
         selection = index
-        table.scrollRowToVisible(index)
+        if reveal { table.scrollRowToVisible(index) }
         button(at: index)?.selected = true
         NSAccessibility.post(element: table, notification: .selectedRowsChanged)
+    }
+
+    private func page(_ direction: Int) {
+        // Date headings and visit details have different heights. Move by a
+        // fixed distance in either direction, with one full entry of overlap.
+        let before = scroll.documentVisibleRect
+        let offset = selection.map { table.rect(ofRow: $0).midY - before.minY } ?? 0
+        let overlap = min(Self.detailedRowHeight, before.height / 2)
+        table.scrollTo(before.minY + CGFloat(direction) * max(1, floor(before.height - overlap)))
+        let after = scroll.documentVisibleRect
+        if after.minY == before.minY {
+            select(direction > 0 ? rows.count - 1 : 0, direction: -direction)
+            return
+        }
+        // Keep keyboard focus near the same screen position. Revealing the
+        // row again would shift the clip and make Page Up miss its old place.
+        guard let visible = Range(table.rows(in: after)) else { return }
+        let options = visible.filter { rows.indices.contains($0) && rows[$0].actionable }
+        let whole = options.filter {
+            let rect = table.rect(ofRow: $0)
+            return rect.minY >= after.minY && rect.maxY <= after.maxY
+        }
+        let target = after.minY + offset
+        if let index = (whole.isEmpty ? options : whole).min(by: {
+            abs(table.rect(ofRow: $0).midY - target) < abs(table.rect(ofRow: $1).midY - target)
+        }) {
+            select(index, direction: direction, reveal: false)
+        }
     }
 
     private func button(at row: Int) -> BrowserListRow? {
@@ -500,7 +529,6 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         let visible = table.rows(in: scroll.documentVisibleRect)
         let top = max(0, visible.location)
         let bottom = max(0, NSMaxRange(visible) - 1)
-        let page = max(1, visible.length - 2)
         if let selection, !NSLocationInRange(selection, visible) {
             button(at: selection)?.selected = false
             self.selection = nil
@@ -508,9 +536,8 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         switch keyCode {
         case 125: select(selection.map { $0 + 1 } ?? top, direction: 1)
         case 126: select(selection.map { $0 - 1 } ?? bottom, direction: -1)
-        case 121, 49:
-            select(min(rows.count - 1, (selection ?? top) + page), direction: 1)
-        case 116: select(max(0, (selection ?? top) - page), direction: 1)
+        case 121, 49: page(1)
+        case 116: page(-1)
         case 115: select(0, direction: 1); table.scrollTo(0)
         case 119: select(rows.count - 1, direction: -1)
         case 36, 76:
