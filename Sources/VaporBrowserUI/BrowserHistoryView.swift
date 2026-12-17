@@ -242,6 +242,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         let revision = feed.revision, screen = screen, source = source
         refreshTask = Task { [weak self] in
             do {
+                try Task.checkCancellation()
                 let batch = try await history.readFeed(screen, source: source, depth: saved.depth,
                                                        continuation: continuation, revision: revision,
                                                        through: saved.lastVisibleID)
@@ -328,7 +329,6 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             selection = rows.firstIndex { identity($0) == selected }
         }
         table.reloadData()
-        table.layoutSubtreeIfNeeded()
         // A session can move to the head while its detail is open. Keep a
         // visible neighbour in place if its former neighbour disappears.
         let positions = (place?.anchors ?? []).compactMap { anchor -> CGFloat? in
@@ -339,6 +339,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
             return table.rect(ofRow: index).minY + anchor.inset
         }.sorted()
         table.scrollTo(positions.isEmpty ? (place?.top ?? 0) : positions[positions.count / 2])
+        table.layoutSubtreeIfNeeded()
         updateBoundary()
     }
 

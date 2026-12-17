@@ -582,6 +582,11 @@ final class DesktopBrowserWindowTests: XCTestCase {
         }
         try await waitUntil("reading the first batch") { home.loadedCount == size && visible("Route 000") != nil }
         XCTAssertLessThan(controls(in: home).compactMap { $0 as? HistoryPageButton }.count, size / 2)
+        // A visible page is one native control. Independent views for every
+        // label and icon used to make layout dominate the cost of Back.
+        let firstButton = try XCTUnwrap(visible("Route 000"))
+        XCTAssertFalse(firstButton.subviews.contains { $0 is NSTextField || $0 is NSImageView })
+        XCTAssertTrue(firstButton.toolTip?.contains("rail.example.invalid/000") == true)
         XCTAssertEqual(home.loadedCount, size)
         // The first page gesture must move the document even with no selection.
         // The fixture alternates rows with and without a reason for the visit.

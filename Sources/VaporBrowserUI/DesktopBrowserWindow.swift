@@ -266,16 +266,16 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         restoring = false
         mountedPage?.isHidden = true
         home.pause()
-        settings?.isHidden = true
-        home.isHidden = true
         addressField.stringValue = ""
         if remember { append(location) }
         switch location {
         case .history(let screen):
+            settings?.isHidden = true
             home.isHidden = false
             home.display(screen, at: current, returning: !remember)
             if case .results(let query) = screen { addressField.stringValue = query }
         case .settings:
+            home.isHidden = true
             if settings == nil {
                 let onOpenSession: (String) -> Void = { [weak self] id in self?.showSession(id) }
                 if let makeSettingsView { settings = makeSettingsView(onOpenSession) }
