@@ -842,6 +842,38 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(scroll.documentVisibleRect.minY, readingTop, accuracy: 1)
         XCTAssertNil(visible("Latest transfer"))
         XCTAssertFalse(controller.content.subviews.contains { $0 is WKWebView }, "History never mounts a page, even after paging and Back")
+
+        // At a full first page the opened entry can cross the boundary
+        // while the last visible neighbour moves in the opposite direction.
+        let edge = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("edge.sqlite"), embedding: { _ in nil })
+        try await edge.seedRoutes(url: url, start: start, count: size)
+        let list = BrowserHistoryView(history: edge)
+        list.frame = NSRect(x: 0, y: 0, width: 420, height: 236)
+        controller.content.addSubview(list)
+        defer { list.pause(); list.removeFromSuperview() }
+        list.showSession = { [weak list] id in list?.display(.session(id), at: 1, returning: false, monitor: false) }
+        list.display(.timeline, at: 0, returning: false, monitor: false)
+        list.layoutSubtreeIfNeeded()
+        let edgeTable = try XCTUnwrap(list.scroll.documentView as? NSTableView)
+        func penultimate() -> HistoryPageButton? {
+            edgeTable.layoutSubtreeIfNeeded()
+            return controls(in: list).compactMap { $0 as? HistoryPageButton }.first {
+                !$0.visibleRect.isEmpty && $0.accessibilityLabel()?.contains("Route 046") == true
+            }
+        }
+        try await waitUntil("loading exactly one history batch") { list.loadedCount == size }
+        edgeTable.scrollRowToVisible(edgeTable.numberOfRows - 1)
+        let open = try XCTUnwrap(penultimate())
+        XCTAssertTrue(open.sendAction(open.action, to: open.target))
+        try await waitUntil("opening the next-to-last row") { list.screen == .session("046") && list.loadedCount == 1 }
+        let neighbor = HistorySession(id: "047", profile: "research", source: .agent, reason: "Check connections")
+        try await edge.recordVisit(session: neighbor, id: "updated", url: url, title: "Updated route", at: start.addingTimeInterval(1))
+        try await edge.recordVisit(session: newest, id: "added", url: url, title: "Added route", at: start.addingTimeInterval(2))
+        list.display(.timeline, at: 0, returning: true, monitor: false)
+        try await waitUntil("following the activated row into the next batch") { list.loadedCount == size + 1 }
+        XCTAssertEqual(penultimate()?.isAccessibilitySelected(), true)
+        XCTAssertTrue(list.navigate(keyCode: 36))
+        XCTAssertEqual(list.screen, .session("046"))
     }
 
     @MainActor
@@ -1007,8 +1039,8 @@ private extension BrowserHistoryStore {
 
     /// Keep setup on the store actor, so indexing sees one batch instead of
     /// racing the main actor for each of the 167 synthetic visits.
-    func seedRoutes(url: URL, start: Date) throws {
-        for index in 0..<115 {
+    func seedRoutes(url: URL, start: Date, count: Int = 115) throws {
+        for index in 0..<count {
             let id = String(format: "%03d", index)
             let agent = !index.isMultiple(of: 2)
             let session = HistorySession(id: id, profile: agent ? "research" : HistorySession.desktopProfile,

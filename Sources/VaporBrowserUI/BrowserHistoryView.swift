@@ -255,7 +255,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
                 try Task.checkCancellation()
                 let batch = try await history.readFeed(screen, source: source, depth: saved.depth,
                                                        continuation: continuation, revision: revision,
-                                                       through: saved.lastVisibleID ?? saved.opened?.id)
+                                                       through: saved.opened?.id ?? saved.lastVisibleID)
                 guard let self, token == generation, !Task.isCancelled else { return }
                 let appending = extend && batch.revision == revision && batch.pending == feed.pending
                 if appending {

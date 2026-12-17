@@ -309,6 +309,10 @@
           "expect": "Return opens Latest transfer. The title updates to Departure board without moving the list back to the selected session."
         },
         {
+          "action": "Open Route 046 in a list of 48 sessions. Update Route 047, add a session and go Back.",
+          "expect": "Route 046 is selected on the second page. Return reopens it even though Route 047 moved to the top."
+        },
+        {
           "action": "Rebuild 385 local matches for Route under Agents, then switch to You.",
           "expect": "The three batches of agent visits use one query embedding and keep their order. Selecting You starts a separate search and shows only personal visits."
         }
