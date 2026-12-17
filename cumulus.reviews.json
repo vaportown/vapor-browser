@@ -50,8 +50,8 @@
   "browser.passkey-offer": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On the 0.12.5 tree, PasskeyBridgeTests and HandoffLayoutTests cover ordinary reuse, support probes, conditional requests, explicit review of one matching key, and a simulated phone. A hidden WebKit tab presented no sheet. After showing the tab, Use passkey opened a site review and the exchange waited for Use phone. A denied frame, a withdrawn grant, navigation, sharing, page abort, and returning control during approval prevented delivery. Disposable sites and a test signer only.",
-    "fingerprint": "2ab6ad81731a81556817f49c6051b49f292ca0846f86486d178d0ad9adf913cd"
+    "evidence": "On the 0.12.5 tree, PasskeyBridgeTests and HandoffLayoutTests cover ordinary reuse, support probes, conditional requests, explicit review of one matching key, and a simulated phone. A hidden WebKit tab presented no sheet. After showing the tab, Use passkey opened a site review and the exchange waited for Use phone. A denied frame, a withdrawn grant, navigation, sharing, page abort, and returning control during approval prevented delivery. A valid offer superseded a rejected frame, stayed visible through a sibling refusal, and cleared the warning on approval. A session tab showed the missing-key notice and retained Hide. Disposable sites and a test signer only.",
+    "fingerprint": "3497390cc350a2dbc09a7afa750753ce8c1481cb949fd180d94fec7f921b3455"
   },
   "browser.platform": {
     "assessment": "supported",

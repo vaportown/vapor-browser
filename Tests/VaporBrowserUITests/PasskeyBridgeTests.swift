@@ -269,6 +269,29 @@ final class PasskeyBridgeTests: XCTestCase {
         XCTAssertEqual(result["supported"] as? Bool, false)
         XCTAssertEqual(result["result"] as? String, "TypeError")
         XCTAssertTrue(phone.seenRequests.isEmpty)
+
+        // A person can also view a session tab without an active handoff.
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Session tab")
+        footer.beginBrowsing()
+        bridge.handoffFooter = footer
+        bridge.onNotice = { footer.showWebAuthnBlockedNotice($0) }
+        phone.isAvailable = false
+        _ = try await web.evaluateJavaScript("""
+            window.response = navigator.credentials.get({
+              publicKey: {challenge:new Uint8Array([1,2,3])}, mediation:'conditional'
+            }).then(() => ({}), e => ({error:e.name}));
+            true
+            """)
+        try await waitForPasskey(footer)
+        footer.passkeyButton.performClick(nil)
+        let unavailable = try await run(web, "return await window.response", arguments: [:])
+        XCTAssertEqual(unavailable["error"] as? String, "NotAllowedError")
+        XCTAssertEqual(footer.webAuthnNotice, .noSavedPasskey)
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertFalse(footer.cancelButton.isHidden)
+        XCTAssertEqual(footer.cancelButton.title, "Hide")
+        XCTAssertTrue(footer.doneButton.isHidden)
+        XCTAssertTrue(phone.seenRequests.isEmpty)
     }
 
     /// spec[verify view.browser.native-ui-suppressed]
@@ -1025,10 +1048,14 @@ final class PasskeyBridgeTests: XCTestCase {
         bridge.install(in: config.userContentController)
         defer { bridge.uninstall(from: config.userContentController) }
         var notices: [PasskeyNotice] = []
-        bridge.onNotice = { notices.append($0) }
         let waiter = LoadWaiter()
         waiter.frames = bridge.frames
         let footer = HandoffFooterView(profile: "fixture", initialMessage: "Confirm the sites.")
+        footer.onPhone = {}
+        bridge.onNotice = { notice in
+            notices.append(notice)
+            footer.showWebAuthnBlockedNotice(notice)
+        }
         bridge.handoffFooter = footer
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: config)
         web.navigationDelegate = waiter
@@ -1099,12 +1126,28 @@ final class PasskeyBridgeTests: XCTestCase {
         let denied = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
         XCTAssertEqual(denied["error"] as? String, "NotAllowedError")
         XCTAssertTrue(footer.passkeyButton.isHidden)
+        XCTAssertFalse(footer.noticeLabel.isHidden)
+        XCTAssertFalse(footer.openExternalButton.isHidden)
         _ = try await web.evaluateJavaScript("window.response = ask('yes','conditional'); true")
         try await waitForPasskey(footer)
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A previous rejection must not contradict the offer.")
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        XCTAssertFalse(footer.phoneButton.isHidden)
+        let sibling = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
+        XCTAssertEqual(sibling["error"] as? String, "NotAllowedError")
+        XCTAssertTrue(footer.noticeLabel.isHidden, "A sibling cannot displace an authorized offer.")
+        XCTAssertFalse(footer.passkeyButton.isHidden)
         XCTAssertEqual(phone.seenRequests.count, 1)
         footer.passkeyButton.performClick(nil)
         let conditional = try await run(web, "return await window.response", arguments: [:])
         XCTAssertEqual(conditional["data"] as? String, expected)
+        XCTAssertFalse(footer.isWebAuthnBlocked)
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        XCTAssertTrue(footer.openExternalButton.isHidden)
+        _ = try await run(web, "return await ask('denied', 'probe')", arguments: [:])
+        XCTAssertTrue(footer.noticeLabel.isHidden)
+        _ = try await run(web, "return await ask('denied', 'conditional')", arguments: [:])
+        XCTAssertFalse(footer.noticeLabel.isHidden, "A later refusal must be explained.")
         XCTAssertFalse(phone.alreadyApproved)
         XCTAssertEqual(phone.seenRequests.count, 2)
         _ = try await web.evaluateJavaScript("window.response = ask('dynamic','conditional'); true")

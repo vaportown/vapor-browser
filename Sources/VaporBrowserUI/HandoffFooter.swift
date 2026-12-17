@@ -603,10 +603,12 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private func updateActions() {
         let editing = isLinkEntryVisible
         let sharing = phoneStatus != nil
-        let active = isHandoffActive && !editing && !sharing
+        let local = !editing && !sharing
+        let active = isHandoffActive && local
         passkeyButton.isHidden = passkeyOffer == nil || !allowsNavigation
         passkeyButton.isEnabled = !passkeyButton.isHidden
-        let showNotice = active && !isPicking && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation && passkeyOffer == nil))
+        let showNotice = supportsPasskeyOffers && local && !isPicking && passkeyOffer == nil
+            && (isWebAuthnBlocked || (embeddedSignIn && allowsNavigation))
         if showNotice, let webAuthnNotice {
             let back = canGoBack && onBack != nil && allowsNavigation && webAuthnNotice == .frame
                 ? " Choose Back (⌘[) to return to the previous page." : ""
@@ -649,6 +651,9 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let selected = await withTaskCancellationHandler {
             await withCheckedContinuation { (choice: CheckedContinuation<Bool, Never>) in
                 guard !Task.isCancelled else { choice.resume(returning: false); return }
+                // A valid request supersedes a refusal from an earlier frame.
+                webAuthnNotice = nil
+                embeddedSignIn = false
                 passkeyOffer = (id, choice)
                 updateActions()
                 contentChanged()
@@ -664,7 +669,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     func endPasskeyOffer(id: UUID? = nil, selected: Bool = false) {
         guard let offer = passkeyOffer, id == nil || offer.id == id else { return }
         passkeyOffer = nil
-        if selected { embeddedSignIn = false }
+        if selected {
+            // Another frame can fail while the person considers this offer.
+            webAuthnNotice = nil
+            embeddedSignIn = false
+        }
         updateActions()
         contentChanged()
         offer.choice.resume(returning: selected)
