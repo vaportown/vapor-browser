@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.7
+
+- Run `vapor-browser check-updates` to see which Browser version serves agent tabs. When the CLI and service versions differ, the command reports whether the service has an update waiting to install.
+
 ## 0.12.6
 
 - History suggestions appear sooner as you type. Changing the search stops the previous lookup, even when a short prefix matches thousands of visits.

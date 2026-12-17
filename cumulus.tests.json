@@ -3156,6 +3156,32 @@
       "after": "defaultQuietMs: UInt64 = 3 * 60 * 1000",
       "expect": []
     },
+    "update-status.cli-pending": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "Service update waiting to install: v\\(pending.version)",
+      "after": "Service update waiting to install: v\\(appVersion)",
+      "expect": ["browser.update-status"]
+    },
+    "update-status.cli-endpoint": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "private func installedServiceFeatures() -> DaemonFeatures? {",
+      "after": "private func serviceFeatures() -> DaemonFeatures? {",
+      "expect": ["browser.update-status"],
+      "expectBroken": ["browser.update-status"]
+    },
+    "update-status.cli-env": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "Environment variables apply only to the process that has them.",
+      "after": "Settings apply to this process.",
+      "expect": []
+    },
+    "docs.update-service": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Waiting for an idle update won’t switch installations",
+      "after": "An idle update switches installations",
+      "expect": ["browser.update-status"]
+    },
     "update-status.pending": {
       "path": "Sources/VaporBrowser/main.swift",
       "before": "updaterDelegate?.pendingVersion",

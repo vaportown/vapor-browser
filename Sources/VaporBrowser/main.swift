@@ -2595,10 +2595,14 @@ case "check-updates":
     }
     // The service decides for itself: its environment, not this shell's, applies to it.
     if let features = installedServiceFeatures() {
-        let skew = features.version == appVersion ? "" : "; it restarts into v\(appVersion) after a minute with no open tab"
-        print("Running service: v\(features.version)\(skew)")
+        // spec[impl update.daemon.pending-shown]
+        print("Running service: v\(features.version)")
         print("Service updates: \(features.updates.mode)\(features.updates.reason.map { " (\($0))" } ?? "")")
-        if let pending = features.updatePending { print("Service update waiting to install: v\(pending.version)") }
+        if let pending = features.updatePending {
+            print("Service update waiting to install: v\(pending.version)")
+        } else if features.version != appVersion {
+            print("The service reports no pending update. The CLI can come from a separate installation.")
+        }
     } else if let running = installedServiceHealthVersion() {
         print("Running service: v\(running) (predates update reporting)")
     }
