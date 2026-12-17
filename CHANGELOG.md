@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.12.13
+
+- Capture and save full-resolution screenshots faster in the CLI and MCP. Large, opaque sRGB captures compress in parallel and keep their original pixels and display scale.
+
 ## 0.12.12
 
 - Back brings the session or page you opened in History into view and selects it, even when a new visit moves it up the list.

@@ -13,6 +13,10 @@ package actor ScreenshotEncoder {
     package func base64PNG(_ pixels: CGImage, pointSize: CGSize) -> String? {
         guard !Task.isCancelled else { return nil }
         return autoreleasepool {
+            if let png = OpaqueScreenshotPNG.encode(pixels, pointSize: pointSize) {
+                return Task.isCancelled ? nil : png.base64EncodedString()
+            }
+            guard !Task.isCancelled else { return nil }
             let data = NSMutableData()
             guard let target = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
                 return nil

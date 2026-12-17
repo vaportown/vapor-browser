@@ -67,7 +67,9 @@ public enum McpClientScreenshot {
         content.append(.object(["type": .string("text"), "text": .string(note)]))
         result["content"] = .array(content)
         object["result"] = .object(result)
-        return (try? encoder().encode(JSONValue.object(object))) ?? response
+        let output = encoder()
+        output.outputFormatting.insert(.withoutEscapingSlashes)
+        return (try? output.encode(JSONValue.object(object))) ?? response
     }
 
     private static func encoder() -> JSONEncoder {

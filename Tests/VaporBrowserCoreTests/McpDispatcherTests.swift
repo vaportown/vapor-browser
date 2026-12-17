@@ -144,7 +144,7 @@ actor MockBrowserEngine: BrowserEngine {
         return BrowserScreenshotResult(
             tabId: tabId,
             mimeType: "image/png",
-            base64Data: "iVBORw0KGgo=",
+            base64Data: "iVBORw0KGgr///8=",
             savedPath: path
         )
     }
@@ -284,7 +284,14 @@ final class McpDispatcherTests: XCTestCase {
         ] {
             let value = await dispatcher.dispatchDaemonCommand(command)
             let wire = try await dispatcher.encodedReply(to: command)
-            XCTAssertEqual(wire, try encoder.encode(value))
+            if case .screenshot = command {
+                let screenshot = JSONEncoder()
+                screenshot.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                XCTAssertEqual(wire, try screenshot.encode(value))
+                XCTAssertTrue(String(decoding: wire, as: UTF8.self).contains("iVBORw0KGgr///8="))
+            } else {
+                XCTAssertEqual(wire, try encoder.encode(value))
+            }
         }
         let first = try await engine.snapshot(tabId: tab, selector: "main", maxElements: 1)
         let snapshot = try await dispatcher.encodedReply(to: .snapshot(tabId: tab, selector: "main", maxElements: 1))
@@ -296,6 +303,25 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertFalse(try JSONDecoder().decode(DaemonResult.self, from: stale).ok)
         let current = try await dispatcher.encodedReply(to: .click(tabId: tab, ref: "@e1", epoch: expected.epoch))
         XCTAssertTrue(try JSONDecoder().decode(DaemonResult.self, from: current).ok)
+    }
+
+    func testScreenCaptureReturnsBase64WithoutEscapesThroughMcpAndFileSave() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        let tab = await dispatcher.dispatchDaemonCommand(.openTab(url: "https://example.org", profile: "work"))
+        let id = try XCTUnwrap(tab.data?["tabId"]?.stringValue)
+        let request = Data(#"{"id":3,"jsonrpc":"2.0","method":"tools/call","params":{"name":"browser_screenshot","arguments":{"tabId":"\#(id)"}}}"#.utf8)
+        let response = await dispatcher.handleJSON(request)
+        let wire = try XCTUnwrap(response)
+        var written: Data?
+        let saved = McpClientScreenshot.saveImage(response: wire, to: "/tmp/screen.png") { data, _ in written = data }
+        let expected = "iVBORw0KGgr///8="
+        XCTAssertEqual(written, Data(base64Encoded: expected))
+        for bytes in [wire, saved] {
+            XCTAssertTrue(String(decoding: bytes, as: UTF8.self).contains(expected))
+            let result = try JSONDecoder().decode(McpResponse.self, from: bytes)
+            XCTAssertEqual(result.result?["content"]?.arrayValue?.first?["data"]?.stringValue, expected)
+        }
     }
 
     func testLinkedOpenReportsOnlyMatchingPersistentTabs() async throws {
