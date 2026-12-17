@@ -67,32 +67,42 @@ final class PageConditionTests: StatelessPageTestCase {
     func testActionCanObserveAnOpenShadowRootInItsOwnWorld() async throws {
         let view = try await page()
         let value = #"A "quoted" input [1]"#
-        _ = try await view.evaluateJavaScript("""
-            const host = document.createElement('div');
-            document.body.append(host);
-            host.attachShadow({mode: 'open'}).innerHTML = '<p>Waiting</p>';
-            """)
-        let condition = PageCondition(
-            world: .world(name: "town.vapor.fixture"),
-            arguments: ["expected": value],
-            setup: "const root = document.querySelector('div').shadowRoot;",
-            predicate: "observe?.(root); return root.querySelector('p').textContent === expected;"
-        )
-        var update: Task<Void, Error>?
-        let ready = try await condition.wait(in: view, until: .now + .seconds(3)) {
-            guard update == nil else { return }
-            // The document observer and the native fallback both miss this pulse.
-            update = Task { @MainActor in
-                _ = try await view.callAsyncJavaScript("""
-                    const text = document.querySelector('div').shadowRoot.querySelector('p');
-                    text.textContent = value;
+        for late in [false, true] {
+            _ = try await view.callAsyncJavaScript("""
+                const host = document.createElement('div');
+                document.body.replaceChildren(host);
+                if (!late) host.attachShadow({mode: 'open'});
+                // Signal a single pulse once the predicate has seen a root.
+                // Neither the document nor the next fallback can see it.
+                host.addEventListener('sampled', () => queueMicrotask(async () => {
+                    host.shadowRoot.textContent = value;
                     await Promise.resolve();
-                    text.textContent = 'Done';
-                    """, arguments: ["value": value], in: nil, contentWorld: .page)
+                    host.shadowRoot.textContent = 'Done';
+                }), {once: true});
+                """, arguments: ["late": late, "value": value], in: nil, contentWorld: .page)
+            let condition = PageCondition(
+                world: .world(name: "town.vapor.fixture"),
+                arguments: ["expected": value],
+                setup: "const host = document.querySelector('div');",
+                predicate: """
+                const root = host.shadowRoot;
+                if (!root) return false;
+                observe?.(root);
+                host.dispatchEvent(new Event('sampled'));
+                return root.textContent === expected;
+                """
+            )
+            var attach: Task<Void, Error>?
+            let ready = try await condition.wait(in: view, until: .now + .seconds(2)) {
+                guard late, attach == nil else { return }
+                // Attaching a shadow root alone fires no document mutation.
+                attach = Task { @MainActor in
+                    _ = try await view.evaluateJavaScript("void document.querySelector('div').attachShadow({mode: 'open'})")
+                }
             }
+            try await attach?.value
+            XCTAssertTrue(ready, "late attachment = \(late)")
         }
-        try await update?.value
-        XCTAssertTrue(ready)
     }
 
     func testRechecksUnobservedPropertiesAndReplacementDocument() async throws {

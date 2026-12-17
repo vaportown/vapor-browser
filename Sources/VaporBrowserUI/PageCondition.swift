@@ -29,11 +29,16 @@ package struct PageCondition {
         self.world = world
         self.arguments = arguments
         script = """
+        // Attaching a shadow root need not mutate the document. A native
+        // recheck must subscribe the original observer to newly found roots.
+        if (globalThis[key]) {
+            globalThis[key].recheck();
+            return false;
+        }
         \(setup)
         const matches = observe => {
             \(predicate)
         };
-        if (globalThis[key]) return matches();
         const roots = new Set([document]);
         if (matches(root => roots.add(root))) return true;
         return await new Promise(resolve => {
@@ -49,7 +54,8 @@ package struct PageCondition {
             const observe = root => observer.observe(root, {
                 subtree:true, childList:true, attributes:true, characterData:true
             });
-            const check = () => {
+            const check = (native = false) => {
+                clearTimeout(timer);
                 timer = undefined;
                 // Release detached roots when a component re-renders.
                 observer.disconnect();
@@ -60,7 +66,7 @@ package struct PageCondition {
                     return finish(false);
                 }
                 // Observe the first change immediately, then limit layout reads.
-                next = performance.now() + 8;
+                next = native ? 0 : performance.now() + 8;
             };
             const observer = new MutationObserver(() => {
                 if (timer !== undefined) return;
@@ -68,7 +74,7 @@ package struct PageCondition {
                 if (delay > 0) timer = setTimeout(check, delay);
                 else check();
             });
-            globalThis[key] = stop;
+            globalThis[key] = {stop, recheck: () => check(true)};
             addEventListener('pagehide', stop);
             roots.forEach(observe);
             roots.clear();
@@ -105,7 +111,7 @@ package struct PageCondition {
             // A resolved observer cleans itself up. Only a pending call can
             // have left one behind, including when a fallback found the match.
             if inFlight > 0 {
-                view.callAsyncJavaScript("globalThis[key]?.()", arguments: ["key": key],
+                view.callAsyncJavaScript("globalThis[key]?.stop()", arguments: ["key": key],
                                          in: nil, in: world, completionHandler: nil)
             }
         }

@@ -299,7 +299,7 @@ class BudgetRunnerTests(unittest.TestCase):
         unknown = 'VaporBrowserUITests.CookieSettingsTests/testFutureCase'
         independent = sorted(runner.INDEPENDENT_UI)
         windows = sorted(runner.WINDOW_UI)
-        self.assertEqual(len(independent), 22)
+        self.assertEqual(len(independent), 23)
         self.assertEqual(len(windows), 6)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', independent)
@@ -320,7 +320,9 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
-        self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 4)
+        self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 5)
+        with self.assertRaisesRegex(ValueError, 'INDEPENDENT_UI'):
+            runner.partition(runner.UI, independent + windows + [original, 'VaporBrowserUITests.PageConditionTests/testNewPage'])
         self.assertIn('VaporBrowserUITests.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs', independent)
         self.assertFalse(any('.PageConditionTests/' in case for case in windows))
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', independent)
