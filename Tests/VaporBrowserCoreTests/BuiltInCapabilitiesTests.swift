@@ -2,10 +2,66 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
+#if canImport(JavaScriptCore)
+import JavaScriptCore
+#endif
 import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
+    #if canImport(JavaScriptCore)
+    func testSiteScriptsRejectLateBodiesEvenWhenTheDOMProvidesAFallback() throws {
+        let lists = try XCTUnwrap(BuiltInCapabilities.package(id: "x.lists.read@1")?.manifest)
+        let save = try XCTUnwrap(BuiltInCapabilities.package(id: "linkedin.post.engage@1")?.manifest)
+        for (script, count) in [(lists.rung2DomExtractorJS, 2), (save.writePreflightDomJS, 1), (save.writeReadbackDomJS, 1)] {
+            // Exercise the shipped bodies in a network-free context. Expire the
+            // signal during json(), after fetch has successfully returned.
+            let context = try XCTUnwrap(JSContext())
+            let body = try XCTUnwrap(script)
+            context.evaluateScript("""
+                const params = {action:'save', postUrn:'fixture'};
+                const location = {href:'/i/lists', pathname:'/i/lists'};
+                const document = {
+                  cookie:'ct0=fixture; JSESSIONID=fixture',
+                  querySelector: () => ({querySelector: () => ({getAttribute: () => ''}), querySelectorAll: () => []}),
+                  querySelectorAll: s => s === 'script[src]' ? [{src:'https://abs.twimg.com/responsive-web/client-web/main.a.js'}] : []
+                };
+                const signals = [];
+                const AbortSignal = {
+                  timeout(ms) {
+                    const signal = {ms, aborted:false, reason:new Error('body expired')};
+                    signals.push(signal);
+                    return signal;
+                  }
+                };
+                const used = [];
+                async function fetch(url, options) {
+                  used.push(options.signal);
+                  return {
+                    ok:true, status:200,
+                    text:async () => 'Bearer AAAAA' + 'Y'.repeat(64),
+                    json:async () => {
+                      if (options.signal) options.signal.aborted = true;
+                      throw new Error('incomplete body');
+                    }
+                  };
+                }
+                var outcome = 'pending';
+                (async () => {
+                  \(body)
+                })().then(() => outcome = 'accepted', error => outcome = error.message);
+                """)
+            XCTAssertNil(context.exception)
+            XCTAssertEqual(context.evaluateScript("outcome")?.toString(), "body expired")
+            XCTAssertEqual(context.evaluateScript("used.length")?.toInt32(), Int32(count))
+            XCTAssertEqual(context.evaluateScript("""
+                signals.length === 1 && signals[0].ms === 15000 && used.every(s => s === signals[0])
+                """)?.toBool(), true)
+        }
+    }
+    #endif
+
+
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
         XCTAssertEqual(packages.count, 85)
