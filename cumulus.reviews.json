@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Vapor Browser 0.13.0 build 60. AgentSetupTests (38) and SnapshotTests (10) passed. Checked dry runs, marked blocks, always_on, previous paths, edited files, hard links, and directory links in temporary homes. The embedded skill matches SKILL.md, SHA-256 3552dcd9413752e873e157818aec32d7a2c485625ac28adb59dff1529adf485c.",
-    "fingerprint": "118f1a6a6b154e7ce768a06ee64ec847533ac1795bac68408729f9470059d34d"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.5 build 65. All 38 AgentSetupTests and 10 SnapshotTests passed in disposable homes. Verified previews, marked blocks, always_on, earlier locations, custom roots, edited files and blocked paths. Symlink and hard link tests passed, with identical results for 64 comparisons across the default and injected file managers. The embedded skill matches SKILL.md, SHA-256 3552dcd9413752e873e157818aec32d7a2c485625ac28adb59dff1529adf485c.",
+    "fingerprint": "8f1c359cd3b83520469df2ee083007c68890eb01c96582481d98257c467d0b5a"
   },
   "browser.tab-limits": {
     "assessment": "supported",
