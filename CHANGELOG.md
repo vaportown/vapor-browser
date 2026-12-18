@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.4
+
+- Browser assembles large automation requests faster as packets arrive. Other requests spend less time waiting for the same connection queue.
+- This update also includes faster History results and faster checks of saved actions from 0.13.2 and 0.13.3.
+
 ## 0.13.3
 
 - Confirming an action takes less time when the browser has saved many previous actions. Browser rechecks the saved journal and rejects damaged records before acting.

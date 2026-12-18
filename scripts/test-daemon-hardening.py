@@ -245,6 +245,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         bad = b"%x\r\n%sXX0\r\n\r\n" % (len(health), health)
         reply = raw_exchange((head + "Transfer-Encoding: chunked\r\n\r\n").encode() + bad)
         assert status_of(reply) == 400 and b"CRLF" in reply, reply[:300]
+        # More than 32 receives even at the 64 KiB maximum. The command is in the
+        # last packet and only valid if the server keeps the opening brace too.
+        large = b"{" + b" " * (2 << 20) + health[1:]
+        for framing, wire in (
+            (f"Content-Length: {len(large)}", large),
+            ("Transfer-Encoding: chunked", b"%x\r\n%s\r\n0\r\n\r\n" % (len(large), large)),
+        ):
+            reply = raw_exchange((head + framing + "\r\n\r\n").encode() + wire)
+            assert status_of(reply) == 200 and b'"ok":true' in reply, reply[:300]
         # A large body in many small chunks finishes promptly (decoding is incremental).
         filler = json.dumps({"listTabs": {"profile": "x" * 200_000}}).encode()
         many = b"".join(b"%x\r\n%s\r\n" % (len(filler[i:i + 16]), filler[i:i + 16]) for i in range(0, len(filler), 16))

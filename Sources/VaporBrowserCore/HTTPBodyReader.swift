@@ -146,6 +146,7 @@ public struct HTTPBodyReader: Sendable {
     private mutating func handleLine(_ content: [UInt8]) -> Progress? {
         switch state {
         case .sizeLine:
+            if let size = Self.plainChunkSize(content) { return startChunk(size) }
             guard let text = String(bytes: content, encoding: .ascii) else {
                 return fail("Invalid chunk size encoding")
             }
@@ -156,16 +157,7 @@ public struct HTTPBodyReader: Sendable {
             else {
                 return fail("Malformed chunk size '\(sizeField)'")
             }
-            if size == 0 {
-                state = .trailers
-                return nil
-            }
-            guard size <= maxBodyBytes - body.count else {
-                state = .failed
-                return .invalid(status: 413, reason: "Content Too Large", message: "Request exceeds maximum size")
-            }
-            state = .data(remaining: size)
-            return nil
+            return startChunk(size)
         case .dataEnd:
             // `line` held exactly CRLF: the chunk's data was followed by its terminator.
             guard content.isEmpty else { return fail("Missing CRLF after chunk data") }
@@ -179,6 +171,37 @@ public struct HTTPBodyReader: Sendable {
         case .data, .done, .failed:
             return nil
         }
+    }
+
+    // A plain hexadecimal length needs no String, split or trim. Leave one digit of
+    // headroom for the sign bit. Longer fields, extensions and errors use the full parser.
+    private static func plainChunkSize(_ bytes: [UInt8]) -> Int? {
+        guard !bytes.isEmpty, bytes.count < Int.bitWidth / 4 else { return nil }
+        var size = 0
+        for byte in bytes {
+            let digit: UInt8
+            switch byte {
+            case 0x30...0x39: digit = byte - 0x30
+            case 0x41...0x46: digit = byte - 0x41 + 10
+            case 0x61...0x66: digit = byte - 0x61 + 10
+            default: return nil
+            }
+            size = (size << 4) | Int(digit)
+        }
+        return size
+    }
+
+    private mutating func startChunk(_ size: Int) -> Progress? {
+        if size == 0 {
+            state = .trailers
+            return nil
+        }
+        guard size <= maxBodyBytes - body.count else {
+            state = .failed
+            return .invalid(status: 413, reason: "Content Too Large", message: "Request exceeds maximum size")
+        }
+        state = .data(remaining: size)
+        return nil
     }
 
     private mutating func fail(_ message: String) -> Progress {

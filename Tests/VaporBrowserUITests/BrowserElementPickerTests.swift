@@ -43,7 +43,7 @@ class StatelessPageTestCase: XCTestCase {
         defer { page.navigationDelegate = nil }
         observer.expected = try XCTUnwrap(navigate())
         await fulfillment(of: [loaded], timeout: 5)
-        XCTAssertTrue(observer.finished, description)
+        guard observer.finished else { throw WorkflowProblem("WebKit did not finish: \(description).") }
     }
 
     private final class PageLoad: NSObject, WKNavigationDelegate {
@@ -107,7 +107,13 @@ final class BrowserElementPickerTests: StatelessPageTestCase {
         XCTAssertEqual(picker.hovered?.element, expected)
         XCTAssertFalse(footer.doneButton.isEnabled)
         try await capture(page: page, footer: footer, picker: picker, name: "element-hover.png")
-        let awaited = Task { await session.waitForElementPick() }
+        let delivered = XCTestExpectation(description: "Deliver the original element pick after native approval")
+        var answer: BrowserPickedElement?
+        let waiter = Task { @MainActor in
+            answer = await session.waitForElementPick()
+            if !Task.isCancelled { delivered.fulfill() }
+        }
+        defer { waiter.cancel() }
         try await aim("#export", in: page, picker: picker, pin: true)
         try await self.wait { picker.selected != nil }
         XCTAssertTrue(footer.doneButton.isEnabled)
@@ -153,8 +159,8 @@ final class BrowserElementPickerTests: StatelessPageTestCase {
         XCTAssertNil(picker.superview)
         window.setContentSize(NSSize(width: 900, height: 630))
         let input = try open(forPrompt: true)
-        let answer = await awaited.value
-        XCTAssertEqual(answer, expected)
+        await fulfillment(of: [delivered], timeout: 3)
+        XCTAssertEqual(try XCTUnwrap(answer), expected)
         XCTAssertFalse(input === picker)
         XCTAssertEqual(footer.doneButton.accessibilityLabel(), "Use in prompt")
         let up = try key("\u{f700}", code: 126, window: window)
@@ -449,7 +455,15 @@ final class BrowserElementPickerTests: StatelessPageTestCase {
         guard let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] else { return }
         let config = WKSnapshotConfiguration()
         config.afterScreenUpdates = false
-        let image = try await page.takeSnapshot(configuration: config)
+        let captured = expectation(description: "WebKit snapshot for \(name)")
+        var snapshot: Result<NSImage, Error>?
+        page.takeSnapshot(with: config) { image, error in
+            if let error { snapshot = .failure(error) }
+            else if let image { snapshot = .success(image) }
+            captured.fulfill()
+        }
+        await fulfillment(of: [captured], timeout: 5)
+        let image = try XCTUnwrap(snapshot, "No WebKit image for \(name)").get()
         let pixels = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let bitmap = try NativeCheckpoint(size: NSSize(width: page.frame.width, height: page.frame.height + footer.frame.height))
         bitmap.context.draw(pixels, in: page.frame)
