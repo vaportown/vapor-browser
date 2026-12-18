@@ -450,6 +450,21 @@
           "action": "Approve a separate view on a paired Mac and stop it.",
           "expect": "The review and footer identify the Mac. The same Stop sharing action ends that visit.",
           "image": "footer-watch-mac-560.png"
+        },
+        {
+          "action": "Make an authorized local Vapor viewer available.",
+          "expect": "Watch appears beside the existing iPhone choice. Neither is the default action.",
+          "image": "footer-watch-choice-560.png"
+        },
+        {
+          "action": "Choose Watch and approve this Mac.",
+          "expect": "The footer waits for Vapor. Stop sharing and Escape are available before any picture.",
+          "image": "footer-watch-waiting-560.png"
+        },
+        {
+          "action": "Complete the local connection and choose Stop sharing.",
+          "expect": "The read-only notice identifies Vapor and the origin. Stop sharing restores both choices.",
+          "image": "footer-watch-local-560.png"
         }
       ],
       "run": [
@@ -458,6 +473,7 @@
         "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff"
       ],
       "sources": [
+        "Sources/VaporBrowserUI/BrowserWatchFocus.swift",
         "Sources/VaporBrowserUI/BrowserWatchHold.swift",
         "Sources/VaporBrowserUI/HandoffFooter.swift",
         "Sources/VaporBrowserUI/PhoneSharing.swift",

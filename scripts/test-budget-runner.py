@@ -60,15 +60,16 @@ HISTORY_UI = {
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
-    # The hidden tab uses its own test window, signing phone, and review image.
-    UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
-    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
 }
 # These fixtures can share a nonpersistent store. The handoff uses data
 # URLs, each simulated site has a separate origin, and the picker owns its
 # files. Keep provider readback off the element picker's critical path.
 FIXTURE_UI = {
+    # Both choosers own their windows and test keys. Run them separately
+    # from history scrolling and the phone cancellation checkpoints.
+    UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
+    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     UI + '.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',

@@ -71,8 +71,8 @@ extension WebKitEngine {
             PhoneSharing.interrupted(in: handle.window)
         }
         handle.passkeyBridge.onSuspendedRequest = handle.delegate.endPhoneSession
-        handle.footerView.onPhone = { [weak self, weak handle] in
-            guard let handle, let self, handle.requestID == id else { return }
+        let present: @MainActor (PhoneServices) -> Void = { [weak self, weak handle] services in
+            guard let handle, let self, handle.requestID == id else { services.stopWatch(); return }
             PhoneSharing.present(handoff: handoff, window: handle.window, view: handle.webView,
                                  document: handle.phoneDocument, footer: handle.footerView, matches: { [weak handle] in
                 guard let handle else { return false }
@@ -88,8 +88,18 @@ extension WebKitEngine {
             }, complete: { [weak handle] in
                 guard let handle, handle.requestID == id, handle.hasActiveHandoff else { return }
                 handle.handoffSession.returnToAgent()
-            }, owner: { [weak handle] in handle?.watchDocument() })
+            }, owner: { [weak handle] in handle?.watchDocument() }, services: services)
         }
+        handle.footerView.onPhone = { present(.live) }
+        #if canImport(VaporWatchTransport) && VAPOR_BROWSER_PRIVATE_WATCH
+        handle.footerView.onMacWatch = nil
+        if handle.watchDocument() != nil {
+            handle.footerView.onMacWatch = { [weak handle] in
+                guard let handle, handle.requestID == id, let page = handle.watchDocument() else { return }
+                present(.watchOnMac(page))
+            }
+        }
+        #endif
         #endif
     }
 }

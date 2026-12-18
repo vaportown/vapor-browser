@@ -162,3 +162,19 @@ final class BrowserWatchHold {
     #endif
 }
 #endif
+
+#if os(macOS) && compiler(>=6.2) && canImport(VaporWatchTransport) && VAPOR_BROWSER_PRIVATE_WATCH
+extension BrowserWatchHold {
+    /// The signaling owner retains the stream. Only after its opening is
+    /// complete may the encoder read the sealed connection's live status.
+    func serve(transferring fd: Int32, peer: TabPeer, visit: UUID, sign: @escaping (Data) throws -> Data,
+               live: @escaping @Sendable () -> Bool, encoder: TabWatchEncoder) async throws {
+        try await TabWatchClient.serve(transferring: fd, peer: peer, visit: visit,
+            current: { [weak self] in self?.valid() == true }) { udp in
+            try publish(transferring: udp, sign: sign) { [weak self] image in
+                try await encoder.encode(image) { [weak self] in self?.valid() == true && live() }
+            }
+        }
+    }
+}
+#endif
