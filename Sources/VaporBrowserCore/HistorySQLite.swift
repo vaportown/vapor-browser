@@ -29,6 +29,9 @@ final class HistorySQLite {
         }
     }
 
+    // A connection only reuses a ledger restored from the very same bytes.
+    var writeLedger = WriteLedgerReader()
+
     private let connection: OpaquePointer
     init(at url: URL, existingOnly: Bool = false) throws {
         let fm = FileManager.default
