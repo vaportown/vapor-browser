@@ -85,7 +85,7 @@ extension JSONValue: Codable {
             self = .double(d)
         } else if let s = try? container.decode(String.self) {
             self = .string(s)
-        } else if let a = try? container.decode([JSONValue].self) {
+        } else if let a = try Self.decodeArray(from: decoder, container: container) {
             self = .array(a)
         } else if let o = try? container.decode([String: JSONValue].self) {
             self = .object(o)
