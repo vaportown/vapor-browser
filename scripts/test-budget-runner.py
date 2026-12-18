@@ -23,18 +23,17 @@ UI = 'VaporBrowserUITests'
 # The SQLite fault simulation restarts its own store. Its packages are
 # synthetic, so it never needs the bundled catalog used by the other cases.
 FAULT_SIMULATION = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicFaultSimulationPreservesAllCapabilityInvariants'
-# The catalog checks use bundled fixtures and fresh transforms. Repair tests
-# create unique temporary stores and remove them at teardown. Keep the large
-# Reddit projection serial with bulk grading. Both launch time-limited workers
-# and the grader fills every available core. The in-memory MCP tests use
-# the same process-local catalog for opRepair.
+# Keep the repair and large Reddit projections serial with bulk grading.
+# All three launch time-limited QuickJS workers and the grader fills every
+# available core. The MCP tests use the same process-local catalog for opRepair.
+REPAIR_PROJECTION = 'VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest'
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+    'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
     'RedditCapabilityTests', 'McpDispatcherTests',
 )}
-# Setup exercises a full install in each temporary home. The packet reader
-# uses in-memory input and can run alongside the isolated database fixtures.
-PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
+# Setup exercises a full install in each temporary home. The other repairs
+# use synthetic packages and remove their unique temporary stores at teardown.
+PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityRepairTests'}
 OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'OperationAdmissionTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
 )}
@@ -247,10 +246,10 @@ def bundle_for(active, module, package):
 
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
-        simulations = {FAULT_SIMULATION, LEDGER_SIMULATION}
-        if not simulations.issubset(cases):
-            raise ValueError(f'Missing core simulations: {sorted(simulations.difference(cases))}')
-        rest = [case for case in cases if case not in simulations]
+        pinned = {FAULT_SIMULATION, LEDGER_SIMULATION, REPAIR_PROJECTION}
+        if not pinned.issubset(cases):
+            raise ValueError(f'Missing required core cases: {sorted(pinned.difference(cases))}')
+        rest = [case for case in cases if case not in pinned]
         suites = {case.partition('/')[0] for case in rest}
         groups = (PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE, LEDGER_CORE)
         assigned = set().union(*groups)
@@ -263,6 +262,7 @@ def partition(module, cases):
         if not original:
             raise ValueError('Missing original core XCTest cases')
         workers = [[case for case in rest if case.partition('/')[0] in group] for group in groups]
+        workers[groups.index(CATALOG_CORE)].append(REPAIR_PROJECTION)
         workers[groups.index(LEDGER_CORE)].append(LEDGER_SIMULATION)
         return [original, [FAULT_SIMULATION], *workers]
     if module != UI:
