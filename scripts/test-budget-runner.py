@@ -20,18 +20,17 @@ CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
-# The offline capability suites use bundled input or UUID-named temporary
-# stores. Keep these fixtures apart from the database and service tests.
-INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'SiteCapabilityTests', 'PublicSocialCapabilityTests',
-)}
+# Keep fixture coverage mandatory in the original process alongside trace export.
+ORIGINAL_CORE = {'VaporBrowserCoreTests.ProviderFixtureCoverageTests'}
+# The site capability tests have private stores and simulate a timed fault.
+INDEPENDENT_CORE = {'VaporBrowserCoreTests.SiteCapabilityTests'}
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
 # create unique temporary stores and remove them at teardown. Keep the large
-# Reddit projection serial with bulk grading. Both launch time-limited workers
+# Reddit projection and sandbox interrupts serial with bulk grading. All launch time-limited workers
 # and the grader fills every available core. The in-memory MCP tests use
 # the same process-local catalog for opRepair.
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'EngramSandboxTests',
     'RedditCapabilityTests', 'McpDispatcherTests',
 )}
 # Setup exercises a full install in each temporary home. Run the database
@@ -40,7 +39,9 @@ PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
 OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'EngramLedgerTests',
 )}
-HISTORY_CORE = {'VaporBrowserCoreTests.BrowserHistoryTests', 'VaporBrowserCoreTests.LinkedInWriteUncertaintyTests'}
+HISTORY_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
+    'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests',
+)}
 # The seeded ledger is in memory. Run it after the small private histories,
 # leaving the trace exporter and validator in the first process.
 LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
@@ -58,6 +59,7 @@ WINDOW_UI = {
     UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
     UI + '.HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff',
     UI + '.HandoffSessionTests/testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts',
+    UI + '.HandoffSessionTests/testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone',
 }
 # The session list and suggestion fixtures own temporary histories. Their
 # checkpoints are distinct from address navigation and continuous scrolling.
@@ -80,6 +82,7 @@ HISTORY_UI = {
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
+    UI + '.HandoffSessionTests/testReturnResolvesEveryWaiterAndKeepsTheActualWindow',
 }
 # These fixtures can share a nonpersistent store. Each simulated site
 # has a separate origin, and the picker owns its
@@ -224,9 +227,9 @@ def partition(module, cases):
         suites = {case.partition('/')[0] for case in cases}
         groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE)
         assigned = set().union(*groups)
-        if len(assigned) != sum(map(len, groups)):
+        if len(assigned) != sum(map(len, groups)) or assigned & ORIGINAL_CORE:
             raise ValueError('Overlapping core XCTest suites')
-        missing = assigned - suites
+        missing = (assigned | ORIGINAL_CORE) - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
         if LEDGER_SIMULATION not in cases:

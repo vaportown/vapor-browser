@@ -5,6 +5,7 @@
 import AppKit
 import WebKit
 import XCTest
+import os
 @testable import VaporBrowserRemoteView
 
 /// Interface the page asks for outside its own pixels: dialogs, pickers, menus, permission
@@ -168,13 +169,31 @@ final class RemoteViewNativeUITests: ProbeTestCase {
             signal.yield(true)
             signal.finish()
         }
-        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
-            guard let start = began.value, ended.value == nil else { return }
-            ticks.value.append(Date().timeIntervalSince(start))
+        // A hidden test process can have a repeating Foundation timer
+        // coalesced during event tracking. Request a wake-up every 50 ms.
+        // Only count blocks that the actual main run loop executes while
+        // tracking. A stalled main thread cannot accumulate a catch-up burst.
+        let pending = OSAllocatedUnfairLock(initialState: false)
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .global(qos: .userInteractive))
+        timer.schedule(deadline: .now() + .milliseconds(50), repeating: .milliseconds(50), leeway: .nanoseconds(0))
+        timer.setEventHandler { @Sendable in
+            guard pending.withLock({ busy in
+                guard !busy else { return false }
+                busy = true
+                return true
+            }) else { return }
+            let sent = Date()
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), RunLoop.Mode.common.rawValue as CFString) {
+                defer { pending.withLock { $0 = false } }
+                guard let start = began.value, sent >= start, ended.value == nil else { return }
+                XCTAssertTrue(Thread.isMainThread)
+                ticks.value.append(Date().timeIntervalSince(start))
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
         }
-        RunLoop.main.add(timer, forMode: .common)
+        timer.resume()
         defer {
-            timer.invalidate()
+            timer.cancel()
             NotificationCenter.default.removeObserver(start)
             NotificationCenter.default.removeObserver(end)
             watchdog.stop()
