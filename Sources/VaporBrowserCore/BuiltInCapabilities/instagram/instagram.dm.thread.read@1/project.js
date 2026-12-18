@@ -55,18 +55,64 @@ function message(node, context) {
   };
 }
 
+// The open thread shows bubbles without ids, senders or times. Alignment tells the viewer's own messages apart.
+const reserved = new Set(["accounts", "direct", "explore", "p", "reel", "reels", "stories", "about", "legal"]);
+const pageNote = "Read from the visible thread: message ids, senders and times are not shown there. " +
+  "isFromViewer comes from bubble alignment and is null when the side is unclear.";
+
+function projectPage(page, threadId, limit) {
+  const path = "/direct/t/" + threadId + "/";
+  if (page?.origin !== origin || page.pathname !== path) return fail("Open the requested Instagram thread.");
+  if (page.availability === "needs_sign_in" || page.availability === "unavailable") {
+    return { ok: true, inspectedCount: 0, output: { availability: page.availability } };
+  }
+  if (page.availability !== "available") return fail("Wait for Instagram to finish loading.");
+  if (!Array.isArray(page.messages) || !page.messages.length) {
+    return fail("Instagram did not load this thread's messages. Reload the thread and try again.");
+  }
+  if (!Array.isArray(page.references) || !page.references.every(value => value === path)) {
+    return fail("Open the requested Instagram thread.");
+  }
+  const links = page.handles ?? [];
+  if (!Array.isArray(links) || links.length > 8) return fail("Check the Instagram thread format.");
+  const handles = [];
+  for (const link of links) {
+    const match = typeof link === "string" ? link.match(/^\/([\w.]{1,30})\/?$/) : null;
+    if (!match || !username(match[1]) || reserved.has(match[1].toLowerCase())) return fail("Check the Instagram thread format.");
+    if (!handles.includes(match[1].toLowerCase())) handles.push(match[1].toLowerCase());
+  }
+  if (page.title !== undefined && page.title !== null && typeof page.title !== "string") return fail("Check the Instagram thread format.");
+  const title = clip(page.title, 200) || null;
+  const messages = [];
+  for (const bubble of page.messages) {
+    const text = bubble && typeof bubble === "object" ? clip(bubble.text, 4000) : "";
+    const side = bubble?.side ?? null;
+    if (!text || (side !== null && side !== "start" && side !== "end")) return fail("Check the Instagram message format.");
+    messages.push({
+      messageId: null, threadId, sender: null, isFromViewer: side === null ? null : side === "end",
+      kind: "text", text, link: null, deliveredAtMs: null
+    });
+  }
+  const kept = messages.slice(-limit);
+  return {
+    ok: true, inspectedCount: messages.length,
+    output: {
+      availability: "available", source: "page", note: pageNote, threadId, url: origin + path,
+      title: title || handles.join(", ") || null, isGroup: null,
+      participants: handles.map(handle => ({ handle, displayName: handles.length === 1 ? title : null })),
+      viewerHandle: null, count: kept.length,
+      // Older messages load on scroll, so a short page does not prove the start of the thread.
+      hasMore: messages.length > kept.length ? true : null, messages: kept
+    }
+  };
+}
+
 export function transform({ mode, params = {}, payload } = {}) {
   const threadId = digits(params.threadId);
   const limit = params.maxItems ?? 20;
   if (!threadId) return fail("Enter the numeric threadId from instagram.dm.inbox.read@1.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail("Choose a maximum from 1 to 100 messages.");
-  if (mode === "project_dom") {
-    if (payload?.origin !== origin || payload.pathname !== "/direct/t/" + threadId + "/") return fail("Open the requested Instagram thread.");
-    if (payload.availability === "needs_sign_in" || payload.availability === "unavailable") {
-      return { ok: true, inspectedCount: 0, output: { availability: payload.availability } };
-    }
-    return fail("Instagram did not load this thread's messages. Reload the thread and try again.");
-  }
+  if (mode === "project_dom") return projectPage(payload, threadId, limit);
   if (mode !== "project_network" || !Array.isArray(payload)) return fail("Open the requested Instagram thread.");
 
   // The inbox prefetches nearby threads, so keep only responses for the requested key.

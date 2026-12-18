@@ -1,5 +1,248 @@
 [
   {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": null,
+      "items": [
+        {
+          "isGroup": null,
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "muted": null,
+          "participants": [],
+          "snippet": "Are we still on for Friday?",
+          "threadId": null,
+          "timeLabel": "2h",
+          "title": "Sample Friend",
+          "unread": true,
+          "url": null
+        },
+        {
+          "isGroup": null,
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "muted": null,
+          "participants": [],
+          "snippet": "You: Sounds good",
+          "threadId": null,
+          "timeLabel": "1d",
+          "title": "Example Group",
+          "unread": false,
+          "url": null
+        }
+      ],
+      "note": "Read from the visible thread list: threadId, participants and times are not shown there. Use the network read for thread ids.",
+      "source": "page",
+      "tab": "primary",
+      "unreadOnly": false
+    },
+    "mode": "project_dom",
+    "name": "dom_visible_thread_list",
+    "params": {
+      "tab": "primary"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "texts": [
+            "Sample Friend",
+            "Are we still on for Friday?",
+            "·",
+            "2h"
+          ],
+          "unread": true
+        },
+        {
+          "texts": [
+            "Example Group",
+            "You: Sounds good · 1d"
+          ],
+          "unread": false
+        },
+        {
+          "texts": [
+            "Your note"
+          ],
+          "unread": false
+        }
+      ],
+      "selectedTab": "Primary"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "items": [
+        {
+          "isGroup": null,
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "muted": null,
+          "participants": [],
+          "snippet": "Are we still on for Friday?",
+          "threadId": null,
+          "timeLabel": "2h",
+          "title": "Sample Friend",
+          "unread": true,
+          "url": null
+        }
+      ],
+      "note": "Read from the visible thread list: threadId, participants and times are not shown there. Use the network read for thread ids.",
+      "source": "page",
+      "tab": "primary",
+      "unreadOnly": true
+    },
+    "mode": "project_dom",
+    "name": "dom_unread_only_with_hidden_marker",
+    "params": {
+      "maxItems": 1,
+      "tab": "primary",
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "texts": [
+            "Sample Friend",
+            "Unread",
+            "Are we still on for Friday?",
+            "·",
+            "2h"
+          ],
+          "unread": false
+        },
+        {
+          "texts": [
+            "Example Group",
+            "You: Sounds good · 1d"
+          ],
+          "unread": false
+        }
+      ],
+      "selectedTab": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram showed a different inbox tab."
+    },
+    "mode": "project_dom",
+    "name": "dom_general_tab_not_selected",
+    "params": {
+      "tab": "general"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "texts": [
+            "Sample Friend",
+            "Are we still on for Friday?",
+            "·",
+            "2h"
+          ],
+          "unread": true
+        },
+        {
+          "texts": [
+            "Example Group",
+            "You: Sounds good · 1d"
+          ],
+          "unread": false
+        },
+        {
+          "texts": [
+            "Your note"
+          ],
+          "unread": false
+        }
+      ],
+      "selectedTab": "Primary"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram inbox tab."
+    },
+    "mode": "project_dom",
+    "name": "dom_requests_on_inbox_page",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "texts": [
+            "Sample Friend",
+            "Are we still on for Friday?",
+            "·",
+            "2h"
+          ],
+          "unread": true
+        },
+        {
+          "texts": [
+            "Example Group",
+            "You: Sounds good · 1d"
+          ],
+          "unread": false
+        },
+        {
+          "texts": [
+            "Your note"
+          ],
+          "unread": false
+        }
+      ],
+      "selectedTab": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram inbox format."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_rows",
+    "params": {
+      "tab": "primary"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "changed": true
+        }
+      ],
+      "selectedTab": "Primary"
+    }
+  },
+  {
     "expectedInspectedCount": 4,
     "expectedOutput": {
       "availability": "available",

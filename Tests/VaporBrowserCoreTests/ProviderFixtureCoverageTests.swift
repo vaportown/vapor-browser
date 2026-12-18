@@ -38,7 +38,7 @@ final class ProviderFixtureCoverageTests: XCTestCase {
         }
     }
 
-    // Keep this batch of 30 projections beside the other catalog replays.
+    // Keep this batch of 40 projections beside the other catalog replays.
     // Each transform launches its own worker, as does the full grader.
     func testConflictingPageIdentityAndHiddenContentCannotReturnRows() throws {
         var cases: [(module: String, input: JSONValue)] = []
@@ -66,7 +66,7 @@ final class ProviderFixtureCoverageTests: XCTestCase {
             }
         }
         let results = try runTransformsConcurrently(cases)
-        XCTAssertEqual(results.count, 30)
+        XCTAssertEqual(results.count, 40)
         for (result, check) in zip(results, expected) {
             if let status = check.status {
                 XCTAssertEqual(result["inspectedCount"], .int(0), check.id)

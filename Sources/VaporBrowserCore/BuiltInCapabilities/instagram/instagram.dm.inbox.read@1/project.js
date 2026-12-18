@@ -91,6 +91,66 @@ function project(thread) {
   };
 }
 
+// The visible thread list has no thread links, so the page fallback cannot name threads.
+const timeLabel = /^(?:now|just now|yesterday|\d{1,3}\s?(?:s|m|h|d|w|y|sec|secs|min|mins|hr|hrs|hour|hours|day|days|wk|wks|week|weeks|yr|yrs|year|years)(?:\s+ago)?)$/i;
+const pageNote = "Read from the visible thread list: threadId, participants and times are not shown there. " +
+  "Use the network read for thread ids.";
+
+function projectPage(page, tab, limit, unreadOnly) {
+  if (page?.origin !== origin) return fail("Use the Instagram inbox.");
+  if (page.availability === "needs_sign_in" || page.availability === "unavailable") {
+    return { ok: true, inspectedCount: 0, output: { availability: page.availability } };
+  }
+  if (page.availability !== "available") return fail("Wait for Instagram to finish loading.");
+  if (page.pathname !== (tab === "requests" ? "/direct/requests/" : "/direct/inbox/")) {
+    return fail("Open the requested Instagram inbox tab.");
+  }
+  if (!Array.isArray(page.rows)) return fail("Instagram did not load the thread list. Reload the inbox and try again.");
+  const path = page.pathname;
+  if (!Array.isArray(page.references) || !page.references.every(value => value === path)) {
+    return fail("Open the requested Instagram inbox tab.");
+  }
+  const selected = typeof page.selectedTab === "string" ? clip(page.selectedTab, 40).toLowerCase() : null;
+  if (page.selectedTab !== null && page.selectedTab !== undefined && typeof page.selectedTab !== "string") {
+    return fail("Check the Instagram inbox format.");
+  }
+  // Accounts without folders show one list, which is the primary tab.
+  if ((tab === "general" && selected !== "general") || (tab === "primary" && selected && selected !== "primary")) {
+    return fail("Instagram showed a different inbox tab.");
+  }
+  const found = [];
+  for (const row of page.rows) {
+    if (!row || typeof row !== "object" || !Array.isArray(row.texts) || typeof row.unread !== "boolean" ||
+      !row.texts.length || row.texts.length > 24 || !row.texts.every(text => typeof text === "string")) {
+      return fail("Check the Instagram inbox format.");
+    }
+    const parts = row.texts.flatMap(text => clip(text, 600).split(/\s+·\s+|^·\s*|\s*·$/))
+      .map(text => text.trim()).filter(text => text && text !== "·");
+    const marked = parts.some(text => /^unread$/i.test(text));
+    const shown = parts.filter(text => !/^unread$/i.test(text));
+    // Buttons without a time label are notes, folders or account controls, not threads.
+    if (shown.length < 2 || !timeLabel.test(shown[shown.length - 1])) continue;
+    const title = clip(shown[0], 200);
+    const snippet = clip(shown.slice(1, -1).join(" · "), 300) || null;
+    found.push({
+      threadId: null, url: null, title, isGroup: null, participants: [], snippet,
+      timeLabel: shown[shown.length - 1], lastMessage: null, lastActivityMs: null,
+      unread: row.unread || marked, muted: null
+    });
+  }
+  if (!found.length) return fail("Instagram did not load the thread list. Reload the inbox and try again.");
+  const filtered = unreadOnly ? found.filter(item => item.unread) : found;
+  const items = filtered.slice(0, limit);
+  return {
+    ok: true, inspectedCount: page.rows.length,
+    output: {
+      availability: "available", source: "page", note: pageNote, tab, unreadOnly, count: items.length,
+      // The list loads more threads as it scrolls, so a short page does not prove the end.
+      hasMore: filtered.length > items.length ? true : null, items
+    }
+  };
+}
+
 export function transform({ mode, params = {}, payload } = {}) {
   const tab = params.tab ?? "primary";
   const limit = params.maxItems ?? 20;
@@ -98,13 +158,7 @@ export function transform({ mode, params = {}, payload } = {}) {
   if (!tabs.includes(tab)) return fail("Choose the primary, general, or requests tab.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail("Choose a maximum from 1 to 100 threads.");
   if (typeof unreadOnly !== "boolean") return fail("Set unreadOnly to true or false.");
-  if (mode === "project_dom") {
-    if (payload?.origin !== origin) return fail("Use the Instagram inbox.");
-    if (payload.availability === "needs_sign_in" || payload.availability === "unavailable") {
-      return { ok: true, inspectedCount: 0, output: { availability: payload.availability } };
-    }
-    return fail("Instagram did not load the thread list. Reload the inbox and try again.");
-  }
+  if (mode === "project_dom") return projectPage(payload, tab, limit, unreadOnly);
   if (mode !== "project_network" || !Array.isArray(payload)) return fail("Use the Instagram inbox.");
 
   const containers = [];

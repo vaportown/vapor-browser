@@ -1,5 +1,258 @@
 [
   {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "hasMore": null,
+      "isGroup": null,
+      "messages": [
+        {
+          "deliveredAtMs": null,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": null,
+          "sender": null,
+          "text": "Hi there.",
+          "threadId": "110000000000001"
+        },
+        {
+          "deliveredAtMs": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "link": null,
+          "messageId": null,
+          "sender": null,
+          "text": "Hello back.",
+          "threadId": "110000000000001"
+        },
+        {
+          "deliveredAtMs": null,
+          "isFromViewer": null,
+          "kind": "text",
+          "link": null,
+          "messageId": null,
+          "sender": null,
+          "text": "See you soon.",
+          "threadId": "110000000000001"
+        }
+      ],
+      "note": "Read from the visible thread: message ids, senders and times are not shown there. isFromViewer comes from bubble alignment and is null when the side is unclear.",
+      "participants": [
+        {
+          "displayName": "Sample Friend",
+          "handle": "sample.friend"
+        }
+      ],
+      "source": "page",
+      "threadId": "110000000000001",
+      "title": "Sample Friend",
+      "url": "https://www.instagram.com/direct/t/110000000000001/",
+      "viewerHandle": null
+    },
+    "mode": "project_dom",
+    "name": "dom_visible_thread",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "handles": [
+        "/sample.friend/"
+      ],
+      "messages": [
+        {
+          "side": "start",
+          "text": "Hi there."
+        },
+        {
+          "side": "end",
+          "text": "Hello back."
+        },
+        {
+          "side": null,
+          "text": "See you soon."
+        }
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/t/110000000000001/",
+      "references": [],
+      "title": "Sample Friend"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": true,
+      "isGroup": null,
+      "messages": [
+        {
+          "deliveredAtMs": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "link": null,
+          "messageId": null,
+          "sender": null,
+          "text": "Hello back.",
+          "threadId": "110000000000001"
+        },
+        {
+          "deliveredAtMs": null,
+          "isFromViewer": null,
+          "kind": "text",
+          "link": null,
+          "messageId": null,
+          "sender": null,
+          "text": "See you soon.",
+          "threadId": "110000000000001"
+        }
+      ],
+      "note": "Read from the visible thread: message ids, senders and times are not shown there. isFromViewer comes from bubble alignment and is null when the side is unclear.",
+      "participants": [
+        {
+          "displayName": "Sample Friend",
+          "handle": "sample.friend"
+        }
+      ],
+      "source": "page",
+      "threadId": "110000000000001",
+      "title": "Sample Friend",
+      "url": "https://www.instagram.com/direct/t/110000000000001/",
+      "viewerHandle": null
+    },
+    "mode": "project_dom",
+    "name": "dom_latest_messages_only",
+    "params": {
+      "maxItems": 2,
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "handles": [
+        "/sample.friend/"
+      ],
+      "messages": [
+        {
+          "side": "start",
+          "text": "Hi there."
+        },
+        {
+          "side": "end",
+          "text": "Hello back."
+        },
+        {
+          "side": null,
+          "text": "See you soon."
+        }
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/t/110000000000001/",
+      "references": [],
+      "title": "Sample Friend"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Instagram thread."
+    },
+    "mode": "project_dom",
+    "name": "dom_stale_reference",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "handles": [
+        "/sample.friend/"
+      ],
+      "messages": [
+        {
+          "side": "start",
+          "text": "Hi there."
+        },
+        {
+          "side": "end",
+          "text": "Hello back."
+        },
+        {
+          "side": null,
+          "text": "See you soon."
+        }
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/t/110000000000001/",
+      "references": [
+        "/direct/t/110000000000002/"
+      ],
+      "title": "Sample Friend"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram message format."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_messages",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "handles": [
+        "/sample.friend/"
+      ],
+      "messages": [
+        {
+          "changed": true
+        }
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/t/110000000000001/",
+      "references": [],
+      "title": "Sample Friend"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram thread format."
+    },
+    "mode": "project_dom",
+    "name": "dom_reserved_header_link",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "handles": [
+        "/explore/"
+      ],
+      "messages": [
+        {
+          "side": "start",
+          "text": "Hi there."
+        },
+        {
+          "side": "end",
+          "text": "Hello back."
+        },
+        {
+          "side": null,
+          "text": "See you soon."
+        }
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/t/110000000000001/",
+      "references": [],
+      "title": "Sample Friend"
+    }
+  },
+  {
     "expectedInspectedCount": 5,
     "expectedOutput": {
       "availability": "available",
