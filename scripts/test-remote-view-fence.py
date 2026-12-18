@@ -99,6 +99,8 @@ class FenceTests(unittest.TestCase):
             # The private selector used from product code.
             {fenced: FENCED, 'Sources/VaporBrowser/Tab.swift': 'let s = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")\n'},
             {fenced: FENCED, 'Sources/VaporBrowser/Window.swift': 'override var isKeyWindow: Bool { true }\n'},
+            {fenced: FENCED, 'Sources/VaporBrowserUI/Observer.swift':
+                'center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: nil) {}\n'},
             {fenced: FENCED, 'Sources/VaporBrowserUI/Bridge.mm': '[view insertText:@"x" replacementRange:r];\n'},
             {fenced: FENCED, 'Resources/lab.json': '{"world": "town.vapor.view"}\n'},
             {fenced: FENCED, f'Tests/{fence.TESTS}/Probe.swift': 'func leak() {}\n'},

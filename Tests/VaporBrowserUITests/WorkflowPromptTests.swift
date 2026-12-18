@@ -57,17 +57,83 @@ final class WorkflowPromptTests: XCTestCase {
     }
 
     #if DEBUG
+    // spec[ref view.browser.pin] spec[ref view.remote.biometric-presence+2]
+    func testChooseWhereToWatchBeforeReviewingTheTab() async throws {
+        let parent = window()
+        parent.setContentSize(NSSize(width: 560, height: 388))
+        let prompt = WorkflowPrompt()
+        defer { prompt.cancel(); parent.close() }
+        var previous: NSButton?
+        for device: BrowserWatchDestination? in [nil, .phone, .mac] {
+            let origin = device == .mac ? "https://board.example" : "https://studio.example"
+            let started = ContinuousClock.now
+            let supportsPhoneInput = device == .phone
+            let answer = Task { await BrowserWatchDestination.choose(origin, in: parent, using: prompt,
+                                                                     supportsPhoneInput: supportsPhoneInput) }
+            defer { answer.cancel() }
+            let dialog = try await sheet(in: parent)
+            XCTAssertFalse(dialog.canBecomeKey)
+            XCTAssertNil(dialog.defaultButtonCell)
+            let view = try XCTUnwrap(dialog.contentView)
+            view.layoutSubtreeIfNeeded()
+            let mac = try button("This Mac", in: dialog)
+            let phone = try button("Paired iPhone", in: dialog)
+            let cancel = try button("Cancel", in: dialog)
+            XCTAssertEqual(mac.frame.size, phone.frame.size)
+            XCTAssertTrue(mac.keyEquivalent.isEmpty && phone.keyEquivalent.isEmpty)
+            XCTAssertEqual(cancel.keyEquivalent, "\u{1b}")
+            let labels = descendants(in: view).compactMap { ($0 as? NSTextField)?.stringValue }.joined()
+            XCTAssertEqual(labels.contains("can only watch"), !supportsPhoneInput)
+            XCTAssertEqual(labels.contains("Choose what to allow next"), supportsPhoneInput)
+            for scope in [origin, "Nothing is shared until you approve"] {
+                XCTAssertTrue(labels.contains(scope))
+            }
+            for item in descendants(in: view) where item is NSTextField || item is NSButton {
+                XCTAssertTrue(view.bounds.contains(item.convert(item.bounds, to: view)))
+            }
+            if device == nil {
+                XCTAssertFalse(mac.isEnabled || phone.isEnabled)
+                phone.performClick(nil)
+                XCTAssertTrue(parent.attachedSheet === dialog)
+                try saveCheckpoint(dialog, name: "watch-device-pending.png")
+                cancel.performClick(nil)
+            } else {
+                while !prompt.isArmed && .now < started + .seconds(5) { try await Task.sleep(for: .milliseconds(10)) }
+                XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(500))
+                XCTAssertTrue(mac.isEnabled && phone.isEnabled)
+                previous?.performClick(nil)
+                XCTAssertTrue(parent.attachedSheet === dialog)
+                try saveCheckpoint(dialog, name: device == .phone ? "watch-device-phone.png" : "watch-device-mac.png")
+                (device == .phone ? phone : mac).performClick(nil)
+            }
+            previous = phone
+            let matched = await resolution(prompt) { await answer.value == device }
+            XCTAssertTrue(matched)
+        }
+        XCTAssertNil(parent.attachedSheet)
+    }
+
     // spec[ref view.remote.biometric-presence+2]
     func testChooseHowVaporUsesOneTab() async throws {
+        try await chooseAccess(phone: false)
+    }
+
+    // spec[verify view.remote.input-confined]
+    func testChooseHowAPairedPhoneUsesOneTab() async throws {
+        try await chooseAccess(phone: true)
+    }
+
+    private func chooseAccess(phone: Bool) async throws {
         let parent = window()
         parent.setContentSize(NSSize(width: 560, height: 388))
         let prompt = WorkflowPrompt()
         defer { prompt.cancel(); parent.close() }
         var oldButton: NSButton?
+        let prefix = phone ? "phone-permission" : "watch-permission"
         for expected: BrowserWatchChoice? in [nil, .watch, .tapAndScroll] {
             let origin = expected == .tapAndScroll ? "https://board.example" : "https://studio.example"
             let started = ContinuousClock.now
-            let answer = Task { await BrowserWatchChoice.review(origin, in: parent, using: prompt) }
+            let answer = Task { await BrowserWatchChoice.review(origin, in: parent, using: prompt, phone: phone) }
             defer { answer.cancel() }
             let dialog = try await sheet(in: parent)
             let view = try XCTUnwrap(dialog.contentView)
@@ -85,6 +151,11 @@ final class WorkflowPromptTests: XCTestCase {
             for scope in [origin, "two minutes", "30 seconds", "change your account", "Typing and file access stay off"] {
                 XCTAssertTrue(labels.contains(scope))
             }
+            if phone {
+                XCTAssertTrue(labels.contains("paired iPhone"))
+                XCTAssertTrue(labels.contains("Keep this tab visible"))
+                XCTAssertFalse(labels.contains("Switch to Vapor"))
+            }
             for item in descendants(in: view) where item is NSTextField || item is NSButton {
                 XCTAssertTrue(view.bounds.contains(item.convert(item.bounds, to: view)))
             }
@@ -92,7 +163,7 @@ final class WorkflowPromptTests: XCTestCase {
                 XCTAssertFalse(prompt.isArmed)
                 XCTAssertFalse(watch.isEnabled || actions.isEnabled)
                 actions.performClick(nil)
-                try saveCheckpoint(dialog, name: "watch-permission-pending.png")
+                try saveCheckpoint(dialog, name: "\(prefix)-pending.png")
                 XCTAssertTrue(parent.attachedSheet === dialog)
                 cancel.performClick(nil)
                 oldButton = actions
@@ -104,7 +175,7 @@ final class WorkflowPromptTests: XCTestCase {
                 oldButton?.performClick(nil)
                 XCTAssertTrue(parent.attachedSheet === dialog)
                 try saveCheckpoint(dialog, name: expected == .watch
-                    ? "watch-permission-choices.png" : "watch-permission-new-tab.png")
+                    ? "\(prefix)-choices.png" : "\(prefix)-new-tab.png")
                 oldButton = watch
                 (expected == .watch ? watch : actions).performClick(nil)
             }

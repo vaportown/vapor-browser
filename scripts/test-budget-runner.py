@@ -23,18 +23,17 @@ UI = 'VaporBrowserUITests'
 # The SQLite fault simulation restarts its own store. Its packages are
 # synthetic, so it never needs the bundled catalog used by the other cases.
 FAULT_SIMULATION = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicFaultSimulationPreservesAllCapabilityInvariants'
-# The catalog checks use bundled fixtures and fresh transforms. Repair tests
-# create unique temporary stores and remove them at teardown. Keep the large
-# Reddit projection serial with bulk grading. Both launch time-limited workers
-# and the grader fills every available core. The in-memory MCP tests use
-# the same process-local catalog for opRepair.
+# Keep the repair and large Reddit projections serial with bulk grading.
+# All three launch time-limited QuickJS workers and the grader fills every
+# available core. The MCP tests use the same process-local catalog for opRepair.
+REPAIR_PROJECTION = 'VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest'
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+    'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
     'RedditCapabilityTests', 'McpDispatcherTests',
 )}
-# Setup exercises a full install in each temporary home. The packet reader
-# uses in-memory input and can run alongside the isolated database fixtures.
-PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
+# Setup exercises a full install in each temporary home. The other repairs
+# use synthetic packages and remove their unique temporary stores at teardown.
+PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityRepairTests'}
 OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'OperationAdmissionTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
 )}
@@ -56,19 +55,17 @@ WINDOW_UI = {
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
-    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
-    UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
+    # The two public sites share the address fixture's nonpersistent store.
+    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
 }
-# The session list and suggestion fixtures own temporary histories. Their
-# checkpoints are distinct from address navigation and continuous scrolling.
-# Simulated public pages and the workflow document can share a nonpersistent
-# store. The no-offer fixture owns its WebKit controller and disposable keys.
+# Run each Watch sheet in a separate worker. Their approval timers
+# would otherwise delay one another even when the host is idle.
+# Session browsing and the workflow document can reuse a nonpersistent
+# store. The search continuation has its own history and no WebKit page.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
-    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
-    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
-    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
-    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
+    UI + '.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
 }
 # Each passkey fixture owns a controller or sheet and disposable credentials.
@@ -84,11 +81,12 @@ PHONE_REVIEW_UI = {
     UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
-# The scrolling and suggestion fixtures have their own history directories.
+# The chooser uses in-memory records and a separate sheet. It has
+# no credentials or checkpoints in common with the destination review.
 HISTORY_UI = {
-    UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
+    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
-    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
+    UI + '.WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab',
 }
 # These fixtures can share a nonpersistent store. Each simulated site
 # has a separate origin, and the picker owns its
@@ -102,6 +100,9 @@ FIXTURE_UI = {
     UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
 }
 INDEPENDENT_UI = {
+    # The history buttons navigate between two data URLs in their own view
+    # on the same nonpersistent store as the simulated social pages.
+    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     # Keep all stateless PageConditionTests that load a document on the
     # same worker. Each gets a fresh navigation in one nonpersistent view.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
@@ -122,9 +123,14 @@ INDEPENDENT_UI = {
 }
 
 # These handoff controls use independent windows and checkpoint names.
-# Keep the verification page with the element picker. The linked history
-# page and pasted link also stay with their existing WebKit fixtures.
+# Both suggestions and the pasted link reuse the same nonpersistent store.
+# Conditional sign-in without an offer owns a separate store and keys.
+# Keep the verification page with the element picker.
 HANDOFF_UI = {
+    UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
+    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     UI + '.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth',
     UI + '.HandoffLayoutTests/testFooterKeepsPageUsableAcrossWindowResizes',
     UI + '.HandoffLayoutTests/testFooterRemeasuresChangedContentAtTheSameWidth',
@@ -240,10 +246,10 @@ def bundle_for(active, module, package):
 
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
-        simulations = {FAULT_SIMULATION, LEDGER_SIMULATION}
-        if not simulations.issubset(cases):
-            raise ValueError(f'Missing core simulations: {sorted(simulations.difference(cases))}')
-        rest = [case for case in cases if case not in simulations]
+        pinned = {FAULT_SIMULATION, LEDGER_SIMULATION, REPAIR_PROJECTION}
+        if not pinned.issubset(cases):
+            raise ValueError(f'Missing required core cases: {sorted(pinned.difference(cases))}')
+        rest = [case for case in cases if case not in pinned]
         suites = {case.partition('/')[0] for case in rest}
         groups = (PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE, LEDGER_CORE)
         assigned = set().union(*groups)
@@ -256,6 +262,7 @@ def partition(module, cases):
         if not original:
             raise ValueError('Missing original core XCTest cases')
         workers = [[case for case in rest if case.partition('/')[0] in group] for group in groups]
+        workers[groups.index(CATALOG_CORE)].append(REPAIR_PROJECTION)
         workers[groups.index(LEDGER_CORE)].append(LEDGER_SIMULATION)
         return [original, [FAULT_SIMULATION], *workers]
     if module != UI:

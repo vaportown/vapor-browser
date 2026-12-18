@@ -70,6 +70,7 @@ packageTargets.append(
     .testTarget(
         name: "VaporBrowserRemoteViewTests",
         dependencies: ["VaporBrowserRemoteView", "VaporBrowserUI", "VaporBrowserCore", "VaporTabLink"],
+        exclude: ["vlint.journeys.json"],
         resources: [.copy("ViewProbe")],
         swiftSettings: [.define("VAPOR_REMOTE_VIEW_LAB", .when(configuration: .debug))]
     )

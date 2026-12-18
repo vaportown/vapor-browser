@@ -96,7 +96,11 @@ extension WebKitEngine {
         if handle.watchDocument() != nil {
             handle.footerView.onMacWatch = { [weak handle] in
                 guard let handle, handle.requestID == id, let page = handle.watchDocument() else { return }
+                #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+                present(.chooseWatchDestination(page))
+                #else
                 present(.watchOnMac(page))
+                #endif
             }
         }
         #endif
