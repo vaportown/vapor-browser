@@ -28,10 +28,9 @@ final class ViewLabPeer {
     private enum Failure: Error { case launch, record, changedBinding }
     private enum Binding { case disabled, connected(ViewLabFingerprints), refused }
     private var binding = Binding.disabled
-    private let process = Process()
-    private let input = Pipe(), output = Pipe()
-    private let finished = DispatchSemaphore(value: 0)
-    private var deadline: DispatchWorkItem?
+    private let pipe: ViewLabPipe
+
+    private init(_ pipe: ViewLabPipe) { self.pipe = pipe }
 
     static func fromEnvironment() throws -> ViewLabPeer? {
         let environment = ProcessInfo.processInfo.environment
@@ -41,24 +40,9 @@ final class ViewLabPeer {
             guard requested == nil else { throw Failure.launch }
             return nil
         }
-        guard path.hasPrefix("/"), path.hasSuffix("/view_lab"), FileManager.default.isExecutableFile(atPath: path)
-        else { throw Failure.launch }
-        let peer = ViewLabPeer()
-        peer.process.executableURL = URL(fileURLWithPath: path)
-        peer.process.environment = [:]
-        peer.process.standardInput = peer.input
-        peer.process.standardOutput = peer.output
-        peer.process.terminationHandler = { [finished = peer.finished] _ in finished.signal() }
-        guard fcntl(peer.input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0 else { throw Failure.launch }
-        try peer.process.run()
-        // A stopped peer can block either end of a pipe, even mid-frame.
-        let deadline = DispatchWorkItem { [process = peer.process] in
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-        }
-        peer.deadline = deadline
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: deadline)
+        let peer = try ViewLabPeer(ViewLabPipe(path: path, name: "view_lab"))
         do {
-            try peer.receive("R", size: 0)
+            try peer.pipe.receive("R", size: 0)
             if requested == "1" { peer.binding = .connected(try peer.fingerprints()) }
             return peer
         } catch {
@@ -67,50 +51,13 @@ final class ViewLabPeer {
         }
     }
 
-    func stop() {
-        defer { deadline?.cancel() }
-        try? input.fileHandleForWriting.close()
-        if finished.wait(timeout: .now() + 2) != .success {
-            if process.isRunning { process.terminate() }
-            if finished.wait(timeout: .now() + 1) != .success, process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            XCTFail("The WebRTC fixture did not stop on EOF.")
-        } else {
-            XCTAssertEqual(process.terminationStatus, 0)
-        }
-    }
-
-    private func send(_ type: Unicode.Scalar, _ bytes: Data) throws {
-        guard bytes.count <= RemoteViewAccessUnit.limit else { throw Failure.record }
-        var size = UInt32(bytes.count).bigEndian
-        var request = Data([UInt8(ascii: type)])
-        withUnsafeBytes(of: &size) { request.append(contentsOf: $0) }
-        request.append(bytes)
-        try input.fileHandleForWriting.write(contentsOf: request)
-    }
-
-    private func read(_ size: Int) throws -> Data {
-        var answer = Data()
-        let reader = output.fileHandleForReading
-        while answer.count < size {
-            guard let chunk = try reader.read(upToCount: size - answer.count), !chunk.isEmpty else { throw Failure.record }
-            answer.append(chunk)
-        }
-        return answer
-    }
-
-    @discardableResult
-    private func receive(_ type: Unicode.Scalar, size: Int) throws -> Data {
-        let header = try read(5)
-        guard header[0] == UInt8(ascii: type), header[1...4].reduce(0, { $0 << 8 | Int($1) }) == size
-        else { throw Failure.record }
-        return try read(size)
-    }
+    func stop() { pipe.stop() }
 
     /// Only the digest pair leaves the simulator. An older helper cannot
     /// satisfy an explicit request for the bound exercise.
     private func fingerprints() throws -> ViewLabFingerprints {
-        try send("B", Data())
-        return try ViewLabFingerprints(receive("B", size: 64))
+        try pipe.send("B", Data())
+        return try ViewLabFingerprints(pipe.receive("B", size: 64))
     }
 
     /// A failed query ends this exercise, even if a later reply would match.
@@ -130,8 +77,8 @@ final class ViewLabPeer {
 
     private func exchange(_ tag: Unicode.Scalar, _ bytes: Data) throws -> Data {
         try checkedBinding()
-        try send(tag, bytes)
-        let delivered = try receive(tag, size: bytes.count)
+        try pipe.send(tag, bytes)
+        let delivered = try pipe.receive(tag, size: bytes.count)
         try checkedBinding()
         return delivered
     }
@@ -151,16 +98,16 @@ final class ViewLabPeer {
     func checkDisconnect(frame: Data) throws {
         let bound = try checkedBinding() != nil
         binding = .refused
-        try send("D", Data())
-        try receive("D", size: 0)
+        try pipe.send("D", Data())
+        try pipe.receive("D", size: 0)
         if bound {
-            try send("B", Data())
-            try receive("X", size: 0)
+            try pipe.send("B", Data())
+            try pipe.receive("X", size: 0)
         }
-        try send("I", JSONEncoder().encode(ViewLabInput.text("late")))
-        try receive("X", size: 0)
-        try send("F", frame)
-        try receive("X", size: 0)
+        try pipe.send("I", JSONEncoder().encode(ViewLabInput.text("late")))
+        try pipe.receive("X", size: 0)
+        try pipe.send("F", frame)
+        try pipe.receive("X", size: 0)
     }
 }
 #endif

@@ -75,7 +75,7 @@ final class RemoteViewCodecTests: XCTestCase {
         let connected = try observed ?? ViewLabFingerprints(Data(repeating: 1, count: 32) + Data(repeating: 2, count: 32))
         var reads = 0
         let encoder = try RemoteViewEncoder(width: 320, height: 192)
-        let markerFrame = try marker(light: false, sequence: 0x8123)
+        let markerFrame = try Self.markerFrame(light: false, sequence: 0x8123)
         let frame = try encoder.encodeAccessUnit(markerFrame, forceKeyframe: true).annexB
         func send() throws -> Data {
             reads += 1
@@ -140,7 +140,7 @@ final class RemoteViewCodecTests: XCTestCase {
         defer { peer?.stop() }
         var decoder: ViewLabDecoder?
         for sequence in [0, 2, 0x8123] {
-            let frame = try marker(light: false, sequence: sequence)
+            let frame = try Self.markerFrame(light: false, sequence: sequence)
             let encoded = try encoder.encodeAccessUnit(frame, forceKeyframe: decoder == nil)
             let bytes = try peer?.frame(encoded.annexB) ?? encoded.annexB
             if decoder == nil { decoder = try ViewLabDecoder(keyframe: bytes) }
@@ -153,7 +153,7 @@ final class RemoteViewCodecTests: XCTestCase {
         let encoder = try RemoteViewEncoder(width: 320, height: 192)
         let peer = try ViewLabPeer.fromEnvironment()
         defer { peer?.stop() }
-        let key = try encoder.encodeAccessUnit(marker(light: false), forceKeyframe: true)
+        let key = try encoder.encodeAccessUnit(Self.markerFrame(light: false), forceKeyframe: true)
         XCTAssertTrue(key.keyframe)
         XCTAssertGreaterThan(key.annexB.count, 1500)
         let first = try peer?.frame(key.annexB) ?? key.annexB
@@ -170,14 +170,14 @@ final class RemoteViewCodecTests: XCTestCase {
             XCTAssertEqual(try peer.input(.text("café")), .text("café"))
             XCTAssertThrowsError(try peer.input(.text(String(repeating: "a", count: 12 * 1024))))
         }
-        let delta = try encoder.encodeAccessUnit(marker(light: true))
+        let delta = try encoder.encodeAccessUnit(Self.markerFrame(light: true))
         XCTAssertFalse(delta.keyframe)
         let second = try peer?.frame(delta.annexB) ?? delta.annexB
         XCTAssertEqual(second, delta.annexB)
         try decoder.check(second, light: true)
 
         // A viewer joining later can start at the next requested keyframe.
-        let restart = try encoder.encodeAccessUnit(marker(light: false), forceKeyframe: true)
+        let restart = try encoder.encodeAccessUnit(Self.markerFrame(light: false), forceKeyframe: true)
         XCTAssertTrue(restart.keyframe)
         let third = try peer?.frame(restart.annexB) ?? restart.annexB
         XCTAssertEqual(third, restart.annexB)
@@ -188,7 +188,7 @@ final class RemoteViewCodecTests: XCTestCase {
         }
     }
 
-    private func marker(light: Bool, sequence: Int? = nil) throws -> CVPixelBuffer {
+    static func markerFrame(light: Bool, sequence: Int? = nil) throws -> CVPixelBuffer {
         var output: CVPixelBuffer?
         let properties = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
         let made = CVPixelBufferCreate(nil, 320, 192, kCVPixelFormatType_32BGRA, properties, &output)
