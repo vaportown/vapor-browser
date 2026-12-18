@@ -195,8 +195,11 @@ extension WatchDocumentTests {
                 return try Self.patch(doc.received.count == 1)
             })
         defer { hold.invalidate() }
-        let host = TabInteractionHost(approveTapAndScroll: {
-            try owner.signature(for: $0.statement).derRepresentation
+        let host = TabInteractionHost(takeTapAndScrollSigner: {
+            { review in
+                guard !Thread.isMainThread else { throw TabLinkError.invalid }
+                return try owner.signature(for: review.statement).derRepresentation
+            }
         }, current: { [weak hold] in hold?.valid() == true }, captureID: { doc.capture?.id },
         apply: { action, id, deadline in
             guard let capture = doc.capture, capture.id == id else { throw TabLinkError.expired }
