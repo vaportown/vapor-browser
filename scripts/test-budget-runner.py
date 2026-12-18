@@ -59,16 +59,16 @@ WINDOW_UI = {
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
 }
-# The session list and suggestion fixtures own temporary histories. Their
-# checkpoints are distinct from address navigation and continuous scrolling.
+# Run each Watch sheet in a separate worker. Their approval timers
+# would otherwise delay one another even when the host is idle.
 # Simulated public pages and the workflow document can share a nonpersistent
 # store. The no-offer fixture owns its WebKit controller and disposable keys.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
-    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
 }
 # Each passkey fixture owns a controller or sheet and disposable credentials.
@@ -84,11 +84,12 @@ PHONE_REVIEW_UI = {
     UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
-# The scrolling and suggestion fixtures have their own history directories.
+# These history fixtures own separate directories. The destination
+# sheet uses its own window and checkpoints.
 HISTORY_UI = {
     UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
-    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
+    UI + '.WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab',
 }
 # These fixtures can share a nonpersistent store. Each simulated site
 # has a separate origin, and the picker owns its
@@ -122,9 +123,12 @@ INDEPENDENT_UI = {
 }
 
 # These handoff controls use independent windows and checkpoint names.
+# Both suggestion fixtures can reuse the same nonpersistent WebKit store.
 # Keep the verification page with the element picker. The linked history
 # page and pasted link also stay with their existing WebKit fixtures.
 HANDOFF_UI = {
+    UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
+    UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     UI + '.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth',
     UI + '.HandoffLayoutTests/testFooterKeepsPageUsableAcrossWindowResizes',
     UI + '.HandoffLayoutTests/testFooterRemeasuresChangedContentAtTheSameWidth',

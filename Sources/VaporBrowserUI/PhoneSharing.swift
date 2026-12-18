@@ -22,7 +22,13 @@ package struct PhoneServices {
     // The production pairing path offers only the existing stills session.
     var watch: BrowserWatchOffer?
     var mac: (any BrowserWatchMacService)?
-    var isWatch: Bool { watch != nil || mac != nil }
+    var watchPage: BrowserWatchDocument? {
+        #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+        if let destination { return destination }
+        #endif
+        return watch?.selection.page ?? mac?.page
+    }
+    var isWatch: Bool { watchPage != nil }
 
     package func stopWatch() {
         watch?.stopped()
@@ -35,6 +41,28 @@ package struct PhoneServices {
     }, forget: PhoneIdentity.forget, listen: { receive in
         try PhoneSocket(home: FileManager.default.homeDirectoryForCurrentUser, receive: receive)
     })
+
+    #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    var destination: BrowserWatchDocument?
+
+    package static func chooseWatchDestination(_ page: BrowserWatchDocument) -> Self {
+        var services = live
+        services.destination = page
+        return services
+    }
+
+    /// Only a distinct local Watch action can select this service. The
+    /// ordinary iPhone offer and its still-image permission are unchanged.
+    package static func watchOnPhone(_ page: BrowserWatchDocument) async throws -> Self {
+        let (identity, credential) = try await PhoneIdentity.watchPair()
+        try Task.checkCancellation()
+        let service = try BrowserWatchPhone(page, credential: credential, listen: live.listen)
+        return PhoneServices(registration: {
+            try Registration(host: identity.host(), save: { _ in throw TabLinkError.unauthorized },
+                             watchViewer: service.selection.viewer)
+        }, forget: { throw TabLinkError.unauthorized }, listen: live.listen, watch: service.offer)
+    }
+    #endif
 }
 
 /// Only a local button in a persistent handoff can create this object. The
@@ -63,7 +91,11 @@ package final class PhoneSharing: NSObject {
     private let matches: () -> Bool
     private let hold: (Bool) -> Void
     private let complete: () -> Void
-    private let services: PhoneServices
+    private var services: PhoneServices
+    #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    private var lookup: Task<Void, Never>?
+    private var lookupDeadline: ContinuousClock.Instant?
+    #endif
     private let owner: () -> BrowserWatchDocument?
     private var route: NSKeyValueObservation?
     private let prompt = WorkflowPrompt()
@@ -115,7 +147,7 @@ package final class PhoneSharing: NSObject {
             footer.showPhoneMessage("Wait for the tab to finish loading, then choose iPhone.")
             return
         }
-        if let page = services.watch?.selection.page ?? services.mac?.page, owner() != page {
+        if let page = services.watchPage, owner() != page {
             services.stopWatch()
             return
         }
@@ -168,6 +200,13 @@ package final class PhoneSharing: NSObject {
 
     private func start() async {
         guard valid else { stop(); return }
+        #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+        if let page = services.destination {
+            do { try await chooseDestination(for: page) }
+            catch { stop("Couldn’t review this tab. Choose Watch to try again.") }
+            return
+        }
+        #endif
         if let mac = services.mac {
             do { try await reviewMac(mac) }
             catch { stop("Couldn’t watch this tab in Vapor. Keep both windows open and try again.") }
@@ -232,6 +271,51 @@ package final class PhoneSharing: NSObject {
         }
     }
 
+    #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    private func ownsReview(_ page: BrowserWatchDocument, generation: UUID) -> Bool {
+        valid && NSApp.isActive && window.isKeyWindow && window.occlusionState.contains(.visible)
+            && !view.isHiddenOrHasHiddenAncestor && owner() == page && document.documentID(in: view) == generation
+    }
+
+    /// Hold the original tab during selection. Only the chosen device
+    /// can start its own review. Never fall back to an ordinary phone offer.
+    private func chooseDestination(for page: BrowserWatchDocument) async throws {
+        let (generation, origin) = try prepareReview(page)
+        guard ownsReview(page, generation: generation) else { throw TabLinkError.expired }
+        #if VAPOR_PRIVATE_TAB_CONTROL
+        let target = await BrowserWatchDestination.choose(origin, in: window, using: prompt, supportsPhoneInput: true)
+        #else
+        let target = await BrowserWatchDestination.choose(origin, in: window, using: prompt)
+        #endif
+        guard let target, ownsReview(page, generation: generation) else { stop(); return }
+        switch target {
+        case .mac:
+            services = .watchOnMac(page)
+            await start()
+        case .phone:
+            let deadline = ContinuousClock.now + .seconds(8)
+            lookupDeadline = deadline
+            lookup = Task { [weak self] in
+                do {
+                    guard self?.ownsReview(page, generation: generation) == true else { throw TabLinkError.expired }
+                    let choice = try await PhoneServices.watchOnPhone(page)
+                    guard let self, self.ownsReview(page, generation: generation), .now < deadline,
+                          choice.watch?.selection.page == page, choice.mac == nil else {
+                        choice.stopWatch()
+                        throw TabLinkError.expired
+                    }
+                    self.lookupDeadline = nil
+                    self.lookup = nil
+                    self.services = choice
+                    await self.start()
+                } catch {
+                    self?.stop("Couldn’t confirm your paired iPhone. Choose iPhone to check pairing.")
+                }
+            }
+        }
+    }
+    #endif
+
     private func prepareReview(_ page: BrowserWatchDocument) throws -> (UUID, String) {
         guard page.handoff == handoff, owner() == page,
               let generation = document.documentID(in: view), let origin = PhoneOffer.origin(of: view.url),
@@ -253,6 +337,24 @@ package final class PhoneSharing: NSObject {
         guard let viewer = identity.watchViewer, viewer == selected.viewer, viewer.peer == identity.host.peer,
               request.current() == selected else { throw TabLinkError.unauthorized }
         let (generation, origin) = try prepareReview(selected.page)
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+        if viewer.device == .iPhone, services.mac == nil {
+            let choice = await BrowserWatchChoice.review(origin, in: window, using: prompt, phone: true)
+            guard let choice, ownsReview(selected.page, generation: generation), request.current() == selected
+            else { stop(); return }
+            try installTakeover()
+            interactionApproved = choice == .tapAndScroll
+            let label = interactionApproved ? "Taps and scrolling allowed on iPhone" : "Read-only on iPhone"
+            footer.showPhoneStatus("\(label) · \(origin)")
+            // Unlike a Mac transfer, the source window must stay key and
+            // visible on the original Space throughout every capture and action.
+            try await beginWatch(request, generation: generation, origin: origin, local: { [weak self] in
+                guard let self else { return false }
+                return ownsReview(selected.page, generation: generation) && self.window.isOnActiveSpace
+            })
+            return
+        }
+        #endif
         let approved = await prompt.ask(in: window, title: viewer.device.title, detail: viewer.device.detail(origin),
             accept: "Allow watching", armAfter: .milliseconds(500))
         guard approved, valid, document.documentID(in: view) == generation,
@@ -344,7 +446,8 @@ package final class PhoneSharing: NSObject {
         let size = view.bounds.size, scale = window.backingScaleFactor
         #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
         if interactionApproved {
-            guard local != nil, selected.viewer.device == .mac, services.mac != nil else { throw TabLinkError.unauthorized }
+            guard local != nil, (selected.viewer.device == .mac) == (services.mac != nil)
+            else { throw TabLinkError.unauthorized }
             try await page.beginInteraction()
         } else { try await page.begin() }
         #else
@@ -356,7 +459,7 @@ package final class PhoneSharing: NSObject {
                 && view.bounds.size == size && window.backingScaleFactor == scale && window.attachedSheet == nil
                 && !footer.phoneButton.isHidden && footer.onPhone != nil
                 && owner() == selected.page && request.current() == selected
-        }, stop: { [weak self] in self?.stop() }, read: { [weak page] in
+        }, stop: { [weak self] in self?.stop(request.stopMessage?()) }, read: { [weak page] in
             guard let page else { throw TabLinkError.expired }
             return try await page.watchPicture()
         })
@@ -364,8 +467,15 @@ package final class PhoneSharing: NSObject {
         watch = hold
         #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
         if interactionApproved {
-            guard let mac = services.mac else { throw TabLinkError.unauthorized }
-            try hold.install(page.control(hold: hold, takeSigner: mac.takeTapAndScrollSigner))
+            if let mac = services.mac {
+                try hold.install(page.control(hold: hold, takeSigner: mac.takeTapAndScrollSigner))
+            } else {
+                #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+                try page.installPhoneControl(hold: hold)
+                #else
+                throw TabLinkError.unauthorized
+                #endif
+            }
         }
         #endif
         try request.accepted(hold)
@@ -468,7 +578,7 @@ package final class PhoneSharing: NSObject {
                                                name: NSApplication.willHideNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(leaving),
                                                name: NSApplication.willResignActiveNotification, object: nil)
-        if services.mac != nil {
+        if services.isWatch {
             let center = NSWorkspace.shared.notificationCenter
             center.addObserver(self, selector: #selector(activated), name: NSWorkspace.didActivateApplicationNotification,
                                object: nil)
@@ -485,6 +595,12 @@ package final class PhoneSharing: NSObject {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 guard let self, self.valid, self.watch?.valid() != false else { self?.stop(); return }
+                #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+                if let deadline = self.lookupDeadline, .now >= deadline {
+                    self.stop("The pairing check timed out. Choose Watch to try again.")
+                    return
+                }
+                #endif
                 do { try self.channel?.check() } catch {
                     self.stop("Sharing expired. Choose iPhone to start again.")
                     return
@@ -531,6 +647,11 @@ package final class PhoneSharing: NSObject {
         guard Self.current === self, !stopping else { return }
         stopping = true
         if services.isWatch {
+            #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+            lookup?.cancel()
+            lookup = nil
+            lookupDeadline = nil
+            #endif
             focus?.end()
             focus = nil
             receiver = nil

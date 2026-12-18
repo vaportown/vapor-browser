@@ -4,11 +4,12 @@
 
 """Build a disposable Browser and bind its dedicated codec to the same loopback tests.
 
-Only check-private-watch.sh calls this. It never installs or launches the application.
+Only the private Watch scripts call this. It never installs or launches the application.
 The distribution check must refuse the executable and the library independently.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -28,6 +29,7 @@ SOURCES = {
     'TabLinkError.swift': 'e70282b612ef38853e21494241693193908705b6e7181ae919d479e6b7a982e9',
 }
 HEADER = 'b0008f947fe65e01bf66a58700dd73cb319dae8c6d9b195e68703eb7db67e9e6'
+PAIRED_HEADER = 'cfb4c3a227aaafa1be8a8653f7d9140aee8dcd19ee27fa7c7ca52533fae07db4'
 IMPORTS = '71f290924356a571c9d39e093e5a8813d59f5d53af896ab056752e39ffea6073'
 EXPORTS = 'e5085bf52114269769186fdbf0a6a8b9280372f2dc6e2341d093ff17ab40a9e7'
 LINKS = '81047ecfba376d4005b297c8f7bc3fdd6ad7e01c81b114813899b2d13e7b91d9'
@@ -122,8 +124,36 @@ def stage(work, apple):
     return connected, codec, headers
 
 
-def build(work, apple, library, actions):
+def paired_headers(work):
+    # The app can use these declarations. The separately compiled codec cannot.
+    src = work / 'paired'
+    header, module = src / 'vapor_watch_paired.h', src / 'module.modulemap'
+    require(not any(p.is_symlink() for p in (src, header, module)), 'Linked paired transport input')
+    contents = header.read_bytes()
+    check_digest('paired Watch header', contents, PAIRED_HEADER)
+    definition = module.read_bytes()
+    require(definition == b'module VaporWatchPairedTransport { header "vapor_watch_paired.h" export * }\n',
+            'Unexpected paired transport module definition')
+    copied = work / 'paired-headers'
+    copied.mkdir()
+    (copied / header.name).write_bytes(contents)
+    (copied / module.name).write_bytes(definition)
+    return copied
+
+
+def verify_codec(dylib):
+    verify_binary(dylib, {'VaporWatchCodec', 'VTCompressionSessionCreate', 'VTCompressionSessionEncodeFrame'})
+    check_lines('codec imports', run('xcrun', 'nm', '-ju', dylib).splitlines(), IMPORTS)
+    check_lines('codec exports', run('xcrun', 'nm', '-gjU', dylib).splitlines(), EXPORTS)
+    check_lines('codec libraries', libraries(dylib), LINKS)
+
+
+def build(work, apple, library, actions, paired, qualify=False):
     connected, codec, headers = stage(work, apple)
+    if qualify:
+        require(actions and paired and library == work, 'Use the private paired action runner for qualification')
+        pair = runpy.run_path(str(ROOT / 'scripts/qualify-private-watch-pair.py'))
+        pair['check_inputs'](connected, codec / 'TabWatchEncoder.swift', library)
     manifest = json.loads(run('xcrun', 'swift', 'package', 'dump-package', cwd=connected))
     errors = FENCE['package_errors'](manifest) + FENCE['source_errors'](connected)
     require(not errors, f'Private inputs failed the distribution source check {errors}')
@@ -136,15 +166,16 @@ def build(work, apple, library, actions):
         '-parse-as-library', '-I', headers, '-module-name', 'VaporWatchCodec', '-emit-library', '-emit-module',
         '-emit-module-path', codec / 'VaporWatchCodec.swiftmodule', '-Xlinker', '-install_name',
         '-Xlinker', LOAD, '-Xlinker', '-dead_strip', *sorted(codec.glob('*.swift')), '-o', dylib, timeout=90)
-    verify_binary(dylib, {'VaporWatchCodec', 'VTCompressionSessionCreate', 'VTCompressionSessionEncodeFrame'})
-    check_lines('codec imports', run('xcrun', 'nm', '-ju', dylib).splitlines(), IMPORTS)
-    check_lines('codec exports', run('xcrun', 'nm', '-gjU', dylib).splitlines(), EXPORTS)
-    check_lines('codec libraries', libraries(dylib), LINKS)
+    verify_codec(dylib)
     print('Checked codec sources, imports, exports and linked libraries.', flush=True)
 
     common = ['xcrun', 'swift', 'build', '--disable-automatic-resolution', '--configuration', 'release',
               '--scratch-path', work / 'products']
     flags = ['-Xswiftc', '-DVAPOR_PRIVATE_TAB_CONTROL'] if actions else []
+    markers = {'VaporWatchCodec', '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free'}
+    if paired:
+        flags.extend(['-Xswiftc', '-DVAPOR_PRIVATE_PAIRED_WATCH', '-Xswiftc', '-I', '-Xswiftc', paired_headers(work)])
+        markers.add('_vapor_watch_paired_new')
     run(*common, '--product', 'vapor-browser', '-j', '2', '-Xswiftc', '-warnings-as-errors',
         '-Xswiftc', '-I', '-Xswiftc', headers, '-Xswiftc', '-I', '-Xswiftc', codec,
         '-Xswiftc', '-DVAPOR_BROWSER_PRIVATE_WATCH', *flags, '-Xlinker', f'-L{library}',
@@ -156,7 +187,17 @@ def build(work, apple, library, actions):
     executable.parent.mkdir()
     shutil.copy2(product, executable)
     check_loader(libraries(executable))
-    verify_binary(executable, {'VaporWatchCodec', '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free'})
+    verify_binary(executable, markers)
+    if qualify:
+        pair['sign_and_verify'](contents, NAME, run)
+        verify_codec(dylib)
+        verify_binary(executable, markers)
+        check_loader(libraries(executable))
+        check_lines('paired Browser libraries', libraries(executable), pair['APP_LINKS'])
+        print('Hardened ad-hoc signatures verified. Developer ID and notarization still required.', flush=True)
+        if archive := os.environ.get('VAPOR_WATCH_REHEARSE_ARCHIVE'):
+            rehearsal = runpy.run_path(str(ROOT / 'scripts/rehearse-private-watch.py'))
+            rehearsal['rehearse'](Path(archive), contents, run)
     # Reuse the same bytes from the executable test in the synthetic host.
     test_codec = work / 'WatchDocumentTests.xctest/Contents/Frameworks' / NAME
     test_codec.parent.mkdir()
@@ -166,5 +207,7 @@ def build(work, apple, library, actions):
 
 
 if __name__ == '__main__':
-    require(len(sys.argv) == 5 and sys.argv[4] in ('0', '1'), 'Run through scripts/check-private-watch.sh')
-    build(*(Path(path).resolve() for path in sys.argv[1:4]), sys.argv[4] == '1')
+    require(len(sys.argv) >= 5 and sys.argv[4] in ('0', '1') and
+            sys.argv[5:] in ([], ['--paired'], ['--paired', '--qualify']),
+            'Run through a private Watch script')
+    build(*(Path(path).resolve() for path in sys.argv[1:4]), sys.argv[4] == '1', len(sys.argv) >= 6, len(sys.argv) == 7)

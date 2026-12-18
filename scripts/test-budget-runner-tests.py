@@ -24,15 +24,15 @@ def log(case, state='passed', count=1):
 class BudgetRunnerTests(unittest.TestCase):
     def test_every_journey_has_one_reviewed_command(self):
         root = Path(__file__).resolve().parents[1]
-        manifest = 'vlint.journeys.json'
-        journeys = json.loads((root/manifest).read_text())['journeys']
         registry = json.loads((root/'cumulus.json').read_text())
         sources = registry['claims']['browser.journeys']['sources']
-        commands = [source['pointer'] for source in sources if source['path'] == manifest]
-        self.assertCountEqual(commands, [f'/journeys/{key}/run' for key in journeys])
-        # Cumulus checks the value at each pointer against the actual command.
-        for source in sources:
-            if source['path'] == manifest:
+        for manifest in ('vlint.journeys.json', 'Tests/VaporBrowserRemoteViewTests/vlint.journeys.json'):
+            journeys = json.loads((root/manifest).read_text())['journeys']
+            commands = [source for source in sources if source['path'] == manifest]
+            self.assertCountEqual([source['pointer'] for source in commands],
+                                  [f'/journeys/{key}/run' for key in journeys])
+            # Cumulus checks the value at each pointer against the actual command.
+            for source in commands:
                 self.assertIn('equals', source)
 
     def test_each_native_run_requires_fresh_checkpoints(self):
@@ -354,7 +354,7 @@ class BudgetRunnerTests(unittest.TestCase):
         reviews = sorted(runner.PHONE_REVIEW_UI)
         self.assertEqual(len(reviews), 8)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPhonePasskeyRoundTrip', reviews)
-        self.assertEqual(len(handoffs), 15)
+        self.assertEqual(len(handoffs), 17)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow', windows)
@@ -374,6 +374,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertEqual(len(history), 3)
         self.assertEqual(len(sessions), 6)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowVaporUsesOneTab', handoffs)
+        self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab', history)
+        self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab', sessions)
         self.assertEqual(len(fixtures), 5)
         self.assertIn('VaporBrowserUITests.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals', fixtures)
         self.assertIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', fixtures)
@@ -403,8 +405,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', sessions)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', history)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', handoffs)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', handoffs)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', reviews)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', sessions)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 5)

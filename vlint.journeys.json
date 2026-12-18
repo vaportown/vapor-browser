@@ -25,7 +25,7 @@
       ],
       "sources": [
         "Sources/VaporBrowser/SessionBrowserPage.swift",
-        "Sources/VaporBrowserCore/SessionBrowserTab.swift",
+        "Sources/VaporBrowserCore/SessionBrowserNeed.swift",
         "Sources/VaporBrowserUI/BrowserWatchMac.swift",
         "Tests/VaporBrowserCoreTests/SessionBrowserContextTests.swift"
       ]
@@ -537,6 +537,38 @@
         "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
       ]
     },
+    "choose-watch-device": {
+      "title": "Choose a device before approving a shared tab",
+      "start": "A private 560-point offscreen Browser window has an active handoff. Use full Xcode and the synthetic review sheet. No paired device or credentials are needed.",
+      "steps": [
+        {
+          "action": "Choose Watch. Try Paired iPhone right away, then cancel.",
+          "expect": "The review shows the origin and explains that the paired iPhone can only watch. Both choices are disabled for half a second, and Cancel dismisses the sheet.",
+          "image": "watch-device-pending.png"
+        },
+        {
+          "action": "Reopen the device choice with the private input option available and select Paired iPhone.",
+          "expect": "The sheet says you can choose what to allow next. Choosing the phone identifies the destination without approving access.",
+          "image": "watch-device-phone.png"
+        },
+        {
+          "action": "Start another review for board.example and choose This Mac.",
+          "expect": "The origin changes. The earlier iPhone button cannot select a viewer for the new tab. The fresh selection returns only the Mac.",
+          "image": "watch-device-mac.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab"
+      ],
+      "sources": [
+        "Sources/VaporBrowser/PhoneHandoff.swift",
+        "Sources/VaporBrowserUI/BrowserWatchDestination.swift",
+        "Sources/VaporBrowserUI/PhoneSharing.swift",
+        "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
+      ]
+    },
     "choose-watch-access": {
       "title": "Choose how Vapor can use one tab on this Mac",
       "start": "An offscreen 560-point Browser window presents the private review for a synthetic origin. Requires full Xcode. No connection or device approval is made.",
@@ -561,6 +593,38 @@
         "bash",
         "scripts/replay-handoff.sh",
         "WorkflowPromptTests/testChooseHowVaporUsesOneTab"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/BrowserWatchChoice.swift",
+        "Sources/VaporBrowserUI/PhoneSharing.swift",
+        "Sources/VaporBrowserUI/WorkflowPrompt.swift",
+        "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
+      ]
+    },
+    "choose-phone-watch-access": {
+      "title": "Allow watching or accept taps and scrolling from one paired iPhone",
+      "start": "Use a hidden 560-point Browser window and two synthetic origins. Requires full Xcode. No device, credential or page is opened.",
+      "steps": [
+        {
+          "action": "Open the iPhone review. Try to allow taps immediately and cancel.",
+          "expect": "The sheet names the paired iPhone and the site. Neither action accepts an early click. Cancel closes the review.",
+          "image": "phone-permission-pending.png"
+        },
+        {
+          "action": "Reopen the review and choose watching only.",
+          "expect": "The review distinguishes the two-minute view from the 30-second input limit. Both buttons have the same size. Watching alone is selected.",
+          "image": "phone-permission-choices.png"
+        },
+        {
+          "action": "Open a different tab and choose taps and scrolling after both options become available.",
+          "expect": "The origin changes to board.example. A click from the previous review has no effect. The current choice still needs approval on iPhone.",
+          "image": "phone-permission-new-tab.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab"
       ],
       "sources": [
         "Sources/VaporBrowserUI/BrowserWatchChoice.swift",

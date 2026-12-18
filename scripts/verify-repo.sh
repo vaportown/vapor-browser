@@ -10,6 +10,7 @@ cd "$ROOT_DIR"
 
 python3 scripts/check-tab-link.py
 python3 scripts/test-private-watch-codec.py
+python3 scripts/test-staged-watch.py
 
 python3 - <<'PY'
 import pathlib, re, sys
