@@ -88,6 +88,9 @@ private enum ProcessFixture {
 #else
 import XCTest
 @testable import VaporBrowserUI
+#if canImport(VaporWatchCodec)
+import VaporWatchCodec
+#endif
 
 extension WatchDocumentTests {
     func testSeparateViewerDisplaysBothColorsAndWithdrawsOnLocalStop() async throws {

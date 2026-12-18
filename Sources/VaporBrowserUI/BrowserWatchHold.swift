@@ -5,6 +5,9 @@
 import AppKit
 import Darwin
 import VaporTabLink
+#if VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchCodec)
+import VaporWatchCodec
+#endif
 
 /// Private snapshot from the Browser's own active, persistent handoff.
 /// It is never listed by the generic tab API while the phone holds the tab.

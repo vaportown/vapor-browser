@@ -11,6 +11,9 @@ import JavaScriptCore
 import XCTest
 @testable import VaporBrowserUI
 @testable import VaporTabLink
+#if canImport(VaporWatchCodec)
+import VaporWatchCodec
+#endif
 
 /// Synthetic replies to the real, one-request-at-a-time document channel.
 /// Count only actions matching the current document stamp. This creates

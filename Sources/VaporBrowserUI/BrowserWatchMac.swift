@@ -5,6 +5,9 @@
 import AppKit
 import CryptoKit
 import VaporTabLink
+#if VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchCodec)
+import VaporWatchCodec
+#endif
 
 @available(macOS 26, *)
 extension PhoneServices {

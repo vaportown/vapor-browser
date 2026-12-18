@@ -14,6 +14,9 @@ import os
 @testable import VaporTabLink
 @testable import VaporUI
 import VaporMacCore
+#if canImport(VaporWatchCodec)
+import VaporWatchCodec
+#endif
 
 /// Disposable keys, an in-memory color patch and two connected loopback
 /// sockets. No browser window, capture, network service or user profile.
@@ -66,6 +69,29 @@ final class WatchDocumentTests: XCTestCase {
         context.fill(CGRect(x: 0, y: 0, width: 320, height: 192))
         return try XCTUnwrap(context.makeImage())
     }
+
+    #if canImport(VaporWatchCodec)
+    // spec[ref session.live.revocation]
+    func testPackagedCodecRequiresContinuousAuthorization() async throws {
+        let picture = try Self.patch(false)
+        let encoder = TabWatchEncoder()
+        defer { encoder.close() }
+        let key = try await encoder.encode(picture, current: { true })
+        XCTAssertNotNil(try TabVideoAccessUnit(key).parameters)
+        let checks = OSAllocatedUnfairLock(initialState: 0)
+        do {
+            _ = try await encoder.encode(picture) {
+                checks.withLock { count in count += 1; return count == 1 }
+            }
+            XCTFail("Encoded after local withdrawal.")
+        } catch {}
+        XCTAssertEqual(checks.withLock { $0 }, 2)
+        do {
+            _ = try await encoder.encode(picture, current: { true })
+            XCTFail("A later picture reopened a revoked encoder.")
+        } catch {}
+    }
+    #endif
 
     private func white(_ image: CGImage) throws -> Bool {
         let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
