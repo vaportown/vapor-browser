@@ -21,7 +21,48 @@ public enum BuiltInCapabilities {
         let byId: [String: CapabilityPackage]
     }
 
-    private static let catalog: LoadedCatalog = loadCatalog()
+    /// A named starter needs just one package. Keep its validated directory
+    /// and decoded contents together even if another caller is loading all.
+    private final class Starter: @unchecked Sendable {
+        private let id: CapabilityId
+        private let directory: URL
+        private let lock = NSLock()
+        private var cached: CapabilityPackage?
+
+        init(_ id: CapabilityId, root: URL) {
+            self.id = id
+            self.directory = root
+                .appendingPathComponent(id.domain, isDirectory: true)
+                .appendingPathComponent(id.rawValue, isDirectory: true)
+        }
+
+        func load() -> CapabilityPackage {
+            lock.withLock {
+                if let cached { return cached }
+                do {
+                    let package = try CapabilityPackage.loadFromDirectory(directory, source: .builtIn)
+                    guard package.manifest.id == id else {
+                        preconditionFailure("Built-in capability directory '\(id.rawValue)' contains manifest id '\(package.manifest.id.rawValue)'.")
+                    }
+                    cached = package
+                    return package
+                } catch {
+                    preconditionFailure("Failed loading built-in capability '\(id.rawValue)': \(error)")
+                }
+            }
+        }
+    }
+
+    private static let starters = loadIndex()
+    // Both the store and the CLI still validate every package on first use.
+    // Load independent entries concurrently, then return them in index order.
+    private static let catalog: LoadedCatalog = {
+        let entries = starters.ordered
+        DispatchQueue.concurrentPerform(iterations: entries.count) { _ = entries[$0].load() }
+        let ordered = entries.map { $0.load() }
+        let byId = Dictionary(uniqueKeysWithValues: ordered.map { ($0.manifest.id.rawValue, $0) })
+        return LoadedCatalog(ordered: ordered, byId: byId)
+    }()
 
     public static var all: [CapabilityPackage] {
         catalog.ordered
@@ -126,8 +167,12 @@ public enum BuiltInCapabilities {
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }
 
+    static func starter(id: String) -> CapabilityPackage? {
+        starters.byId[id]?.load()
+    }
+
     private static func requirePackage(_ id: String) -> CapabilityPackage {
-        guard let pkg = catalog.byId[id] else {
+        guard let pkg = starter(id: id) else {
             preconditionFailure("Missing bundled built-in site capability '\(id)'.")
         }
         return pkg
@@ -196,7 +241,7 @@ public enum BuiltInCapabilities {
         return nil
     }
 
-    private static func loadCatalog() -> LoadedCatalog {
+    private static func loadIndex() -> (ordered: [Starter], byId: [String: Starter]) {
         guard let rootURL = bundledRootURL() else {
             preconditionFailure("Unable to locate bundled BuiltInCapabilities resources.")
         }
@@ -212,67 +257,21 @@ public enum BuiltInCapabilities {
             preconditionFailure("Invalid BuiltInCapabilities/catalog.json schemaVersion or empty catalog.")
         }
 
-        final class LockedSlots: @unchecked Sendable {
-            private let lock = NSLock()
-            private var slots: [CapabilityPackage?]
-            private var firstFailure: String?
-
-            init(count: Int) {
-                self.slots = Array(repeating: nil, count: count)
-            }
-
-            func store(_ pkg: CapabilityPackage, at idx: Int) {
-                lock.lock()
-                slots[idx] = pkg
-                lock.unlock()
-            }
-
-            func recordFailure(_ message: String) {
-                lock.lock()
-                if firstFailure == nil { firstFailure = message }
-                lock.unlock()
-            }
-
-            func finish() -> [CapabilityPackage] {
-                lock.lock()
-                defer { lock.unlock() }
-                if let firstFailure {
-                    preconditionFailure(firstFailure)
-                }
-                return slots.compactMap { $0 }
-            }
-        }
-
-        let rawIds = index.capabilities
-        let collector = LockedSlots(count: rawIds.count)
-        DispatchQueue.concurrentPerform(iterations: rawIds.count) { idx in
-            let rawId = rawIds[idx]
+        var ordered = [Starter]()
+        var byId = [String: Starter]()
+        for rawId in index.capabilities {
             do {
-                let capId = try CapabilityId(validating: rawId)
-                let pkgDir = rootURL
-                    .appendingPathComponent(capId.domain, isDirectory: true)
-                    .appendingPathComponent(capId.rawValue, isDirectory: true)
-                let pkg = try CapabilityPackage.loadFromDirectory(pkgDir, source: .builtIn)
-                guard pkg.manifest.id == capId else {
-                    collector.recordFailure("Built-in capability directory '\(capId.rawValue)' contains manifest id '\(pkg.manifest.id.rawValue)'.")
-                    return
+                let id = try CapabilityId(validating: rawId)
+                guard byId[id.rawValue] == nil else {
+                    preconditionFailure("Duplicate built-in capability '\(id.rawValue)' in catalog.json.")
                 }
-                collector.store(pkg, at: idx)
+                let entry = Starter(id, root: rootURL)
+                ordered.append(entry)
+                byId[id.rawValue] = entry
             } catch {
-                collector.recordFailure("Failed loading built-in capability '\(rawId)': \(error)")
+                preconditionFailure("Invalid built-in capability id '\(rawId)': \(error)")
             }
         }
-
-        let ordered = collector.finish()
-        var byId: [String: CapabilityPackage] = [:]
-        byId.reserveCapacity(ordered.count)
-        for pkg in ordered {
-            guard byId[pkg.manifest.id.rawValue] == nil else {
-                preconditionFailure("Duplicate built-in capability '\(pkg.manifest.id.rawValue)' in catalog.json.")
-            }
-            byId[pkg.manifest.id.rawValue] = pkg
-        }
-
-        return LoadedCatalog(ordered: ordered, byId: byId)
+        return (ordered, byId)
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 #if canImport(JavaScriptCore)
 import JavaScriptCore
 #endif
-import VaporBrowserCore
+@testable import VaporBrowserCore
 import XCTest
 
 final class BuiltInCapabilitiesTests: XCTestCase {
@@ -170,6 +170,8 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "linkedin.company.post.create@1",
         ]
 
+        XCTAssertNil(BuiltInCapabilities.starter(id: "x.unlisted.read@1"))
+        XCTAssertNil(BuiltInCapabilities.starter(id: "../x/x.timeline.read@1"))
         for package in packages {
             XCTAssertEqual(package.source, .builtIn)
             XCTAssertNoThrow(try package.manifest.validate())
@@ -177,6 +179,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             XCTAssertFalse(package.fixtures.isEmpty, "Expected offline fixtures for \(package.manifest.id)")
             XCTAssertEqual(package.revisionDigest.utf8.count, 64)
             XCTAssertEqual(BuiltInCapabilities.package(id: package.manifest.id.rawValue), package)
+            XCTAssertEqual(BuiltInCapabilities.starter(id: package.manifest.id.rawValue), package)
             XCTAssertEqual(
                 package.manifest.allowsAttachments,
                 expectedAttachmentCaps.contains(package.manifest.id.rawValue),
