@@ -85,7 +85,7 @@ jobs:
           echo "id=$digest" >> "$GITHUB_OUTPUT"
       - name: Restore SwiftPM and phone passkey build artifacts
         id: build-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build
@@ -246,7 +246,7 @@ jobs:
           echo "id=$digest" >> "$GITHUB_OUTPUT"
       - name: Restore SwiftPM release and phone passkey build artifacts
         id: build-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build
@@ -298,7 +298,7 @@ jobs:
           persist-credentials: false
       - name: Restore cached tla2tools.jar
         id: tla-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/tla2tools.jar
           key: tla2tools-${{ hashFiles('specs/tla2tools.py') }}
