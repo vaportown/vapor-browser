@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Mapped 20 offscreen journeys, four commands, 98 steps and 71 distinct checkpoint names in vlint 0.9.2. Verified one tracked replay command per journey. Swift discovery includes the focused choose-watch-access fixture. The existing 100 cases including watch withdrawal passed on hosted Mac job 154874556046. The new synthetic consent sheet and its three images require the hosted native run. The separate headless fixture passed nine cases with generated frames and disposable keys.",
-    "fingerprint": "d42272fc71b04fb24c53f98b2128f6c345c6ab7f62940aceb7d98447adcee6cf"
+    "evidence": "Mapped 20 offscreen journeys, four commands, 98 steps and 71 distinct checkpoint names in vlint 0.9.2. Verified one tracked replay command per journey. Swift discovery includes the focused choose-watch-access fixture. The existing 100 cases including watch withdrawal passed on hosted Mac job 154874556046. The new synthetic consent sheet and its three images require the hosted native run. The separate headless fixture passed nine cases with generated frames and disposable keys. Its script replay includes 23 scenarios. The recovery step checks that the next site is displayed before either new grant.",
+    "fingerprint": "6dd601b63d1148a7cd7dc5f8d8ad7888939d058bbd6a929a3058c45d1f7a59dc"
   },
   "browser.mcp-config": {
     "assessment": "supported",
