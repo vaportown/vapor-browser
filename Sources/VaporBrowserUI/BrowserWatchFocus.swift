@@ -125,7 +125,7 @@ final class BrowserWatchFocus {
     var ready: Bool { get }
     #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
     func chooseTapAndScroll() throws
-    func approveTapAndScroll(_ request: TabInteractionReview) throws -> Data
+    func takeTapAndScrollSigner() throws -> TabInteractionHost.Signer
     #endif
     func receiver() async throws -> BrowserWatchFocus.Receiver
     func wait() async throws -> (BrowserWatchFocus.Receiver, BrowserWatchOffer)

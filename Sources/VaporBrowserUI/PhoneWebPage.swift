@@ -61,10 +61,10 @@ final class PhoneWebPage {
     }
 
     func control(hold: BrowserWatchHold,
-                 approve: @escaping @MainActor (TabInteractionReview) throws -> Data) throws -> TabInteractionHost {
+                 takeSigner: @escaping @MainActor () throws -> TabInteractionHost.Signer) throws -> TabInteractionHost {
         guard interactive, bound, hold.valid() else { throw TabLinkError.unauthorized }
         let token = session
-        return TabInteractionHost(approveTapAndScroll: approve, current: { [weak self, weak hold] in
+        return TabInteractionHost(takeTapAndScrollSigner: takeSigner, current: { [weak self, weak hold] in
             guard let self, bound, !loading, session == token, hold?.valid() == true else { return false }
             do { try check(); return true } catch { return false }
         }, captureID: { [weak self] in self?.capture?.id }, apply: { [weak self, weak hold] action, id, deadline in
