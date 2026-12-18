@@ -20,17 +20,15 @@ CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
-# Keep fixture coverage mandatory in the original process alongside trace export.
-ORIGINAL_CORE = {'VaporBrowserCoreTests.ProviderFixtureCoverageTests'}
 # The site capability tests have private stores and simulate a timed fault.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.SiteCapabilityTests'}
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
 # create unique temporary stores and remove them at teardown. Keep the large
-# Reddit projection and sandbox interrupts serial with bulk grading. All launch time-limited workers
+# Reddit projection serial with bulk grading. Both launch time-limited workers
 # and the grader fills every available core. The in-memory MCP tests use
 # the same process-local catalog for opRepair.
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'EngramSandboxTests',
+    'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
     'RedditCapabilityTests', 'McpDispatcherTests',
 )}
 # Setup exercises a full install in each temporary home. Run the database
@@ -227,9 +225,9 @@ def partition(module, cases):
         suites = {case.partition('/')[0] for case in cases}
         groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE)
         assigned = set().union(*groups)
-        if len(assigned) != sum(map(len, groups)) or assigned & ORIGINAL_CORE:
+        if len(assigned) != sum(map(len, groups)):
             raise ValueError('Overlapping core XCTest suites')
-        missing = (assigned | ORIGINAL_CORE) - suites
+        missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
         if LEDGER_SIMULATION not in cases:

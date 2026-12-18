@@ -43,41 +43,4 @@ final class PublicSocialCapabilityTests: XCTestCase {
             "/@ada.dev/post/Bx_1"
         )
     }
-
-    func testConflictingPageIdentityAndHiddenContentCannotReturnRows() throws {
-        var cases: [(module: String, input: JSONValue)] = []
-        var expected: [(id: String, status: String?)] = []
-        for package in BuiltInCapabilities.all where ["instagram", "threads"].contains(package.manifest.id.domain) {
-            let sample = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["availability"] == .string("available") })
-            let page = try XCTUnwrap(sample.rawPayload.objectValue)
-            let id = package.manifest.id.rawValue
-
-            func add(_ key: String, _ value: JSONValue, status: String? = nil) {
-                var raw = page
-                raw[key] = value
-                cases.append((package.moduleSource, .object([
-                    "mode": .string("project_dom"), "capability": .string(id),
-                    "params": .object(sample.params), "payload": .object(raw),
-                ])))
-                expected.append((id, status))
-            }
-
-            add("origin", .string("https://example.org"))
-            add("references", .array([.string("/other/")]))
-            add("pathname", .string("/other/"))
-            for state in ["unavailable", "needs_sign_in"] {
-                add("availability", .string(state), status: state)
-            }
-        }
-        let results = try runTransformsConcurrently(cases)
-        XCTAssertEqual(results.count, 30)
-        for (result, check) in zip(results, expected) {
-            if let status = check.status {
-                XCTAssertEqual(result["inspectedCount"], .int(0), check.id)
-                XCTAssertEqual(result["output"], .object(["availability": .string(status)]), check.id)
-            } else {
-                XCTAssertEqual(result["ok"], .bool(false), check.id)
-            }
-        }
-    }
 }

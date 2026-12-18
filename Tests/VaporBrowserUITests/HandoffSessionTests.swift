@@ -176,21 +176,30 @@ final class HandoffSessionTests: XCTestCase {
             for event in [back, forward, reload] { _ = window.performKeyEquivalent(with: event) }
             XCTAssertEqual(actions, before, file: file, line: line)
         }
-        func waitUntil(_ condition: () -> Bool) async throws {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-            var ready = condition()
-            while !ready, ContinuousClock.now < deadline {
+        // Give a cold WebKit load the same five seconds as the desktop and
+        // upload journeys. Share the original 15 seconds across all five steps.
+        struct NavigationTimeout: Error {}
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        func waitUntil(_ step: String, file: StaticString = #filePath, line: UInt = #line,
+                       _ condition: () -> Bool) async throws {
+            let end = min(deadline, ContinuousClock.now.advanced(by: .seconds(5)))
+            while !condition() {
+                guard ContinuousClock.now < end else {
+                    XCTFail("Timed out \(step). URL \(page.url?.absoluteString ?? "-"), loading \(page.isLoading), " +
+                            "back \(page.canGoBack), forward \(page.canGoForward)", file: file, line: line)
+                    throw NavigationTimeout()
+                }
                 try await Task.sleep(for: .milliseconds(5))
-                ready = condition()
             }
-            XCTAssertTrue(ready)
         }
         let first = try XCTUnwrap(URL(string: "data:text/html,first"))
         let second = try XCTUnwrap(URL(string: "data:text/html,second"))
-        page.load(URLRequest(url: first))
-        try await waitUntil { !page.isLoading && page.url == first }
-        page.load(URLRequest(url: second))
-        try await waitUntil { !page.isLoading && page.url == second && !footer.backButton.isHidden }
+        _ = try XCTUnwrap(page.load(URLRequest(url: first)))
+        try await waitUntil("loading the first page") { !page.isLoading && page.url == first }
+        _ = try XCTUnwrap(page.load(URLRequest(url: second)))
+        try await waitUntil("showing Back on the second page") {
+            !page.isLoading && page.url == second && !footer.backButton.isHidden
+        }
         XCTAssertTrue(page.allowsBackForwardNavigationGestures)
         footer.showLinkEntry()
         assertSuspended()
@@ -208,12 +217,18 @@ final class HandoffSessionTests: XCTestCase {
         XCTAssertTrue(page.allowsBackForwardNavigationGestures)
         XCTAssertFalse(footer.backButton.isHidden)
         footer.backButton.performClick(nil)
-        try await waitUntil { !page.isLoading && page.canGoForward && page.url == first }
+        try await waitUntil("going back with the button") {
+            !page.isLoading && page.canGoForward && page.url == first
+        }
         XCTAssertEqual(actions, 1)
         XCTAssertTrue(window.performKeyEquivalent(with: forward))
-        try await waitUntil { !page.isLoading && page.canGoBack && page.url == second }
+        try await waitUntil("going forward with the keyboard") {
+            !page.isLoading && page.canGoBack && page.url == second
+        }
         XCTAssertTrue(window.performKeyEquivalent(with: back))
-        try await waitUntil { !page.isLoading && page.canGoForward && page.url == first }
+        try await waitUntil("going back with the keyboard") {
+            !page.isLoading && page.canGoForward && page.url == first
+        }
         XCTAssertEqual(actions, 3)
         session.returnToAgent()
         assertSuspended()

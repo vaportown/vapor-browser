@@ -277,7 +277,7 @@
         },
         {
           "action": "Choose Agents, scroll to the oldest result, search for Route and scroll through more matches. Open History, repeat the search and filter it to Agents. Go Back twice, then once more.",
-          "expect": "The filtered list reaches all 57 agent sessions. A visit arriving during ranking appears once without dropping older matches. Back restores the first search without the second search's filter, then the original Agents list. No website opens.",
+          "expect": "The filtered list reaches all 57 agent sessions. A first page of 48 matching visits loads without calling the sentence model. A visit arriving while Browser ranks the next page appears once without dropping older matches. Back restores the first search without the second search's filter, then the original Agents list. No website opens.",
           "image": "09-agent-history.png"
         },
         {
