@@ -64,7 +64,7 @@ final class DesktopBrowserWindowTests: XCTestCase {
         let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
         let pages = [
             start: page(title: "Fixture", heading: "Vapor Browser fixture"),
-            restored: page(title: "Recovered", heading: "You’re back online"),
+            restored: page(title: "Recovered", heading: "You’re back online", icons: Self.rankedIcons),
         ]
         var requests: [URL] = []
 
@@ -179,6 +179,18 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertTrue(controller.statusLabel.isHidden)
         XCTAssertFalse(controller.webView.isHidden)
         try await capture(controller, named: "04-recovered.png")
+        // The page reports hrefs resolved against its <base>. A temporary
+        // store requests nothing, so only embedded icons remain. The 32 px
+        // PNG fails to decode, so the 64 px SVG wins over the 16 px icon,
+        // the home screen icon and the red stencil.
+        let declared = await HistorySiteIcon.links(in: controller.webView, expected: restored)
+        XCTAssertTrue(declared?.contains { $0.href == "https://cdn.example.invalid/assets/relative.png" } == true)
+        let rankedRead = await HistorySiteIcon.read(from: controller.webView, expected: restored)
+        let ranked = try XCTUnwrap(rankedRead)
+        let centre = (16 * 32 + 16) * 4
+        XCTAssertEqual(Array(ranked.rgba[centre..<centre + 4]), [0, 0, 255, 255])
+        XCTAssertEqual(ranked.rgba[3], 0, "The circle leaves the corners transparent")
+        completed("rankedIcon")
 
         // The usage notice stays until dismissed, and an offscreen window never counts as seen.
         var seen = 0
@@ -305,12 +317,13 @@ final class DesktopBrowserWindowTests: XCTestCase {
         controller.addressField.stringValue = "Night train"
         controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: controller.addressField))
         // Text matches are interactive before their local favicons arrive.
-        // A clock placeholder must not satisfy the screenshot checkpoint.
+        // A monogram placeholder must not satisfy the screenshot checkpoint.
         try await waitUntil("showing the saved rail icon beside the matching visit") {
             guard controller.suggestions.options.contains(where: { $0.destination == .page(url) }),
                   let match = rows(controller.suggestions).first(where: {
                       $0.accessibilityLabel()?.contains("Night train timetable") == true
                   }),
+                  match.showsFavicon,
                   let glyph = match.subviews.compactMap({ $0 as? NSImageView }).first,
                   glyph.contentTintColor == nil,
                   let image = glyph.image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
@@ -959,11 +972,22 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(final - recovered, 1)
     }
 
-    private func page(title: String, heading: String) -> String {
+    /// A stencil, a small icon, a large one, an undecodable best match and an SVG.
+    /// The SVG has the best usable size and draws under the page's img-src.
+    private static let rankedIcons = [
+        #"<link rel="mask-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='red'/%3E%3C/svg%3E">"#,
+        #"<link rel="icon" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">"#,
+        #"<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">"#,
+        #"<link rel="shortcut icon" sizes="32x32" href="data:image/png;base64,AAAA">"#,
+        #"<base href="https://cdn.example.invalid/assets/"><link rel="icon" sizes="48x48" href="relative.png">"#,
+        #"<link rel="icon" sizes="64x64" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='3' fill='%2300f'/%3E%3C/svg%3E">"#,
+    ].joined(separator: "\n")
+
+    private func page(title: String, heading: String, icons: String? = nil) -> String {
         """
         <!doctype html><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src data:">
-        <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">
+        \(icons ?? #"<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">"#)
         <title>\(title)</title>
         <style>body{margin:34px;background:#f6f4ee;color:#222;font:16px -apple-system}h1{font-size:26px}</style>
         <h1>\(heading)</h1><p>Sample page for the standalone browser journey.</p>

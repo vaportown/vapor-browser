@@ -18,75 +18,113 @@ package enum HistorySiteIcon {
         try? await history.saveIcon(icon, for: visitID, session: session, url: url)
     }
 
+    /// Try the page's declared icons in `HistoryIconCandidates` order, then
+    /// the origin's `/favicon.ico`. Each loads as an ordinary image request,
+    /// the kind a browser sends for any favicon, so a site sees no fetch or
+    /// script signature. Another origin's icon is read only with CORS.
+    /// WebKit decodes in the page's process.
     static func read(from view: WKWebView, expected: URL) async -> HistoryIcon? {
-        guard view.url == expected, BrowserHistoryPrivacy.location(expected) != nil else { return nil }
+        guard view.url == expected, BrowserHistoryPrivacy.location(expected) != nil,
+              let links = await links(in: view, expected: expected) else { return nil }
+        let candidates = HistoryIconCandidates.ranked(links, page: expected,
+                                                      network: view.configuration.websiteDataStore.isPersistent)
+        guard !candidates.isEmpty else { return nil }
+        return await load(candidates, in: view, expected: expected)
+    }
+
+    static func links(in view: WKWebView, expected: URL) async -> [HistoryIconCandidates.Link]? {
+        guard view.url == expected else { return nil }
         let script = #"""
             if (location.href !== expected) return null;
             const links = document.head?.getElementsByTagName("link") || [];
-            const cap = 131072;
-            let icon;
+            const found = [];
             for (let i = 0; i < Math.min(links.length, 128); ++i) {
                 const link = links[i];
-                if (!/(^|\s)(apple-touch-)?icon(\s|$)/i.test(link.rel)) continue;
-                if (link.href.length > cap) continue;
-                if (/^data:image\/(?:png|webp|gif|jpeg|x-icon|svg\+xml)[;,]/i.test(link.href)) {
-                    icon = link.href;
-                    break;
-                }
-                if (!network || link.href.length > 1024) continue;
-                let url;
-                try { url = new URL(link.href); } catch { continue; }
-                if (url.protocol === "https:" && url.origin === location.origin &&
-                    !url.username && !url.password && !url.search && !url.hash &&
-                    /\.(?:ico|png|webp|gif|jpe?g|svg)$/i.test(url.pathname)) {
-                    icon = url.href;
-                    break;
-                }
+                if (!/icon/i.test(link.rel)) continue;
+                found.push([link.rel, link.href, link.getAttribute("sizes") || "", link.type || ""]);
             }
-            if (!icon && (!network || location.protocol !== "https:")) return null;
-            const controller = new AbortController();
-            const extract = async () => {
-                const res = await fetch(icon || location.origin + "/favicon.ico", {
-                    mode: icon?.startsWith("data:") ? "cors" : "same-origin",
-                    cache: "force-cache", credentials: "omit", redirect: "error",
-                    referrerPolicy: "no-referrer", signal: controller.signal
-                });
-                const type = (res.headers.get("content-type") || "").split(";")[0];
-                if (!res.ok || !/^image\//i.test(type) || +res.headers.get("content-length") > cap) {
-                    controller.abort();
-                    return null;
-                }
-                const reader = res.body.getReader(), chunks = [];
-                let total = 0;
-                while (true) {
-                    const {value, done} = await reader.read();
-                    if (done) break;
-                    total += value.byteLength;
-                    if (total > cap) { controller.abort(); return null; }
-                    chunks.push(value);
-                }
-                const bitmap = await createImageBitmap(new Blob(chunks, {type}),
-                    {resizeWidth: side, resizeHeight: side, resizeQuality: "high"});
-                try {
-                    if (controller.signal.aborted || location.href !== expected) return null;
-                    const canvas = document.createElement("canvas");
-                    canvas.width = canvas.height = side;
-                    const ctx = canvas.getContext("2d");
-                    ctx.drawImage(bitmap, 0, 0, side, side);
-                    return btoa(String.fromCharCode(...ctx.getImageData(0, 0, side, side).data));
-                } finally { bitmap.close(); }
+            return found;
+            """#
+        let value = try? await view.callAsyncJavaScript(script, arguments: ["expected": expected.absoluteString],
+                                                        in: nil, contentWorld: .world(name: "town.vapor.history"))
+        guard view.url == expected, let rows = value as? [[String]] else { return nil }
+        return rows.compactMap { $0.count == 4 ? HistoryIconCandidates.Link(rel: $0[0], href: $0[1], sizes: $0[2], type: $0[3]) : nil }
+    }
+
+    /// One second per candidate and three in all, so a stalled host can't
+    /// starve the candidates after it.
+    static func load(_ candidates: [HistoryIconCandidates.Candidate], in view: WKWebView, expected: URL,
+                     perCandidate: Int = 1000, total: Int = 3000) async -> HistoryIcon? {
+        guard view.url == expected else { return nil }
+        let script = #"""
+            if (location.href !== expected) return null;
+            const settle = (promise, ms, cancel) => {
+                let timer;
+                const late = new Promise(resolve => { timer = setTimeout(() => { cancel?.(); resolve(null); }, ms); });
+                return Promise.race([promise, late]).finally(() => clearTimeout(timer));
             };
-            let timer;
-            const timeout = new Promise(resolve => {
-                timer = setTimeout(() => { controller.abort(); resolve(null); }, 1800);
-            });
-            try { return await Promise.race([extract(), timeout]); }
-            catch { return null; }
-            finally { clearTimeout(timer); }
+            // Draw centred at 32 px. A cross-origin image without CORS taints
+            // the canvas for good, so getImageData throws and each image
+            // gets a fresh canvas.
+            const draw = (image, width, height) => {
+                if (!(width > 0 && height > 0) || width > 4096 || height > 4096) return null;
+                const scale = side / Math.max(width, height);
+                const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+                const canvas = document.createElement("canvas");
+                canvas.width = canvas.height = side;
+                const context = canvas.getContext("2d", {willReadFrequently: true});
+                context.imageSmoothingQuality = "high";
+                context.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+                const pixels = context.getImageData(0, 0, side, side).data;
+                for (let i = 3; i < pixels.length; i += 4) {
+                    if (pixels[i]) return btoa(String.fromCharCode(...pixels));
+                }
+                return null;
+            };
+            const decode = async (candidate, ms) => {
+                // An embedded bitmap needs no request and no img-src permission.
+                if (candidate.href.startsWith("data:") && !candidate.svg) {
+                    const blob = await (await fetch(candidate.href)).blob();
+                    const bitmap = await settle(createImageBitmap(blob), ms);
+                    if (!bitmap) return null;
+                    try { return draw(bitmap, bitmap.width, bitmap.height); } finally { bitmap.close(); }
+                }
+                const until = Date.now() + ms;
+                const attempt = async anonymous => {
+                    const image = new Image();
+                    if (anonymous) image.crossOrigin = "anonymous";
+                    const loaded = new Promise(resolve => {
+                        image.onload = () => resolve(true);
+                        image.onerror = () => resolve(false);
+                    });
+                    image.src = candidate.href;
+                    if (!await settle(loaded, Math.max(0, until - Date.now()), () => { image.src = ""; })) return null;
+                    // An SVG without an intrinsic size draws at the tile size.
+                    return draw(image, image.naturalWidth || side, image.naturalHeight || side);
+                };
+                try { return await attempt(candidate.crossOrigin); }
+                catch (error) {
+                    // The site's own address redirected to another host, as
+                    // Stripe's /favicon.ico does. Ask again with CORS.
+                    if (candidate.crossOrigin || error?.name !== "SecurityError" || Date.now() >= until) return null;
+                    return await attempt(true);
+                }
+            };
+            const started = Date.now();
+            for (const candidate of candidates) {
+                const left = total - (Date.now() - started);
+                if (left <= 0 || location.href !== expected) return null;
+                try {
+                    const encoded = await settle(decode(candidate, Math.min(perCandidate, left)), Math.min(perCandidate, left) + 50);
+                    if (encoded && location.href === expected) return encoded;
+                } catch {}
+            }
+            return null;
             """#
         let value = try? await view.callAsyncJavaScript(
             script, arguments: ["expected": expected.absoluteString, "side": HistoryIcon.side,
-                                "network": view.configuration.websiteDataStore.isPersistent],
+                                "perCandidate": perCandidate, "total": total,
+                                "candidates": candidates.map { ["href": $0.href, "svg": $0.svg, "crossOrigin": $0.crossOrigin] }],
             in: nil, contentWorld: .world(name: "town.vapor.history"))
         guard view.url == expected, let encoded = value as? String, encoded.utf8.count <= 5500,
               let pixels = Data(base64Encoded: encoded) else { return nil }

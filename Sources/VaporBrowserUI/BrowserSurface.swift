@@ -397,6 +397,7 @@ class BrowserListRow: NSButton {
 
     func updateLabels(icon: String, title: String, subtitle: String?) {
         guard let labels = lineLabels else { return }
+        showsFavicon = false
         labels.glyph.contentTintColor = BrowserSurface.muted
         labels.glyph.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         if labels.title.stringValue != title { labels.title.stringValue = title }
@@ -407,9 +408,14 @@ class BrowserListRow: NSButton {
         setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
     }
 
-    func setSiteIcon(_ image: NSImage) {
-        lineLabels?.glyph.contentTintColor = nil
-        lineLabels?.glyph.image = image
+    /// True once a cached favicon, not a monogram or symbol, fills the glyph.
+    private(set) var showsFavicon = false
+
+    func setSiteTile(_ content: SiteIconTile.Content) {
+        guard let glyph = lineLabels?.glyph else { return }
+        showsFavicon = content.isFavicon
+        glyph.contentTintColor = nil
+        glyph.image = SiteIconTile.image(content, side: 20)
     }
 
     @objc private func performAction() { activate() }

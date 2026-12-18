@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.12
+
+- History and address suggestions show real site icons for more sites, including Hacker News, Stripe, and WeChat. Browser tries each icon a site declares, then `/favicon.ico`, and loads them as ordinary images.
+- Site icons share one tile size and sit centered on the title and address lines. Sites without an icon show a letter from their domain on a color chosen from it.
+
 ## 0.13.11
 
 - `show` and `login` now check whether you are at your Mac before they put a window in front of you. While the screen is locked or asleep, or someone switched to another login, the request waits and the window appears when you return. While you type, in another app or another Browser window, it waits for a short pause. During a call or screen share, the window opens behind other apps and the Dock icon bounces, so a sign-in page stays off a screen a meeting app may be sharing. During video, it appears without taking keyboard focus. Pass `--now` to bring it forward at once.

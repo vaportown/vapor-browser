@@ -126,20 +126,17 @@ final class HistoryPageButton: BrowserListRow {
 
     private static let folder = symbol("folder", BrowserSurface.tint)
     private static let arrow = symbol("chevron.right", BrowserSurface.muted)
-    private let initial = label(14, weight: .semibold)
     private let name = label(13.5, weight: .medium, color: BrowserSurface.ink)
     private let address = label(11.5, mono: true)
     private let project = label(11, weight: .medium, color: BrowserSurface.tint, mono: true)
     private let purpose = label(12)
     private let time = label(11, mono: true)
     private let visitor = label(11)
-    private var icon: NSImage?
-    private var tileColor = NSColor.clear
+    private var tile = SiteIconTile.Content.monogram(SiteMonogram(host: nil))
     private var session = false
 
     override init(activate: @escaping () -> Void) {
         super.init(activate: activate)
-        initial.alignment = .center
         address.lineBreakMode = .byTruncatingMiddle
         time.alignment = .right
         visitor.alignment = .right
@@ -148,7 +145,7 @@ final class HistoryPageButton: BrowserListRow {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(title: String, location: String, source: String?, host: String?, image: NSImage?,
+    func update(title: String, location: String, source: String?, host: String?, icon: HistoryIcon?,
                 project: String?, detail: String?, timestamp: String, session: Bool, action: @escaping () -> Void) {
         resetHover()
         activate = action
@@ -159,16 +156,8 @@ final class HistoryPageButton: BrowserListRow {
         self.project.stringValue = project ?? ""
         purpose.stringValue = detail ?? ""
         self.session = session
-        icon = image
-        if image == nil {
-            let domain = host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
-            initial.stringValue = domain.first.map { String($0).uppercased() } ?? "•"
-            // A site monogram is available offline, including for pre-icon history.
-            let hue = domain.utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }
-            let color = NSColor(calibratedHue: CGFloat(hue) / 360, saturation: 0.38, brightness: 0.98, alpha: 1)
-            initial.textColor = color
-            tileColor = color.withAlphaComponent(0.13)
-        }
+        // A site monogram is available offline, including for pre-icon history.
+        tile = SiteIconTile.Content(icon: icon, host: host)
         let text = [title, location, source, project, detail, timestamp].compactMap { $0 }
         setAccessibilityLabel(text.joined(separator: ", "))
         toolTip = text.joined(separator: "\n")
@@ -182,16 +171,12 @@ final class HistoryPageButton: BrowserListRow {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let tile = NSRect(x: 8, y: floor(bounds.midY) - 14, width: 28, height: 28)
-        if let icon {
-            icon.draw(in: tile.insetBy(dx: 3, dy: 3))
-        } else {
-            tileColor.setFill()
-            NSBezierPath(roundedRect: tile, xRadius: 7, yRadius: 7).fill()
-            initial.draw(withFrame: tile.insetBy(dx: 0, dy: 4), in: self)
-        }
         let left: CGFloat = 46
         let top = bounds.height - 8
+        // Centre the tile on the title and address, the two lines every
+        // row has, so a project or reason line below never pulls it down.
+        let lines = (top - 37 + top) / 2
+        SiteIconTile.draw(tile, in: NSRect(x: 8, y: (lines - 14).rounded(), width: 28, height: 28))
         let right = bounds.width - (session ? 27 : 9)
         if session {
             Self.arrow?.draw(in: NSRect(x: right + 7, y: floor(bounds.midY) - 6, width: 10, height: 12))
