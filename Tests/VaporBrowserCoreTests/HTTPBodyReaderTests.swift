@@ -75,8 +75,7 @@ final class HTTPBodyReaderTests: XCTestCase {
 
     func testChunkedBodyIsLinearInSize() {
         // 20,000 one-byte chunks used to be re-decoded from the start on every packet.
-        var wire = Data()
-        for _ in 0..<20_000 { wire.append(Data("1\r\nx\r\n".utf8)) }
+        var wire = Data(String(repeating: "1\r\nx\r\n", count: 20_000).utf8)
         wire.append(Data("0\r\n\r\n".utf8))
         var reader = HTTPBodyReader(framing: .chunked, maxBodyBytes: 1 << 20)
         var result: HTTPBodyReader.Progress = .needMore

@@ -164,7 +164,7 @@ final class EngramLedgerTests: XCTestCase {
                         if phase == .dispatched { return .indeterminate }
                         return phase
                     }
-                    for (known, phase) in zip(plans, phases) { XCTAssertEqual(ledger.phase(of: known.id), phase) }
+                    for slot in plans.indices { XCTAssertEqual(ledger.phase(of: plans[slot].id), phases[slot]) }
                     continue
                 }
                 do {
@@ -178,7 +178,7 @@ final class EngramLedgerTests: XCTestCase {
                 } catch {
                     XCTAssertNil(expected, "Unexpected rejection at seed \(seed), step \(now): \(error)")
                 }
-                for (known, phase) in zip(plans, phases) { XCTAssertEqual(ledger.phase(of: known.id), phase) }
+                for slot in plans.indices { XCTAssertEqual(ledger.phase(of: plans[slot].id), phases[slot]) }
             }
         }
         XCTAssertGreaterThan(dispatchCount, 0)

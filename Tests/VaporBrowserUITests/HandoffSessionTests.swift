@@ -11,7 +11,21 @@ import XCTest
 /// multiple journeys create and close independent offscreen windows.
 @MainActor
 enum NativeTestApplication {
+    // These windows must remain offscreen. Tell macOS the worker is
+    // actively rendering until this XCTest bundle finishes.
+    private final class RenderingActivity: NSObject, XCTestObservation {
+        private let token = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Render and verify offscreen Browser checkpoints")
+
+        func testBundleDidFinish(_ testBundle: Bundle) {
+            ProcessInfo.processInfo.endActivity(token)
+            XCTestObservationCenter.shared.removeTestObserver(self)
+        }
+    }
+
     private static let launched: Void = {
+        XCTestObservationCenter.shared.addTestObserver(RenderingActivity())
         NSApplication.shared.setActivationPolicy(.prohibited)
         NSApplication.shared.finishLaunching()
     }()
