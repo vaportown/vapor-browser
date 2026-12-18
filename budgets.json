@@ -12,15 +12,15 @@
       "max": 9500,
       "maxByCpu": {
         "Apple M1 (Virtual)": 9500,
-        "Apple M2 Pro (Virtual)": 5000
+        "Apple M2 Pro (Virtual)": 7500
       },
       "unit": "ms",
       "goal": 4000,
       "catchesByCpu": {
         "Apple M1 (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 9,500 ms. That allows about 3.8 s above the historical two-process median (5.7 s).",
-        "Apple M2 Pro (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 5,000 ms. That allows about 1.3 s above the historical two-process median (3.7 s). Provisional."
+        "Apple M2 Pro (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 7,500 ms. That allows about 1.5 s above the first eight-process reading (6,026 ms). Provisional."
       },
-      "note": "All discovered AppKit and WebKit cases must pass in each of three runs. Sum the fastest time for each case within each XCTest process. Judge the largest process sum against the runner CPU limit. The first test includes cold UI startup. A slow run affects every case, so taking each case's fastest time reduces variation. The separate core limit stays at 6 s. An unknown CPU uses the ceiling with a warning on a pull request and fails a push to main. The original two-process calibration on Apple M1 (Virtual) measured 3.6 to 9.4 s across 203 jobs, with a median of 5.7 s. Three exceeded 9,000 ms. None exceeded 9,500 ms, including the final 37. Lower the limit when the spread narrows or M1 runners retire. On Apple M2 Pro (Virtual), 33 jobs measured 1.8 to 4.6 s with a median of 3.7 s. The provisional 5,000 ms limit allows about 8 percent above that maximum."
+      "note": "All discovered AppKit and WebKit cases must pass in each of three runs. Sum the fastest time for each case within each XCTest process. Judge the largest process sum against the runner CPU limit. The first test includes cold UI startup. A slow run affects every case, so taking each case's fastest time reduces variation. The separate core limit stays at 6 s. An unknown CPU uses the ceiling with a warning on a pull request and fails a push to main. The original two-process calibration on Apple M1 (Virtual) measured 3.6 to 9.4 s across 203 jobs, with a median of 5.7 s. Three exceeded 9,000 ms. None exceeded 9,500 ms, including the final 37. Lower the limit when the spread narrows or M1 runners retire. On Apple M2 Pro (Virtual), 33 jobs measured 1.8 to 4.6 s with a median of 3.7 s. That was with two processes. The first eight-process job on it (December 18, 2026, run 50386864216) read 6,026 ms, and the owner set a provisional 7,500 ms limit, about 25 percent above it, to be recalibrated after 30 eight-process jobs."
     },
     "native_ui_startup_ms": {
       "max": 1000,
