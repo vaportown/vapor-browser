@@ -24,10 +24,10 @@ FRAMEWORK = AUDIT['FRAMEWORK']
 NESTED = {**AUDIT['HELPERS'], **AUDIT['NESTED']}
 LAB = 'BrowserWatchLab.app'
 ID = 'town.vapor.browser.watch-lab'
-VERSION = '0.13.4'
-BUILD = '64'
-ARCHIVE = '7521c5ea9f0657d863a7efdfed0844f81a86aea9d31179c488a222bdc1605b34'
-ZIP_SIZE = 9134162
+VERSION = '0.13.5'
+BUILD = '65'
+ARCHIVE = '6db4f2362c83cd9891467a0e811b027c0f9e5eb93a7a46b22b244695fffe080e'
+ZIP_SIZE = 9140730
 
 
 def checksum(path):

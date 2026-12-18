@@ -52,10 +52,10 @@ The headless replay uses the decoded picture from a temporary Browser socket. A 
 
 ## Rehearse the complete bundle
 
-Use the verified Vapor Browser 0.13.4 (64) ZIP from the signed public release. Check the archive against its published digest and Sparkle signature before using it. The archive is an input only. Run from the Browser repository with Python 3.11 or later and the paired SDK pins from the previous check.
+Use the verified Vapor Browser 0.13.5 (65) ZIP from the signed public release. Check the archive against its published digest and Sparkle signature before using it. The archive is an input only. Run from the Browser repository with Python 3.11 or later and the paired SDK pins from the previous check.
 
 ```sh
-VAPOR_WATCH_REHEARSE_ARCHIVE="$ARCHIVES/VaporBrowser-0.13.4-macos.zip" \
+VAPOR_WATCH_REHEARSE_ARCHIVE="$ARCHIVES/VaporBrowser-0.13.5-macos.zip" \
   VAPOR_WATCH_QUALIFY_PAIR=1 VAPOR_WATCH_CODEC_TESTS=1 VAPOR_WATCH_ACTION_TESTS=1 \
   bash scripts/check-private-paired-watch.sh ../vapor-mac "$SDK" "$ARCHIVE_SHA256" "$WATCH_HEADER_SHA256" "$PAIRED_HEADER_SHA256"
 ```
