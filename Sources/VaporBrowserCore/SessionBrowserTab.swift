@@ -1,6 +1,7 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: FSL-1.1-MIT
 
+import CryptoKit
 import Foundation
 
 /// Vapor keeps the wrapper ID through an in-place switch. A tab's history ID
@@ -117,5 +118,29 @@ public struct SessionBrowserNeed: Codable, Equatable, Sendable {
         self.kind = kind
         self.requestId = requestId
         self.shared = shared
+    }
+
+    /// The same opaque handoff identifier travels through both the signed
+    /// Mac offer and the session panel. Neither needs the original UUID.
+    package static func digest(of request: String) -> String {
+        SHA256.hash(data: Data(("vapor.browser.request.v1:" + request).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Resolve only a unique live request. This also works while the tab
+    /// is absent from the ordinary tab list during an approved hold.
+    package static func focusTarget<Handles: Sequence>(
+        in handles: Handles, link: BrowserSessionLink, requestId: String,
+        current: (Handles.Element) -> Self?
+    ) -> Handles.Element? {
+        guard requestId.utf8.count == 64,
+              requestId.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        var match: Handles.Element?
+        for handle in handles {
+            guard let need = current(handle), need.requestId == requestId else { continue }
+            guard match == nil, need.link.belongs(to: link) else { return nil }
+            match = handle
+        }
+        return match
     }
 }

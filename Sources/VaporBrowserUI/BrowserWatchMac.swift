@@ -3,7 +3,7 @@
 
 #if os(macOS) && compiler(>=6.2) && canImport(VaporWatchTransport) && VAPOR_BROWSER_PRIVATE_WATCH
 import AppKit
-import CryptoKit
+import VaporBrowserCore
 import VaporTabLink
 #if VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchCodec)
 import VaporWatchCodec
@@ -72,11 +72,10 @@ private final class BrowserWatchMac: BrowserWatchMacService {
     @concurrent private static func open(_ page: BrowserWatchDocument,
                                          for process: TabWatchProcess, actions: Bool) async throws -> TabWatchMacOffer {
         try Task.checkCancellation()
-        let request = SHA256.hash(data: Data(("vapor.browser.request.v1:" + page.handoff.uuidString).utf8))
+        let digest = SessionBrowserNeed.digest(of: page.handoff.uuidString)
         let session = String(decoding: page.session, as: UTF8.self)
         let task = String(decoding: page.task, as: UTF8.self)
         let tab = String(decoding: page.tab, as: UTF8.self)
-        let digest = request.map { String(format: "%02x", $0) }.joined()
         #if VAPOR_PRIVATE_TAB_CONTROL
         return try TabWatchMacOffer(receiver: process, session: session, task: task, tab: tab, request: digest,
                                     allowTapAndScroll: actions)

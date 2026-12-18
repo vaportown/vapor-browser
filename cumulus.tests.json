@@ -357,6 +357,13 @@
         "browser.passkey-offer"
       ]
     },
+    "journeys.return-to-browser-command": {
+      "path": "vlint.journeys.json",
+      "before": "SessionBrowserContextTests/testFocusFollowsOnlyTheOriginalWindowRequest",
+      "after": "SessionBrowserContextTests/testMacAndServiceWire",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
     "journeys.mission-pin-command": {
       "path": "vlint.journeys.json",
       "before": "\"MissionPanelTests\"",

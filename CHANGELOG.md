@@ -5,6 +5,7 @@ All notable changes to Vapor Browser are documented in this file.
 ## 0.13.5
 
 - When Vapor confirms that an active Mission opened a Browser tab, you can find it in the Mission panel. Browser keeps your other tabs in order and respects a manual unpin.
+- Opening a handoff from Vapor brings forward only the window that made the request. If the request changed or closed, Browser leaves the other windows alone.
 
 ## 0.13.4
 
