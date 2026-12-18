@@ -80,11 +80,12 @@ final class SessionPanelTests: XCTestCase {
         let client = try XCTUnwrap(
             SessionPanel(endpoint: endpoint, environment: agent) { args, _ in
                 calls += 1
-                XCTAssertEqual(args, ["panel", "read"])
-                return .object([
+                XCTAssertEqual(args, ["panel", "context"])
+                let other = JSONValue.object([
                     "kind": .string("session"), "id": .string("other"), "host_id": .string("home"),
                     "revision": .int(1), "tabs": .array([]),
                 ])
+                return .object(["session_id": .string("session"), "panel": other])
             })
         XCTAssertFalse(client.pinBrowser(tabId: "https://example.org"))
         XCTAssertFalse(client.pinBrowser(tabId: "tab_1"))
@@ -96,8 +97,9 @@ final class SessionPanelTests: XCTestCase {
         var attempts = 0
         let client = try XCTUnwrap(
             SessionPanel(endpoint: endpoint, environment: agent) { args, body in
-                if args == ["panel", "read"] {
-                    return attempts == 0 ? self.panel(3) : self.panel(4, tabs: [self.forum])
+                if args == ["panel", "context"] {
+                    let panel = attempts == 0 ? self.panel(3) : self.panel(4, tabs: [self.forum])
+                    return .object(["session_id": .string("session"), "panel": panel])
                 }
                 XCTAssertEqual(args, ["panel", "set", "--json-stdin"])
                 attempts += 1

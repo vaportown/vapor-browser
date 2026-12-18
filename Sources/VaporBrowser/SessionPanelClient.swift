@@ -8,7 +8,7 @@ extension SessionPanel {
     static func local(_ endpoint: String) -> Self? {
         guard let url = URL(string: endpoint) else { return nil }
         let environment = ProcessInfo.processInfo.environment
-        return Self(endpoint: url, environment: environment) { args, body in
+        func run(_ args: [String], _ body: JSONValue?) throws -> Data {
             // Use the installed client, not a workspace command or a shell.
             // Its session actor rejects expired credentials without falling
             // back to person authority. Keep credentials out of argv.
@@ -17,7 +17,8 @@ extension SessionPanel {
                 .appendingPathComponent(".local/bin/vapor")
             client.arguments = args
             client.environment = environment.filter {
-                ["HOME", "TMPDIR", "VAPOR_SESSION_ID", "VAPOR_DAEMON_URL", "VAPOR_TASK_ID"].contains($0.key)
+                if args == ["--help"] { return ["HOME", "TMPDIR"].contains($0.key) }
+                return ["HOME", "TMPDIR", "VAPOR_SESSION_ID", "VAPOR_DAEMON_URL", "VAPOR_TASK_ID"].contains($0.key)
                     || Self.credentials.contains($0.key)
             }
             let input = Pipe(), output = Pipe()
@@ -47,6 +48,16 @@ extension SessionPanel {
             }
             client.waitUntilExit()
             guard client.terminationStatus == 0 else { throw failure }
+            return response
+        }
+        return Self(endpoint: url, environment: environment) { args, body in
+            let response: Data
+            do { response = try run(args, body) }
+            catch {
+                if args == ["panel", "context"], let help = try? run(["--help"], nil),
+                   Self.lacksContextCommand(help) { throw MissingContextCommand() }
+                throw error
+            }
             return try JSONDecoder().decode(JSONValue.self, from: response)
         }
     }

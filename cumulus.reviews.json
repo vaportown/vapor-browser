@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Mapped 20 offscreen journeys, four commands, 98 steps and 71 distinct checkpoint names in vlint 0.9.2. Verified one tracked replay command per journey. Swift discovery includes the focused choose-watch-access fixture. The existing 100 cases including watch withdrawal passed on hosted Mac job 154874556046. The new synthetic consent sheet and its three images require the hosted native run. The separate headless fixture passed nine cases with generated frames and disposable keys. Its script replay includes 23 scenarios. The recovery step checks that the next site is displayed before either new grant.",
-    "fingerprint": "6dd601b63d1148a7cd7dc5f8d8ad7888939d058bbd6a929a3058c45d1f7a59dc"
+    "evidence": "In Browser 0.13.5, vlint 0.9.2 mapped 21 journeys, five replay commands, 101 steps, and 71 distinct images. The complete offscreen walk passed and all checkpoint names matched the map. Seven client tests exercise Mission pinning, conflicts, manual unpin, and pass expiry. A separate enrolled Mission ran on the isolated 0.7.69 candidate with the real Browser panel client, CLI, and daemon.",
+    "fingerprint": "68e1adc7f4a63f9487e48d58afc616e960a334a9e31d909d9c9eb28d612021ea"
   },
   "browser.mcp-config": {
     "assessment": "supported",

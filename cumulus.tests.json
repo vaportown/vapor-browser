@@ -357,6 +357,13 @@
         "browser.passkey-offer"
       ]
     },
+    "journeys.mission-pin-command": {
+      "path": "vlint.journeys.json",
+      "before": "\"MissionPanelTests\"",
+      "after": "\"SessionPanelTests\"",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
     "journeys.stop-watching-command": {
       "path": "vlint.journeys.json",
       "before": "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff",

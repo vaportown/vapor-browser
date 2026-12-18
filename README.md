@@ -196,7 +196,9 @@ vapor-browser article "$document_id" --save
 
 The first article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
 
-With a compatible Vapor host and CLI, opening a persistent tab from the session pins Browser in its panel. Adding `--save` creates a separate entry in Links for the person to review and keep. If the receipt shows `pinned: false`, open Links to find that entry.
+With a compatible Vapor host and CLI, opening a persistent tab pins Browser in the session panel. When Vapor confirms an active Mission pass, the tab goes in that Mission's panel.
+
+Adding `--save` creates a separate entry in Links for the person to review and keep. If the receipt shows `pinned: false`, open Links to find that entry.
 
 ## Teach a demonstrated workflow
 

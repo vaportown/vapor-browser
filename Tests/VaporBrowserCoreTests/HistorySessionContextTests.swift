@@ -109,7 +109,7 @@ final class HistorySessionContextTests: XCTestCase {
             XCTAssertFalse(client.pinBrowser(tabId: "tab_4", historySessionID: session.id, databaseURL: database))
         }
         let old = try XCTUnwrap(SessionPanel(endpoint: endpoint, environment: environment) { args, body in
-            if args == ["panel", "context"] { throw WorkflowProblem("Unavailable") }
+            if args == ["panel", "context"] { throw SessionPanel.MissingContextCommand() }
             if args == ["panel", "read"] { return self.response()["panel"] ?? .null }
             return body ?? .null
         })

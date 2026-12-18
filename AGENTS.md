@@ -161,6 +161,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 
 ## Handoff journey
 
+- Use the pinned `vlint map pin-browser-in-mission` and `vlint walk pin-browser-in-mission` commands with full Xcode. This headless replay checks the Browser client's requests and replies. It needs no running daemon. Check the Mission subject after a conflict, a manual unpin, and a change of active pass. Fall back to a session read only if the installed client lacks the context command.
 - Use full Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), since the standalone Command Line Tools omit XCTest.
 - Start with the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vaportown-vlint-0.9.2.tgz vlint map complete-browser-handoff`. Replay the same command with `walk complete-browser-handoff` and inspect all four PNG checkpoints.
 - This journey runs the AppKit footer and `WKWebView` offscreen with synthetic HTML, a nonpersistent website store, and no network or frontmost window. Synthetic windows cannot become key or main. It exercises resizing, page submission, handoff waiter results and window visibility, Return to agent, explicit Hide, and cancellation recovery. Offscreen AppKit and `WKWebView` journeys may run directly; never bring a window in front of the owner's active screen. The required macOS CI job captures the same four checkpoints in its synthetic `handoff-preview` artifact; inspect them before delivery.
