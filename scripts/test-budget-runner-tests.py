@@ -107,7 +107,8 @@ class BudgetRunnerTests(unittest.TestCase):
         windows = [UI + 'Window']
         history = [UI + 'History']
         fixtures = [UI + 'Fixture']
-        ui = independent + windows + history + fixtures + ['VaporBrowserUITests.HandoffLayoutTests/testA']
+        sessions = [UI + 'Session']
+        ui = independent + windows + history + fixtures + sessions + ['VaporBrowserUITests.HandoffLayoutTests/testA']
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
@@ -135,6 +136,7 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner, 'HISTORY_UI', set(history)), \
                     patch.object(runner, 'FIXTURE_UI', set(fixtures)), \
                     patch.object(runner, 'WINDOW_UI', set(windows)), \
+                    patch.object(runner, 'SESSION_UI', set(sessions)), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
                     patch('builtins.print') as printed:
@@ -339,18 +341,20 @@ class BudgetRunnerTests(unittest.TestCase):
         windows = sorted(runner.WINDOW_UI)
         history = sorted(runner.HISTORY_UI)
         fixtures = sorted(runner.FIXTURE_UI)
+        sessions = sorted(runner.SESSION_UI)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd', independent)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth', independent)
-        self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible', independent)
+        self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible', windows)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate', independent)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', fixtures)
-        self.assertEqual(len(independent), 24)
-        self.assertEqual(len(windows), 3)
-        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', fixtures)
-        self.assertEqual(len(history), 6)
+        self.assertEqual(len(independent), 21)
+        self.assertEqual(len(windows), 7)
+        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', sessions)
+        self.assertEqual(len(history), 5)
+        self.assertEqual(len(sessions), 5)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowVaporUsesOneTab', fixtures)
-        self.assertEqual(len(fixtures), 9)
+        self.assertEqual(len(fixtures), 8)
         self.assertIn('VaporBrowserUITests.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals', fixtures)
         self.assertIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', fixtures)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
@@ -359,38 +363,42 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex', fixtures)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
-        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', independent)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', sessions)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves', sessions)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey', independent)
-        for name, other in [('WINDOW_UI', independent), ('HISTORY_UI', windows), ('HISTORY_UI', independent),
-                            ('FIXTURE_UI', independent), ('FIXTURE_UI', history), ('FIXTURE_UI', windows)]:
-            with patch.object(runner, name, getattr(runner, name) | {other[0]}):
-                with self.assertRaisesRegex(ValueError, 'Overlapping'):
-                    runner.partition(runner.UI, [original] + windows + independent + history + fixtures)
+        groups = ['INDEPENDENT_UI', 'WINDOW_UI', 'HISTORY_UI', 'FIXTURE_UI', 'SESSION_UI']
+        assigned = independent + windows + history + fixtures + sessions
+        for index, name in enumerate(groups):
+            for other in groups[:index]:
+                shared = min(getattr(runner, other))
+                with patch.object(runner, name, getattr(runner, name) | {shared}):
+                    with self.assertRaisesRegex(ValueError, 'Overlapping'):
+                        runner.partition(runner.UI, [original] + assigned)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery', windows)
-        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 2)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', windows)
+        self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 1)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', sessions)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', history)
         self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', fixtures)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', history)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', sessions)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', independent)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 5)
         with self.assertRaisesRegex(ValueError, 'INDEPENDENT_UI'):
-            runner.partition(runner.UI, independent + windows + history + fixtures + [original, 'VaporBrowserUITests.PageConditionTests/testNewPage'])
+            runner.partition(runner.UI, assigned + [original, 'VaporBrowserUITests.PageConditionTests/testNewPage'])
         self.assertIn('VaporBrowserUITests.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs', independent)
         self.assertFalse(any('.PageConditionTests/' in case for case in windows))
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation', fixtures)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)
-        cases = [independent[0], original, unknown, *windows, *history, *fixtures, *independent[1:]]
+        cases = [independent[0], original, unknown, *windows, *history, *fixtures, *sessions, *independent[1:]]
         shards = runner.partition(runner.UI, cases)
-        self.assertEqual(shards, [[original, unknown], independent, windows, history, fixtures])
+        self.assertEqual(shards, [[original, unknown], independent, windows, history, fixtures, sessions])
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
@@ -398,7 +406,8 @@ class BudgetRunnerTests(unittest.TestCase):
             failed = results.copy()
             failed[index] = (output, 1)
             self.assertFalse(runner.verified_shards(cases, shards, failed))
-        for incomplete in (cases[1:], independent + windows + history + fixtures, cases[:3] + cases[4:],
+        for incomplete in (cases[1:], assigned, cases[:3] + cases[4:],
+                           [case for case in cases if case != sessions[0]],
                            [case for case in cases if case != fixtures[0]],
                            [case for case in cases if case != history[0]]):
             with self.assertRaises(ValueError):
