@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
-import VaporBrowserCore
+@testable import VaporBrowserCore
 import XCTest
 
 final class EngramLedgerTests: XCTestCase {
@@ -89,6 +89,85 @@ final class EngramLedgerTests: XCTestCase {
         XCTAssertEqual(ledger.phase(of: first.id), .cancelled)
         XCTAssertEqual(ledger.phase(of: second.id), .settled)
         checkError(.wrongPhase, try ledger.beginDispatch(id: second.id, liveScope: second.scope, requestDigest: otherDigest, now: 8))
+    }
+
+    func testJournalOrderMatchesCanonicalUUIDText() throws {
+        var ledger = EngramLedger()
+        let ids = [
+            "80000000-0000-0000-0000-000000000000",
+            "00000000-0000-0000-0000-000000000001",
+            "00000000-0000-0000-0001-000000000000",
+            "7FFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+            "00000001-0000-0000-0000-000000000000",
+        ]
+        for id in ids {
+            let plan = try EngramWritePlan(id: XCTUnwrap(UUID(uuidString: id)), scope: scope(),
+                                           requestDigest: digest, expiresAt: 200)
+            try ledger.prepare(plan, now: 100)
+        }
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: ledger.checkpoint()) as? [String: Any])
+        let entries = try XCTUnwrap(root["entries"] as? [[String: Any]])
+        let actual = try entries.map { try XCTUnwrap(($0["plan"] as? [String: Any])?["id"] as? String) }
+        XCTAssertEqual(actual, ids.sorted())
+    }
+
+    func testLedgerReadsFollowTheCurrentTransactionIncludingOtherConnectionsAndRollback() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = home.appendingPathComponent("history.sqlite")
+        let reader = try HistorySQLite(at: file)
+        let writer = try HistorySQLite(at: file, existingOnly: true)
+        let key = "__engram_ledger_checkpoint__"
+        func put(_ data: Data, in db: HistorySQLite) throws {
+            try db.run("""
+                INSERT OR REPLACE INTO site_capability_receipts(
+                    key, signature, capability, profile, origin, state, receipt_json, created
+                ) VALUES(?, '__checkpoint__', '__ledger__', 'default', 'internal://engram', 'checkpoint', CAST(? AS TEXT), 1)
+                """, [.text(key), .blob(data)])
+        }
+        func read() throws -> EngramLedger { try BrowserHistoryStore.loadEngramLedger(reader) }
+
+        var live = EngramLedger()
+        let plan = EngramWritePlan(scope: try scope(), requestDigest: digest, expiresAt: 200)
+        try live.prepare(plan, now: 1)
+        try live.approve(plan, now: 2)
+        let approved = try live.checkpoint().base64EncodedData()
+        try put(approved, in: writer)
+        var changed = try read()
+        XCTAssertEqual(changed.phase(of: plan.id), .prepared)
+        try changed.cancel(id: plan.id)
+        XCTAssertEqual(try read().phase(of: plan.id), .prepared)
+
+        var replacement = EngramLedger()
+        let other = EngramWritePlan(scope: plan.scope, requestDigest: digest, expiresAt: 200)
+        try replacement.prepare(other, now: 1)
+        try replacement.approve(other, now: 2)
+        let swapped = try replacement.checkpoint().base64EncodedData()
+        XCTAssertEqual(swapped.count, approved.count)
+        try put(swapped, in: writer)
+        XCTAssertNil(try read().phase(of: plan.id))
+        XCTAssertEqual(try read().phase(of: other.id), .prepared)
+
+        try live.beginDispatch(id: plan.id, liveScope: plan.scope, requestDigest: digest, now: 3)
+        let pending = try live.checkpoint().base64EncodedData()
+        try put(pending, in: writer)
+        XCTAssertEqual(try read().phase(of: plan.id), .indeterminate)
+        XCTAssertTrue(try read().hasUnresolvedWrite(in: plan.scope))
+
+        enum Rollback: Error { case intentional }
+        XCTAssertThrowsError(try reader.transaction {
+            try put(approved, in: reader)
+            XCTAssertEqual(try read().phase(of: plan.id), .prepared)
+            throw Rollback.intentional
+        }) { XCTAssertTrue($0 is Rollback) }
+        XCTAssertEqual(try read().phase(of: plan.id), .indeterminate)
+
+        try put(pending + Data([0, 65, 66, 67]), in: writer)
+        XCTAssertThrowsError(try read())
+        try put(Data("{}".utf8).base64EncodedData(), in: writer)
+        XCTAssertThrowsError(try read())
+        try writer.run("DELETE FROM site_capability_receipts WHERE key=?", [.text(key)])
+        XCTAssertNil(try read().phase(of: plan.id))
     }
 
     func testRestorationRejectsConflictingOrMalformedJournal() throws {
