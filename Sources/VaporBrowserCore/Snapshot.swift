@@ -863,6 +863,25 @@ public enum VaporSkillDocument {
     vapor-browser show <tabId> --hide   # conceal without closing the tab
     ```
 
+    Run `vapor-browser presence` before you ask the person for something. It prints `away`, `idle`, `typing`, `video`, or `call` with a reason. `show` and `login` check presence too:
+
+    - While the Mac is locked or asleep, the request stays open. The window appears when the person returns.
+    - While the person types, the window waits for a short pause.
+    - During a call or screen share, the window opens behind other apps. A meeting app may be sharing the screen.
+    - During video, the window appears without taking keyboard focus.
+    - Pass `--now` only when the person asked to see the window at once.
+
+    `show` reports each outcome on standard error and prints a `waitToken`. A wait can outlast your tool's time limit. Show the window without `--wait`, then wait in bounded steps:
+
+    ```bash
+    vapor-browser show <tabId> --message "Approve the sign-in on your phone, then choose Return to agent"
+    vapor-browser handoff wait <tabId> --token <waitToken> --timeout 540   # exits 3 with "needsYou"; repeat
+    vapor-browser windows                              # agent windows, focus, and handoff state
+    vapor-browser show --hide                          # hide every agent window
+    ```
+
+    `handoff wait` survives dropped connections. It fails if the tab closed or Vapor Browser quit or restarted; take a snapshot before you continue. Over MCP, call `browser_show_window` without `wait`. Pass its `waitToken` to `browser_await_handoff` until it returns `done` or `cancelled`.
+
     `login` and `show --wait` display a native action footer (`Return to agent` and `Cancel`) below the page. They return JSON `{ "status": "done" | "cancelled", "tabId": "...", "url": "...", "title": "..." }`. Choosing **Return to agent** completes the wait and leaves the page open with inactive **Returned** and **Hide** controls. Choosing **Cancel** or closing an active handoff hides the window and returns `cancelled`. Calling `show` again can update an unclaimed handoff. Once an agent waits or requests a polling ID, its instructions stay fixed until the task finishes.
 
     The handoff footer wraps long instructions. **Open link** (`⌘L`) lets the person paste an emailed sign-in link in the same profile. To leave a stalled page, use **Back** (`⌘[`) when available. Forward (`⌘]`), Reload (`⌘R`), and trackpad swipes work while the person controls the tab.
