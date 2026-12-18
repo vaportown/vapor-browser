@@ -1,0 +1,2712 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "backlinks": [
+        {
+          "anchor": "Example docs",
+          "domainRating": 52,
+          "firstSeen": "2026-10-01T08:00:00Z",
+          "kind": "text",
+          "lastSeen": null,
+          "linkType": "dofollow",
+          "referringDomains": 40,
+          "sourceTitle": "Tools we like",
+          "sourceUrl": "https://blog.example.org/tools",
+          "targetUrl": "https://example.com/docs",
+          "traffic": 1200,
+          "urlRating": 18
+        },
+        {
+          "anchor": "here",
+          "domainRating": 33,
+          "firstSeen": "2026-11-12T09:30:00Z",
+          "kind": "text",
+          "lastSeen": "2026-12-01T00:00:00Z",
+          "linkType": "ugc",
+          "referringDomains": 2,
+          "sourceTitle": "Thread one",
+          "sourceUrl": "https://forum.example.net/t/1",
+          "targetUrl": "https://example.com/",
+          "traffic": 0,
+          "urlRating": 4
+        }
+      ],
+      "hasMore": false,
+      "mode": "subdomains",
+      "target": "example.com",
+      "total": 2
+    },
+    "mode": "project_network",
+    "name": "network_backlinks",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 2,
+              "rows": [
+                [
+                  "https://blog.example.org/tools",
+                  "Tools we like",
+                  "text",
+                  "2026-10-01T08:00:00Z",
+                  true,
+                  false,
+                  false,
+                  false,
+                  52,
+                  "1200",
+                  18,
+                  "40",
+                  "Example docs",
+                  "https://example.com/docs",
+                  null
+                ],
+                [
+                  "https://forum.example.net/t/1",
+                  "Thread one",
+                  "text",
+                  "2026-11-12T09:30:00Z",
+                  false,
+                  true,
+                  true,
+                  false,
+                  33,
+                  "0",
+                  4,
+                  "2",
+                  "here",
+                  "https://example.com/",
+                  "2026-12-01T00:00:00Z"
+                ]
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "backlinks": [],
+      "hasMore": false,
+      "mode": "subdomains",
+      "target": "example.com",
+      "total": 0
+    },
+    "mode": "project_network",
+    "name": "network_empty",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 0,
+              "rows": [],
+              "stats": {
+                "partial": false,
+                "total": "0"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized backlink rows."
+    },
+    "mode": "project_network",
+    "name": "network_mixed_rows",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 2,
+              "rows": [
+                [
+                  "https://blog.example.org/tools",
+                  "Tools we like",
+                  "text",
+                  "2026-10-01T08:00:00Z",
+                  true,
+                  false,
+                  false,
+                  false,
+                  52,
+                  "1200",
+                  18,
+                  "40",
+                  "Example docs",
+                  "https://example.com/docs",
+                  null
+                ],
+                {
+                  "changed": true
+                }
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_mode",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://blog.example.org/tools",
+                  "Tools we like",
+                  "text",
+                  "2026-10-01T08:00:00Z",
+                  true,
+                  false,
+                  false,
+                  false,
+                  52,
+                  "1200",
+                  18,
+                  "40",
+                  "Example docs",
+                  "https://example.com/docs",
+                  null
+                ]
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "exact",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized backlink rows."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 1,
+              "rows": [
+                {
+                  "changed": true
+                }
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different target than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_target",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://blog.example.org/tools",
+                  "Tools we like",
+                  "text",
+                  "2026-10-01T08:00:00Z",
+                  true,
+                  false,
+                  false,
+                  false,
+                  52,
+                  "1200",
+                  18,
+                  "40",
+                  "Example docs",
+                  "https://example.com/docs",
+                  null
+                ]
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.org/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the target."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_targets",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://blog.example.org/tools",
+                  "Tools we like",
+                  "text",
+                  "2026-10-01T08:00:00Z",
+                  true,
+                  false,
+                  false,
+                  false,
+                  52,
+                  "1200",
+                  18,
+                  "40",
+                  "Example docs",
+                  "https://example.com/docs",
+                  null
+                ]
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.com/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "data": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://forum.example.net/t/1",
+                  "Thread one",
+                  "text",
+                  "2026-11-12T09:30:00Z",
+                  false,
+                  true,
+                  true,
+                  false,
+                  33,
+                  "0",
+                  4,
+                  "2",
+                  "here",
+                  "https://example.com/",
+                  "2026-12-01T00:00:00Z"
+                ]
+              ],
+              "stats": {
+                "partial": false,
+                "total": "2"
+              }
+            },
+            "signedEnvironment": [
+              "Signed",
+              {
+                "aggregation": "GroupSimilarLinks",
+                "se_params": {
+                  "mode": "subdomains",
+                  "protocol": "both",
+                  "target": "example.org/"
+                },
+                "shape": [
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "page",
+                          "title"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "type"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "first seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is dofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is nofollow"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is UGC"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "is sponsored"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "domain",
+                          "DR"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "search",
+                          "traffic"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ur"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "page",
+                          "links",
+                          "ref domains"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link info",
+                          "anchor"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "target",
+                          "url",
+                          "URL"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  },
+                  {
+                    "alias": null,
+                    "field_name": [
+                      "Direct",
+                      {
+                        "field": [
+                          "Backlink",
+                          "source",
+                          "link",
+                          "link crawl",
+                          "last seen"
+                        ],
+                        "modifier": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinks?input=%7B%22aggregation%22%3A%22GroupSimilarLinks%22%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22page%22%2C%22title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22type%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22first%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20dofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20nofollow%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20UGC%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22is%20sponsored%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22domain%22%2C%22DR%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22search%22%2C%22traffic%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22page%22%2C%22links%22%2C%22ref%20domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20info%22%2C%22anchor%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22target%22%2C%22url%22%2C%22URL%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22Backlink%22%2C%22source%22%2C%22link%22%2C%22link%20crawl%22%2C%22last%20seen%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "backlinks": [
+        {
+          "anchor": "Example docs",
+          "domainRating": 52,
+          "firstSeen": "1 Oct 2026",
+          "kind": null,
+          "lastSeen": null,
+          "linkType": "nofollow",
+          "referringDomains": 40,
+          "sourceTitle": "Tools we like",
+          "sourceUrl": "https://blog.example.org/tools",
+          "targetUrl": "https://example.com/docs",
+          "traffic": 1200,
+          "urlRating": 18
+        }
+      ],
+      "hasMore": false,
+      "mode": "subdomains",
+      "target": "example.com",
+      "total": null
+    },
+    "mode": "project_dom",
+    "name": "dom_backlinks_table",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "Referring page",
+        "DR",
+        "UR",
+        "Referring domains",
+        "Est. page traffic",
+        "Anchor and target URL",
+        "First seen Last seen Lost",
+        ""
+      ],
+      "hrefs": [
+        [
+          "",
+          "https://blog.example.org/tools",
+          "",
+          "",
+          "",
+          "",
+          "https://example.com/docs",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "",
+          "Tools we like https://blog.example.org/toolsEN",
+          "52",
+          "18",
+          "40",
+          "1.2K",
+          "Example docs NOFOLLOW https://example.com/docs",
+          "1 Oct 2026 3 Dec 2026",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the target for this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_missing_target",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "Referring page",
+        "DR",
+        "UR",
+        "Referring domains",
+        "Est. page traffic",
+        "Anchor and target URL",
+        "First seen Last seen Lost",
+        ""
+      ],
+      "hrefs": [
+        [
+          "",
+          "https://blog.example.org/tools",
+          "",
+          "",
+          "",
+          "",
+          "https://example.com/docs",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "",
+          "Tools we like https://blog.example.org/toolsEN",
+          "52",
+          "18",
+          "40",
+          "1.2K",
+          "Example docs NOFOLLOW https://example.com/docs",
+          "1 Oct 2026 3 Dec 2026",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_mode",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "Referring page",
+        "DR",
+        "UR",
+        "Referring domains",
+        "Est. page traffic",
+        "Anchor and target URL",
+        "First seen Last seen Lost",
+        ""
+      ],
+      "hrefs": [
+        [
+          "",
+          "https://blog.example.org/tools",
+          "",
+          "",
+          "",
+          "",
+          "https://example.com/docs",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "domain",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "",
+          "Tools we like https://blog.example.org/toolsEN",
+          "52",
+          "18",
+          "40",
+          "1.2K",
+          "Example docs NOFOLLOW https://example.com/docs",
+          "1 Oct 2026 3 Dec 2026",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Referring page column not found in Ahrefs backlinks table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  }
+]

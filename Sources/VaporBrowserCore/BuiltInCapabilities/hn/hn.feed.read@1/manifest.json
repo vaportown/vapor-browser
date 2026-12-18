@@ -1,0 +1,71 @@
+{
+  "allowedOrigins": [
+    "https://news.ycombinator.com"
+  ],
+  "archetype": "social.feed.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/newest?next={{cursor}}",
+      "whenAlsoParamEquals": "newest",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "cursor"
+    },
+    {
+      "pathTemplate": "/jobs?next={{cursor}}",
+      "whenAlsoParamEquals": "jobs",
+      "whenAlsoParamPresent": "tab",
+      "whenParamPresent": "cursor"
+    },
+    {
+      "pathTemplate": "/{{tab}}?p={{cursor}}",
+      "whenParamPresent": "cursor"
+    }
+  ],
+  "entryPathTemplate": "/{{tab}}",
+  "id": "hn.feed.read@1",
+  "parameters": [
+    {
+      "allowedValues": [
+        "news",
+        "newest",
+        "best",
+        "ask",
+        "show",
+        "jobs"
+      ],
+      "defaultValue": "news",
+      "name": "tab",
+      "required": false,
+      "summary": "List to read: news (front page), newest, best, ask, show, or jobs.",
+      "type": "string"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from an earlier read of the same list. Omit for the first page.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 30,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum items to return, from 1 to 100. A value below the page's 30 rows returns no nextCursor.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst attr = (el, name, max = 2048) => {\n  const value = el?.getAttribute(name);\n  return value && value.length <= max ? value : null;\n};\nconst page = { origin: location.origin, pathname: location.pathname, search: location.search,\n  op: attr(document.documentElement, 'op', 32) };\nconst main = document.getElementById('hnmain');\nif (!main) return { ...page, blocked: /not able to serve your requests this quickly/i.test(text(document.body?.innerText).slice(0, 400)) };\nconst rows = Array.from(main.querySelectorAll('tr.athing')).slice(0, 100).map(row => {\n  const title = row.querySelector('.titleline > a');\n  const sub = row.nextElementSibling?.querySelector('td.subtext');\n  const items = Array.from(sub?.querySelectorAll('a[href^=\"item?id=\"]') ?? []);\n  return {\n    id: attr(row, 'id', 32), rank: text(row.querySelector('.rank')?.textContent) || null,\n    title: title ? text(title.textContent).slice(0, 600) : null, href: attr(title, 'href'),\n    site: text(row.querySelector('.sitestr')?.textContent) || null,\n    score: text(sub?.querySelector('.score')?.textContent) || null,\n    author: text(sub?.querySelector('a[href^=\"user?id=\"]')?.textContent) || null,\n    age: attr(sub?.querySelector('.age'), 'title', 64),\n    comments: items.length > 1 ? text(items[items.length - 1].textContent) || null : null\n  };\n});\nreturn { ...page, listed: Boolean(document.getElementById('bigbox')), rows, more: attr(main.querySelector('a.morelink'), 'href', 256) };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "#hnmain, body",
+        "matchIndex": "0"
+      },
+      "settleMs": 120,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "summary": "Read stories from a Hacker News list: the front page, newest, best, Ask HN, Show HN, or jobs."
+}

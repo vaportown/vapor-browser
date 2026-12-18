@@ -171,7 +171,23 @@ public enum BuiltInCapabilities {
     public static var threadsProfileReadV1: CapabilityPackage { requirePackage("threads.profile.read@1") }
 
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
+    public static var ahrefsSiteOverviewV1: CapabilityPackage { requirePackage("ahrefs.site.overview@1") }
+    public static var ahrefsSiteBacklinksV1: CapabilityPackage { requirePackage("ahrefs.site.backlinks@1") }
+    public static var ahrefsSiteRefdomainsV1: CapabilityPackage { requirePackage("ahrefs.site.refdomains@1") }
+    public static var ahrefsSiteOrganicKeywordsV1: CapabilityPackage { requirePackage("ahrefs.site.organic_keywords@1") }
+    public static var ahrefsSiteTopPagesV1: CapabilityPackage { requirePackage("ahrefs.site.top_pages@1") }
+    public static var ahrefsSiteCompetitorsV1: CapabilityPackage { requirePackage("ahrefs.site.competitors@1") }
+    public static var ahrefsKeywordsIdeasV1: CapabilityPackage { requirePackage("ahrefs.keywords.ideas@1") }
+    public static var ahrefsKeywordsSerpV1: CapabilityPackage { requirePackage("ahrefs.keywords.serp@1") }
+    public static var ahrefsRankTrackerReadV1: CapabilityPackage { requirePackage("ahrefs.rank_tracker.read@1") }
+    public static var ahrefsSiteAuditIssuesV1: CapabilityPackage { requirePackage("ahrefs.site_audit.issues@1") }
     public static var gscPerformanceQueriesV1: CapabilityPackage { requirePackage("gsc.performance.queries@1") }
+
+    public static var hnFeedReadV1: CapabilityPackage { requirePackage("hn.feed.read@1") }
+    public static var hnPostReadV1: CapabilityPackage { requirePackage("hn.post.read@1") }
+    public static var hnProfileReadV1: CapabilityPackage { requirePackage("hn.profile.read@1") }
+    public static var hnSearchReadV1: CapabilityPackage { requirePackage("hn.search.read@1") }
+    public static var hnNotificationsReadV1: CapabilityPackage { requirePackage("hn.notifications.read@1") }
 
     static func starter(id: String) -> CapabilityPackage? {
         starters.byId[id]?.load()

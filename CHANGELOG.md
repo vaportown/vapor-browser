@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.14
+
+- Read Hacker News lists, items with their comment trees, user profiles, Algolia search, and replies to the signed-in person with `hn.feed.read@1`, `hn.post.read@1`, `hn.profile.read@1`, `hn.search.read@1`, and `hn.notifications.read@1`.
+- Read Ahrefs site overviews, backlinks, referring domains, organic keywords, top pages, organic competitors, keyword ideas, SERP overviews, Rank Tracker positions, and Site Audit issues with ten new `ahrefs.*` operations.
+
 ## 0.13.13
 
 - Read direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.inbox.read@1`, `bluesky.dm.thread.read@1`, `instagram.dm.inbox.read@1`, `instagram.dm.thread.read@1`, `reddit.dm.inbox.read@1`, and `reddit.dm.thread.read@1`. Inbox reads filter by tab and unread state. Bluesky and Reddit reads leave conversations unread. Reading an Instagram conversation marks it seen.

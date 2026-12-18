@@ -1,0 +1,75 @@
+{
+  "allowedOrigins": [
+    "https://app.ahrefs.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "seo.site.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/v2-site-explorer/overview?target={{target}}&mode={{mode}}",
+  "id": "ahrefs.site.overview@1",
+  "parameters": [
+    {
+      "name": "target",
+      "required": true,
+      "summary": "Domain or URL to analyze in Site Explorer (for example example.com).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "exact",
+        "prefix",
+        "domain",
+        "subdomains"
+      ],
+      "defaultValue": "subdomains",
+      "name": "mode",
+      "required": false,
+      "summary": "Target scope: exact URL, URL prefix, domain without subdomains, or domain with subdomains.",
+      "type": "string"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "body"
+        },
+        "settleMs": 3000,
+        "timeoutMs": 5000
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "/v4/seGetDomainRating",
+      "/v4/seGetUrlRating",
+      "/v4/seBacklinksStats",
+      "/v4/seGetMetrics?"
+    ],
+    "tapWaitMs": 12000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst q = new URLSearchParams(window.location.search || \"\");\nconst bodyText = document.body ? (document.body.innerText || \"\") : \"\";\nconst signedOut = Boolean(document.querySelector(\"input[type='password'], a[href*='user/login']\"));\nconst locked = /upgrade your plan|not (available|included) (on|in) your plan|upgrade to (unlock|see|access|view)/i.test(bodyText.slice(0, 20000));\nconst lines = bodyText.split(\"\\n\").map(clean).filter(Boolean).slice(0, 800);\nconst numeric = /^[$~]?-?[\\d.,]+\\s*[KMB]?$/i;\nconst after = (labels) => {\n  for (const label of labels) {\n    for (let i = 0; i < lines.length; i += 1) {\n      if (lines[i].toLowerCase() !== label) continue;\n      const next = lines[i + 1] || \"\";\n      if (numeric.test(next)) return next;\n    }\n  }\n  return null;\n};\nconst metrics = {\n  domainRating: after([\"domain rating\", \"dr\"]),\n  ahrefsRank: after([\"ahrefs rank\", \"ar\"]),\n  urlRating: after([\"url rating\", \"ur\"]),\n  backlinks: after([\"backlinks\"]),\n  referringDomains: after([\"ref. domains\", \"referring domains\"]),\n  organicKeywords: after([\"organic keywords\"]),\n  organicTraffic: after([\"est. organic traffic\", \"organic traffic\"]),\n  organicTrafficValue: after([\"est. value\", \"traffic value\"])\n};\nreturn {\n  containerFound: Boolean(metrics.domainRating),\n  signedOut,\n  locked,\n  pathname: window.location.pathname,\n  target: q.get(\"target\") || \"\",\n  mode: q.get(\"mode\") || \"\",\n  metrics\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "main, h1"
+      },
+      "settleMs": 1500,
+      "timeoutMs": 12000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutOrigins": [
+      "https://auth.ahrefs.com"
+    ],
+    "signedOutSelector": "input[type='password'], a[href*='user/login']"
+  },
+  "summary": "Read Domain Rating, URL Rating, backlinks, referring domains, organic keywords, and organic traffic for a target from Ahrefs Site Explorer."
+}

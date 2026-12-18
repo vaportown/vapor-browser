@@ -1,0 +1,86 @@
+{
+  "allowedOrigins": [
+    "https://hn.algolia.com"
+  ],
+  "archetype": "social.search.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/api/v1/search_by_date?query={{query}}&tags=comment&hitsPerPage={{maxItems}}&page={{cursor}}",
+      "whenAlsoParamEquals": "date",
+      "whenAlsoParamPresent": "sort",
+      "whenParamEquals": "comments",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/api/v1/search?query={{query}}&tags=comment&hitsPerPage={{maxItems}}&page={{cursor}}",
+      "whenParamEquals": "comments",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/api/v1/search_by_date?query={{query}}&tags=story&hitsPerPage={{maxItems}}&page={{cursor}}",
+      "whenParamEquals": "date",
+      "whenParamPresent": "sort"
+    }
+  ],
+  "entryPathTemplate": "/api/v1/search?query={{query}}&tags=story&hitsPerPage={{maxItems}}&page={{cursor}}",
+  "id": "hn.search.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": true,
+      "summary": "Search text.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "stories",
+        "comments"
+      ],
+      "defaultValue": "stories",
+      "name": "tab",
+      "required": false,
+      "summary": "Search stories or comments.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "relevance",
+        "date"
+      ],
+      "defaultValue": "relevance",
+      "name": "sort",
+      "required": false,
+      "summary": "Order results by relevance or newest first.",
+      "type": "string"
+    },
+    {
+      "defaultValue": "0",
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from an earlier search. Omit for the first page.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Results per page, from 1 to 100.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\n// Algolia returns HN comment and story text as HTML. Parse it inertly and keep paragraph breaks.\nconst flow = node => node.nodeName === 'PRE' ? '\\n' + node.textContent.replace(/\\s+$/, '') + '\\n'\n  : node.nodeType === 1 && node.querySelector('pre') ? Array.from(node.childNodes).map(flow).join('')\n  : node.textContent.replace(/\\s+/g, ' ');\nconst html = value => {\n  if (typeof value !== 'string' || !value) return null;\n  const root = new DOMParser().parseFromString(value.slice(0, 20000), 'text/html').body;\n  return Array.from(root.childNodes).map(node => (node.nodeName === 'P' ? '\\n\\n' : '') + flow(node)).join('')\n    .replace(/[ \\t\\u00a0]+\\n/g, '\\n').replace(/\\n\\n /g, '\\n\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 4000).replace(/[\\ud800-\\udbff]$/, '');\n};\nconst page = { origin: location.origin, pathname: location.pathname, search: location.search, contentType: document.contentType };\nlet data = null;\ntry { data = JSON.parse(document.body?.textContent ?? ''); } catch (_) {}\nif (!data || typeof data !== 'object' || Array.isArray(data)) return { ...page, parsed: false };\nconst short = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : null;\nconst number = value => Number.isSafeInteger(value) ? value : null;\nconst hits = Array.isArray(data.hits) ? data.hits.slice(0, 100).map(hit => ({\n  objectID: short(hit?.objectID, 32), tags: Array.isArray(hit?._tags) ? hit._tags.filter(tag => typeof tag === 'string').slice(0, 8).map(tag => tag.slice(0, 40)) : null,\n  title: short(hit?.title, 600), url: short(hit?.url, 2048), author: short(hit?.author, 32), points: number(hit?.points),\n  numComments: number(hit?.num_comments), createdAt: short(hit?.created_at, 40), storyText: html(hit?.story_text),\n  commentText: html(hit?.comment_text), storyId: number(hit?.story_id), parentId: number(hit?.parent_id),\n  storyTitle: short(hit?.story_title, 600), storyUrl: short(hit?.story_url, 2048)\n})) : null;\nreturn { ...page, parsed: true, status: number(data.status), message: short(data.message, 200), query: short(data.query, 600),\n  page: number(data.page), nbPages: number(data.nbPages), nbHits: number(data.nbHits), hitsPerPage: number(data.hitsPerPage), hits };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "body",
+        "matchIndex": "0"
+      },
+      "settleMs": 120,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "summary": "Search Hacker News stories or comments through the public HN Search API on hn.algolia.com, by relevance or date."
+}

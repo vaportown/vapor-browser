@@ -77,7 +77,7 @@ Use the `browser_read` MCP tool for linked tables with named columns. Pin `table
 
 Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Ahrefs, and Google Search Console.
+Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Hacker News, Ahrefs, and Google Search Console.
 
 Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies. Reading an Instagram conversation marks it seen for everyone in it. Bluesky and Reddit message reads leave conversations unread.
 
@@ -122,6 +122,10 @@ vapor-browser op run bluesky.post.read@1 --profile bluesky --params '{"handle":"
 vapor-browser op run bluesky.search.read@1 --profile bluesky --params '{"query":"atproto","tab":"latest"}'
 vapor-browser op run bluesky.notifications.read@1 --profile bluesky --params '{"filter":"mentions"}'
 vapor-browser op run ahrefs.keywords.overview@1 --profile ahrefs --params '{"keyword":"coding agent","country":"us"}'
+vapor-browser op run ahrefs.site.overview@1 --profile ahrefs --params '{"target":"example.com","mode":"subdomains"}'
+vapor-browser op run ahrefs.site.backlinks@1 --profile ahrefs --params '{"target":"example.com","maxRows":50}'
+vapor-browser op run hn.feed.read@1 --profile hn --params '{"tab":"news","maxItems":30}'
+vapor-browser op run hn.search.read@1 --profile hn --params '{"query":"webkit","tab":"stories","sort":"date"}'
 vapor-browser op run gsc.performance.queries@1 --profile work --params '{"site":"sc-domain:example.com"}'
 vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
 vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'

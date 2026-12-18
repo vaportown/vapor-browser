@@ -1,0 +1,56 @@
+{
+  "allowedOrigins": [
+    "https://news.ycombinator.com"
+  ],
+  "archetype": "social.profile.read",
+  "entryPathTemplate": "/user?id={{handle}}",
+  "id": "hn.profile.read@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Hacker News username.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "about",
+        "submitted",
+        "comments"
+      ],
+      "defaultValue": "about",
+      "name": "tab",
+      "required": false,
+      "summary": "about for the profile only, submitted for recent stories, or comments for recent comments.",
+      "type": "string"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from an earlier submitted or comments read.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 30,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum items to return, from 1 to 100. A value below the rows on one page returns no nextCursor.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\n// Paragraphs are <p> siblings after the first text run. Source line breaks render as spaces except in code blocks.\n// This reads the same in a parsed and a rendered document.\nconst flow = node => node.nodeName === 'PRE' ? '\\n' + node.textContent.replace(/\\s+$/, '') + '\\n'\n  : node.nodeType === 1 && node.querySelector('pre') ? Array.from(node.childNodes).map(flow).join('')\n  : node.textContent.replace(/\\s+/g, ' ');\nconst body = el => el ? Array.from(el.childNodes).map(node => (node.nodeName === 'P' ? '\\n\\n' : '') + flow(node)).join('')\n  .replace(/[ \\t\\u00a0]+\\n/g, '\\n').replace(/\\n\\n /g, '\\n\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 4000).replace(/[\\ud800-\\udbff]$/, '') : null;\nconst attr = (el, name, max = 2048) => {\n  const value = el?.getAttribute(name);\n  return value && value.length <= max ? value : null;\n};\nconst page = { origin: location.origin, pathname: location.pathname, search: location.search,\n  op: attr(document.documentElement, 'op', 32) };\nconst main = document.getElementById('hnmain');\nif (!main) {\n  const message = text(document.body?.innerText).slice(0, 400);\n  return { ...page, blocked: /not able to serve your requests this quickly/i.test(message), notFound: /^No such user\\.?$/i.test(message) };\n}\nconst fields = {};\nfor (const row of main.querySelectorAll('#bigbox table tr')) {\n  const cells = row.querySelectorAll(':scope > td');\n  const label = text(cells[0]?.textContent).replace(/:$/, '');\n  if (cells.length !== 2 || !['user', 'created', 'karma', 'about'].includes(label) || label in fields) continue;\n  const area = label === 'about' ? cells[1].querySelector('textarea') : null;\n  fields[label] = label === 'about' ? (area ? area.value.trim().slice(0, 4000) : body(cells[1])) : text(cells[1].textContent).slice(0, 200);\n  if (label === 'user') fields.timestamp = attr(cells[1], 'timestamp', 16);\n}\nconst list = { submitted: 'submitted', comments: 'threads' }[params.tab];\nconst handle = new URLSearchParams(location.search).get('id') ?? '';\nif (!list || !/^[\\w-]{2,15}$/.test(handle) || (params.cursor !== undefined && !/^\\d{1,12}$/.test(String(params.cursor)))) return { ...page, fields, list: null };\nconst path = '/' + list + '?id=' + encodeURIComponent(handle) + (params.cursor !== undefined ? '&next=' + params.cursor : '');\nconst response = await fetch(path, { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10000) });\nif (!response.ok) return { ...page, fields, list: { path, status: response.status } };\nconst doc = new DOMParser().parseFromString(await response.text(), 'text/html');\nconst listMain = doc.getElementById('hnmain');\n// The comments page nests replies from other people under each comment. Keep their IDs and depth only.\nconst rows = Array.from(listMain?.querySelectorAll('tr.athing') ?? []).slice(0, list === 'threads' ? 600 : 100);\nconst read = row => {\n  if (list === 'submitted') {\n    const title = row.querySelector('.titleline > a');\n    const sub = row.nextElementSibling?.querySelector('td.subtext');\n    const links = Array.from(sub?.querySelectorAll('a[href^=\"item?id=\"]') ?? []);\n    return { id: attr(row, 'id', 32), rank: text(row.querySelector('.rank')?.textContent) || null,\n      title: title ? text(title.textContent).slice(0, 600) : null, href: attr(title, 'href'),\n      site: text(row.querySelector('.sitestr')?.textContent) || null, score: text(sub?.querySelector('.score')?.textContent) || null,\n      author: text(sub?.querySelector('a[href^=\"user?id=\"]')?.textContent) || null, age: attr(sub?.querySelector('.age'), 'title', 64),\n      comments: links.length > 1 ? text(links[links.length - 1].textContent) || null : null };\n  }\n  const head = row.querySelector('.comhead');\n  const textEl = row.querySelector('.commtext');\n  const indent = attr(row.querySelector('td.ind'), 'indent', 4);\n  if (indent !== '0') return { id: attr(row, 'id', 32), indent };\n  const parent = Array.from(head?.querySelectorAll('.navs a[href^=\"item?id=\"]') ?? []).find(a => text(a.textContent) === 'parent');\n  const story = head?.querySelector('.onstory a[href^=\"item?id=\"]');\n  return { id: attr(row, 'id', 32), indent,\n    author: text(head?.querySelector('a[href^=\"user?id=\"]')?.textContent) || null, age: attr(head?.querySelector('.age'), 'title', 64),\n    text: body(textEl), marker: textEl ? null : text(row.querySelector('.comment')?.textContent).slice(0, 40),\n    parent: attr(parent, 'href', 64), story: attr(story, 'href', 64), storyTitle: story ? text(story.textContent).slice(0, 600) : null };\n};\nreturn { ...page, fields, list: { path, status: response.status, op: attr(doc.documentElement, 'op', 32), listed: Boolean(doc.getElementById('bigbox')),\n  rows: rows.map(read), more: attr(listMain?.querySelector('a.morelink'), 'href', 256) } };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "#hnmain, body",
+        "matchIndex": "0"
+      },
+      "settleMs": 120,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "summary": "Read a Hacker News user's karma, creation date, and about text, with optional recent submissions or comments."
+}

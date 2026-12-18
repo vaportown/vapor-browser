@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.13 build 73. SKILL.md combines the 0.13.11 presence and wait guidance with the message read examples. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 b800b5cd039b366c66880bda0054afc391ee9a4c845eb5d1ca6e796c76edbd3e is last in shippedSkillDigests, after every released digest; the unshipped message-read digest from this branch was dropped. AgentSetupTests passed in disposable homes. The managed rules block is unchanged.",
-    "fingerprint": "298197f52ac7447fe55d3d7c38a4cb99ae9ce7abfa561cc6a3d0e984f485d55f"
+    "evidence": "Vapor Browser 0.13.14 build 74. SKILL.md adds the Hacker News catalog entry and read examples to the 0.13.13 skill. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 34a77ac3880ea459b8ce2980091a94f22c44fc696b47520a2c21d75d445fc2a4 is last in shippedSkillDigests, after every released digest; this branch's unshipped digests were dropped. AgentSetupTests passed in disposable homes. Setup paths, markers, and rules are unchanged.",
+    "fingerprint": "cf4a0c1d3fe68f76bc7f44ee32d170682b7d79b9a703e827c5bc48020760b511"
   },
   "browser.tab-limits": {
     "assessment": "supported",

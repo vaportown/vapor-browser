@@ -1,0 +1,810 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "hasMore": false,
+      "issues": [
+        {
+          "added": null,
+          "affectedUrls": 1,
+          "category": "Content",
+          "change": null,
+          "importance": "critical",
+          "issueId": "00000000-0000-4000-8000-000000000002",
+          "missing": null,
+          "name": "404 page",
+          "newUrls": null,
+          "removed": null
+        },
+        {
+          "added": 1,
+          "affectedUrls": 4,
+          "category": "Content",
+          "change": 1,
+          "importance": "warning",
+          "issueId": "00000000-0000-4000-8000-000000000001",
+          "missing": null,
+          "name": "Missing meta description",
+          "newUrls": 1,
+          "removed": 0
+        }
+      ],
+      "projectId": "1000001",
+      "projectName": "Example",
+      "total": 2
+    },
+    "mode": "project_network",
+    "name": "network_issues",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 4,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "warning",
+                "name": "Missing meta description",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 1,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "critical",
+                "name": "404 page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      },
+      {
+        "body": [
+          {
+            "added": 1,
+            "delta": 1,
+            "id": "00000000-0000-4000-8000-000000000001",
+            "missing": null,
+            "new_": 1,
+            "removed": 0
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetDiffsByIssues"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "issues": [],
+      "projectId": "1000001",
+      "projectName": "Example",
+      "total": 0
+    },
+    "mode": "project_network",
+    "name": "network_no_issues",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "hasMore": true,
+      "issues": [
+        {
+          "added": null,
+          "affectedUrls": 1,
+          "category": "Content",
+          "change": null,
+          "importance": "critical",
+          "issueId": "00000000-0000-4000-8000-000000000002",
+          "missing": null,
+          "name": "404 page",
+          "newUrls": null,
+          "removed": null
+        }
+      ],
+      "projectId": "1000001",
+      "projectName": "Example",
+      "total": 2
+    },
+    "mode": "project_network",
+    "name": "network_more_than_limit",
+    "params": {
+      "maxRows": 1,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 4,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "warning",
+                "name": "Missing meta description",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 1,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "critical",
+                "name": "404 page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the Site Audit project for this report."
+    },
+    "mode": "project_network",
+    "name": "network_unverified_project",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 4,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "warning",
+                "name": "Missing meta description",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 1,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "critical",
+                "name": "404 page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized Site Audit issue rows."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "changed": true
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different Site Audit project than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_project",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "2000002",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 4,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "warning",
+                "name": "Missing meta description",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 1,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "critical",
+                "name": "404 page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the Site Audit project."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_projects",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "2000002",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          {
+            "ai_scope_count": 0,
+            "count": 4,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000001",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "warning",
+                "name": "Missing meta description",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 1,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000002",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "critical",
+                "name": "404 page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          },
+          {
+            "ai_scope_count": 0,
+            "count": 0,
+            "issue": {
+              "is_active": true,
+              "is_patchable": false,
+              "issue_id": "00000000-0000-4000-8000-000000000003",
+              "kind": "Issue",
+              "props": {
+                "ai_category": "Content",
+                "level": "notice",
+                "name": "Orphan page",
+                "typ": "Page"
+              }
+            },
+            "owner": null
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "id": "1000001",
+            "mode": "subdomains",
+            "name": "Example"
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProject"
+      },
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/saGetProjectIssues"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "hasMore": false,
+      "issues": [
+        {
+          "added": 1,
+          "affectedUrls": 4,
+          "category": null,
+          "change": 1,
+          "importance": "warning",
+          "issueId": null,
+          "missing": 0,
+          "name": "Missing meta description",
+          "newUrls": 1,
+          "removed": 0
+        }
+      ],
+      "projectId": "1000001",
+      "projectName": null,
+      "total": 1
+    },
+    "mode": "project_dom",
+    "name": "dom_issues_table",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Issue",
+        "Importance",
+        "Crawled",
+        "Change",
+        "Added",
+        "New",
+        "Removed",
+        "Missing"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-audit/1000001/issues",
+      "rows": [
+        [
+          "Content",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Missing meta description",
+          "Warning",
+          "4",
+          "1",
+          "1",
+          "1",
+          "0",
+          "0"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different Site Audit project than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_project",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Issue",
+        "Crawled"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-audit/2000002/issues",
+      "rows": [
+        [
+          "404 page",
+          "1"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not show a Site Audit issues report."
+    },
+    "mode": "project_dom",
+    "name": "dom_not_site_audit",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Issue",
+        "Crawled"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "404 page",
+          "1"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Issue column not found in Ahrefs Site Audit table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-audit/1000001/issues",
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  }
+]

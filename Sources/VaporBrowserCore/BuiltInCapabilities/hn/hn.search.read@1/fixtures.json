@@ -1,0 +1,643 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "count": 2,
+      "cursor": "0",
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T04:00:00Z",
+          "id": "9900000001",
+          "kind": "story",
+          "link": "https://example.com/compiler/notes",
+          "metrics": {
+            "comments": 31,
+            "points": 245
+          },
+          "text": null,
+          "title": "Example compiler release notes",
+          "url": "https://news.ycombinator.com/item?id=9900000001"
+        },
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:30:00Z",
+          "id": "9900000002",
+          "kind": "story",
+          "link": "https://news.ycombinator.com/item?id=9900000002",
+          "metrics": {
+            "comments": 0,
+            "points": 12
+          },
+          "text": "We record DOM samples.\n\nThen replay them.",
+          "title": "Ask HN: How do you test offline fixtures?",
+          "url": "https://news.ycombinator.com/item?id=9900000002"
+        }
+      ],
+      "nextCursor": "1",
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories",
+      "totalHits": 55
+    },
+    "mode": "project_dom",
+    "name": "stories_by_relevance",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        },
+        {
+          "author": "example_grace",
+          "commentText": null,
+          "createdAt": "2026-12-16T05:30:00Z",
+          "numComments": 0,
+          "objectID": "9900000002",
+          "parentId": null,
+          "points": 12,
+          "storyId": 9900000002,
+          "storyText": "We record DOM samples.\n\nThen replay them.",
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "ask_hn"
+          ],
+          "title": "Ask HN: How do you test offline fixtures?",
+          "url": null
+        },
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": "2",
+      "hasMore": false,
+      "items": [
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "id": "9900000101",
+          "kind": "comment",
+          "metrics": {
+            "points": null
+          },
+          "parentId": "9900000001",
+          "storyId": "9900000001",
+          "storyLink": "https://example.com/compiler/notes",
+          "storyTitle": "Example compiler release notes",
+          "text": "The span suggestions save hours.",
+          "url": "https://news.ycombinator.com/item?id=9900000101"
+        }
+      ],
+      "nextCursor": null,
+      "query": "span",
+      "sort": "date",
+      "tab": "comments",
+      "totalHits": 11
+    },
+    "mode": "project_dom",
+    "name": "comments_by_date_last_page",
+    "params": {
+      "cursor": "2",
+      "maxItems": 5,
+      "query": "span",
+      "sort": "date",
+      "tab": "comments"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_grace",
+          "commentText": "The span suggestions save hours.",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "numComments": null,
+          "objectID": "9900000101",
+          "parentId": 9900000001,
+          "points": null,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": "Example compiler release notes",
+          "storyUrl": "https://example.com/compiler/notes",
+          "tags": [
+            "comment",
+            "author_example_grace",
+            "story_9900000001"
+          ],
+          "title": null,
+          "url": null
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 11,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 2,
+      "parsed": true,
+      "pathname": "/api/v1/search_by_date",
+      "query": "span",
+      "search": "?query=span&tags=comment&hitsPerPage=5&page=2",
+      "status": null
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "cursor": "0",
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "query": "zzzz example",
+      "sort": "relevance",
+      "tab": "stories",
+      "totalHits": 0
+    },
+    "mode": "project_dom",
+    "name": "no_matches",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "zzzz example",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 0,
+      "nbPages": 0,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "zzzz example",
+      "search": "?query=zzzz%20example&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News search result is missing its ID, type, author, date, or text."
+    },
+    "mode": "project_dom",
+    "name": "hit_drift",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "changed": true
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News search result is missing its ID, type, author, date, or text."
+    },
+    "mode": "project_dom",
+    "name": "comments_in_story_search",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_grace",
+          "commentText": "The span suggestions save hours.",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "numComments": null,
+          "objectID": "9900000101",
+          "parentId": 9900000001,
+          "points": null,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": "Example compiler release notes",
+          "storyUrl": "https://example.com/compiler/notes",
+          "tags": [
+            "comment",
+            "author_example_grace",
+            "story_9900000001"
+          ],
+          "title": null,
+          "url": null
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News search returned no result list."
+    },
+    "mode": "project_dom",
+    "name": "missing_hits",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": null,
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News search answered a different query."
+    },
+    "mode": "project_dom",
+    "name": "different_query_echo",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News search."
+    },
+    "mode": "project_dom",
+    "name": "wrong_endpoint_for_sort",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "date",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News search."
+    },
+    "mode": "project_dom",
+    "name": "wrong_origin",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://example.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News search did not return JSON."
+    },
+    "mode": "project_dom",
+    "name": "not_json",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "text/html",
+      "origin": "https://hn.algolia.com",
+      "parsed": false,
+      "pathname": "/api/v1/search",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Set maxItems from 1 to 100."
+    },
+    "mode": "project_dom",
+    "name": "max_items_above_limit",
+    "params": {
+      "cursor": "0",
+      "maxItems": 500,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [
+        {
+          "author": "example_ada",
+          "commentText": null,
+          "createdAt": "2026-12-16T04:00:00.000Z",
+          "numComments": 31,
+          "objectID": "9900000001",
+          "parentId": null,
+          "points": 245,
+          "storyId": 9900000001,
+          "storyText": null,
+          "storyTitle": null,
+          "storyUrl": null,
+          "tags": [
+            "story",
+            "author_example_ada",
+            "story_9900000001"
+          ],
+          "title": "Example compiler release notes",
+          "url": "https://example.com/compiler/notes"
+        }
+      ],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=500&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Set maxItems from 1 to 100."
+    },
+    "mode": "project_dom",
+    "name": "max_items_zero",
+    "params": {
+      "cursor": "0",
+      "maxItems": 0,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": [],
+      "hitsPerPage": 20,
+      "message": null,
+      "nbHits": 0,
+      "nbPages": 0,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=0&page=0",
+      "status": null
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News search is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "project_dom",
+    "name": "rate_limited",
+    "params": {
+      "cursor": "0",
+      "maxItems": 20,
+      "query": "compiler notes",
+      "sort": "relevance",
+      "tab": "stories"
+    },
+    "rawPayload": {
+      "contentType": "application/json",
+      "hits": null,
+      "hitsPerPage": 20,
+      "message": "Too many requests",
+      "nbHits": 55,
+      "nbPages": 3,
+      "origin": "https://hn.algolia.com",
+      "page": 0,
+      "parsed": true,
+      "pathname": "/api/v1/search",
+      "query": "compiler notes",
+      "search": "?query=compiler%20notes&tags=story&hitsPerPage=20&page=0",
+      "status": 429
+    }
+  }
+]

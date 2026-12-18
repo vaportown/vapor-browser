@@ -1,0 +1,463 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "keywords": [
+        {
+          "change": 2,
+          "country": null,
+          "difficulty": 31,
+          "keyword": "example keyword",
+          "location": "United States (EN)",
+          "parentTopic": "example topic",
+          "position": 4,
+          "previousPosition": null,
+          "traffic": 12,
+          "updatedAt": "6 d ago",
+          "url": "https://example.com/a",
+          "volume": 900
+        }
+      ],
+      "projectId": "1000001"
+    },
+    "mode": "project_dom",
+    "name": "dom_rank_table",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "",
+        "Keyword",
+        "Position",
+        "Change",
+        "Tags",
+        "Intents",
+        "Volume",
+        "Traffic",
+        "Change",
+        "KD",
+        "Clicks",
+        "CPC",
+        "CPS",
+        "ST",
+        "Parent Topic",
+        "SF",
+        "",
+        "",
+        "URL",
+        "",
+        "Location",
+        "Added",
+        "Updated"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker/overview/1000001",
+      "rows": [
+        [
+          "",
+          "",
+          "",
+          "example keyword",
+          "4",
+          "2",
+          "",
+          "I",
+          "900",
+          "12",
+          "",
+          "31",
+          "N/A",
+          "N/A",
+          "N/A",
+          "",
+          "example topic",
+          "5",
+          "",
+          "SERP",
+          "https://example.com/a",
+          "",
+          "United States (EN)",
+          "6 d ago",
+          "6 d ago"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "hasMore": false,
+      "keywords": [],
+      "projectId": "1000001"
+    },
+    "mode": "project_dom",
+    "name": "dom_empty",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "",
+        "Keyword",
+        "Position",
+        "Change",
+        "Tags",
+        "Intents",
+        "Volume",
+        "Traffic",
+        "Change",
+        "KD",
+        "Clicks",
+        "CPC",
+        "CPS",
+        "ST",
+        "Parent Topic",
+        "SF",
+        "",
+        "",
+        "URL",
+        "",
+        "Location",
+        "Added",
+        "Updated"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker/overview/1000001",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized tracked keyword rows."
+    },
+    "mode": "project_dom",
+    "name": "dom_schema_drift",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "",
+        "Keyword",
+        "Position",
+        "Change",
+        "Tags",
+        "Intents",
+        "Volume",
+        "Traffic",
+        "Change",
+        "KD",
+        "Clicks",
+        "CPC",
+        "CPS",
+        "ST",
+        "Parent Topic",
+        "SF",
+        "",
+        "",
+        "URL",
+        "",
+        "Location",
+        "Added",
+        "Updated"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker/overview/1000001",
+      "rows": [
+        [
+          "",
+          "",
+          "",
+          "example keyword",
+          "4",
+          "2",
+          "",
+          "I",
+          "900",
+          "12",
+          "",
+          "31",
+          "N/A",
+          "N/A",
+          "N/A",
+          "",
+          "example topic",
+          "5",
+          "",
+          "SERP",
+          "https://example.com/a",
+          "",
+          "United States (EN)",
+          "6 d ago",
+          "6 d ago"
+        ],
+        [
+          "",
+          "",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different Rank Tracker project than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_project",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "",
+        "Keyword",
+        "Position",
+        "Change",
+        "Tags",
+        "Intents",
+        "Volume",
+        "Traffic",
+        "Change",
+        "KD",
+        "Clicks",
+        "CPC",
+        "CPS",
+        "ST",
+        "Parent Topic",
+        "SF",
+        "",
+        "",
+        "URL",
+        "",
+        "Location",
+        "Added",
+        "Updated"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker/overview/2000002",
+      "rows": [
+        [
+          "",
+          "",
+          "",
+          "example keyword",
+          "4",
+          "2",
+          "",
+          "I",
+          "900",
+          "12",
+          "",
+          "31",
+          "N/A",
+          "N/A",
+          "N/A",
+          "",
+          "example topic",
+          "5",
+          "",
+          "SERP",
+          "https://example.com/a",
+          "",
+          "United States (EN)",
+          "6 d ago",
+          "6 d ago"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not show a Rank Tracker project overview."
+    },
+    "mode": "project_dom",
+    "name": "dom_not_rank_tracker",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "",
+        "",
+        "Keyword",
+        "Position",
+        "Change",
+        "Tags",
+        "Intents",
+        "Volume",
+        "Traffic",
+        "Change",
+        "KD",
+        "Clicks",
+        "CPC",
+        "CPS",
+        "ST",
+        "Parent Topic",
+        "SF",
+        "",
+        "",
+        "URL",
+        "",
+        "Location",
+        "Added",
+        "Updated"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker",
+      "rows": [
+        [
+          "",
+          "",
+          "",
+          "example keyword",
+          "4",
+          "2",
+          "",
+          "I",
+          "900",
+          "12",
+          "",
+          "31",
+          "N/A",
+          "N/A",
+          "N/A",
+          "",
+          "example topic",
+          "5",
+          "",
+          "SERP",
+          "https://example.com/a",
+          "",
+          "United States (EN)",
+          "6 d ago",
+          "6 d ago"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a sign-in page."
+    },
+    "mode": "project_dom",
+    "name": "dom_signed_out",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": false,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": true,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Keyword column not found in Ahrefs Rank Tracker table."
+    },
+    "mode": "project_dom",
+    "name": "dom_keywords_count_is_not_keyword",
+    "params": {
+      "maxRows": 50,
+      "projectId": "1000001"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keywords",
+        "Volume"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/rank-tracker/overview/1000001",
+      "rows": [
+        [
+          "12",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  }
+]
