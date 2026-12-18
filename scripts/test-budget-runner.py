@@ -61,18 +61,23 @@ WINDOW_UI = {
 }
 # The session list and suggestion fixtures own temporary histories. Their
 # checkpoints are distinct from address navigation and continuous scrolling.
-# The simulated public pages can reuse this worker's nonpersistent store.
+# Simulated public pages and the workflow document can share a nonpersistent
+# store. The no-offer fixture owns its WebKit controller and disposable keys.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
+    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
 }
-# These private passkey fixtures each own a content controller or sheet
-# and disposable credentials. The conditional chooser and embedded approval
-# stay on separate workers so their timers cannot delay phone cancellation.
+# Each passkey fixture owns a controller or sheet and disposable credentials.
+# The cookie list uses synthetic rows in a separate window. Keep the hidden
+# tab chooser and embedded approval timers on their existing workers.
 PHONE_REVIEW_UI = {
+    UI + '.CookieSettingsTests/testContinuousCookieRowsAndRestoration',
     UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
+    UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
@@ -81,7 +86,6 @@ PHONE_REVIEW_UI = {
 }
 # The scrolling and suggestion fixtures have their own history directories.
 HISTORY_UI = {
-    UI + '.CookieSettingsTests/testContinuousCookieRowsAndRestoration',
     UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
@@ -105,7 +109,6 @@ INDEPENDENT_UI = {
     UI + '.PageConditionTests/testRechecksUnobservedPropertiesAndReplacementDocument',
     UI + '.PageConditionTests/testInvalidSelectorAndInterruptedWait',
     UI + '.PageConditionTests/testScopedSnapshotResolvesLabelsOncePerDocumentAndClearsOldRefs',
-    UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
     # Keep both Bluesky and all Substack cases with their process-local view.
     UI + '.SocialCapabilityDOMTests/testBlueskySearchFindsRowsWithoutTestIdentifiers',
     UI + '.SocialCapabilityDOMTests/testBlueskyNotificationsReadOnlyTheVisibleList',
@@ -116,9 +119,6 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
-    # These passkey fixtures own their views and keys.
-    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
-    UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
 }
 
 # These handoff controls use independent windows and checkpoint names.

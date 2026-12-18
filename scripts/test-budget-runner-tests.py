@@ -352,34 +352,34 @@ class BudgetRunnerTests(unittest.TestCase):
         sessions = sorted(runner.SESSION_UI)
         handoffs = sorted(runner.HANDOFF_UI)
         reviews = sorted(runner.PHONE_REVIEW_UI)
-        self.assertEqual(len(reviews), 6)
+        self.assertEqual(len(reviews), 8)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPhonePasskeyRoundTrip', reviews)
         self.assertEqual(len(handoffs), 15)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow', windows)
         self.assertNotIn('VaporBrowserUITests.HandoffLayoutTests/testVerificationPageAndHandoffControlsRemainUsable', handoffs)
-        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever', independent)
-        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd', independent)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever', sessions)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd', reviews)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testVeryLongInstructionTakesTheArrangementThatShowsItWhole', handoffs)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', fixtures)
-        self.assertEqual(len(independent), 17)
+        self.assertEqual(len(independent), 14)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone', handoffs)
         self.assertEqual(len(windows), 4)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', sessions)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testReturnResolvesEveryWaiterAndKeepsTheActualWindow', handoffs)
-        self.assertEqual(len(history), 4)
-        self.assertEqual(len(sessions), 4)
+        self.assertEqual(len(history), 3)
+        self.assertEqual(len(sessions), 6)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowVaporUsesOneTab', handoffs)
         self.assertEqual(len(fixtures), 5)
         self.assertIn('VaporBrowserUITests.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals', fixtures)
         self.assertIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', fixtures)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking', history)
-        self.assertIn('VaporBrowserUITests.CookieSettingsTests/testContinuousCookieRowsAndRestoration', history)
+        self.assertIn('VaporBrowserUITests.CookieSettingsTests/testContinuousCookieRowsAndRestoration', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
@@ -406,7 +406,7 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', sessions)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', reviews)
-        self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', independent)
+        self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', sessions)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 5)
         with self.assertRaisesRegex(ValueError, 'INDEPENDENT_UI'):
             runner.partition(runner.UI, assigned + [original, 'VaporBrowserUITests.PageConditionTests/testNewPage'])
@@ -426,14 +426,11 @@ class BudgetRunnerTests(unittest.TestCase):
             failed = results.copy()
             failed[index] = (output, 1)
             self.assertFalse(runner.verified_shards(cases, shards, failed))
-        for incomplete in (cases[1:], assigned, cases[:3] + cases[4:],
-                           [case for case in cases if case != handoffs[0]],
-                           *([case for case in cases if case != required] for required in reviews),
-                           [case for case in cases if case != sessions[0]],
-                           [case for case in cases if case != fixtures[0]],
-                           [case for case in cases if case != history[0]]):
-            with self.assertRaises(ValueError):
-                runner.partition(runner.UI, incomplete)
+        with self.assertRaisesRegex(ValueError, 'Missing original native'):
+            runner.partition(runner.UI, assigned)
+        for required in assigned:
+            with self.subTest(missing=required), self.assertRaisesRegex(ValueError, 'Missing independent native'):
+                runner.partition(runner.UI, [case for case in cases if case != required])
 
     def test_large_thread_projection_does_not_compete_with_bulk_fixture_grading(self):
         # All three cases start QuickJS workers. The grader also fans out across cores.
