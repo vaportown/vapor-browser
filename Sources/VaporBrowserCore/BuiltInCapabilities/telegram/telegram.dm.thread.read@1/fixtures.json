@@ -1,0 +1,1901 @@
+[
+  {
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 5,
+      "hasMore": null,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "4101",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Hi there.",
+          "threadId": "777000001",
+          "timeLabel": "14:01"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": true,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "media",
+          "link": null,
+          "messageId": "4102",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Photo of the whiteboard",
+          "threadId": "777000001",
+          "timeLabel": "14:03"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": true,
+          "kind": "text",
+          "link": null,
+          "messageId": "4103",
+          "sender": null,
+          "senderId": null,
+          "text": "Sounds good, see you then.",
+          "threadId": "777000001",
+          "timeLabel": "14:06"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "sticker",
+          "link": null,
+          "messageId": "4104",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": null,
+          "threadId": "777000001",
+          "timeLabel": "14:07"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": true,
+          "isFromViewer": false,
+          "kind": "link",
+          "link": "https://example.com/notes",
+          "messageId": "4105",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Notes at https://example.com/notes",
+          "threadId": "777000001",
+          "timeLabel": "14:09"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "private_chat_preview",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 4,
+      "hasMore": null,
+      "isGroup": true,
+      "messages": [
+        {
+          "dateLabel": "December 12",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": null,
+          "kind": "service",
+          "link": null,
+          "messageId": "88",
+          "sender": null,
+          "senderId": null,
+          "text": "Grace Hopper joined the group",
+          "threadId": "-4000000001",
+          "timeLabel": null
+        },
+        {
+          "dateLabel": "December 12",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "89",
+          "sender": "Grace Hopper",
+          "senderId": "777000002",
+          "text": "Agenda for Friday?",
+          "threadId": "-4000000001",
+          "timeLabel": "14:01"
+        },
+        {
+          "dateLabel": "December 12",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": true,
+          "kind": "text",
+          "link": null,
+          "messageId": "90",
+          "sender": null,
+          "senderId": null,
+          "text": "Parsing, then codegen.",
+          "threadId": "-4000000001",
+          "timeLabel": "14:01"
+        },
+        {
+          "dateLabel": "December 12",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "poll",
+          "link": null,
+          "messageId": "91",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Pick a time",
+          "threadId": "-4000000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "chat",
+      "source": "page",
+      "threadId": "-4000000001",
+      "title": "Compiler Club",
+      "url": "https://web.telegram.org/a/#-4000000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "group_chat_with_senders_and_service_message",
+    "params": {
+      "maxItems": 10,
+      "threadId": "-4000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "-4000000001",
+      "headerTitle": "Compiler Club",
+      "listKey": "-4000000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [],
+          "dateLabel": "December 12",
+          "edited": false,
+          "forwarded": false,
+          "id": "88",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": true,
+          "text": "Grace Hopper joined the group",
+          "timeLabel": null
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "December 12",
+          "edited": false,
+          "forwarded": false,
+          "id": "89",
+          "link": null,
+          "own": false,
+          "senderId": "777000002",
+          "senderName": "Grace Hopper",
+          "service": false,
+          "text": "Agenda for Friday?",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "December 12",
+          "edited": false,
+          "forwarded": false,
+          "id": "90",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Parsing, then codegen.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "poll"
+          ],
+          "dateLabel": "December 12",
+          "edited": false,
+          "forwarded": false,
+          "id": "91",
+          "link": null,
+          "own": false,
+          "senderId": "777000001",
+          "senderName": "Ada Lovelace",
+          "service": false,
+          "text": "Pick a time",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "-4000000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": false,
+        "title": "Compiler Club"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "isGroup": null,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "7",
+          "sender": null,
+          "senderId": null,
+          "text": "Version 2.1 is out.",
+          "threadId": "-1001000000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "channel",
+      "source": "page",
+      "threadId": "-1001000000001",
+      "title": "Release Notes",
+      "url": "https://web.telegram.org/a/#-1001000000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "channel_posts_without_senders",
+    "params": {
+      "threadId": "-1001000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "-1001000000001",
+      "headerTitle": "Release Notes",
+      "listKey": "-1001000000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "-1001000000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": false,
+        "title": "Release Notes"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "isGroup": null,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "7",
+          "sender": null,
+          "senderId": null,
+          "text": "Version 2.1 is out.",
+          "threadId": "-1001000000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "channel",
+      "source": "page",
+      "threadId": "-1001000000001",
+      "title": "Release Notes",
+      "url": "https://web.telegram.org/a/#-1001000000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "header_names_linked_channel",
+    "params": {
+      "threadId": "-1001000000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "-1001000000002",
+      "headerTitle": "Release Notes",
+      "listKey": "-1001000000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "-1001000000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": false,
+        "title": "Release Notes"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "7",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Version 2.1 is out.",
+          "threadId": "777000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "header_without_peer_id",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": null,
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "7",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Version 2.1 is out.",
+          "threadId": "777000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "list_without_key_and_matching_header",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": null,
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "7",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Version 2.1 is out.",
+          "threadId": "777000001",
+          "timeLabel": "14:01"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "duplicate_message_ids_count_once",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "7",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Version 2.1 is out.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": true,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "sticker",
+          "link": null,
+          "messageId": "4104",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": null,
+          "threadId": "777000001",
+          "timeLabel": "14:07"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": true,
+          "isFromViewer": false,
+          "kind": "link",
+          "link": "https://example.com/notes",
+          "messageId": "4105",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Notes at https://example.com/notes",
+          "threadId": "777000001",
+          "timeLabel": "14:09"
+        }
+      ],
+      "nextCursor": "before:4104",
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "max_items_returns_newest_with_cursor",
+    "params": {
+      "maxItems": 2,
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": true,
+      "isGroup": false,
+      "messages": [
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": true,
+          "forwarded": false,
+          "isFromViewer": false,
+          "kind": "media",
+          "link": null,
+          "messageId": "4102",
+          "sender": "Ada Lovelace",
+          "senderId": "777000001",
+          "text": "Photo of the whiteboard",
+          "threadId": "777000001",
+          "timeLabel": "14:03"
+        },
+        {
+          "dateLabel": "Today",
+          "deliveredAtMs": null,
+          "edited": false,
+          "forwarded": false,
+          "isFromViewer": true,
+          "kind": "text",
+          "link": null,
+          "messageId": "4103",
+          "sender": null,
+          "senderId": null,
+          "text": "Sounds good, see you then.",
+          "threadId": "777000001",
+          "timeLabel": "14:06"
+        }
+      ],
+      "nextCursor": "before:4102",
+      "note": "Read from Telegram's Quick Preview in a background tab, which marks nothing read and sends no read receipt. The read stops when the tab is in front of the person, and it refuses forum and community chats, which open only as a normal chat. Exact times are not shown in the preview: dateLabel and timeLabel are the page's own labels. Telegram loads older messages only in a visible window, so this read reaches the messages it loads first.",
+      "participants": [],
+      "peerType": "user",
+      "source": "page",
+      "threadId": "777000001",
+      "title": "Ada Lovelace",
+      "url": "https://web.telegram.org/a/#777000001",
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "cursor_reads_older_loaded_messages",
+    "params": {
+      "cursor": "before:4104",
+      "maxItems": 2,
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Telegram preview loaded no messages older than this cursor."
+    },
+    "mode": "project_dom",
+    "name": "cursor_past_loaded_window",
+    "params": {
+      "cursor": "before:4101",
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram previewed a different chat."
+    },
+    "mode": "project_dom",
+    "name": "wrong_conversation_in_preview",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000009",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000009_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Telegram chat."
+    },
+    "mode": "project_dom",
+    "name": "page_answered_other_request",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000002",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram did not list this chat among the All chats it loaded. Archived chats are not read. Check the threadId from telegram.dm.inbox.read@1."
+    },
+    "mode": "project_dom",
+    "name": "chat_not_listed",
+    "params": {
+      "threadId": "777000099"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "listed": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000099",
+      "scanned": 4,
+      "view": "chats"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram forum and community chats open only as a normal chat, which can mark messages read. Read them in Telegram."
+    },
+    "mode": "project_dom",
+    "name": "forum_chat_refused",
+    "params": {
+      "threadId": "-1001000000002"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "listed": true,
+      "opened": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "-1001000000002",
+      "row": {
+        "community": false,
+        "forum": true,
+        "private": false,
+        "title": "Example Forum"
+      },
+      "view": "chats"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram opened this chat normally instead of in Quick Preview, which can mark it read. The read closed it again without reading."
+    },
+    "mode": "project_dom",
+    "name": "chat_opened_normally_and_closed",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "listed": true,
+      "opened": false,
+      "openedNormally": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram did not open a preview of this chat. Reload the page and try again."
+    },
+    "mode": "project_dom",
+    "name": "preview_did_not_open",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": null,
+      "headerTitle": null,
+      "listKey": null,
+      "listed": true,
+      "messages": [],
+      "opened": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram did not load this chat's messages. Reload the page and try again."
+    },
+    "mode": "project_dom",
+    "name": "preview_without_messages",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "locked"
+    },
+    "mode": "project_dom",
+    "name": "passcode_locked",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "locked",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Telegram tab is in front of the person. Retry when it is in the background."
+    },
+    "mode": "project_dom",
+    "name": "tab_in_front_of_person",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "busy",
+      "focused": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open Telegram dialog and retry."
+    },
+    "mode": "project_dom",
+    "name": "other_dialog_open",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "busy",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram shows the archived chats. Return to the chat list and retry."
+    },
+    "mode": "project_dom",
+    "name": "archive_view_open",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "other_view",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "view": "archive"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Telegram to load the chat list."
+    },
+    "mode": "project_dom",
+    "name": "still_loading",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "loading",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Telegram message format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_message_id",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "m-1",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter the numeric threadId from telegram.dm.inbox.read@1."
+    },
+    "mode": "project_dom",
+    "name": "invalid_thread_id",
+    "params": {
+      "threadId": "@ada"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "focused": false,
+      "headerPeer": "777000001",
+      "headerTitle": "Ada Lovelace",
+      "listKey": "777000001_-1_thread",
+      "listed": true,
+      "messages": [
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4103",
+          "link": null,
+          "own": true,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Sounds good, see you then.",
+          "timeLabel": "14:06"
+        },
+        {
+          "contentClasses": [
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4101",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Hi there.",
+          "timeLabel": "14:01"
+        },
+        {
+          "contentClasses": [
+            "media",
+            "text"
+          ],
+          "dateLabel": "Today",
+          "edited": true,
+          "forwarded": false,
+          "id": "4102",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Photo of the whiteboard",
+          "timeLabel": "14:03"
+        },
+        {
+          "contentClasses": [
+            "no-text",
+            "custom-shape"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": false,
+          "id": "4104",
+          "link": null,
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "",
+          "timeLabel": "14:07"
+        },
+        {
+          "contentClasses": [
+            "text",
+            "web-page"
+          ],
+          "dateLabel": "Today",
+          "edited": false,
+          "forwarded": true,
+          "id": "4105",
+          "link": "https://example.com/notes",
+          "own": false,
+          "senderId": null,
+          "senderName": null,
+          "service": false,
+          "text": "Notes at https://example.com/notes",
+          "timeLabel": "14:09"
+        }
+      ],
+      "opened": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "requestedThreadId": "777000001",
+      "restored": true,
+      "row": {
+        "community": false,
+        "forum": false,
+        "private": true,
+        "title": "Ada Lovelace"
+      },
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Telegram Web chat list at web.telegram.org/a/."
+    },
+    "mode": "project_network",
+    "name": "network_mode_rejected",
+    "params": {
+      "threadId": "777000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "messages": []
+        }
+      }
+    ]
+  }
+]

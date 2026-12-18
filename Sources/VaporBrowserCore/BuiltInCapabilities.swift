@@ -189,6 +189,9 @@ public enum BuiltInCapabilities {
     public static var hnSearchReadV1: CapabilityPackage { requirePackage("hn.search.read@1") }
     public static var hnNotificationsReadV1: CapabilityPackage { requirePackage("hn.notifications.read@1") }
 
+    public static var telegramDmInboxReadV1: CapabilityPackage { requirePackage("telegram.dm.inbox.read@1") }
+    public static var telegramDmThreadReadV1: CapabilityPackage { requirePackage("telegram.dm.thread.read@1") }
+
     static func starter(id: String) -> CapabilityPackage? {
         starters.byId[id]?.load()
     }
