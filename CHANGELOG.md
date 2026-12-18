@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.8
+
+- Before a site operation scrolls, Browser waits up to five seconds for same-site fetch and XHR requests it saw during page load. If a request stalls or the site asks Browser to pause, the operation stops.
+
 ## 0.13.7
 
 - Browser identifies itself as the installed Safari release, so sites that check the browser version, such as WhatsApp Web, load instead of asking you to update Safari.

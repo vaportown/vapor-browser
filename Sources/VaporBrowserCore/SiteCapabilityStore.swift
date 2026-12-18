@@ -842,6 +842,8 @@ public actor SiteCapabilityStore {
                         }
                     } catch let stop as CapabilityHTTPStop {
                         throw stop
+                    } catch let pending as PendingSiteRequest {
+                        throw pending
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
