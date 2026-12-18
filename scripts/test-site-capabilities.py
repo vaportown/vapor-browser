@@ -69,8 +69,25 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 
         if parsed.path in ("/limited", "/unexpected", "/overloaded"):
             provider_calls.append(parsed.path)
+            if "slow" in query:
+                # Outlast the inter-action spacing. The next click must wait for this response.
+                time.sleep(0.9)
             status = {"/limited": 429, "/unexpected": 200, "/overloaded": 503}[parsed.path]
             self._send(status, "text/html", b"<html>Wait before continuing.</html>", {"Retry-After": "90"})
+            return
+
+        if parsed.path == "/delayed":
+            provider_calls.append(parsed.path)
+            if "stall" in query:
+                # Longer than the request deadline, shorter than the bounded CLI timeout.
+                time.sleep(8)
+            else:
+                time.sleep(0.9)
+                provider_calls.append("response")
+            try:
+                self._send(200, "application/json", b'{"ok":true}')
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             return
 
         if parsed.path == "/api-pause":
@@ -124,6 +141,14 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             <button id="first" onclick="fetch('/limited')">First</button>
             <button id="second" onclick="fetch('/unexpected')">Second</button>
             """
+            if "slow" in query:
+                send = {
+                    "fetch": "fetch('/limited?slow=1')",
+                    "xhr": "const r=new XMLHttpRequest(); r.open('GET','/limited?slow=1'); r.send()",
+                    "ok": "fetch('/delayed')",
+                    "stall": "fetch('/delayed?stall=1')",
+                }[query["slow"][0]]
+                html = html.replace("fetch('/limited')", send)
             if "api" in query:
                 html += """<div style="height:6400px"></div><script>
                   addEventListener('scroll', () => fetch('/unexpected'));
@@ -1036,7 +1061,9 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 """
             if kind == "redirect":
                 manifest["entryPathTemplate"] = "/redirect-action"
-            if kind in ("buttons", "redirect"):
+            if kind.startswith("slow"):
+                manifest["entryPathTemplate"] = "/pace?slow=" + kind.removeprefix("slow")
+            if kind in ("buttons", "redirect") or kind.startswith("slow"):
                 manifest["rung2Steps"] = [
                     {"kind": "click", "locator": {"cssSelector": selector}, "settleMs": 0}
                     for selector in ["#first", "#second"]
@@ -1061,6 +1088,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 cli("wait", held, "--selector", "#loaded")
                 cmd += ["--tab", held]
             refusal = json.loads(cli(*cmd).stdout)
+            if kind == "slowok":
+                assert refusal["state"] == "ok", refusal
+                assert provider_calls == ["/delayed", "response", "/unexpected"], provider_calls
+                print("PASS: continued after a delayed successful response", flush=True)
+                return
+            if kind == "slowstall":
+                assert refusal["state"] == "failed" and provider_calls == ["/delayed"], (refusal, provider_calls)
+                print("PASS: stopped before the second click on a stalled request", flush=True)
+                return
             if kind == "paced":
                 assert refusal["state"] == "ok" and not provider_calls, (refusal, provider_calls)
                 print("PASS: paginated list clicks stay spaced apart", flush=True)
@@ -1100,7 +1136,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         # Keep the refusal cases and MCP checks in order because they share
         # provider_calls. Their profiles are separate from the feed and writer.
         def check_refusals_and_viewers():
-            for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "redirect", "paced", "followers", "invitable"]:
+            for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "slowfetch", "slowxhr",
+                         "slowok", "slowstall", "redirect", "paced", "followers", "invitable"]:
                 if stopping.is_set():
                     return
                 check_stop(kind)
