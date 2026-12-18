@@ -327,9 +327,8 @@ final class VaporHttpServer: @unchecked Sendable {
     }
 
     private func feedBody(_ data: Data, on connection: NWConnection, state: ConnectionState, isComplete: Bool) {
-        guard let head = state.head, var reader = state.body else { return }
-        let progress = reader.consume(data)
-        state.body = reader
+        // Keep the reader in place. Copying it out makes each append copy the body so far.
+        guard let head = state.head, let progress = state.body?.consume(data) else { return }
         switch progress {
         case .needMore:
             if isComplete {
