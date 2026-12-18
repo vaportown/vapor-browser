@@ -36,11 +36,12 @@ CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
 # uses in-memory input and can run alongside the isolated database fixtures.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
 OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
+    'OperationAdmissionTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
 )}
-# The social and site fixtures can share one process-local catalog.
+# Substack creates a new history and a private package per test. Keep it
+# with the other standalone site and history fixtures.
 HISTORY_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests', 'SiteCapabilityTests',
+    'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests', 'SubstackCapabilityTests', 'SiteCapabilityTests',
 )}
 # Both seeded ledgers run in memory. Leave the trace exporter and validator
 # in the original process.
@@ -55,30 +56,35 @@ WINDOW_UI = {
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
-    UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
 }
 # The session list and suggestion fixtures own temporary histories. Their
 # checkpoints are distinct from address navigation and continuous scrolling.
 # The simulated public pages can reuse this worker's nonpersistent store.
-# Each passkey case uses its own content controller and in-memory credentials.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
-    UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
-    UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
 }
+# These private passkey fixtures each own a content controller or sheet
+# and disposable credentials. The conditional chooser and embedded approval
+# stay on separate workers so their timers cannot delay phone cancellation.
+PHONE_REVIEW_UI = {
+    UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
+    UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
+    UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
+    UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
+    UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
+    UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
+}
 # The scrolling and suggestion fixtures have their own history directories.
-# Sheets use disposable keys and distinct checkpoints from embedded sign-in.
 HISTORY_UI = {
     UI + '.CookieSettingsTests/testContinuousCookieRowsAndRestoration',
     UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
-    UI + '.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker',
 }
 # These fixtures can share a nonpersistent store. Each simulated site
 # has a separate origin, and the picker owns its
@@ -113,8 +119,6 @@ INDEPENDENT_UI = {
     # These passkey fixtures own their views and keys.
     UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
-    UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
-    UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
 
 # These handoff controls use independent windows and checkpoint names.
@@ -256,7 +260,7 @@ def partition(module, cases):
         return [original, [FAULT_SIMULATION], *workers]
     if module != UI:
         return [cases]
-    groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI, FIXTURE_UI, SESSION_UI, HANDOFF_UI)
+    groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI, FIXTURE_UI, SESSION_UI, HANDOFF_UI, PHONE_REVIEW_UI)
     assigned = set().union(*groups)
     if len(assigned) != sum(map(len, groups)):
         raise ValueError('Overlapping native XCTest cases')
