@@ -195,6 +195,49 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(after.map(\.id), ["f", "e"])
     }
 
+    func testCompleteTextPagesDoNotWaitForRelatedVisits() async throws {
+        actor Model {
+            var queries = 0
+            func embed(_ text: String) -> HistoryVector? {
+                if text == "route" { queries += 1 }
+                return HistoryVector(model: "fixture/en/v1", values: [1, 0])
+            }
+        }
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = Model()
+        let history = BrowserHistoryStore(databaseURL: dir.appendingPathComponent("history.sqlite")) {
+            await model.embed($0)
+        }
+        let work = HistorySession(id: "work", profile: "work", source: .agent, reason: "Route planner")
+        let other = HistorySession(id: "other", profile: "work", source: .agent)
+        let home = HistorySession(id: "home", profile: HistorySession.desktopProfile, source: .human)
+        // The page and session both match a and b. Only the session matches c.
+        for id in ["b", "a"] {
+            try await history.recordVisit(session: work, id: id, url: url, title: "Route map", at: epoch)
+        }
+        try await history.recordVisit(session: work, id: "c", url: url, title: "Rail", at: epoch)
+        try await history.recordVisit(session: other, id: "d", url: url, title: "Station", at: epoch)
+        try await history.recordVisit(session: home, id: "e", url: url, title: "Route map", at: epoch)
+        await history.waitForIndex()
+
+        let page = try await history.agentSearch(query: "route", profile: "work", limit: 2, offset: 1)
+        XCTAssertEqual(page.map(\.id), ["b", "c"])
+        let full = try await history.localResults(.init(query: "route", source: .agent), limit: 3, offset: 0)
+        XCTAssertEqual(full.map(\.id), ["a", "b", "c"])
+        let personal = try await history.desktopSearch(query: "route", limit: 1)
+        XCTAssertEqual(personal.map(\.id), ["e"])
+        let direct = await model.queries
+        XCTAssertEqual(direct, 0)
+
+        // A fourth distinct agent visit needs the model. The personal visit
+        // and overlapping hits cannot fill that place or suppress the query.
+        let expanded = try await history.localResults(.init(query: "route", source: .agent), limit: 4, offset: 0)
+        XCTAssertEqual(expanded.map(\.id), ["a", "b", "c", "d"])
+        let related = await model.queries
+        XCTAssertEqual(related, 1)
+    }
+
     func testCancellingAnActiveSearchInterruptsSQLiteAndRestoresTheConnection() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }
