@@ -72,6 +72,11 @@ struct LocalPairedRelay: Sendable {
 @available(macOS 26, *)
 @MainActor
 final class HeldPhonePage {
+    final class Window: NSObject, BrowserWatchPhoneWindow {
+        var permitsPhoneWatch = true
+    }
+
+    let window = Window()
     let home: URL
     let relay: LocalPairedRelay
     let phone = P256.Signing.PrivateKey()
@@ -90,7 +95,7 @@ final class HeldPhonePage {
     var actions = [TabInteractionAction]()
     #endif
 
-    init() throws {
+    init(check: @escaping @Sendable () throws -> Void = {}) throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(String(UUID().uuidString.prefix(8)))
         self.home = home
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
@@ -103,13 +108,14 @@ final class HeldPhonePage {
                                         task: "task", tab: "pinned", profile: "sample")
         let credential = BrowserWatchPhone.Credential(peer: peer, check: { [current] in
             XCTAssertFalse(Thread.isMainThread)
+            try check()
             guard current.withLock({ $0 }) else { throw TabLinkError.unauthorized }
         }, sign: { [signed] proof in
             XCTAssertFalse(Thread.isMainThread)
             signed.withLock { $0 += 1 }
             return try host.signature(for: proof.statement).derRepresentation
         })
-        service = try BrowserWatchPhone(page, credential: credential, loopback: true) { receive in
+        service = try BrowserWatchPhone(page, window: window, credential: credential, loopback: true) { receive in
             try PhoneSocket(home: home, receive: receive)
         }
     }
@@ -330,6 +336,37 @@ final class WatchPairedTests: XCTestCase {
         XCTAssertEqual(page.visits, 0)
         XCTAssertEqual(page.reads, 0)
         XCTAssertEqual(page.signed.withLock { $0 }, 0)
+    }
+
+    func testWindowLossDuringCredentialCheckRejectsReplyWithoutNotification() async throws {
+        let entered = OSAllocatedUnfairLock(initialState: false)
+        let resume = DispatchSemaphore(value: 0)
+        let page = try HeldPhonePage {
+            entered.withLock { $0 = true }
+            guard resume.wait(timeout: .now() + 2) == .success else {
+                XCTFail("The paused credential check timed out.")
+                throw TabLinkError.expired
+            }
+        }
+        defer { page.close() }
+        try page.accept()
+        let opening = Task { try await page.lease() }
+        defer { resume.signal(); opening.cancel() }
+        try await page.wait { entered.withLock { $0 } }
+        page.window.permitsPhoneWatch = false
+        resume.signal()
+        do {
+            let lease = try await opening.value
+            lease.close()
+            XCTFail("A hidden source completed the relay.")
+        } catch {}
+        XCTAssertTrue(page.service.closed)
+        page.window.permitsPhoneWatch = true
+        XCTAssertNil(page.service.offer.current())
+        XCTAssertEqual(page.signed.withLock { $0 }, 0)
+        XCTAssertEqual(page.visits, 0)
+        XCTAssertEqual(page.reads, 0)
+        XCTAssertEqual(page.stops, 1)
     }
 }
 #endif

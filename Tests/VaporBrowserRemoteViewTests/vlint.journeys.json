@@ -24,6 +24,14 @@
         {
           "action": "Repeat the click, duplicate the request, or replace it in the same session.",
           "expect": "A stale or ambiguous request never selects another window or delivers another tap."
+        },
+        {
+          "action": "Start a fresh read-only visit. Switch to another Browser window during capture, then switch back.",
+          "expect": "Only the source window losing focus ends this visit. The pending picture stays hidden and the old approval cannot resume."
+        },
+        {
+          "action": "Start a new visit. Withdraw visibility during the Mac’s pairing check without sending a window notification.",
+          "expect": "The pending reply is refused. The viewer receives no prompt, image or permission."
         }
       ],
       "run": ["bash", "../../scripts/check-private-paired-watch.sh", "--journey"],

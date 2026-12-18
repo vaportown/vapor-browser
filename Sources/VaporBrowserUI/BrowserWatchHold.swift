@@ -211,7 +211,7 @@ extension BrowserWatchHold {
                 guard let self, valid(), let owner = phoneOwner as? BrowserWatchPhone,
                       owner.selection == selection, current(), .now < until else { throw TabLinkError.expired }
                 try await owner.validate()
-                guard valid(), phoneOwner === owner, !owner.closed, current(), .now < until, captureID() == stamp
+                guard valid(), phoneOwner === owner, owner.sourceCurrent, current(), .now < until, captureID() == stamp
                 else { throw TabLinkError.expired }
                 try await apply(action, stamp, until)
             })
@@ -229,7 +229,7 @@ extension BrowserWatchHold {
     @available(macOS 26, *)
     func servePhone(_ owner: BrowserWatchPhone, sender: TabWatchPairedSender,
                     sign: @escaping TabWatchPairedHost.Sign, encoder: TabWatchEncoder) async throws {
-        guard phoneOwner === owner, !owner.closed, valid(), sender.live else { throw TabLinkError.expired }
+        guard phoneOwner === owner, owner.sourceCurrent, valid(), sender.live else { throw TabLinkError.expired }
         #if VAPOR_PRIVATE_TAB_CONTROL
         let decision = phoneApproval as? TabWatchPairedApproval
         phoneApproval = nil
@@ -240,7 +240,7 @@ extension BrowserWatchHold {
         #endif
         let page = selection.page
         let permitted: @MainActor @Sendable () -> Bool = { [weak self, weak sender, weak owner] in
-            guard let self, let owner, phoneOwner === owner, !owner.closed, sender?.live == true else { return false }
+            guard let self, let owner, phoneOwner === owner, owner.sourceCurrent, sender?.live == true else { return false }
             return valid()
         }
         try await sender.publish(id: id, peer: selection.viewer.peer, handoff: page.handoff, session: page.session,

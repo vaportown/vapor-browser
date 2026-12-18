@@ -120,6 +120,10 @@ expected = Counter(case for name in sys.argv[3:] for case in re.findall(r'func (
 actual = Counter(re.findall(r" (test\w+)\]' passed \(", Path(sys.argv[1]).read_text()))
 if actual['testPhonePanelWithdrawsDecodedPictureWhenBrowserStops'] != 1:
     raise SystemExit('Missing the view-only withdrawal check.')
+if actual['testPhonePanelWithdrawsWhenAnotherBrowserWindowBecomesKey'] != 1:
+    raise SystemExit('Missing the source window withdrawal check.')
+if actual['testWindowLossDuringCredentialCheckRejectsReplyWithoutNotification'] != 1:
+    raise SystemExit('Missing the suspended source window check.')
 if actual['testExpandedTapAndReturnStayWithTheOriginalPinnedRequest'] != int(sys.argv[2] == '1'):
     raise SystemExit('Expanded input coverage differs from the selected access mode.')
 if not expected or expected != actual or set(actual.values()) != {1}:

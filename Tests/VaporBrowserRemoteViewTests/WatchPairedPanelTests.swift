@@ -3,6 +3,7 @@
 
 #if VAPOR_REMOTE_VIEW_LAB
 #if VAPOR_WATCH_PRIVATE_LAB && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+import AppKit
 import CryptoKit
 import Foundation
 import VaporMacCore
@@ -123,6 +124,39 @@ final class WatchPairedPanelTests: XCTestCase {
         selected = true
         XCTAssertFalse(watch.live)
         try await f.wait { f.service.closed && watch.presentation.ended && self.revoked == 1 }
+        XCTAssertNil(watch.presentation.image)
+        XCTAssertEqual(f.reads, 1)
+        XCTAssertEqual(f.stops, 1)
+    }
+
+    func testPhonePanelWithdrawsWhenAnotherBrowserWindowBecomesKey() async throws {
+        let background = try HeldPhonePage()
+        defer { background.close() }
+        background.window.permitsPhoneWatch = false
+        XCTAssertNil(background.service.offer.current())
+        XCTAssertThrowsError(try background.accept())
+        XCTAssertTrue(background.service.closed)
+        XCTAssertEqual(background.reads, 0)
+
+        let f = try HeldPhonePage()
+        defer { slot.stop(); f.close() }
+        f.pause = true
+        try f.accept()
+        try await open(f)
+        let watch = try XCTUnwrap(slot.watch)
+        let stream = Task { await watch.follow() }
+        defer { stream.cancel() }
+        try await f.wait { f.reads == 1 }
+        let center = NotificationCenter.default
+        center.post(name: NSWindow.didResignKeyNotification, object: background.window)
+        XCTAssertFalse(f.service.closed)
+        f.window.permitsPhoneWatch = false
+        center.post(name: NSWindow.didResignKeyNotification, object: f.window)
+        XCTAssertTrue(f.service.closed)
+        f.window.permitsPhoneWatch = true
+        XCTAssertNil(f.service.offer.current())
+        XCTAssertFalse(try XCTUnwrap(f.hold).valid())
+        try await f.wait { watch.presentation.ended && self.revoked == 1 }
         XCTAssertNil(watch.presentation.image)
         XCTAssertEqual(f.reads, 1)
         XCTAssertEqual(f.stops, 1)

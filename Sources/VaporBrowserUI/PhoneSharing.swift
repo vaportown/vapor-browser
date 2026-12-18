@@ -53,10 +53,10 @@ package struct PhoneServices {
 
     /// Only a distinct local Watch action can select this service. The
     /// ordinary iPhone offer and its still-image permission are unchanged.
-    package static func watchOnPhone(_ page: BrowserWatchDocument) async throws -> Self {
+    package static func watchOnPhone(_ page: BrowserWatchDocument, in window: NSWindow) async throws -> Self {
         let (identity, credential) = try await PhoneIdentity.watchPair()
         try Task.checkCancellation()
-        let service = try BrowserWatchPhone(page, credential: credential, listen: live.listen)
+        let service = try BrowserWatchPhone(page, window: window, credential: credential, listen: live.listen)
         return PhoneServices(registration: {
             try Registration(host: identity.host(), save: { _ in throw TabLinkError.unauthorized },
                              watchViewer: service.selection.viewer)
@@ -297,8 +297,9 @@ package final class PhoneSharing: NSObject {
             lookupDeadline = deadline
             lookup = Task { [weak self] in
                 do {
-                    guard self?.ownsReview(page, generation: generation) == true else { throw TabLinkError.expired }
-                    let choice = try await PhoneServices.watchOnPhone(page)
+                    guard let window = self?.window, self?.ownsReview(page, generation: generation) == true
+                    else { throw TabLinkError.expired }
+                    let choice = try await PhoneServices.watchOnPhone(page, in: window)
                     guard let self, self.ownsReview(page, generation: generation), .now < deadline,
                           choice.watch?.selection.page == page, choice.mac == nil else {
                         choice.stopWatch()
@@ -468,7 +469,7 @@ package final class PhoneSharing: NSObject {
         #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
         if interactionApproved {
             if let mac = services.mac {
-                try hold.install(page.control(hold: hold, takeSigner: mac.takeTapAndScrollSigner))
+                try hold.install(page.control(hold: hold, takeSigner: { try mac.takeTapAndScrollSigner() }))
             } else {
                 #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
                 try page.installPhoneControl(hold: hold)
