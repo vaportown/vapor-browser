@@ -168,6 +168,12 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         }
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in ticks.value += 1 }
         RunLoop.main.add(timer, forMode: .common)
+        defer {
+            timer.invalidate()
+            NotificationCenter.default.removeObserver(start)
+            NotificationCenter.default.removeObserver(end)
+            watchdog.stop()
+        }
         // A request served off the main thread, as the daemon's HTTP server is. The test waits
         // for it off the main thread too, so the wait itself never stops the timer.
         let served = DispatchSemaphore(value: 0)
@@ -187,10 +193,6 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         var events = closures.makeAsyncIterator()
         let closed = await events.next() == true
         deadline.cancel()
-        timer.invalidate()
-        NotificationCenter.default.removeObserver(start)
-        NotificationCenter.default.removeObserver(end)
-        watchdog.stop()
         let open = began.value.flatMap { start in ended.value.map { $0.timeIntervalSince(start) } } ?? -1
         QualificationRecord.set("native_ui_watchdog", ["menu_opened": menuOpened, "closed": closed,
                                                        "open_seconds": (open * 100).rounded() / 100, "main_ticks_while_open": ticksAtClose.value - ticksAtOpen.value])
