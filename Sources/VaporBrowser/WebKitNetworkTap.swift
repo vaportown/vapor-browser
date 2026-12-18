@@ -172,20 +172,65 @@ enum WebKitNetworkTap {
         }
     }
 
+    // WebKit must finish the action's response notices before another
+    // native step can run. Never expose the action itself to page code.
+    static func trackingRequests(_ action: String) -> String {
+        #"""
+        const settled = window.__vaporNetTapInstalled();
+        if (typeof settled !== 'function') throw new Error('Page traffic is unavailable.');
+        try {
+          return (() => {
+            \#(action)
+          })();
+        } finally {
+          if (!await settled()) throw new Error('A site request did not finish. Stopped before the next action.');
+        }
+        """#
+    }
+
     private static let userScriptJS = """
     (() => {
       'use strict';
       if (window.__vaporNetTapInstalled) return;
-      try {
-        Object.defineProperty(window, '__vaporNetTapInstalled', {
-          value: true,
-          configurable: false,
-          enumerable: false,
-          writable: false
+      // Track requests started by one site-operation step. A click can
+      // return before its fetch or XHR has reported a refusal. Only the
+      // operation that opened a batch receives its completion function.
+      let batch = null;
+      const track = () => {
+        if (!batch) return null;
+        if (batch.length >= \(maxRingEntries)) { batch.overflow = true; return null; }
+        let finish;
+        batch.push(new Promise(resolve => { finish = () => resolve(true); }));
+        return finish;
+      };
+      const begin = () => {
+        if (batch) throw new Error('A page action is already pending.');
+        const requests = [];
+        batch = requests;
+        let timer;
+        const deadline = new Promise(resolve => {
+          timer = setTimeout(() => {
+            if (batch === requests) batch = null;
+            resolve(false);
+          }, 5000);
         });
-      } catch (_) {
-        window.__vaporNetTapInstalled = true;
-      }
+        return async () => {
+          try {
+            // Include requests queued by the event handler's microtasks.
+            await Promise.resolve();
+            for (let i = 0; i < requests.length; ++i) {
+              if (requests.overflow || !await Promise.race([requests[i], deadline])) return false;
+            }
+            return batch === requests && !requests.overflow;
+          } finally {
+            clearTimeout(timer);
+            if (batch === requests) batch = null;
+          }
+        };
+      };
+      Object.defineProperty(window, '__vaporNetTapInstalled', {
+        value: begin, configurable: false, enumerable: false, writable: false
+      });
 
       if (location.protocol !== 'http:' && location.protocol !== 'https:') {
         return;
@@ -321,7 +366,8 @@ enum WebKitNetworkTap {
 
           const promise = origFetch.apply(this, args);
           if (targetHref && promise && typeof promise.then === 'function') {
-            promise.then((res) => {
+            const finish = track();
+            const recorded = promise.then((res) => {
               try {
                 if (!res || typeof res.clone !== 'function') return;
                 let finalHref = targetHref;
@@ -346,7 +392,7 @@ enum WebKitNetworkTap {
                 }
                 const status = typeof res.status === 'number' ? res.status : 0;
                 const cloned = res.clone();
-                cloned.text().then((bodyText) => {
+                return cloned.text().then((bodyText) => {
                   try {
                     const cleanText = normalizeJsonBody(bodyText);
                     if (!cleanText) return;
@@ -362,6 +408,7 @@ enum WebKitNetworkTap {
                 }).catch(() => {});
               } catch (_) {}
             }).catch(() => {});
+            if (finish) recorded.then(finish);
           }
           return promise;
         };
@@ -393,6 +440,8 @@ enum WebKitNetworkTap {
               const meta = xhrMeta.get(this);
               if (meta && meta.url && !meta.attached && typeof this.addEventListener === 'function') {
                 meta.attached = true;
+                const finish = track();
+                if (finish) this.addEventListener('loadend', finish, {once: true});
                 this.addEventListener('load', () => {
                   try {
                     const current = xhrMeta.get(this);
