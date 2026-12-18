@@ -49,21 +49,25 @@ final class EngramSandboxTests: XCTestCase {
 
     func testBatchGivesEachInputAFreshRuntimeAndTheSingleRequestOutcome() throws {
         let module = """
+        let calls = 0;
         export function transform(input) {
           globalThis.invocations = (globalThis.invocations ?? 0) + 1;
+          calls += 1;
+          if (input.kind === 'pollute') { Object.prototype.polluted = 'yes'; return ({}).polluted; }
           if (input.kind === 'loop') { while (true) {} }
           if (input.kind === 'lossy') { return [NaN]; }
           if (input.kind === 'throw') { throw new Error('no'); }
           if (input.kind === 'large') { return input.rows.length; }
           if (input.kind === 'wide') { return 'w'.repeat(200000); }
-          return [invocations, input.kind];
+          return [invocations, calls, ({}).polluted ?? null, input.kind];
         }
         """
         let large: JSONValue = .object(["kind": .string("large"), "rows": .array((0..<300).map { _ in
             .string(String(repeating: "r", count: 1_000))
         })])
         let inputs: [JSONValue] = [
-            .object(["kind": .string("a")]), .object(["kind": .string("loop")]), .object(["kind": .string("b")]),
+            .object(["kind": .string("a")]), .object(["kind": .string("loop")]), .object(["kind": .string("pollute")]),
+            .object(["kind": .string("b")]),
             .object(["kind": .string("lossy")]), .int(.max), .object(["kind": .string("throw")]), large,
             .object(["kind": .string("wide")]), .object(["kind": .string("wide")]), .object(["kind": .string("c")]),
         ]
@@ -77,14 +81,16 @@ final class EngramSandboxTests: XCTestCase {
             default: XCTFail("Batch \(outcome) differs from single \(single) for \(input)")
             }
         }
-        XCTAssertEqual(try batch[2].get(), .array([.int(1), .string("b")]))
+        // A polluted prototype and a module-level binding never reach the next input.
+        XCTAssertEqual(try batch[2].get(), .string("yes"))
+        XCTAssertEqual(try batch[3].get(), .array([.int(1), .int(1), .null, .string("b")]))
         XCTAssertEqual(batch[1], .failure(.limitExceeded))
-        XCTAssertEqual(batch[3], .failure(.invalidResult))
-        XCTAssertEqual(batch[4], .failure(.invalidInput))
-        XCTAssertEqual(batch[5], .failure(.invalidModule))
-        XCTAssertEqual(try batch[6].get(), .int(300))
-        XCTAssertEqual(try batch[8].get(), .string(String(repeating: "w", count: 200_000)))
-        XCTAssertEqual(try batch[9].get(), .array([.int(1), .string("c")]))
+        XCTAssertEqual(batch[4], .failure(.invalidResult))
+        XCTAssertEqual(batch[5], .failure(.invalidInput))
+        XCTAssertEqual(batch[6], .failure(.invalidModule))
+        XCTAssertEqual(try batch[7].get(), .int(300))
+        XCTAssertEqual(try batch[9].get(), .string(String(repeating: "w", count: 200_000)))
+        XCTAssertEqual(try batch[10].get(), .array([.int(1), .int(1), .null, .string("c")]))
         XCTAssertEqual(try EngramSandbox.transform(module: module, inputs: []).count, 0)
         XCTAssertEqual(try EngramSandbox.transform(module: "export const answer = 1", inputs: [.null, .null]),
                        [.failure(.missingTransform), .failure(.missingTransform)])

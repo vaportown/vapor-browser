@@ -133,8 +133,13 @@ done:
     return now_millis() >= deadline ? LIMIT : status;
 }
 
-static int arm_timer(void) {
-    struct itimerval timer = {.it_value = {.tv_sec = 2}};
+#define REQUEST_SECONDS 2
+/* A batch worker waiting for its next input runs nothing guest-supplied. The host
+ * closes its input to end it; this bound only reaps a worker whose host stopped. */
+#define IDLE_SECONDS 60
+
+static int arm_timer(time_t seconds) {
+    struct itimerval timer = {.it_value = {.tv_sec = seconds}};
     return setitimer(ITIMER_REAL, &timer, NULL);
 }
 
@@ -159,8 +164,9 @@ static int evaluate(const char *source, size_t source_len, const char *json, siz
 
 /* --batch reads [u32 module length][module] once, then frames of [u32 input length][input]
  * until EOF at a frame boundary. Each answer is [u8 status][u32 length][result], with an
- * empty result unless the status is OK. The kernel timer restarts before each frame is
- * read, so every input gets the same wall clock bound as a single-request worker. */
+ * empty result unless the status is OK. While it waits for a frame the worker runs only
+ * the idle timer. Once a frame's length arrives, the kernel timer restarts with the
+ * single-request bound, which covers reading that input, evaluating it and answering. */
 static int batch(void) {
     uint32_t word;
     if (fread(&word, sizeof(word), 1, stdin) != 1) return BAD_INPUT;
@@ -169,10 +175,11 @@ static int batch(void) {
     char *source = calloc(1, source_len + 1);
     if (!source || fread(source, 1, source_len, stdin) != source_len) return BAD_INPUT;
     for (;;) {
-        if (arm_timer()) return LIMIT;
+        if (arm_timer(IDLE_SECONDS)) return LIMIT;
         size_t got = fread(&word, 1, sizeof(word), stdin);
         if (got == 0 && feof(stdin)) break;
         if (got != sizeof(word)) return BAD_INPUT;
+        if (arm_timer(REQUEST_SECONDS)) return LIMIT;
         size_t json_len = ntohl(word);
         if (!json_len || json_len > INPUT_JSON_LIMIT) return BAD_INPUT;
         char *json = calloc(1, json_len + 1), *out = NULL;
@@ -199,7 +206,7 @@ int main(int argc, char **argv) {
     sigemptyset(&alarms);
     sigaddset(&alarms, SIGALRM);
     if (setrlimit(RLIMIT_CORE, &no_core) || signal(SIGALRM, SIG_DFL) == SIG_ERR ||
-        sigprocmask(SIG_UNBLOCK, &alarms, NULL) || arm_timer()) return LIMIT;
+        sigprocmask(SIG_UNBLOCK, &alarms, NULL) || arm_timer(REQUEST_SECONDS)) return LIMIT;
     if (argc == 2 && strcmp(argv[1], "--batch") == 0) return batch();
     if (argc != 1) return BAD_INPUT;
 

@@ -49,8 +49,9 @@ public enum EngramSandbox {
     /// Evaluates one module against each input, in input order. A worker process serves the
     /// whole list and gives every input a fresh QuickJS runtime with the same CPU, heap, output
     /// and wall clock limits as `transform(module:input:maxInputBytes:)`. Only inputs for the
-    /// same module share a process. If a worker stops, the next input reports how it stopped
-    /// and a new worker continues with the rest.
+    /// same module share a process. If a worker stops while it evaluates an input, that input
+    /// (the first unanswered one) reports how the worker stopped, and a new worker continues
+    /// with the rest. An input the stopped worker never received is sent to a new worker once.
     public static func transform(
         module: String,
         inputs: [JSONValue],
@@ -67,10 +68,19 @@ public enum EngramSandbox {
             }
         }
         var next = 0
+        var resent: Int?
         while next < pending.count {
-            let answered = try runBatchWorker(module: Data(module.utf8), inputs: pending[next...].map(\.json))
-            for answer in answered {
+            let run = try runBatchWorker(module: Data(module.utf8), inputs: pending[next...].map(\.json))
+            for answer in run.answers {
                 results[pending[next].index] = answer.flatMap { data in Result { try decode(data) }.mapError { $0 as? EngramSandboxError ?? .invalidResult } }
+                next += 1
+            }
+            guard next < pending.count, let stopped = run.stopped else { continue }
+            if run.unsent, resent != next {
+                // The worker stopped before it received this input, so the input never ran.
+                resent = next
+            } else {
+                results[pending[next].index] = .failure(stopped)
                 next += 1
             }
         }
@@ -151,17 +161,23 @@ public enum EngramSandbox {
         return data
     }
 
-    /// Answers each input in order until the worker stops. The list is never empty: when the
-    /// worker stops before answering, the first unanswered input reports how it stopped.
+    /// Answers inputs in order until the worker stops. When it stops early, `stopped` says how,
+    /// and `unsent` says whether it stopped before receiving the first unanswered input.
     /// The host sends one input, then reads its answer, on the calling thread, so the worker
     /// never waits on another thread for its next input and neither side can fill a full pipe.
-    private static func runBatchWorker(module: Data, inputs: [Data]) throws -> [Result<Data, EngramSandboxError>] {
+    private static func runBatchWorker(
+        module: Data, inputs: [Data]
+    ) throws -> (answers: [Result<Data, EngramSandboxError>], stopped: EngramSandboxError?, unsent: Bool) {
         func frame(_ bytes: Data) -> Data { withUnsafeBytes(of: UInt32(bytes.count).bigEndian) { Data($0) } + bytes }
         var answers: [Result<Data, EngramSandboxError>] = []
+        var unsent = false
         let process = try launchWorker(arguments: ["--batch"]) { worker in
-            guard worker.send(frame(module)) else { return }
+            guard worker.send(frame(module)) else { unsent = true; return }
             for json in inputs {
-                guard worker.send(frame(json)), let head = worker.read(5), head.count == 5 else { return }
+                batchTestHook?(worker.pid, answers.count, false)
+                guard worker.send(frame(json)) else { unsent = true; return }
+                batchTestHook?(worker.pid, answers.count, true)
+                guard let head = worker.read(5), head.count == 5 else { return }
                 let code = Int32(head[head.startIndex])
                 let length = head.dropFirst().reduce(0) { $0 << 8 | Int($1) }
                 guard length <= maxJSONBytes, let body = worker.read(length), body.count == length else { return }
@@ -169,13 +185,21 @@ public enum EngramSandbox {
             }
             worker.finishInput()
         }
-        if answers.count < inputs.count {
-            let stopped: EngramSandboxError = process.terminationReason != .exit
-                ? .limitExceeded : status(process.terminationStatus) ?? .unavailable
-            answers.append(.failure(stopped))
-        }
-        return answers
+        guard answers.count < inputs.count else { return (answers, nil, false) }
+        let stopped: EngramSandboxError = process.terminationReason != .exit
+            ? .limitExceeded : status(process.terminationStatus) ?? .unavailable
+        return (answers, stopped, unsent)
     }
+
+    /// Tests only: called with the worker's process ID, the input's position in this worker's
+    /// batch, and whether the input was sent yet, before and after each input is sent.
+    static var batchTestHook: (@Sendable (_ pid: Int32, _ position: Int, _ sent: Bool) -> Void)? {
+        get { hookLock.withLock { hookStorage.value } }
+        set { hookLock.withLock { hookStorage.value = newValue } }
+    }
+    private final class HookStorage: @unchecked Sendable { var value: (@Sendable (Int32, Int, Bool) -> Void)? }
+    private static let hookLock = NSLock()
+    private static let hookStorage = HookStorage()
 
     private static func status(_ code: Int32) -> EngramSandboxError? {
         switch code {
@@ -190,6 +214,7 @@ public enum EngramSandbox {
     }
 
     private struct WorkerChannel {
+        let pid: Int32
         let send: (Data) -> Bool
         /// Reads exactly `count` bytes, or what remains before EOF.
         let read: (Int) -> Data?
@@ -250,6 +275,7 @@ public enum EngramSandbox {
             writerClosed = true
         }
         exchange(WorkerChannel(
+            pid: process.processIdentifier,
             send: { data in
                 data.withUnsafeBytes { buffer in
                     var n = 0
