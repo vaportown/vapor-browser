@@ -996,6 +996,39 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
     }
 
+    private func performPageAction(tabId: String, actionKind: String, locatorJSON: String, valueText: String) async throws {
+        try await engine.withBusyTab(tabId: tabId) { tab in
+            try await self.traffic.beforeAction(on: tab)
+            let raw: Any?
+            do {
+                raw = try await tab.webView.callAsyncJavaScript(
+                    self.traffic.scoped(Self.uiStepActionJS),
+                    arguments: [
+                        "actionKind": actionKind,
+                        "locatorJSON": locatorJSON,
+                        "valueText": valueText,
+                    ],
+                    in: nil,
+                    contentWorld: .page
+                )
+            } catch {
+                // A sibling request can still have reported a refusal before the deadline.
+                try self.traffic.check(tab)
+                throw error
+            }
+            try self.traffic.check(tab)
+            guard let jsonText = raw as? String,
+                  let envelope = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(jsonText.utf8))
+            else {
+                throw SiteCapabilityProblem("Unexpected JavaScript response during UI step '\(actionKind)'.")
+            }
+            if !envelope.ok {
+                throw SiteCapabilityProblem(envelope.error ?? "UI step '\(actionKind)' failed.")
+            }
+            self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
+        }
+    }
+
     private func performDOMStep(
         tabId: String,
         actionKind: String,
@@ -1009,28 +1042,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         } else {
             locatorJSON = "null"
         }
-        try await engine.withBusyTab(tabId: tabId) { tab in
-            try await self.traffic.beforeAction(on: tab)
-            let raw = try await tab.webView.callAsyncJavaScript(
-                self.traffic.scoped(Self.uiStepActionJS),
-                arguments: [
-                    "actionKind": actionKind,
-                    "locatorJSON": locatorJSON,
-                    "valueText": valueText,
-                ],
-                in: nil,
-                contentWorld: .page
-            )
-            guard let jsonText = raw as? String,
-                  let envelope = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(jsonText.utf8))
-            else {
-                throw SiteCapabilityProblem("Unexpected JavaScript response during UI step '\(actionKind)'.")
-            }
-            if !envelope.ok {
-                throw SiteCapabilityProblem(envelope.error ?? "UI step '\(actionKind)' failed.")
-            }
-            self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
-        }
+        try await performPageAction(tabId: tabId, actionKind: actionKind, locatorJSON: locatorJSON, valueText: valueText)
         let clampedSettle = min(max(settleMs, 150), 5_000)
         if clampedSettle > 0 {
             try await Task.sleep(for: .milliseconds(clampedSettle))
@@ -1056,28 +1068,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         }
         let filesJSON = try Self.encodeJSONString(filesPayload)
 
-        try await engine.withBusyTab(tabId: tabId) { tab in
-            try await self.traffic.beforeAction(on: tab)
-            let raw = try await tab.webView.callAsyncJavaScript(
-                self.traffic.scoped(Self.uiStepActionJS),
-                arguments: [
-                    "actionKind": "attach_files",
-                    "locatorJSON": locatorJSON,
-                    "valueText": filesJSON,
-                ],
-                in: nil,
-                contentWorld: .page
-            )
-            guard let jsonText = raw as? String,
-                  let envelope = try? JSONDecoder().decode(UIStepJSEnvelope.self, from: Data(jsonText.utf8))
-            else {
-                throw SiteCapabilityProblem("Unexpected JavaScript response during UI step 'attach_files'.")
-            }
-            if !envelope.ok {
-                throw SiteCapabilityProblem(envelope.error ?? "UI step 'attach_files' failed.")
-            }
-            self.engine.bumpSnapshotEpochOnScroll(tabId: tabId)
-        }
+        try await performPageAction(tabId: tabId, actionKind: "attach_files", locatorJSON: locatorJSON, valueText: filesJSON)
 
         if let selector = readySelector?.trimmingCharacters(in: .whitespacesAndNewlines), !selector.isEmpty {
             let clampedTimeout = min(max(timeoutMs, 200), 30_000)
@@ -2201,7 +2192,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
     """#
 
-    private static let uiStepActionJS = semanticLocatorJS + #"""
+    private static let uiStepActionJS = WebKitNetworkTap.trackingRequests(semanticLocatorJS + #"""
     let locator = null;
     try {
       locator = (locatorJSON && locatorJSON !== 'null') ? JSON.parse(locatorJSON) : null;
@@ -2469,7 +2460,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
     }
 
     return JSON.stringify({ ok: false, error: 'Unsupported UI step kind.' });
-    """#
+    """#)
 
     private static let hasVisibleSelectorJS = shadowSelectorHelpersJS + #"""
     const isVisible = (el) => {

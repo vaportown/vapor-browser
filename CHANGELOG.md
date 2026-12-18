@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.1
+
+- Browser waits for same-site fetch and XHR requests it sees during a site operation’s page action. If the site replies with a rate limit, Browser honors the pause and leaves the next button alone.
+
 ## 0.13.0
 
 - Run one site operation at a time per profile and site. Instagram and Threads share a limit when you use the same profile. Browser spaces calls, pauses after errors, and honors longer waits from the site.
