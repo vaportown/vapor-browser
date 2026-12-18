@@ -39,7 +39,7 @@ final class ProviderFixtureCoverageTests: XCTestCase {
     }
 
     // Keep this batch of 30 projections beside the other catalog replays.
-    // Each transform launches its own worker, as does the full grader.
+    // Like the full grader, each worker process runs up to eight transforms of one module.
     func testConflictingPageIdentityAndHiddenContentCannotReturnRows() throws {
         var cases: [(module: String, input: JSONValue)] = []
         var expected: [(id: String, status: String?)] = []

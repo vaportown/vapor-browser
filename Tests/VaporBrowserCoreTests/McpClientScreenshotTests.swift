@@ -47,6 +47,42 @@ final class McpClientScreenshotTests: XCTestCase {
         XCTAssertEqual(content.last?["text"], .string("Saved screenshot to /tmp/shot.png"))
     }
 
+    func testSavingLargeRepliesKeepsMetadataAndWritesOnceEvenWhenTheEncoderFallsBack() throws {
+        struct Denied: Error, LocalizedError { var errorDescription: String? { "denied" } }
+        let png = Data(repeating: 0xff, count: 49_153)
+        let path = "/tmp/雪 \"test\".png"
+        let image: JSONValue = .object([
+            "type": .string("image"), "mimeType": .string("image/png"),
+            "data": .string(png.base64EncodedString()), "label": .string("A\nB")
+        ])
+        let stale: JSONValue = .object(["type": .string("text"), "text": .string("Not saved to /old")])
+        let caption: JSONValue = .object(["type": .string("text"), "text": .string("Keep /this")])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // A second empty data field makes the insertion point ambiguous.
+        for extra in [JSONValue.null, .object(["data": .string("")])] {
+            func envelope(_ blocks: [JSONValue], denied: Bool = false) -> JSONValue {
+                var result: [String: JSONValue] = ["content": .array(blocks), "extra": extra]
+                if denied { result["isError"] = .bool(true) }
+                return .object(["id": .string("request/1"), "custom": .int(2), "result": .object(result)])
+            }
+            let response = try JSONEncoder().encode(envelope([stale, image, caption]))
+            for denied in [false, true] {
+                var writes = 0
+                let actual = McpClientScreenshot.saveImage(response: response, to: path) { bytes, file in
+                    writes += 1
+                    XCTAssertEqual(bytes, png)
+                    XCTAssertEqual(file, path)
+                    if denied { throw Denied() }
+                }
+                XCTAssertEqual(writes, 1)
+                let message = denied ? "Could not save screenshot to \(path): denied" : "Saved screenshot to \(path)"
+                let note: JSONValue = .object(["type": .string("text"), "text": .string(message)])
+                XCTAssertEqual(actual, try encoder.encode(envelope([image, caption, note], denied: denied)))
+            }
+        }
+    }
+
     func testWriteFailureIsReportedAsAnError() throws {
         struct Denied: Error, LocalizedError { var errorDescription: String? { "denied" } }
         let response = Data(#"{"id":4,"jsonrpc":"2.0","result":{"content":[{"data":"iVBORw==","mimeType":"image/png","type":"image"}]}}"#.utf8)

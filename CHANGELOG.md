@@ -2,7 +2,7 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.10
+## 0.13.11
 
 - `show` and `login` now check whether you are at your Mac before they put a window in front of you. While the screen is locked or asleep, or someone switched to another login, the request waits and the window appears when you return. While you type, in another app or another Browser window, it waits for a short pause. During a call or screen share, the window opens behind other apps and the Dock icon bounces, so a sign-in page stays off a screen a meeting app may be sharing. During video, it appears without taking keyboard focus. Pass `--now` to bring it forward at once.
 - Handoff windows open on the screen with the pointer, sized to fit, and come back from the Dock if minimized. A window you can already see keeps its place.
@@ -10,6 +10,18 @@ All notable changes to Vapor Browser are documented in this file.
 - New commands: `vapor-browser presence` reports whether you are away, idle, typing, watching video, or on a call. `vapor-browser windows` lists agent windows. `vapor-browser handoff wait <tabId> [--token <waitToken>] [--timeout <secs>]` waits for a shown window in bounded steps and exits 3 at the timeout. `show` prints the `waitToken`. MCP adds `browser_presence`, `browser_windows`, and `browser_await_handoff`, and `browser_show_window` returns the `waitToken`.
 - `vapor-browser <command> --help` prints that command's usage and runs nothing. Help in an option value or in typed text runs the command as written. `show` requires a tab ID unless it hides windows, and rejects unknown options.
 - A command that the running Browser is too old for asks you to update Vapor Browser.
+
+## 0.13.10
+
+- `op test` grades a package's fixtures in fewer worker processes, up to eight fixtures to a process. Each fixture still runs in a fresh QuickJS runtime with the same time, memory, and output limits.
+
+## 0.13.9
+
+- The command line reads long lists of snapshot elements and log entries faster, including JSON output saved to a file.
+
+## 0.13.8
+
+- Agents that save a large screenshot through MCP get the image and save confirmation sooner.
 
 ## 0.13.7
 

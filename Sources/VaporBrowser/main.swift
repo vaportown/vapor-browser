@@ -1071,7 +1071,7 @@ private func sendDaemonRPC(
     timeoutSeconds: TimeInterval = 30
 ) -> Result<DaemonResult, Error> {
     sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeoutSeconds) {
-        try JSONDecoder().decode(DaemonResult.self, from: $0)
+        try DaemonResult.decodeReply($0)
     }
 }
 
@@ -1120,13 +1120,12 @@ private enum DaemonOutput<Payload: Decodable> {
     }
 
     init(_ bytes: Data, wantJSON: Bool = false) throws {
-        let decoder = JSONDecoder()
-        if !wantJSON, let reply = try? decoder.decode(Response.self, from: bytes), reply.ok {
+        if !wantJSON, let reply = try? JSONDecoder().decode(Response.self, from: bytes), reply.ok {
             self = .typed(reply.data)
         } else {
             // Keep unknown fields for JSON output and older or unexpected replies.
             // Decode the same response. A second snapshot would invalidate its refs.
-            self = .raw(try decoder.decode(DaemonResult.self, from: bytes))
+            self = .raw(try DaemonResult.decodeReply(bytes))
         }
     }
 }
@@ -1356,7 +1355,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             logStderr("Daemon unreachable at \(base): \(error.localizedDescription)")
             return 1
         case .success((let status, let data)):
-            if let result = try? JSONDecoder().decode(DaemonResult.self, from: data),
+            if let result = try? DaemonResult.decodeReply(data),
                result.ok, let payload = result.data
             {
                 printPrettyJSON(payload)
