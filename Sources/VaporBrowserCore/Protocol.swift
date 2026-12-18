@@ -1156,6 +1156,7 @@ public struct McpDispatcher: Sendable {
         // unescape and rebuild the entire string before it can save the PNG.
         if request.method == "tools/call", request.params?["name"]?.stringValue == "browser_screenshot" {
             encoder.outputFormatting.insert(.withoutEscapingSlashes)
+            if let bytes = try? response.encodedScreenshot(using: encoder) { return bytes }
         }
         return try? encoder.encode(response)
     }
@@ -1196,8 +1197,17 @@ public struct McpDispatcher: Sendable {
             func encode<Payload: Encodable>(_ data: Payload) throws -> Data {
                 try encoder.encode(Success(data: data, panelTabId: panel))
             }
-            do { return try encode(value) }
-            catch { return try encoder.encode(DaemonResult.failure(error.localizedDescription)) }
+            do {
+                if encoder.outputFormatting.contains(.withoutEscapingSlashes),
+                   let shot = value as? BrowserScreenshotResult,
+                   let bytes = try ScreenshotJSON.encode(shot.base64Data, field: "base64Data", envelope: {
+                       try encode(BrowserScreenshotResult(tabId: shot.tabId, mimeType: shot.mimeType,
+                                                          base64Data: "", savedPath: shot.savedPath))
+                   }) { return bytes }
+                return try encode(value)
+            } catch {
+                return try encoder.encode(DaemonResult.failure(error.localizedDescription))
+            }
         }
     }
 
