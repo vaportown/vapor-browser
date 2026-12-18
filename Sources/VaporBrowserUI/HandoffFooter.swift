@@ -73,6 +73,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     let reactButton = BrowserActionButton(title: "Add React")
     var onReact: (() -> Void)?
     let phoneButton = BrowserActionButton(title: "iPhone")
+    let watchButton = BrowserActionButton(title: "Watch")
     let passkeyButton = BrowserActionButton(title: "Use passkey", variant: .accent)
     private var passkeyOffer: (id: UUID, choice: CheckedContinuation<Bool, Never>)?
     var onPasskeyOffersEnded: (() -> Void)?
@@ -123,6 +124,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     /// Called with the link a person pasted; the owner loads it in this tab's profile.
     public var onOpenLink: ((URL) -> Void)?
     package var onPhone: (() -> Void)? { didSet { updateActions(); contentChanged() } }
+    package var onMacWatch: (() -> Void)? { didSet { updateActions(); contentChanged() } }
     private var phoneStatus: String?
 
     public init(profile: String, initialMessage: String, initialURL: URL? = nil) {
@@ -177,6 +179,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         openLinkButton.keyEquivalentModifierMask = [.command]
         openLinkButton.toolTip = "Open a link in this window, such as a sign-in link from an email (⌘L)"
         phoneButton.toolTip = "Pair your iPhone or share this tab"
+        watchButton.toolTip = "Watch this tab in Vapor on this Mac"
         passkeyButton.toolTip = "Review the site’s sign-in request and choose a passkey."
 
         cancelButton = BrowserActionButton(title: "Cancel")
@@ -203,6 +206,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
             (openExternalButton, #selector(handleOpenExternalClick)),
             (openLinkButton, #selector(handleOpenLinkClick)),
             (phoneButton, #selector(handlePhoneClick)),
+            (watchButton, #selector(handleWatchClick)),
             (passkeyButton, #selector(handlePasskeyClick)),
             (reactButton, #selector(handleReactClick)),
             (cancelButton, #selector(handleCancelClick)),
@@ -218,7 +222,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
         // Subviews are placed by `layout()`; only the footer itself takes part in Auto Layout.
         for view in [hairline, statusDot, messageLabel, noticeLabel, subtitleLabel, linkField, linkCloseButton,
-                     linkOpenButton, backButton, openExternalButton, phoneButton, passkeyButton, openLinkButton,
+                     linkOpenButton, backButton, openExternalButton, phoneButton, watchButton, passkeyButton, openLinkButton,
                      reactButton, cancelButton, doneButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
@@ -248,7 +252,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     private var visibleActions: [BrowserActionButton] {
-        [backButton, openExternalButton, phoneButton, openLinkButton, reactButton, cancelButton, doneButton].filter { !$0.isHidden }
+        [backButton, openExternalButton, phoneButton, watchButton, openLinkButton, reactButton, cancelButton, doneButton]
+            .filter { !$0.isHidden }
     }
 
     /// The height `label` needs at `width`, capped at `maxLines`, and whether the cap cut it.
@@ -558,6 +563,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         webAuthnNotice = nil
         embeddedSignIn = false
         onPhone = nil
+        onMacWatch = nil
         showPhoneStatus(nil)
         hideLinkEntry()
         let returned = status == "done"
@@ -627,6 +633,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         openExternalButton.isHidden = !showNotice || webAuthnNotice == nil || webAuthnNotice == .needsPerson
         reactButton.isHidden = !isPicking
         phoneButton.isHidden = onPhone == nil || !isHandoffActive || isPicking || editing || !openExternalButton.isHidden
+        watchButton.isHidden = onMacWatch == nil || phoneButton.isHidden || sharing
         phoneButton.keyEquivalent = sharing ? "\u{1b}" : ""
         phoneButton.keyEquivalentModifierMask = []
         openLinkButton.isHidden = isPicking || (!active && !isBrowsing) || editing
@@ -780,6 +787,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     @objc private func handlePhoneClick() {
         guard !phoneButton.isHidden else { return }
         onPhone?()
+    }
+
+    @objc private func handleWatchClick() {
+        guard !watchButton.isHidden else { return }
+        onMacWatch?()
     }
 
     @objc private func handleLinkOpenClick() {

@@ -437,6 +437,40 @@ final class PhonePageTests: ProbeTestCase {
             _ = try await page.capture()
             XCTFail("Shared a page containing a password control")
         } catch {}
+        page.stop()
+
+        // A Mac viewer can request a picture, but cannot reuse either the
+        // phone's input path or its still-image API. Losing foreground
+        // permission stops the next read even when the URL has not changed.
+        _ = try await view.evaluateJavaScript("document.body.textContent='Weekly report'")
+        @MainActor final class Selection {
+            var foreground = true
+        }
+        let selected = Selection()
+        let watch = PhoneWebPage(view: view, document: document, origin: origin, localWatch: { selected.foreground })
+        defer { watch.stop() }
+        try await watch.begin()
+        let image = try await watch.watchPicture()
+        XCTAssertGreaterThan(image.width, 0)
+        do {
+            try await watch.apply(.scroll(fraction: 0.5, revision: 1), to: second)
+            XCTFail("A watch dispatched input through the phone path")
+        } catch TabLinkError.unauthorized {}
+        do {
+            _ = try await watch.capture()
+            XCTFail("A watch acquired a reusable phone picture")
+        } catch TabLinkError.unauthorized {}
+        _ = try await view.evaluateJavaScript("document.body.innerHTML='<input type=password>'")
+        do {
+            _ = try await watch.watchPicture()
+            XCTFail("A watch shared a sensitive document")
+        } catch PhoneWebPage.Failure.unsupported {}
+        _ = try await view.evaluateJavaScript("document.body.textContent='New report'")
+        selected.foreground = false
+        do {
+            _ = try await watch.watchPicture()
+            XCTFail("A watch survived losing the approved viewer")
+        } catch TabLinkError.unavailable {}
     }
 }
 #endif

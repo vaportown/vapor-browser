@@ -21,6 +21,13 @@ package struct PhoneServices {
     let listen: (@escaping PhoneSocket.Receive) throws -> PhoneSocket
     // The production pairing path offers only the existing stills session.
     var watch: BrowserWatchOffer?
+    var mac: (any BrowserWatchMacService)?
+    var isWatch: Bool { watch != nil || mac != nil }
+
+    package func stopWatch() {
+        watch?.stopped()
+        mac?.close()
+    }
 
     package static let live = PhoneServices(registration: {
         let identity = try PhoneIdentity.load()
@@ -42,6 +49,10 @@ package final class PhoneSharing: NSObject {
     package static func isOffering(_ handoff: UUID, in window: NSWindow) -> Bool {
         guard let current, current.window === window, current.handoff == handoff,
               !current.stopping else { return false }
+        if let mac = current.services.mac {
+            return mac.ready && current.focus != nil && current.valid
+                && current.owner() == mac.page && current.watch?.valid() != false
+        }
         return current.watch?.valid() == true || current.channel?.hasOffer == true
     }
     private let handoff: UUID
@@ -61,6 +72,8 @@ package final class PhoneSharing: NSObject {
     private var channel: PhoneExchange?
     private var page: PhoneWebPage?
     private var watch: BrowserWatchHold?
+    private var focus: BrowserWatchFocus?
+    private var receiver: NSRunningApplication?
     private var monitor: Any?
     private var timer: Task<Void, Never>?
     private var origin: String?
@@ -90,17 +103,17 @@ package final class PhoneSharing: NSObject {
         if let active = current {
             // A viewer request cannot displace a local review or an approved
             // session. Only a local action can take over the current window.
-            if let request = services.watch { request.stopped(); return }
+            if services.isWatch { services.stopWatch(); return }
             active.stop()
             if active.window === window || current != nil { return }
         }
         guard matches(), !view.isLoading, window.isVisible, !window.isMiniaturized, window.attachedSheet == nil else {
-            if let request = services.watch { request.stopped(); return }
+            if services.isWatch { services.stopWatch(); return }
             footer.showPhoneMessage("Wait for the tab to finish loading, then choose iPhone.")
             return
         }
-        if let request = services.watch, owner() != request.selection.page {
-            request.stopped()
+        if let page = services.watch?.selection.page ?? services.mac?.page, owner() != page {
+            services.stopWatch()
             return
         }
         let controller = PhoneSharing(handoff: handoff, window: window, view: view, document: document,
@@ -119,7 +132,7 @@ package final class PhoneSharing: NSObject {
 
     package static func allowsNavigation(from window: NSWindow, to url: URL?) -> Bool {
         guard let active = current, !active.stopping, active.window === window, let origin = active.origin,
-              active.services.watch == nil, active.page != nil, PhoneOffer.origin(of: url) == origin else {
+              !active.services.isWatch, active.page != nil, PhoneOffer.origin(of: url) == origin else {
             interrupted(in: window)
             return false
         }
@@ -128,12 +141,12 @@ package final class PhoneSharing: NSObject {
 
     package static func loading(_ loading: Bool, in window: NSWindow) {
         guard let active = current, active.window === window else { return }
-        guard active.services.watch == nil, let page = active.page else { active.stop(); return }
+        guard !active.services.isWatch, let page = active.page else { active.stop(); return }
         if loading { page.navigationStarted() } else { page.navigationFinished() }
     }
 
     package static func documentChanged(in window: NSWindow) {
-        guard let active = current, active.window === window, active.services.watch != nil else { return }
+        guard let active = current, active.window === window, active.services.isWatch else { return }
         active.stop()
     }
 
@@ -145,12 +158,18 @@ package final class PhoneSharing: NSObject {
     private var valid: Bool {
         Self.current === self && !stopping && matches() && window.isVisible && !window.isMiniaturized
             && view.window === window && (page != nil || !view.isLoading) && !Task.isCancelled
-            && (page == nil || window.occlusionState.contains(.visible))
+            && (page == nil || window.occlusionState.contains(.visible) || canReadOnMac)
+            && (focus == nil || validMacWindow)
             && (origin == nil || PhoneOffer.origin(of: view.url) == origin)
     }
 
     private func start() async {
         guard valid else { stop(); return }
+        if let mac = services.mac {
+            do { try await reviewMac(mac) }
+            catch { stop("Couldn’t watch this tab in Vapor. Keep both windows open and try again.") }
+            return
+        }
         let identity: PhoneServices.Registration
         do {
             identity = try services.registration()
@@ -210,11 +229,8 @@ package final class PhoneSharing: NSObject {
         }
     }
 
-    private func reviewWatch(_ request: BrowserWatchOffer, identity: PhoneServices.Registration) async throws {
-        let selected = request.selection
-        guard selected.page.handoff == handoff, owner() == selected.page,
-              let viewer = identity.watchViewer, viewer == selected.viewer, viewer.peer == identity.host.peer,
-              request.current() == selected,
+    private func prepareReview(_ page: BrowserWatchDocument) throws -> (UUID, String) {
+        guard page.handoff == handoff, owner() == page,
               let generation = document.documentID(in: view), let origin = PhoneOffer.origin(of: view.url),
               footer.onPhone != nil, !footer.phoneButton.isHidden else { throw TabLinkError.unauthorized }
         self.origin = origin
@@ -226,20 +242,86 @@ package final class PhoneSharing: NSObject {
                old.absoluteString.utf8.elementsEqual(new.absoluteString.utf8) { return }
             MainActor.assumeIsolated { self?.stop() }
         }
+        return (generation, origin)
+    }
+
+    private func reviewWatch(_ request: BrowserWatchOffer, identity: PhoneServices.Registration) async throws {
+        let selected = request.selection
+        guard let viewer = identity.watchViewer, viewer == selected.viewer, viewer.peer == identity.host.peer,
+              request.current() == selected else { throw TabLinkError.unauthorized }
+        let (generation, origin) = try prepareReview(selected.page)
         let approved = await prompt.ask(in: window, title: viewer.device.title, detail: viewer.device.detail(origin),
             accept: "Allow watching", armAfter: .milliseconds(500))
         guard approved, valid, document.documentID(in: view) == generation,
               owner() == selected.page, request.current() == selected else { stop(); return }
         try installTakeover()
         footer.showPhoneStatus(viewer.device.status(origin))
+        try await beginWatch(request, generation: generation, origin: origin, local: nil)
+    }
+
+    private var frontmost: Int32? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+
+    private var validMacWindow: Bool {
+        guard let focus, let receiver, !receiver.isTerminated,
+              !NSApp.isHidden, window.isOnActiveSpace, window.visibleFrameIntersectsScreen, window.alphaValue > 0,
+              !view.isHiddenOrHasHiddenAncestor, focus.valid(frontmost: frontmost) else { return false }
+        return !focus.verified || (receiver.isActive && !receiver.isHidden)
+    }
+
+    private var canReadOnMac: Bool {
+        validMacWindow && focus?.canRead(frontmost: frontmost) == true
+    }
+
+    /// Browser initiates consent while this exact document is visible. The
+    /// Mac viewer has one minute to request it from its own foreground panel.
+    private func reviewMac(_ mac: any BrowserWatchMacService) async throws {
+        guard services.watch == nil, NSApp.isActive, window.isKeyWindow,
+              window.occlusionState.contains(.visible) else { throw TabLinkError.unauthorized }
+        let (generation, origin) = try prepareReview(mac.page)
+        let process = try await mac.receiver()
+        guard valid, NSApp.isActive, window.isKeyWindow, window.occlusionState.contains(.visible),
+              document.documentID(in: view) == generation, owner() == mac.page,
+              let app = NSRunningApplication(processIdentifier: process.pid), !app.isTerminated
+        else { throw TabLinkError.expired }
+        receiver = app
+        let approved = await prompt.ask(in: window, title: "Watch in Vapor on this Mac?",
+            detail: "Vapor can show \(origin) for up to two minutes. It can’t tap, scroll, or type. "
+                + "Switch to Vapor, choose Watch within a minute and verify it’s you. "
+                + "Choose Stop sharing or switch to another app to stop.",
+            accept: "Allow watching", armAfter: .milliseconds(500))
+        guard approved, valid, NSApp.isActive, window.occlusionState.contains(.visible),
+              document.documentID(in: view) == generation, owner() == mac.page, !app.isTerminated
+        else { stop(); return }
+        try installTakeover()
+        let transfer = BrowserWatchFocus(source: getpid(), receiver: process)
+        focus = transfer
+        footer.showPhoneStatus("Waiting for Vapor · \(origin)")
         window.contentView?.layoutSubtreeIfNeeded()
-        let page = PhoneWebPage(view: view, document: document, origin: origin)
+        guard validMacWindow else { throw TabLinkError.expired }
+        let (connected, request) = try await mac.wait()
+        let until = ContinuousClock.now + .seconds(2)
+        while !transfer.verified && valid && .now < until { try await Task.sleep(for: .milliseconds(10)) }
+        guard valid, transfer.claim(connected, frontmost: frontmost), canReadOnMac,
+              request.selection.viewer.device == .mac, request.selection.page == mac.page,
+              document.documentID(in: view) == generation, owner() == mac.page,
+              request.current() == request.selection else { throw TabLinkError.unauthorized }
+        footer.showPhoneStatus("Read-only in Vapor · \(origin)")
+        try await beginWatch(request, generation: generation, origin: origin, local: { [weak self] in
+            self?.canReadOnMac == true
+        })
+    }
+
+    private func beginWatch(_ request: BrowserWatchOffer, generation: UUID, origin: String,
+                            local: (@MainActor () -> Bool)?) async throws {
+        let selected = request.selection
+        window.contentView?.layoutSubtreeIfNeeded()
+        let page = PhoneWebPage(view: view, document: document, origin: origin, localWatch: local)
         self.page = page
         let size = view.bounds.size, scale = window.backingScaleFactor
         try await page.begin()
         let hold = BrowserWatchHold(selection: selected, origin: origin, current: { [weak self] in
             guard let self else { return false }
-            return valid && !view.isLoading && document.documentID(in: view) == generation
+            return valid && local?() != false && !view.isLoading && document.documentID(in: view) == generation
                 && view.bounds.size == size && window.backingScaleFactor == scale && window.attachedSheet == nil
                 && !footer.phoneButton.isHidden && footer.onPhone != nil
                 && owner() == selected.page && request.current() == selected
@@ -345,8 +427,16 @@ package final class PhoneSharing: NSObject {
                      NSWindow.willStartLiveResizeNotification, NSWindow.didChangeScreenNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(interrupt), name: name, object: window)
         }
-        for name in [NSApplication.willHideNotification, NSApplication.willResignActiveNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(interrupt), name: name, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(interrupt),
+                                               name: NSApplication.willHideNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(leaving),
+                                               name: NSApplication.willResignActiveNotification, object: nil)
+        if services.mac != nil {
+            let center = NSWorkspace.shared.notificationCenter
+            center.addObserver(self, selector: #selector(activated), name: NSWorkspace.didActivateApplicationNotification,
+                               object: nil)
+            center.addObserver(self, selector: #selector(interrupt), name: NSWorkspace.activeSpaceDidChangeNotification,
+                               object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(visibilityChanged),
                                                name: NSWindow.didChangeOcclusionStateNotification, object: window)
@@ -380,20 +470,39 @@ package final class PhoneSharing: NSObject {
 
     @objc private func interrupt(_ note: Notification) { stop() }
 
+    @objc private func leaving(_ note: Notification) {
+        guard let focus, focus.leaving() else { stop(); return }
+    }
+
+    @objc private func activated(_ note: Notification) {
+        guard let focus else { return }
+        guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              focus.activate(app.processIdentifier) else { stop(); return }
+        let process = focus.receiver
+        Task { [weak self] in
+            let verified = await Task.detached { process.verify() }.value
+            guard let self, self.focus === focus else { return }
+            if !focus.checked(verified ? process.identity : nil, frontmost: self.frontmost) { self.stop() }
+        }
+    }
+
     @objc private func visibilityChanged(_ note: Notification) {
-        if page != nil && !window.occlusionState.contains(.visible) { stop() }
+        if page != nil && !window.occlusionState.contains(.visible) && !canReadOnMac { stop() }
     }
 
     private func stop(_ message: String? = nil) {
         guard Self.current === self, !stopping else { return }
         stopping = true
-        if let request = services.watch {
+        if services.isWatch {
+            focus?.end()
+            focus = nil
+            receiver = nil
             route?.invalidate()
             route = nil
             document.onReplacement = nil
             watch?.invalidate()
             watch = nil
-            request.stopped()
+            services.stopWatch()
         }
         timer?.cancel()
         NotificationCenter.default.removeObserver(self)

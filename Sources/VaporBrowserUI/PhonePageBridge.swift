@@ -60,8 +60,9 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
         channel.receive(id: id, value: value, replyHandler: replyHandler)
     }
 
-    func begin(_ sender: WKWebView, key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
-        try await channel.begin(key: key, origin: origin) {
+    func begin(_ sender: WKWebView, key: String, origin: String, localWatch: Bool = false,
+               validate: () throws -> Void) async throws -> Bool {
+        try await channel.begin(key: key, origin: origin, localWatch: localWatch) {
             try validate()
             guard sender === view else { throw TabLinkError.unavailable }
         }
@@ -78,6 +79,7 @@ final class PhoneDocumentChannel {
     private var timeout: Task<Void, Never>?
     static let inputLifetime: TimeInterval = 0.75
     private var inputDispatched = false
+    private var watchOnly = false
     private var release: (() -> Void)?
 
     func connected(_ reply: @escaping Reply) {
@@ -156,7 +158,7 @@ final class PhoneDocumentChannel {
         finish?()
     }
 
-    func begin(key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
+    func begin(key: String, origin: String, localWatch: Bool = false, validate: () throws -> Void) async throws -> Bool {
         // The document-end message or a preceding stop can be one IPC turn behind the load.
         let deadline = ContinuousClock.now.advanced(by: .seconds(1))
         while session == nil && next == nil && ContinuousClock.now < deadline {
@@ -165,10 +167,16 @@ final class PhoneDocumentChannel {
         try validate()
         guard session == nil, next != nil else { throw TabLinkError.unavailable }
         session = key
-        return try await call("begin", key: key, arguments: ["origin": origin]) == "ok"
+        watchOnly = localWatch
+        return try await dispatch(localWatch ? "watch" : "begin", key: key, arguments: ["origin": origin]) == "ok"
     }
 
     func call(_ operation: String, key: String, arguments: [String: Any] = [:]) async throws -> String {
+        guard !watchOnly || operation == "stamp" else { throw TabLinkError.unauthorized }
+        return try await dispatch(operation, key: key, arguments: arguments)
+    }
+
+    private func dispatch(_ operation: String, key: String, arguments: [String: Any]) async throws -> String {
         try Task.checkCancellation()
         guard key == session, next != nil, request == nil else { throw TabLinkError.unavailable }
         var body = arguments

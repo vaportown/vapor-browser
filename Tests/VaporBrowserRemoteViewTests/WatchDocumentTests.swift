@@ -59,7 +59,7 @@ final class WatchDocumentTests: XCTestCase {
         return (socket, right)
     }
 
-    private static func patch(_ white: Bool) throws -> CGImage {
+    static func patch(_ white: Bool) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: 320, height: 192, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(gray: white ? 1 : 0, alpha: 1)

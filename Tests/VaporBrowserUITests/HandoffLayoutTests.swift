@@ -260,6 +260,33 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         try activate(footer.phoneButton)
         XCTAssertEqual(stops, 2)
         XCTAssertTrue(footer.allowsNavigation)
+
+        XCTAssertTrue(footer.watchButton.isHidden)
+        footer.onMacWatch = { [weak footer] in footer?.showPhoneStatus("Waiting for Vapor · " + origin) }
+        content.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.watchButton.isHidden)
+        XCTAssertEqual(footer.phoneButton.title, "iPhone")
+        XCTAssertTrue(footer.watchButton.keyEquivalent.isEmpty)
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        try captureFooter(footer, name: "footer-watch-choice-560.png")
+        try activate(footer.watchButton)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertTrue(footer.watchButton.isHidden)
+        XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
+        XCTAssertEqual(footer.phoneButton.keyEquivalent, "\u{1b}")
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        try captureFooter(footer, name: "footer-watch-waiting-560.png")
+        footer.showPhoneStatus("Read-only in Vapor · " + origin)
+        content.layoutSubtreeIfNeeded()
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        try captureFooter(footer, name: "footer-watch-local-560.png")
+        try activate(footer.phoneButton)
+        XCTAssertEqual(stops, 3)
+        XCTAssertFalse(footer.watchButton.isHidden)
+        XCTAssertTrue(footer.allowsNavigation)
     }
 
     @MainActor

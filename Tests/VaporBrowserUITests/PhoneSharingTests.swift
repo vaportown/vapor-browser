@@ -123,6 +123,34 @@ final class PhoneSharingTests: XCTestCase {
     }
 
     /// spec[verify view.remote.input-confined]
+    @MainActor func testLocalWatchCannotDispatchInputOrRebindThePage() async throws {
+        let doc = Document()
+        let channel = doc.channel
+        defer { channel.disconnect() }
+        channel.connected(doc.record)
+        doc.onCommand = { [weak doc] op, id in
+            doc?.answer(id.uuidString, op == "stop" ? "stopped" : "ok")
+        }
+        let accepted = try await channel.begin(key: "viewer", origin: "https://site.example", localWatch: true) {}
+        XCTAssertTrue(accepted)
+        let stamp = try await channel.call("stamp", key: "viewer")
+        XCTAssertEqual(stamp, "ok")
+        for operation in ["apply", "begin", "watch", "other"] {
+            do {
+                _ = try await channel.call(operation, key: "viewer")
+                XCTFail("A read-only watch dispatched \(operation)")
+            } catch TabLinkError.unauthorized {}
+        }
+        channel.stop("viewer")
+        XCTAssertEqual(doc.commands, ["watch", "stamp", "stop"])
+        try await doc.open("phone")
+        doc.onCommand = { [weak doc] _, id in doc?.answer(id.uuidString, "ok") }
+        let input = try await channel.call("apply", key: "phone")
+        XCTAssertEqual(input, "ok")
+        XCTAssertEqual(doc.commands, ["watch", "stamp", "stop", "begin", "apply"])
+    }
+
+    /// spec[verify view.remote.input-confined]
     @MainActor func testLateDocumentReplyCanOnlyCleanUpBeforeAFreshOffer() async throws {
         let doc = Document()
         let channel = doc.channel

@@ -23,8 +23,10 @@ final class PhoneWebPage {
     private var size: CGSize?
     private var scale: CGFloat?
     private var closed = false
+    private let localWatch: (@MainActor () -> Bool)?
 
-    init(view: WKWebView, document: PhonePageBridge, origin: String) {
+    init(view: WKWebView, document: PhonePageBridge, origin: String, localWatch: (@MainActor () -> Bool)? = nil) {
+        self.localWatch = localWatch
         self.document = document
         self.view = view
         self.origin = origin
@@ -50,7 +52,7 @@ final class PhoneWebPage {
 
     private func bind() async throws {
         let token = session
-        let installed = try await document.begin(view, key: token, origin: origin) {
+        let installed = try await document.begin(view, key: token, origin: origin, localWatch: localWatch != nil) {
             try self.check()
             guard token == self.session else { throw TabLinkError.expired }
         }
@@ -60,11 +62,14 @@ final class PhoneWebPage {
     }
 
     private func check() throws {
-        guard !closed, !Task.isCancelled, !view.isLoading, !view.isHiddenOrHasHiddenAncestor,
+        // The original Browser window can be covered by the authenticated
+        // foreground viewer. A hidden, off-Space or minimized source never qualifies.
+        guard localWatch?() != false, !closed, !Task.isCancelled, !view.isLoading, !view.isHiddenOrHasHiddenAncestor,
               view.cameraCaptureState == .none, view.microphoneCaptureState == .none,
               view.window?.isVisible == true, view.window?.isMiniaturized == false,
               let window = view.window, window.attachedSheet == nil, window.screen != nil, window.alphaValue > 0,
-              window.occlusionState.contains(.visible), window.visibleFrameIntersectsScreen,
+              (window.occlusionState.contains(.visible) || (localWatch != nil && window.isOnActiveSpace && !NSApp.isHidden)),
+              window.visibleFrameIntersectsScreen,
               view.bounds.width > 0, view.bounds.height > 0,
               size == nil || size == view.bounds.size,
               scale == nil || scale == window.backingScaleFactor,
@@ -80,6 +85,7 @@ final class PhoneWebPage {
     }
 
     func capture() async throws -> PhonePicture? {
+        guard localWatch == nil else { throw TabLinkError.unauthorized }
         guard let result = try await stablePicture() else { return nil }
         let data = try await PhonePicture.jpeg(result.image)
         guard result.token == session else { return nil }
@@ -130,6 +136,7 @@ final class PhoneWebPage {
     }
 
     func apply(_ command: TabCommand, to picture: PhonePicture) async throws {
+        guard localWatch == nil else { throw TabLinkError.unauthorized }
         guard !loading, bound, picture.stamp.hasPrefix(session + "/") else { return }
         try check()
         let token = session
@@ -172,7 +179,7 @@ final class PhoneWebPage {
     static let script = #"""
     (() => {
         if (location.protocol !== "https:") return;
-        const bind = (session, origin) => {
+        const bind = (session, origin, localWatch) => {
             const doc = document;
             if (location.origin !== origin || !doc.body ||
                 !['text/html', 'application/xhtml+xml'].includes(doc.contentType)) return null;
@@ -186,7 +193,8 @@ final class PhoneWebPage {
             const observer = new MutationObserver(() => { ++version });
             const stamp = token => {
                 if (token !== session || doc !== document ||
-                    location.origin !== origin || doc.visibilityState !== "visible" ||
+                    location.origin !== origin ||
+                    (doc.visibilityState !== "visible" && !(localWatch && doc.visibilityState === "hidden")) ||
                     doc.querySelector(sensitive) || doc.fullscreenElement || doc.pictureInPictureElement) return null;
                 if (address !== location.href) { address = location.href; ++version; }
                 if (observer.takeRecords().length) ++version;
@@ -197,6 +205,7 @@ final class PhoneWebPage {
             return {
                 stamp,
                 apply(token, expected, x, y, scroll, expiry) {
+                    if (localWatch) return false;
                     if (Date.now() >= expiry || stamp(token) !== expected) return true;
                     if (scroll) {
                         if (!Number.isFinite(scroll) || Math.abs(scroll) > 1) return false;
@@ -239,8 +248,8 @@ final class PhoneWebPage {
                     if (op === "stop") {
                         stop();
                         value = "stopped";
-                    } else if (op === "begin" && !page) {
-                        page = bind(session, command.origin);
+                    } else if ((op === "begin" || op === "watch") && !page) {
+                        page = bind(session, command.origin, op === "watch");
                         if (page) value = "ok";
                     } else if (op === "stamp" && page) {
                         value = page.stamp(session) ?? "unsupported";
@@ -260,7 +269,7 @@ final class PhoneWebPage {
     """#
 }
 
-private extension NSWindow {
+extension NSWindow {
     var visibleFrameIntersectsScreen: Bool {
         guard let screen else { return false }
         let visible = frame.intersection(screen.visibleFrame)
