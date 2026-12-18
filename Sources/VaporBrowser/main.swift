@@ -11,7 +11,11 @@ import VaporBrowserUI
 import WebKit
 
 private let appVersion = VaporBrowserVersion.current
+#if VAPOR_BROWSER_PRIVATE_WATCH
+private let privateUpdatePolicy = "Private Watch builds do not check for updates."
+#else
 private let pendingDesktopRelaunchVersionKey = "PendingDesktopRelaunchVersion"
+#endif
 private let defaultDaemonURL = ProcessInfo.processInfo.environment["VAPOR_BROWSER_URL"]
     ?? "http://\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"
 
@@ -197,15 +201,19 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        #if !VAPOR_BROWSER_PRIVATE_WATCH
         if !opensDesktopOnLaunch, isInstalledServiceBinary(), consumeUpdateRelaunch() { return false }
+        #endif
         showDesktop()
         return false
     }
 
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.last(where: DesktopBrowserWindowController.accepts) else { return }
         if desktop().open(url) { showDesktop() }
     }
+    #endif
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         opensDesktopOnLaunch
@@ -215,7 +223,9 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         let browser = desktop()
         browser.show()
+        #if !VAPOR_BROWSER_PRIVATE_WATCH
         AppTelemetry.showDesktopNoticeIfNeeded { text, onSeen in browser.showNotice(text, onSeen: onSeen) }
+        #endif
     }
 
     private func desktop() -> DesktopBrowserWindowController {
@@ -263,12 +273,14 @@ private func runDesktopBrowser() {
     delegate.opensDesktopOnLaunch = true
     app.delegate = delegate
     installStandardMenus()
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     AppTelemetry.startDaemon()
+    #endif
     app.run()
     _ = delegate
 }
 
-#if canImport(Sparkle)
+#if canImport(Sparkle) && !VAPOR_BROWSER_PRIVATE_WATCH
 /// Installs downloaded updates without dialogs. ⌘Q no longer quits the daemon, so waiting for a
 /// quit could wait forever: once an update is ready, it is installed as soon as the daemon is idle
 /// (no window in use, no handoff, nothing in flight, no recent agent activity), checked every
@@ -506,6 +518,7 @@ private func runServe(args: [String]) -> Int32 {
     app.delegate = appDelegate
     installStandardMenus()
 
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     let (updateMode, updateModeReason) = currentUpdateMode()
     #if canImport(Sparkle)
     var sparkleUpdaterController: SPUStandardUpdaterController?
@@ -541,6 +554,7 @@ private func runServe(args: [String]) -> Int32 {
         sparkleUpdaterController = controller
     }
     #endif
+    #endif
 
     let reaperPolicy = TabReaperPolicy(maxTabs: maxTabs, idleTTLMs: idleTTLMs)
     let engine = WebKitEngine(reaperPolicy: reaperPolicy)
@@ -550,12 +564,14 @@ private func runServe(args: [String]) -> Int32 {
     engine.startMemoryPressureMonitor()
 
     let dispatcher = McpDispatcher(engine: engine, permitsLocalHistory: admission.isLoopbackOnly || admission.authToken != nil)
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }
     let installedVersionAtStart = installedBundleVersion()
     #if canImport(Sparkle)
     let sparklePendingVersion: @MainActor () -> String? = { [weak updaterDelegate] in updaterDelegate?.pendingVersion }
     #else
     let sparklePendingVersion: @MainActor () -> String? = { nil }
+    #endif
     #endif
     let server = VaporHttpServer(
         host: parsed.host,
@@ -566,11 +582,18 @@ private func runServe(args: [String]) -> Int32 {
         },
         featuresProvider: {
             await MainActor.run {
+                #if VAPOR_BROWSER_PRIVATE_WATCH
+                var report = DaemonFeatures(version: appVersion, updatePending: nil, liveSessions: engine.openTabCount,
+                                            updateMode: .off, updateModeReason: privateUpdatePolicy)
+                report.features.removeAll { $0 == "idle-restart" || $0 == "telemetry" }
+                return report
+                #else
                 let installed = installedVersionProvider()
                 let pending = sparklePendingVersion()
                     ?? installed.flatMap { $0 == appVersion || $0 == installedVersionAtStart ? nil : $0 }
                 return DaemonFeatures(version: appVersion, updatePending: pending, liveSessions: engine.openTabCount,
                                       updateMode: updateMode, updateModeReason: updateModeReason)
+                #endif
             }
         },
         admission: admission
@@ -584,6 +607,7 @@ private func runServe(args: [String]) -> Int32 {
         return 1
     }
 
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     AppTelemetry.startDaemon()
     let restartWatcher = ServiceRestartWatcher(
         managedByLaunchd: ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary(),
@@ -617,6 +641,7 @@ private func runServe(args: [String]) -> Int32 {
     }
     #endif
     restartWatcher.start()
+    #endif
 
     installShutdownSignals {
         logStderr("Shutting down vapor-browser daemon...")
@@ -629,10 +654,12 @@ private func runServe(args: [String]) -> Int32 {
     }
 
     app.run()
+    #if !VAPOR_BROWSER_PRIVATE_WATCH
     _ = restartWatcher
     #if canImport(Sparkle)
     _ = sparkleUpdaterController
     _ = updaterDelegate
+    #endif
     #endif
     _ = appDelegate
     return 0
@@ -741,6 +768,7 @@ private func runMcpConfig(args: [String]) -> Int32 {
     return 0
 }
 
+#if !VAPOR_BROWSER_PRIVATE_WATCH
 private func runTelemetry(args: [String]) -> Int32 {
     let recorder = AppTelemetry.recorder
     let store = recorder.consentStore
@@ -797,6 +825,7 @@ private func runTelemetry(args: [String]) -> Int32 {
         return 1
     }
 }
+#endif
 
 private func runSetupAgents(args: [String]) -> Int32 {
     let agentArg = flagValue("--agent", in: args)?.lowercased()
@@ -2143,6 +2172,7 @@ private func executeRPC(
     }
 }
 
+#if !VAPOR_BROWSER_PRIVATE_WATCH
 // MARK: - LaunchAgent Service Management (service install | uninstall | status)
 
 private func runLaunchctl(_ arguments: [String]) -> (status: Int32, stdout: String, stderr: String) {
@@ -2520,6 +2550,11 @@ private func restoreInstalledService(_ target: String, runningVersion: String?) 
     }
 }
 
+#else
+// A private copy never owns the installed service, even under its signed identifier.
+private func isInstalledServiceBinary() -> Bool { false }
+#endif
+
 // MARK: - Main Entry Point
 
 let rawArgs = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn_") }
@@ -2536,6 +2571,9 @@ if rawArgs.isEmpty {
     )
     switch action {
     case .kickstartService:
+        #if VAPOR_BROWSER_PRIVATE_WATCH
+        exit(2)
+        #else
         let target = "gui/\(getuid())/\(LaunchAgentConfig.label)"
         NoArgumentLaunch.launchInstalled(
             updateRelaunch: consumeUpdateRelaunch(),
@@ -2543,6 +2581,7 @@ if rawArgs.isEmpty {
             restoreService: { restoreInstalledService(target, runningVersion: $0) },
             showDesktop: runDesktopBrowser
         )
+        #endif
     case .printHelp:
         printHelp()
     case .openDesktop:
@@ -2563,6 +2602,9 @@ if hasFlag(["-v", "--version"], in: [rawArgs[0]]) {
 
 let subcommand = rawArgs[0]
 let subArgs = Array(rawArgs.dropFirst())
+#if VAPOR_BROWSER_PRIVATE_WATCH
+func finishCommand(_ code: Int32) -> Never { exit(code) }
+#else
 let commandStarted = Date()
 
 /// Records the command (name only) and exits. The daemon (`serve`) and maintainer commands report nothing.
@@ -2578,13 +2620,20 @@ func finishCommand(_ code: Int32) -> Never {
 if !["serve", "mcp", "telemetry", "render-marketing"].contains(subcommand) {
     AppTelemetry.showCLINoticeIfNeeded()
 }
+#endif
 
 switch subcommand {
 case "serve":
     exit(runServe(args: subArgs))
 
+#if VAPOR_BROWSER_PRIVATE_WATCH
+case "service", "telemetry":
+    logStderr("Private Watch builds cannot manage the installed service or telemetry.")
+    finishCommand(2)
+#else
 case "service":
     finishCommand(runService(args: subArgs))
+#endif
 
 case "login":
     finishCommand(runLogin(args: subArgs))
@@ -2609,8 +2658,10 @@ case "skill":
 case "setup-agents":
     finishCommand(runSetupAgents(args: subArgs))
 
+#if !VAPOR_BROWSER_PRIVATE_WATCH
 case "telemetry":
     finishCommand(runTelemetry(args: subArgs))
+#endif
 
 case "render-marketing":
     // Maintainer command: writes README and website screenshots from the real handoff UI.
@@ -2629,6 +2680,9 @@ case "render-marketing":
     }
 
 case "check-updates":
+    #if VAPOR_BROWSER_PRIVATE_WATCH
+    print(privateUpdatePolicy)
+    #else
     let feedURL = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
         ?? "https://github.com/vaportown/vapor-browser/releases/latest/download/appcast.xml"
     print("vapor-browser v\(appVersion) (build \(VaporBrowserVersion.buildNumber))")
@@ -2657,6 +2711,7 @@ case "check-updates":
         print("Running service: v\(running) (update status unavailable)")
     }
     print("Environment variables apply only to the process that has them. To turn updates off for the service, set [update] mode = \"off\" in ~/.config/vapor/config.toml.")
+    #endif
     finishCommand(0)
 
 case "help":

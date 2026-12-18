@@ -53,6 +53,8 @@ class FenceTests(unittest.TestCase):
 
     def test_private_library_load_and_transport_fail_even_without_encoder_symbols(self):
         for marker in ('@rpath/libVaporWatchCodec.dylib', '@loader_path/../Frameworks/libVaporWatchCodec.dylib',
+                       'Private Watch builds do not check for updates.',
+                       'Private Watch builds cannot manage the installed service or telemetry.',
                        'VaporWatchTransport', 'VaporWatchPairedTransport',
                        '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free', '_vapor_watch_paired_new'):
             root = self.tree({'app': marker})

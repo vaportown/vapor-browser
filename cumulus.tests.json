@@ -3304,8 +3304,16 @@
     },
     "update-status.open-count": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "liveSessions: engine.openTabCount",
-      "after": "liveSessions: 0",
+      "before": "updatePending: pending, liveSessions: engine.openTabCount",
+      "after": "updatePending: pending, liveSessions: 0",
+      "expect": [
+        "browser.update-status"
+      ]
+    },
+    "update-status.private-open-count": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "updatePending: nil, liveSessions: engine.openTabCount",
+      "after": "updatePending: nil, liveSessions: 0",
       "expect": [
         "browser.update-status"
       ]

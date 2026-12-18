@@ -1,15 +1,15 @@
 {
   "browser.antigravity-mcp": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Google’s MCP guide places the global file at ~/.gemini/config/mcp_config.json and the workspace file at .agents/mcp_config.json under the workspace root. At e3d9845, mcp-config --agent antigravity agreed in text and JSON. AgentConfigTests verified the path and workspace note. Cumulus 0.9.1 preserved the passage keys and text. The Google lookup matched CI. Editing the URL reopened this review.",
-    "fingerprint": "fc1d59853dc8929bfbc4acababd564760de12d994e26fe954c406ee6729d0801"
+    "date": "2026-12-18",
+    "evidence": "The signed 0.13.5 Antigravity text, JSON configPath and notes matched the README and [Google’s MCP guide](https://antigravity.google/docs/mcp/). The global file is ~/.gemini/config/mcp_config.json and the workspace file is .agents/mcp_config.json. AgentConfigTests passed. Neither file was written.",
+    "fingerprint": "d4db322d877c689c9c068be646ca03d060017e807db06fbeafa699b04ff8af23"
   },
   "browser.claude-mcp": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Claude Code 2.1.345 mcp add --help reports local as the default. Anthropic’s MCP guide limits that registration to the current user and project and puts shared project settings in .mcp.json. The new scope test failed on e3d9845 and passed with the updated note. Text and JSON both printed the unchanged command and a project snippet. No registration ran. Cumulus 0.9.1 preserved the passage keys and text. The Anthropic lookup matched CI. Editing the URL reopened this review.",
-    "fingerprint": "172d9f939893e31574fcd181da606755aab158d1e718c30f090899dfbda589a9"
+    "date": "2026-12-18",
+    "evidence": "The signed 0.13.5 CLI printed claude mcp add vapor-browser -- vapor-browser mcp in text and cliCommand. The notes match claude mcp add --help and [Claude Code’s MCP guide](https://code.claude.com/docs/en/mcp). The default local scope is private to the user and project. The .mcp.json path and mcpServers snippet describe shared project configuration. AgentConfigTests passed. No registration ran.",
+    "fingerprint": "b941ebd001f4622e51daf2f849ca0e947f6350f81b7f9e8db888b3e091220947"
   },
   "browser.cli-mcp": {
     "assessment": "supported",
@@ -31,9 +31,9 @@
   },
   "browser.mcp-config": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "In the build from e3d9845 with the Claude note correction, all nine mcp-config --json entries matched their individual --agent objects. Claude Code and Antigravity printed the same snippets in text and JSON. A quoted custom binary path survived both formats. The temporary home gained no client configuration files. All five AgentConfigTests passed.",
-    "fingerprint": "2979c977ce948fcabab3952685d0af2e12509c56a803c68fa4bdc64b4d8465a6"
+    "date": "2026-12-18",
+    "evidence": "The ordinary command is unchanged in the private Watch source review. The signed 0.13.5 CLI returned nine targets in a disposable home. Every individual --agent JSON object matched the full list and each text response printed its path, command when present, snippet and notes in order. The home remained empty. All five AgentConfigTests passed.",
+    "fingerprint": "a9d04425dc6f05d19b15d5617cceb53ae0ca60ea9861b164b506949887c87a2f"
   },
   "browser.output": {
     "assessment": "supported",
@@ -103,15 +103,15 @@
   },
   "browser.update-idle": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Vapor Browser 0.12.9, build 50. UpdatePolicy disables Sparkle in an embedded copy. In the standalone service, the updater invokes install and the launchd watcher stops the server and exits only after the shared tracker reports a minute of idle samples. The 15-second sample inside a simulated busy interval postponed restart. Activity between samples went unobserved. An ordinary launch starts a missing service and leaves a running one to the idle watcher. Only a matching Sparkle relaunch waits for the version probe and finishes recovery before exit. DaemonPolicyTests and UpdatePolicyTests passed, including the version and silent restart paths.",
-    "fingerprint": "18b9e902abcdd1eaeee09b6514cc09317abc350932b714a5937531fa24ecc5a2"
+    "date": "2026-12-18",
+    "evidence": "At c58fb63d the ordinary updater and installed-service paths match 41545123. Embedded copies skip Sparkle. The standalone updater waits for a minute of idle samples before install. The launchd watcher uses the same tracker before stopping the server and exiting into a replacement. Simulated activity at 14–16 seconds postponed restart at the 15-second sample. Activity at 16–20 seconds fell between samples and restart proceeded after the idle minute. All 8 UpdatePolicyTests and 18 DaemonPolicyTests passed. The private Watch projection excludes the updater and watcher.",
+    "fingerprint": "fdc5a9959d45fdbcaa228a236e2fdfdf155ea585430e64e545c35404be60ea77"
   },
   "browser.update-status": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Replayed the 0.12.7 provider and HTTP encoder across 15 cases with 0, 1, and 16 tabs. Sparkle took precedence over a disk replacement. An unchanged startup mismatch returned null. With signed helpers on separate ports, the 0.12.7 CLI printed running versions 0.12.3 and 0.12.5. Tested 27 combinations of CLI, service, pending version, and tab count, plus six interrupted, malformed, and older service replies. Only a reported pending version appeared as an update. A health reply after an incomplete feature report gave the version and marked update status unavailable.",
-    "fingerprint": "d7622cd1d8d01fad78962f6b41e3c3e7ecaa215189e7320642947df797c2477c"
+    "date": "2026-12-18",
+    "evidence": "Replayed the features provider and HTTP encoder in both projections with 0, 1 and 16 tabs. All 30 cases passed. The ordinary provider returned null for a startup mismatch, showed a replacement and preferred a pending Sparkle version. Private Watch always returned null and off without calling either version source. The signed 0.13.5 CLI passed scripts/test-cli-output.py against service 0.0.1, showing 0.0.2 only when reported and unavailable for a health-only reply.",
+    "fingerprint": "edb7749e01487c56e5259a0f42b2dd7f50c674174312e4b31570b40e8b5e5525"
   },
   "spec.pin": {
     "assessment": "supported",

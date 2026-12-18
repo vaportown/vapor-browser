@@ -70,10 +70,26 @@ The current release workflow publishes the signed app. Never use it for a privat
 
 1. Select an immutable, reviewed main commit with passing CI. Record the exact Browser, Apple transport and SDK revisions, compiler, source hashes and archive pins. Build from protected sources with read-only permissions. Keep test peers and signing credentials off the build worker.
 2. In a protected private signing environment, accept only the approved build manifest and matching binaries. Verify their inputs and dependencies again. Use fixed signing commands with the existing Developer ID policy, hardened runtime and library validation. Sign the codec and nested helpers before the app. Verify every architecture, notarize and staple the ticket.
-3. Provide the final executable and codec digests to a second reviewer through a trusted channel. That reviewer checks the signed package below before transfer to the dedicated test Mac. Keep the ZIP restricted to the approved test devices and expire the temporary copy after testing.
+3. Provide the final executable and codec digests to a second reviewer through a trusted channel. That reviewer checks the private device package below before transfer to the dedicated test Mac. Keep the ZIP restricted to the approved test devices and expire the temporary copy after testing.
 4. Grant no release or repository write permissions. Do not create a tag, release, public artifact, Sparkle signature or appcast. A successful staging run provides evidence for release review. It cannot turn on Watch in a distribution.
 
-## Inspect a staged Developer ID build
+## Inspect a private device package
+
+Reserve a dedicated test Mac and use synthetic identities and pages only. The signed peer requires the same bundle identifier and Developer ID team as the public Browser. Never put the private copy on a Mac with an installed Browser or service. The display name must be `Private Browser Watch`. Keep personal sign-ins, signing credentials and release access off the test Mac.
+
+Private Watch builds omit the update controller, service manager and telemetry sender. The daemon reports updates off and has no pending update. The `check-updates` command prints the private policy without reading an appcast or contacting the installed service. The build keeps the reviewed framework and loader checks.
+
+On the review Mac, use the independently supplied values for the final signed executable and codec. The private checker requires the exact XML metadata in `expected_metadata` from `scripts/check-private-watch-stage.py`, serialized with Python's `plistlib.dumps` and sorted keys. It rejects URL registrations, additional services and update feeds. It checks the same program inventory, ticket, signatures and linkage as the release checker.
+
+```sh
+python3 -IB scripts/check-private-watch-stage.py "$STAGE/VaporBrowser.app" \
+  --version "$VERSION" --build "$BUILD" \
+  --app-digest "$REVIEWED_BROWSER_SHA256" --codec-digest "$REVIEWED_CODEC_SHA256"
+```
+
+This inspection cannot create a signed package or authorize its distribution. The disposable lab bundle and the public release must both fail it. Exercise these refusals without a signer or device using `python3 -IB scripts/test-staged-watch.py`.
+
+## Inspect a staged release candidate
 
 Use an isolated, read-only copy of `VaporBrowser.app` from the reviewed archive on a Mac with full Xcode and Python 3.11 or newer. Supply the version, build number, and two SHA-256 digests from an independent review. The digests cover the final signed executable and signed codec bytes. Do not derive them from the copy under inspection.
 

@@ -70,6 +70,9 @@ PRODUCT_SUFFIXES = ('.swift', '.c', '.h', '.m', '.mm', '.cpp', '.js', '.json', '
 # library has not been copied into the bundle or Swift symbols were stripped.
 PRIVATE_WATCH_MARKERS = (b'VaporWatchCodec', b'VaporWatchTransport', b'VaporWatchPairedTransport',
                          b'_vapor_watch_new', b'_vapor_watch_step', b'_vapor_watch_free', b'_vapor_watch_paired_new')
+# A command-line Swift flag can change startup even without the codec modules.
+PRIVATE_POLICY = (b'Private Watch builds do not check for updates.',
+                  b'Private Watch builds cannot manage the installed service or telemetry.')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
                   b'RemoteViewApplication', b'town.vapor.view', b'townVaporView',
                   # Selectors and functions of the capabilities above.
@@ -79,7 +82,7 @@ BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFr
                   b'VTCompressionSessionCreate', b'VTCompressionSessionEncodeFrame',
                   # Key-value coding of the private switch resolves either spelling.
                   b'windowOcclusionDetectionEnabled', b'WindowOcclusionDetectionEnabled',
-                  b'CGEventPost', b'CGEventTapCreate', b'addGlobalMonitorForEventsMatchingMask', b'AXUIElementPostKeyboardEvent') + PRIVATE_WATCH_MARKERS
+                  b'CGEventPost', b'CGEventTapCreate', b'addGlobalMonitorForEventsMatchingMask', b'AXUIElementPostKeyboardEvent') + PRIVATE_WATCH_MARKERS + PRIVATE_POLICY
 
 
 def package_errors(package):

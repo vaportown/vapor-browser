@@ -160,10 +160,14 @@ def verify_program(contents, name, identifier):
         require(not CODEC['FENCE']['binary_errors'](program), 'Unexpected helper capability')
 
 
-def verify_linkage(app, codec):
+def verify_linkage(app, codec, *, private):
     run = CODEC['run']
     CODEC['verify_codec'](codec)
-    CODEC['verify_binary'](app, {'VaporWatchCodec', *PAIR['WATCH']})
+    markers = {'VaporWatchCodec', *PAIR['WATCH']}
+    if private:
+        markers.update(message.decode() for message in CODEC['PRIVATE_POLICY'])
+        CODEC['private_runtime'](app)
+    CODEC['verify_binary'](app, markers)
     dependencies = CODEC['libraries'](app)
     CODEC['check_loader'](dependencies)
     CODEC['check_lines']('paired Browser libraries', dependencies, PAIR['APP_LINKS'])
@@ -172,19 +176,27 @@ def verify_linkage(app, codec):
     loader(run('xcrun', 'otool', '-l', codec), library=True)
 
 
-def verify(bundle, version, build, app_digest, codec_digest):
+def pinned_contents(bundle, app_digest, codec_digest):
     contents = layout(bundle)
-    app, codec = contents / APP, contents / LIBRARY
-    digest(app, app_digest)
-    digest(codec, codec_digest)
-    metadata(plistlib.loads((contents / 'Info.plist').read_bytes()), version, build)
+    digest(contents / APP, app_digest)
+    digest(contents / LIBRARY, codec_digest)
+    return contents
+
+
+def verify_programs(bundle, contents, app_digest, codec_digest, *, private):
     signature(bundle, PAIR['APP_ID'], ['arm64'], ticket=True)
     for name, identifier in PROGRAMS.items():
         verify_program(contents, name, identifier)
-    verify_linkage(app, codec)
-    layout(bundle)
-    digest(app, app_digest)
-    digest(codec, codec_digest)
+    verify_linkage(contents / APP, contents / LIBRARY, private=private)
+    pinned_contents(bundle, app_digest, codec_digest)
+
+
+def verify(bundle, version, build, app_digest, codec_digest):
+    contents = pinned_contents(bundle, app_digest, codec_digest)
+    metadata(plistlib.loads((contents / 'Info.plist').read_bytes()), version, build)
+    program = (contents / APP).read_bytes()
+    require(not any(message in program for message in CODEC['PRIVATE_POLICY']), 'Unexpected private Watch build')
+    verify_programs(bundle, contents, app_digest, codec_digest, private=False)
 
 
 if __name__ == '__main__':
