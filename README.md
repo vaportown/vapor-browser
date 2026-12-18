@@ -167,7 +167,7 @@ Press `⌘L` to focus the omnibar and enter a URL or hostname to navigate. Press
 
 Choose **You** or **Agents** to filter sessions and search results. Scroll to read older entries. Open a session to see the pages it visited. Back returns to your place in the list. Use the arrow keys to select an entry and Return to open it. Page Down or Space scrolls forward with some overlap. Page Up scrolls back. Home and End move to the ends of the loaded list.
 
-Browser records a site icon during an eligible visit. It can use an embedded image or request a small image from the same HTTPS origin without cookies. History and suggestions read the local cache. A site initial stands in for a missing icon in History.
+Browser records a site icon during an eligible visit. It uses an icon embedded in the page, or tries the icons the page declares, best size first, then the site’s `/favicon.ico`. Each is an ordinary HTTPS image request to the site or a host the page names, the same request a browser makes for any favicon. A request to the page’s own origin carries the site’s cookies, like any image on the page. A request to another host tells that host which site you are on through the `Origin` header and carries no cookies, and Browser reads the image only when that host allows it with CORS. Browser skips an icon that a public page places on this Mac or the local network. History and suggestions read the local cache. A tile with the first letter of the site’s domain, such as Y for `news.ycombinator.com`, stands in for a missing icon.
 
 For persistent tabs opened from a linked Vapor session, History can show a verified project name and the session title. These labels stay out of agent searches. Use `--reason` to say why a page matters. Leave `--agent-session` unset to use the invoking session. A different ID adds a searchable tag without attaching the invoking session’s project or title. Each tab keeps its own visit history.
 
@@ -182,6 +182,29 @@ vapor-browser handoff status <request-id>
 Repeating an identical `handoff request` returns the same request ID (`needsYou`, `done`, `cancelled`, or `interrupted`); changing the instruction requires finishing the active request first. History is stored in local SQLite with full-text search over titles, Open Graph fields, and session reasons, plus on-device sentence embeddings when macOS provides a model. Ephemeral tabs, recognized mailbox and authentication routes, URL credentials, query strings, and fragments are excluded from indexing.
 
 In **Settings -> Cookies**, select the desktop store or any named agent profile to inspect cookies by site, vendor summary, attributes, expiry, and first-observed timestamp. Unique visits link back to their matching session, and you can delete individual cookies or full profile stores after confirmation.
+
+## Show a window when the person can see it
+
+`show` and `login` read presence before they put a window in front of you. The readings come from macOS APIs that need no permission: screen lock, display sleep, keyboard idle time, camera, microphone, Screen Sharing, and video playback.
+
+```sh
+vapor-browser presence                     # typing: typed 4s ago
+wait_token=$(vapor-browser show tab_1 --message "Approve the sign-in on your phone, then choose Return to agent" | plutil -extract waitToken raw -o - -)
+vapor-browser handoff wait tab_1 --token "$wait_token" --timeout 540
+vapor-browser windows
+vapor-browser show --hide                  # hide every agent window
+```
+
+| Presence | What `show` does |
+| --- | --- |
+| Screen locked, display asleep, or lid closed | Keeps the request open and shows the window when you return |
+| Fast user switching to another login | Keeps the request open until you switch back |
+| Typing, in another app or another Browser window | Shows the window after a 1.5-second pause. After 8 seconds without one, shows it and leaves keyboard focus where you type |
+| Camera, microphone, or macOS Screen Sharing in use | Opens the window behind other apps and bounces the Dock icon, so a sign-in page stays off a screen a meeting app may be sharing |
+| Video playing | Shows the window without taking keyboard focus and bounces the Dock icon |
+| Otherwise | Brings the window forward on the screen with the pointer, sized to fit |
+
+Click the bounced Dock icon to bring that window forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
 
 ## Save an article to Links
 
@@ -349,7 +372,7 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 30 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 33 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
@@ -367,7 +390,10 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `eval` | `browser_eval` | Evaluate a JavaScript expression inside a tab and return its JSON result. | `<tabId> <expression>` |
 | `screenshot` | `browser_screenshot` | Capture a PNG screenshot, optionally annotated with `@eN` reference badges. | `<tabId>`, `--annotate`, `--out <file>` |
 | `close` | `browser_close` | Close an open tab and release its WebKit view. | `<tabId>` |
-| `show` | `browser_show_window` | Show or hide the native window for blocking sign-in, 2FA handoff, or visual inspection. | `[tabId]`, `--wait`, `--message <text>`, `--hide` |
+| `show` | `browser_show_window` | Show a tab's native window for sign-in, 2FA, or review when presence allows, or hide agent windows. | `<tabId>`, `--wait`, `--timeout <secs>`, `--message <text>`, `--now`, `--hide` |
+| `handoff wait` | `browser_await_handoff` | Wait for the person to finish a shown window in short polls. Returns `needsYou` at the timeout. | `<tabId>`, `--timeout <secs>` |
+| `presence` | `browser_presence` | Report whether the person is away, idle, typing, watching video, or on a call, with the readings. | `--json` |
+| `windows` | `browser_windows` | List agent windows that are visible, minimized, or waiting to be shown. | none |
 | `handoff request` / `status` | `browser_request_handoff` / `browser_handoff_status` | Start a reconnectable persistent-profile handoff and poll its durable status. | `<tabId> --message <text>` / `<request-id>` |
 | `pick` | `browser_pick` | Ask the person to point to an element on this Mac. Wait for a confirmed selector or cancellation. | `<tabId> --message <question>` |
 | `context` | `browser_context` | Find the live tabs for this Vapor session or resolve a reference from a prompt. Use the local CLI or stdio from the session. | `[id]` |
@@ -521,7 +547,7 @@ Headless browsers start unauthenticated or lock one persistent Chrome profile to
 
 ### Does Vapor Browser work as a browser automation MCP server?
 
-Yes. Vapor Browser exposes 30 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
+Yes. Vapor Browser exposes 33 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
 
 ### How does snapshot-epoch clicking prevent stale agent clicks?
 

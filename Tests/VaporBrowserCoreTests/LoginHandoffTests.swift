@@ -11,24 +11,63 @@ final class LoginHandoffTests: XCTestCase {
                  "url": .string("https://example.invalid/account"), "title": .string("Signed in")])
     }
 
+    private func shown(tabId: String = "tab_7", mode: PresentationOutcome.Mode = .shown) -> Result<DaemonResult, Error> {
+        let reply = PresentReply(message: "Shown window for \(tabId) (profile: work)", tabId: tabId, profile: "work",
+                                 presentation: PresentationOutcome(mode: mode), waitToken: "TOKEN")
+        return .success(.success(try! JSONValue.fromEncodable(reply)))
+    }
+
     func testLoginUsesPersistentHostAndPreservesCompletionStatuses() throws {
         for status in ["done", "cancelled"] {
             var commands: [DaemonCommand] = []
             var timeouts: [TimeInterval] = []
             let expected = completed(status)
-            let result = LoginHandoff.run(profile: "work", url: "https://example.invalid/login", message: "Sign in") { command, timeout in
+            let result = LoginHandoff.run(profile: "work", url: "https://example.invalid/login", message: "Sign in", sleep: { _ in }) { command, timeout in
                 commands.append(command)
                 timeouts.append(timeout)
-                if commands.count == 1 { return .success(.success(.object(["tabId": .string("tab_7")]))) }
-                return .success(.success(expected))
+                switch commands.count {
+                case 1: return .success(.success(.object(["tabId": .string("tab_7")])))
+                case 2: return self.shown()
+                case 3: return .success(.success(.object(["status": .string("needsYou"), "tabId": .string("tab_7"), "url": .string(""), "title": .string("")])))
+                default: return .success(.success(expected))
+                }
             }
             XCTAssertEqual(try result.get(), expected)
             XCTAssertEqual(commands, [
                 .openTab(url: "https://example.invalid/login", profile: "work", ephemeral: false, keepOpenOnTimeout: true),
-                .showWindow(tabId: "tab_7", visible: true, message: "Sign in", wait: true),
+                .presentWindow(tabId: "tab_7", message: "Sign in", claim: true, now: false),
+                .awaitHandoff(tabId: "tab_7", token: "TOKEN", timeoutSecs: 25),
+                .awaitHandoff(tabId: "tab_7", token: "TOKEN", timeoutSecs: 25),
             ])
-            XCTAssertEqual(timeouts, [30, 3600])
+            XCTAssertEqual(timeouts, [30, 30, 40, 40], "No single request holds a connection for the whole wait")
         }
+    }
+
+    func testLoginReportsADeferredWindowAndHonorsNow() throws {
+        var commands: [DaemonCommand] = []
+        var reports: [PresentationOutcome.Mode] = []
+        let result = LoginHandoff.run(profile: "work", url: "about:blank", message: "Review", now: true, sleep: { _ in },
+                                      report: { reports.append($0.mode) }) { command, _ in
+            commands.append(command)
+            if case .openTab = command { return .success(.success(.object(["tabId": .string("tab_7")]))) }
+            if case .presentWindow = command { return self.shown(mode: .waitingForReturn) }
+            return .success(.success(self.completed("done")))
+        }
+        XCTAssertEqual(try result.get(), completed("done"))
+        XCTAssertEqual(commands[1], .presentWindow(tabId: "tab_7", message: "Review", claim: true, now: true))
+        XCTAssertEqual(reports, [.waitingForReturn])
+    }
+
+    func testLoginFallsBackToTheLongWaitOnAnOlderDaemon() throws {
+        var commands: [DaemonCommand] = []
+        let result = LoginHandoff.run(profile: "work", url: "about:blank", message: "Review", sleep: { _ in }) { command, _ in
+            commands.append(command)
+            if case .openTab = command { return .success(.success(.object(["tabId": .string("tab_7")]))) }
+            if case .presentWindow = command { return .success(.failure("Invalid DaemonCommand JSON: unknown key")) }
+            return .success(.success(self.completed("done")))
+        }
+        XCTAssertEqual(try result.get(), completed("done"))
+        XCTAssertEqual(commands.last, .showWindow(tabId: "tab_7", visible: true, message: "Review", wait: true))
     }
 
     func testMissingDaemonOffersRecoveryAndAStartedHostCanBeRetried() throws {
@@ -50,6 +89,7 @@ final class LoginHandoffTests: XCTestCase {
                 return .success(.success(.object(["tabId": .string("tab_7")])))
             }
             XCTAssertTrue(started)
+            if case .presentWindow = command { return self.shown() }
             return .success(.success(expected))
         }
         XCTAssertEqual(try retry.get(), expected)
@@ -68,9 +108,15 @@ final class LoginHandoffTests: XCTestCase {
     func testHandoffResponseMustBelongToTheOpenedTab() {
         let result = LoginHandoff.run(profile: "work", url: "about:blank", message: "Review") { command, _ in
             if case .openTab = command { return .success(.success(.object(["tabId": .string("tab_7")]))) }
+            if case .presentWindow = command { return self.shown() }
             return .success(.success(self.completed("done", tabId: "other-tab")))
         }
         XCTAssertEqual(result, .failure(.invalidResponse))
+        let shownElsewhere = LoginHandoff.run(profile: "work", url: "about:blank", message: "Review") { command, _ in
+            if case .openTab = command { return .success(.success(.object(["tabId": .string("tab_7")]))) }
+            return self.shown(tabId: "other-tab")
+        }
+        XCTAssertEqual(shownElsewhere, .failure(.invalidResponse))
     }
 
     func testResolveTargetsRoutesDaemonEndpointAndPreservesLegacyLoginURLFlag() {

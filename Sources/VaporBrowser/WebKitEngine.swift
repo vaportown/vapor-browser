@@ -511,6 +511,12 @@ final class TabHandle {
     }
     var workflowCancelled = false
     var handoffPresented = false
+    /// How the latest handoff was put in front of the person, or why it waits.
+    var presentation: PresentationOutcome?
+    /// Identifies the latest handoff for `awaitHandoff`, so a reused tab ID cannot answer for it.
+    var presentationToken: String?
+    /// The outcome of the handoff that `presentationToken` names, kept after the person browses on.
+    var presentationResult: HandoffResult?
     let historySession: HistorySession?
     var requestID: String?
     var previousReceipt: DurableHandoffReceipt?
@@ -584,6 +590,7 @@ final class TabHandle {
         config.websiteDataStore = dataStore
         config.userContentController = userContentController
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.applicationNameForUserAgent = BrowserUserAgent.applicationName()
 
         let webView = WKWebView(frame: rect, configuration: config)
 
@@ -1395,10 +1402,11 @@ public final class WebKitEngine: SessionBrowserEngine {
             let handle = try requireTabHandle(tabId: tabId)
             return try await withActiveTab(handle) {
                 if visible {
-                    try presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
-                    return "Shown window for \(handle.tabId) (profile: \(handle.profile))"
+                    let outcome = try await presentWindowAfterPresence(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
+                    return Self.showMessage(handle, outcome)
                 } else {
                     handle.handoffSession.cancelAndHide()
+                    WindowPresenter.shared.forget(handle)
                     return "Hidden window for \(handle.tabId) (profile: \(handle.profile))"
                 }
             }
@@ -1407,8 +1415,8 @@ public final class WebKitEngine: SessionBrowserEngine {
         if visible {
             let handle = try resolveTargetTabForShow(tabId: nil)
             return try await withActiveTab(handle) {
-                try presentWindow(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
-                return "Shown window for \(handle.tabId) (profile: \(handle.profile))"
+                let outcome = try await presentWindowAfterPresence(for: handle, message: message, resetDefaultIfNil: !handle.window.isVisible)
+                return Self.showMessage(handle, outcome)
             }
         } else {
             let now = Self.nowMs()
@@ -1418,6 +1426,7 @@ public final class WebKitEngine: SessionBrowserEngine {
                 handle.lastActiveAtMs = now
                 handle.inFlightCount += 1
                 handle.handoffSession.cancelAndHide()
+                WindowPresenter.shared.forget(handle)
                 handle.inFlightCount = max(0, handle.inFlightCount - 1)
             }
             updateActivationPolicyIfNoWindowsVisible()
@@ -1445,6 +1454,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             handle.cancelWorkflow()
             handle.handoffSession.cancelAndHide()
             handle.handoffPresented = false
+            WindowPresenter.shared.forget(handle)
         }
         updateActivationPolicyIfNoWindowsVisible()
     }
@@ -1459,7 +1469,7 @@ public final class WebKitEngine: SessionBrowserEngine {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         guard handle.historySession != nil else { throw WorkflowProblem("A durable handoff requires a persistent profile. Use show --wait for an ephemeral tab.") }
         return try await withActiveTab(handle) {
-            try presentWindow(for: handle, message: message, resetDefaultIfNil: true, claim: true)
+            try await presentWindowAfterPresence(for: handle, message: message, resetDefaultIfNil: true, claim: true)
             guard let id = handle.requestID else { throw BrowserHistoryError.invalidHandoff }
             return try await SessionHandoffs.shared.status(id)
         }
@@ -1494,7 +1504,7 @@ public final class WebKitEngine: SessionBrowserEngine {
     public func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult {
         let handle = try resolveTargetTabForShow(tabId: tabId)
         return try await withActiveTab(handle) {
-            try presentWindow(for: handle, message: message, resetDefaultIfNil: true, claim: true)
+            try await presentWindowAfterPresence(for: handle, message: message, resetDefaultIfNil: true, claim: true)
             handle.passiveWaiters += 1
             defer { handle.passiveWaiters -= 1 }
             return await handle.waitForHandoff()
@@ -1515,8 +1525,24 @@ public final class WebKitEngine: SessionBrowserEngine {
         return handle
     }
 
-    func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false) throws {
+    /// Starts the handoff and queues the window. Presence is read off the main thread, so the
+    /// window can appear a moment after this returns.
+    @discardableResult
+    func presentWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false, now: Bool = false) throws -> PresentationOutcome {
+        try prepareWindow(for: handle, message: message, resetDefaultIfNil: resetDefaultIfNil, claim: claim)
+        return WindowPresenter.shared.presentSoon(handle, now: now)
+    }
+
+    /// Starts the handoff, reads presence off the main thread, then shows or queues the window.
+    @discardableResult
+    func presentWindowAfterPresence(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false, now: Bool = false) async throws -> PresentationOutcome {
+        try prepareWindow(for: handle, message: message, resetDefaultIfNil: resetDefaultIfNil, claim: claim)
+        return await WindowPresenter.shared.present(handle, now: now)
+    }
+
+    private func prepareWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool) throws {
         try handle.requireLocalControl()
+        let starting = !handle.hasActiveHandoff
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         let instruction = trimmed?.isEmpty == false ? trimmed : (resetDefaultIfNil && !handle.hasActiveHandoff && handle.requestID == nil ? HandoffDefaults.showMessage : nil)
         try SessionHandoffs.shared.begin(handle, message: instruction, claim: claim)
@@ -1529,9 +1555,89 @@ public final class WebKitEngine: SessionBrowserEngine {
         handle.handoffSession.begin(message: instruction)
         handle.footerView.updateLocation(url: handle.webView.url)
         installPhoneAction(for: handle)
-        NSApp.setActivationPolicy(.regular)
-        handle.window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if starting || handle.presentationToken == nil { watchPresentation(handle) }
+    }
+
+    private static func showMessage(_ handle: TabHandle, _ outcome: PresentationOutcome) -> String {
+        let verb = outcome.isPending ? "Waiting to show window" : "Shown window"
+        return "\(verb) for \(handle.tabId) (profile: \(handle.profile))"
+    }
+
+    /// Records the outcome of the handoff that just started, for agents that poll `awaitHandoff`.
+    private func watchPresentation(_ handle: TabHandle) {
+        let token = UUID().uuidString
+        handle.presentationToken = token
+        handle.presentationResult = nil
+        Task { @MainActor [weak handle] in
+            guard let result = await handle?.waitForHandoff() else { return }
+            if let handle, handle.presentationToken == token { handle.presentationResult = result }
+        }
+    }
+
+    public func presentWindow(tabId: String, message: String?, claim: Bool, now: Bool) async throws -> PresentReply {
+        let handle = try resolveTargetTabForShow(tabId: tabId)
+        return try await withActiveTab(handle) {
+            let outcome = try await presentWindowAfterPresence(for: handle, message: message,
+                                                  resetDefaultIfNil: claim || !handle.window.isVisible, claim: claim, now: now)
+            guard let token = handle.presentationToken else { throw BrowserHistoryError.invalidHandoff }
+            return PresentReply(message: Self.showMessage(handle, outcome), tabId: handle.tabId,
+                                profile: handle.profile, presentation: outcome, waitToken: token, requestId: handle.requestID)
+        }
+    }
+
+    public func awaitHandoff(tabId: String, token: String?, timeoutSecs: Double) async throws -> HandoffPoll {
+        _ = try requireOpenRecord(tabId: tabId)
+        let handle = try requireTabHandle(tabId: tabId)
+        guard let current = handle.presentationToken else {
+            throw WorkflowProblem("No handoff was shown in \(tabId). Show it first with `vapor-browser show \(tabId) --message \"...\"`.")
+        }
+        if let token, token != current {
+            throw WorkflowProblem("This handoff ended: Vapor Browser restarted or another request replaced it. Check the page with a snapshot before continuing.")
+        }
+        let deadline = Date().addingTimeInterval(max(0, timeoutSecs))
+        var settledWithoutResult = 0
+        while true {
+            guard tabs[tabId] === handle else { throw SessionError.tabClosed(tabId: tabId) }
+            handle.lastActiveAtMs = Self.nowMs()
+            let url = handle.webView.url?.absoluteString ?? ""
+            let title = handle.webView.title ?? ""
+            if handle.presentationToken == current, let result = handle.presentationResult {
+                return HandoffPoll(status: result.status, tabId: tabId, url: result.url, title: result.title)
+            }
+            if !handle.hasActiveHandoff {
+                if let result = handle.handoffSession.result {
+                    return HandoffPoll(status: result.status, tabId: tabId, url: result.url, title: result.title)
+                }
+                // The watcher records the result on its next turn. Without one the handoff was withdrawn.
+                settledWithoutResult += 1
+                if settledWithoutResult > 2 { return HandoffPoll(status: "cancelled", tabId: tabId, url: url, title: title) }
+            }
+            if Date() >= deadline {
+                return HandoffPoll(status: "needsYou", tabId: tabId, url: url, title: title, presentation: handle.presentation)
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    public func presence() async throws -> PresenceReport {
+        await WindowPresenter.shared.report()
+    }
+
+    public func listWindows() async throws -> [BrowserWindowInfo] {
+        tabOrder.compactMap { id in
+            guard let handle = tabs[id], !handle.phoneHeld else { return nil }
+            let window = handle.window
+            let waiting = handle.presentation?.isPending == true && handle.hasActiveHandoff
+            guard window.isVisible || window.isMiniaturized || waiting else { return nil }
+            let handoff: String? = handle.hasActiveHandoff ? "needsYou"
+                : (handle.presentationResult?.status == "done" && window.isVisible ? "returned" : nil)
+            return BrowserWindowInfo(
+                tabId: handle.tabId, profile: handle.profile,
+                url: handle.webView.url?.absoluteString ?? "", title: handle.webView.title ?? "",
+                visible: window.isVisible, minimized: window.isMiniaturized,
+                frontmost: NSApp.isActive && window.isKeyWindow, handoff: handoff,
+                presentation: handle.hasActiveHandoff ? handle.presentation : nil)
+        }
     }
 
     /// Returns a summary of known profiles, their deterministic store UUIDs, and open tab counts.

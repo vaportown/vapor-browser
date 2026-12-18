@@ -26,6 +26,9 @@ assert expected_version in version_out.stdout, (expected_version, version_out.st
 default_requests = []
 target_requests = []
 completion = "done"
+legacy_daemon = False
+polls = 0
+TOKEN = "0F6E2B1C-7C1D-4D0A-9A55-2E6B1D0C9F11"
 
 
 class TargetServer(http.server.ThreadingHTTPServer):
@@ -68,11 +71,44 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         assert 0 < length < 16384
         command = json.loads(self.rfile.read(length))
         target_requests.append(command)
+        global polls
         if "openTab" in command:
             assert command["openTab"]["profile"] == "fixture-handoff"
             assert command["openTab"]["url"] == "https://example.invalid/login"
             data = {"tabId": "tab_fixture"}
+        elif "presentWindow" in command and legacy_daemon:
+            # A daemon from before presence checks cannot decode the command.
+            payload = json.dumps({"ok": False, "error": "Invalid DaemonCommand JSON: unknown case"}).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        elif "presentWindow" in command:
+            assert command["presentWindow"] == {
+                "tabId": "tab_fixture", "message": "Complete synthetic verification", "claim": True, "now": False,
+            }
+            polls = 0
+            data = {"message": "Shown window for tab_fixture (profile: fixture-handoff)", "tabId": "tab_fixture",
+                    "profile": "fixture-handoff", "presentation": {"mode": "shown"}, "waitToken": TOKEN}
+        elif "awaitHandoff" in command:
+            wait = command["awaitHandoff"]
+            assert wait["tabId"] == "tab_fixture" and wait["token"] == TOKEN and 0 < wait["timeoutSecs"] <= 50, wait
+            polls += 1
+            if polls == 2:
+                # Drop the connection without a reply. The CLI must retry, not give up.
+                self.close_connection = True
+                return
+            if polls == 1:
+                data = {"status": "needsYou", "tabId": "tab_fixture", "url": "https://example.invalid/login",
+                        "title": "Synthetic sign-in", "presentation": {"mode": "waitingForReturn", "reason": "screen locked"}}
+            else:
+                data = {"status": completion, "tabId": "tab_fixture",
+                        "url": "https://example.invalid/account", "title": "Synthetic account"}
         else:
+            assert legacy_daemon
             assert command["showWindow"] == {
                 "tabId": "tab_fixture", "visible": True,
                 "message": "Complete synthetic verification", "wait": True,
@@ -123,6 +159,14 @@ try:
         assert result.returncode == 0, (result.stdout, result.stderr)
         response = json.loads(result.stdout)
         assert response["status"] == completion and response["tabId"] == "tab_fixture"
+        assert "when they return" in result.stderr, result.stderr
+
+    legacy_daemon = True
+    completion = "done"
+    legacy_host = subprocess.run(arguments, env=environment, capture_output=True, text=True, timeout=15)
+    assert legacy_host.returncode == 0, (legacy_host.stdout, legacy_host.stderr)
+    assert json.loads(legacy_host.stdout)["status"] == "done"
+    legacy_daemon = False
 
     # Legacy `vapor-browser login <profile> --url https://...` routes to defaultDaemonURL
     # instead of posting /rpc to the login website.
@@ -146,8 +190,9 @@ try:
     assert mcp_suffix.returncode == 0, (mcp_suffix.stdout, mcp_suffix.stderr)
     assert json.loads(mcp_suffix.stdout)["status"] == "done"
 
-    assert len(target_requests) == 8 and not default_requests
-    print("PASS: explicit --url routes only to the private host; missing-daemon recovery, legacy --url page fallback, and done/cancelled results survive retry")
+    # Four presence-aware logins send openTab, presentWindow and three polls (one dropped); the older daemon gets three requests.
+    assert len(target_requests) == 4 * 5 + 3 and not default_requests, len(target_requests)
+    print("PASS: explicit --url routes only to the private host; missing-daemon recovery, a dropped poll, an older daemon, legacy --url page fallback, and done/cancelled results survive retry")
 finally:
     target.shutdown()
     target.server_close()

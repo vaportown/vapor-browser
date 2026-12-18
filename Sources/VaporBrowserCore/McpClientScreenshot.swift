@@ -65,11 +65,14 @@ public enum McpClientScreenshot {
             note = "No image to save to \(path)."
         }
         content.append(.object(["type": .string("text"), "text": .string(note)]))
-        result["content"] = .array(content)
-        object["result"] = .object(result)
         let output = encoder()
         output.outputFormatting.insert(.withoutEscapingSlashes)
-        return (try? output.encode(JSONValue.object(object))) ?? response
+        func encode(_ blocks: [JSONValue]) throws -> Data {
+            result["content"] = .array(blocks)
+            object["result"] = .object(result)
+            return try output.encode(JSONValue.object(object))
+        }
+        return (try? ScreenshotJSON.encodeContent(content, envelope: encode) ?? encode(content)) ?? response
     }
 
     private static func encoder() -> JSONEncoder {

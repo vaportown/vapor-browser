@@ -498,8 +498,8 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
                 detail = purpose(entry)
             }
         }
-        let image = feed.icons.isEmpty ? nil : visit.flatMap(HistoryIcon.Scope.init).flatMap { feed.icons[$0]?.image() }
-        button.update(title: title, location: address, source: source, host: host, image: image, project: project,
+        let icon = feed.icons.isEmpty ? nil : visit.flatMap(HistoryIcon.Scope.init).flatMap { feed.icons[$0] }
+        button.update(title: title, location: address, source: source, host: host, icon: icon, project: project,
                       detail: detail, timestamp: time, session: screen == .timeline) { [weak self] in self?.open(entry, at: row) }
     }
 

@@ -1190,7 +1190,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             catalogs = mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
             assert catalogs[0] == catalogs[1]
             names = {tool["name"] for tool in catalogs[0]["tools"]}
-            assert len(names) == 30 and "browser_op_health" in names, names
+            assert len(names) == 33 and {"browser_op_health", "browser_presence", "browser_windows", "browser_await_handoff"} <= names, names
             assert names.isdisjoint({"browser_op_repair", "browser_op_install", "browser_op_restore"})
             before = list(provider_calls)
             for report in mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
