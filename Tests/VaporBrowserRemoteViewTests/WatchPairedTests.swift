@@ -72,11 +72,12 @@ struct LocalPairedRelay: Sendable {
 @available(macOS 26, *)
 @MainActor
 final class HeldPhonePage {
-    final class Window: NSObject, BrowserWatchPhoneWindow {
+    final class Window: BrowserWatchPhoneWindow {
         var permitsPhoneWatch = true
+        weak var phoneWatch: BrowserWatchHold?
     }
 
-    let window = Window()
+    let window: Window
     let home: URL
     let relay: LocalPairedRelay
     let phone = P256.Signing.PrivateKey()
@@ -95,7 +96,9 @@ final class HeldPhonePage {
     var actions = [TabInteractionAction]()
     #endif
 
-    init(check: @escaping @Sendable () throws -> Void = {}) throws {
+    init(window: Window? = nil, check: @escaping @Sendable () throws -> Void = {}) throws {
+        let window = window ?? Window()
+        self.window = window
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(String(UUID().uuidString.prefix(8)))
         self.home = home
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
@@ -261,6 +264,37 @@ final class WatchPairedTests: XCTestCase {
         XCTAssertTrue(replacement.valid())
         XCTAssertEqual(next.stops, 0)
         XCTAssertEqual(next.reads, 0)
+    }
+
+    func testLateClosePreservesTheNewVisitInTheSameWindow() throws {
+        let page = try HeldPhonePage()
+        defer { page.close() }
+        try page.accept()
+        let original = try XCTUnwrap(page.hold)
+        let blocked = try HeldPhonePage(window: page.window)
+        defer { blocked.close() }
+        XCTAssertThrowsError(try blocked.accept())
+        XCTAssertTrue(page.window.phoneWatch === original)
+        XCTAssertTrue(original.valid())
+
+        // Model a released window whose old transport has yet to close.
+        page.window.phoneWatch = nil
+        let next = try HeldPhonePage(window: page.window)
+        defer { next.close() }
+        try next.accept()
+        let replacement = try XCTUnwrap(next.hold)
+        page.service.close()
+        original.hangUp(original.id)
+        page.service.offer.stopped()
+        XCTAssertEqual(page.stops, 1)
+        XCTAssertTrue(page.window.phoneWatch === replacement)
+        XCTAssertTrue(replacement.valid())
+        XCTAssertFalse(next.service.closed)
+        XCTAssertEqual(next.stops, 0)
+        page.window.withdrawPhoneWatch(ifResigning: page.window)
+        XCTAssertNil(next.window.phoneWatch)
+        XCTAssertTrue(next.service.closed)
+        XCTAssertEqual(next.stops, 1)
     }
 
     func testPinLossDuringCaptureSuppressesTheFirstPicture() async throws {

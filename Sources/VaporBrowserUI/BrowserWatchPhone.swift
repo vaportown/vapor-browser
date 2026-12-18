@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 #if os(macOS) && compiler(>=6.2) && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
-import AppKit
 import CryptoKit
 import Foundation
 import VaporTabLink
@@ -11,13 +10,18 @@ import VaporWatchCodec
 #endif
 
 @MainActor
-protocol BrowserWatchPhoneWindow: NSObjectProtocol {
+protocol BrowserWatchPhoneWindow: AnyObject {
     var permitsPhoneWatch: Bool { get }
+    var phoneWatch: BrowserWatchHold? { get set }
 }
 
-extension NSWindow: BrowserWatchPhoneWindow {
-    var permitsPhoneWatch: Bool {
-        NSApp.isActive && isKeyWindow && isOnActiveSpace && occlusionState.contains(.visible)
+extension BrowserWatchPhoneWindow {
+    /// A second Browser window can take focus without hiding the first.
+    /// Only the delegate for this handoff can end its own phone visit.
+    func withdrawPhoneWatch(ifResigning source: AnyObject?) {
+        guard source === self, let hold = phoneWatch else { return }
+        phoneWatch = nil
+        hold.hangUp(hold.id)
     }
 }
 
@@ -42,7 +46,6 @@ final class BrowserWatchPhone {
     let selection: BrowserWatchOffer.Selection
     private let credential: Credential
     private let window: any BrowserWatchPhoneWindow
-    private var resignation: (any NSObjectProtocol)?
     private let route: TabWatchPairedRoute
     private let listen: (@escaping PhoneSocket.Receive) throws -> PhoneSocket
     private let loopback: Bool
@@ -81,7 +84,7 @@ final class BrowserWatchPhone {
     /// A Space or visibility change can precede its notification. Consume
     /// the visit on the first failed check, even during a suspended reply.
     var sourceCurrent: Bool {
-        guard !closed, window.permitsPhoneWatch else { close(); return false }
+        guard !closed, window.permitsPhoneWatch, window.phoneWatch === hold else { close(); return false }
         return true
     }
 
@@ -103,14 +106,8 @@ final class BrowserWatchPhone {
             throw TabLinkError.unauthorized
         }
         self.hold = hold
+        window.phoneWatch = hold
         do {
-            // A second Browser window can become key without deactivating
-            // the app or covering this tab. A quick return cannot revive it.
-            resignation = NotificationCenter.default.addObserver(
-                forName: NSWindow.didResignKeyNotification, object: window, queue: nil
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
-            }
             try hold.attachPhone(self)
             #if VAPOR_PRIVATE_TAB_CONTROL
             let selected = hold.phoneInputApproved ? route.allowingTapAndScroll() : route
@@ -177,8 +174,7 @@ final class BrowserWatchPhone {
     func close() {
         guard !closed else { return }
         closed = true
-        if let resignation { NotificationCenter.default.removeObserver(resignation) }
-        resignation = nil
+        if let hold, window.phoneWatch === hold { window.phoneWatch = nil }
         monitor?.cancel()
         publication?.cancel()
         socket = nil

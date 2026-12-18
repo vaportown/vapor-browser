@@ -3,7 +3,6 @@
 
 #if VAPOR_REMOTE_VIEW_LAB
 #if VAPOR_WATCH_PRIVATE_LAB && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
-import AppKit
 import CryptoKit
 import Foundation
 import VaporMacCore
@@ -147,11 +146,12 @@ final class WatchPairedPanelTests: XCTestCase {
         let stream = Task { await watch.follow() }
         defer { stream.cancel() }
         try await f.wait { f.reads == 1 }
-        let center = NotificationCenter.default
-        center.post(name: NSWindow.didResignKeyNotification, object: background.window)
+        XCTAssertTrue(f.window.phoneWatch === f.hold)
+        f.window.withdrawPhoneWatch(ifResigning: background.window)
         XCTAssertFalse(f.service.closed)
         f.window.permitsPhoneWatch = false
-        center.post(name: NSWindow.didResignKeyNotification, object: f.window)
+        f.window.withdrawPhoneWatch(ifResigning: f.window)
+        XCTAssertNil(f.window.phoneWatch)
         XCTAssertTrue(f.service.closed)
         f.window.permitsPhoneWatch = true
         XCTAssertNil(f.service.offer.current())

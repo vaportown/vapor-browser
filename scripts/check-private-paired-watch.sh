@@ -124,6 +124,8 @@ if actual['testPhonePanelWithdrawsWhenAnotherBrowserWindowBecomesKey'] != 1:
     raise SystemExit('Missing the source window withdrawal check.')
 if actual['testWindowLossDuringCredentialCheckRejectsReplyWithoutNotification'] != 1:
     raise SystemExit('Missing the suspended source window check.')
+if actual['testLateClosePreservesTheNewVisitInTheSameWindow'] != 1:
+    raise SystemExit('Missing the same-window replacement check.')
 if actual['testExpandedTapAndReturnStayWithTheOriginalPinnedRequest'] != int(sys.argv[2] == '1'):
     raise SystemExit('Expanded input coverage differs from the selected access mode.')
 if not expected or expected != actual or set(actual.values()) != {1}:

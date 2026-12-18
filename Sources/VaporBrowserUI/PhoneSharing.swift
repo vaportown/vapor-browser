@@ -54,6 +54,7 @@ package struct PhoneServices {
     /// Only a distinct local Watch action can select this service. The
     /// ordinary iPhone offer and its still-image permission are unchanged.
     package static func watchOnPhone(_ page: BrowserWatchDocument, in window: NSWindow) async throws -> Self {
+        guard let window = window as? HandoffWindow, window.permitsPhoneWatch else { throw TabLinkError.expired }
         let (identity, credential) = try await PhoneIdentity.watchPair()
         try Task.checkCancellation()
         let service = try BrowserWatchPhone(page, window: window, credential: credential, listen: live.listen)
