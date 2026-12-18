@@ -23,23 +23,26 @@ UI = 'VaporBrowserUITests'
 # The offline capability suites use bundled input or UUID-named temporary
 # stores. Keep these fixtures apart from the database and service tests.
 INDEPENDENT_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'SiteCapabilityTests', 'LinkedInWriteUncertaintyTests',
-    'SubstackCapabilityTests', 'PublicSocialCapabilityTests', 'SocialWriteUncertaintyTests',
+    'SiteCapabilityTests', 'PublicSocialCapabilityTests',
 )}
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
 # create unique temporary stores and remove them at teardown. Keep the large
 # Reddit projection serial with bulk grading. Both launch time-limited workers
 # and the grader fills every available core. The in-memory MCP tests use
-# the same process-local catalog for opRepair. The ledger tests use only
-# synthetic data and can run here while the larger history tests do I/O.
+# the same process-local catalog for opRepair.
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
-    'RedditCapabilityTests', 'McpDispatcherTests', 'EngramLedgerTests',
+    'RedditCapabilityTests', 'McpDispatcherTests',
 )}
-# Setup owns a fresh home and each health test owns its database and lock files.
-PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests', 'VaporBrowserCoreTests.CapabilityHealthTests'}
-# This simulation keeps its seeded ledgers in memory. Let it follow the
-# filesystem tests, leaving the trace exporter and validator in the first process.
+# Setup exercises a full install in each temporary home. Run the database
+# and write-ledger fixtures separately. Their directories are unique per test.
+PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
+OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
+    'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'EngramLedgerTests',
+)}
+HISTORY_CORE = {'VaporBrowserCoreTests.BrowserHistoryTests', 'VaporBrowserCoreTests.LinkedInWriteUncertaintyTests'}
+# The seeded ledger is in memory. Run it after the small private histories,
+# leaving the trace exporter and validator in the first process.
 LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
@@ -51,7 +54,7 @@ WINDOW_UI = {
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
-    UI + '.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible',
+    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
     UI + '.HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff',
     UI + '.HandoffSessionTests/testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts',
@@ -63,6 +66,9 @@ SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
+    UI + '.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible',
+    UI + '.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate',
+    UI + '.HandoffLayoutTests/testVeryLongInstructionTakesTheArrangementThatShowsItWhole',
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
 }
@@ -81,10 +87,8 @@ HISTORY_UI = {
 FIXTURE_UI = {
     # The tab permission fixture owns its sheet and checkpoints.
     UI + '.WorkflowPromptTests/testChooseHowVaporUsesOneTab',
-    # Both choosers own their windows and test keys. Run them separately
-    # from history scrolling and the phone cancellation checkpoints.
+    # This chooser owns its window and keys independently of phone cancellation.
     UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
-    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation',
@@ -110,12 +114,11 @@ INDEPENDENT_UI = {
     UI + '.CookieSettingsTests/testMatchingUsesDocumentedNamesAndUnambiguousDomainBoundaries',
     UI + '.CookieSettingsTests/testArchivePreservesFirstObservationAcrossProcessesAndResetsAfterRemoval',
     UI + '.CookieSettingsTests/testInspectCancelThenRemoveFromOnlyOneStore',
-    # These passkey fixtures own their views and keys. The Back and offer
-    # layouts capture separate images from the phone approval sheet.
+    # These passkey fixtures own their views and keys. The Back layout
+    # captures separate images from the phone approval sheet.
     UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd',
     UI + '.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth',
-    UI + '.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate',
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
@@ -219,22 +222,21 @@ def bundle_for(active, module, package):
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
         suites = {case.partition('/')[0] for case in cases}
-        groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE)
+        groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE)
         assigned = set().union(*groups)
         if len(assigned) != sum(map(len, groups)):
             raise ValueError('Overlapping core XCTest suites')
         missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
-        capability = [case for case in cases if case.partition('/')[0] in INDEPENDENT_CORE]
         if LEDGER_SIMULATION not in cases:
             raise ValueError(f'Missing in-memory simulation: {LEDGER_SIMULATION}')
-        private = [case for case in cases if case.partition('/')[0] in PRIVATE_CORE or case == LEDGER_SIMULATION]
         original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        catalog = [case for case in cases if case.partition('/')[0] in CATALOG_CORE]
-        return [original, capability, private, catalog]
+        workers = [[case for case in cases if case.partition('/')[0] in group] for group in groups]
+        workers[groups.index(HISTORY_CORE)].append(LEDGER_SIMULATION)
+        return [original, *workers]
     if module != UI:
         return [cases]
     groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI, FIXTURE_UI, SESSION_UI)
