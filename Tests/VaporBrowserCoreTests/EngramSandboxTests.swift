@@ -47,6 +47,49 @@ final class EngramSandboxTests: XCTestCase {
         XCTAssertEqual(try run("return 3;"), .int(3))
     }
 
+    func testBatchGivesEachInputAFreshRuntimeAndTheSingleRequestOutcome() throws {
+        let module = """
+        export function transform(input) {
+          globalThis.invocations = (globalThis.invocations ?? 0) + 1;
+          if (input.kind === 'loop') { while (true) {} }
+          if (input.kind === 'lossy') { return [NaN]; }
+          if (input.kind === 'throw') { throw new Error('no'); }
+          if (input.kind === 'large') { return input.rows.length; }
+          if (input.kind === 'wide') { return 'w'.repeat(200000); }
+          return [invocations, input.kind];
+        }
+        """
+        let large: JSONValue = .object(["kind": .string("large"), "rows": .array((0..<300).map { _ in
+            .string(String(repeating: "r", count: 1_000))
+        })])
+        let inputs: [JSONValue] = [
+            .object(["kind": .string("a")]), .object(["kind": .string("loop")]), .object(["kind": .string("b")]),
+            .object(["kind": .string("lossy")]), .int(.max), .object(["kind": .string("throw")]), large,
+            .object(["kind": .string("wide")]), .object(["kind": .string("wide")]), .object(["kind": .string("c")]),
+        ]
+        let batch = try EngramSandbox.transform(module: module, inputs: inputs, maxInputBytes: EngramSandbox.maxInputJSONBytes)
+        XCTAssertEqual(batch.count, inputs.count)
+        for (input, outcome) in zip(inputs, batch) where input != .object(["kind": .string("loop")]) {
+            let single = Result { try EngramSandbox.transform(module: module, input: input, maxInputBytes: EngramSandbox.maxInputJSONBytes) }
+            switch (outcome, single) {
+            case (.success(let a), .success(let b)): XCTAssertEqual(a, b)
+            case (.failure(let a), .failure(let b)): XCTAssertEqual(a, b as? EngramSandboxError)
+            default: XCTFail("Batch \(outcome) differs from single \(single) for \(input)")
+            }
+        }
+        XCTAssertEqual(try batch[2].get(), .array([.int(1), .string("b")]))
+        XCTAssertEqual(batch[1], .failure(.limitExceeded))
+        XCTAssertEqual(batch[3], .failure(.invalidResult))
+        XCTAssertEqual(batch[4], .failure(.invalidInput))
+        XCTAssertEqual(batch[5], .failure(.invalidModule))
+        XCTAssertEqual(try batch[6].get(), .int(300))
+        XCTAssertEqual(try batch[8].get(), .string(String(repeating: "w", count: 200_000)))
+        XCTAssertEqual(try batch[9].get(), .array([.int(1), .string("c")]))
+        XCTAssertEqual(try EngramSandbox.transform(module: module, inputs: []).count, 0)
+        XCTAssertEqual(try EngramSandbox.transform(module: "export const answer = 1", inputs: [.null, .null]),
+                       [.failure(.missingTransform), .failure(.missingTransform)])
+    }
+
     func testLargeMultiPageInputProjectionAndRepeatedLargePayloadsNeverDeadlock() throws {
         // Exercises payloads > Darwin's 8 KiB AF_UNIX send buffer across repeated calls
         // to confirm writer closure delivers EOF cleanly without hanging the worker.

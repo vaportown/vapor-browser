@@ -1,7 +1,10 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: FSL-1.1-MIT
 
-/* One request per process. The guest receives only its explicit JSON input. */
+/* One module per process. The guest receives only its explicit JSON input.
+ * Without arguments the worker answers one request and reports through its exit
+ * status. With --batch it evaluates one module against a stream of inputs, each
+ * in a fresh runtime under its own VM deadline and kernel timer. */
 #include <quickjs.h>
 #include <arpa/inet.h>
 #include <errno.h>
@@ -79,7 +82,7 @@ static const char serializer[] =
     "})()";
 
 static int execute(JSContext *ctx, const char *source, size_t source_len,
-                   const char *json, size_t json_len, uint64_t deadline) {
+                   const char *json, size_t json_len, uint64_t deadline, char **out, size_t *out_len) {
     int status = BAD_MODULE;
     JSValue encode = JS_UNDEFINED, input = JS_UNDEFINED, compiled = JS_UNDEFINED;
     JSValue evaluated = JS_UNDEFINED, ns = JS_UNDEFINED, fn = JS_UNDEFINED;
@@ -111,7 +114,11 @@ static int execute(JSContext *ctx, const char *source, size_t source_len,
     size_t n = 0;
     const char *bytes = JS_ToCStringLen(ctx, &n, output);
     if (bytes) {
-        if (n <= JSON_LIMIT && now_millis() < deadline && fwrite(bytes, 1, n, stdout) == n) status = OK;
+        if (n <= JSON_LIMIT && now_millis() < deadline && (*out = malloc(n ? n : 1))) {
+            memcpy(*out, bytes, n);
+            *out_len = n;
+            status = OK;
+        }
         JS_FreeCString(ctx, bytes);
     }
 done:
@@ -126,25 +133,14 @@ done:
     return now_millis() >= deadline ? LIMIT : status;
 }
 
-int main(void) {
-    /* Native built-ins and blocked stdin reads can outlast JS VM interrupts.
-     * Arm the kernel wall timer up front so a disposable worker always terminates. */
-    struct rlimit no_core = {0, 0};
+static int arm_timer(void) {
     struct itimerval timer = {.it_value = {.tv_sec = 2}};
-    sigset_t alarms;
-    sigemptyset(&alarms);
-    sigaddset(&alarms, SIGALRM);
-    if (setrlimit(RLIMIT_CORE, &no_core) || signal(SIGALRM, SIG_DFL) == SIG_ERR ||
-        sigprocmask(SIG_UNBLOCK, &alarms, NULL) || setitimer(ITIMER_REAL, &timer, NULL)) return LIMIT;
+    return setitimer(ITIMER_REAL, &timer, NULL);
+}
 
-    uint32_t header[2];
-    if (fread(header, sizeof(header), 1, stdin) != 1) return BAD_INPUT;
-    size_t source_len = ntohl(header[0]), json_len = ntohl(header[1]);
-    if (!source_len || source_len > SOURCE_LIMIT || !json_len || json_len > INPUT_JSON_LIMIT) return BAD_INPUT;
-    char *source = calloc(1, source_len + 1), *json = calloc(1, json_len + 1);
-    if (!source || !json || fread(source, 1, source_len, stdin) != source_len ||
-        fread(json, 1, json_len, stdin) != json_len || fgetc(stdin) != EOF) return BAD_INPUT;
-
+/* Evaluates one input in a fresh runtime. On OK, *out holds the encoded result. */
+static int evaluate(const char *source, size_t source_len, const char *json, size_t json_len,
+                    char **out, size_t *out_len) {
     JSRuntime *rt = JS_NewRuntime();
     if (!rt) return LIMIT;
     JS_SetMemoryLimit(rt, 32 * 1024 * 1024);
@@ -154,9 +150,71 @@ int main(void) {
     uint64_t deadline = now_millis() + budget_ms;
     JS_SetInterruptHandler(rt, interrupt, &deadline);
     JSContext *ctx = JS_NewContextRaw(rt);
-    int status = ctx ? execute(ctx, source, source_len, json, json_len, deadline) : LIMIT;
+    int status = ctx ? execute(ctx, source, source_len, json, json_len, deadline, out, out_len) : LIMIT;
     if (ctx) JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
+    if (status != OK) { free(*out); *out = NULL; *out_len = 0; }
+    return status;
+}
+
+/* --batch reads [u32 module length][module] once, then frames of [u32 input length][input]
+ * until EOF at a frame boundary. Each answer is [u8 status][u32 length][result], with an
+ * empty result unless the status is OK. The kernel timer restarts before each frame is
+ * read, so every input gets the same wall clock bound as a single-request worker. */
+static int batch(void) {
+    uint32_t word;
+    if (fread(&word, sizeof(word), 1, stdin) != 1) return BAD_INPUT;
+    size_t source_len = ntohl(word);
+    if (!source_len || source_len > SOURCE_LIMIT) return BAD_INPUT;
+    char *source = calloc(1, source_len + 1);
+    if (!source || fread(source, 1, source_len, stdin) != source_len) return BAD_INPUT;
+    for (;;) {
+        if (arm_timer()) return LIMIT;
+        size_t got = fread(&word, 1, sizeof(word), stdin);
+        if (got == 0 && feof(stdin)) break;
+        if (got != sizeof(word)) return BAD_INPUT;
+        size_t json_len = ntohl(word);
+        if (!json_len || json_len > INPUT_JSON_LIMIT) return BAD_INPUT;
+        char *json = calloc(1, json_len + 1), *out = NULL;
+        size_t out_len = 0;
+        if (!json || fread(json, 1, json_len, stdin) != json_len) return BAD_INPUT;
+        int status = evaluate(source, source_len, json, json_len, &out, &out_len);
+        free(json);
+        unsigned char code = (unsigned char)status;
+        uint32_t length = htonl((uint32_t)out_len);
+        int written = fwrite(&code, 1, 1, stdout) == 1 && fwrite(&length, sizeof(length), 1, stdout) == 1 &&
+                      (!out_len || fwrite(out, 1, out_len, stdout) == out_len) && fflush(stdout) == 0;
+        free(out);
+        if (!written) return LIMIT;
+    }
+    free(source);
+    return OK;
+}
+
+int main(int argc, char **argv) {
+    /* Native built-ins and blocked stdin reads can outlast JS VM interrupts.
+     * Arm the kernel wall timer up front so a disposable worker always terminates. */
+    struct rlimit no_core = {0, 0};
+    sigset_t alarms;
+    sigemptyset(&alarms);
+    sigaddset(&alarms, SIGALRM);
+    if (setrlimit(RLIMIT_CORE, &no_core) || signal(SIGALRM, SIG_DFL) == SIG_ERR ||
+        sigprocmask(SIG_UNBLOCK, &alarms, NULL) || arm_timer()) return LIMIT;
+    if (argc == 2 && strcmp(argv[1], "--batch") == 0) return batch();
+    if (argc != 1) return BAD_INPUT;
+
+    uint32_t header[2];
+    if (fread(header, sizeof(header), 1, stdin) != 1) return BAD_INPUT;
+    size_t source_len = ntohl(header[0]), json_len = ntohl(header[1]);
+    if (!source_len || source_len > SOURCE_LIMIT || !json_len || json_len > INPUT_JSON_LIMIT) return BAD_INPUT;
+    char *source = calloc(1, source_len + 1), *json = calloc(1, json_len + 1), *out = NULL;
+    size_t out_len = 0;
+    if (!source || !json || fread(source, 1, source_len, stdin) != source_len ||
+        fread(json, 1, json_len, stdin) != json_len || fgetc(stdin) != EOF) return BAD_INPUT;
+
+    int status = evaluate(source, source_len, json, json_len, &out, &out_len);
+    if (status == OK && fwrite(out, 1, out_len, stdout) != out_len) status = BAD_RESULT;
+    free(out);
     free(source);
     free(json);
     return status;

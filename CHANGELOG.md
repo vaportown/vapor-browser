@@ -5,6 +5,7 @@ All notable changes to Vapor Browser are documented in this file.
 ## 0.13.7
 
 - Browser identifies itself as the installed Safari release, so sites that check the browser version, such as WhatsApp Web, load instead of asking you to update Safari.
+- `op test` grades a package's fixtures in fewer worker processes, up to eight fixtures to a process. Each fixture still runs in a fresh QuickJS runtime with the same time, memory, and output limits.
 
 ## 0.13.6
 
