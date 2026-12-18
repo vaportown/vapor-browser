@@ -122,6 +122,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.applicationNameForUserAgent = BrowserUserAgent.applicationName()
         let webView = WKWebView(frame: content.bounds, configuration: configuration)
         mountedPage = webView
         webView.isHidden = true

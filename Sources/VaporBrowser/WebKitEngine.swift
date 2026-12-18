@@ -584,6 +584,7 @@ final class TabHandle {
         config.websiteDataStore = dataStore
         config.userContentController = userContentController
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.applicationNameForUserAgent = BrowserUserAgent.applicationName()
 
         let webView = WKWebView(frame: rect, configuration: config)
 
