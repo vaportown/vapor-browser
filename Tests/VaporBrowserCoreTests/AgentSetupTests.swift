@@ -717,6 +717,13 @@ final class AgentSetupTests: XCTestCase {
         let link = home.appendingPathComponent(".claude/CLAUDE.md")
         let missing = home.appendingPathComponent("dotfiles/missing.md")
         try fm.createSymbolicLink(at: link, withDestinationURL: missing)
+        for manager in [fm, FileManager()] {
+            XCTAssertTrue(AgentRulesInstaller.isSymbolicLink(link, fileManager: manager))
+            XCTAssertFalse(AgentRulesInstaller.isSymbolicLink(home, fileManager: manager))
+            XCTAssertEqual(AgentRulesInstaller.readText(at: missing, fileManager: manager), .missing)
+            XCTAssertEqual(AgentRulesInstaller.readText(at: link, fileManager: manager),
+                           .unreadable("is a symlink to a missing file"))
+        }
 
         let outcomes = try AgentRulesInstaller.install(environment: env(), explicitTargets: [.claude])
         XCTAssertEqual(outcomes.first?.status, "skipped")
