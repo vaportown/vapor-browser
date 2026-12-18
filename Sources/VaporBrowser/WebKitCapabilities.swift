@@ -360,10 +360,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             for _ in 0..<clampedPages {
                 try Task.checkCancellation()
                 try checkResponses()
-                try await traffic.beforeAction(on: engine.workflowTab(tabId))
                 _ = try await engine.scroll(
                     request: ScrollRequest(tabId: tabId, direction: "down", pages: 1.3, count: 1, settleMs: 500),
-                    expectedOrigin: tabOrigin
+                    expectedOrigin: tabOrigin, traffic: traffic
                 )
             }
             // Let the final scroll-triggered pagination XHR/fetch complete.
@@ -638,13 +637,12 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
                 for _ in 0..<count {
                     try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
-                    try await traffic.beforeAction(on: engine.workflowTab(tabId))
                     _ = try await engine.scroll(
                         request: ScrollRequest(
                             tabId: tabId, direction: direction, pages: pages, count: 1,
                             selector: resolvedSelector, countSelector: nil, settleMs: settleMs
                         ),
-                        expectedOrigin: origin
+                        expectedOrigin: origin, traffic: traffic
                     )
                 }
 
@@ -2660,10 +2658,9 @@ extension WebKitEngine {
                     traffic.watch { _ in true }
                     try traffic.bind(origin: initialOrigin, to: tab)
                     for _ in 0..<clampedPages {
-                        try await traffic.beforeAction(on: tab)
                         _ = try await self.scroll(
                             request: ScrollRequest(tabId: request.tabId, pages: 1.3, count: 1, settleMs: 500),
-                            expectedOrigin: initialOrigin
+                            expectedOrigin: initialOrigin, traffic: traffic
                         )
                         try traffic.check(tab)
                     }

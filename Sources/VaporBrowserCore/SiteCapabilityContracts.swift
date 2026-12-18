@@ -66,6 +66,14 @@ public enum SiteCapabilityOriginPolicy {
     }
 }
 
+/// A lower rung could send another request while the first one is unresolved.
+package struct PendingSiteRequest: LocalizedError, Sendable {
+    package init() {}
+    package var errorDescription: String? {
+        "A site request was still in progress. Browser stopped before scrolling."
+    }
+}
+
 /// Actionable user-facing failure raised by site capability validation, grading, or execution.
 public struct SiteCapabilityProblem: Error, LocalizedError, Equatable, Sendable {
     public let message: String

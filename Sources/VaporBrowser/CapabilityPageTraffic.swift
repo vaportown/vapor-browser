@@ -45,6 +45,16 @@ final class CapabilityPageTraffic {
         nextAction = .now + .milliseconds(500)
     }
 
+    func beforeScroll(on tab: TabHandle) async throws -> String {
+        try await beforeAction(on: tab)
+        let ticket = await WebKitNetworkTap.prepareScroll(in: tab.webView)
+        // Apply any refusal delivered while waiting, even on timeout.
+        try check(tab)
+        guard let ticket else { throw PendingSiteRequest() }
+        nextAction = .now + .milliseconds(500)
+        return ticket
+    }
+
     func check(_ tab: TabHandle) throws {
         try Task.checkCancellation()
         if tab.hasActiveHandoff { throw SiteCapabilityProblem("Wait for the person to return the tab.") }

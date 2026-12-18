@@ -92,6 +92,8 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 
         if parsed.path == "/api-pause":
             provider_calls.append(parsed.path)
+            if "slow" in query:
+                time.sleep(0.9)
             self._send(200, "application/json", b'{"errors":[{"extensions":{"code":"RATE_LIMITED"}}]}',
                        {"Retry-After": "105"})
             return
@@ -150,10 +152,28 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
                 }[query["slow"][0]]
                 html = html.replace("fetch('/limited')", send)
             if "api" in query:
+                send = {
+                    "1": "fetch('/api-pause')",
+                    "loadfetch": "fetch('/api-pause?slow=1')",
+                    "loadxhr": "const r=new XMLHttpRequest(); r.open('GET','/api-pause?slow=1'); r.send()",
+                    # Finish a new request in the interval between native
+                    # approval and the actual scroll, leaving none in flight.
+                    "loadlate": """
+                      const root = document.scrollingElement;
+                      Object.defineProperty(document, 'scrollingElement', {configurable:true, get() {
+                        delete document.scrollingElement;
+                        const r = new XMLHttpRequest();
+                        r.open('GET', '/api-pause', false);
+                        r.send();
+                        return root;
+                      }});
+                    """,
+                    "loadok": "fetch('/delayed')",
+                    "loadstall": "fetch('/delayed?stall=1')",
+                }[query["api"][0]]
                 html += """<div style="height:6400px"></div><script>
                   addEventListener('scroll', () => fetch('/unexpected'));
-                  fetch('/api-pause');
-                </script>"""
+                """ + send + ";</script>"
             if "tap" in query:
                 html += """<script>
                   fetch('/limited?older=1').then(r => r.json()).then(() => fetch('/limited'))
@@ -1033,6 +1053,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             if kind == "api":
                 manifest["entryPathTemplate"] = "/pace?api=1"
                 manifest["rung1"] = {"tapUrlSubstrings": ["/api-pause"], "tapWaitMs": 1000, "tapScrollPages": 1}
+            if kind.startswith("load"):
+                # No optional wait for a matching sample. The first request
+                # still needs to finish before the first scroll or fallback.
+                manifest["entryPathTemplate"] = f"/pace?api={kind}"
+                path = "/delayed" if kind in ("loadok", "loadstall") else "/api-pause"
+                manifest["rung1"] = {"tapUrlSubstrings": [path], "tapWaitMs": 0, "tapScrollPages": 1}
+                manifest["rung2DomExtractorJS"] = "await fetch('/unexpected'); return {ok:true};"
             if kind == "warm":
                 manifest["rung1"] = {"warmFetchEnabled": True}
             if kind in ("inline", "inlineapi"):
@@ -1088,6 +1115,17 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 cli("wait", held, "--selector", "#loaded")
                 cmd += ["--tab", held]
             refusal = json.loads(cli(*cmd).stdout)
+            if kind == "loadok":
+                assert refusal["state"] == "ok", refusal
+                assert provider_calls[:2] == ["/delayed", "response"], provider_calls
+                assert set(provider_calls[2:]) == {"/unexpected"}, provider_calls
+                print("PASS: scrolled after the pending page request succeeded", flush=True)
+                return
+            if kind == "loadstall":
+                assert refusal["state"] == "failed" and provider_calls == ["/delayed"], (refusal, provider_calls)
+                assert json.loads(cli(*cmd, "--recover").stdout) == refusal
+                print("PASS: stalled page request stopped scroll and fallback", flush=True)
+                return
             if kind == "slowok":
                 assert refusal["state"] == "ok", refusal
                 assert provider_calls == ["/delayed", "response", "/unexpected"], provider_calls
@@ -1110,7 +1148,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 assert provider_calls == ["/limited"], (kind, provider_calls)
             expected = "service_error" if kind == "page" else "rate_limited"
             assert refusal["state"] == "failed" and refusal["reason"] == expected, (kind, refusal)
-            delay = 105_000 if kind in ("api", "inlineapi") else 90_000
+            api_pause = kind in ("api", "inlineapi", "loadfetch", "loadxhr", "loadlate")
+            delay = 105_000 if api_pause else 90_000
             assert refusal.get("retryAfterMs") == delay, refusal
             assert refusal.get("output") is None
             assert json.loads(cli(*cmd, "--recover").stdout) == refusal
@@ -1129,14 +1168,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                              "--scroll-pages", "1", "--wait-ms", "0", expect_ok=False)
                 assert "paused" in result.stderr and not out.exists(), result
                 cli("close", held)
-            expected_path = {"page": "/overloaded", "api": "/api-pause", "inlineapi": "/api-pause"}.get(kind, "/limited")
+            expected_path = "/api-pause" if api_pause else "/overloaded" if kind == "page" else "/limited"
             assert provider_calls == [expected_path], (kind, provider_calls)
             print(f"PASS: {kind} refusal and cooldown", flush=True)
 
         # Keep the refusal cases and MCP checks in order because they share
         # provider_calls. Their profiles are separate from the feed and writer.
         def check_refusals_and_viewers():
-            for kind in ["page", "tap", "api", "warm", "inline", "inlineapi", "buttons", "slowfetch", "slowxhr",
+            for kind in ["page", "tap", "api", "loadfetch", "loadxhr", "loadlate", "loadok", "loadstall",
+                         "warm", "inline", "inlineapi", "buttons", "slowfetch", "slowxhr",
                          "slowok", "slowstall", "redirect", "paced", "followers", "invitable"]:
                 if stopping.is_set():
                     return

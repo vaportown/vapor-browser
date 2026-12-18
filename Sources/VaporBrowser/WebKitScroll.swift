@@ -7,6 +7,7 @@ import WebKit
 
 private struct ScrollJSEnvelope: Decodable {
     let ok: Bool
+    let pending: Bool?
     let error: String?
     let result: ScrollResult?
 }
@@ -15,17 +16,28 @@ extension WebKitEngine {
     /// Scrolls the window or a target container inside `request.tabId` while pumping scoped
     /// animation frames so virtualized feeds and data grids mount rows even when hidden offscreen.
     public func scroll(request: ScrollRequest) async throws -> ScrollResult {
-        try await scroll(request: request, expectedOrigin: nil)
+        try await scroll(request: request, scope: nil)
     }
 
-    func scroll(request: ScrollRequest, expectedOrigin: String?) async throws -> ScrollResult {
+    func scroll(request: ScrollRequest, expectedOrigin: String, traffic: CapabilityPageTraffic) async throws -> ScrollResult {
+        try await scroll(request: request, scope: (expectedOrigin, traffic))
+    }
+
+    private func scroll(
+        request: ScrollRequest, scope: (origin: String, traffic: CapabilityPageTraffic)?
+    ) async throws -> ScrollResult {
         let req = try request.validated()
         return try await withBusyTab(tabId: req.tabId) { tab in
+            let ticket = try await scope?.traffic.beforeScroll(on: tab)
+            if ticket != nil, (try? self.requireTabHandle(tabId: req.tabId)) !== tab {
+                throw PendingSiteRequest()
+            }
             let rawResult = try await tab.webView.callAsyncJavaScript(
                 Self.virtualizedScrollJS,
                 arguments: [
                     "tabId": req.tabId,
-                    "expectedOrigin": expectedOrigin ?? "",
+                    "expectedOrigin": scope?.origin ?? "",
+                    "ticket": ticket ?? "",
                     "direction": req.direction,
                     "pages": req.pages,
                     "count": req.count,
@@ -42,6 +54,10 @@ extension WebKitEngine {
                 throw SiteCapabilityProblem("Unexpected JavaScript response from offscreen scroll step.")
             }
             if !envelope.ok {
+                if envelope.pending == true {
+                    try scope?.traffic.check(tab)
+                    throw PendingSiteRequest()
+                }
                 throw SiteCapabilityProblem(envelope.error ?? "Scroll operation failed in tab '\(req.tabId)'.")
             }
             guard let result = envelope.result else {
@@ -174,6 +190,9 @@ extension WebKitEngine {
       for (let step = 0; step < count; step += 1) {
         const before = readMetrics();
         const delta = sign * Math.max(40, Math.round(before.innerHeight * pages));
+        if (ticket && !window.__vaporNetTapInstalled?.consumeScroll?.(ticket)) {
+          return JSON.stringify({ok: false, pending: true});
+        }
 
         if (containerEl) {
           if (typeof containerEl.scrollBy === 'function') {
