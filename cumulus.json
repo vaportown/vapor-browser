@@ -68,6 +68,10 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
+          "line": "switch request(.presentWindow(tabId: tabId, message: show.message, claim: false, now: show.now), 30) {"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
           "range": {
             "start": "func ensureLocalDaemonRunning(daemonURL: String) {",
             "end": "// Poll /health every 100ms up to 2.5s."
@@ -95,7 +99,7 @@
           "path": "Sources/VaporBrowser/main.swift",
           "range": {
             "start": "case \"show\":",
-            "end": "command: .showWindow(tabId: tabId, visible: !hide, message: message, wait: wait ? true : nil),"
+            "end": "return executeRPC(daemonURL: base, command: .showWindow(tabId: tabId, visible: true, message: show.message))"
           }
         },
         {
@@ -204,7 +208,7 @@
         {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
         {"path": "README.md", "quote": "read -r", "context": "line"},
         {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
-        {"path": "README.md", "quote": "vapor-browser show", "context": "line"},
+        {"path": "README.md", "quote": "For a verification step, use `vapor-browser show", "context": "line"},
         {"path": "skills/vapor-browser/SKILL.md", "quote": "https://dash.cloudflare.com --message", "context": "line"},
         {"path": "README.md", "quote": "your coding agents shared", "context": "line"},
         {"path": "README.md", "quote": "Share a sign-in across tabs", "context": "line"},
@@ -512,7 +516,7 @@
     },
     "browser.tools": {
       "maxAgeDays": 365,
-      "statement": "The MCP catalog exposes 30 tools over stdio and Streamable HTTP.",
+      "statement": "The MCP catalog exposes 33 tools over stdio and Streamable HTTP.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
@@ -572,7 +576,7 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-          "line": "XCTAssertEqual(tools.count, 30)"
+          "line": "XCTAssertEqual(tools.count, 33)"
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
@@ -688,6 +692,9 @@
       "maxAgeDays": 180,
       "statement": "The documented vlint journeys replay the browser tests with offscreen fixtures.",
       "sources": [
+        {"path": "Tests/VaporBrowserRemoteViewTests/vlint.journeys.json", "pointer": "/journeys/expand-paired-watch/run", "equals": ["bash", "../../scripts/check-private-paired-watch.sh", "--journey"]},
+        {"path": "scripts/check-private-paired-watch.sh", "range": {"start": "sources=(Tests/VaporBrowserRemoteViewTests/WatchPaired{,Panel}Tests.swift)", "end": "sources+=(Tests/VaporBrowserRemoteViewTests/WatchPaired{Action,Expansion}Tests.swift)"}},
+        {"path": "scripts/check-private-paired-watch.sh", "range": {"start": "if [[ $# == 1 && \"${1:-}\" == --journey ]]; then", "end": "\"${VAPOR_WATCH_HEADER_SHA256:?}\" \"${VAPOR_WATCH_PAIRED_HEADER_SHA256:?}\""}},
         {"path": "vlint.journeys.json", "pointer": "/journeys/return-to-browser-window/run", "equals": ["bash", "scripts/replay-handoff.sh", "SessionBrowserContextTests/testFocusFollowsOnlyTheOriginalWindowRequest"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/pin-browser-in-mission/run", "equals": ["bash", "scripts/replay-handoff.sh", "MissionPanelTests"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/inspect-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
@@ -701,7 +708,9 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/review-usage-notice/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/navigate-compact-suggestions/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/stop-watching-a-tab/run", "equals": ["bash", "scripts/replay-handoff.sh", "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/choose-watch-device/run", "equals": ["bash", "scripts/replay-handoff.sh", "WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/choose-watch-access/run", "equals": ["bash", "scripts/replay-handoff.sh", "WorkflowPromptTests/testChooseHowVaporUsesOneTab"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/choose-phone-watch-access/run", "equals": ["bash", "scripts/replay-handoff.sh", "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/read-long-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/open-handoff-link/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/recover-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},

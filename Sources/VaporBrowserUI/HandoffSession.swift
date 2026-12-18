@@ -7,6 +7,9 @@ import WebKit
 
 @MainActor
 package final class HandoffWindow: NSWindow {
+    #if compiler(>=6.2) && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    weak var phoneWatch: BrowserWatchHold?
+    #endif
     enum Navigation: String { case back = "[", forward = "]", reload = "r" }
     var navigate: ((Navigation) -> Bool)?
 
@@ -19,6 +22,14 @@ package final class HandoffWindow: NSWindow {
         return super.performKeyEquivalent(with: event)
     }
 }
+
+#if compiler(>=6.2) && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+extension HandoffWindow: BrowserWatchPhoneWindow {
+    var permitsPhoneWatch: Bool {
+        NSApp.isActive && isKeyWindow && isOnActiveSpace && occlusionState.contains(.visible)
+    }
+}
+#endif
 
 /// Owns one window's human handoff, including late waiters and native close actions.
 @MainActor
@@ -105,6 +116,12 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         showingSheet = false
         footer.navigationSuspended = navigationSuspended
     }
+
+    #if compiler(>=6.2) && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    public func windowDidResignKey(_ notification: Notification) {
+        (window as? HandoffWindow)?.withdrawPhoneWatch(ifResigning: notification.object as AnyObject?)
+    }
+    #endif
 
     /// A tab opened from a session can browse without creating a question
     /// for the person or completing somebody else's request.

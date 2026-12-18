@@ -212,14 +212,24 @@ final class SimulationTests: XCTestCase {
             of: (Int, Int, Int).self,
             returning: (Int, Int, Int).self
         ) { group in
-            for index in 0..<seedCount {
-                let seed = UInt64(index + 1)
+            // XCTest serializes its Swift error hook. Keep independent odd
+            // and even seeds together to limit contention on expected throws.
+            let lanes = 2
+            for lane in 0..<lanes {
                 group.addTask {
-                    let ledger = Self.runSimulation(seed: seed, steps: stepsPerSeed)
-                    let events = ledger.trace.count
-                    let actionOk = ledger.trace.filter { $0.kind == .actionOk }.count
-                    let rejectedStale = ledger.trace.filter { $0.kind == .actionRejectedStale }.count
-                    return (events, actionOk, rejectedStale)
+                    var subtotal = (events: 0, accepted: 0, rejected: 0)
+                    for index in stride(from: lane, to: seedCount, by: lanes) {
+                        let ledger = Self.runSimulation(seed: UInt64(index + 1), steps: stepsPerSeed)
+                        subtotal.events += ledger.trace.count
+                        for event in ledger.trace {
+                            switch event.kind {
+                            case .actionOk: subtotal.accepted += 1
+                            case .actionRejectedStale: subtotal.rejected += 1
+                            default: break
+                            }
+                        }
+                    }
+                    return subtotal
                 }
             }
             var totalEvents = 0
@@ -237,6 +247,7 @@ final class SimulationTests: XCTestCase {
         XCTAssertGreaterThan(totals.0, 10_000)
         XCTAssertGreaterThan(totals.1, 100)
         XCTAssertGreaterThan(totals.2, 100)
+        XCTAssertEqual([totals.0, totals.1, totals.2], [16_754, 480, 5_133])
     }
 
     func testSimulationDeterminismAndTraceExport() throws {

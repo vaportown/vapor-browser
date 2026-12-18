@@ -257,6 +257,20 @@
         "browser.cli-mcp"
       ]
     },
+    "journeys.expanded-watch-input": {
+      "path": "scripts/check-private-paired-watch.sh",
+      "before": "WatchPaired{Action,Expansion}Tests.swift",
+      "after": "WatchPairedActionTests.swift",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.expanded-watch": {
+      "path": "Tests/VaporBrowserRemoteViewTests/vlint.journeys.json",
+      "before": "\"--journey\"",
+      "after": "\"--view-only\"",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
     "journeys.assertion": {
       "path": "scripts/test-budget-runner.py",
       "before": "if images['missing'] or images['unmapped']:",
@@ -375,6 +389,20 @@
       "path": "vlint.journeys.json",
       "before": "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff",
       "after": "HandoffLayoutTests/testLongInstructionWrapsInsteadOfTruncating",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.watch-destination-command": {
+      "path": "vlint.journeys.json",
+      "before": "WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab",
+      "after": "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.phone-permission-command": {
+      "path": "vlint.journeys.json",
+      "before": "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab",
+      "after": "WorkflowPromptTests/testChooseHowVaporUsesOneTab",
       "expect": ["browser.journeys"],
       "expectBroken": ["browser.journeys"]
     },
@@ -563,8 +591,8 @@
     },
     "profiles.show-tab": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "command: .showWindow(tabId: tabId, visible: !hide",
-      "after": "command: .showWindow(tabId: \"tab_1\", visible: !hide",
+      "before": "switch request(.presentWindow(tabId: tabId, message: show.message, claim: false, now: show.now), 30) {",
+      "after": "switch request(.presentWindow(tabId: \"tab_1\", message: show.message, claim: false, now: show.now), 30) {",
       "expect": [
         "browser.profiles"
       ],
@@ -1023,7 +1051,7 @@
     },
     "tools.count": {
       "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-      "before": "XCTAssertEqual(tools.count, 30)",
+      "before": "XCTAssertEqual(tools.count, 33)",
       "after": "XCTAssertEqual(tools.count, 28)",
       "expect": [
         "browser.tools"
@@ -1545,7 +1573,7 @@
     "docs.catalog-command-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "30 MCP tools across",
+      "before": "33 MCP tools across",
       "after": "28 MCP tools across",
       "expect": [
         "browser.tools"
@@ -1554,7 +1582,7 @@
     "docs.catalog-faq-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "30 MCP tools over both",
+      "before": "33 MCP tools over both",
       "after": "26 MCP tools over both",
       "expect": [
         "browser.tools"

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "journeys": {
+    "expand-paired-watch": {
+      "title": "Expand a held tab and return to the same Browser window",
+      "start": "Use the private Apple and Browser builds with the reviewed paired SDK, generated keys and a synthetic page. This headless replay checks the actual viewer and Browser decisions before native window activation.",
+      "steps": [
+        {
+          "action": "Expand a view-only picture and move to its right edge.",
+          "expect": "The same visit stays selected. No tap or scroll can reach the page."
+        },
+        {
+          "action": "On a new visit, approve taps and scrolling separately. Expand the picture and show its right edge.",
+          "expect": "The 192-point picture grows to 288 points. A clipped tap and a press spanning a viewport change are rejected."
+        },
+        {
+          "action": "Tap 62.5% across the visible area and halfway down.",
+          "expect": "Exactly one signed tap reaches the held page 75% across the full document and halfway down. The frame cannot be spent twice."
+        },
+        {
+          "action": "Try another pin, then use the Mac panel’s return action for the original pin.",
+          "expect": "The other pin cannot interrupt the visit. The original action withdraws the picture, closes the connection and resolves the exact handoff window."
+        },
+        {
+          "action": "Repeat the click, duplicate the request, or replace it in the same session.",
+          "expect": "A stale or ambiguous request never selects another window or delivers another tap."
+        },
+        {
+          "action": "Start a fresh read-only visit. Switch to another Browser window during capture, then switch back.",
+          "expect": "Only the source window losing focus ends this visit. The pending picture stays hidden and the old approval cannot resume."
+        },
+        {
+          "action": "Start a new visit. Withdraw visibility during the Mac’s pairing check without sending a window notification.",
+          "expect": "The pending reply is refused. The viewer receives no prompt, image or permission."
+        }
+      ],
+      "run": ["bash", "../../scripts/check-private-paired-watch.sh", "--journey"],
+      "sources": ["WatchPairedTests.swift", "WatchPairedPanelTests.swift", "WatchPairedActionTests.swift", "WatchPairedExpansionTests.swift"]
+    }
+  }
+}

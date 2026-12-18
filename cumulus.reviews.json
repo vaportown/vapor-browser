@@ -13,9 +13,9 @@
   },
   "browser.cli-mcp": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "In 0.11.1, the CLI used POST /rpc for a snapshot and click. The private login fixture handled retry, completion, and cancellation on its chosen listener. The Claude Code MCP guide describes looking up tools on demand. The CLI example needs no MCP connection.",
-    "fingerprint": "325fe9bf1e4d71cb9648703a9fa0df41b4647bc9368c3df02bd17795637d525f"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.11 build 71, merged with 0.13.10. The CLI reaches the daemon only through /rpc: show sends presentWindow, handoff wait sends awaitHandoff, and presence and windows send their own commands; snapshot and log commands go once to POST /rpc without an MCP connection. scripts/test-cli-output.py and scripts/test-login-handoff.py passed against loopback fixtures, and polls do not start a daemon. McpDispatcherTests passed. The skill's MCP advice names browser_await_handoff with the waitToken that browser_show_window returns.",
+    "fingerprint": "f9941654b99f8262449b8c6fd92c179ce972f7800737acd84083823f64283cae"
   },
   "browser.install": {
     "assessment": "supported",
@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "In Browser 0.13.5, vlint 0.9.2 mapped 22 journeys, six replay commands, 104 steps, and 71 distinct images. All six commands passed and every checkpoint name matched the map. Seven tests and a separate enrolled Mission on an isolated 0.7.69 host candidate exercised pinning, conflicts, manual unpin and pass expiry. A headless handoff test checked exact window selection and refused superseded and ambiguous requests before activation.",
-    "fingerprint": "a888fb3716cb2a39e2b2ea4a3edb5c3fb2fda2badefdfae285daba8e7410e5e4"
+    "evidence": "On Browser 0.13.5, vlint 0.9.2 replayed all 24 ordinary journeys in eight commands. All 77 named images appeared. Only the cookie timestamps changed. A separate private map ran all 14 paired cases on loopback. A tap at 62.5% of the panned view reached 75% across the held document exactly once. Closing withdrew the picture and the panel request selected only the original Browser window. Duplicate and superseded requests selected nothing. The private codec passed ten view-only cases and fourteen with separate input approval. The signed pair and physical phone require separate checks.",
+    "fingerprint": "2370787d5402d263c30ccc72f364f442ecc850e4fcba3460779955c0323b391b"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -43,9 +43,9 @@
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Vapor Browser 0.13.0 build 60. scripts/test-cli-output.py passed at 262144 bytes, one byte over, and with a long title, a missing output path, and write failures. Compared private files and previews with the source JSON. WebKitEngine.logs clears the buffer before returning the entries to the CLI.",
-    "fingerprint": "50882bd16030c771bbc667460c0b787e7f384c0a85e8bd34d84bd20c2a68f35d"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.11 build 71, merged with 0.13.10. scripts/test-cli-output.py passed: exact JSON at 262,144 bytes and private files above the limit, changing fields and a large integer, a long title with a bounded summary, missing paths, unwritable output, and failed writes after clearing logs. This branch changes only the error text for a daemon too old for a command and the help check in main.swift.",
+    "fingerprint": "2085e97c8e9e1a6e3535183dcc63c8fcc2e8414498edbfbbf27cf94fea661dd0"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -61,9 +61,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "In 0.11.1, StoreIdTests, LoginHandoffTests, the ledger and dispatcher tests, and the CLI login fixture passed. Work with and without outer spaces shared a UUIDv5 result. Staging differed. The second of two isolated WebKit tabs received the fresh ref, click, and hide request. Both open paths use the ledger and the same persistent or ephemeral store selection.",
-    "fingerprint": "82ca6801d170d33a2ecebe4f2c8fcb5f6eea5e7db16fc96748323eb1451df671"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.11 build 71 on 9e347eb with presence-aware windows. login opens one persistent tab in the named profile with openTab, sends presentWindow with claim, and polls awaitHandoff with its waitToken in requests of at most 25 seconds without starting the daemon again. scripts/test-login-handoff.py passed against a private fixture host: done and cancelled, a dropped poll, an older daemon that falls back to one showWindow wait, the legacy --url page, and the /mcp suffix, with none sent to the default daemon. The 7 LoginHandoffTests passed. show requires a tab ID; profile stores, UUIDv5 names, and ephemeral stores are unchanged, and test-daemon-profiles passed in a temporary home.",
+    "fingerprint": "bd7e4eb41cc014be4ab7c5c27ea4f2f545fa4ab1c9947419e3f48baaa790a3ab"
   },
   "browser.review": {
     "assessment": "supported",
@@ -86,20 +86,20 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.7 build 67. All 457 VaporBrowserCoreTests passed, including 38 AgentSetupTests and 10 SnapshotTests in disposable homes. The embedded skill matches SKILL.md, SHA-256 e8f877e3951c84ab845f75ffe9e18cf4074166bd0b2a7d482292ea4a91307efc, and shippedSkillDigests lists it beside every earlier digest. The skill names Hacker News in the catalog and adds four read examples; setup paths, markers, and rules are unchanged.",
-    "fingerprint": "1ed5c2e9662bbd364e257ba1b16f4df5fdf4ade683d73caf1ecd1247c8bbf113"
+    "evidence": "Vapor Browser 0.13.14 build 74. SKILL.md adds the Hacker News catalog entry and read examples to the 0.13.13 skill. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 34a77ac3880ea459b8ce2980091a94f22c44fc696b47520a2c21d75d445fc2a4 is last in shippedSkillDigests, after every released digest; this branch's unshipped digests were dropped. AgentSetupTests passed in disposable homes. Setup paths, markers, and rules are unchanged.",
+    "fingerprint": "cf4a0c1d3fe68f76bc7f44ee32d170682b7d79b9a703e827c5bc48020760b511"
   },
   "browser.tab-limits": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "0.10.8 on eeaa1c0. HttpServer and main keep 127.0.0.1:7846, 16 tabs, and 30m. WebKitEngine counts in-flight work through its defer on success and failure. Visible, minimized, busy, and active handoff tabs stay protected. HandoffSession stops checking for embedded sign-in before clearing isActive. All 15 LifecycleTests passed, including capacity, idle expiry, and warning and critical pressure with and without the timer. All 7 HandoffSessionTests passed.",
-    "fingerprint": "927b93a1229702c46910e89d88ff6df84f90ff4f44155c299823e2a73e474733"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.11 build 71. Hiding every window cancels each agent handoff, hides its window, and drops any presentation waiting for the person. Defaults, eviction, and memory pressure are unchanged. A window waiting for the person keeps an active handoff, so the reaper protects its tab. LifecycleTests passed and test-daemon-hardening passed against a private daemon.",
+    "fingerprint": "ea486497d52c30a130b6fe8e275fbc7dc395097e2f084702cc599ec737da5106"
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Vapor Browser 0.13.0 build 60. All 16 McpDispatcherTests passed. The README table matches all 30 canonical tool names, including browser_op_health. The loopback site and daemon tests compared tools/list and health through stdio and POST /mcp and exercised both screenshot paths.",
-    "fingerprint": "bb50cec4b2d903b3d54eb7d2c8a2574ace2653883eb79cb7098aa46a1ebd90ed"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.11 build 71. McpDispatcherTests passed: tools/list returns 33 tools, adding browser_presence, browser_windows, and browser_await_handoff through PresentationCommand. The README table and FAQ name each tool once and state 33. browser_show_window requires tabId to show, hides every agent window without one, returns waitToken in structuredContent without wait, and waits with awaitHandoff polls with wait. The same daemon commands serve the CLI and Streamable HTTP; stdio proxies them.",
+    "fingerprint": "6c21f32642e4a584b9b2113037470bd10fe2c155bef8940cdb20345cda53286a"
   },
   "browser.update-idle": {
     "assessment": "supported",

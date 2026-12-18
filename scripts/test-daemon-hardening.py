@@ -399,6 +399,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
             assert listed == [tab], (path, listed)
         print("PASS: pages cannot navigate, pop up or redirect to file:, data: or javascript:; http popups and agent data:/file: loads still work")
 
+        # Read the entire two-part HTTP response, including a marker at the end.
+        large = rpc({"eval": {"tabId": tab, "expression": "'row/'.repeat(65536) + 'end'"}})
+        assert large["ok"] and large["data"]["value"] == "row/" * 65536 + "end"
+
         # --- Screenshots: the daemon never writes a file, whatever path it is given.
         target = Path(home) / "written-by-daemon.png"
         shot = rpc({"screenshot": {"tabId": tab, "path": str(target), "annotate": False}})

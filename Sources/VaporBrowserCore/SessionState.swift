@@ -407,12 +407,19 @@ public struct BrowserSessionLedger: Sendable, Equatable {
 
         // 1. TabLifecycleConservation: openTabs and closedTabs must be disjoint,
         // and their union must equal tabProfiles.keys.
-        for tabId in openTabs.keys where closedTabs.contains(tabId) {
-            violations.append("TabLifecycleConservation: tab '\(tabId)' is both open and closed")
+        // Count each ID once even on malformed input. Report the overlap and
+        // a mismatched profile set independently without allocating new sets.
+        var unionCount = closedTabs.count
+        for tabId in openTabs.keys {
+            if closedTabs.contains(tabId) {
+                violations.append("TabLifecycleConservation: tab '\(tabId)' is both open and closed")
+            } else {
+                unionCount += 1
+            }
         }
-        let allKnown = Set(openTabs.keys).union(closedTabs)
-        let profileKeys = Set(tabProfiles.keys)
-        if allKnown != profileKeys {
+        if unionCount != tabProfiles.count
+            || !openTabs.keys.allSatisfy({ tabProfiles[$0] != nil })
+            || !closedTabs.allSatisfy({ tabProfiles[$0] != nil }) {
             violations.append("TabLifecycleConservation: tabProfiles keys mismatch open ∪ closed")
         }
 
@@ -425,45 +432,57 @@ public struct BrowserSessionLedger: Sendable, Equatable {
         }
 
         // 3. MonotonicSnapshotEpoch + NoStaleRefAction over the full trace.
-        var seenEpoch: [String: UInt64] = [:]
-        var seenClosed: Set<String> = []
-        for event in trace {
-            if let bound = tabProfiles[event.tabId], event.profile != bound {
+        guard !trace.isEmpty else { return violations }
+        // One lookup per event. A missing binding still tracks epochs and
+        // closes so a malformed trace retains every subsequent diagnostic.
+        struct History {
+            let profile: String?
+            var epoch: UInt64?
+            var closed = false
+        }
+        var history = tabProfiles.mapValues { History(profile: $0) }
+
+        func check(_ event: TraceEvent, _ state: inout History) {
+            if let bound = state.profile, event.profile != bound {
                 violations.append("ProfileIsolation: trace seq \(event.seq) tab '\(event.tabId)' profile '\(event.profile)' != '\(bound)'")
             }
 
             switch event.kind {
             case .openTab:
-                if seenEpoch[event.tabId] != nil {
+                if state.epoch != nil {
                     violations.append("TabLifecycleConservation: duplicate open_tab for '\(event.tabId)' at seq \(event.seq)")
                 }
-                seenEpoch[event.tabId] = event.epoch
+                state.epoch = event.epoch
             case .navigate, .snapshot:
-                if seenClosed.contains(event.tabId) {
+                if state.closed {
                     violations.append("TabLifecycleConservation: \(event.kind.rawValue) on closed tab '\(event.tabId)' at seq \(event.seq)")
                 }
-                if let prev = seenEpoch[event.tabId], event.epoch <= prev {
+                if let prev = state.epoch, event.epoch <= prev {
                     violations.append("MonotonicSnapshotEpoch: \(event.kind.rawValue) on '\(event.tabId)' did not strictly increase (\(prev) -> \(event.epoch)) at seq \(event.seq)")
                 }
-                seenEpoch[event.tabId] = event.epoch
+                state.epoch = event.epoch
             case .actionOk:
-                if seenClosed.contains(event.tabId) {
+                if state.closed {
                     violations.append("NoStaleRefAction: action_ok on closed tab '\(event.tabId)' at seq \(event.seq)")
                 }
                 if let expected = event.expectedEpoch, expected != event.epoch {
                     violations.append("NoStaleRefAction: action_ok with expectedEpoch \(expected) != epoch \(event.epoch) at seq \(event.seq)")
                 }
-                if let prev = seenEpoch[event.tabId], event.epoch != prev {
+                if let prev = state.epoch, event.epoch != prev {
                     violations.append("NoStaleRefAction: action_ok epoch \(event.epoch) != current \(prev) at seq \(event.seq)")
                 }
             case .actionRejectedStale:
                 break
             case .closeTab:
-                if seenClosed.contains(event.tabId) {
+                if state.closed {
                     violations.append("TabLifecycleConservation: duplicate close_tab for '\(event.tabId)' at seq \(event.seq)")
                 }
-                seenClosed.insert(event.tabId)
+                state.closed = true
             }
+        }
+
+        for event in trace {
+            check(event, &history[event.tabId, default: History(profile: nil)])
         }
 
         return violations

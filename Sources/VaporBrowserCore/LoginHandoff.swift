@@ -90,7 +90,10 @@ public enum LoginHandoff {
 
     public static func run(
         profile: String, url: String, message: String,
-        agentSessionID: String? = nil, reason: String? = nil,
+        agentSessionID: String? = nil, reason: String? = nil, now: Bool = false,
+        wait: HandoffWait = HandoffWait(),
+        sleep: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) },
+        report: (PresentationOutcome) -> Void = { _ in },
         request: (DaemonCommand, TimeInterval) -> Result<DaemonResult, Error>
     ) -> Result<JSONValue, LoginHandoffError> {
         let opened: DaemonResult
@@ -102,18 +105,15 @@ public enum LoginHandoff {
         guard let tabId = opened.data?["tabId"]?.stringValue, !tabId.isEmpty else {
             return .failure(.invalidResponse)
         }
-        switch request(.showWindow(tabId: tabId, visible: true, message: message, wait: true), 3600) {
-        case .failure: return .failure(.daemonUnavailable)
-        case .success(let value):
-            guard value.ok else { return .failure(.rejected(value.error ?? "Could not complete the handoff.")) }
-            guard let data = value.data,
-                  let status = data["status"]?.stringValue,
-                  status == "done" || status == "cancelled",
-                  data["tabId"]?.stringValue == tabId,
-                  data["url"]?.stringValue != nil,
-                  data["title"]?.stringValue != nil
-            else { return .failure(.invalidResponse) }
-            return .success(data)
+        switch wait.presentAndWait(tabId: tabId, message: message, now: now, request: request, sleep: sleep, report: report) {
+        case .failure(.invalidResponse): return .failure(.invalidResponse)
+        case .failure(.ended(let message)): return .failure(.rejected(message))
+        // The tab opened, so a daemon that stops answering now quit or crashed during the handoff.
+        case .failure(let error): return .failure(.rejected(error.localizedDescription))
+        case .success(let result):
+            guard result.tabId == tabId, result.status == "done" || result.status == "cancelled",
+                  let value = try? JSONValue.fromEncodable(result) else { return .failure(.invalidResponse) }
+            return .success(value)
         }
     }
 }

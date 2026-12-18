@@ -4,6 +4,16 @@
     "exclude": ["STYLE.md", "WRITING.md", "Sources/CQuickJS/**"]
   },
   "evidence": {
+    "view.browser.pin": [
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "pin-browser-in-mission"}
+    ],
+    "view.browser.embedded": [
+      {"kind": "journey", "file": "Tests/VaporBrowserRemoteViewTests/vlint.journeys.json", "key": "expand-paired-watch"}
+    ],
+    "view.browser.expand": [
+      {"kind": "journey", "file": "Tests/VaporBrowserRemoteViewTests/vlint.journeys.json", "key": "expand-paired-watch"},
+      {"kind": "journey", "file": "vlint.journeys.json", "key": "return-to-browser-window"}
+    ],
     "ui.action.primary": [
       {"kind": "journey", "file": "vlint.journeys.json", "key": "open-handoff-link"},
       {"kind": "journey", "file": "vlint.journeys.json", "key": "choose-passkey"}
@@ -18,6 +28,8 @@
     ]
   },
   "exceptions": [
+    {"name": "task", "path": "scripts/check-staged-watch.py", "reason": "Apple's com.apple.security.get-task-allow entitlement has a fixed name in the Developer ID requirement"},
+    {"name": "task", "path": "scripts/test-staged-watch.py", "reason": "Negative signing tests must spell Apple's com.apple.security.get-task-allow entitlement exactly"},
     {"name": "task", "path": "qualification/native-engines/windows/Program.cs", "reason": "System.Threading.Tasks, Task and TaskCompletionSource are .NET asynchronous control types in the Windows host fixture"},
     {"name": "account", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "account", "path": "Tests/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
