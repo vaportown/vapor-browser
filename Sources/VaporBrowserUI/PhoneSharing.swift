@@ -226,9 +226,9 @@ package final class PhoneSharing: NSObject {
                old.absoluteString.utf8.elementsEqual(new.absoluteString.utf8) { return }
             MainActor.assumeIsolated { self?.stop() }
         }
-        let choice = await prompt.choose(in: window, title: viewer.device.title, detail: viewer.device.detail(origin),
-            options: ["Allow watching"], armAfter: .milliseconds(500))
-        guard choice == 0, valid, document.documentID(in: view) == generation,
+        let approved = await prompt.ask(in: window, title: viewer.device.title, detail: viewer.device.detail(origin),
+            accept: "Allow watching", armAfter: .milliseconds(500))
+        guard approved, valid, document.documentID(in: view) == generation,
               owner() == selected.page, request.current() == selected else { stop(); return }
         try installTakeover()
         footer.showPhoneStatus(viewer.device.status(origin))

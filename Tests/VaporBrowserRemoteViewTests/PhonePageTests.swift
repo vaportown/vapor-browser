@@ -301,10 +301,10 @@ final class PhonePageTests: ProbeTestCase {
         let originalKey = NSApplication.shared.keyWindow
         func review() async throws -> NSButton {
             footer.phoneButton.performClick(nil)
-            try await until(view, "local watch review") {
-                self.button(in: window.attachedSheet?.contentView, title: "Allow watching")?.isEnabled == true
+            try await until(view, "local watch review after \(holds.count) approvals") {
+                !held || self.button(in: window.attachedSheet?.contentView, title: "Allow watching")?.isEnabled == true
             }
-            XCTAssertTrue(held)
+            XCTAssertTrue(held, "The watch review ended without presenting its approval button.")
             XCTAssertFalse(PhoneSharing.isOffering(handoff, in: window))
             let allow = try XCTUnwrap(button(in: window.attachedSheet?.contentView, title: "Allow watching"))
             XCTAssertTrue(allow.keyEquivalent.isEmpty)

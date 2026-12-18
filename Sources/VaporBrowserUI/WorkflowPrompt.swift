@@ -28,7 +28,8 @@ public final class WorkflowPrompt: NSObject {
         return await present(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter, destructive: destructive) == 0
     }
 
-    /// Offers up to six options, one button each, plus Cancel. Returns the chosen index, or nil
+    /// Offers two to six options, one button each, plus Cancel. Use ask for
+    /// one approval and Cancel. Returns the chosen index, or nil
     /// when the person cancels, the window closes, or the task is cancelled.
     public func choose(in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration? = nil) async -> Int? {
         guard (2...6).contains(options.count), options.allSatisfy({ Self.isPlain($0, maxBytes: 160) }) else { return nil }
