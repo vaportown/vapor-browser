@@ -583,8 +583,10 @@ private func runServe(args: [String]) -> Int32 {
         featuresProvider: {
             await MainActor.run {
                 #if VAPOR_BROWSER_PRIVATE_WATCH
-                return DaemonFeatures(version: appVersion, updatePending: nil, liveSessions: engine.openTabCount,
-                                      updateMode: .off, updateModeReason: privateUpdatePolicy)
+                var report = DaemonFeatures(version: appVersion, updatePending: nil, liveSessions: engine.openTabCount,
+                                            updateMode: .off, updateModeReason: privateUpdatePolicy)
+                report.features.removeAll { $0 == "idle-restart" || $0 == "telemetry" }
+                return report
                 #else
                 let installed = installedVersionProvider()
                 let pending = sparklePendingVersion()
