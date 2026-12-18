@@ -60,9 +60,16 @@ build_module() {
 core="$apple/Sources/VaporMacCore"
 build_module VaporSpeechCore "$core"/Speech/*.swift
 build_module VaporMacCore "$core"/*.swift "$core"/{Compose,Telemetry}/*.swift
+expected=6
+ui=(Sources/VaporBrowserUI/BrowserWatchHold.swift)
+if [[ "${VAPOR_WATCH_ACTION_TESTS:-0}" == 1 ]]; then
+    expected=9
+    options+=(-D VAPOR_PRIVATE_TAB_CONTROL)
+    ui+=(Sources/VaporBrowserUI/{PhoneOffer,PhonePicture,PhoneWebPage,PhonePageBridge,BrowserWatchFocus}.swift)
+fi
 build_module VaporTabLink "$apple"/Sources/VaporTabLink/*.swift
 build_module VaporUI "$apple"/Sources/VaporUI/{TabWatchPresentation,BrowserWatch,BrowserWatchSlot}.swift
-build_module VaporBrowserUI -D VAPOR_BROWSER_PRIVATE_WATCH Sources/VaporBrowserUI/BrowserWatchHold.swift
+build_module VaporBrowserUI -D VAPOR_BROWSER_PRIVATE_WATCH "${ui[@]}"
 build_module VaporBrowserRemoteView -D VAPOR_REMOTE_VIEW_LAB \
     Sources/VaporBrowserRemoteView/{RemoteViewAccessUnit,RemoteViewEncoder,RemoteViewSource}.swift
 # The viewer inherits only its local control stream as stdin. The returned
@@ -77,7 +84,7 @@ bounded 90 xcrun swiftc "${options[@]}" "${link[@]}" \
     -module-name WatchDocumentTests -F "$developer/Library/Frameworks" -I "$developer/usr/lib" -L "$developer/usr/lib" \
     -Xlinker -rpath -Xlinker "$developer/usr/lib" -Xlinker -rpath -Xlinker "$developer/Library/Frameworks" \
     -emit-library -framework XCTest -lVaporBrowserUI -lVaporBrowserRemoteView \
-    -o "$bundle/MacOS/WatchDocumentTests" Tests/VaporBrowserRemoteViewTests/{WatchDocumentTests,WatchProcessTests}.swift
+    -o "$bundle/MacOS/WatchDocumentTests" Tests/VaporBrowserRemoteViewTests/{WatchDocumentTests,WatchProcessTests,WatchActionTests}.swift
 python3 - "$bundle/Info.plist" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], 'wb') as info:
@@ -88,4 +95,4 @@ runner="$(xcrun --find xctest)"
 policy='(version 1)(allow default)(deny network*)(allow network-bind (local udp "localhost:*"))(allow network-inbound network-outbound (remote udp "localhost:*"))'
 HOME="$work/home" CFFIXED_USER_HOME="$work/home" TMPDIR="$work/tmp/" \
     bounded 65 /usr/bin/sandbox-exec -p "$policy" "$runner" "$work/WatchDocumentTests.xctest" 2>&1 | tee "$work/results"
-grep -q 'Executed 6 tests, with 0 failures' "$work/results"
+grep -q "Executed $expected tests, with 0 failures" "$work/results"

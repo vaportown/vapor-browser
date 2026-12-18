@@ -3,6 +3,9 @@
 
 #if compiler(>=6.2)
 import Foundation
+#if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+import VaporTabLink
+#endif
 
 /// One visible, locally approved handoff to the verified Vapor process.
 /// Leaving Browser permits a short transition, never access to pixels.
@@ -120,6 +123,10 @@ final class BrowserWatchFocus {
 @MainActor protocol BrowserWatchMacService: AnyObject {
     var page: BrowserWatchDocument { get }
     var ready: Bool { get }
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    func chooseTapAndScroll() throws
+    func approveTapAndScroll(_ request: TabInteractionReview) throws -> Data
+    #endif
     func receiver() async throws -> BrowserWatchFocus.Receiver
     func wait() async throws -> (BrowserWatchFocus.Receiver, BrowserWatchOffer)
     func close()

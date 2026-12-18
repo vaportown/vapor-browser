@@ -39,6 +39,46 @@ final class PhoneWebPage {
         try await bind()
     }
 
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    private var interactive = false
+    private var capture: (id: UUID, session: String, stamp: String)?
+
+    /// Never rebind a running Watch to a more permissive page.
+    func beginInteraction() async throws {
+        try check()
+        guard localWatch != nil, !interactive, !bound, size == nil, !loading else { throw TabLinkError.unauthorized }
+        interactive = true
+        size = view.bounds.size
+        scale = view.window?.backingScaleFactor
+        let token = session
+        let installed = try await document.beginInteraction(view, key: token, origin: origin) {
+            try self.check()
+            guard token == self.session else { throw TabLinkError.expired }
+        }
+        try check()
+        guard installed, token == session else { throw Failure.unsupported }
+        bound = true
+    }
+
+    func control(hold: BrowserWatchHold,
+                 approve: @escaping @MainActor (TabInteractionReview) throws -> Data) throws -> TabInteractionHost {
+        guard interactive, bound, hold.valid() else { throw TabLinkError.unauthorized }
+        let token = session
+        return TabInteractionHost(approveTapAndScroll: approve, current: { [weak self, weak hold] in
+            guard let self, bound, !loading, session == token, hold?.valid() == true else { return false }
+            do { try check(); return true } catch { return false }
+        }, captureID: { [weak self] in self?.capture?.id }, apply: { [weak self, weak hold] action, id, deadline in
+            guard let self, let capture, capture.session == token, id == capture.id, hold?.valid() == true,
+                  session == token, bound, !loading else { throw TabLinkError.expired }
+            self.capture = nil
+            try check()
+            try await document.channel.act(action, key: token, expected: capture.stamp, by: deadline)
+            try check()
+            guard hold?.valid() == true, session == token, bound, !loading else { throw TabLinkError.expired }
+        })
+    }
+    #endif
+
     func navigationStarted() {
         loading = true
         bound = false
@@ -51,6 +91,9 @@ final class PhoneWebPage {
     }
 
     private func bind() async throws {
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        guard !interactive else { throw TabLinkError.unauthorized }
+        #endif
         let token = session
         let installed = try await document.begin(view, key: token, origin: origin, localWatch: localWatch != nil) {
             try self.check()
@@ -98,6 +141,9 @@ final class PhoneWebPage {
         guard bound, let result = try await stablePicture(), bound, session == result.token
         else { throw TabLinkError.expired }
         try check()
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        if interactive { capture = (UUID(), result.token, result.stamp) }
+        #endif
         return result.image
     }
 
@@ -171,15 +217,24 @@ final class PhoneWebPage {
     }
 
     private func retireDocument() {
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        capture = nil
+        #endif
         document.channel.stop(session)
     }
+
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    private static let allowInteraction = "true"
+    #else
+    private static let allowInteraction = "false"
+    #endif
 
     // Only the isolated main frame waits for commands. It starts observing layout
     // after the Mac approves the origin and never reads text or field values.
     static let script = #"""
     (() => {
         if (location.protocol !== "https:") return;
-        const bind = (session, origin, localWatch) => {
+        const bind = (session, origin, localWatch, interactive) => {
             const doc = document;
             if (location.origin !== origin || !doc.body ||
                 !['text/html', 'application/xhtml+xml'].includes(doc.contentType)) return null;
@@ -194,7 +249,8 @@ final class PhoneWebPage {
             const stamp = token => {
                 if (token !== session || doc !== document ||
                     location.origin !== origin ||
-                    (doc.visibilityState !== "visible" && !(localWatch && doc.visibilityState === "hidden")) ||
+                    (doc.visibilityState !== "visible" && !((interactive || localWatch) && doc.visibilityState === "hidden")) ||
+                    (interactive && doc.getAnimations().some(a => a.pending || a.playState === "running")) ||
                     doc.querySelector(sensitive) || doc.fullscreenElement || doc.pictureInPictureElement) return null;
                 if (address !== location.href) { address = location.href; ++version; }
                 if (observer.takeRecords().length) ++version;
@@ -206,7 +262,11 @@ final class PhoneWebPage {
                 stamp,
                 apply(token, expected, x, y, scroll, expiry) {
                     if (localWatch) return false;
-                    if (Date.now() >= expiry || stamp(token) !== expected) return true;
+                    if (interactive && (!Number.isFinite(expiry) || expiry > Date.now() + 750 ||
+                        !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scroll) ||
+                        (scroll !== 0 && (x !== 0 || y !== 0)) ||
+                        !navigator.userActivation || navigator.userActivation.isActive)) return false;
+                    if (Date.now() >= expiry || stamp(token) !== expected) return !interactive;
                     if (scroll) {
                         if (!Number.isFinite(scroll) || Math.abs(scroll) > 1) return false;
                         scrollBy({top: scroll * innerHeight, behavior: 'instant'});
@@ -216,12 +276,15 @@ final class PhoneWebPage {
                     const hit = doc.elementFromPoint(x * innerWidth, y * innerHeight);
                     if (!hit || hit.closest('input,textarea,select,label,form,[contenteditable],dialog,video,audio')) return false;
                     const el = hit.closest('button,a[href],summary,[role="button"]');
-                    if (!el) return true;
+                    if (!el) return !interactive;
                     if (!(el instanceof HTMLElement) || el.shadowRoot || el.closest('[inert],[hidden],[aria-disabled=true]') ||
                         el.matches(':disabled,[download],[popovertarget],[form],[formaction]') ||
                         !el.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) return false;
                     if (el.localName === 'a' && (el.origin !== origin || (el.target && el.target !== '_self'))) return false;
-                    if (stamp(token) !== expected) return true;
+                    if (interactive && el.localName === "a" && (el.protocol !== "https:" || el.username || el.password ||
+                        el.hasAttribute("ping") || el.hasAttribute("attributionsrc") ||
+                        (!el.target && doc.querySelector("base[target]")))) return false;
+                    if (stamp(token) !== expected || (interactive && Date.now() >= expiry)) return !interactive;
                     if (!navigator.userActivation || navigator.userActivation.isActive) return false;
                     el.click();
                     return true;
@@ -244,12 +307,13 @@ final class PhoneWebPage {
                     if (current !== generation || !command) return;
                     id = command.id;
                     const {op, session} = command;
+                    const interactive = \#(allowInteraction) && op === "interact";
                     value = "unsupported";
                     if (op === "stop") {
                         stop();
                         value = "stopped";
-                    } else if ((op === "begin" || op === "watch") && !page) {
-                        page = bind(session, command.origin, op === "watch");
+                    } else if ((op === "begin" || op === "watch" || interactive) && !page) {
+                        page = bind(session, command.origin, op === "watch", interactive);
                         if (page) value = "ok";
                     } else if (op === "stamp" && page) {
                         value = page.stamp(session) ?? "unsupported";

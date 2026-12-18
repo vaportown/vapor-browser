@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import AppKit
-import VaporBrowserUI
+@testable import VaporBrowserUI
 import XCTest
 
 @MainActor
@@ -55,6 +55,65 @@ final class WorkflowPromptTests: XCTestCase {
         try bitmap.draw(view)
         try bitmap.write(to: URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(name))
     }
+
+    #if DEBUG
+    // spec[ref view.remote.biometric-presence+2]
+    func testChooseHowVaporUsesOneTab() async throws {
+        let parent = window()
+        parent.setContentSize(NSSize(width: 560, height: 388))
+        let prompt = WorkflowPrompt()
+        defer { prompt.cancel(); parent.close() }
+        var oldButton: NSButton?
+        for expected: BrowserWatchChoice? in [nil, .watch, .tapAndScroll] {
+            let origin = expected == .tapAndScroll ? "https://board.example" : "https://studio.example"
+            let started = ContinuousClock.now
+            let answer = Task { await BrowserWatchChoice.review(origin, in: parent, using: prompt) }
+            defer { answer.cancel() }
+            let dialog = try await sheet(in: parent)
+            let view = try XCTUnwrap(dialog.contentView)
+            view.layoutSubtreeIfNeeded()
+            XCTAssertTrue(dialog.sheetParent === parent)
+            XCTAssertFalse(dialog.canBecomeKey)
+            XCTAssertNil(dialog.defaultButtonCell)
+            let watch = try button("Allow watching only", in: dialog)
+            let actions = try button("Allow taps and scrolling", in: dialog)
+            let cancel = try button("Cancel", in: dialog)
+            XCTAssertEqual(watch.frame.size, actions.frame.size)
+            XCTAssertTrue(watch.keyEquivalent.isEmpty && actions.keyEquivalent.isEmpty)
+            XCTAssertEqual(cancel.keyEquivalent, "\u{1b}")
+            let labels = descendants(in: view).compactMap { ($0 as? NSTextField)?.stringValue }.joined()
+            for scope in [origin, "two minutes", "30 seconds", "change your account", "Typing and file access stay off"] {
+                XCTAssertTrue(labels.contains(scope))
+            }
+            for item in descendants(in: view) where item is NSTextField || item is NSButton {
+                XCTAssertTrue(view.bounds.contains(item.convert(item.bounds, to: view)))
+            }
+            if expected == nil {
+                XCTAssertFalse(prompt.isArmed)
+                XCTAssertFalse(watch.isEnabled || actions.isEnabled)
+                actions.performClick(nil)
+                try saveCheckpoint(dialog, name: "watch-permission-pending.png")
+                XCTAssertTrue(parent.attachedSheet === dialog)
+                cancel.performClick(nil)
+                oldButton = actions
+            } else {
+                let deadline = started + .seconds(5)
+                while !prompt.isArmed && .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+                XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(500))
+                XCTAssertTrue(watch.isEnabled && actions.isEnabled)
+                oldButton?.performClick(nil)
+                XCTAssertTrue(parent.attachedSheet === dialog)
+                try saveCheckpoint(dialog, name: expected == .watch
+                    ? "watch-permission-choices.png" : "watch-permission-new-tab.png")
+                oldButton = watch
+                (expected == .watch ? watch : actions).performClick(nil)
+            }
+            let matched = await resolution(prompt) { await answer.value == expected }
+            XCTAssertTrue(matched)
+        }
+        XCTAssertNil(parent.attachedSheet)
+    }
+    #endif
 
     func testReviewThenAllowOneRequestAndCancelTheNext() async throws {
         let parent = window()

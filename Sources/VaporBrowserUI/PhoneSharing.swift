@@ -78,6 +78,9 @@ package final class PhoneSharing: NSObject {
     private var timer: Task<Void, Never>?
     private var origin: String?
     private var stopping = false
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    private var interactionApproved = false
+    #endif
 
     private init(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
                  footer: HandoffFooterView,
@@ -289,15 +292,26 @@ package final class PhoneSharing: NSObject {
               let app = NSRunningApplication(processIdentifier: process.pid), !app.isTerminated
         else { throw TabLinkError.expired }
         receiver = app
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        let choice = await BrowserWatchChoice.review(origin, in: window, using: prompt)
+        let approved = choice != nil
+        #else
         let approved = await prompt.ask(in: window, title: "Watch in Vapor on this Mac?",
             detail: "Vapor can show \(origin) for up to two minutes. It can’t tap, scroll, or type. "
                 + "Switch to Vapor, choose Watch here within a minute and verify it’s you. "
                 + "Choose Stop sharing or switch to another app to stop.",
             accept: "Allow watching", armAfter: .milliseconds(500))
+        #endif
         guard approved, valid, NSApp.isActive, window.occlusionState.contains(.visible),
               document.documentID(in: view) == generation, owner() == mac.page, !app.isTerminated
         else { stop(); return }
         try installTakeover()
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        if choice == .tapAndScroll {
+            try mac.chooseTapAndScroll()
+            interactionApproved = true
+        }
+        #endif
         let transfer = BrowserWatchFocus(source: getpid(), receiver: process)
         focus = transfer
         footer.showPhoneStatus("Waiting for Vapor · \(origin)")
@@ -310,7 +324,12 @@ package final class PhoneSharing: NSObject {
               request.selection.viewer.device == .mac, request.selection.page == mac.page,
               document.documentID(in: view) == generation, owner() == mac.page,
               request.current() == request.selection else { throw TabLinkError.unauthorized }
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        let access = interactionApproved ? "Tap and scroll in Vapor" : "Read-only in Vapor"
+        footer.showPhoneStatus("\(access) · \(origin)")
+        #else
         footer.showPhoneStatus("Read-only in Vapor · \(origin)")
+        #endif
         try await beginWatch(request, generation: generation, origin: origin, local: { [weak self] in
             self?.canReadOnMac == true
         })
@@ -323,7 +342,14 @@ package final class PhoneSharing: NSObject {
         let page = PhoneWebPage(view: view, document: document, origin: origin, localWatch: local)
         self.page = page
         let size = view.bounds.size, scale = window.backingScaleFactor
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        if interactionApproved {
+            guard local != nil, selected.viewer.device == .mac, services.mac != nil else { throw TabLinkError.unauthorized }
+            try await page.beginInteraction()
+        } else { try await page.begin() }
+        #else
         try await page.begin()
+        #endif
         let hold = BrowserWatchHold(selection: selected, origin: origin, current: { [weak self] in
             guard let self else { return false }
             return valid && local?() != false && !view.isLoading && document.documentID(in: view) == generation
@@ -336,6 +362,12 @@ package final class PhoneSharing: NSObject {
         })
         guard hold.valid() else { stop(); return }
         watch = hold
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        if interactionApproved {
+            guard let mac = services.mac else { throw TabLinkError.unauthorized }
+            try hold.install(page.control(hold: hold, approve: mac.approveTapAndScroll))
+        }
+        #endif
         try request.accepted(hold)
         if !hold.valid() { stop() }
     }

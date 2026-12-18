@@ -74,7 +74,7 @@ final class WatchDocumentTests: XCTestCase {
         return try XCTUnwrap(context.data).load(as: UInt8.self) > 200
     }
 
-    private func next(_ session: TabWatchSession) async throws -> TabWatchDisplay {
+    func next(_ session: TabWatchSession) async throws -> TabWatchDisplay {
         try await withThrowingTaskGroup(of: TabWatchDisplay.self) { group in
             defer { group.cancelAll() }
             group.addTask {
