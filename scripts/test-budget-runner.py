@@ -61,6 +61,7 @@ WINDOW_UI = {
 }
 # The session list and suggestion fixtures own temporary histories. Their
 # checkpoints are distinct from address navigation and continuous scrolling.
+# The simulated public pages can reuse this worker's nonpersistent store.
 # Each passkey case uses its own content controller and in-memory credentials.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
@@ -71,6 +72,7 @@ SESSION_UI = {
     UI + '.HandoffLayoutTests/testVeryLongInstructionTakesTheArrangementThatShowsItWhole',
     UI + '.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins',
     UI + '.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves',
+    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
 }
 # The scrolling and suggestion fixtures have their own history directories.
 # Sheets use disposable keys and distinct checkpoints from embedded sign-in.
@@ -91,7 +93,6 @@ FIXTURE_UI = {
     # This chooser owns its window and keys independently of phone cancellation.
     UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',
     UI + '.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals',
-    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation',
     UI + '.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined',
     UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
