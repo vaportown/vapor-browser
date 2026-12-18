@@ -68,6 +68,10 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
+          "line": "switch request(.presentWindow(tabId: tabId, message: show.message, claim: false, now: show.now), 30) {"
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
           "range": {
             "start": "func ensureLocalDaemonRunning(daemonURL: String) {",
             "end": "// Poll /health every 100ms up to 2.5s."
@@ -95,7 +99,7 @@
           "path": "Sources/VaporBrowser/main.swift",
           "range": {
             "start": "case \"show\":",
-            "end": "command: .showWindow(tabId: tabId, visible: !hide, message: message, wait: wait ? true : nil),"
+            "end": "return executeRPC(daemonURL: base, command: .showWindow(tabId: tabId, visible: true, message: show.message))"
           }
         },
         {
@@ -204,7 +208,7 @@
         {"path": "README.md", "quote": "Choose a control in that snapshot", "context": "line"},
         {"path": "README.md", "quote": "read -r", "context": "line"},
         {"path": "README.md", "quote": "vapor-browser click", "context": "line"},
-        {"path": "README.md", "quote": "vapor-browser show", "context": "line"},
+        {"path": "README.md", "quote": "For a verification step, use `vapor-browser show", "context": "line"},
         {"path": "skills/vapor-browser/SKILL.md", "quote": "https://dash.cloudflare.com --message", "context": "line"},
         {"path": "README.md", "quote": "your coding agents shared", "context": "line"},
         {"path": "README.md", "quote": "Share a sign-in across tabs", "context": "line"},
@@ -512,7 +516,7 @@
     },
     "browser.tools": {
       "maxAgeDays": 365,
-      "statement": "The MCP catalog exposes 30 tools over stdio and Streamable HTTP.",
+      "statement": "The MCP catalog exposes 33 tools over stdio and Streamable HTTP.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
@@ -572,7 +576,7 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-          "line": "XCTAssertEqual(tools.count, 30)"
+          "line": "XCTAssertEqual(tools.count, 33)"
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",

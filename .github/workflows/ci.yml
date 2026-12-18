@@ -70,7 +70,8 @@ jobs:
     name: macOS (Swift build & test)
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-latest # cost-lint: native-surface
+    # Apple M2 Pro (Virtual): the three-core M1 runner cannot hold the native budget (AGENTS.md).
+    runs-on: macos-latest-xlarge # cost-lint: native-surface
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

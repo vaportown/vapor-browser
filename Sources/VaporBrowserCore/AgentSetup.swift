@@ -250,6 +250,7 @@ public enum AgentRulesInstaller {
         "ebfa33e640d3401f41e23b9f7d565ba0a6f159f420d230f4b45167f0b4afad1f", // Embedded sign-in
         "cfe7ad76a735102731019d2d62561f04a36ac0dd31347de27a5dc387dc49f271", // Conditional sign-in
         "3552dcd9413752e873e157818aec32d7a2c485625ac28adb59dff1529adf485c", // Site operation health and repairs
+        "011d9cd9154219e2e9fd973a4b204bf3d6e04c54964557e431b81324b7d4c0b7", // 0.13.11 presence-aware windows
     ]
 
     static func skillConflict(_ text: String) -> String? {

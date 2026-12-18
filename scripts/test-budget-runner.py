@@ -26,10 +26,12 @@ FAULT_SIMULATION = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicF
 # Keep the repair and large Reddit projections serial with bulk grading.
 # All three launch time-limited QuickJS workers and the grader fills every
 # available core. The MCP tests use the same process-local catalog for opRepair.
+# The batch worker cases stop, restart and pause a few workers; their pause
+# waits without using the CPU, so it stays out of the long first process.
 REPAIR_PROJECTION = 'VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest'
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
-    'RedditCapabilityTests', 'McpDispatcherTests',
+    'RedditCapabilityTests', 'McpDispatcherTests', 'EngramBatchWorkerTests',
 )}
 # Setup exercises a full install in each temporary home. The other repairs
 # use synthetic packages and remove their unique temporary stores at teardown.
