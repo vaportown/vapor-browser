@@ -27,12 +27,12 @@ bounded 600 cargo build --locked --offline --target aarch64-apple-darwin --manif
     -j 2 -p vapor-app-core --no-default-features --features view
 cp "$host/crates/vapor-app-core/include/vapor_watch.h" "$work/"
 echo 'module VaporWatchTransport { header "vapor_watch.h" export * }' > "$work/module.modulemap"
-options=(-j 1 -swift-version 6 -target arm64-apple-macosx14.0 -sdk "$(xcrun --sdk macosx --show-sdk-path)"
+options=(-j 1 -swift-version 6 -sdk "$(xcrun --sdk macosx --show-sdk-path)"
     -package-name VaporWatchLab -I "$work" -parse-as-library -enable-testing -warnings-as-errors)
 build_module() {
     local module="$1"
     shift
-    bounded 180 xcrun swiftc "${options[@]}" -whole-module-optimization -Onone -module-name "$module" \
+    bounded 180 xcrun swiftc "${options[@]}" -target arm64-apple-macosx14.0 -whole-module-optimization -Onone -module-name "$module" \
         -emit-library -static -emit-module -emit-module-path "$work/$module.swiftmodule" -o "$work/lib$module.a" "$@"
 }
 core="$apple/Sources/VaporMacCore"
@@ -43,7 +43,9 @@ build_module VaporUI "$apple"/Sources/VaporUI/{TabWatchPresentation,BrowserWatch
 build_module VaporBrowserUI Sources/VaporBrowserUI/BrowserWatchHold.swift
 build_module VaporBrowserRemoteView -D VAPOR_REMOTE_VIEW_LAB \
     Sources/VaporBrowserRemoteView/{RemoteViewAccessUnit,RemoteViewEncoder,RemoteViewSource}.swift
-bounded 90 xcrun swiftc "${options[@]}" -D VAPOR_REMOTE_VIEW_LAB -D VAPOR_WATCH_PRIVATE_LAB \
+# Keep the SDK sources compatible with the Mac target. The disposable
+# bundle also links the native Rust toolchain's macOS 26 standard library.
+bounded 90 xcrun swiftc "${options[@]}" -target arm64-apple-macosx26.0 -D VAPOR_REMOTE_VIEW_LAB -D VAPOR_WATCH_PRIVATE_LAB \
     -module-name WatchDocumentTests -F "$developer/Library/Frameworks" -I "$developer/usr/lib" -L "$developer/usr/lib" \
     -Xlinker -rpath -Xlinker "$developer/usr/lib" -Xlinker -rpath -Xlinker "$developer/Library/Frameworks" \
     -L "$work" -L "$CARGO_TARGET_DIR/aarch64-apple-darwin/debug" -emit-library -Xlinker -dead_strip \
