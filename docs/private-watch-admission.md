@@ -75,7 +75,7 @@ The current release workflow publishes the signed app. Never use it for a privat
 
 ## Inspect a private device package
 
-Reserve a dedicated test Mac and use synthetic accounts and pages only. The signed peer requires the same bundle identifier and Developer ID team as the public Browser. Never put the private copy on a Mac with an installed Browser or service. The display name must be `Private Browser Watch`. Keep personal accounts, signing credentials and release access off the test Mac.
+Reserve a dedicated test Mac and use synthetic identities and pages only. The signed peer requires the same bundle identifier and Developer ID team as the public Browser. Never put the private copy on a Mac with an installed Browser or service. The display name must be `Private Browser Watch`. Keep personal sign-ins, signing credentials and release access off the test Mac.
 
 Private Watch builds omit the update controller, service manager and telemetry sender. The daemon reports updates off and has no pending update. The `check-updates` command prints the private policy without reading an appcast or contacting the installed service. The build keeps the reviewed framework and loader checks.
 
