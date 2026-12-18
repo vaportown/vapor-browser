@@ -386,6 +386,15 @@ final class HandoffLayoutTests: StatelessPageTestCase {
                 try captureFooter(footer, name: "footer-offer-\(width).png")
             }
         }
+        footer.onMacWatch = { XCTFail("A passkey offer must not open Watch.") }
+        window.setContentSize(NSSize(width: 560, height: 388))
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(footer.watchButton.isHidden)
+        XCTAssertFalse(footer.passkeyButton.isHidden)
+        XCTAssertGreaterThanOrEqual(footer.backButton.frame.minX, 16)
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        footer.onMacWatch = nil
         footer.navigationSuspended = true
         XCTAssertTrue(footer.passkeyButton.isHidden)
         footer.navigationSuspended = false

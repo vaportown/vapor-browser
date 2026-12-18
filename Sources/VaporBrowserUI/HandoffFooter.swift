@@ -437,12 +437,20 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let actionsY = plan.actionsBesideText
             ? Metrics.verticalPadding + (topRegion - Metrics.buttonHeight) / 2
             : below + Metrics.stackGap
+        let buttons = visibleActions
+        var spacing = Metrics.buttonSpacing
+        if !watchButton.isHidden, buttons.count > 1 {
+            // Keep both outer margins when Back, Watch and iPhone all
+            // appear in the narrow handoff. Preserve each hit target.
+            let room = width - 2 * pad - buttons.reduce(0) { $0 + actionWidth($1) }
+            spacing = min(spacing, max(4, floor(room / CGFloat(buttons.count - 1))))
+        }
         var x = width - pad
-        for button in visibleActions.reversed() {
+        for button in buttons.reversed() {
             let buttonWidth = actionWidth(button)
             x -= buttonWidth
             place(button, NSRect(x: x, y: actionsY, width: buttonWidth, height: Metrics.buttonHeight))
-            x -= Metrics.buttonSpacing
+            x -= spacing
         }
         if plan.subtitleInActionRow {
             let subtitleWidth = max(0, x + Metrics.buttonSpacing - Metrics.columnGap - pad)
