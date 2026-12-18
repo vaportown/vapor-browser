@@ -1,7 +1,7 @@
 // Copyright 2026 XTE Industries LLC
 // SPDX-License-Identifier: FSL-1.1-MIT
 
-import VaporBrowserCore
+@testable import VaporBrowserCore
 import XCTest
 
 /// An absent result releases the write fence. A delayed page or failed
@@ -26,7 +26,7 @@ final class SocialWriteUncertaintyTests: XCTestCase {
 
     private func check(_ probes: [Probe]) throws {
         let cases: [(module: String, input: JSONValue)] = try probes.map { probe in
-            let package = try XCTUnwrap(BuiltInCapabilities.all.first { $0.manifest.id.rawValue == probe.id })
+            let package = try XCTUnwrap(BuiltInCapabilities.starter(id: probe.id))
             let fixture = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["status"] == .string("applied") })
             let params = fixture.params.merging(probe.params) { _, override in override }
             var observed = probe.dom
@@ -65,7 +65,7 @@ final class SocialWriteUncertaintyTests: XCTestCase {
         ]
         var probes: [Probe] = []
         for (id, field, state) in stale {
-            let package = try XCTUnwrap(BuiltInCapabilities.all.first { $0.manifest.id.rawValue == id + "@1" })
+            let package = try XCTUnwrap(BuiltInCapabilities.starter(id: id + "@1"))
             let applied = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["status"] == .string("applied") })
             var confirmed = try XCTUnwrap(applied.rawPayload["domReadback"]?.objectValue)
             probes.append(Probe(id, confirmed, expected: "applied"))

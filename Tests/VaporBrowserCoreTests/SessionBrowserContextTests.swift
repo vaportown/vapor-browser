@@ -7,6 +7,34 @@ import XCTest
 @testable import VaporBrowserCore
 
 final class SessionBrowserContextTests: XCTestCase {
+    // spec[ref view.browser.expand]
+    func testFocusFollowsOnlyTheOriginalWindowRequest() {
+        let request = SessionBrowserNeed.digest(of: "A77F562B-B260-4881-82BA-51A7A8B32909")
+        XCTAssertEqual(request, "513f5b9cd380c2b2c5f3adc5f2fc5754d800b41cc56d09d73344086a7b991c4c")
+        let replacement = SessionBrowserNeed.digest(of: "B77F562B-B260-4881-82BA-51A7A8B32909")
+        let owner = BrowserSessionLink(sessionId: "wrapper", taskId: "run")
+        let held = SessionBrowserNeed(link: owner, kind: "handoff", requestId: request, shared: true)
+        let newer = SessionBrowserNeed(link: owner, kind: "handoff", requestId: replacement, shared: false)
+        var live = ["tab_2": newer, "tab_1": held]
+        func resolve(_ link: BrowserSessionLink, _ digest: String) -> String? {
+            SessionBrowserNeed.focusTarget(in: ["tab_2", "tab_1"], link: link, requestId: digest) { live[$0] }
+        }
+
+        XCTAssertEqual(resolve(owner, request), "tab_1")
+        XCTAssertEqual(resolve(owner, replacement), "tab_2")
+        XCTAssertNil(resolve(.init(sessionId: "other", taskId: "run"), request))
+        XCTAssertNil(resolve(.init(sessionId: "wrapper", taskId: "other"), request))
+        XCTAssertNil(resolve(owner, request.uppercased()))
+        live["tab_2"] = held
+        XCTAssertNil(resolve(owner, request))
+        live["tab_2"] = newer
+        live["tab_1"] = nil
+        XCTAssertNil(resolve(owner, request))
+        live["tab_1"] = newer
+        XCTAssertNil(resolve(owner, request))
+        XCTAssertNil(resolve(owner, replacement))
+    }
+
     func testWrapperSurvivesProviderSwitchButNotAnUnrelatedTask() throws {
         struct Fixture: Decodable {
             let launch, rotation, other: [String: String]

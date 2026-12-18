@@ -637,8 +637,7 @@ public enum AgentRulesInstaller {
     /// Distinguishes a missing file, which is safe to create, from one that exists but cannot
     /// be read as UTF-8 text, which must not be rewritten.
     static func readText(at url: URL, fileManager: FileManager) -> FileRead {
-        let isLink = isSymbolicLink(url, fileManager: fileManager)
-        if !isLink && (try? fileManager.attributesOfItem(atPath: url.path)) == nil {
+        guard let isLink = linkStatus(url, fileManager: fileManager) else {
             return .missing
         }
         if isLink && !fileManager.fileExists(atPath: url.path) {
@@ -665,8 +664,21 @@ public enum AgentRulesInstaller {
     }
 
     static func isSymbolicLink(_ url: URL, fileManager: FileManager) -> Bool {
-        let type = (try? fileManager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
-        return type == .typeSymbolicLink
+        linkStatus(url, fileManager: fileManager) == true
+    }
+
+    // Inspect the link itself, including dangling links. Most setup paths are
+    // absent. Avoid a thrown error or loading every extended attribute for
+    // each component, while preserving custom file managers and other errors.
+    private static func linkStatus(_ url: URL, fileManager: FileManager) -> Bool? {
+        let path = url.path
+        if fileManager === FileManager.default, url.isFileURL, !path.utf8.contains(0) {
+            var info = stat()
+            if lstat(path, &info) == 0 { return info.st_mode & S_IFMT == S_IFLNK }
+            if errno == ENOENT { return nil }
+        }
+        guard let attributes = try? fileManager.attributesOfItem(atPath: path) else { return nil }
+        return attributes[.type] as? FileAttributeType == .typeSymbolicLink
     }
 
     private enum FileRole: Equatable {

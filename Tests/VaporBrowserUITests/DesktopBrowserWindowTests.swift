@@ -45,13 +45,20 @@ final class DesktopBrowserWindowTests: XCTestCase {
         // Keep phase times beside the result without logging URLs or paths.
         var previous = CACurrentMediaTime()
         var phases: [String] = []
+        // A timed-out process never reaches defer. Emit only fixed step
+        // names to stderr so the last completed step survives termination.
+        func trace(_ step: String) {
+            FileHandle.standardError.write(Data("Desktop navigation completed \(step)\n".utf8))
+        }
         func completed(_ phase: String) {
             let now = CACurrentMediaTime()
             phases.append("\(phase)=\(Int((now - previous) * 1_000))")
             previous = now
+            trace(phase)
         }
         defer { print("Desktop navigation (ms) " + phases.joined(separator: " ")) }
         NativeTestApplication.start()
+        trace("application")
         let start = try XCTUnwrap(URL(string: "http://preview.example.invalid/start"))
         let unavailable = try XCTUnwrap(URL(string: "https://offline.example.invalid/"))
         let restored = try XCTUnwrap(URL(string: "https://recovery.example.invalid/recovered"))
@@ -71,7 +78,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
             return webView.loadSimulatedRequest(request, responseHTML: html)
         }
         defer { controller.window.close() }
+        trace("controller")
         NativeTestApplication.show(controller)
+        trace("offscreen window")
         XCTAssertTrue(controller.isVisible)
         XCTAssertFalse(controller.window.canBecomeKey)
         XCTAssertFalse(controller.window.canBecomeMain)

@@ -28,6 +28,20 @@ public struct SessionPanel {
     // The link is opaque and is never sent to the browser daemon.
     package static let credentials = ["VAPOR_SESSION_TOKEN", "VAPOR_SESSION_CREDENTIAL", "VAPOR_SESSION_LINK_CREDENTIAL"]
 
+    // Only an installed client without panel context may use the old read path.
+    // Refuse an expired pass, a malformed response, or a denied command.
+    package struct MissingContextCommand: Error {
+        package init() {}
+    }
+
+    package static func lacksContextCommand(_ help: Data) -> Bool {
+        guard let text = String(data: help, encoding: .utf8),
+              !text.contains("vapor panel context") else { return false }
+        return text.split(separator: "\n").contains {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix("vapor panel read [--json-stdin] | set --json-stdin ")
+        }
+    }
+
     private func panel() throws -> [String: JSONValue] {
         try validatePanel(call(["panel", "read"], nil))
     }
@@ -46,8 +60,43 @@ public struct SessionPanel {
         .object(fields.filter { ["host_id", "kind", "id"].contains($0.key) })
     }
 
+    // Match the host's panel Subject grammar. These identifiers are opaque.
+    private static func reference(_ field: JSONValue?) -> String? {
+        guard let id = field?.stringValue, (1...256).contains(id.utf8.count), id != ".", id != "..",
+              id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
+                  (97...122).contains($0) || "-_.:".utf8.contains($0) }) else { return nil }
+        return id
+    }
+
+    // spec[impl view.browser.pin] spec[ref field.agent.own-session-only]
+    private func browserPanel(_ reply: JSONValue, matching expected: JSONValue? = nil) throws -> [String: JSONValue] {
+        let failure = WorkflowProblem("Resume the session that opened the page.")
+        guard reply["session_id"] == .string(session), let panel = reply["panel"] else { throw failure }
+        let pass = try validatePanel(panel)
+        guard let mission = reply["mission_panel"] else {
+            guard expected == nil || expected == subject(pass) else { throw failure }
+            return pass
+        }
+        // The host only issues a Mission subject for a live pass. Each explicit
+        // read and edit rechecks that claim against the same session credential.
+        guard Self.reference(pass["id"]) == session, let host = Self.reference(pass["host_id"]),
+              Self.reference(mission["host_id"]) == host,
+              let id = Self.reference(mission["id"]), id != session,
+              mission == .object(["kind": .string("mission"), "host_id": .string(host), "id": .string(id)]),
+              expected == nil || expected == mission else { throw failure }
+        let current = try call(["panel", "read", "--json-stdin"], mission)
+        guard let fields = current.objectValue, subject(fields) == mission,
+              Self.reference(fields["host_id"]) == host, Self.reference(fields["id"]) == id,
+              case .int(let revision) = fields["revision"], revision >= 0, revision < Int64.max,
+              let tabs = fields["tabs"]?.arrayValue, tabs.count <= 32,
+              fields.keys.allSatisfy({ ["host_id", "kind", "id", "revision", "tabs", "focus"].contains($0) })
+        else { throw failure }
+        return fields
+    }
+
     // spec[impl field.agent.tabs+2]
-    private func pin(_ app: String, title: String, target: String, in initial: [String: JSONValue]) -> Bool {
+    private func pin(_ app: String, title: String, target: String, in initial: [String: JSONValue],
+                     usingContext: Bool = false) -> Bool {
         var fields = initial
         let id = JSONValue.string(app + "-" + target)
         for attempt in 0...1 {
@@ -62,11 +111,21 @@ public struct SessionPanel {
             fields["tabs"] = .array(tabs)
             fields["focus"] = id
             if let answer = try? call(["panel", "set", "--json-stdin"], .object(fields)) {
+                if fields["kind"] == .string("mission") {
+                    guard Self.reference(answer["host_id"]) != nil, Self.reference(answer["id"]) != nil,
+                          answer["focus"] == id, case .int(let revision) = fields["revision"],
+                          answer["revision"] == .int(revision + 1) else { return false }
+                }
                 return subject(answer.objectValue ?? [:]) == subject(fields) && answer["tabs"] == .array(tabs)
             }
             // Retry one concurrent edit against a fresh revision of this same panel.
-            guard attempt == 0, let fresh = try? panel(), subject(fresh) == subject(initial),
-                  fresh["revision"] != initial["revision"] else { break }
+            guard attempt == 0 else { break }
+            let fresh = try? usingContext
+                ? browserPanel(call(["panel", "context"], nil), matching: subject(initial))
+                : panel()
+            guard let fresh, subject(fresh) == subject(initial),
+                  case .int(let old) = initial["revision"], case .int(let updated) = fresh["revision"],
+                  updated > old else { break }
             fields = fresh
         }
         return false
@@ -80,23 +139,20 @@ public struct SessionPanel {
     package func pinBrowser(tabId: String, historySessionID: String?, databaseURL: URL) -> Bool {
         guard tabId.hasPrefix("tab_"), (5...64).contains(tabId.utf8.count),
               tabId.utf8.dropFirst(4).allSatisfy({ (48...57).contains($0) }) else { return false }
-        let initial: [String: JSONValue]
-        if let historySessionID, UUID(uuidString: historySessionID) != nil,
-           let reply = try? call(["panel", "context"], nil) {
-            guard reply["session_id"] == .string(session), let panel = reply["panel"],
-                  let fields = try? validatePanel(panel) else { return false }
-            initial = fields
-            if let context = HistorySessionContext(sessionID: session, project: reply["project"]?.stringValue,
-                                                   title: reply["title"]?.stringValue) {
-                try? context.attach(to: databaseURL, sessionID: historySessionID, tabID: tabId)
-            }
-        } else {
-            // Older Vapor versions still support pinning. Never infer the
-            // session's project or title from a tab or its page.
+        let reply: JSONValue
+        do {
+            reply = try call(["panel", "context"], nil)
+        } catch is MissingContextCommand {
             guard let fields = try? panel() else { return false }
-            initial = fields
+            return pin("browser", title: "Browser", target: tabId, in: fields)
+        } catch { return false }
+        guard let initial = try? browserPanel(reply) else { return false }
+        if let historySessionID, UUID(uuidString: historySessionID) != nil,
+           let context = HistorySessionContext(sessionID: session, project: reply["project"]?.stringValue,
+                                               title: reply["title"]?.stringValue) {
+            try? context.attach(to: databaseURL, sessionID: historySessionID, tabID: tabId)
         }
-        return pin("browser", title: "Browser", target: tabId, in: initial)
+        return pin("browser", title: "Browser", target: tabId, in: initial, usingContext: true)
     }
 
     package static func historyID(_ id: String?, address: String?) -> String? {

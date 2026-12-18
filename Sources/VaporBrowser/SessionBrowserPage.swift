@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import AppKit
-import CryptoKit
 import VaporBrowserCore
 import VaporBrowserUI
 import WebKit
@@ -33,8 +32,8 @@ extension TabHandle {
     /// The phone compares this digest with its signed, encrypted offer.
     // spec[impl notification.browser.private]
     var sessionNeed: SessionBrowserNeed? {
-        guard let link = sessionPage.link, hasActiveHandoff, let request = sessionPage.request else { return nil }
-        let digest = SHA256.hash(data: Data(("vapor.browser.request.v1:" + request).utf8))
+        guard let link = sessionPage.link, hasActiveHandoff, let request = sessionPage.request,
+              requestID == nil || requestID == request else { return nil }
         var shared = false
         #if compiler(>=6.2)
         if #available(macOS 26, *), let id = UUID(uuidString: request), phoneHeld {
@@ -42,7 +41,7 @@ extension TabHandle {
         }
         #endif
         return SessionBrowserNeed(link: link, kind: handoffSession.isPickingElement ? "pick" : "handoff",
-                                  requestId: digest.map { String(format: "%02x", $0) }.joined(), shared: shared)
+                                  requestId: SessionBrowserNeed.digest(of: request), shared: shared)
     }
 
     var readyForContext: Bool {
@@ -156,11 +155,10 @@ extension WebKitEngine {
 
     /// Focus an outstanding request, including while the phone has the
     /// tab. Foregrounding does not release the hold or grant page access.
+    // spec[ref view.browser.expand]
     public func focusSessionRequest(link: BrowserSessionLink, requestId: String) async throws {
-        guard let handle = tabs.values.first(where: { tab in
-            guard let need = tab.sessionNeed else { return false }
-            return need.requestId == requestId && need.link.belongs(to: link)
-        }) else { throw Self.contextChanged }
+        guard let handle = SessionBrowserNeed.focusTarget(in: tabs.values, link: link, requestId: requestId,
+                                                         current: { $0.sessionNeed }) else { throw Self.contextChanged }
         bringForward(handle)
     }
 

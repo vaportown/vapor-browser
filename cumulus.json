@@ -688,6 +688,8 @@
       "maxAgeDays": 180,
       "statement": "The documented vlint journeys replay the browser tests with offscreen fixtures.",
       "sources": [
+        {"path": "vlint.journeys.json", "pointer": "/journeys/return-to-browser-window/run", "equals": ["bash", "scripts/replay-handoff.sh", "SessionBrowserContextTests/testFocusFollowsOnlyTheOriginalWindowRequest"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/pin-browser-in-mission/run", "equals": ["bash", "scripts/replay-handoff.sh", "MissionPanelTests"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/inspect-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/point-to-an-element/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/complete-browser-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},

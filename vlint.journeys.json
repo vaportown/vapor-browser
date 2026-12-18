@@ -1,6 +1,63 @@
 {
   "version": 1,
   "journeys": {
+    "return-to-browser-window": {
+      "title": "Return to the window that requested your attention",
+      "start": "Use full Xcode. This headless replay checks the exact window selection before Browser brings anything forward. The handoff requests are synthetic.",
+      "steps": [
+        {
+          "action": "Choose the original handoff while another tab in the same session also needs attention.",
+          "expect": "The original request selects its own held window. The other request selects the other window."
+        },
+        {
+          "action": "Switch sessions, change the request, or give two tabs the same request.",
+          "expect": "The stale or ambiguous request selects no window."
+        },
+        {
+          "action": "Close the original window and start another handoff.",
+          "expect": "The old request cannot focus the replacement."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "SessionBrowserContextTests/testFocusFollowsOnlyTheOriginalWindowRequest"
+      ],
+      "sources": [
+        "Sources/VaporBrowser/SessionBrowserPage.swift",
+        "Sources/VaporBrowserCore/SessionBrowserTab.swift",
+        "Sources/VaporBrowserUI/BrowserWatchMac.swift",
+        "Tests/VaporBrowserCoreTests/SessionBrowserContextTests.swift"
+      ]
+    },
+    "pin-browser-in-mission": {
+      "title": "Keep the Browser tab in the Mission that opened it",
+      "start": "Use full Xcode. The Browser client receives synthetic replies for an enrolled Mission pass. No window, profile, or sign-in is required.",
+      "steps": [
+        {
+          "action": "Open a Browser tab while another edit adds Forum to the Mission panel.",
+          "expect": "Browser reads the same Mission again, preserves Forum, and pins the new tab once. The pass session stays unchanged."
+        },
+        {
+          "action": "Unpin the tab and repeat the request.",
+          "expect": "The panel keeps its order and the tab stays unpinned."
+        },
+        {
+          "action": "Repeat the edit after a checkpoint or a change of host, Mission, or pass.",
+          "expect": "The stale request stops. No other panel receives the tab."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "MissionPanelTests"
+      ],
+      "sources": [
+        "Sources/VaporBrowser/SessionPanelClient.swift",
+        "Sources/VaporBrowserCore/SessionPanel.swift",
+        "Tests/VaporBrowserCoreTests/MissionPanelTests.swift"
+      ]
+    },
     "inspect-site-cookies": {
       "title": "Inspect a cookie and remove it from the selected store",
       "start": "An offscreen settings window with two nonpersistent WebKit stores, a temporary observation archive, and synthetic cookies. Requires full Xcode.",
