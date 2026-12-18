@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
-import VaporBrowserCore
+@testable import VaporBrowserCore
 import XCTest
 
 /// In-memory `BrowserEngine` backed by `BrowserSessionLedger` for headless MCP testing.
@@ -18,6 +18,12 @@ actor MockBrowserEngine: BrowserEngine {
     private(set) var lastShowWaited: Bool = false
     var nextHandoffStatus: String = "done"
     var waitShouldMatch: Bool = true
+
+    private var screenshotData = "iVBORw0KGgr///8="
+
+    func seedScreenshot(_ data: String) {
+        screenshotData = data
+    }
 
     func seedDiagnostic(tabId: String, entry: DiagnosticEntry) {
         var buf = diagnosticsByTab[tabId] ?? TabDiagnosticBuffer()
@@ -144,7 +150,7 @@ actor MockBrowserEngine: BrowserEngine {
         return BrowserScreenshotResult(
             tabId: tabId,
             mimeType: "image/png",
-            base64Data: "iVBORw0KGgr///8=",
+            base64Data: screenshotData,
             savedPath: path
         )
     }
@@ -215,6 +221,13 @@ actor MockBrowserEngine: BrowserEngine {
         return try await showWindow(tabId: tabId, visible: visible)
     }
 
+    func awaitHandoff(tabId: String, token: String?, timeoutSecs: Double) async throws -> HandoffPoll {
+        lastShowWaited = true
+        windowVisible = false
+        let tab = ledger.listTabs(profile: nil).first { $0.tabId == tabId }
+        return HandoffPoll(status: nextHandoffStatus, tabId: tabId, url: tab?.url ?? "", title: tab?.title ?? "")
+    }
+
     func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult {
         lastShowMessage = message
         lastShowWaited = true
@@ -264,6 +277,60 @@ final class McpDispatcherTests: XCTestCase {
                   structuredContent: ["panelTabId": .string("tab_3")]),
         ] {
             XCTAssertEqual(result.json, try JSONValue.fromEncodable(result))
+        }
+    }
+
+    func testScreenshotEncoderChecksEachLaneAndTheTail() {
+        var input = [UInt8](repeating: UInt8(ascii: "x"), count: 47)
+        for position in input.indices {
+            for byte in UInt8.min...UInt8.max {
+                input[position] = byte
+                let safe = (0x23...0x7e).contains(byte) && byte != 0x5c
+                XCTAssertEqual(input.withUnsafeBufferPointer(ScreenshotJSON.needsNoEscapes), safe,
+                               "byte \(byte) at \(position)")
+            }
+            input[position] = UInt8(ascii: "x")
+        }
+    }
+
+    func testScreenshotEncoderRequiresOneEmptyFieldAndALargeImage() {
+        let body = String(repeating: "a+/0", count: 16_384)
+        let frame = Data(#"{"data":""}"#.utf8)
+        XCTAssertNil(ScreenshotJSON.encode(String(body.dropLast()), field: "data") { frame })
+        XCTAssertEqual(ScreenshotJSON.encode(body, field: "data") { frame }, Data("{\"data\":\"\(body)\"}".utf8))
+        for text in [#"{"mimeType":"image/png"}"#, #"{"data":"","extra":{"data":""}}"#] {
+            XCTAssertNil(ScreenshotJSON.encode(body, field: "data") { Data(text.utf8) })
+        }
+    }
+
+    func testLargeScreenshotsKeepBothWireFormatsAndEscapeNonImageData() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        let tab = await dispatcher.dispatchDaemonCommand(.openTab(url: "https://example.org", profile: nil))
+        let id = try XCTUnwrap(tab.data?["tabId"]?.stringValue)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let request = McpRequest(id: .string("say \"data\":\"\" / 雪"), method: "tools/call", params: .object([
+            "name": .string("browser_screenshot"),
+            "arguments": .object(["tabId": .string(id), "path": .string("skip/\"file\"\n雪")])
+        ]))
+        let data = try encoder.encode(request)
+        let block = String(repeating: "a+/0", count: 16_384)
+        let command = DaemonCommand.screenshot(tabId: id, path: nil)
+        for image in [String(block.dropLast()), block, block + "Zg==", block + "YWI=",
+                      "\"\\" + block, block + "\n", block + "雪", block + "\u{0}"] {
+            await engine.seedScreenshot(image)
+            let rpc = try await dispatcher.encodedReply(to: command)
+            let expected = await dispatcher.dispatchDaemonCommand(command)
+            XCTAssertTrue(expected.ok)
+            XCTAssertEqual(rpc, try encoder.encode(expected))
+
+            let reply = await dispatcher.handle(request)
+            let reference = try XCTUnwrap(reply)
+            XCTAssertNil(reference.error)
+            XCTAssertEqual(reference.result?["content"]?.arrayValue?.first?["data"]?.stringValue, image)
+            let mcp = await dispatcher.handleJSON(data)
+            XCTAssertEqual(mcp, try encoder.encode(reference))
         }
     }
 
@@ -592,7 +659,7 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(repeated?.id, .string("next"))
         XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 30)
+        XCTAssertEqual(tools.count, 33)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -625,6 +692,9 @@ final class McpDispatcherTests: XCTestCase {
             "browser_op_run",
             "browser_op_prepare",
             "browser_op_test",
+            "browser_presence",
+            "browser_windows",
+            "browser_await_handoff",
         ])
 
         // 5. browser_open
@@ -732,7 +802,24 @@ final class McpDispatcherTests: XCTestCase {
             arguments: ["tabId": .string("tab_1"), "visible": .bool(true)]
         )
         XCTAssertNil(winResp.isError)
-        XCTAssertEqual(winResp.content.first?.text, "Window shown")
+        XCTAssertEqual(winResp.content.first?.text?.hasPrefix("Window shown Wait with browser_await_handoff and waitToken "), true)
+        // MCP agents get the token as data, to pass to browser_await_handoff.
+        let token = winResp.structuredContent?["waitToken"]?.stringValue
+        XCTAssertNotNil(token.flatMap(UUID.init(uuidString:)))
+        XCTAssertEqual(winResp.structuredContent?["tabId"], .string("tab_1"))
+        XCTAssertEqual(winResp.structuredContent?["presentation"]?["mode"], .string("shown"))
+
+        // Showing needs a tab; hiding without one hides every agent window.
+        let noTab = await dispatcher.handle(McpRequest(id: .int(30), method: "tools/call", params: .object([
+            "name": .string("browser_show_window"), "arguments": .object(["visible": .bool(true)]),
+        ])))
+        XCTAssertNil(noTab?.result)
+        XCTAssertTrue(noTab?.error?.message.contains("tabId") == true)
+        let hideAll = await callTool(dispatcher, id: 31, name: "browser_show_window", arguments: ["visible": .bool(false)])
+        XCTAssertNil(hideAll.isError)
+        XCTAssertEqual(hideAll.content.first?.text, "Window hidden")
+        let presence = await callTool(dispatcher, id: 32, name: "browser_presence", arguments: [:])
+        XCTAssertEqual(presence.isError, true, "An engine without presence says so")
 
         // 10. browser_close -> subsequent snapshot fails closed
         let closeResp = await callTool(

@@ -236,25 +236,25 @@ public actor SiteCapabilityStore {
     }
 
     public nonisolated static func grade(package: CapabilityPackage) throws -> CapabilityGradeReport {
-        try grade(package: package) { module, input in
+        try grade(packages: [package])[0]
+    }
+
+    /// Grades multiple capability packages concurrently, preserving package and fixture order.
+    /// Each worker process evaluates up to `sandboxBatchSize` fixtures of one package, every
+    /// fixture in a fresh QuickJS runtime, so fixtures of different packages never share a process.
+    public nonisolated static func grade(packages: [CapabilityPackage]) throws -> [CapabilityGradeReport] {
+        try grade(packages: packages, batchSize: sandboxBatchSize) { module, inputs in
             try EngramSandbox.transform(
                 module: module,
-                input: input,
+                inputs: inputs,
                 maxInputBytes: EngramSandbox.maxInputJSONBytes
-            )
+            ).map { $0.mapError { $0 as Error } }
         }
     }
 
-    /// Grades multiple capability packages concurrently at individual fixture granularity, preserving package and fixture order.
-    public nonisolated static func grade(packages: [CapabilityPackage]) throws -> [CapabilityGradeReport] {
-        try grade(packages: packages) { module, input in
-            try EngramSandbox.transform(
-                module: module,
-                input: input,
-                maxInputBytes: EngramSandbox.maxInputJSONBytes
-            )
-        }
-    }
+    /// Fixtures per worker process. Smaller batches spread one package across more cores;
+    /// larger ones start fewer processes.
+    static let sandboxBatchSize = 8
 
     nonisolated static func grade(
         package: CapabilityPackage,
@@ -266,6 +266,16 @@ public actor SiteCapabilityStore {
     nonisolated static func grade(
         packages: [CapabilityPackage],
         transformEvaluator: @escaping @Sendable (String, JSONValue) throws -> JSONValue
+    ) throws -> [CapabilityGradeReport] {
+        try grade(packages: packages, batchSize: 1) { module, inputs in
+            inputs.map { input in Result { try transformEvaluator(module, input) } }
+        }
+    }
+
+    nonisolated static func grade(
+        packages: [CapabilityPackage],
+        batchSize: Int,
+        batchEvaluator: @escaping @Sendable (String, [JSONValue]) throws -> [Result<JSONValue, Error>]
     ) throws -> [CapabilityGradeReport] {
         for package in packages {
             try package.manifest.validate()
@@ -281,12 +291,13 @@ public actor SiteCapabilityStore {
 
         struct WorkItem: Sendable {
             let packageIndex: Int
-            let fixtureIndex: Int
+            let fixtures: Range<Int>
         }
 
+        let size = max(1, batchSize)
         let workItems: [WorkItem] = packages.enumerated().flatMap { pkgIdx, pkg in
-            pkg.fixtures.indices.map { fixIdx in
-                WorkItem(packageIndex: pkgIdx, fixtureIndex: fixIdx)
+            stride(from: 0, to: pkg.fixtures.count, by: size).map { start in
+                WorkItem(packageIndex: pkgIdx, fixtures: start..<min(start + size, pkg.fixtures.count))
             }
         }
 
@@ -321,77 +332,81 @@ public actor SiteCapabilityStore {
 
         let collector = LockedResults(counts: packages.map { $0.fixtures.count })
 
-        let evaluateOne: @Sendable (Int) -> Void = { flatIndex in
-            let item = workItems[flatIndex]
+        let evaluateItem: @Sendable (Int) -> Void = { itemIndex in
+            let item = workItems[itemIndex]
             let package = packages[item.packageIndex]
-            let fixture = package.fixtures[item.fixtureIndex]
-            guard supportedModes.contains(fixture.mode) else {
+            func store(_ fixtureIndex: Int, passed: Bool, detail: String?) {
+                let fixture = package.fixtures[fixtureIndex]
                 collector.store(
-                    CapabilityFixtureResult(
-                        name: fixture.name,
-                        mode: fixture.mode,
-                        passed: false,
-                        detail: "Unsupported fixture mode '\(fixture.mode)'."
-                    ),
+                    CapabilityFixtureResult(name: fixture.name, mode: fixture.mode, passed: passed, detail: detail),
                     pkg: item.packageIndex,
-                    fix: item.fixtureIndex
+                    fix: fixtureIndex
                 )
-                return
             }
 
-            let mergedParams = mergedFixtureParameters(
-                manifest: package.manifest,
-                supplied: fixture.params
-            )
-            let envelope: JSONValue = .object([
-                "mode": .string(fixture.mode),
-                "capability": .string(package.manifest.id.rawValue),
-                "params": .object(mergedParams),
-                "payload": fixture.rawPayload,
-            ])
+            var evaluatedIndices: [Int] = []
+            var envelopes: [JSONValue] = []
+            for fixtureIndex in item.fixtures {
+                let fixture = package.fixtures[fixtureIndex]
+                guard supportedModes.contains(fixture.mode) else {
+                    store(fixtureIndex, passed: false, detail: "Unsupported fixture mode '\(fixture.mode)'.")
+                    continue
+                }
+                let mergedParams = mergedFixtureParameters(
+                    manifest: package.manifest,
+                    supplied: fixture.params
+                )
+                evaluatedIndices.append(fixtureIndex)
+                envelopes.append(.object([
+                    "mode": .string(fixture.mode),
+                    "capability": .string(package.manifest.id.rawValue),
+                    "params": .object(mergedParams),
+                    "payload": fixture.rawPayload,
+                ]))
+            }
+            guard !envelopes.isEmpty else { return }
 
-            let evaluated: JSONValue
+            let outcomes: [Result<JSONValue, Error>]
             do {
-                evaluated = try transformEvaluator(package.moduleSource, envelope)
+                outcomes = try batchEvaluator(package.moduleSource, envelopes)
             } catch let sandboxError as EngramSandboxError where sandboxError == .unavailable {
                 collector.recordFatal(sandboxError)
                 return
             } catch {
-                collector.store(
-                    CapabilityFixtureResult(
-                        name: fixture.name,
-                        mode: fixture.mode,
-                        passed: false,
-                        detail: error.localizedDescription
-                    ),
-                    pkg: item.packageIndex,
-                    fix: item.fixtureIndex
-                )
+                outcomes = Array(repeating: .failure(error), count: envelopes.count)
+            }
+            guard outcomes.count == envelopes.count else {
+                collector.recordFatal(EngramSandboxError.unavailable)
                 return
             }
 
-            let check = verifyFixtureOutput(
-                mode: fixture.mode,
-                actual: evaluated,
-                expectedOutput: fixture.expectedOutput,
-                expectedInspectedCount: fixture.expectedInspectedCount
-            )
-            collector.store(
-                CapabilityFixtureResult(
-                    name: fixture.name,
+            for (fixtureIndex, outcome) in zip(evaluatedIndices, outcomes) {
+                let evaluated: JSONValue
+                switch outcome {
+                case .success(let value):
+                    evaluated = value
+                case .failure(let sandboxError as EngramSandboxError) where sandboxError == .unavailable:
+                    collector.recordFatal(sandboxError)
+                    return
+                case .failure(let error):
+                    store(fixtureIndex, passed: false, detail: error.localizedDescription)
+                    continue
+                }
+                let fixture = package.fixtures[fixtureIndex]
+                let check = verifyFixtureOutput(
                     mode: fixture.mode,
-                    passed: check.passed,
-                    detail: check.detail
-                ),
-                pkg: item.packageIndex,
-                fix: item.fixtureIndex
-            )
+                    actual: evaluated,
+                    expectedOutput: fixture.expectedOutput,
+                    expectedInspectedCount: fixture.expectedInspectedCount
+                )
+                store(fixtureIndex, passed: check.passed, detail: check.detail)
+            }
         }
 
         if workItems.count > 1 {
-            DispatchQueue.concurrentPerform(iterations: workItems.count, execute: evaluateOne)
+            DispatchQueue.concurrentPerform(iterations: workItems.count, execute: evaluateItem)
         } else if workItems.count == 1 {
-            evaluateOne(0)
+            evaluateItem(0)
         }
 
         let perPackageResults = try collector.finish()

@@ -62,12 +62,33 @@ final class PhoneWebPage {
 
     func control(hold: BrowserWatchHold,
                  takeSigner: @escaping @MainActor () throws -> TabInteractionHost.Signer) throws -> TabInteractionHost {
+        guard hold.selection.viewer.device == .mac else { throw TabLinkError.unauthorized }
+        let input = try controls(hold)
+        return TabInteractionHost(takeTapAndScrollSigner: takeSigner,
+            current: input.current, captureID: input.capture, apply: input.apply)
+    }
+
+    #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+    func installPhoneControl(hold: BrowserWatchHold) throws {
+        guard hold.selection.viewer.device == .iPhone else { throw TabLinkError.unauthorized }
+        let input = try controls(hold)
+        try hold.installPhone(current: input.current, captureID: input.capture, apply: input.apply)
+    }
+    #endif
+
+    private struct Controls {
+        let current: @MainActor () -> Bool
+        let capture: @MainActor () -> UUID?
+        let apply: @MainActor (TabInteractionAction, UUID, ContinuousClock.Instant) async throws -> Void
+    }
+
+    private func controls(_ hold: BrowserWatchHold) throws -> Controls {
         guard interactive, bound, hold.valid() else { throw TabLinkError.unauthorized }
         let token = session
-        return TabInteractionHost(takeTapAndScrollSigner: takeSigner, current: { [weak self, weak hold] in
+        return Controls(current: { [weak self, weak hold] in
             guard let self, bound, !loading, session == token, hold?.valid() == true else { return false }
             do { try check(); return true } catch { return false }
-        }, captureID: { [weak self] in self?.capture?.id }, apply: { [weak self, weak hold] action, id, deadline in
+        }, capture: { [weak self] in self?.capture?.id }, apply: { [weak self, weak hold] action, id, deadline in
             guard let self, let capture, capture.session == token, id == capture.id, hold?.valid() == true,
                   session == token, bound, !loading else { throw TabLinkError.expired }
             self.capture = nil

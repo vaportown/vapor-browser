@@ -87,6 +87,7 @@ private enum ProcessFixture {
 }
 #else
 import XCTest
+import os
 @testable import VaporBrowserUI
 #if canImport(VaporWatchCodec)
 import VaporWatchCodec
@@ -115,22 +116,24 @@ extension WatchDocumentTests {
         let selected = try BrowserWatchOffer.Selection(viewer: .init(peer: pins.peer, device: .mac),
             visit: pins.visit, handoff: ProcessFixture.handoff, document: ProcessFixture.document,
             session: "s7", task: "task7", tab: "t7", profile: "fixture")
-        var proof = TabWatchMacProof.invitation
-        var reads = 0, stops = 0, displayed: UInt8 = 0
+        let proof = OSAllocatedUnfairLock(initialState: TabWatchMacProof.invitation)
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        var stops = 0, displayed: UInt8 = 0
         let encoder = TabWatchEncoder()
         let hold = BrowserWatchHold(selection: selected, origin: ProcessFixture.origin, current: { true }, stop: {
             encoder.close()
             wire.close()
             stops += 1
         }, read: {
-            reads += 1
-            if reads > 1 { try await ProcessFixture.until { Int(displayed) >= reads - 1 } }
-            return try Self.patch(reads > 1)
+            let count = reads.withLock { $0 += 1; return $0 }
+            if count > 1 { try await ProcessFixture.until { Int(displayed) >= count - 1 } }
+            return try Self.patch(count > 1)
         })
         defer { hold.hangUp(hold.id) }
         try await hold.serve(transferring: wire.handOff(), peer: pins.peer, visit: pins.visit, sign: { statement in
-            XCTAssertEqual(reads, 0)
-            try proof.authorize(statement, for: pins)
+            XCTAssertFalse(Thread.isMainThread)
+            XCTAssertEqual(reads.withLock { $0 }, 0)
+            try proof.withLock { try $0.authorize(statement, for: pins) }
             return try host.signature(for: statement).derRepresentation
         }, live: { wire.live }, encoder: encoder)
         for step: UInt8 in [1, 2] {

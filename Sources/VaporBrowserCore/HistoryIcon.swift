@@ -9,12 +9,27 @@ import Foundation
 package struct HistoryIcon: Sendable, Equatable {
     package static let side = 32
     package let rgba: Data
+    /// A dark mark on a transparent ground, such as a black logo, disappears
+    /// on Browser's charcoal surface. Such an icon gets a light plate.
+    /// Computed once here, not on every row update.
+    package let needsLightPlate: Bool
 
     package init?(rgba: Data) {
         guard rgba.count == Self.side * Self.side * 4,
               stride(from: 3, to: rgba.count, by: 4).contains(where: { rgba[rgba.startIndex + $0] > 0 })
         else { return nil }
         self.rgba = rgba
+        var covered = 0
+        var luminance = 0.0
+        rgba.withUnsafeBytes { bytes in
+            for offset in stride(from: 0, to: bytes.count, by: 4) where bytes[offset + 3] > 127 {
+                covered += 1
+                luminance += SiteMonogram.luminance(Double(bytes[offset]) / 255, Double(bytes[offset + 1]) / 255,
+                                                    Double(bytes[offset + 2]) / 255)
+            }
+        }
+        // A full-bleed image brings its own background.
+        needsLightPlate = covered > 0 && covered < Self.side * Self.side * 9 / 10 && luminance / Double(covered) < 0.08
     }
 
     /// Include profile, visitor and port so an agent or a development server
@@ -120,5 +135,63 @@ extension BrowserHistoryStore {
             }
         }
         return icons
+    }
+}
+
+/// Stands in for a site without a cached icon. The letter comes from the
+/// registrable domain, so `news.ycombinator.com` shows Y and
+/// `dashboard.stripe.com` shows S, and every page of one site shares a
+/// letter and colour. An address or an unreadable name shows a globe.
+package struct SiteMonogram: Equatable, Sendable {
+    package typealias RGB = (red: Double, green: Double, blue: Double)
+    package static let hueCount = 12
+
+    /// One uppercase letter or digit, or nil for a globe.
+    package let letter: String?
+    /// One of `hueCount` evenly spaced hues, stable across launches.
+    package let hue: Int
+
+    package init(host: String?) {
+        var name = (host ?? "").lowercased()
+        while name.hasSuffix(".") { name.removeLast() }
+        let address = name.contains(":") || (!name.isEmpty && name.allSatisfy { $0.isNumber || $0 == "." })
+        let site = address ? name : (PublicSuffixList.registrableDomain(of: name) ?? name)
+        let label = site.split(separator: ".").first.map(String.init) ?? ""
+        if address || label.hasPrefix("xn--") {
+            letter = nil
+        } else {
+            letter = label.unicodeScalars.first
+                .flatMap { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? String($0).uppercased() : nil }
+        }
+        // FNV-1a: Swift's hashValue changes with every launch.
+        var hash: UInt32 = 2_166_136_261
+        for byte in site.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
+        hue = Int(hash % UInt32(Self.hueCount))
+    }
+
+    /// A muted tile that stays distinct from the charcoal surface.
+    package var fill: RGB { Self.rgb(hue: hue, lightness: 0.30, saturation: 0.42) }
+    /// The letter, at least 5:1 against `fill` for every hue.
+    package var ink: RGB { Self.rgb(hue: hue, lightness: 0.88, saturation: 0.70) }
+
+    private static func rgb(hue index: Int, lightness: Double, saturation: Double) -> RGB {
+        let hue = (Double(index) + 0.5) / Double(hueCount)
+        let chroma = (1 - abs(2 * lightness - 1)) * saturation
+        func channel(_ shift: Double) -> Double {
+            let k = (shift + hue * 12).truncatingRemainder(dividingBy: 12)
+            return lightness - chroma / 2 * max(-1, min(k - 3, 9 - k, 1))
+        }
+        return (channel(0), channel(8), channel(4))
+    }
+
+    /// WCAG relative luminance of sRGB components.
+    package static func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+        func linear(_ value: Double) -> Double { value <= 0.040_45 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    package static func contrast(_ first: RGB, _ second: RGB) -> Double {
+        let a = luminance(first.red, first.green, first.blue), b = luminance(second.red, second.green, second.blue)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 }

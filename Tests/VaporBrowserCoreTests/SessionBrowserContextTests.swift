@@ -7,7 +7,7 @@ import XCTest
 @testable import VaporBrowserCore
 
 final class SessionBrowserContextTests: XCTestCase {
-    // spec[ref view.browser.expand]
+    // spec[verify view.browser.expand]
     func testFocusFollowsOnlyTheOriginalWindowRequest() {
         let request = SessionBrowserNeed.digest(of: "A77F562B-B260-4881-82BA-51A7A8B32909")
         XCTAssertEqual(request, "513f5b9cd380c2b2c5f3adc5f2fc5754d800b41cc56d09d73344086a7b991c4c")
