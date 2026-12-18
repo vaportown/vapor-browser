@@ -1,0 +1,492 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "pages": [
+        {
+          "keywords": 210,
+          "referringDomains": 35,
+          "title": "A guide",
+          "topKeyword": "example guide",
+          "topKeywordPosition": 2,
+          "topKeywordVolume": 4400,
+          "traffic": 3200,
+          "trafficChange": -40,
+          "trafficValue": 1250.5,
+          "url": "https://example.com/guide",
+          "urlRating": 21
+        }
+      ],
+      "target": "example.com",
+      "total": 1
+    },
+    "mode": "project_network",
+    "name": "network_top_pages",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://example.com/guide",
+                  "A guide",
+                  "3200",
+                  "-40",
+                  "125050",
+                  "210",
+                  "example guide",
+                  "4400",
+                  "2",
+                  21,
+                  "35"
+                ]
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "pages": [],
+      "target": "example.com",
+      "total": 0
+    },
+    "mode": "project_network",
+    "name": "network_empty",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 0,
+              "rows": []
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_mode",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://example.com/guide",
+                  "A guide",
+                  "3200",
+                  "-40",
+                  "125050",
+                  "210",
+                  "example guide",
+                  "4400",
+                  "2",
+                  21,
+                  "35"
+                ]
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22prefix%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized top page rows."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                {
+                  "changed": true
+                }
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different target than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_target",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://example.com/guide",
+                  "A guide",
+                  "3200",
+                  "-40",
+                  "125050",
+                  "210",
+                  "example guide",
+                  "4400",
+                  "2",
+                  21,
+                  "35"
+                ]
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the target."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_targets",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://example.com/guide",
+                  "A guide",
+                  "3200",
+                  "-40",
+                  "125050",
+                  "210",
+                  "example guide",
+                  "4400",
+                  "2",
+                  21,
+                  "35"
+                ]
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "signedEnvironment": [
+              "Signed",
+              {}
+            ],
+            "tableData": {
+              "count": 1,
+              "rows": [
+                [
+                  "https://example.com/guide",
+                  "A guide",
+                  "3200",
+                  "-40",
+                  "125050",
+                  "210",
+                  "example guide",
+                  "4400",
+                  "2",
+                  21,
+                  "35"
+                ]
+              ]
+            },
+            "totalTraffic": [
+              "Some",
+              "3200"
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetTopPages?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22params%22%3A%7B%22offset%22%3A0%2C%22shape%22%3A%5B%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22url%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position_title%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_traffic_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22Diff%22%2C%22traffic_diff_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22sum_value_ml%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22keywords%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_text%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_volume%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22CurrentPage%22%2C%22top_keyword_best_position%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ur%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%2C%7B%22alias%22%3Anull%2C%22field_name%22%3A%5B%22Direct%22%2C%7B%22field%22%3A%5B%22TopPagesCompared%22%2C%22MergedPage%22%2C%22page_ref_domains%22%5D%2C%22modifier%22%3Anull%7D%5D%7D%5D%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "pages": [
+        {
+          "keywords": 210,
+          "referringDomains": 35,
+          "title": "A guide",
+          "topKeyword": "example guide",
+          "topKeywordPosition": 2,
+          "topKeywordVolume": 4400,
+          "traffic": 3200,
+          "trafficChange": null,
+          "trafficValue": 1250.5,
+          "url": "https://example.com/guide",
+          "urlRating": 21
+        }
+      ],
+      "target": "example.com",
+      "total": null
+    },
+    "mode": "project_dom",
+    "name": "dom_top_pages_table",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "URL",
+        "Traffic",
+        "Value",
+        "Keywords",
+        "Top keyword",
+        "Volume",
+        "Pos.",
+        "UR",
+        "Ref. domains"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "A guide https://example.com/guide",
+          "3.2K",
+          "$1,250.50",
+          "210",
+          "example guide",
+          "4.4K",
+          "2",
+          "21",
+          "35"
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "URL column not found in Ahrefs top pages table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "Volume"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "example",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  }
+]

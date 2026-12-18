@@ -1,0 +1,704 @@
+[
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "commentCount": 3,
+      "comments": [
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "depth": 0,
+          "id": "9900000101",
+          "parentId": "9900000001",
+          "status": "visible",
+          "text": "The span suggestions save hours.\n\nSecond paragraph.",
+          "url": "https://news.ycombinator.com/item?id=9900000101"
+        },
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "depth": 1,
+          "id": "9900000102",
+          "parentId": "9900000101",
+          "status": "visible",
+          "text": "Thanks, glad they help.",
+          "url": "https://news.ycombinator.com/item?id=9900000102"
+        },
+        {
+          "author": null,
+          "createdAt": "2026-12-16T05:00:00Z",
+          "depth": 2,
+          "id": "9900000103",
+          "parentId": "9900000102",
+          "status": "deleted",
+          "text": null,
+          "url": "https://news.ycombinator.com/item?id=9900000103"
+        }
+      ],
+      "cursor": null,
+      "hasMore": true,
+      "nextCursor": null,
+      "post": {
+        "author": "example_ada",
+        "createdAt": "2026-12-16T04:00:00Z",
+        "domain": "example.com",
+        "id": "9900000001",
+        "kind": "story",
+        "link": "https://example.com/compiler/notes",
+        "metrics": {
+          "comments": 4,
+          "points": 245
+        },
+        "parentId": null,
+        "status": "visible",
+        "storyId": "9900000001",
+        "text": null,
+        "title": "Example compiler release notes",
+        "url": "https://news.ycombinator.com/item?id=9900000001"
+      },
+      "truncated": true
+    },
+    "mode": "project_dom",
+    "name": "story_with_tree",
+    "params": {
+      "id": "9900000001",
+      "maxComments": 3
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000101",
+          "indent": "0",
+          "marker": null,
+          "text": "The span suggestions save hours.\n\nSecond paragraph."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": null,
+          "id": "9900000103",
+          "indent": "2",
+          "marker": "[deleted]",
+          "text": null
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000104",
+          "indent": "0",
+          "marker": null,
+          "text": "Benchmarks would help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "commentCount": 2,
+      "comments": [
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "depth": 3,
+          "id": "9900000201",
+          "parentId": null,
+          "status": "visible",
+          "text": "Deep reply.",
+          "url": "https://news.ycombinator.com/item?id=9900000201"
+        },
+        {
+          "author": "example_linus",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "depth": 0,
+          "id": "9900000202",
+          "parentId": "9900000001",
+          "status": "visible",
+          "text": "New thread.",
+          "url": "https://news.ycombinator.com/item?id=9900000202"
+        }
+      ],
+      "cursor": "2",
+      "hasMore": true,
+      "nextCursor": "3",
+      "post": {
+        "author": "example_ada",
+        "createdAt": "2026-12-16T04:00:00Z",
+        "domain": "example.com",
+        "id": "9900000001",
+        "kind": "story",
+        "link": "https://example.com/compiler/notes",
+        "metrics": {
+          "comments": 4,
+          "points": 245
+        },
+        "parentId": null,
+        "status": "visible",
+        "storyId": "9900000001",
+        "text": null,
+        "title": "Example compiler release notes",
+        "url": "https://news.ycombinator.com/item?id=9900000001"
+      }
+    },
+    "mode": "project_dom",
+    "name": "continuation_page",
+    "params": {
+      "cursor": "2",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000201",
+          "indent": "3",
+          "marker": null,
+          "text": "Deep reply."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000202",
+          "indent": "0",
+          "marker": null,
+          "text": "New thread."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "more": "item?id=9900000001&p=3",
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001&p=2"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "commentCount": 0,
+      "comments": [],
+      "cursor": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "post": {
+        "author": "example_ada",
+        "createdAt": "2026-12-16T05:10:00Z",
+        "domain": null,
+        "id": "9900000102",
+        "kind": "comment",
+        "link": null,
+        "metrics": {
+          "comments": null,
+          "points": null
+        },
+        "parentId": "9900000101",
+        "status": "visible",
+        "storyId": "9900000001",
+        "text": "Thanks, glad they help.",
+        "title": null,
+        "url": "https://news.ycombinator.com/item?id=9900000102"
+      }
+    },
+    "mode": "project_dom",
+    "name": "comment_item_without_replies",
+    "params": {
+      "id": "9900000102"
+    },
+    "rawPayload": {
+      "comments": [],
+      "item": {
+        "age": "2026-12-16T05:10:00",
+        "author": "example_ada",
+        "comments": null,
+        "href": null,
+        "id": "9900000102",
+        "parent": "item?id=9900000101",
+        "score": null,
+        "site": null,
+        "story": "item?id=9900000001",
+        "text": "Thanks, glad they help.",
+        "title": null
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000102"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "commentCount": 0,
+      "comments": [],
+      "cursor": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "post": {
+        "author": null,
+        "createdAt": "2026-12-16T07:00:00Z",
+        "domain": null,
+        "id": "9900000003",
+        "kind": null,
+        "link": null,
+        "metrics": {
+          "comments": null,
+          "points": null
+        },
+        "parentId": null,
+        "status": "deleted",
+        "storyId": null,
+        "text": null,
+        "title": null,
+        "url": "https://news.ycombinator.com/item?id=9900000003"
+      }
+    },
+    "mode": "project_dom",
+    "name": "deleted_story",
+    "params": {
+      "id": "9900000003"
+    },
+    "rawPayload": {
+      "comments": [],
+      "item": {
+        "age": "2026-12-16T07:00:00",
+        "author": null,
+        "comments": null,
+        "href": null,
+        "id": "9900000003",
+        "marker": "[deleted]",
+        "parent": null,
+        "score": null,
+        "site": null,
+        "story": null,
+        "text": null,
+        "title": null
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000003"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News comment is missing its ID, depth, author, or text."
+    },
+    "mode": "project_dom",
+    "name": "comment_drift",
+    "params": {
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "html": "<p>Example</p>",
+          "id": "9900000101",
+          "level": 0
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Hacker News to load the discussion."
+    },
+    "mode": "project_dom",
+    "name": "missing_comment_list",
+    "params": {
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Hacker News page shows a different or unreadable item."
+    },
+    "mode": "project_dom",
+    "name": "different_item",
+    "params": {
+      "id": "9900000002"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000101",
+          "indent": "0",
+          "marker": null,
+          "text": "The span suggestions save hours.\n\nSecond paragraph."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": null,
+          "id": "9900000103",
+          "indent": "2",
+          "marker": "[deleted]",
+          "text": null
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000104",
+          "indent": "0",
+          "marker": null,
+          "text": "Benchmarks would help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000002"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News item."
+    },
+    "mode": "project_dom",
+    "name": "wrong_query",
+    "params": {
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000101",
+          "indent": "0",
+          "marker": null,
+          "text": "The span suggestions save hours.\n\nSecond paragraph."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": null,
+          "id": "9900000103",
+          "indent": "2",
+          "marker": "[deleted]",
+          "text": null
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000104",
+          "indent": "0",
+          "marker": null,
+          "text": "Benchmarks would help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001&id=9900000002"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News item."
+    },
+    "mode": "project_dom",
+    "name": "path_and_page_kind_disagree",
+    "params": {
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000101",
+          "indent": "0",
+          "marker": null,
+          "text": "The span suggestions save hours.\n\nSecond paragraph."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": null,
+          "id": "9900000103",
+          "indent": "2",
+          "marker": "[deleted]",
+          "text": null
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000104",
+          "indent": "0",
+          "marker": null,
+          "text": "Benchmarks would help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "op": "threads",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Hacker News page links to a different item."
+    },
+    "mode": "project_dom",
+    "name": "more_link_for_other_item",
+    "params": {
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_grace",
+          "id": "9900000101",
+          "indent": "0",
+          "marker": null,
+          "text": "The span suggestions save hours.\n\nSecond paragraph."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": null,
+          "id": "9900000103",
+          "indent": "2",
+          "marker": "[deleted]",
+          "text": null
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_linus",
+          "id": "9900000104",
+          "indent": "0",
+          "marker": null,
+          "text": "Benchmarks would help."
+        },
+        {
+          "age": "2026-12-16T05:00:00",
+          "author": "example_ada",
+          "id": "9900000102",
+          "indent": "1",
+          "marker": null,
+          "text": "Thanks, glad they help."
+        }
+      ],
+      "item": {
+        "age": "2026-12-16T04:00:00 1797393600",
+        "author": "example_ada",
+        "comments": "4 comments",
+        "href": "https://example.com/compiler/notes",
+        "id": "9900000001",
+        "parent": null,
+        "score": "245 points",
+        "site": "example.com",
+        "story": null,
+        "text": null,
+        "title": "Example compiler release notes"
+      },
+      "more": "item?id=9900000009&p=2",
+      "op": "item",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000001"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News has no item with that ID."
+    },
+    "mode": "project_dom",
+    "name": "no_such_item",
+    "params": {
+      "id": "9900000999"
+    },
+    "rawPayload": {
+      "blocked": false,
+      "notFound": true,
+      "op": null,
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/item",
+      "search": "?id=9900000999"
+    }
+  }
+]

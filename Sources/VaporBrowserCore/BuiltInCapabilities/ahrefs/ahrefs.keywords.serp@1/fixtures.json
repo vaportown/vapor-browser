@@ -1,0 +1,980 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "browser automation",
+      "results": [
+        {
+          "backlinks": 1450,
+          "domainRating": 72,
+          "keywords": 640,
+          "position": 1,
+          "referringDomains": 310,
+          "title": "Browser automation guide",
+          "topKeyword": "browser automation",
+          "traffic": 2100,
+          "trafficValue": 980,
+          "type": "organic",
+          "url": "https://example.org/guide",
+          "urlRating": 34
+        },
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 2,
+          "referringDomains": null,
+          "title": null,
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "ai_overview",
+          "url": null,
+          "urlRating": null
+        }
+      ],
+      "updatedAt": "2026-12-01T00:00:00Z"
+    },
+    "mode": "project_network",
+    "name": "network_serp_overview",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "ai_overview",
+                    {
+                      "attribute": null,
+                      "description": "",
+                      "siteLinks": [],
+                      "title": null
+                    }
+                  ],
+                  "pos": 2
+                },
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": true,
+      "keyword": "browser automation",
+      "results": [
+        {
+          "backlinks": 1450,
+          "domainRating": 72,
+          "keywords": 640,
+          "position": 1,
+          "referringDomains": 310,
+          "title": "Browser automation guide",
+          "topKeyword": "browser automation",
+          "traffic": 2100,
+          "trafficValue": 980,
+          "type": "organic",
+          "url": "https://example.org/guide",
+          "urlRating": 34
+        }
+      ],
+      "updatedAt": "2026-12-01T00:00:00Z"
+    },
+    "mode": "project_network",
+    "name": "network_more_than_limit",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 1
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "ai_overview",
+                    {
+                      "attribute": null,
+                      "description": "",
+                      "siteLinks": [],
+                      "title": null
+                    }
+                  ],
+                  "pos": 2
+                },
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "browser automation",
+      "results": [],
+      "updatedAt": "2026-12-01T00:00:00Z"
+    },
+    "mode": "project_network",
+    "name": "network_empty",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized SERP rows."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                },
+                {
+                  "changed": true
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the keyword for this report."
+    },
+    "mode": "project_network",
+    "name": "network_unverified_keyword",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different keyword than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_keyword",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22other%20keyword%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different country than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_country",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22de%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the SERP."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_serps",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 98000,
+                            "domainRating": 72,
+                            "domains": 310,
+                            "httpCode": 200,
+                            "keywords": 640,
+                            "nrWords": 1800,
+                            "pageTypes": [
+                              "Article"
+                            ],
+                            "rank": 1,
+                            "refpages": 1450,
+                            "topKeyword": "browser automation",
+                            "topVolume": 5400,
+                            "traffic": 2100,
+                            "urlRating": 34
+                          },
+                          "title": "Browser automation guide",
+                          "url": [
+                            "Url",
+                            {
+                              "url": "https://example.org/guide"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "example.org/guide"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 1
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-12-01T00:00:00Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "ai_overview",
+                    {
+                      "attribute": null,
+                      "description": "",
+                      "siteLinks": [],
+                      "title": null
+                    }
+                  ],
+                  "pos": 2
+                }
+              ],
+              "source": "cache"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": false,
+            "results": []
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22country%22%3A%22us%22%2C%22keyword%22%3A%22browser%20automation%22%2C%22target%22%3Anull%7D"
+      },
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "browser automation",
+      "results": [
+        {
+          "backlinks": 1450,
+          "domainRating": 72,
+          "keywords": 640,
+          "position": 1,
+          "referringDomains": 310,
+          "title": "Browser automation guide",
+          "topKeyword": "browser automation",
+          "traffic": 2100,
+          "trafficValue": 980,
+          "type": "organic",
+          "url": "https://example.org/guide",
+          "urlRating": 34
+        },
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 2,
+          "referringDomains": null,
+          "title": "AI Overview",
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "feature",
+          "url": null,
+          "urlRating": null
+        }
+      ],
+      "updatedAt": null
+    },
+    "mode": "project_dom",
+    "name": "dom_serp_table",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Search result",
+        "Page type",
+        "DR",
+        "UR",
+        "Backlinks",
+        "Domains",
+        "Est. traffic",
+        "Est. value",
+        "Keywords",
+        "Top keyword"
+      ],
+      "hrefs": [
+        [
+          "",
+          "",
+          "https://example.org/guide",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/overview",
+      "rows": [
+        [
+          "",
+          "1",
+          "Browser automation guide https://example.org/guideTool",
+          "Article",
+          "72",
+          "34",
+          "1,450",
+          "310",
+          "2.1K",
+          "$980",
+          "640",
+          "browser automation"
+        ],
+        [
+          "",
+          "2",
+          "AI Overview"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different country than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_country",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Search result",
+        "DR"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/de/overview",
+      "rows": [
+        [
+          "",
+          "1",
+          "A https://example.org/a",
+          "7"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Search result column not found in Ahrefs SERP overview table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 20
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/overview",
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  }
+]

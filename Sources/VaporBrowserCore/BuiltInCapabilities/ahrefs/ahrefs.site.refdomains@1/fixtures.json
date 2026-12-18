@@ -1,0 +1,753 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "refdomains": [
+        {
+          "dofollowLinkedDomains": 220,
+          "dofollowRefDomains": 1500,
+          "domain": "blog.example.org",
+          "domainRating": 61,
+          "firstSeen": "2026-10-02T00:00:00Z",
+          "keywords": 910,
+          "linksToTarget": 3,
+          "lostAt": null,
+          "lostLinks": 0,
+          "newLinks": 1,
+          "traffic": 8800
+        },
+        {
+          "dofollowLinkedDomains": 220,
+          "dofollowRefDomains": 1500,
+          "domain": "bücher.example",
+          "domainRating": 28,
+          "firstSeen": "2026-11-20T00:00:00Z",
+          "keywords": 910,
+          "linksToTarget": 3,
+          "lostAt": null,
+          "lostLinks": 0,
+          "newLinks": 1,
+          "traffic": 8800
+        }
+      ],
+      "target": "example.com",
+      "total": 2
+    },
+    "mode": "project_network",
+    "name": "network_refdomains",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 2,
+            "rows": [
+              [
+                "1000000000000000001",
+                "blog.example.org",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                61,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ],
+              [
+                "1000000000000000001",
+                "bücher.example",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-11-20T00:00:00Z",
+                null,
+                28,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the target for this report."
+    },
+    "mode": "project_network",
+    "name": "network_empty_unverified_target",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 0,
+            "rows": [],
+            "stats": {
+              "total": "0"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized referring domain rows."
+    },
+    "mode": "project_network",
+    "name": "network_dr_out_of_range",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 2,
+            "rows": [
+              [
+                "1000000000000000001",
+                "blog.example.org",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                61,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ],
+              [
+                "1000000000000000001",
+                "a.example.net",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                640,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized referring domain rows."
+    },
+    "mode": "project_network",
+    "name": "network_bad_date",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "a.example.net",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "3",
+                null,
+                9,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_mode",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "a.example.net",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"exact\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                9,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized referring domain rows."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "blog.example.org",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                61,
+                "1500",
+                "220",
+                "x"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different target than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_target",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "blog.example.org",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.org/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                61,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the target."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_targets",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "blog.example.org",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.com/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                61,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "count": 1,
+            "rows": [
+              [
+                "1000000000000000001",
+                "a.example.net",
+                "3",
+                "{\"aggregation\":\"AllLinks\",\"se_params\":{\"mode\":\"subdomains\",\"target\":\"example.org/\"}}",
+                "{}",
+                "443",
+                false,
+                "2026-10-02T00:00:00Z",
+                null,
+                9,
+                "1500",
+                "220",
+                "8800",
+                "910",
+                "1",
+                "0",
+                "2"
+              ]
+            ],
+            "stats": {
+              "total": "2"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seRefdomains"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "refdomains": [
+        {
+          "dofollowLinkedDomains": 220,
+          "dofollowRefDomains": 1500,
+          "domain": "bücher.example",
+          "domainRating": 61,
+          "firstSeen": "2 Oct 2026",
+          "keywords": 910,
+          "linksToTarget": 3,
+          "lostAt": null,
+          "lostLinks": 0,
+          "newLinks": 1,
+          "traffic": 8800
+        }
+      ],
+      "target": "example.com",
+      "total": null
+    },
+    "mode": "project_dom",
+    "name": "dom_refdomains_table",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Domain",
+        "Status",
+        "DR",
+        "Dofollow ref. domains",
+        "Dofollow linked domains",
+        "Est. traffic",
+        "Keywords",
+        "Links to target",
+        "New links",
+        "Lost links",
+        "Dofollow links",
+        "First seen",
+        "Lost"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "bücher.exampleNew",
+          "",
+          "61",
+          "1,500",
+          "220",
+          "8.8K",
+          "910",
+          "3",
+          "+1",
+          "0",
+          "2",
+          "2 Oct 2026",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "hasMore": false,
+      "mode": "subdomains",
+      "refdomains": [],
+      "target": "example.com",
+      "total": null
+    },
+    "mode": "project_dom",
+    "name": "dom_empty",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Domain",
+        "Status",
+        "DR",
+        "Dofollow ref. domains",
+        "Dofollow linked domains",
+        "Est. traffic",
+        "Keywords",
+        "Links to target",
+        "New links",
+        "Lost links",
+        "Dofollow links",
+        "First seen",
+        "Lost"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized referring domain rows."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_row",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Domain",
+        "Status",
+        "DR",
+        "Dofollow ref. domains",
+        "Dofollow linked domains",
+        "Est. traffic",
+        "Keywords",
+        "Links to target",
+        "New links",
+        "Lost links",
+        "Dofollow links",
+        "First seen",
+        "Lost"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "bücher.exampleNew",
+          "",
+          "61",
+          "1,500",
+          "220",
+          "8.8K",
+          "910",
+          "3",
+          "+1",
+          "0",
+          "2",
+          "2 Oct 2026",
+          ""
+        ],
+        [
+          "Show more",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Domain column not found in Ahrefs referring domains table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "maxRows": 25,
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/site-explorer/report",
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": "example.com"
+    }
+  }
+]

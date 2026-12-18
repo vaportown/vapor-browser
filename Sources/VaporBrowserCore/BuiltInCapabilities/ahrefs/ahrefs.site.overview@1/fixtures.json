@@ -1,0 +1,746 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "ahrefsRank": 812345,
+      "backlinks": 4321,
+      "domainRating": 41,
+      "mode": "subdomains",
+      "organicKeywords": 1250,
+      "organicTraffic": 5600,
+      "organicTrafficValue": null,
+      "referringDomains": 318,
+      "target": "example.com",
+      "urlRating": 23
+    },
+    "mode": "project_network",
+    "name": "network_overview_metrics",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "ahrefsRank": {
+              "delta": -120,
+              "value": 812345
+            },
+            "domainRating": {
+              "delta": 1,
+              "value": 41
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "backlinks": {
+              "all_time": 9100,
+              "current": {
+                "delta": 40,
+                "value": 4321
+              }
+            },
+            "refdomains": {
+              "all_time": 700,
+              "current": {
+                "delta": 3,
+                "value": 318
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinksStats?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "delta": 5,
+                "value": 1250
+              },
+              "keywords1_3": {
+                "delta": 0,
+                "value": 40
+              },
+              "traffic": {
+                "delta": 60,
+                "value": 5600
+              },
+              "trafficAvg": {
+                "delta": 0,
+                "value": 5400
+              }
+            },
+            "paid": {}
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Ahrefs Site Explorer overview metrics in network payload."
+    },
+    "mode": "project_network",
+    "name": "network_missing_domain_rating",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "backlinks": {
+              "all_time": 9100,
+              "current": {
+                "delta": 40,
+                "value": 4321
+              }
+            },
+            "refdomains": {
+              "all_time": 700,
+              "current": {
+                "delta": 3,
+                "value": 318
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinksStats?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "delta": 5,
+                "value": 1250
+              },
+              "keywords1_3": {
+                "delta": 0,
+                "value": 40
+              },
+              "traffic": {
+                "delta": 60,
+                "value": 5600
+              },
+              "trafficAvg": {
+                "delta": 0,
+                "value": 5400
+              }
+            },
+            "paid": {}
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Ahrefs Site Explorer overview metrics in network payload."
+    },
+    "mode": "project_network",
+    "name": "network_schema_drift",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "rating": 41
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different target than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_target",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "ahrefsRank": {
+              "delta": -120,
+              "value": 812345
+            },
+            "domainRating": {
+              "delta": 1,
+              "value": 41
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "backlinks": {
+              "all_time": 9100,
+              "current": {
+                "delta": 40,
+                "value": 4321
+              }
+            },
+            "refdomains": {
+              "all_time": 700,
+              "current": {
+                "delta": 3,
+                "value": 318
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinksStats?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "delta": 5,
+                "value": 1250
+              },
+              "keywords1_3": {
+                "delta": 0,
+                "value": 40
+              },
+              "traffic": {
+                "delta": 60,
+                "value": 5600
+              },
+              "trafficAvg": {
+                "delta": 0,
+                "value": 5400
+              }
+            },
+            "paid": {}
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs responses disagree about the target."
+    },
+    "mode": "project_network",
+    "name": "network_conflicting_targets",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "ahrefsRank": {
+              "delta": -120,
+              "value": 812345
+            },
+            "domainRating": {
+              "delta": 1,
+              "value": 41
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "value": 9
+              },
+              "traffic": {
+                "value": 9
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.org%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs refused the report (PlanLimitExceeded)."
+    },
+    "mode": "project_network",
+    "name": "network_plan_locked",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Error",
+          [
+            "PlanLimitExceeded",
+            {}
+          ]
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the target for this report."
+    },
+    "mode": "project_network",
+    "name": "network_metric_without_target",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "ahrefsRank": {
+              "delta": -120,
+              "value": 812345
+            },
+            "domainRating": {
+              "delta": 1,
+              "value": 41
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "backlinks": {
+              "all_time": 9100,
+              "current": {
+                "delta": 40,
+                "value": 4321
+              }
+            },
+            "refdomains": {
+              "all_time": 700,
+              "current": {
+                "delta": 3,
+                "value": 318
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinksStats?input=%7B%22args%22%3A%7B%22mode%22%3A%22subdomains%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%2C%22trafficMode%22%3A%22adaptive%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "delta": 5,
+                "value": 1250
+              },
+              "keywords1_3": {
+                "delta": 0,
+                "value": 40
+              },
+              "traffic": {
+                "delta": 60,
+                "value": 5600
+              },
+              "trafficAvg": {
+                "delta": 0,
+                "value": 5400
+              }
+            },
+            "paid": {}
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_network",
+    "name": "network_wrong_mode",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "ahrefsRank": {
+              "delta": -120,
+              "value": 812345
+            },
+            "domainRating": {
+              "delta": 1,
+              "value": 41
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetDomainRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22exact%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "urlRating": {
+              "value": 23
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetUrlRating?input=%7B%22args%22%3A%7B%22mode%22%3A%22exact%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "backlinks": {
+              "all_time": 9100,
+              "current": {
+                "delta": 40,
+                "value": 4321
+              }
+            },
+            "refdomains": {
+              "all_time": 700,
+              "current": {
+                "delta": 3,
+                "value": 318
+              }
+            }
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seBacklinksStats?input=%7B%22args%22%3A%7B%22mode%22%3A%22exact%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "organic": {
+              "keywords": {
+                "delta": 5,
+                "value": 1250
+              },
+              "keywords1_3": {
+                "delta": 0,
+                "value": 40
+              },
+              "traffic": {
+                "delta": 60,
+                "value": 5600
+              },
+              "trafficAvg": {
+                "delta": 0,
+                "value": 5400
+              }
+            },
+            "paid": {}
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/seGetMetrics?input=%7B%22args%22%3A%7B%22mode%22%3A%22exact%22%2C%22protocol%22%3A%22both%22%2C%22url%22%3A%22example.com%2F%22%7D%7D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "ahrefsRank": 812345,
+      "backlinks": 4300,
+      "domainRating": 41,
+      "mode": "subdomains",
+      "organicKeywords": 1300,
+      "organicTraffic": 5600,
+      "organicTrafficValue": 2100,
+      "referringDomains": 318,
+      "target": "example.com",
+      "urlRating": 23
+    },
+    "mode": "project_dom",
+    "name": "dom_overview_cards",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "locked": false,
+      "metrics": {
+        "ahrefsRank": "812,345",
+        "backlinks": "4.3K",
+        "domainRating": "41",
+        "organicKeywords": "1.3K",
+        "organicTraffic": "5.6K",
+        "organicTrafficValue": "$2.1K",
+        "referringDomains": "318",
+        "urlRating": "23"
+      },
+      "mode": "subdomains",
+      "pathname": "/site-explorer/overview",
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different target than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_target",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "locked": false,
+      "metrics": {
+        "ahrefsRank": "812,345",
+        "backlinks": "4.3K",
+        "domainRating": "41",
+        "organicKeywords": "1.3K",
+        "organicTraffic": "5.6K",
+        "organicTrafficValue": "$2.1K",
+        "referringDomains": "318",
+        "urlRating": "23"
+      },
+      "mode": "subdomains",
+      "pathname": "/site-explorer/overview",
+      "signedOut": false,
+      "target": "example.org"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different mode than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_mode",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "locked": false,
+      "metrics": {
+        "ahrefsRank": "812,345",
+        "backlinks": "4.3K",
+        "domainRating": "41",
+        "organicKeywords": "1.3K",
+        "organicTraffic": "5.6K",
+        "organicTrafficValue": "$2.1K",
+        "referringDomains": "318",
+        "urlRating": "23"
+      },
+      "mode": "prefix",
+      "pathname": "/site-explorer/overview",
+      "signedOut": false,
+      "target": "example.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "metrics": {},
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a sign-in page."
+    },
+    "mode": "project_dom",
+    "name": "dom_signed_out",
+    "params": {
+      "mode": "subdomains",
+      "target": "example.com"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": false,
+      "metrics": {},
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": true,
+      "target": ""
+    }
+  }
+]

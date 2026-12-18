@@ -1,0 +1,475 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "browser automation",
+      "keywords": [
+        {
+          "cpc": 1.5,
+          "difficulty": 22,
+          "globalVolume": 1800,
+          "keyword": "browser automation tools",
+          "parentTopic": "browser automation",
+          "trafficPotential": 1200,
+          "volume": 880
+        }
+      ],
+      "tab": "matching"
+    },
+    "mode": "project_dom",
+    "name": "dom_keyword_ideas_table",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": true,
+      "keyword": "browser automation",
+      "keywords": [
+        {
+          "cpc": 1.5,
+          "difficulty": 22,
+          "globalVolume": 1800,
+          "keyword": "browser automation tools",
+          "parentTopic": "browser automation",
+          "trafficPotential": 1200,
+          "volume": 880
+        }
+      ],
+      "tab": "matching"
+    },
+    "mode": "project_dom",
+    "name": "dom_more_rows_than_limit",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 1,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ],
+        [
+          "browser automation api",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "browser automation",
+      "keywords": [],
+      "tab": "matching"
+    },
+    "mode": "project_dom",
+    "name": "dom_empty",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized keyword idea rows."
+    },
+    "mode": "project_dom",
+    "name": "dom_schema_drift",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ],
+        [
+          "",
+          "1"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different keyword than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_keyword",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "something else",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs did not identify the keyword for this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_missing_keyword",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a different keyword ideas tab than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_conflicting_tab",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/relatedTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows keywords for a different country than requested."
+    },
+    "mode": "project_dom",
+    "name": "dom_wrong_country",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Keyword",
+        "KD",
+        "SV",
+        "GSV",
+        "TP",
+        "CPC",
+        "Parent topic"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/gb/ideas/matchingTerms",
+      "rows": [
+        [
+          "browser automation tools",
+          "22",
+          "880",
+          "1.8K",
+          "1.2K",
+          "$1.50",
+          "browser automation"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Ahrefs plan for this workspace does not include this report."
+    },
+    "mode": "project_dom",
+    "name": "dom_plan_locked",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": true,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs shows a sign-in page."
+    },
+    "mode": "project_dom",
+    "name": "dom_signed_out",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": false,
+      "country": "",
+      "headers": [],
+      "keyword": "",
+      "locked": false,
+      "mode": "",
+      "pathname": "/site-explorer/report",
+      "rows": [],
+      "signedOut": true,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Keyword column not found in Ahrefs keyword ideas table."
+    },
+    "mode": "project_dom",
+    "name": "dom_unrecognized_headers",
+    "params": {
+      "country": "us",
+      "keyword": "browser automation",
+      "maxRows": 25,
+      "tab": "matching"
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Page",
+        "Volume"
+      ],
+      "keyword": "browser automation",
+      "locked": false,
+      "mode": "subdomains",
+      "pathname": "/keywords-explorer/google/us/ideas/matchingTerms",
+      "rows": [
+        [
+          "example.com",
+          "2"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  }
+]

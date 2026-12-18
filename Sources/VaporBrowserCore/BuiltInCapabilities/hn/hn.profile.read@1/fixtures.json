@@ -1,0 +1,614 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "profile": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "about"
+    },
+    "mode": "project_dom",
+    "name": "about",
+    "params": {
+      "handle": "example_ada"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "profile": {
+        "about": null,
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "about"
+    },
+    "mode": "project_dom",
+    "name": "own_profile_without_about",
+    "params": {
+      "handle": "Example_Ada",
+      "tab": "about"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=Example_Ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T04:00:00Z",
+          "domain": "example.com",
+          "id": "9900000001",
+          "kind": "story",
+          "link": "https://example.com/compiler/notes",
+          "metrics": {
+            "comments": 31,
+            "points": 245
+          },
+          "title": "Example compiler release notes",
+          "url": "https://news.ycombinator.com/item?id=9900000001"
+        }
+      ],
+      "nextCursor": "9900000000",
+      "profile": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "submitted"
+    },
+    "mode": "project_dom",
+    "name": "submitted",
+    "params": {
+      "handle": "example_ada",
+      "tab": "submitted"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "more": "submitted?id=example_ada&next=9900000000&n=31",
+        "op": "submitted",
+        "path": "/submitted?id=example_ada",
+        "rows": [
+          {
+            "age": "2026-12-16T04:00:00",
+            "author": "example_ada",
+            "comments": "31 comments",
+            "href": "https://example.com/compiler/notes",
+            "id": "9900000001",
+            "rank": "1.",
+            "score": "245 points",
+            "site": "example.com",
+            "title": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T04:00:00",
+            "author": "example_ada",
+            "comments": "31 comments",
+            "href": "https://example.com/compiler/notes",
+            "id": "9900000001",
+            "rank": "1.",
+            "score": "245 points",
+            "site": "example.com",
+            "title": "Example compiler release notes"
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "count": 2,
+      "cursor": "9900000200",
+      "hasMore": false,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "id": "9900000101",
+          "parentId": "9900000100",
+          "status": "visible",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Thanks, glad they help.",
+          "url": "https://news.ycombinator.com/item?id=9900000101"
+        },
+        {
+          "author": null,
+          "createdAt": "2026-12-16T06:00:00Z",
+          "id": "9900000105",
+          "parentId": "9900000001",
+          "status": "deleted",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": null,
+          "url": "https://news.ycombinator.com/item?id=9900000105"
+        }
+      ],
+      "nextCursor": null,
+      "profile": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "comments"
+    },
+    "mode": "project_dom",
+    "name": "comments_skip_replies",
+    "params": {
+      "cursor": "9900000200",
+      "handle": "example_ada",
+      "tab": "comments"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada&next=9900000200",
+        "rows": [
+          {
+            "age": "2026-12-16T05:00:00",
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "marker": null,
+            "parent": "item?id=9900000100",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": "Thanks, glad they help."
+          },
+          {
+            "id": "9900000102",
+            "indent": "1"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "0",
+            "marker": "[deleted]",
+            "parent": "item?id=9900000001",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": null
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T05:00:00Z",
+          "id": "9900000101",
+          "parentId": "9900000100",
+          "status": "visible",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Thanks, glad they help.",
+          "url": "https://news.ycombinator.com/item?id=9900000101"
+        }
+      ],
+      "nextCursor": null,
+      "profile": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "comments",
+      "truncated": true
+    },
+    "mode": "project_dom",
+    "name": "comments_cut_by_max_items",
+    "params": {
+      "handle": "example_ada",
+      "maxItems": 1,
+      "tab": "comments"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "more": "threads?id=example_ada&next=9900000050",
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "age": "2026-12-16T05:00:00",
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "marker": null,
+            "parent": "item?id=9900000100",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": "Thanks, glad they help."
+          },
+          {
+            "id": "9900000102",
+            "indent": "1"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "0",
+            "marker": "[deleted]",
+            "parent": "item?id=9900000001",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": null
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 0,
+      "cursor": null,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "profile": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "createdAt": "2023-11-14T22:13:20Z",
+        "handle": "example_ada",
+        "karma": 1234,
+        "url": "https://news.ycombinator.com/user?id=example_ada"
+      },
+      "tab": "submitted"
+    },
+    "mode": "project_dom",
+    "name": "empty_submissions",
+    "params": {
+      "handle": "example_ada",
+      "tab": "submitted"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "op": "submitted",
+        "path": "/submitted?id=example_ada",
+        "rows": [],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Hacker News profile is missing its name, karma, or creation date."
+    },
+    "mode": "project_dom",
+    "name": "profile_field_drift",
+    "params": {
+      "handle": "example_ada"
+    },
+    "rawPayload": {
+      "fields": {
+        "name": "example_ada",
+        "points": "1234"
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News row is missing its ID, author, text, or link."
+    },
+    "mode": "project_dom",
+    "name": "comment_row_drift",
+    "params": {
+      "handle": "example_ada",
+      "tab": "comments"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "changed": true
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Hacker News page shows a different user."
+    },
+    "mode": "project_dom",
+    "name": "different_user_on_page",
+    "params": {
+      "handle": "example_ada"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_grace"
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_profile_path",
+    "params": {
+      "handle": "example_ada"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_grace"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News profile list."
+    },
+    "mode": "project_dom",
+    "name": "list_for_other_tab",
+    "params": {
+      "handle": "example_ada",
+      "tab": "comments"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "op": "submitted",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "age": "2026-12-16T04:00:00",
+            "author": "example_ada",
+            "comments": "31 comments",
+            "href": "https://example.com/compiler/notes",
+            "id": "9900000001",
+            "rank": "1.",
+            "score": "245 points",
+            "site": "example.com",
+            "title": "Example compiler release notes"
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News row is missing its ID, author, text, or link."
+    },
+    "mode": "project_dom",
+    "name": "submission_by_someone_else",
+    "params": {
+      "handle": "example_ada",
+      "tab": "submitted"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "listed": true,
+        "op": "submitted",
+        "path": "/submitted?id=example_ada",
+        "rows": [
+          {
+            "age": "2026-12-16T04:00:00",
+            "author": "example_grace",
+            "comments": "31 comments",
+            "href": "https://example.com/compiler/notes",
+            "id": "9900000001",
+            "rank": "1.",
+            "score": "245 points",
+            "site": "example.com",
+            "title": "Example compiler release notes"
+          }
+        ],
+        "status": 200
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "project_dom",
+    "name": "list_rate_limited",
+    "params": {
+      "handle": "example_ada",
+      "tab": "submitted"
+    },
+    "rawPayload": {
+      "fields": {
+        "about": "Builds compilers.\n\nhttps://example.com",
+        "created": "November 14, 2023",
+        "karma": "1,234",
+        "timestamp": "1700000000",
+        "user": "example_ada"
+      },
+      "list": {
+        "path": "/submitted?id=example_ada",
+        "status": 503
+      },
+      "op": "user",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News has no user with that name."
+    },
+    "mode": "project_dom",
+    "name": "no_such_user",
+    "params": {
+      "handle": "example_zzz"
+    },
+    "rawPayload": {
+      "blocked": false,
+      "notFound": true,
+      "op": null,
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/user",
+      "search": "?id=example_zzz"
+    }
+  }
+]

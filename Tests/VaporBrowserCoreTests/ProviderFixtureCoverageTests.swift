@@ -79,7 +79,7 @@ final class ProviderFixtureCoverageTests: XCTestCase {
 
     func testUnrecognizedRowsCannotProduceASuccessfulRead() throws {
         // Keep the valid page and target. Only the row format changes.
-        let providers = ["x", "linkedin", "bluesky", "ahrefs", "gsc", "reddit", "substack"]
+        let providers = ["x", "linkedin", "bluesky", "ahrefs", "gsc", "reddit", "substack", "hn"]
         let fields = ["articles", "users", "notifications", "restLists", "items", "messages", "followers", "people", "posts", "rows"]
         var cases: [(module: String, input: JSONValue)] = []
         var labels: [String] = []

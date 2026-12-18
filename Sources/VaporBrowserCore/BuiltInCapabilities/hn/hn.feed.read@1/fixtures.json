@@ -1,0 +1,604 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "count": 2,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T04:00:00Z",
+          "domain": "example.com",
+          "id": "9900000001",
+          "kind": "story",
+          "link": "https://example.com/compiler/notes",
+          "metrics": {
+            "comments": 31,
+            "points": 245
+          },
+          "rank": 1,
+          "title": "Example compiler release notes",
+          "url": "https://news.ycombinator.com/item?id=9900000001"
+        },
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:30:00Z",
+          "domain": null,
+          "id": "9900000002",
+          "kind": "story",
+          "link": "https://news.ycombinator.com/item?id=9900000002",
+          "metrics": {
+            "comments": 0,
+            "points": 12
+          },
+          "rank": 2,
+          "title": "Ask HN: How do you test offline fixtures?",
+          "url": "https://news.ycombinator.com/item?id=9900000002"
+        }
+      ],
+      "nextCursor": "2",
+      "tab": "news"
+    },
+    "mode": "project_dom",
+    "name": "front_page",
+    "params": {
+      "maxItems": 30,
+      "tab": "news"
+    },
+    "rawPayload": {
+      "listed": true,
+      "more": "?p=2",
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": "9900000020",
+      "hasMore": true,
+      "items": [
+        {
+          "author": null,
+          "createdAt": "2026-12-15T12:00:00Z",
+          "domain": "example.com",
+          "id": "9900000010",
+          "kind": "job",
+          "link": "https://example.com/jobs/1",
+          "metrics": {
+            "comments": null,
+            "points": null
+          },
+          "rank": 1,
+          "title": "Example Labs (YC W99) is hiring a compiler engineer",
+          "url": "https://news.ycombinator.com/item?id=9900000010"
+        }
+      ],
+      "nextCursor": "9900000009",
+      "tab": "jobs"
+    },
+    "mode": "project_dom",
+    "name": "jobs_next_page",
+    "params": {
+      "cursor": "9900000020",
+      "maxItems": 1,
+      "tab": "jobs"
+    },
+    "rawPayload": {
+      "listed": true,
+      "more": "jobs?next=9900000009&n=61",
+      "op": "jobs",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/jobs",
+      "rows": [
+        {
+          "age": "2026-12-15T12:00:00",
+          "author": null,
+          "comments": "4 hours ago",
+          "href": "https://example.com/jobs/1",
+          "id": "9900000010",
+          "rank": "1.",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Labs (YC W99) is hiring a compiler engineer"
+        }
+      ],
+      "search": "?next=9900000020&n=31"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "cursor": "9",
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "tab": "ask"
+    },
+    "mode": "project_dom",
+    "name": "empty_last_page",
+    "params": {
+      "cursor": "9",
+      "tab": "ask"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "ask",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/ask",
+      "rows": [],
+      "search": "?p=9"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News row is missing its ID, title, or link."
+    },
+    "mode": "project_dom",
+    "name": "row_drift",
+    "params": {
+      "tab": "news"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "headline": "Example compiler release notes",
+          "id": "9900000001"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News row is missing its ID, title, or link."
+    },
+    "mode": "project_dom",
+    "name": "unsafe_link_drift",
+    "params": {
+      "tab": "news"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": null,
+          "author": "example_ada",
+          "comments": "discuss",
+          "href": "javascript:void(0)",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "1 point",
+          "site": null,
+          "title": "Example"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Hacker News to load the list."
+    },
+    "mode": "project_dom",
+    "name": "missing_rows",
+    "params": {},
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News list."
+    },
+    "mode": "project_dom",
+    "name": "wrong_list",
+    "params": {
+      "tab": "show"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News list."
+    },
+    "mode": "project_dom",
+    "name": "wrong_page_number",
+    "params": {
+      "cursor": "2",
+      "tab": "best"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "best",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/best",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": "?p=3"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News list."
+    },
+    "mode": "project_dom",
+    "name": "wrong_origin",
+    "params": {
+      "tab": "news"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.example.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Hacker News page reports a different list than the one requested."
+    },
+    "mode": "project_dom",
+    "name": "path_and_page_kind_disagree",
+    "params": {
+      "tab": "newest"
+    },
+    "rawPayload": {
+      "listed": true,
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/newest",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T05:30:00Z",
+          "domain": null,
+          "id": "9900000002",
+          "kind": "story",
+          "link": "https://news.ycombinator.com/item?id=9900000002",
+          "metrics": {
+            "comments": 0,
+            "points": 12
+          },
+          "rank": 2,
+          "title": "Ask HN: How do you test offline fixtures?",
+          "url": "https://news.ycombinator.com/item?id=9900000002"
+        }
+      ],
+      "nextCursor": null,
+      "tab": "show"
+    },
+    "mode": "project_dom",
+    "name": "unrecognized_more_link",
+    "params": {
+      "maxItems": 1,
+      "tab": "show"
+    },
+    "rawPayload": {
+      "listed": true,
+      "more": "show?page=2",
+      "op": "show",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/show",
+      "rows": [
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "count": 1,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_ada",
+          "createdAt": "2026-12-16T04:00:00Z",
+          "domain": "example.com",
+          "id": "9900000001",
+          "kind": "story",
+          "link": "https://example.com/compiler/notes",
+          "metrics": {
+            "comments": 31,
+            "points": 245
+          },
+          "rank": 1,
+          "title": "Example compiler release notes",
+          "url": "https://news.ycombinator.com/item?id=9900000001"
+        }
+      ],
+      "nextCursor": null,
+      "tab": "news",
+      "truncated": true
+    },
+    "mode": "project_dom",
+    "name": "max_items_cuts_page",
+    "params": {
+      "maxItems": 1,
+      "tab": "news"
+    },
+    "rawPayload": {
+      "listed": true,
+      "more": "?p=2",
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": "2026-12-16T04:00:00 1797393600",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "1.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T05:30:00",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "rank": "2.",
+          "score": "12 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T04:00:00",
+          "author": "example_ada",
+          "comments": "31 comments",
+          "href": "https://example.com/compiler/notes",
+          "id": "9900000001",
+          "rank": "3.",
+          "score": "245 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        }
+      ],
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "project_dom",
+    "name": "rate_limited",
+    "params": {},
+    "rawPayload": {
+      "blocked": true,
+      "op": null,
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "search": ""
+    }
+  }
+]

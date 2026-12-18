@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 91)
+        XCTAssertEqual(packages.count, 106)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -162,7 +162,22 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "threads.post.read@1",
             "threads.profile.read@1",
             "ahrefs.keywords.overview@1",
+            "ahrefs.site.overview@1",
+            "ahrefs.site.backlinks@1",
+            "ahrefs.site.refdomains@1",
+            "ahrefs.site.organic_keywords@1",
+            "ahrefs.site.top_pages@1",
+            "ahrefs.site.competitors@1",
+            "ahrefs.keywords.ideas@1",
+            "ahrefs.keywords.serp@1",
+            "ahrefs.rank_tracker.read@1",
+            "ahrefs.site_audit.issues@1",
             "gsc.performance.queries@1",
+            "hn.feed.read@1",
+            "hn.post.read@1",
+            "hn.profile.read@1",
+            "hn.search.read@1",
+            "hn.notifications.read@1",
         ]
         XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
 

@@ -1,0 +1,784 @@
+[
+  {
+    "expectedInspectedCount": 8,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 4,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_linus",
+          "createdAt": "2026-12-17T09:00:00Z",
+          "id": "9900000202",
+          "parentId": "9900000201",
+          "status": "visible",
+          "storyId": "9900000002",
+          "storyTitle": "Ask HN: How do you test offline fixtures?",
+          "text": "Snapshot the DOM.\n\nThen replay it.",
+          "type": "reply",
+          "url": "https://news.ycombinator.com/item?id=9900000202"
+        },
+        {
+          "author": null,
+          "createdAt": "2026-12-16T06:30:00Z",
+          "id": "9900000105",
+          "parentId": "9900000101",
+          "status": "flagged",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": null,
+          "type": "reply",
+          "url": "https://news.ycombinator.com/item?id=9900000105"
+        },
+        {
+          "author": "example_linus",
+          "createdAt": "2026-12-16T06:20:00Z",
+          "id": "9900000104",
+          "parentId": "9900000103",
+          "status": "visible",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "How much faster?",
+          "type": "reply",
+          "url": "https://news.ycombinator.com/item?id=9900000104"
+        },
+        {
+          "author": "example_grace",
+          "createdAt": "2026-12-16T06:00:00Z",
+          "id": "9900000102",
+          "parentId": "9900000101",
+          "status": "visible",
+          "storyId": "9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Have you tried incremental builds?",
+          "type": "reply",
+          "url": "https://news.ycombinator.com/item?id=9900000102"
+        }
+      ],
+      "nextCursor": "9900000100",
+      "viewer": "example_ada"
+    },
+    "mode": "project_dom",
+    "name": "replies_newest_first",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "more": "threads?id=example_ada&next=9900000100",
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 8,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "cursor": null,
+      "hasMore": true,
+      "items": [
+        {
+          "author": "example_linus",
+          "createdAt": "2026-12-17T09:00:00Z",
+          "id": "9900000202",
+          "parentId": "9900000201",
+          "status": "visible",
+          "storyId": "9900000002",
+          "storyTitle": "Ask HN: How do you test offline fixtures?",
+          "text": "Snapshot the DOM.\n\nThen replay it.",
+          "type": "reply",
+          "url": "https://news.ycombinator.com/item?id=9900000202"
+        }
+      ],
+      "nextCursor": null,
+      "truncated": true,
+      "viewer": "example_ada"
+    },
+    "mode": "project_dom",
+    "name": "max_items_cuts_page",
+    "params": {
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "more": "threads?id=example_ada&next=9900000100",
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "cursor": "9900000100",
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "viewer": "example_ada"
+    },
+    "mode": "project_dom",
+    "name": "no_replies_on_older_page",
+    "params": {
+      "cursor": "9900000100",
+      "maxItems": 5
+    },
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada&next=9900000100",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000050",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "signed_out",
+    "params": {},
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News reply is missing its ID, depth, author, or text."
+    },
+    "mode": "project_dom",
+    "name": "reply_row_drift",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "html": "<p>Example</p>",
+            "id": "9900000102",
+            "indent": "1",
+            "user": "example_grace"
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Hacker News to load replies."
+    },
+    "mode": "project_dom",
+    "name": "missing_rows",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the replies page for the signed-in Hacker News account."
+    },
+    "mode": "project_dom",
+    "name": "other_users_threads",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_grace",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The replies page lists a comment from a different account."
+    },
+    "mode": "project_dom",
+    "name": "top_level_comment_from_someone_else",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_grace",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The replies page belongs to a different Hacker News session."
+    },
+    "mode": "project_dom",
+    "name": "session_changed_between_pages",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_grace"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Hacker News in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "viewer_signals_disagree",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_grace",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Hacker News in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_entry_page",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "listed": true,
+        "op": "threads",
+        "path": "/threads?id=example_ada",
+        "rows": [
+          {
+            "author": "example_ada",
+            "id": "9900000101",
+            "indent": "0",
+            "story": "item?id=9900000001",
+            "storyTitle": "Example compiler release notes"
+          },
+          {
+            "age": "2026-12-16T06:00:00",
+            "author": "example_grace",
+            "id": "9900000102",
+            "indent": "1",
+            "marker": null,
+            "text": "Have you tried incremental builds?"
+          },
+          {
+            "age": "2026-12-16T06:10:00",
+            "author": "example_ada",
+            "id": "9900000103",
+            "indent": "2",
+            "marker": null,
+            "text": "Yes, they help."
+          },
+          {
+            "age": "2026-12-16T06:20:00",
+            "author": "example_linus",
+            "id": "9900000104",
+            "indent": "3",
+            "marker": null,
+            "text": "How much faster?"
+          },
+          {
+            "age": "2026-12-16T06:30:00",
+            "author": null,
+            "id": "9900000105",
+            "indent": "1",
+            "marker": "[flagged]",
+            "text": null
+          },
+          {
+            "author": "example_ada",
+            "id": "9900000201",
+            "indent": "0",
+            "story": "item?id=9900000002",
+            "storyTitle": "Ask HN: How do you test offline fixtures?"
+          },
+          {
+            "age": "2026-12-17T09:00:00",
+            "author": "example_linus",
+            "id": "9900000202",
+            "indent": "1",
+            "marker": null,
+            "text": "Snapshot the DOM.\n\nThen replay it."
+          },
+          {
+            "age": "2026-12-17T09:30:00",
+            "author": "example_ada",
+            "id": "9900000203",
+            "indent": "1",
+            "marker": null,
+            "text": "Adding a note to my own comment."
+          }
+        ],
+        "status": 200,
+        "viewer": "example_ada"
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "project_dom",
+    "name": "threads_rate_limited",
+    "params": {},
+    "rawPayload": {
+      "list": {
+        "path": "/threads?id=example_ada",
+        "status": 503
+      },
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  }
+]

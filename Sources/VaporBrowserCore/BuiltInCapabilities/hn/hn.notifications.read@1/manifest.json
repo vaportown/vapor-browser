@@ -1,0 +1,42 @@
+{
+  "allowedOrigins": [
+    "https://news.ycombinator.com"
+  ],
+  "archetype": "social.notifications.read",
+  "entryPathTemplate": "/lists",
+  "id": "hn.notifications.read@1",
+  "parameters": [
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from an earlier read. Omit for the latest comments.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum replies to return, from 1 to 100. Fewer than one page holds returns no nextCursor.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const text = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\n// Paragraphs are <p> siblings after the first text run. Source line breaks render as spaces except in code blocks.\n// This reads the same in a parsed and a rendered document.\nconst flow = node => node.nodeName === 'PRE' ? '\\n' + node.textContent.replace(/\\s+$/, '') + '\\n'\n  : node.nodeType === 1 && node.querySelector('pre') ? Array.from(node.childNodes).map(flow).join('')\n  : node.textContent.replace(/\\s+/g, ' ');\nconst body = el => el ? Array.from(el.childNodes).map(node => (node.nodeName === 'P' ? '\\n\\n' : '') + flow(node)).join('')\n  .replace(/[ \\t\\u00a0]+\\n/g, '\\n').replace(/\\n\\n /g, '\\n\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 4000).replace(/[\\ud800-\\udbff]$/, '') : null;\nconst attr = (el, name, max = 2048) => {\n  const value = el?.getAttribute(name);\n  return value && value.length <= max ? value : null;\n};\nconst page = { origin: location.origin, pathname: location.pathname, search: location.search,\n  op: attr(document.documentElement, 'op', 32) };\nconst main = document.getElementById('hnmain');\nif (!main) return { ...page, blocked: /not able to serve your requests this quickly/i.test(text(document.body?.innerText).slice(0, 400)) };\nconst visible = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst me = document.querySelectorAll('.pagetop a#me');\nconst viewer = me.length === 1 ? text(me[0].textContent) : '';\nif (!/^[\\w-]{2,15}$/.test(viewer) || attr(me[0], 'href', 64) !== 'user?id=' + viewer ||\n    Array.from(document.querySelectorAll('.pagetop a[href^=\"login\"]')).some(visible)) {\n  return { ...page, availability: 'needs_sign_in' };\n}\nif (params.cursor !== undefined && !/^\\d{1,12}$/.test(String(params.cursor))) return { ...page, observedViewerHandle: viewer, viewer, list: null };\n// Replies to the person appear under their own comments on /threads. Reading it sends no read receipt.\nconst path = '/threads?id=' + encodeURIComponent(viewer) + (params.cursor !== undefined ? '&next=' + params.cursor : '');\nconst response = await fetch(path, { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10000) });\nif (!response.ok) return { ...page, observedViewerHandle: viewer, viewer, list: { path, status: response.status } };\nconst doc = new DOMParser().parseFromString(await response.text(), 'text/html');\nconst listMain = doc.getElementById('hnmain');\nconst listViewer = Array.from(doc.querySelectorAll('.pagetop a#me')).map(a => text(a.textContent));\nconst rows = Array.from(listMain?.querySelectorAll('tr.athing.comtr') ?? []).slice(0, 600).map(row => {\n  const head = row.querySelector('.comhead');\n  const textEl = row.querySelector('.commtext');\n  const indent = attr(row.querySelector('td.ind'), 'indent', 4);\n  const author = text(head?.querySelector('a[href^=\"user?id=\"]')?.textContent) || null;\n  const story = head?.querySelector('.onstory a[href^=\"item?id=\"]');\n  // The person's own comments are context only. Keep their IDs and story, not their text.\n  return indent === '0' ? { id: attr(row, 'id', 32), indent, author, story: attr(story, 'href', 64), storyTitle: story ? text(story.textContent).slice(0, 600) : null }\n    : { id: attr(row, 'id', 32), indent, author, age: attr(head?.querySelector('.age'), 'title', 64),\n      text: body(textEl), marker: textEl ? null : text(row.querySelector('.comment')?.textContent).slice(0, 40) };\n});\nreturn { ...page, observedViewerHandle: viewer, viewer, list: { path, status: response.status, op: attr(doc.documentElement, 'op', 32),\n  viewer: listViewer.length === 1 ? listViewer[0] : null, listed: Boolean(doc.getElementById('bigbox')), rows,\n  more: attr(listMain?.querySelector('a.morelink'), 'href', 256) } };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "#hnmain, body",
+        "matchIndex": "0"
+      },
+      "settleMs": 120,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleSelector": ".pagetop a#me",
+    "signedOutSelector": ".pagetop a[href^=\"login\"]"
+  },
+  "summary": "Read replies to the signed-in person's most recent Hacker News comments from one page of their threads, newest reply first."
+}

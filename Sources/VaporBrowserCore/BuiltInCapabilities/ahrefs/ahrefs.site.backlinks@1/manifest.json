@@ -1,0 +1,79 @@
+{
+  "allowedOrigins": [
+    "https://app.ahrefs.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "seo.backlinks.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/v2-site-explorer/backlinks?target={{target}}&mode={{mode}}",
+  "id": "ahrefs.site.backlinks@1",
+  "parameters": [
+    {
+      "name": "target",
+      "required": true,
+      "summary": "Domain or URL to analyze in Site Explorer (for example example.com).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "exact",
+        "prefix",
+        "domain",
+        "subdomains"
+      ],
+      "defaultValue": "subdomains",
+      "name": "mode",
+      "required": false,
+      "summary": "Target scope: exact URL, URL prefix, domain without subdomains, or domain with subdomains.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxRows",
+      "required": false,
+      "summary": "Maximum number of backlinks to return.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "allowedApiOrigins": [],
+    "cookieMirrors": [],
+    "graphqlBundleGlobals": [],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "body"
+        },
+        "settleMs": 3000,
+        "timeoutMs": 5000
+      }
+    ],
+    "tapScrollPages": 0,
+    "tapUrlSubstrings": [
+      "/v4/seBacklinks?"
+    ],
+    "tapWaitMs": 12000,
+    "warmFetchEnabled": false
+  },
+  "rung2DomExtractorJS": "const clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst q = new URLSearchParams(window.location.search || \"\");\nconst bodyText = document.body ? (document.body.innerText || \"\") : \"\";\nconst signedOut = Boolean(document.querySelector(\"input[type='password'], a[href*='user/login']\"));\nconst locked = /upgrade your plan|not (available|included) (on|in) your plan|upgrade to (unlock|see|access|view)/i.test(bodyText.slice(0, 20000));\nconst want = [\"referring page\", \"anchor and target url\", \"dr\", \"ur\"];\nconst cellText = (c) => clean(c.innerText || c.textContent).slice(0, 400);\nlet best = null;\nfor (const table of Array.from(document.querySelectorAll('table, [role=\"table\"], [role=\"grid\"]')).slice(0, 20)) {\n  const rowNodes = Array.from(table.querySelectorAll('tr, [role=\"row\"]')).slice(0, 320);\n  let headers = Array.from(table.querySelectorAll('thead th, [role=\"columnheader\"]')).slice(0, 80).map(cellText);\n  const cellHref = (c) => {\n    for (const a of Array.from(c.querySelectorAll(\"a[href]\")).slice(0, 8)) {\n      try {\n        const u = new URL(a.getAttribute(\"href\"), window.location.href);\n        if ((u.protocol === \"https:\" || u.protocol === \"http:\") && u.host !== window.location.host) return u.href.slice(0, 2000);\n      } catch (_) {}\n    }\n    return \"\";\n  };\n  const bodyCells = rowNodes\n    .filter((r) => !r.closest(\"thead\"))\n    .map((r) => Array.from(r.querySelectorAll('td, th, [role=\"gridcell\"], [role=\"cell\"]')).slice(0, 80));\n  let body = bodyCells.map((cells) => cells.map(cellText));\n  let hrefs = bodyCells.map((cells) => cells.map(cellHref));\n  const squash = (s) => s.replace(/\\s+/g, \"\").toLowerCase();\n  const labels = headers.filter(Boolean).map(squash);\n  // Some Ahrefs grids repeat the header as the first body row, with extra edge cells.\n  if (body.length && (!labels.length || labels.filter((l) => body[0].some((c) => squash(c) === l)).length * 2 >= labels.length)) {\n    if (labels.length || body[0].some((c) => want.includes(c.toLowerCase()))) {\n      headers = body[0];\n      body = body.slice(1);\n      hrefs = hrefs.slice(1);\n    }\n  }\n  const lower = headers.map((h) => h.toLowerCase());\n  const score = want.filter((w) => lower.some((h) => h === w || h.startsWith(w))).length;\n  if (score > 0 && (!best || score > best.score)) {\n    const keep = body.map((r, i) => i).filter((i) => body[i].some((c) => c.length > 0)).slice(0, 300);\n    best = { score, headers, rows: keep.map((i) => body[i]), hrefs: keep.map((i) => hrefs[i]) };\n  }\n}\nreturn {\n  containerFound: Boolean(best),\n  signedOut,\n  locked,\n  pathname: window.location.pathname,\n  target: q.get(\"target\") || \"\",\n  mode: q.get(\"mode\") || \"\",\n  country: q.get(\"country\") || \"\",\n  keyword: q.get(\"keyword\") || \"\",\n  headers: best ? best.headers : [],\n  rows: best ? best.rows : [],\n  hrefs: best ? best.hrefs : []\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "table, [role='table'], [role='grid']"
+      },
+      "settleMs": 1500,
+      "timeoutMs": 12000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutOrigins": [
+      "https://auth.ahrefs.com"
+    ],
+    "signedOutSelector": "input[type='password'], a[href*='user/login']"
+  },
+  "summary": "Read backlinks to a target from Ahrefs Site Explorer: referring page, target URL, anchor, Domain Rating, URL Rating, link type, and first seen date."
+}

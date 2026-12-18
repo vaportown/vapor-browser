@@ -4107,7 +4107,7 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertEqual(xDmSend.map(\.id.rawValue), ["x.dm.send@1"])
 
         let seo = try await store.list(domain: nil, archetype: "seo")
-        XCTAssertEqual(Set(seo.map(\.id.rawValue)), ["ahrefs.keywords.overview@1", "gsc.performance.queries@1"])
+        XCTAssertEqual(Set(seo.map(\.id.rawValue)), Set(["ahrefs.keywords.overview@1", "gsc.performance.queries@1", "ahrefs.site.overview@1", "ahrefs.site.backlinks@1", "ahrefs.site.refdomains@1", "ahrefs.site.organic_keywords@1", "ahrefs.site.top_pages@1", "ahrefs.site.competitors@1", "ahrefs.keywords.ideas@1", "ahrefs.keywords.serp@1", "ahrefs.rank_tracker.read@1", "ahrefs.site_audit.issues@1"]))
 
         // 3. MCP op_list command accepts archetype
         let cmd = try SiteCapabilityCommand.opList.command([
