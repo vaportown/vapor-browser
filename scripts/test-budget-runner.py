@@ -113,6 +113,7 @@ VIEW = 'VaporBrowserRemoteViewTests'
 VIEW_PURE = {'RemoteViewInputModelTests', 'RemoteViewStatePathTests', 'RemoteViewCodecTests'}
 VIEW_PEER_CASE = VIEW + '.RemoteViewPeerTests/testWebKitInputChangesTheDecodedWebRTCFrame'
 VIEW_WATCH_CASES = {
+    VIEW + '.PhonePageTests/testWatchRequiresLocalApprovalAndStopsOnTheSameURLReplacement',
     VIEW + '.RemoteViewCodecTests/testWatchStatementsMatchRust',
     VIEW + '.RemoteViewCodecTests/testWatchRefusesAChangedSelectionAndConsumesAnInterruptedOpening',
     VIEW + '.RemoteViewCodecTests/testWatchVerifiesBothFingerprintsBeforeReadingOneKeyframe',
@@ -150,7 +151,7 @@ def view_bridge(cases, environ):
         raise ValueError('The hosted WebRTC test was not discovered')
     missing = VIEW_WATCH_CASES.difference(cases)
     if missing:
-        raise ValueError('Missing WebRTC binding tests: ' + ', '.join(sorted(missing)))
+        raise ValueError('Missing watch or WebRTC binding tests: ' + ', '.join(sorted(missing)))
     path = Path(environ.get('VAPOR_VIEW_LAB_BRIDGE', ''))
     if not path.is_absolute() or path.name != 'view_lab' or not path.is_file() or not os.access(path, os.X_OK):
         raise ValueError('The hosted WebRTC test requires the pinned view_lab executable')

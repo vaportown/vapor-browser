@@ -290,6 +290,7 @@ class BudgetRunnerTests(unittest.TestCase):
             'MediaTranscriptMatchesBothPackages')]
         binding.extend(runner.VIEW + '.ViewLabWatchTests/test' + name for name in (
             'FreshPulsesAndSignedPicturesCrossTheSameConnection', 'RefusalConsumesTheOfferAndFramesRequireTheFirstPulse'))
+        binding.append(runner.VIEW + '.PhonePageTests/testWatchRequiresLocalApprovalAndStopsOnTheSameURLReplacement')
         required = [pure, case, *binding]
         hosted = {'VAPOR_VIEW_HOST_TESTS': '1', 'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted'}
         with tempfile.TemporaryDirectory() as directory:

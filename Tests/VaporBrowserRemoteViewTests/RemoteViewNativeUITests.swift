@@ -144,6 +144,9 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         defer { tab.close(); servers.stop() }
         let watchdog = RemoteViewMenuWatchdog(limit: 2)
         let began = Box<Date?>(nil), ended = Box<Date?>(nil)
+        // Wait for the matching close notification without polling the same main thread
+        // whose responsiveness the timer measures. Retain a close during the request.
+        let (closures, signal) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
         // Main-thread timers in common modes keep firing while the menu tracks. The count is
         // read when the menu begins and ends tracking, so it covers exactly the time it is open.
         // The menu under test is the first one to begin tracking after the click; another
@@ -160,6 +163,8 @@ final class RemoteViewNativeUITests: ProbeTestCase {
             guard let object = note.object as? NSMenu, menu.value == ObjectIdentifier(object), ended.value == nil else { return }
             ended.value = Date()
             ticksAtClose.value = ticks.value
+            signal.yield(true)
+            signal.finish()
         }
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in ticks.value += 1 }
         RunLoop.main.add(timer, forMode: .common)
@@ -175,7 +180,13 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         let openWhenServed = ended.value == nil
         XCTAssertTrue(servedInTime, "a request off the main thread was not served within 1 s")
         XCTAssertTrue(openWhenServed, "the menu closed before the request off the main thread was served")
-        let closed = await tab.until(4) { ended.value != nil }
+        let deadline = Task.detached {
+            try await Task.sleep(for: .seconds(4))
+            signal.finish()
+        }
+        var events = closures.makeAsyncIterator()
+        let closed = await events.next() == true
+        deadline.cancel()
         timer.invalidate()
         NotificationCenter.default.removeObserver(start)
         NotificationCenter.default.removeObserver(end)
