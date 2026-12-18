@@ -266,6 +266,14 @@ os.execv(sys.argv[1], sys.argv[1:])
     fallback = {"tabId": "tab_1", "extra": marker + "x" * CAP}
     read_spill(json.loads(run(fallback, "snapshot")), fallback, "snapshot")
     assert b"Fixture" in run(snapshot(""), "snapshot")
+    # Long replies can use a preceding element's field types as hints.
+    # Preserve unknown fields, changes of type and exact integers in JSON.
+    rows = [{"ref": "@e1", "role": "link", "disabled": True, "extra": 1.25},
+            {"ref": "@e2", "role": "button", "disabled": False, "extra": 9007199254740993},
+            {"ref": "@e3", "disabled": None, "future": ["a", "b", 1, None], "extra": "new"}]
+    page = {**snapshot(""), "elements": rows}
+    assert json.loads(run(page, "snapshot", "--json")) == page
+    assert json.loads(run(rows, "logs", "--clear")) == rows
     assert json.loads(run(logs("ok"), "logs", "--clear")) == logs("ok")
     entries = [{"kind": "networkError", "timestampMs": i, "message": marker + "家" * 460,
                 "url": "https://example.invalid/" + "家" * 460, "status": 500} for i in range(100)]
