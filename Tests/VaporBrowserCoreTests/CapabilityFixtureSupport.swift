@@ -5,7 +5,8 @@ import Foundation
 import XCTest
 @testable import VaporBrowserCore
 
-/// Each input gets a fresh worker. Restore fixture order before asserting on the results.
+/// Each input gets a fresh QuickJS runtime. Inputs for the same module share a worker process,
+/// at most eight to a process, as in the catalog grader. Results come back in input order.
 func runTransformsConcurrently(_ cases: [(module: String, input: JSONValue)]) throws -> [JSONValue] {
     final class LockedResults: @unchecked Sendable {
         private let lock = NSLock()
@@ -36,11 +37,24 @@ func runTransformsConcurrently(_ cases: [(module: String, input: JSONValue)]) th
         }
     }
 
+    var byModule: [String: [Int]] = [:]
+    var modules: [String] = []
+    for (index, entry) in cases.enumerated() {
+        if byModule[entry.module] == nil { modules.append(entry.module) }
+        byModule[entry.module, default: []].append(index)
+    }
+    let batches: [(module: String, indices: [Int])] = modules.flatMap { module in
+        let indices = byModule[module]!
+        return stride(from: 0, to: indices.count, by: 8).map { (module, Array(indices[$0..<min($0 + 8, indices.count)])) }
+    }
     let collector = LockedResults(count: cases.count)
-    DispatchQueue.concurrentPerform(iterations: cases.count) { index in
-        let (module, input) = cases[index]
+    DispatchQueue.concurrentPerform(iterations: batches.count) { batch in
+        let (module, indices) = batches[batch]
         do {
-            collector.store(try EngramSandbox.transform(module: module, input: input), at: index)
+            let outcomes = try EngramSandbox.transform(module: module, inputs: indices.map { cases[$0].input })
+            for (index, outcome) in zip(indices, outcomes) {
+                collector.store(try outcome.get(), at: index)
+            }
         } catch {
             collector.recordError(error)
         }
