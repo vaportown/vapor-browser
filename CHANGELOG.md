@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.15
+
+- Read Telegram Web chats and conversations with `telegram.dm.inbox.read@1` and `telegram.dm.thread.read@1`. Reads use Quick Preview, so chats stay unread. A read waits while the Telegram tab is visible or focused, and reports a locked passcode screen instead of reading.
+
 ## 0.13.14
 
 - Read Hacker News lists, items with their comment trees, user profiles, Algolia search, and replies to the signed-in person with `hn.feed.read@1`, `hn.post.read@1`, `hn.profile.read@1`, `hn.search.read@1`, and `hn.notifications.read@1`.
