@@ -103,13 +103,22 @@ public enum CheckedUIAction {
           if (selection?.rangeCount !== 1 || !selection.isCollapsed ||
               !target.contains(selection.anchorNode) || !target.contains(selection.focusNode)) return false;
           if (!document.execCommand('insertText', false, valueText)) return false;
+          // Editors such as Lexical cancel beforeinput and commit their own
+          // update in a later task or microtask. Give the editor a bounded
+          // time to render the text before comparing it. A hidden tab can
+          // delay the last timer past the deadline.
+          const deadline = Date.now() + 1500;
+          for (let turn = 0; !editorMatches(target, valueText) && Date.now() < deadline; turn += 1) {
+            await new Promise(resolve => turn < 4 ? queueMicrotask(resolve) : setTimeout(resolve, 25));
+            if (lookup() !== target) return false;
+          }
         } else {
           target.value = valueText;
           target.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true, inputType: 'insertText', data: valueText}));
           if (!editorMatches(target, valueText)) return false;
           target.dispatchEvent(new Event('change', {bubbles: true}));
         }
-        return editorMatches(target, valueText);
+        return editorMatches(target, valueText) && lookup() === target;
         """#
     }
 }

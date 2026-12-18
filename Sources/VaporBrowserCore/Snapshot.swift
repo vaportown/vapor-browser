@@ -504,8 +504,22 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         target.value = text;
         target.dispatchEvent(new Event('change', { bubbles: true }));
       } else if (target.isContentEditable) {
-        target.textContent = text;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
+        // Insert through the editing command so editors that handle
+        // beforeinput themselves, such as Lexical, keep their own state.
+        const selection = window.getSelection();
+        let inserted = false;
+        try {
+          if (selection) selection.selectAllChildren(target);
+          inserted = text === ''
+            ? document.execCommand('delete', false)
+            : document.execCommand('insertText', false, text);
+        } catch (_) {
+          inserted = false;
+        }
+        if (!inserted) {
+          target.textContent = text;
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       } else {
         return JSON.stringify({ ok: false, error: 'Element ' + ref + ' is not editable' });
       }

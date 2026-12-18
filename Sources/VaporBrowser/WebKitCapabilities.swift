@@ -2324,6 +2324,13 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           .trim();
         const wantedNorm = normalizeEditable(valueText);
         let inserted = false;
+        // Editors such as Lexical cancel beforeinput and render the text
+        // after this script returns. Replacing their DOM would desynchronize them.
+        // Keep the event from a capture listener and read it after the
+        // command returns, so stopPropagation in the editor cannot hide it.
+        let insertEvent = null;
+        const noteHandled = event => { insertEvent = event; };
+        window.addEventListener('beforeinput', noteHandled, true);
         try {
           const sel = window.getSelection();
           if (sel) {
@@ -2339,10 +2346,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         } catch (_) {
           inserted = false;
         }
+        window.removeEventListener('beforeinput', noteHandled, true);
+        const editorHandled = Boolean(insertEvent && insertEvent.defaultPrevented);
         const currentNorm = normalizeEditable(target.innerText || target.textContent || '');
-        const needsFallback = wantedNorm.length === 0
-          ? currentNorm.length > 0
-          : (!inserted || currentNorm !== wantedNorm);
+        const needsFallback = inserted && editorHandled
+          ? false
+          : wantedNorm.length === 0
+            ? currentNorm.length > 0
+            : (!inserted || currentNorm !== wantedNorm);
         if (needsFallback) {
           if (typeof InputEvent === 'function') {
             target.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, composed: true, cancelable: true, data: valueText }));

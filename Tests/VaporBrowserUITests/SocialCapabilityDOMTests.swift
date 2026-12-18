@@ -380,6 +380,20 @@ final class SocialCapabilityDOMTests: XCTestCase {
             )
             try await check(matches, create, 5, on: page, params: params)
         }
+        // Lexical cancels beforeinput and renders its own update after the
+        // editing command returns. The checked fill waits for that render.
+        for (render, matches) in [("queueMicrotask(apply)", true), ("setTimeout(apply, 60)", true), ("", false)] {
+            try await load(page, origin: "https://substack.com", path: "/", html: markup)
+            _ = try await page.callAsyncJavaScript("""
+                const box = document.querySelector('#editor');
+                box.addEventListener('beforeinput', event => {
+                  event.preventDefault();
+                  const apply = () => { box.querySelector('p').textContent = event.data; };
+                  \(render);
+                });
+                """, arguments: [:], in: nil, contentWorld: .page)
+            try await check(matches, create, 4, on: page, params: ["viewer": "ada", "text": "Deferred note"])
+        }
         for selection in ["selection.removeAllRanges()", "selection.selectAllChildren(box)"] {
             try await load(page, origin: "https://substack.com", path: "/", html: markup)
             try await check(false, create, 4, on: page, params: params, before: """
