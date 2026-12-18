@@ -19,6 +19,7 @@ enum BrowserOmnibar {
         let detail: String?
         let destination: Destination
         var site: HistoryIcon.Scope?
+        var host: String?
     }
 
     static func destination(for raw: String, preferHistory: Bool) -> Destination {
@@ -80,7 +81,7 @@ enum BrowserOmnibar {
         for visit in visits {
             guard let url = URL(string: visit.url), accepts(url), seen.insert(url).inserted else { continue }
             result.append(Suggestion(icon: "clock", title: visit.title.isEmpty ? visit.url : visit.title,
-                                     detail: visit.url, destination: .page(url), site: HistoryIcon.Scope(visit)))
+                                     detail: visit.url, destination: .page(url), site: HistoryIcon.Scope(visit), host: url.host))
             if result.count >= suggestionLimit { break }
         }
         return result
@@ -178,8 +179,11 @@ final class BrowserSuggestionView: NSView {
                 list.addArrangedSubview(row)
                 row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
                 rows.append(row)
+                if option.site != nil { row.setSiteTile(.monogram(SiteMonogram(host: option.host))) }
             } else if !old.indices.contains(index) || old[index] != option {
                 rows[index].updateLabels(icon: option.icon, title: option.title, subtitle: option.detail)
+                // A visited site shows its monogram until the cached icon arrives.
+                if option.site != nil { rows[index].setSiteTile(.monogram(SiteMonogram(host: option.host))) }
                 rows[index].isHidden = false
             }
         }
@@ -202,7 +206,7 @@ final class BrowserSuggestionView: NSView {
 
     func showIcons(_ icons: [HistoryIcon.Scope: HistoryIcon]) {
         for (index, option) in options.enumerated() {
-            if let site = option.site, let image = icons[site]?.image() { rows[index].setSiteIcon(image) }
+            if let site = option.site, let icon = icons[site] { rows[index].setSiteTile(SiteIconTile.Content(icon: icon, host: option.host)) }
         }
     }
 

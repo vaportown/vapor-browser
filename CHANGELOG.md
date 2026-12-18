@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.11
+
+- History and address suggestions show real site icons for more sites, including Hacker News, Stripe, and WeChat. Browser tries each icon a site declares, then `/favicon.ico`, and loads them as ordinary images.
+- Site icons share one tile size and sit centered on the title and address lines. Sites without an icon show a letter from their domain on a color chosen from it.
+
 ## 0.13.7
 
 - Browser identifies itself as the installed Safari release, so sites that check the browser version, such as WhatsApp Web, load instead of asking you to update Safari.
