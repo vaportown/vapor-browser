@@ -40,8 +40,28 @@ class FenceTests(unittest.TestCase):
         for package in (linked, shipped, always, missing):
             self.assertTrue(fence.package_errors(package))
 
+    def test_private_watch_modules_and_defines_stay_out_of_products(self):
+        for name in ('VaporWatchCodec', 'VaporWatchTransport'):
+            package = copy.deepcopy(PACKAGE)
+            package['targets'].append({'name': name, 'type': 'binary'})
+            self.assertTrue(any(name in e for e in fence.package_errors(package)))
+        for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL'):
+            for kind in ({'define': {'_0': flag}}, {'unsafeFlags': {'_0': ['-D' + flag]}}):
+                package = copy.deepcopy(PACKAGE)
+                package['targets'][0]['settings'] = [{'tool': 'swift', 'kind': kind}]
+                self.assertTrue(any(flag in e for e in fence.package_errors(package)))
+
+    def test_private_library_load_and_transport_fail_even_without_encoder_symbols(self):
+        for marker in ('@rpath/libVaporWatchCodec.dylib', '@loader_path/../Frameworks/libVaporWatchCodec.dylib',
+                       'VaporWatchTransport',
+                       '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free'):
+            root = self.tree({'app': marker})
+            # A failed nm on synthetic data cannot count as a match.
+            self.assertTrue(any('contains ' in e for e in fence.binary_errors(root / 'app')), marker)
+
     def tree(self, files):
         root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
         for name, text in files.items():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -365,7 +365,7 @@ package final class PhoneSharing: NSObject {
         #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
         if interactionApproved {
             guard let mac = services.mac else { throw TabLinkError.unauthorized }
-            try hold.install(page.control(hold: hold, approve: mac.approveTapAndScroll))
+            try hold.install(page.control(hold: hold, takeSigner: mac.takeTapAndScrollSigner))
         }
         #endif
         try request.accepted(hold)

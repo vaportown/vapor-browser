@@ -38,9 +38,10 @@ private final class BrowserWatchMac: BrowserWatchMacService {
         allowTapAndScroll = true
     }
 
-    func approveTapAndScroll(_ request: TabInteractionReview) throws -> Data {
+    func takeTapAndScrollSigner() throws -> TabInteractionHost.Signer {
         guard phase == .publishing, allowTapAndScroll, let host, host.live else { throw TabLinkError.expired }
-        return try host.approveTapAndScroll(request)
+        allowTapAndScroll = false
+        return { [host] request in try host.approveTapAndScroll(request) }
     }
     #endif
 
