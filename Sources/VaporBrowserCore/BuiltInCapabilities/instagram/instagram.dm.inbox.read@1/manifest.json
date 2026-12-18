@@ -1,0 +1,89 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "archetype": "social.dm.inbox.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/direct/requests/",
+      "whenParamEquals": "requests",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/direct/inbox/",
+  "id": "instagram.dm.inbox.read@1",
+  "parameters": [
+    {
+      "allowedValues": [
+        "primary",
+        "general",
+        "requests"
+      ],
+      "defaultValue": "primary",
+      "name": "tab",
+      "required": false,
+      "summary": "Inbox tab to read: primary, general, or requests.",
+      "type": "string"
+    },
+    {
+      "defaultValue": false,
+      "name": "unreadOnly",
+      "required": false,
+      "summary": "Return only threads with messages the account has not seen.",
+      "type": "boolean"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum threads to return, from 1 to 100. Instagram loads about 15 threads at first.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "[role=\"navigation\"][aria-label=\"Thread list\"], form[action^=\"/accounts/login\"]",
+          "matchIndex": "0"
+        },
+        "settleMs": 800,
+        "timeoutMs": 10000
+      },
+      {
+        "kind": "click",
+        "locator": {
+          "name": "General",
+          "role": "tab"
+        },
+        "settleMs": 2500,
+        "whenEquals": "general",
+        "whenParam": "tab"
+      }
+    ],
+    "tapUrlSubstrings": [
+      "/api/graphql"
+    ],
+    "tapWaitMs": 8000
+  },
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname };\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst visible = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst visiblePrompt = el => displayed(el) && (visible(el) ||\n  Array.from(el.querySelectorAll('*')).some(visible) ||\n  (getComputedStyle(el).display === 'contents' && Array.from(el.childNodes).some(child =>\n    child.nodeType === Node.TEXT_NODE && child.textContent.trim())));\nif (Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(visiblePrompt)) return { ...scope, availability: 'needs_sign_in' };\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).find(visiblePrompt);\nif (dialog || /^\\/(?:accounts\\/)?login\\/?$/.test(location.pathname)) {\n  const prompt = !dialog || /\\b(?:log in|sign in|sign up|join (?:Instagram|Threads)|create (?:an )?account)\\b/i.test(clean(dialog.innerText));\n  return { ...scope, availability: prompt ? 'needs_sign_in' : 'unavailable' };\n}\n\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"region\"] h2, [role=\"alert\"]'))\n  .some(el => visible(el) && /^(?:(?:sorry, )?this page isn.t available|page not found|content unavailable)[.!]?$/i.test(clean(el.innerText)));\nif (notice) return { ...scope, availability: 'unavailable' };\nreturn { ...scope, availability: 'available' };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [role=\"alert\"], main h1, main h2, form[action^=\"/accounts/login\"], [role=\"navigation\"][aria-label=\"Thread list\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 400,
+      "timeoutMs": 6500
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "List Instagram direct message threads in the primary, general, or requests tab with the latest message and unread state."
+}

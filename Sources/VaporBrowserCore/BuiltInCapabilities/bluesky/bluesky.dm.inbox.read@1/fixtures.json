@@ -1,0 +1,1214 @@
+[
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "hasMore": true,
+      "items": [
+        {
+          "isGroup": false,
+          "lastMessage": {
+            "deleted": false,
+            "deliveredAtMs": 1700000100000,
+            "isFromViewer": false,
+            "messageId": "3kexamplemsg0002",
+            "sender": {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            },
+            "text": "Shall we review the compiler notes?"
+          },
+          "muted": false,
+          "name": "",
+          "participants": [
+            {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            }
+          ],
+          "source": "xrpc",
+          "status": "accepted",
+          "threadId": "3kexampleconvo1a",
+          "unreadCount": 2,
+          "url": "https://bsky.app/messages/3kexampleconvo1a"
+        },
+        {
+          "isGroup": true,
+          "lastMessage": {
+            "deleted": true,
+            "deliveredAtMs": 1699995600000,
+            "isFromViewer": true,
+            "messageId": "3kexamplemsg0003",
+            "sender": {
+              "did": "did:plc:exampleada0000000000001",
+              "displayName": "Ada Lovelace",
+              "handle": "ada.bsky.social"
+            },
+            "text": ""
+          },
+          "muted": true,
+          "name": "Analytical Engine",
+          "participants": [
+            {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            },
+            {
+              "did": "did:plc:examplealan0000000000003",
+              "displayName": "Alan Turing",
+              "handle": "alan.bsky.social"
+            }
+          ],
+          "source": "xrpc",
+          "status": "accepted",
+          "threadId": "3kexampleconvo2b",
+          "unreadCount": 0,
+          "url": "https://bsky.app/messages/3kexampleconvo2b"
+        }
+      ],
+      "nextCursor": "3kexamplecursor01",
+      "source": "xrpc",
+      "tab": "accepted",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_accepted_inbox_ok",
+    "params": {
+      "maxItems": 10,
+      "tab": "accepted"
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          },
+          {
+            "id": "3kexampleconvo2b",
+            "kind": "group",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0003",
+              "senderDid": "did:plc:exampleada0000000000001",
+              "sentAt": "2023-11-14T21:00:00.000Z",
+              "text": "",
+              "type": "chat.bsky.convo.defs#deletedMessageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": true,
+            "name": "Analytical Engine",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 0
+          }
+        ],
+        "cursor": "3kexamplecursor01",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isGroup": false,
+          "lastMessage": {
+            "deleted": false,
+            "deliveredAtMs": 1700000100000,
+            "isFromViewer": false,
+            "messageId": "3kexamplemsg0002",
+            "sender": {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            },
+            "text": "Shall we review the compiler notes?"
+          },
+          "muted": false,
+          "name": "",
+          "participants": [
+            {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            }
+          ],
+          "source": "xrpc",
+          "status": "accepted",
+          "threadId": "3kexampleconvo1a",
+          "unreadCount": 2,
+          "url": "https://bsky.app/messages/3kexampleconvo1a"
+        }
+      ],
+      "nextCursor": null,
+      "source": "xrpc",
+      "tab": "accepted",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_accepted_inbox_respects_max_items",
+    "params": {
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          },
+          {
+            "id": "3kexampleconvo2b",
+            "kind": "group",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0003",
+              "senderDid": "did:plc:exampleada0000000000001",
+              "sentAt": "2023-11-14T21:00:00.000Z",
+              "text": "",
+              "type": "chat.bsky.convo.defs#deletedMessageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": true,
+            "name": "Analytical Engine",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 0
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isGroup": false,
+          "lastMessage": {
+            "deleted": false,
+            "deliveredAtMs": 1700000100000,
+            "isFromViewer": false,
+            "messageId": "3kexamplemsg0002",
+            "sender": {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            },
+            "text": "Shall we review the compiler notes?"
+          },
+          "muted": false,
+          "name": "",
+          "participants": [
+            {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            }
+          ],
+          "source": "xrpc",
+          "status": "accepted",
+          "threadId": "3kexampleconvo1a",
+          "unreadCount": 2,
+          "url": "https://bsky.app/messages/3kexampleconvo1a"
+        }
+      ],
+      "nextCursor": null,
+      "source": "xrpc",
+      "tab": "accepted",
+      "unreadOnly": true,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_unread_only_filters_read_conversations",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          },
+          {
+            "id": "3kexampleconvo2b",
+            "kind": "group",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0003",
+              "senderDid": "did:plc:exampleada0000000000001",
+              "sentAt": "2023-11-14T21:00:00.000Z",
+              "text": "",
+              "type": "chat.bsky.convo.defs#deletedMessageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": true,
+            "name": "Analytical Engine",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 0
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isGroup": false,
+          "lastMessage": null,
+          "muted": false,
+          "name": "",
+          "participants": [
+            {
+              "did": "did:plc:examplealan0000000000003",
+              "displayName": "Alan Turing",
+              "handle": "alan.bsky.social"
+            }
+          ],
+          "source": "xrpc",
+          "status": "request",
+          "threadId": "3kexampleconvo3c",
+          "unreadCount": 1,
+          "url": "https://bsky.app/messages/3kexampleconvo3c"
+        }
+      ],
+      "nextCursor": null,
+      "source": "xrpc",
+      "tab": "requests",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_requests_tab_ok",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo3c",
+            "kind": "",
+            "lastMessage": null,
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "request",
+            "unreadCount": 1
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages/inbox",
+      "requestedStatus": "request",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages/inbox",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "source": "xrpc",
+      "tab": "accepted",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_empty_inbox",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "source": "xrpc",
+      "tab": "requests",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "xrpc_empty_requests",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages/inbox",
+      "requestedStatus": "request",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages/inbox",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing Bluesky chat listConvos response and chat list container."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_without_convos_or_container_fails_closed",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": false,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky listConvos returned a conversation without an id or members (schema drift)."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_convo_without_members_fails_closed",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": null,
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky chat inbox was read for status accepted instead of request."
+    },
+    "mode": "project_dom",
+    "name": "wrong_target_status_fails_closed",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky listConvos returned a request conversation for the accepted tab."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_status_in_accepted_tab_fails_closed",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          },
+          {
+            "id": "3kexampleconvo3c",
+            "kind": "",
+            "lastMessage": null,
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "request",
+            "unreadCount": 1
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky chat session account @ada.bsky.social does not match the signed-in profile @grace.bsky.social."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_session_and_profile_handles_fail_closed",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "grace.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky listConvos returned conversation 3kexampleconvo1a without the signed-in account as a member."
+    },
+    "mode": "project_dom",
+    "name": "conversation_without_viewer_fails_closed",
+    "params": {},
+    "rawPayload": {
+      "api": {
+        "convos": [
+          {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              },
+              {
+                "did": "did:plc:examplealan0000000000003",
+                "displayName": "Alan Turing",
+                "handle": "alan.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          }
+        ],
+        "cursor": "",
+        "error": "",
+        "hasConvosArray": true,
+        "status": 200
+      },
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky session appears signed out."
+    },
+    "mode": "project_dom",
+    "name": "signed_out_fails_closed",
+    "params": {},
+    "rawPayload": {
+      "api": null,
+      "dom": {
+        "containerFound": false,
+        "empty": false,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": null,
+      "signedOut": true,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "hasMore": false,
+      "items": [
+        {
+          "isGroup": null,
+          "lastMessage": {
+            "deleted": false,
+            "deliveredAtMs": null,
+            "isFromViewer": null,
+            "messageId": null,
+            "sender": null,
+            "text": "Shall we review the compiler notes?",
+            "timeLabel": "2h"
+          },
+          "muted": null,
+          "name": "",
+          "participants": [
+            {
+              "did": null,
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            }
+          ],
+          "source": "dom",
+          "status": "accepted",
+          "threadId": "3kexampleconvo1a",
+          "unreadCount": null,
+          "url": "https://bsky.app/messages/3kexampleconvo1a"
+        },
+        {
+          "isGroup": null,
+          "lastMessage": null,
+          "muted": null,
+          "name": "Analytical Engine",
+          "participants": [
+            {
+              "did": null,
+              "displayName": "Analytical Engine",
+              "handle": ""
+            }
+          ],
+          "source": "dom",
+          "status": "accepted",
+          "threadId": "3kexampleconvo2b",
+          "unreadCount": null,
+          "url": "https://bsky.app/messages/3kexampleconvo2b"
+        }
+      ],
+      "nextCursor": null,
+      "source": "dom",
+      "tab": "accepted",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_rows_ok",
+    "params": {
+      "maxItems": 5
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [],
+        "cursor": "",
+        "error": "ExpiredToken",
+        "hasConvosArray": false,
+        "status": 401
+      },
+      "dom": {
+        "containerFound": true,
+        "empty": false,
+        "rows": [
+          {
+            "convoId": "3kexampleconvo1a",
+            "handle": "grace.bsky.social",
+            "snippet": "Shall we review the compiler notes?",
+            "timeLabel": "2h",
+            "title": "Grace Hopper"
+          },
+          {
+            "convoId": "3kexampleconvo2b",
+            "handle": "",
+            "snippet": "",
+            "timeLabel": "",
+            "title": "Analytical Engine"
+          }
+        ]
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "source": "dom",
+      "tab": "requests",
+      "unreadOnly": false,
+      "viewerDid": "did:plc:exampleada0000000000001"
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_empty_requests",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "api": null,
+      "dom": {
+        "containerFound": true,
+        "empty": true,
+        "rows": []
+      },
+      "pathname": "/messages/inbox",
+      "requestedStatus": "request",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages/inbox",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky tab pathname is not /messages/inbox."
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_wrong_pathname_fails_closed",
+    "params": {
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "api": null,
+      "dom": {
+        "containerFound": true,
+        "empty": true,
+        "rows": []
+      },
+      "pathname": "/messages",
+      "requestedStatus": "request",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "unreadOnly needs the Bluesky chat API; the chat list page does not expose unread counts."
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_cannot_filter_unread",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "api": null,
+      "dom": {
+        "containerFound": true,
+        "empty": false,
+        "rows": [
+          {
+            "convoId": "3kexampleconvo1a",
+            "handle": "grace.bsky.social",
+            "snippet": "Hello",
+            "timeLabel": "2h",
+            "title": "Grace Hopper"
+          }
+        ]
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky chat list rows did not carry conversation ids (schema drift)."
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_rows_without_ids_fail_closed",
+    "params": {},
+    "rawPayload": {
+      "api": null,
+      "dom": {
+        "containerFound": true,
+        "empty": false,
+        "rows": [
+          {
+            "convoId": "inbox",
+            "title": "Requests"
+          }
+        ]
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  }
+]

@@ -1,0 +1,49 @@
+{
+  "allowedOrigins": [
+    "https://www.reddit.com"
+  ],
+  "archetype": "social.dm.thread.read",
+  "entryPathTemplate": "/chat/",
+  "id": "reddit.dm.thread.read@1",
+  "parameters": [
+    {
+      "name": "threadId",
+      "required": true,
+      "summary": "threadId from reddit.dm.inbox.read@1: a chat room such as !abc123:reddit.com, or an archived message such as t4_abc123.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 25,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum messages to return, from 1 to 100.",
+      "type": "integer"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from a previous call, to read older chat messages.",
+      "type": "string"
+    }
+  ],
+  "rung2DomExtractorJS": "const deadline = AbortSignal.timeout(20000);\ntry {\nconst clip = (value, max) => typeof value === 'string' ? value.slice(0, max) : null;\nconst visible = el => el && el.getClientRects().length && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\nconst viewer = () => {\n  const apps = document.querySelectorAll('shreddit-app[logged-in-user-id]');\n  const id = apps.length === 1 ? apps[0].getAttribute('logged-in-user-id') : '';\n  if (!/^t2_[a-z0-9]{1,32}$/i.test(id) || apps[0].getAttribute('user-logged-in') === 'false') return '';\n  return Array.from(document.querySelectorAll('#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]')).some(visible) ? '' : id;\n};\nconst viewerId = viewer();\nconst page = { origin: location.origin, pathname: location.pathname, signedOut: !viewerId, viewerId };\n// The page owns this chat session token. It stays inside the tab and never enters the result.\nconst chatToken = async () => {\n  for (let attempt = 0; attempt < 20 && !deadline.aborted; attempt++) {\n    try {\n      const saved = JSON.parse(localStorage.getItem('chat:access-token') || 'null');\n      if (saved && typeof saved.token === 'string' && saved.token && Number(saved.expires) > Date.now() + 30000) return saved.token;\n    } catch (_) {}\n    await new Promise(resolve => setTimeout(resolve, 250));\n  }\n  return '';\n};\nconst getJSON = async (url, init) => {\n  try {\n    const response = await fetch(url, { ...init, signal: deadline });\n    const body = await response.json().catch(() => null);\n    return { status: response.status, body };\n  } catch (_) {\n    return { status: 0, body: null };\n  }\n};\nconst matrix = (token, path) => getJSON('https://matrix.redditspace.com/_matrix/client/v3' + path, {\n  credentials: 'omit', headers: { authorization: 'Bearer ' + token, accept: 'application/json' }\n});\nconst slimEvent = e => {\n  const content = e?.content && typeof e.content === 'object' ? e.content : {};\n  const relation = content['m.relates_to'];\n  const replaced = content['m.new_content'];\n  return {\n    eventId: clip(e?.event_id, 128), roomId: clip(e?.room_id, 160), sender: clip(e?.sender, 128),\n    ts: Number.isSafeInteger(e?.origin_server_ts) ? e.origin_server_ts : null, type: clip(e?.type, 64),\n    msgtype: clip(content.msgtype, 64), body: clip(replaced?.body ?? content.body, 4000),\n    replaces: relation?.rel_type === 'm.replace' ? clip(relation.event_id, 128) : null,\n    redacted: Boolean(e?.unsigned?.redacted_because) || (Object.keys(content).length === 0)\n  };\n};\nconst me = async () => {\n  const result = await getJSON('/api/me.json', { credentials: 'include', headers: { accept: 'application/json' } });\n  const data = result.body?.data;\n  return { status: result.status, id: clip(data?.id, 40), name: clip(data?.name, 64) };\n};\nconst slimLegacy = child => {\n  const d = child?.data;\n  if (!d || typeof d !== 'object') return { kind: clip(child?.kind, 8) };\n  return {\n    kind: clip(child.kind, 8), name: clip(d.name, 40), first: clip(d.first_message_name, 40),\n    author: clip(d.author, 64), dest: clip(d.dest, 64), subject: clip(d.subject, 300), body: clip(d.body, 4000),\n    created: Number.isFinite(d.created_utc) ? d.created_utc : null, isNew: typeof d.new === 'boolean' ? d.new : null,\n    replies: Array.isArray(d.replies?.data?.children) ? d.replies.data.children.slice(0, 200).map(slimLegacy) : []\n  };\n};\nconst legacy = async () => {\n  const result = await getJSON('/message/messages.json?limit=100&raw_json=1', { credentials: 'include', headers: { accept: 'application/json' } });\n  const listing = result.body?.kind === 'Listing' ? result.body.data : null;\n  return { status: result.status, listing: Boolean(listing), threads: Array.isArray(listing?.children) ? listing.children.slice(0, 100).map(slimLegacy) : null };\n};\nif (!viewerId) return page;\nconst threadId = String(params?.threadId ?? '').trim();\nconst cursor = String(params?.cursor ?? '').trim();\nconst limit = Math.min(100, Math.max(1, Math.floor(Number(params?.maxItems ?? 25)) || 25));\nconst out = { ...page, threadId, viewerAccount: await me(), chat: null, messages: null };\nif (/^![A-Za-z0-9_-]{1,120}:reddit\\.com$/.test(threadId)) {\n  const token = await chatToken();\n  if (!token) {\n    out.chat = { status: 'no_session' };\n  } else {\n    const room = '/rooms/' + encodeURIComponent(threadId);\n    const who = await matrix(token, '/account/whoami');\n    const kind = who.status === 200 ? await matrix(token, room + '/state/com.reddit.chat.type') : who;\n    const filter = encodeURIComponent(JSON.stringify({ types: ['m.room.message'], lazy_load_members: true }));\n    const from = /^[A-Za-z0-9_.~-]{1,256}$/.test(cursor) ? '&from=' + encodeURIComponent(cursor) : '';\n    const history = kind.status === 200 ? await matrix(token, room + '/messages?dir=b&limit=' + limit + from + '&filter=' + filter) : kind;\n    const members = history.status === 200 ? await matrix(token, room + '/members?membership=join') : history;\n    const memberRows = Array.isArray(members.body?.chunk) ? members.body.chunk : [];\n    const stateRows = Array.isArray(history.body?.state) ? history.body.state : [];\n    const names = {};\n    for (const e of [...memberRows, ...stateRows]) {\n      if (e?.type === 'm.room.member' && typeof e.state_key === 'string' && !(e.state_key in names)) {\n        names[e.state_key.slice(0, 128)] = { name: clip(e.content?.displayname, 64), membership: clip(e.content?.membership, 16) };\n      }\n    }\n    out.chat = {\n      status: members.status === 200 ? 'ok' : 'http_' + members.status,\n      errcode: clip(members.body?.errcode, 64),\n      viewer: clip(who.body?.user_id, 128),\n      chatType: clip(kind.body?.type, 64),\n      participants: Array.isArray(kind.body?.participants) ? kind.body.participants.filter(p => typeof p === 'string').slice(0, 50) : [],\n      members: names,\n      events: Array.isArray(history.body?.chunk) ? history.body.chunk.slice(0, 100).map(slimEvent) : null,\n      end: clip(history.body?.end, 256), limit\n    };\n  }\n} else if (/^t4_[a-z0-9]{1,16}$/.test(threadId)) {\n  out.messages = await legacy();\n}\nreturn out;\n} finally {\n  if (deadline.aborted) throw deadline.reason;\n}\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "shreddit-app[logged-in-user-id], #login-button",
+        "matchIndex": "0"
+      },
+      "settleMs": 300,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "logged-in-user-id",
+    "handleSelector": "shreddit-app[logged-in-user-id^=\"t2_\"]:not([user-logged-in=\"false\"])",
+    "signedOutSelector": "#login-button, faceplate-tracker[noun=\"login\"] a[href*=\"/login\"]"
+  },
+  "summary": "Read the messages in one Reddit chat conversation or archived private message thread without opening it."
+}

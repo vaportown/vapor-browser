@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.6
+
+- Read direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.inbox.read@1`, `bluesky.dm.thread.read@1`, `instagram.dm.inbox.read@1`, `instagram.dm.thread.read@1`, `reddit.dm.inbox.read@1`, and `reddit.dm.thread.read@1`. Inbox reads filter by tab and unread state. Bluesky and Reddit reads leave conversations unread. Reading an Instagram conversation marks it seen.
+
 ## 0.13.5
 
 - When Vapor confirms that an active Mission opened a Browser tab, you can find it in the Mission panel. Browser keeps your other tabs in order and respects a manual unpin.

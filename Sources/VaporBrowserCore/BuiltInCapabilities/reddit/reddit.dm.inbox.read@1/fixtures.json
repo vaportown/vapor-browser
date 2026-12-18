@@ -1,0 +1,2253 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "archive": "ok",
+      "count": 3,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "direct",
+          "lastActivityMs": 1765900000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765900000000,
+            "messageId": "$evtGrace0001",
+            "sender": "grace_hopper",
+            "senderId": "t2_grace02",
+            "text": "Are the compiler notes ready?"
+          },
+          "participants": [
+            {
+              "userId": "t2_grace02",
+              "username": "grace_hopper"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomGrace01:reddit.com",
+          "title": null,
+          "unread": true,
+          "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com"
+        },
+        {
+          "isRequest": false,
+          "kind": "titled_direct",
+          "lastActivityMs": 1765800000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765800000000,
+            "messageId": "$evtLinus0001",
+            "sender": "ada_lovelace",
+            "senderId": "t2_ada01",
+            "text": "Sent the patch."
+          },
+          "participants": [
+            {
+              "userId": "t2_linus03",
+              "username": "linus_t"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomLinus02:reddit.com",
+          "title": "Kernel patch review",
+          "unread": false,
+          "url": "https://www.reddit.com/chat/room/!roomLinus02:reddit.com"
+        },
+        {
+          "isRequest": false,
+          "kind": "archived_message",
+          "lastActivityMs": 1700000600000,
+          "lastMessage": {
+            "deliveredAtMs": 1700000600000,
+            "messageId": "t4_abc112",
+            "sender": "ada_lovelace",
+            "senderId": null,
+            "text": "Thanks, reading now."
+          },
+          "participants": [
+            {
+              "userId": null,
+              "username": "babbage_c"
+            }
+          ],
+          "source": "messages",
+          "threadId": "t4_abc111",
+          "title": "Analytical engine",
+          "unread": false,
+          "url": "https://www.reddit.com/message/messages/abc111"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 1,
+      "source": "auto",
+      "tab": "inbox",
+      "unreadCount": 1,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "chat_and_archived_inbox",
+    "params": {
+      "maxItems": 10
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "direct",
+          "lastActivityMs": 1765900000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765900000000,
+            "messageId": "$evtGrace0001",
+            "sender": "grace_hopper",
+            "senderId": "t2_grace02",
+            "text": "Are the compiler notes ready?"
+          },
+          "participants": [
+            {
+              "userId": "t2_grace02",
+              "username": "grace_hopper"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomGrace01:reddit.com",
+          "title": null,
+          "unread": true,
+          "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 1,
+      "source": "chat",
+      "tab": "inbox",
+      "unreadCount": 1,
+      "unreadOnly": true,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "unread_only_chat",
+    "params": {
+      "source": "chat",
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "archive": "ok",
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "direct",
+          "lastActivityMs": 1765900000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765900000000,
+            "messageId": "$evtGrace0001",
+            "sender": "grace_hopper",
+            "senderId": "t2_grace02",
+            "text": "Are the compiler notes ready?"
+          },
+          "participants": [
+            {
+              "userId": "t2_grace02",
+              "username": "grace_hopper"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomGrace01:reddit.com",
+          "title": null,
+          "unread": true,
+          "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com"
+        }
+      ],
+      "nextCursor": "o:1",
+      "skippedRooms": 1,
+      "source": "auto",
+      "tab": "inbox",
+      "unreadCount": 1,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "first_page_with_cursor",
+    "params": {
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "archive": "ok",
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "titled_direct",
+          "lastActivityMs": 1765800000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765800000000,
+            "messageId": "$evtLinus0001",
+            "sender": "ada_lovelace",
+            "senderId": "t2_ada01",
+            "text": "Sent the patch."
+          },
+          "participants": [
+            {
+              "userId": "t2_linus03",
+              "username": "linus_t"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomLinus02:reddit.com",
+          "title": "Kernel patch review",
+          "unread": false,
+          "url": "https://www.reddit.com/chat/room/!roomLinus02:reddit.com"
+        }
+      ],
+      "nextCursor": "o:2",
+      "skippedRooms": 1,
+      "source": "auto",
+      "tab": "inbox",
+      "unreadCount": 1,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "second_page_from_cursor",
+    "params": {
+      "cursor": "o:1",
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": true,
+          "kind": "direct",
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "participants": [
+            {
+              "userId": "t2_alan04",
+              "username": "alan_turing"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!invite04:reddit.com",
+          "title": null,
+          "unread": true,
+          "url": "https://www.reddit.com/chat/room/!invite04:reddit.com"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 0,
+      "source": "chat",
+      "tab": "requests",
+      "unreadCount": 1,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "pending_requests",
+    "params": {
+      "source": "chat",
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [
+          {
+            "chatType": "direct",
+            "last": null,
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "invite",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_alan04:reddit.com": {
+                "membership": "join",
+                "name": "alan_turing",
+                "sender": null
+              }
+            },
+            "membership": "invite",
+            "name": null,
+            "participants": [
+              "@t2_alan04:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!invite04:reddit.com",
+            "unreadCount": null
+          }
+        ],
+        "rooms": [],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "archive": "ok",
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "archived_message",
+          "lastActivityMs": 1700000600000,
+          "lastMessage": {
+            "deliveredAtMs": 1700000600000,
+            "messageId": "t4_abc112",
+            "sender": "ada_lovelace",
+            "senderId": null,
+            "text": "Thanks, reading now."
+          },
+          "participants": [
+            {
+              "userId": null,
+              "username": "babbage_c"
+            }
+          ],
+          "source": "messages",
+          "threadId": "t4_abc111",
+          "title": "Analytical engine",
+          "unread": false,
+          "url": "https://www.reddit.com/message/messages/abc111"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 0,
+      "source": "messages",
+      "tab": "inbox",
+      "unreadCount": 0,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "archived_messages_only",
+    "params": {
+      "source": "messages"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "archive": "ok",
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "skippedRooms": 0,
+      "source": "auto",
+      "tab": "inbox",
+      "unreadCount": 0,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "empty_inbox",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": []
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "archive": "unavailable",
+      "count": 2,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "direct",
+          "lastActivityMs": 1765900000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765900000000,
+            "messageId": "$evtGrace0001",
+            "sender": "grace_hopper",
+            "senderId": "t2_grace02",
+            "text": "Are the compiler notes ready?"
+          },
+          "participants": [
+            {
+              "userId": "t2_grace02",
+              "username": "grace_hopper"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomGrace01:reddit.com",
+          "title": null,
+          "unread": true,
+          "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com"
+        },
+        {
+          "isRequest": false,
+          "kind": "titled_direct",
+          "lastActivityMs": 1765800000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765800000000,
+            "messageId": "$evtLinus0001",
+            "sender": "ada_lovelace",
+            "senderId": "t2_ada01",
+            "text": "Sent the patch."
+          },
+          "participants": [
+            {
+              "userId": "t2_linus03",
+              "username": "linus_t"
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomLinus02:reddit.com",
+          "title": "Kernel patch review",
+          "unread": false,
+          "url": "https://www.reddit.com/chat/room/!roomLinus02:reddit.com"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 1,
+      "source": "auto",
+      "tab": "inbox",
+      "unreadCount": 1,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "archive_unavailable_in_auto",
+    "params": {
+      "source": "auto"
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": false,
+        "status": 500,
+        "threads": null
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit did not return archived private messages."
+    },
+    "mode": "project_dom",
+    "name": "archive_unavailable_when_requested",
+    "params": {
+      "source": "messages"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": false,
+        "status": 500,
+        "threads": null
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "titled_direct",
+          "lastActivityMs": 1765800000000,
+          "lastMessage": {
+            "deliveredAtMs": 1765800000000,
+            "messageId": "$evtLinus0001",
+            "sender": "ada_lovelace",
+            "senderId": "t2_ada01",
+            "text": "Sent the patch."
+          },
+          "participants": [
+            {
+              "userId": "t2_linus03",
+              "username": null
+            }
+          ],
+          "source": "chat",
+          "threadId": "!roomLinus02:reddit.com",
+          "title": "Kernel patch review",
+          "unread": false,
+          "url": "https://www.reddit.com/chat/room/!roomLinus02:reddit.com"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 0,
+      "source": "chat",
+      "tab": "inbox",
+      "unreadCount": 0,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "titled_chat_named_by_hero",
+    "params": {
+      "source": "chat"
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "reddit_titled_direct",
+            "heroes": [
+              "@t2_linus03:reddit.com"
+            ],
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Reddit chat conversation is missing its type."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_room_without_type",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Reddit chat message is missing its ID, sender, or time."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_message_without_time",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": "yesterday",
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit chat is signed in as a different account than the page."
+    },
+    "mode": "project_dom",
+    "name": "wrong_chat_account",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_grace02:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the signed-in Reddit account and retry."
+    },
+    "mode": "project_dom",
+    "name": "wrong_page_account",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "grace02",
+        "name": "grace_hopper",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Reddit direct chat does not include the signed-in account."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_direct_participants",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_linus03:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit chat once in this profile to refresh its session, then retry."
+    },
+    "mode": "project_dom",
+    "name": "chat_session_missing",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "status": "no_session"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit chat is rate limiting this profile. Wait before retrying."
+    },
+    "mode": "project_dom",
+    "name": "chat_rate_limited",
+    "params": {},
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [],
+        "status": "http_429",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit chat in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "signed_out",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": true,
+      "viewerId": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use a cursor returned by reddit.dm.inbox.read@1."
+    },
+    "mode": "project_dom",
+    "name": "bad_cursor",
+    "params": {
+      "cursor": "abc"
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Archived private messages have no requests. Use source chat."
+    },
+    "mode": "project_dom",
+    "name": "archive_has_no_requests",
+    "params": {
+      "source": "messages",
+      "tab": "requests"
+    },
+    "rawPayload": {
+      "chat": {
+        "invites": [],
+        "rooms": [
+          {
+            "chatType": "direct",
+            "last": {
+              "body": "Are the compiler notes ready?",
+              "eventId": "$evtGrace0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomGrace01:reddit.com",
+              "sender": "@t2_grace02:reddit.com",
+              "ts": 1765900000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_grace02:reddit.com": {
+                "membership": "join",
+                "name": "grace_hopper",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": null,
+            "participants": [
+              "@t2_grace02:reddit.com",
+              "@t2_ada01:reddit.com"
+            ],
+            "roomId": "!roomGrace01:reddit.com",
+            "unreadCount": 2
+          },
+          {
+            "chatType": "reddit_titled_direct",
+            "last": {
+              "body": "Sent the patch.",
+              "eventId": "$evtLinus0001",
+              "msgtype": "m.text",
+              "redacted": false,
+              "replaces": null,
+              "roomId": "!roomLinus02:reddit.com",
+              "sender": "@t2_ada01:reddit.com",
+              "ts": 1765800000000,
+              "type": "m.room.message"
+            },
+            "members": {
+              "@t2_ada01:reddit.com": {
+                "membership": "join",
+                "name": "ada_lovelace",
+                "sender": null
+              },
+              "@t2_linus03:reddit.com": {
+                "membership": "join",
+                "name": "linus_t",
+                "sender": null
+              }
+            },
+            "membership": "join",
+            "name": "Kernel patch review",
+            "participants": [],
+            "roomId": "!roomLinus02:reddit.com",
+            "unreadCount": 0
+          },
+          {
+            "chatType": "reddit_modmail",
+            "last": null,
+            "members": {},
+            "membership": "join",
+            "name": "r/rust moderators",
+            "participants": [],
+            "roomId": "!modmail03:reddit.com",
+            "unreadCount": 5
+          }
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  }
+]

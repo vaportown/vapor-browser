@@ -133,6 +133,8 @@ public enum BuiltInCapabilities {
     public static var blueskyPostEngageV1: CapabilityPackage { requirePackage("bluesky.post.engage@1") }
     public static var blueskyUserFollowV1: CapabilityPackage { requirePackage("bluesky.user.follow@1") }
     public static var blueskyPostDeleteV1: CapabilityPackage { requirePackage("bluesky.post.delete@1") }
+    public static var blueskyDmInboxReadV1: CapabilityPackage { requirePackage("bluesky.dm.inbox.read@1") }
+    public static var blueskyDmThreadReadV1: CapabilityPackage { requirePackage("bluesky.dm.thread.read@1") }
 
     public static var redditFeedReadV1: CapabilityPackage { requirePackage("reddit.feed.read@1") }
     public static var redditPostReadV1: CapabilityPackage { requirePackage("reddit.post.read@1") }
@@ -144,6 +146,8 @@ public enum BuiltInCapabilities {
     public static var redditCommentCreateV1: CapabilityPackage { requirePackage("reddit.comment.create@1") }
     public static var redditPostEngageV1: CapabilityPackage { requirePackage("reddit.post.engage@1") }
     public static var redditUserFollowV1: CapabilityPackage { requirePackage("reddit.user.follow@1") }
+    public static var redditDmInboxReadV1: CapabilityPackage { requirePackage("reddit.dm.inbox.read@1") }
+    public static var redditDmThreadReadV1: CapabilityPackage { requirePackage("reddit.dm.thread.read@1") }
 
     public static var substackFeedReadV1: CapabilityPackage { requirePackage("substack.feed.read@1") }
     public static var substackSavedReadV1: CapabilityPackage { requirePackage("substack.saved.read@1") }
@@ -159,6 +163,8 @@ public enum BuiltInCapabilities {
     public static var instagramFeedReadV1: CapabilityPackage { requirePackage("instagram.feed.read@1") }
     public static var instagramPostReadV1: CapabilityPackage { requirePackage("instagram.post.read@1") }
     public static var instagramProfileReadV1: CapabilityPackage { requirePackage("instagram.profile.read@1") }
+    public static var instagramDmInboxReadV1: CapabilityPackage { requirePackage("instagram.dm.inbox.read@1") }
+    public static var instagramDmThreadReadV1: CapabilityPackage { requirePackage("instagram.dm.thread.read@1") }
 
     public static var threadsFeedReadV1: CapabilityPackage { requirePackage("threads.feed.read@1") }
     public static var threadsPostReadV1: CapabilityPackage { requirePackage("threads.post.read@1") }

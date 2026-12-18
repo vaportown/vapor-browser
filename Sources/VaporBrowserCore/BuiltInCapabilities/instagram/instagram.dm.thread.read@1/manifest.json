@@ -1,0 +1,59 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "archetype": "social.dm.thread.read",
+  "entryPathTemplate": "/direct/t/{{threadId}}/",
+  "id": "instagram.dm.thread.read@1",
+  "parameters": [
+    {
+      "name": "threadId",
+      "required": true,
+      "summary": "Numeric thread ID from instagram.dm.inbox.read@1 (for example 110000000000001). Opening a thread marks it as seen.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum recent messages to return, from 1 to 100. Instagram loads about 20 at first.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "main [role=\"textbox\"][contenteditable=\"true\"], main svg[aria-label=\"Conversation information\"], form[action^=\"/accounts/login\"]",
+          "matchIndex": "0"
+        },
+        "settleMs": 1200,
+        "timeoutMs": 10000
+      }
+    ],
+    "tapUrlSubstrings": [
+      "/api/graphql"
+    ],
+    "tapWaitMs": 8000
+  },
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname };\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst visible = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst visiblePrompt = el => displayed(el) && (visible(el) ||\n  Array.from(el.querySelectorAll('*')).some(visible) ||\n  (getComputedStyle(el).display === 'contents' && Array.from(el.childNodes).some(child =>\n    child.nodeType === Node.TEXT_NODE && child.textContent.trim())));\nif (Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(visiblePrompt)) return { ...scope, availability: 'needs_sign_in' };\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).find(visiblePrompt);\nif (dialog || /^\\/(?:accounts\\/)?login\\/?$/.test(location.pathname)) {\n  const prompt = !dialog || /\\b(?:log in|sign in|sign up|join (?:Instagram|Threads)|create (?:an )?account)\\b/i.test(clean(dialog.innerText));\n  return { ...scope, availability: prompt ? 'needs_sign_in' : 'unavailable' };\n}\n\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"region\"] h2, [role=\"alert\"]'))\n  .some(el => visible(el) && /^(?:(?:sorry, )?this page isn.t available|page not found|content unavailable)[.!]?$/i.test(clean(el.innerText)));\nif (notice) return { ...scope, availability: 'unavailable' };\nreturn { ...scope, availability: 'available' };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [role=\"alert\"], main h1, main h2, form[action^=\"/accounts/login\"], main [role=\"textbox\"][contenteditable=\"true\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 400,
+      "timeoutMs": 6500
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "Read recent messages in one Instagram direct message thread. Opening the thread marks it as seen."
+}
