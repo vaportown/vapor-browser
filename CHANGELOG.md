@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.16
+
+- Type into Lexical editors, such as Instagram's message box, in hidden tabs. `type` and `fill` insert text with the browser's editing command, so an editor that renders the text itself keeps it. A `checked_fill` step waits up to 1.5 seconds for the editor to render the text before it compares it.
+
 ## 0.13.15
 
 - Read Telegram Web chats and conversations with `telegram.dm.inbox.read@1` and `telegram.dm.thread.read@1`. Reads use Quick Preview, so chats stay unread. A read waits while the Telegram tab is visible or focused, and reports a locked passcode screen instead of reading.
