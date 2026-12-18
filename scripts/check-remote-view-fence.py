@@ -65,6 +65,11 @@ GLOBAL_EVENTS = re.compile(
     r'CGEventPost|\.post\(\s*tap:|postToPid|CGEventTapCreate|tapCreate\(|addGlobalMonitorForEvents|'
     r'AXUIElement|AXIsProcessTrusted|NSAppleScript|IOHIDPostEvent')
 PRODUCT_SUFFIXES = ('.swift', '.c', '.h', '.m', '.mm', '.cpp', '.js', '.json', '.plist')
+# A separate encoder library leaves VideoToolbox symbols out of its caller.
+# Reject its load command and the private channel independently, even if the
+# library has not been copied into the bundle or Swift symbols were stripped.
+PRIVATE_WATCH_MARKERS = (b'VaporWatchCodec', b'VaporWatchTransport',
+                         b'_vapor_watch_new', b'_vapor_watch_step', b'_vapor_watch_free')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
                   b'RemoteViewApplication', b'town.vapor.view', b'townVaporView',
                   # Selectors and functions of the capabilities above.
@@ -74,7 +79,7 @@ BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFr
                   b'VTCompressionSessionCreate', b'VTCompressionSessionEncodeFrame',
                   # Key-value coding of the private switch resolves either spelling.
                   b'windowOcclusionDetectionEnabled', b'WindowOcclusionDetectionEnabled',
-                  b'CGEventPost', b'CGEventTapCreate', b'addGlobalMonitorForEventsMatchingMask', b'AXUIElementPostKeyboardEvent')
+                  b'CGEventPost', b'CGEventTapCreate', b'addGlobalMonitorForEventsMatchingMask', b'AXUIElementPostKeyboardEvent') + PRIVATE_WATCH_MARKERS
 
 
 def package_errors(package):
@@ -83,6 +88,13 @@ def package_errors(package):
     if TARGET not in targets:
         return [f'{TARGET} target is missing']
     for name, target in targets.items():
+        if name in ('VaporWatchCodec', 'VaporWatchTransport'):
+            errors.append(f'{name} is private to the separate Watch checks')
+        if target.get('type') != 'test':
+            settings = json.dumps(target.get('settings', []))
+            for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL'):
+                if flag in settings:
+                    errors.append(f'{name} enables {flag} outside a test')
         deps = {next(iter(d.values()))[0] for d in target.get('dependencies', [])}
         if TARGET in deps and target.get('type') != 'test':
             errors.append(f'{name} ({target.get("type")}) depends on {TARGET}; only test targets may')
