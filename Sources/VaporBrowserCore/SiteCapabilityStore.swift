@@ -3254,6 +3254,32 @@ struct StoredCapabilityWriteRecord: Sendable {
     let receipt: CapabilityReceipt
 }
 
+/// A write can read its journal at review and again just before dispatch.
+/// Keep one verified result per connection. Compare the full SQLite value
+/// even inside a transaction, since another process can replace it between
+/// calls and rollback can restore an older checkpoint.
+struct WriteLedgerReader {
+    private var last: (bytes: Data, ledger: EngramLedger)?
+
+    mutating func restore(_ bytes: Data?) throws -> EngramLedger {
+        if let bytes, let last, bytes == last.bytes { return last.ledger }
+        last = nil
+        guard let bytes else { return EngramLedger() }
+        guard let checkpoint = Data(base64Encoded: bytes) else {
+            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint is unreadable.")
+        }
+        let ledger: EngramLedger
+        do {
+            ledger = try EngramLedger(restoring: checkpoint)
+        } catch {
+            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint failed verification.")
+        }
+        // Larger journals still load. Limit how much the connection keeps between reads.
+        if bytes.count <= 4 * 1024 * 1024 { last = (bytes, ledger) }
+        return ledger
+    }
+}
+
 extension BrowserHistoryStore {
     private static let ledgerCheckpointKey = "__engram_ledger_checkpoint__"
     private static let receiptRetentionWindowMs: Int64 = 31 * 86_400_000
@@ -3316,23 +3342,12 @@ extension BrowserHistoryStore {
         }
     }
 
-    private static func loadEngramLedger(_ db: HistorySQLite) throws -> EngramLedger {
+    static func loadEngramLedger(_ db: HistorySQLite) throws -> EngramLedger {
         let rawCheckpoint = try db.rows(
             "SELECT receipt_json FROM site_capability_receipts WHERE key=?",
             [.text(ledgerCheckpointKey)]
-        ) { $0.string(0) }.first
-
-        guard let rawCheckpoint else {
-            return EngramLedger()
-        }
-        guard let checkpointData = Data(base64Encoded: rawCheckpoint) else {
-            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint is unreadable.")
-        }
-        do {
-            return try EngramLedger(restoring: checkpointData)
-        } catch {
-            throw SiteCapabilityProblem("Stored Engram write ledger checkpoint failed verification.")
-        }
+        ) { $0.data(0) }.first
+        return try db.writeLedger.restore(rawCheckpoint)
     }
 
     private static func saveEngramLedger(
@@ -3352,6 +3367,9 @@ extension BrowserHistoryStore {
             """,
             [.text(ledgerCheckpointKey), .text(base64), .int(nowMs)]
         )
+        // An approved or dispatched plan must go through crash recovery
+        // on the next read. Never cache the mutable ledger being saved.
+        db.writeLedger = WriteLedgerReader()
     }
 
     fileprivate func capabilityRecoveryRecord(key: String) throws -> (signature: String, receipt: CapabilityReceipt)? {

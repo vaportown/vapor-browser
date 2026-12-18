@@ -178,7 +178,8 @@ public struct EngramLedger: Sendable {
     }
 
     public func checkpoint() throws -> Data {
-        let ordered = entries.values.sorted { $0.plan.id.uuidString < $1.plan.id.uuidString }
+        // Canonical UUID text sorts in byte order. Avoid formatting both IDs on every comparison.
+        let ordered = entries.values.sorted { $0.plan.id < $1.plan.id }
         return try JSONEncoder().encode(Checkpoint(version: 1, entries: ordered))
     }
 

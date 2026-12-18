@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.3
+
+- Confirming an action takes less time when the browser has saved many previous actions. Browser rechecks the saved journal and rejects damaged records before acting.
+
 ## 0.13.2
 
 - History can show the first page of matching visits without waiting for the local sentence model. When title, URL, and session matches fall short, Browser also looks for related pages.
