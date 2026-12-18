@@ -47,18 +47,29 @@ enum ScreenshotJSON {
         #endif
         return !bytes[i...].contains { $0 <= quote || $0 > tilde || $0 == backslash }
     }
+
+    /// Keep the original envelope, including unknown fields on the client.
+    /// Only an image in the first block is eligible for direct insertion.
+    static func encodeContent(
+        _ content: [JSONValue], envelope: ([JSONValue]) throws -> Data
+    ) rethrows -> Data? {
+        guard case .object(var first) = content.first, first["type"] == .string("image"),
+              case .string(let image) = first["data"] else { return nil }
+        return try encode(image, field: "data") {
+            var blocks = content
+            first["data"] = .string("")
+            blocks[0] = .object(first)
+            return try envelope(blocks)
+        }
+    }
 }
 
 extension McpResponse {
     func encodedScreenshot(using encoder: JSONEncoder) throws -> Data? {
         guard case .object(var result) = result,
-              case .array(var content) = result["content"],
-              case .object(var first) = content.first, first["type"] == .string("image"),
-              case .string(let image) = first["data"] else { return nil }
-        return try ScreenshotJSON.encode(image, field: "data") {
-            first["data"] = .string("")
-            content[0] = .object(first)
-            result["content"] = .array(content)
+              case .array(let content) = result["content"] else { return nil }
+        return try ScreenshotJSON.encodeContent(content) { blocks in
+            result["content"] = .array(blocks)
             return try encoder.encode(McpResponse(jsonrpc: jsonrpc, id: id, result: .object(result), error: error))
         }
     }
