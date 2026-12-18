@@ -2,6 +2,15 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.10
+
+- `show` and `login` now check whether you are at your Mac before they put a window in front of you. While the screen is locked or asleep, or someone switched to another login, the request waits and the window appears when you return. While you type, in another app or another Browser window, it waits for a short pause. During a call or screen share, the window opens behind other apps and the Dock icon bounces, so a sign-in page stays off a screen a meeting app may be sharing. During video, it appears without taking keyboard focus. Pass `--now` to bring it forward at once.
+- Handoff windows open on the screen with the pointer, sized to fit, and come back from the Dock if minimized. A window you can already see keeps its place.
+- `show --wait` and `login` no longer stop after an hour or a dropped connection while the window stays open. They wait in short requests, never start Browser again while waiting, and report an error if the tab closed or Browser quit or restarted.
+- New commands: `vapor-browser presence` reports whether you are away, idle, typing, watching video, or on a call. `vapor-browser windows` lists agent windows. `vapor-browser handoff wait <tabId> [--token <waitToken>] [--timeout <secs>]` waits for a shown window in bounded steps and exits 3 at the timeout. `show` prints the `waitToken`. MCP adds `browser_presence`, `browser_windows`, and `browser_await_handoff`, and `browser_show_window` returns the `waitToken`.
+- `vapor-browser <command> --help` prints that command's usage and runs nothing. Help in an option value or in typed text runs the command as written. `show` requires a tab ID unless it hides windows, and rejects unknown options.
+- A command that the running Browser is too old for asks you to update Vapor Browser.
+
 ## 0.13.7
 
 - Browser identifies itself as the installed Safari release, so sites that check the browser version, such as WhatsApp Web, load instead of asking you to update Safari.

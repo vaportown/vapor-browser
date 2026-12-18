@@ -602,13 +602,13 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
         ),
         McpToolDefinition(
             name: "browser_show_window",
-            description: "Show or hide the interactive WebKit browser window with a human handoff action footer (e.g. for human sign-in, 2FA, CAPTCHA, or visual inspection).",
+            description: "Show or hide the interactive WebKit browser window with a human handoff action footer (e.g. for human sign-in, 2FA, CAPTCHA, or visual inspection). Showing checks presence first: it waits while the person is away, waits briefly while they type, opens behind other apps during a call or screen share, and keeps keyboard focus during video. Without wait, the result carries a waitToken for browser_await_handoff. Hiding without a tabId hides every agent window.",
             inputSchema: .object([
                 "type": .string("object"),
                 "properties": .object([
                     "tabId": .object([
                         "type": .string("string"),
-                        "description": .string("Optional tab identifier to focus when showing the window."),
+                        "description": .string("Tab to show. Required when showing; omit it with visible false to hide every agent window."),
                     ]),
                     "visible": .object([
                         "type": .string("boolean"),
@@ -620,13 +620,18 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                     ]),
                     "wait": .object([
                         "type": .string("boolean"),
-                        "description": .string("When true, wait for Return to agent (done, page stays open), or Cancel/close (cancelled, window hides), and return structured JSON { status, tabId, url, title }."),
+                        "description": .string("When true, wait for Return to agent (done, page stays open), or Cancel/close (cancelled, window hides), and return structured JSON { status, tabId, url, title }. For long waits, show without wait and call browser_await_handoff."),
+                    ]),
+                    "now": .object([
+                        "type": .string("boolean"),
+                        "description": .string("Show at once and take keyboard focus, even while the person is away, typing, or on a call."),
                     ]),
                 ]),
                 "additionalProperties": .bool(false),
             ])
         ),
     ] + [BrowserReadCommand.tool] + WorkflowCommand.allCases.map(\.tool) + SessionCommand.allCases.map(\.tool) + SiteCapabilityCommand.allCases.map(\.tool)
+        + PresentationCommand.allCases.map(\.tool)
 }
 
 // MARK: - Daemon HTTP / RPC Protocol Types
@@ -668,6 +673,15 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case logs(tabId: String, clear: Bool = false)
     case closeTab(tabId: String)
     case showWindow(tabId: String?, visible: Bool, message: String? = nil, wait: Bool? = nil)
+    /// Shows a tab's handoff window when the person can see it. `claim` fixes the instruction for a
+    /// waiting agent; `now` skips the presence checks and takes focus at once.
+    case presentWindow(tabId: String, message: String?, claim: Bool, now: Bool)
+    /// Holds up to `timeoutSecs` for the person to finish the tab's handoff. Returns `needsYou` while waiting.
+    case awaitHandoff(tabId: String, token: String?, timeoutSecs: Double)
+    /// Reports whether the person is away, idle, typing, watching video, or on a call.
+    case presence
+    /// Lists agent tab windows that are visible, minimized, or waiting to be shown.
+    case listWindows
     /// The passkeys a persistent profile holds (CLI only; not an MCP tool).
     case listPasskeys(profile: String)
     /// Deletes one of a persistent profile's passkeys from this Mac (CLI only).
@@ -885,6 +899,10 @@ public protocol BrowserEngine: Sendable {
     func showWindow(tabId: String?, visible: Bool) async throws -> String
     func showWindow(tabId: String?, visible: Bool, message: String?) async throws -> String
     func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult
+    func presentWindow(tabId: String, message: String?, claim: Bool, now: Bool) async throws -> PresentReply
+    func awaitHandoff(tabId: String, token: String?, timeoutSecs: Double) async throws -> HandoffPoll
+    func presence() async throws -> PresenceReport
+    func listWindows() async throws -> [BrowserWindowInfo]
     func listPasskeys(profile: String) async throws -> [PasskeySummary]
     func deletePasskey(profile: String, credentialId: String) async throws -> Bool
     func scroll(request: ScrollRequest) async throws -> ScrollResult
@@ -916,6 +934,27 @@ public extension BrowserEngine {
 
     func listPasskeys(profile: String) async throws -> [PasskeySummary] {
         throw BrowserEngineError.unsupported("passkeys")
+    }
+
+    func presentWindow(tabId: String, message: String?, claim: Bool, now: Bool) async throws -> PresentReply {
+        let text = try await showWindow(tabId: tabId, visible: true, message: message)
+        let profile = try await listTabs(profile: nil).first { $0.tabId == tabId }?.profile ?? ""
+        return PresentReply(message: text, tabId: tabId, profile: profile,
+                            presentation: PresentationOutcome(mode: .shown), waitToken: UUID().uuidString)
+    }
+
+    /// Engines without handoff tracking finish at once, as their `showWindowAndWait` does.
+    func awaitHandoff(tabId: String, token: String?, timeoutSecs: Double) async throws -> HandoffPoll {
+        let tab = try await listTabs(profile: nil).first { $0.tabId == tabId }
+        return HandoffPoll(status: "done", tabId: tabId, url: tab?.url ?? "", title: tab?.title ?? "")
+    }
+
+    func presence() async throws -> PresenceReport {
+        throw BrowserEngineError.unsupported("presence")
+    }
+
+    func listWindows() async throws -> [BrowserWindowInfo] {
+        throw BrowserEngineError.unsupported("windows")
     }
 
     func deletePasskey(profile: String, credentialId: String) async throws -> Bool {
@@ -1364,6 +1403,17 @@ public struct McpDispatcher: Sendable {
                 }
                 let msg = try await engine.showWindow(tabId: tabId, visible: visible, message: message)
                 return .success(.object(["message": .string(msg)]))
+            case let .presentWindow(tabId, message, claim, now):
+                if let message, message.utf8.count > 2048 { return .failure("Keep the instruction under 2,048 bytes.") }
+                return .payload(try await engine.presentWindow(tabId: tabId, message: message, claim: claim, now: now))
+            case let .awaitHandoff(tabId, token, timeoutSecs):
+                guard timeoutSecs.isFinite, (0...50).contains(timeoutSecs) else { return .failure("Wait between 0 and 50 seconds per request.") }
+                return .payload(try await engine.awaitHandoff(tabId: tabId, token: token, timeoutSecs: timeoutSecs))
+            case .presence:
+                guard permitsLocalHistory else { return .failure("Presence requires a local or authenticated listener.") }
+                return .payload(try await engine.presence())
+            case .listWindows:
+                return .payload(try await engine.listWindows())
             case .scroll(let request):
                 let res = try await engine.scroll(request: request)
                 return .payload(res)
@@ -1452,6 +1502,8 @@ public struct McpDispatcher: Sendable {
             command = try session.command(args)
         } else if let siteCap = SiteCapabilityCommand.allCases.first(where: { $0.toolName == name }) {
             command = try siteCap.command(args)
+        } else if let presentation = PresentationCommand.allCases.first(where: { $0.toolName == name }) {
+            command = try presentation.command(args)
         } else {
             command = nil
         }
@@ -1629,12 +1681,28 @@ public struct McpDispatcher: Sendable {
             let visible = args["visible"]?.boolValue ?? true
             let message = args["message"]?.stringValue
             let wait = args["wait"]?.boolValue ?? false
-            if visible && wait {
-                let handoff = try await engine.showWindowAndWait(tabId: tabId, message: message)
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.sortedKeys]
-                let jsonData = try encoder.encode(handoff)
-                return .text(String(decoding: jsonData, as: UTF8.self))
+            let now = args["now"]?.boolValue ?? false
+            if visible {
+                guard let tabId, !tabId.isEmpty else {
+                    throw ToolParamError.missingOrInvalid("tabId", expected: "the tab to show; browser_windows lists them")
+                }
+                let reply = try await engine.presentWindow(tabId: tabId, message: message, claim: wait, now: now)
+                if !wait {
+                    let note = reply.presentation.mode == .shown ? "" : " " + reply.presentation.summary
+                    let text = reply.message + note + " Wait with browser_await_handoff and waitToken \(reply.waitToken)."
+                    let fields = try JSONValue.fromEncodable(reply).objectValue
+                    return McpCallToolResult(content: [.text(text)], structuredContent: fields)
+                }
+                // Each check is short, so the wait survives the person taking hours.
+                while true {
+                    let poll = try await engine.awaitHandoff(tabId: tabId, token: reply.waitToken, timeoutSecs: 50)
+                    guard poll.status == "needsYou" else {
+                        let result = HandoffResult(status: poll.status, tabId: poll.tabId, url: poll.url, title: poll.title)
+                        let encoder = JSONEncoder()
+                        encoder.outputFormatting = [.sortedKeys]
+                        return .text(String(decoding: try encoder.encode(result), as: UTF8.self))
+                    }
+                }
             }
             let msg = try await engine.showWindow(tabId: tabId, visible: visible, message: message)
             return .text(msg)

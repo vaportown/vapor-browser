@@ -18,7 +18,11 @@ private let defaultDaemonURL = ProcessInfo.processInfo.environment["VAPOR_BROWSE
 // MARK: - Usage & Help
 
 private func printHelp() {
-    let text = """
+    print(helpText())
+}
+
+private func helpText() -> String {
+    """
     vapor-browser v\(appVersion) — Native macOS WKWebView browser daemon & MCP server
 
     USAGE:
@@ -35,7 +39,7 @@ private func printHelp() {
             [--allow-origin <origin,...>]   Web origins allowed to call the daemon (default: none)
       service <install|uninstall|status>    Manage the macOS LaunchAgent (town.vapor.browser)
       mcp [--url <url>] [--standalone]      Run stdio MCP server (proxies to daemon or runs in-process)
-      login <profile> [url] [--daemon-url <url>] [--message "..."]
+      login <profile> [url] [--daemon-url <url>] [--message "..."] [--now]
                                             Sign in through the persistent Browser host; Return to agent keeps the page open
       skill                                 Print concise agent skill instructions (SKILL.md)
       setup-agents [--agent <claude|codex|antigravity|all>] [--dry-run] [--uninstall] [--json]
@@ -56,6 +60,10 @@ private func printHelp() {
                                             Search local page metadata and session context
       handoff request <tabId> --message "..."  Show a task and return a durable request ID
       handoff status <id>                    Check whether the person has finished
+      handoff wait <tabId> [--token <waitToken>] [--timeout <secs>]
+                                            Wait for the person to finish a shown window; exits 3 with needsYou at the timeout
+      presence [--json]                     Report whether the person is away, idle, typing, watching video, or on a call
+      windows                               List agent windows: tab, profile, visible, minimized, frontmost, handoff
       pick <tabId> --message "..."           Ask the person to point to an element on this Mac
       context [id]                           List this session's tabs or resolve a prompt attachment
       article <documentId> [--save]          Export a loaded page as Markdown or save it to Links
@@ -95,8 +103,10 @@ private func printHelp() {
       passkeys <profile>                    List the passkeys a profile saved in Vapor Browser
       passkeys delete <profile> <credentialId>
                                             Delete one of a profile's passkeys from this Mac
-      show [tabId] [--message "..."] [--wait] [--hide]
-                                            Show/hide a handoff window; Return to agent resumes the wait and keeps the page open
+      show <tabId> [--message "..."] [--wait [--timeout <secs>]] [--now]
+                                            Show a handoff window when the person can see it; Return to agent ends the wait
+                                            Waits while the Mac is locked or the person types; opens behind during calls; --now overrides
+      show [tabId] --hide                   Hide one agent window, or every agent window without a tabId
 
     GLOBAL OPTIONS:
       --url <http://host:port>              Daemon URL (env: VAPOR_BROWSER_URL, default: http://127.0.0.1:7846)
@@ -104,7 +114,6 @@ private func printHelp() {
       -h, --help                            Show this help message
       -v, --version                         Show version
     """
-    print(text)
 }
 
 // MARK: - Argument Parsing Helpers
@@ -120,6 +129,31 @@ private func flagValue(_ name: String, in args: [String]) -> String? {
         }
     }
     return nil
+}
+
+/// Whether `args` holds only `--url <value>`, `--url=<value>`, and the named switches.
+/// A daemon too old for a command answers with a decoding error; say what to do instead.
+private func daemonErrorText(_ error: String?) -> String {
+    DaemonCompatibility.isUnknownCommand(error) ? DaemonCompatibility.updateMessage : (error ?? "Unknown error")
+}
+
+/// `handoff wait` and `show --wait --timeout` exit 3 when the timeout ends before the person finishes.
+private func handoffExitCode(_ result: HandoffResult) -> Int32 {
+    result.status == "needsYou" ? 3 : 0
+}
+
+private func onlyDaemonFlags(_ args: [String], allowing switches: Set<String>) -> Bool {
+    var index = 0
+    while index < args.count {
+        let arg = args[index]
+        if arg == "--url" {
+            index += 2
+            continue
+        }
+        guard arg.hasPrefix("--url=") || switches.contains(arg) else { return false }
+        index += 1
+    }
+    return index == args.count
 }
 
 private func hasFlag(_ names: [String], in args: [String]) -> Bool {
@@ -198,6 +232,11 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !opensDesktopOnLaunch, isInstalledServiceBinary(), consumeUpdateRelaunch() { return false }
+        // A handoff shown without focus bounced the Dock icon. A click on it means "show me that window".
+        if let handle = WindowPresenter.shared.takeUnattended() {
+            WindowPresenter.shared.activate(handle)
+            return false
+        }
         showDesktop()
         return false
     }
@@ -585,6 +624,7 @@ private func runServe(args: [String]) -> Int32 {
     }
 
     AppTelemetry.startDaemon()
+    WindowPresenter.shared.warm()
     let restartWatcher = ServiceRestartWatcher(
         managedByLaunchd: ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary(),
         isIdleNow: { [weak engine, weak appDelegate] in
@@ -683,7 +723,8 @@ private func runLogin(args: [String]) -> Int32 {
     logStderr("Opening login in the persistent Browser daemon for profile '\(profile)'.")
     logStderr("Choose Return to agent when sign-in is complete; the page will stay open.")
     switch LoginHandoff.run(profile: profile, url: targetURL.absoluteString, message: handoffMessage,
-                            agentSessionID: flagValue("--agent-session", in: args), reason: flagValue("--reason", in: args), request: { command, timeout in
+                            agentSessionID: flagValue("--agent-session", in: args), reason: flagValue("--reason", in: args),
+                            now: hasFlag(["--now"], in: args), report: { logStderr($0.summary) }, request: { command, timeout in
         sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeout)
     }) {
     case .success(let result):
@@ -1041,7 +1082,8 @@ private func sendDaemonRPC<Reply>(
     decode: (Data) throws -> Reply
 ) -> Result<Reply, Error> {
     let base = LoginHandoff.normalizeDaemonBaseURL(daemonURL)
-    ensureLocalDaemonRunning(daemonURL: base)
+    // A wait never starts Browser: if the person quit it, the handoff window went with it.
+    if case .awaitHandoff = command {} else { ensureLocalDaemonRunning(daemonURL: base) }
 
     let endpoint = "\(base)/rpc"
     let payload: Data
@@ -1271,6 +1313,25 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
         return 0
 
+    case "handoff" where args.first == "wait":
+        let parsed: HandoffWaitArguments
+        do { parsed = try HandoffWaitArguments.parse(Array(args.dropFirst())) } catch {
+            logStderr(error.localizedDescription)
+            return 2
+        }
+        let deadline = parsed.timeout.map { Date().addingTimeInterval($0) }
+        switch HandoffWait().run(tabId: parsed.tabId, token: parsed.token, deadline: deadline, request: {
+            sendDaemonRPC(daemonURL: base, command: $0, timeoutSeconds: $1)
+        }, report: { logStderr($0.summary) }) {
+        case .success(let result):
+            guard let value = try? JSONValue.fromEncodable(result) else { return 1 }
+            printPrettyJSON(value)
+            return handoffExitCode(result)
+        case .failure(let error):
+            logStderr(error.localizedDescription)
+            return 1
+        }
+
     case "history", "handoff", "pick", "context":
         do {
             let operation = try SessionCommand.parseCLI(group: command, args: args)
@@ -1382,7 +1443,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 1
         case .success(.raw(let result)):
             guard result.ok, let data = result.data else {
-                logStderr("Error: \(result.error ?? "Unknown error")")
+                logStderr("Error: \(daemonErrorText(result.error))")
                 return 1
             }
             return printCappedJSON(data, label: "snapshot", outPath: outPath)
@@ -1561,7 +1622,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 1
         case .success(let result):
             guard result.ok else {
-                logStderr("Error: \(result.error ?? "Unknown error")")
+                logStderr("Error: \(daemonErrorText(result.error))")
                 return 1
             }
             if let data = result.data {
@@ -1602,7 +1663,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 1
         case .success(let result):
             guard result.ok, let data = result.data else {
-                logStderr("Error: \(result.error ?? "Unknown error")")
+                logStderr("Error: \(daemonErrorText(result.error))")
                 return 1
             }
             return printCappedJSON(data, label: "logs", logsCleared: clear)
@@ -1637,7 +1698,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
                 return 1
             case .success(.raw(let result)):
                 if !result.ok || result.data == nil {
-                    logStderr("Error: \(result.error ?? "Unknown error")")
+                    logStderr("Error: \(daemonErrorText(result.error))")
                 } else {
                     logStderr("Error: Failed to decode PNG screenshot data from daemon.")
                 }
@@ -1678,17 +1739,81 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         return executeRPC(daemonURL: base, command: .closeTab(tabId: tabId))
 
     case "show":
-        let pos = positionalArgs(in: args, valueFlags: ["--url", "--message"])
-        let tabId = pos.first
-        let hide = hasFlag(["--hide"], in: args)
-        let message = flagValue("--message", in: args)
-        let wait = hasFlag(["--wait"], in: args)
-        let timeout: TimeInterval = (!hide && wait) ? 3600 : 30
-        return executeRPC(
-            daemonURL: base,
-            command: .showWindow(tabId: tabId, visible: !hide, message: message, wait: wait ? true : nil),
-            timeoutSeconds: timeout
-        )
+        let show: ShowArguments
+        do { show = try ShowArguments.parse(args) } catch {
+            logStderr(error.localizedDescription)
+            return 2
+        }
+        if show.hide {
+            return executeRPC(daemonURL: base, command: .showWindow(tabId: show.tabId, visible: false))
+        }
+        guard let tabId = show.tabId else { return 2 }
+        let request: (DaemonCommand, TimeInterval) -> Result<DaemonResult, Error> = {
+            sendDaemonRPC(daemonURL: base, command: $0, timeoutSeconds: $1)
+        }
+        if show.wait {
+            let deadline = show.timeout.map { Date().addingTimeInterval($0) }
+            switch HandoffWait().presentAndWait(tabId: tabId, message: show.message, now: show.now, deadline: deadline,
+                                                request: request, report: { logStderr($0.summary) }) {
+            case .success(let result):
+                guard let value = try? JSONValue.fromEncodable(result) else { return 1 }
+                printPrettyJSON(value)
+                return handoffExitCode(result)
+            case .failure(let error):
+                logStderr(error.localizedDescription)
+                return 1
+            }
+        }
+        switch request(.presentWindow(tabId: tabId, message: show.message, claim: false, now: show.now), 30) {
+        case .failure(let error):
+            logStderr("RPC failed: \(error.localizedDescription)")
+            return 1
+        case .success(let result) where !result.ok && DaemonCompatibility.isUnknownCommand(result.error):
+            // A daemon from before presence checks.
+            return executeRPC(daemonURL: base, command: .showWindow(tabId: tabId, visible: true, message: show.message))
+        case .success(let result):
+            guard result.ok, let data = result.data else {
+                logStderr("Error: \(daemonErrorText(result.error))")
+                return 1
+            }
+            if let mode = data["presentation"]?["mode"]?.stringValue, mode != PresentationOutcome.Mode.shown.rawValue,
+               let bytes = try? JSONEncoder().encode(data),
+               let reply = try? JSONDecoder().decode(PresentReply.self, from: bytes) {
+                logStderr(reply.presentation.summary)
+            }
+            printPrettyJSON(data)
+            return 0
+        }
+
+    case "windows":
+        guard onlyDaemonFlags(args, allowing: []) else {
+            logStderr("Usage: vapor-browser windows")
+            return 2
+        }
+        return executeRPC(daemonURL: base, command: .listWindows)
+
+    case "presence":
+        let json = hasFlag(["--json"], in: args)
+        guard onlyDaemonFlags(args, allowing: ["--json"]) else {
+            logStderr("Usage: vapor-browser presence [--json]")
+            return 2
+        }
+        switch sendDaemonRPC(daemonURL: base, command: .presence) {
+        case .failure(let error):
+            logStderr("RPC failed: \(error.localizedDescription)")
+            return 1
+        case .success(let result):
+            guard result.ok, let data = result.data else {
+                logStderr("Error: \(daemonErrorText(result.error))")
+                return 1
+            }
+            if json {
+                printPrettyJSON(data)
+            } else {
+                print("\(data["state"]?.stringValue ?? "unavailable"): \(data["reason"]?.stringValue ?? "")")
+            }
+            return 0
+        }
 
     default:
         logStderr("Unknown command '\(command)'. Run `vapor-browser --help` for usage.")
@@ -2083,7 +2208,7 @@ private func runSiteCapabilityCaptureCLI(
             return 1
         case .success(let result):
             guard result.ok, let data = result.data else {
-                logStderr("Error: \(result.error ?? "Unknown error")")
+                logStderr("Error: \(daemonErrorText(result.error))")
                 return 1
             }
             let encoded = try JSONEncoder().encode(data)
@@ -2129,7 +2254,7 @@ private func executeRPC(
         return 1
     case .success(let result):
         guard result.ok else {
-            logStderr("Error: \(result.error ?? "Unknown error")")
+            logStderr("Error: \(daemonErrorText(result.error))")
             return 1
         }
         if case .openTab = command, let target = result.panelTabId, result.data?["tabId"] == .string(target) {
@@ -2564,6 +2689,16 @@ if hasFlag(["-v", "--version"], in: [rawArgs[0]]) {
 let subcommand = rawArgs[0]
 let subArgs = Array(rawArgs.dropFirst())
 let commandStarted = Date()
+
+// `vapor-browser <command> --help` prints that command's usage and runs nothing.
+if CommandHelp.wantsHelp(subArgs, command: subcommand) {
+    if let section = CommandHelp.section(for: subcommand, in: helpText()) {
+        print("USAGE:\n\(section)\n\nRun `vapor-browser --help` for every command and the global options.")
+    } else {
+        printHelp()
+    }
+    exit(0)
+}
 
 /// Records the command (name only) and exits. The daemon (`serve`) and maintainer commands report nothing.
 func finishCommand(_ code: Int32) -> Never {

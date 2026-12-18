@@ -221,6 +221,13 @@ actor MockBrowserEngine: BrowserEngine {
         return try await showWindow(tabId: tabId, visible: visible)
     }
 
+    func awaitHandoff(tabId: String, token: String?, timeoutSecs: Double) async throws -> HandoffPoll {
+        lastShowWaited = true
+        windowVisible = false
+        let tab = ledger.listTabs(profile: nil).first { $0.tabId == tabId }
+        return HandoffPoll(status: nextHandoffStatus, tabId: tabId, url: tab?.url ?? "", title: tab?.title ?? "")
+    }
+
     func showWindowAndWait(tabId: String?, message: String?) async throws -> HandoffResult {
         lastShowMessage = message
         lastShowWaited = true
@@ -652,7 +659,7 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(repeated?.id, .string("next"))
         XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 30)
+        XCTAssertEqual(tools.count, 33)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_tabs",
@@ -685,6 +692,9 @@ final class McpDispatcherTests: XCTestCase {
             "browser_op_run",
             "browser_op_prepare",
             "browser_op_test",
+            "browser_presence",
+            "browser_windows",
+            "browser_await_handoff",
         ])
 
         // 5. browser_open
@@ -792,7 +802,24 @@ final class McpDispatcherTests: XCTestCase {
             arguments: ["tabId": .string("tab_1"), "visible": .bool(true)]
         )
         XCTAssertNil(winResp.isError)
-        XCTAssertEqual(winResp.content.first?.text, "Window shown")
+        XCTAssertEqual(winResp.content.first?.text?.hasPrefix("Window shown Wait with browser_await_handoff and waitToken "), true)
+        // MCP agents get the token as data, to pass to browser_await_handoff.
+        let token = winResp.structuredContent?["waitToken"]?.stringValue
+        XCTAssertNotNil(token.flatMap(UUID.init(uuidString:)))
+        XCTAssertEqual(winResp.structuredContent?["tabId"], .string("tab_1"))
+        XCTAssertEqual(winResp.structuredContent?["presentation"]?["mode"], .string("shown"))
+
+        // Showing needs a tab; hiding without one hides every agent window.
+        let noTab = await dispatcher.handle(McpRequest(id: .int(30), method: "tools/call", params: .object([
+            "name": .string("browser_show_window"), "arguments": .object(["visible": .bool(true)]),
+        ])))
+        XCTAssertNil(noTab?.result)
+        XCTAssertTrue(noTab?.error?.message.contains("tabId") == true)
+        let hideAll = await callTool(dispatcher, id: 31, name: "browser_show_window", arguments: ["visible": .bool(false)])
+        XCTAssertNil(hideAll.isError)
+        XCTAssertEqual(hideAll.content.first?.text, "Window hidden")
+        let presence = await callTool(dispatcher, id: 32, name: "browser_presence", arguments: [:])
+        XCTAssertEqual(presence.isError, true, "An engine without presence says so")
 
         // 10. browser_close -> subsequent snapshot fails closed
         let closeResp = await callTool(
