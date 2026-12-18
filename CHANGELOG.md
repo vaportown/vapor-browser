@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.10
+
+- `op test` grades a package's fixtures in fewer worker processes, up to eight fixtures to a process. Each fixture still runs in a fresh QuickJS runtime with the same time, memory, and output limits.
+
 ## 0.13.9
 
 - The command line reads long lists of snapshot elements and log entries faster, including JSON output saved to a file.
@@ -9,7 +13,6 @@ All notable changes to Vapor Browser are documented in this file.
 ## 0.13.8
 
 - Agents that save a large screenshot through MCP get the image and save confirmation sooner.
-- `op test` grades a package's fixtures in fewer worker processes, up to eight fixtures to a process. Each fixture still runs in a fresh QuickJS runtime with the same time, memory, and output limits.
 
 ## 0.13.7
 
