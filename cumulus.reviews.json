@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.5 build 65. All 38 AgentSetupTests and 10 SnapshotTests passed in disposable homes. Verified previews, marked blocks, always_on, earlier locations, custom roots, edited files and blocked paths. Symlink and hard link tests passed, with identical results for 64 comparisons across the default and injected file managers. The embedded skill matches SKILL.md, SHA-256 3552dcd9413752e873e157818aec32d7a2c485625ac28adb59dff1529adf485c.",
-    "fingerprint": "8f1c359cd3b83520469df2ee083007c68890eb01c96582481d98257c467d0b5a"
+    "evidence": "Vapor Browser 0.13.6 build 66. All 38 AgentSetupTests and 10 SnapshotTests passed in disposable homes. The embedded skill matches SKILL.md, SHA-256 dcdd9c2c084165ac3c0254239affd7362ea691dcbc2b267ea8b8e4eecf1f55c2, and shippedSkillDigests lists it beside every earlier digest. The skill adds three message read examples and one sentence on read receipts; setup paths, markers, and rules are unchanged.",
+    "fingerprint": "7edf179c652345d6aae7fd6c74615e6b7f41383d54e0830fe862b0a758c41b07"
   },
   "browser.tab-limits": {
     "assessment": "supported",
