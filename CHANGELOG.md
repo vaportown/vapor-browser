@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.6
+
+- Browser returns large screenshots to automation tools faster and uses less memory to send them.
+
 ## 0.13.5
 
 - When Vapor confirms that an active Mission opened a Browser tab, you can find it in the Mission panel. Browser keeps your other tabs in order and respects a manual unpin.
