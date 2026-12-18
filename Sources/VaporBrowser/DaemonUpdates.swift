@@ -5,6 +5,7 @@ import AppKit
 import Foundation
 import VaporBrowserCore
 
+#if !VAPOR_BROWSER_PRIVATE_WATCH
 /// The daemon's update mode from the environment, `~/.config/vapor/config.toml`, and where the bundle lives.
 func currentUpdateMode() -> (UpdateMode, String?) {
     let env = ProcessInfo.processInfo.environment
@@ -84,3 +85,4 @@ final class ServiceRestartWatcher {
         }
     }
 }
+#endif

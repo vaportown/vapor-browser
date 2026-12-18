@@ -78,7 +78,7 @@ def ad_hoc(path, identifier, run):
 
 def rehearse(archive, pair, run):
     PAIR['check_layout'](pair, Path(LIBRARY).name)
-    AUDIT['verify_linkage'](pair / APP, pair / LIBRARY)
+    AUDIT['verify_linkage'](pair / APP, pair / LIBRARY, private=True)
     ad_hoc(pair / APP, PAIR['APP_ID'], run)
     ad_hoc(pair / LIBRARY, PAIR['CODEC_ID'], run)
     with tempfile.TemporaryDirectory(dir=pair.parent, prefix='package-') as temporary:
@@ -104,7 +104,7 @@ def rehearse(archive, pair, run):
         ad_hoc(bundle, ID, run)
         ad_hoc(contents / APP, ID, run)
         ad_hoc(contents / LIBRARY, PAIR['CODEC_ID'], run)
-        AUDIT['verify_linkage'](contents / APP, contents / LIBRARY)
+        AUDIT['verify_linkage'](contents / APP, contents / LIBRARY, private=True)
         require(checksum(pair / LIBRARY) == checksum(contents / LIBRARY), 'Lab codec changed')
         for name, identifier in NESTED.items():
             require(checksum(source / name) == checksum(contents / name), 'Nested program changed')

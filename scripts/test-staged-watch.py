@@ -11,13 +11,14 @@ import plistlib
 import runpy
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 spec = importlib.util.spec_from_file_location('audit', Path(__file__).with_name('check-staged-watch.py'))
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
 lab = runpy.run_path(str(Path(__file__).with_name('rehearse-private-watch.py')))
+device = runpy.run_path(str(Path(__file__).with_name('check-private-watch-stage.py')))
 
 
 class StagedWatchTests(unittest.TestCase):
@@ -101,6 +102,79 @@ class StagedWatchTests(unittest.TestCase):
                     audit.verify(renamed, lab['VERSION'], lab['BUILD'],
                                  hashlib.sha256(b'binary').hexdigest(), hashlib.sha256(b'codec').hexdigest())
                 signature.assert_not_called()
+
+    def test_private_device_requires_the_signed_role_and_only_local_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            contents = self.package(folder)
+            info = contents / 'Info.plist'
+            executable = contents / audit.APP
+            program = b'\0'.join(audit.CODEC['PRIVATE_POLICY'])
+            executable.write_bytes(program)
+            args = (contents.parent, lab['VERSION'], lab['BUILD'],
+                    hashlib.sha256(program).hexdigest(), hashlib.sha256(b'binary').hexdigest())
+            expected = device['expected_metadata'](lab['VERSION'], lab['BUILD'])
+            self.assertEqual(expected['CFBundleIdentifier'], audit.PAIR['APP_ID'])
+            self.assertEqual(expected['NSBonjourServices'], [audit.TAB_SERVICE, audit.WATCH_SERVICE])
+            info.write_bytes(plistlib.dumps(expected))
+            checks = Mock()
+            with patch.dict(device['AUDIT'], verify_programs=checks):
+                device['verify'](*args)
+                checks.assert_called_once_with(contents.parent, contents, *args[-2:], private=True)
+                with self.assertRaisesRegex(SystemExit, 'Unexpected release identity'):
+                    audit.verify(*args)
+                for key, value in (
+                    ('CFBundleIdentifier', lab['ID']), ('CFBundleVersion', '1'),
+                    ('CFBundleURLTypes', []), ('CFBundleDocumentTypes', []), ('LSEnvironment', {}),
+                    ('SUEnableAutomaticChecks', True), ('SUAutomaticallyUpdate', True),
+                    ('SUFeedURL', 'https://example.test/'), ('SUPublicEDKey', 'key'),
+                    ('VaporOfficialRelease', True), ('VaporOfficialRelease', 0),
+                    ('NSBonjourServices', [audit.TAB_SERVICE]), ('NSLocalNetworkUsageDescription', ''),
+                    ('NSAppTransportSecurity', {'NSAllowsArbitraryLoads': True}),
+                ):
+                    with self.subTest(key=key), self.assertRaisesRegex(SystemExit, 'private Watch metadata'):
+                        info.write_bytes(plistlib.dumps({**expected, key: value}))
+                        device['verify'](*args)
+                self.assertEqual(checks.call_count, 1)
+                info.write_bytes(plistlib.dumps(expected))
+                checks.side_effect = lambda *_, **kwargs: info.write_bytes(b'changed')
+                with self.assertRaisesRegex(SystemExit, 'metadata changed'):
+                    device['verify'](*args)
+                info.write_bytes(plistlib.dumps(expected))
+                executable.write_bytes(b'replacement')
+                with self.assertRaisesRegex(SystemExit, 'differs from its review'):
+                    device['verify'](*args)
+
+    def test_private_device_refuses_update_entry_points_and_telemetry(self):
+        with tempfile.TemporaryDirectory() as folder:
+            contents = self.package(folder)
+            executable = contents / audit.APP
+            policy = audit.CODEC['PRIVATE_POLICY']
+            for absent in policy:
+                executable.write_bytes(b''.join(line for line in policy if line != absent))
+                with self.assertRaisesRegex(SystemExit, 'Missing private Watch policy'):
+                    audit.CODEC['private_runtime'](executable)
+            for marker in (b'_OBJC_CLASS_$_SPUStandardUpdaterController', b'checkForUpdateInformation',
+                           b'startUpdater', b'PendingDesktopRelaunchVersion', b'appcast.xml',
+                           b'VaporOfficialRelease', b'/bin/launchctl'):
+                with self.subTest(marker=marker), self.assertRaisesRegex(SystemExit, 'Unexpected updater'):
+                    executable.write_bytes(b'\0'.join((*policy, marker)))
+                    audit.CODEC['private_runtime'](executable)
+
+    def test_only_private_linkage_accepts_the_private_marker_set(self):
+        for private in (False, True):
+            runtime = Mock()
+            binary = Mock(side_effect=SystemExit('stop after marker check'))
+            with self.subTest(private=private), patch.dict(audit.CODEC, verify_codec=Mock(),
+                    verify_binary=binary, private_runtime=runtime):
+                with self.assertRaisesRegex(SystemExit, 'stop after marker check'):
+                    audit.verify_linkage('app', 'codec', private=private)
+            expected = {'VaporWatchCodec', *audit.PAIR['WATCH']}
+            if private:
+                runtime.assert_called_once_with('app')
+                expected.update(item.decode() for item in audit.CODEC['PRIVATE_POLICY'])
+            else:
+                runtime.assert_not_called()
+            binary.assert_called_once_with('app', expected)
 
     def test_rehearsal_refuses_unpinned_archives_before_extraction(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -190,6 +264,14 @@ class StagedWatchTests(unittest.TestCase):
                         NSBonjourServices=['_vapor-tab._tcp', '_vapor-watch._tcp'],
                         NSLocalNetworkUsageDescription=audit.WATCH_USAGE, VaporOfficialRelease=True)
         audit.metadata(metadata, '0.13.4', '64')
+        with tempfile.TemporaryDirectory() as folder:
+            contents = self.package(folder)
+            (contents / 'Info.plist').write_bytes(plistlib.dumps(metadata))
+            for message in audit.CODEC['PRIVATE_POLICY']:
+                (contents / audit.APP).write_bytes(message)
+                with self.assertRaisesRegex(SystemExit, 'Unexpected private Watch build'):
+                    audit.verify(contents.parent, '0.13.4', '64',
+                                 hashlib.sha256(message).hexdigest(), hashlib.sha256(b'binary').hexdigest())
         template = dict(metadata, CFBundleShortVersionString=lab['VERSION'], CFBundleVersion=lab['BUILD'],
                         NSBonjourServices=['_vapor-tab._tcp'], NSLocalNetworkUsageDescription=audit.TAB_USAGE,
                         CFBundleURLTypes=[{'CFBundleURLSchemes': ['https']}], SUAutomaticallyUpdate=True)

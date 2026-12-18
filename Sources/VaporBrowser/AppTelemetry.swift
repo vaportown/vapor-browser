@@ -7,6 +7,7 @@ import MetricKit
 import Security
 import VaporBrowserCore
 
+#if !VAPOR_BROWSER_PRIVATE_WATCH
 /// Telemetry wiring for this executable: build gates, the CLI notice, and the daemon's sender.
 enum AppTelemetry {
     /// Developer ID team that signs vaportown releases.
@@ -263,3 +264,4 @@ private final class TaskHolder {
     init(_ task: Task<Void, Never>) { self.task = task }
     deinit { task.cancel() }
 }
+#endif

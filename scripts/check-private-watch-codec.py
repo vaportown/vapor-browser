@@ -107,6 +107,19 @@ def verify_binary(path, markers):
             f'Unexpected distribution check result for {path.name} {reasons}')
 
 
+PRIVATE_POLICY = FENCE['PRIVATE_POLICY']
+
+
+def private_runtime(path):
+    # The framework stays pinned and signed. Its updater must be absent
+    # from the caller, including automatic, informational and relaunch paths.
+    program = path.read_bytes()
+    require(all(message in program for message in PRIVATE_POLICY), 'Missing private Watch policy')
+    for marker in (b'SPUStandardUpdaterController', b'checkForUpdateInformation', b'startUpdater',
+                   b'PendingDesktopRelaunchVersion', b'appcast.xml', b'VaporOfficialRelease', b'/bin/launchctl'):
+        require(marker not in program, 'Unexpected updater, service manager or telemetry in private Watch')
+
+
 def stage(work, apple):
     # The imported codec has no access to the app module, transport, profile or keys.
     # Swift's error declaration is the only shared definition it needs besides the parser.
@@ -196,6 +209,7 @@ def build(work, apple, library, actions, paired, qualify=False):
               '--scratch-path', work / 'products']
     flags = ['-Xswiftc', '-DVAPOR_PRIVATE_TAB_CONTROL'] if actions else []
     markers = {'VaporWatchCodec', '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free'}
+    markers.update(message.decode() for message in PRIVATE_POLICY)
     if paired:
         flags.extend(['-Xswiftc', '-DVAPOR_PRIVATE_PAIRED_WATCH', '-Xswiftc', '-I', '-Xswiftc', paired_headers(work)])
         markers.add('_vapor_watch_paired_new')
@@ -211,6 +225,7 @@ def build(work, apple, library, actions, paired, qualify=False):
     shutil.copy2(product, executable)
     check_loader(libraries(executable))
     verify_binary(executable, markers)
+    private_runtime(executable)
     if qualify:
         pair['sign_and_verify'](contents, NAME, run)
         verify_codec(dylib)
