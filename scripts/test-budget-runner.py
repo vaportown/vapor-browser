@@ -57,16 +57,12 @@ WINDOW_UI = {
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
     UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
-    UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
 }
 # Run each Watch sheet in a separate worker. Their approval timers
 # would otherwise delay one another even when the host is idle.
-# Simulated public pages and the workflow document can share a nonpersistent
-# store. The no-offer fixture owns its WebKit controller and disposable keys.
+# Simulated public pages and the workflow document share a nonpersistent store.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
-    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
-    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
     UI + '.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
@@ -103,6 +99,9 @@ FIXTURE_UI = {
     UI + '.WebFilePickerTests/testCancelThenAttachAndRevokeOnNavigation',
 }
 INDEPENDENT_UI = {
+    # The history buttons navigate between two data URLs in their own view
+    # on the same nonpersistent store as the simulated social pages.
+    UI + '.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime',
     # Keep all stateless PageConditionTests that load a document on the
     # same worker. Each gets a fresh navigation in one nonpersistent view.
     UI + '.PageConditionTests/testMatchBetweenPollsRequiresBothSelectorAndText',
@@ -123,10 +122,12 @@ INDEPENDENT_UI = {
 }
 
 # These handoff controls use independent windows and checkpoint names.
-# Both suggestion fixtures can reuse the same nonpersistent WebKit store.
-# Keep the verification page with the element picker. The linked history
-# page and pasted link also stay with their existing WebKit fixtures.
+# Both suggestions and the pasted link reuse the same nonpersistent store.
+# Conditional sign-in without an offer owns a separate store and keys.
+# Keep the verification page with the element picker.
 HANDOFF_UI = {
+    UI + '.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow',
+    UI + '.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever',
     UI + '.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible',
     UI + '.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection',
     UI + '.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth',
