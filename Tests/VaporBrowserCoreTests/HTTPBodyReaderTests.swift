@@ -73,11 +73,35 @@ final class HTTPBodyReaderTests: XCTestCase {
         XCTAssertEqual(last, .complete(Data("abc".utf8)))
     }
 
+    func testPlainAndExtendedSizesUseTheSameLimitsAcrossPackets() {
+        let payload = Data(repeating: 0x41, count: 0xAF)
+        for field in ["aF", "Af", "0000000000000AF", "00000000000000af", " \tAf \t;key=value"] {
+            let wire = Data("\(field)\r\n".utf8) + payload + Data("\r\n0\r\n\r\n".utf8)
+            var reader = HTTPBodyReader(framing: .chunked, maxBodyBytes: payload.count)
+            for index in wire.indices {
+                let end = wire.index(after: index)
+                let expected: HTTPBodyReader.Progress = end == wire.endIndex ? .complete(payload) : .needMore
+                XCTAssertEqual(reader.consume(wire[index..<end]), expected, field)
+            }
+            var small = HTTPBodyReader(framing: .chunked, maxBodyBytes: payload.count - 1)
+            guard case .invalid(let status, _, _) = small.consume(wire) else {
+                return XCTFail("accepted oversized chunk with size \(field)")
+            }
+            XCTAssertEqual(status, 413, field)
+        }
+        for field in ["8000000000000000", "a+f", "a f", "Af;é"] {
+            var reader = HTTPBodyReader(framing: .chunked)
+            guard case .invalid(let status, _, _) = reader.consume(Data("\(field)\r\n".utf8)) else {
+                return XCTFail("accepted malformed size \(field)")
+            }
+            XCTAssertEqual(status, 400, field)
+        }
+    }
+
     func testChunkedBodyIsLinearInSize() {
         // 20,000 one-byte chunks used to be re-decoded from the start on every packet.
-        var wire = Data()
-        for _ in 0..<20_000 { wire.append(Data("1\r\nx\r\n".utf8)) }
-        wire.append(Data("0\r\n\r\n".utf8))
+        let wire = Data((String(repeating: "1\r\nx\r\n", count: 20_000) + "0\r\n\r\n").utf8)
+        XCTAssertEqual(wire.count, 120_005)
         var reader = HTTPBodyReader(framing: .chunked, maxBodyBytes: 1 << 20)
         var result: HTTPBodyReader.Progress = .needMore
         var offset = 0
