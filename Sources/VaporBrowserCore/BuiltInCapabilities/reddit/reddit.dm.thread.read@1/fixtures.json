@@ -1306,5 +1306,93 @@
       "threadId": "!roomGrace01:reddit.com",
       "viewerId": ""
     }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": true,
+      "kind": "direct",
+      "messages": [
+        {
+          "deleted": false,
+          "deliveredAtMs": 1765800000000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "$evt0000",
+          "sender": "grace_hopper",
+          "senderId": "t2_grace02",
+          "text": "Hello from last week.",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        }
+      ],
+      "nextCursor": "t11_200",
+      "participants": [
+        {
+          "userId": "t2_grace02",
+          "username": "grace_hopper"
+        }
+      ],
+      "source": "chat",
+      "threadId": "!roomGrace01:reddit.com",
+      "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "short_filtered_page_with_end_has_more",
+    "params": {
+      "cursor": "t12_345",
+      "maxItems": 4,
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t11_200",
+        "errcode": null,
+        "events": [
+          {
+            "body": "Hello from last week.",
+            "eventId": "$evt0000",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765800000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
   }
 ]

@@ -65,5 +65,5 @@
     "signedOutOrigins": [],
     "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
   },
-  "summary": "Read Bluesky chat conversations (accepted chats or incoming requests) through the signed-in session's chat.bsky.convo.listConvos XRPC, with a chat list DOM fallback."
+  "summary": "Read Bluesky chat conversations (accepted chats or incoming requests) through chat.bsky.convo.listConvos XRPC on the signed-in person's PDS, with a chat list DOM fallback."
 }

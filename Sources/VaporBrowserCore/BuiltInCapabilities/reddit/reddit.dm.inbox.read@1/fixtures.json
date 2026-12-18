@@ -2249,5 +2249,94 @@
       },
       "viewerId": "t2_ada01"
     }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "archive": "truncated",
+      "count": 1,
+      "hasMore": false,
+      "items": [
+        {
+          "isRequest": false,
+          "kind": "archived_message",
+          "lastActivityMs": 1700000600000,
+          "lastMessage": {
+            "deliveredAtMs": 1700000600000,
+            "messageId": "t4_abc112",
+            "sender": "ada_lovelace",
+            "senderId": null,
+            "text": "Thanks, reading now."
+          },
+          "participants": [
+            {
+              "userId": null,
+              "username": "babbage_c"
+            }
+          ],
+          "source": "messages",
+          "threadId": "t4_abc111",
+          "title": "Analytical engine",
+          "unread": false,
+          "url": "https://www.reddit.com/message/messages/abc111"
+        }
+      ],
+      "nextCursor": null,
+      "skippedRooms": 0,
+      "source": "messages",
+      "tab": "inbox",
+      "unreadCount": 0,
+      "unreadOnly": false,
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "archive_beyond_newest_100_is_truncated",
+    "params": {
+      "source": "messages"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ],
+        "after": true
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
   }
 ]

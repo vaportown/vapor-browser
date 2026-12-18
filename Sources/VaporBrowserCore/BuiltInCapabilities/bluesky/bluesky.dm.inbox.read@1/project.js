@@ -221,6 +221,9 @@ export function transform(envelope) {
   if (unreadOnly) {
     return { ok: false, reason: "unreadOnly needs the Bluesky chat API; the chat list page does not expose unread counts." };
   }
+  if (typeof params.cursor === "string" && params.cursor.trim()) {
+    return { ok: false, reason: "cursor needs the Bluesky chat API; the chat list page cannot continue from a cursor." };
+  }
   const items = [];
   const seen = new Set();
   for (const row of dom.rows) {
@@ -262,7 +265,8 @@ export function transform(envelope) {
       viewerDid,
       count: sliced.length,
       nextCursor: null,
-      hasMore: items.length > sliced.length,
+      // The page renders a virtualized list, so fewer rows than maxItems does not prove the inbox ends here.
+      hasMore: items.length > sliced.length ? true : null,
       source: "dom",
       items: sliced
     }

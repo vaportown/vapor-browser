@@ -187,7 +187,8 @@ export function transform({ mode, params = {}, payload: page } = {}) {
       const result = legacyConversations(legacy.threads, viewerName);
       if (result.error) return failure(result.error);
       items = items.concat(result.items);
-      archive = "ok";
+      // Reddit returns the newest 100 archived threads; `after` means older ones were not read.
+      archive = legacy.after === true ? "truncated" : "ok";
     } else {
       archive = "unavailable";
     }

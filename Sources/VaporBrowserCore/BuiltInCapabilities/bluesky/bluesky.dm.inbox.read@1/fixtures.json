@@ -984,7 +984,7 @@
     "expectedInspectedCount": 2,
     "expectedOutput": {
       "count": 2,
-      "hasMore": false,
+      "hasMore": null,
       "items": [
         {
           "isGroup": null,
@@ -1085,7 +1085,7 @@
     "expectedInspectedCount": 0,
     "expectedOutput": {
       "count": 0,
-      "hasMore": false,
+      "hasMore": null,
       "items": [],
       "nextCursor": null,
       "source": "dom",
@@ -1197,6 +1197,56 @@
           {
             "convoId": "inbox",
             "title": "Requests"
+          }
+        ]
+      },
+      "pathname": "/messages",
+      "requestedStatus": "accepted",
+      "session": {
+        "did": "did:plc:exampleada0000000000001",
+        "handle": "ada.bsky.social"
+      },
+      "signedOut": false,
+      "url": "https://bsky.app/messages",
+      "viewerHandle": "ada.bsky.social"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "cursor needs the Bluesky chat API; the chat list page cannot continue from a cursor."
+    },
+    "mode": "project_dom",
+    "name": "dom_fallback_cannot_continue_cursor",
+    "params": {
+      "maxItems": 5,
+      "cursor": "2026-12-15T12:00:00.000Z"
+    },
+    "rawPayload": {
+      "api": {
+        "convos": [],
+        "cursor": "",
+        "error": "ExpiredToken",
+        "hasConvosArray": false,
+        "status": 401
+      },
+      "dom": {
+        "containerFound": true,
+        "empty": false,
+        "rows": [
+          {
+            "convoId": "3kexampleconvo1a",
+            "handle": "grace.bsky.social",
+            "snippet": "Shall we review the compiler notes?",
+            "timeLabel": "2h",
+            "title": "Grace Hopper"
+          },
+          {
+            "convoId": "3kexampleconvo2b",
+            "handle": "",
+            "snippet": "",
+            "timeLabel": "",
+            "title": "Analytical Engine"
           }
         ]
       },

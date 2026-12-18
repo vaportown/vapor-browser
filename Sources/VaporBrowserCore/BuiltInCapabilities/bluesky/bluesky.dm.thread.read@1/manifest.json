@@ -47,5 +47,5 @@
     "signedOutOrigins": [],
     "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
   },
-  "summary": "Read messages in one Bluesky chat conversation through chat.bsky.convo.getConvo and getMessages XRPC from the chat list page, without opening the conversation or marking it read."
+  "summary": "Read messages in one Bluesky chat conversation through chat.bsky.convo.getConvo and getMessages XRPC on the signed-in person's PDS, without opening the conversation or marking it read."
 }

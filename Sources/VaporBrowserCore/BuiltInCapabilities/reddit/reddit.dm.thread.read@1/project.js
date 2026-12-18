@@ -102,7 +102,7 @@ function chatThread(page, threadId, viewerId, limit) {
   }
   const messages = Array.from(byId.values()).sort((a, b) => a.deliveredAtMs - b.deliveredAtMs);
   const end = typeof chat.end === "string" && /^[A-Za-z0-9_.~-]{1,256}$/.test(chat.end) ? chat.end : null;
-  const hasMore = Boolean(end) && chat.events.length >= limit;
+  const hasMore = Boolean(end);
   return {
     inspectedCount: chat.events.length,
     output: {
