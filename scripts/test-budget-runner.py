@@ -20,8 +20,9 @@ CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
 UI = 'VaporBrowserUITests'
-# The site capability tests have private stores and simulate a timed fault.
-INDEPENDENT_CORE = {'VaporBrowserCoreTests.SiteCapabilityTests'}
+# The SQLite fault simulation restarts its own store. Its packages are
+# synthetic, so it never needs the bundled catalog used by the other cases.
+FAULT_SIMULATION = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicFaultSimulationPreservesAllCapabilityInvariants'
 # The catalog checks use bundled fixtures and fresh transforms. Repair tests
 # create unique temporary stores and remove them at teardown. Keep the large
 # Reddit projection serial with bulk grading. Both launch time-limited workers
@@ -31,17 +32,19 @@ CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
     'RedditCapabilityTests', 'McpDispatcherTests',
 )}
-# Setup exercises a full install in each temporary home. Run the database
-# and write-ledger fixtures separately. Their directories are unique per test.
+# Setup exercises a full install in each temporary home. The packet reader
+# uses in-memory input and can run alongside the isolated database fixtures.
 PRIVATE_CORE = {'VaporBrowserCoreTests.AgentSetupTests'}
 OPERATION_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'EngramLedgerTests',
+    'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
 )}
+# The social and site fixtures can share one process-local catalog.
 HISTORY_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
-    'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests',
+    'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests', 'SiteCapabilityTests',
 )}
-# The seeded ledger is in memory. Run it after the small private histories,
-# leaving the trace exporter and validator in the first process.
+# Both seeded ledgers run in memory. Leave the trace exporter and validator
+# in the original process.
+LEDGER_CORE = {'VaporBrowserCoreTests.EngramLedgerTests'}
 LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
@@ -223,22 +226,24 @@ def bundle_for(active, module, package):
 
 def partition(module, cases):
     if module == 'VaporBrowserCoreTests':
-        suites = {case.partition('/')[0] for case in cases}
-        groups = (INDEPENDENT_CORE, PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE)
+        simulations = {FAULT_SIMULATION, LEDGER_SIMULATION}
+        if not simulations.issubset(cases):
+            raise ValueError(f'Missing core simulations: {sorted(simulations.difference(cases))}')
+        rest = [case for case in cases if case not in simulations]
+        suites = {case.partition('/')[0] for case in rest}
+        groups = (PRIVATE_CORE, CATALOG_CORE, OPERATION_CORE, HISTORY_CORE, LEDGER_CORE)
         assigned = set().union(*groups)
         if len(assigned) != sum(map(len, groups)):
             raise ValueError('Overlapping core XCTest suites')
         missing = assigned - suites
         if missing:
             raise ValueError(f'Missing independent core suites: {sorted(missing)}')
-        if LEDGER_SIMULATION not in cases:
-            raise ValueError(f'Missing in-memory simulation: {LEDGER_SIMULATION}')
-        original = [case for case in cases if case.partition('/')[0] not in assigned and case != LEDGER_SIMULATION]
+        original = [case for case in rest if case.partition('/')[0] not in assigned]
         if not original:
             raise ValueError('Missing original core XCTest cases')
-        workers = [[case for case in cases if case.partition('/')[0] in group] for group in groups]
-        workers[groups.index(HISTORY_CORE)].append(LEDGER_SIMULATION)
-        return [original, *workers]
+        workers = [[case for case in rest if case.partition('/')[0] in group] for group in groups]
+        workers[groups.index(LEDGER_CORE)].append(LEDGER_SIMULATION)
+        return [original, [FAULT_SIMULATION], *workers]
     if module != UI:
         return [cases]
     groups = (INDEPENDENT_UI, WINDOW_UI, HISTORY_UI, FIXTURE_UI, SESSION_UI)
