@@ -30,6 +30,20 @@ private final class BrowserWatchMac: BrowserWatchMacService {
     private let encoder = TabWatchEncoder()
     private var handshake: Task<Void, Never>?
 
+    #if VAPOR_PRIVATE_TAB_CONTROL
+    private var allowTapAndScroll = false
+
+    func chooseTapAndScroll() throws {
+        guard phase == .selected, !allowTapAndScroll else { throw TabLinkError.unauthorized }
+        allowTapAndScroll = true
+    }
+
+    func approveTapAndScroll(_ request: TabInteractionReview) throws -> Data {
+        guard phase == .publishing, allowTapAndScroll, let host, host.live else { throw TabLinkError.expired }
+        return try host.approveTapAndScroll(request)
+    }
+    #endif
+
     init(_ page: BrowserWatchDocument) { self.page = page }
 
     var ready: Bool { phase == .waiting || phase == .connected || phase == .publishing }
@@ -52,19 +66,32 @@ private final class BrowserWatchMac: BrowserWatchMacService {
     }
 
     @concurrent private static func open(_ page: BrowserWatchDocument,
-                                         for process: TabWatchProcess) async throws -> TabWatchMacOffer {
+                                         for process: TabWatchProcess, actions: Bool) async throws -> TabWatchMacOffer {
         try Task.checkCancellation()
         let request = SHA256.hash(data: Data(("vapor.browser.request.v1:" + page.handoff.uuidString).utf8))
-        return try TabWatchMacOffer(receiver: process, session: String(decoding: page.session, as: UTF8.self),
-            task: String(decoding: page.task, as: UTF8.self), tab: String(decoding: page.tab, as: UTF8.self),
-            request: request.map { String(format: "%02x", $0) }.joined())
+        let session = String(decoding: page.session, as: UTF8.self)
+        let task = String(decoding: page.task, as: UTF8.self)
+        let tab = String(decoding: page.tab, as: UTF8.self)
+        let digest = request.map { String(format: "%02x", $0) }.joined()
+        #if VAPOR_PRIVATE_TAB_CONTROL
+        return try TabWatchMacOffer(receiver: process, session: session, task: task, tab: tab, request: digest,
+                                    allowTapAndScroll: actions)
+        #else
+        guard !actions else { throw TabLinkError.unauthorized }
+        return try TabWatchMacOffer(receiver: process, session: session, task: task, tab: tab, request: digest)
+        #endif
     }
 
     func wait() async throws -> (BrowserWatchFocus.Receiver, BrowserWatchOffer) {
         guard phase == .selected, let process else { throw TabLinkError.expired }
         phase = .opening
         do {
-            let offer = try await Self.open(page, for: process)
+            #if VAPOR_PRIVATE_TAB_CONTROL
+            let actions = allowTapAndScroll
+            #else
+            let actions = false
+            #endif
+            let offer = try await Self.open(page, for: process, actions: actions)
             defer { offer.close(); listener = nil }
             guard phase == .opening, !Task.isCancelled else { throw TabLinkError.expired }
             listener = offer

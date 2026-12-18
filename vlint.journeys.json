@@ -480,6 +480,38 @@
         "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
       ]
     },
+    "choose-watch-access": {
+      "title": "Choose how Vapor can use one tab on this Mac",
+      "start": "An offscreen 560-point Browser window presents the private review for a synthetic origin. Requires full Xcode. No connection or device approval is made.",
+      "steps": [
+        {
+          "action": "Open the review and try the tap and scroll option immediately.",
+          "expect": "The origin, both time limits and the warning about changing the site are visible. Neither option accepts the early click. Cancel dismisses the review.",
+          "image": "watch-permission-pending.png"
+        },
+        {
+          "action": "Reopen the review and choose watching only after both buttons become available.",
+          "expect": "Both choices have equal size. Neither is the default. The sheet returns permission to watch only.",
+          "image": "watch-permission-choices.png"
+        },
+        {
+          "action": "Start a new review for board.example and choose taps and scrolling.",
+          "expect": "The new origin is visible. A click from the earlier review cannot grant access. Only this sheet accepts the second choice.",
+          "image": "watch-permission-new-tab.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "WorkflowPromptTests/testChooseHowVaporUsesOneTab"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/BrowserWatchChoice.swift",
+        "Sources/VaporBrowserUI/PhoneSharing.swift",
+        "Sources/VaporBrowserUI/WorkflowPrompt.swift",
+        "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
+      ]
+    },
     "read-long-handoff": {
       "title": "Read a long instruction as the window shrinks",
       "start": "An offscreen handoff includes a multi-line instruction. Requires full Xcode.",

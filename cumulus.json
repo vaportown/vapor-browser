@@ -699,6 +699,7 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/review-usage-notice/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/navigate-compact-suggestions/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/stop-watching-a-tab/run", "equals": ["bash", "scripts/replay-handoff.sh", "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/choose-watch-access/run", "equals": ["bash", "scripts/replay-handoff.sh", "WorkflowPromptTests/testChooseHowVaporUsesOneTab"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/read-long-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/open-handoff-link/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/recover-passkey/run", "equals": ["bash", "scripts/replay-handoff.sh"]},

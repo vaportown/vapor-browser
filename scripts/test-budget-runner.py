@@ -66,6 +66,8 @@ HISTORY_UI = {
 # URLs, each simulated site has a separate origin, and the picker owns its
 # files. Keep provider readback off the element picker's critical path.
 FIXTURE_UI = {
+    # The tab permission fixture owns its sheet and checkpoints.
+    UI + '.WorkflowPromptTests/testChooseHowVaporUsesOneTab',
     # Both choosers own their windows and test keys. Run them separately
     # from history scrolling and the phone cancellation checkpoints.
     UI + '.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices',

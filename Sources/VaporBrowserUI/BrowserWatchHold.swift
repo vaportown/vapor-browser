@@ -90,6 +90,15 @@ final class BrowserWatchHold {
     private let read: () async throws -> CGImage
     private var disconnect: (() -> Void)?
     private var ended = false
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    private var approval: TabInteractionHost?
+
+    func install(_ decision: TabInteractionHost) throws {
+        guard valid(), approval == nil, disconnect == nil, selection.viewer.device == .mac
+        else { throw TabLinkError.unauthorized }
+        approval = decision
+    }
+    #endif
 
     init(selection: BrowserWatchOffer.Selection, origin: String,
          current: @escaping () -> Bool, stop: @escaping () -> Void,
@@ -121,6 +130,9 @@ final class BrowserWatchHold {
         ended = true
         let close = disconnect
         disconnect = nil
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        approval = nil
+        #endif
         close?()
     }
 
@@ -151,6 +163,12 @@ final class BrowserWatchHold {
                 publisher.close()
                 throw TabLinkError.expired
             }
+            #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+            if let approval {
+                try publisher.allowTapAndScroll(approval)
+                self.approval = nil
+            }
+            #endif
             disconnect = { publisher.close() }
             return publisher
         } catch {

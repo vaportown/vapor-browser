@@ -60,6 +60,16 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
         channel.receive(id: id, value: value, replyHandler: replyHandler)
     }
 
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    func beginInteraction(_ sender: WKWebView, key: String, origin: String,
+                          validate: () throws -> Void) async throws -> Bool {
+        try await channel.beginInteraction(key: key, origin: origin) {
+            try validate()
+            guard sender === view else { throw TabLinkError.unavailable }
+        }
+    }
+    #endif
+
     func begin(_ sender: WKWebView, key: String, origin: String, localWatch: Bool = false,
                validate: () throws -> Void) async throws -> Bool {
         try await channel.begin(key: key, origin: origin, localWatch: localWatch) {
@@ -79,7 +89,13 @@ final class PhoneDocumentChannel {
     private var timeout: Task<Void, Never>?
     static let inputLifetime: TimeInterval = 0.75
     private var inputDispatched = false
-    private var watchOnly = false
+    private enum Mode: String {
+        case phone = "begin", watch = "watch"
+        #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+        case interactive = "interact"
+        #endif
+    }
+    private var mode = Mode.watch
     private var release: (() -> Void)?
 
     func connected(_ reply: @escaping Reply) {
@@ -159,6 +175,16 @@ final class PhoneDocumentChannel {
     }
 
     func begin(key: String, origin: String, localWatch: Bool = false, validate: () throws -> Void) async throws -> Bool {
+        try await open(key: key, origin: origin, mode: localWatch ? .watch : .phone, validate: validate)
+    }
+
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    func beginInteraction(key: String, origin: String, validate: () throws -> Void) async throws -> Bool {
+        try await open(key: key, origin: origin, mode: .interactive, validate: validate)
+    }
+    #endif
+
+    private func open(key: String, origin: String, mode: Mode, validate: () throws -> Void) async throws -> Bool {
         // The document-end message or a preceding stop can be one IPC turn behind the load.
         let deadline = ContinuousClock.now.advanced(by: .seconds(1))
         while session == nil && next == nil && ContinuousClock.now < deadline {
@@ -167,14 +193,44 @@ final class PhoneDocumentChannel {
         try validate()
         guard session == nil, next != nil else { throw TabLinkError.unavailable }
         session = key
-        watchOnly = localWatch
-        return try await dispatch(localWatch ? "watch" : "begin", key: key, arguments: ["origin": origin]) == "ok"
+        self.mode = mode
+        return try await dispatch(mode.rawValue, key: key, arguments: ["origin": origin]) == "ok"
     }
 
     func call(_ operation: String, key: String, arguments: [String: Any] = [:]) async throws -> String {
-        guard !watchOnly || operation == "stamp" else { throw TabLinkError.unauthorized }
+        guard mode == .phone || operation == "stamp" else { throw TabLinkError.unauthorized }
         return try await dispatch(operation, key: key, arguments: arguments)
     }
+
+    #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
+    /// An interactive page also refuses generic calls. Only these two
+    /// checked, fixed-point cases may consume its current document stamp.
+    func act(_ action: TabInteractionAction, key: String, expected: String,
+             by deadline: ContinuousClock.Instant) async throws {
+        let now = ContinuousClock.now
+        guard mode == .interactive, key == session, expected.hasPrefix(key + "/"), deadline > now,
+              deadline <= now + .milliseconds(750) else { throw TabLinkError.unauthorized }
+        let duration = (deadline - now).components
+        let ms = duration.attoseconds / 1_000_000_000_000_000
+        guard ms > 0 else { throw TabLinkError.expired }
+        let expiry = Date().timeIntervalSince1970 * 1000 + Double(ms)
+        var arguments: [String: Any] = ["expected": expected, "expiry": expiry]
+        switch action {
+        case .tap(let x, let y):
+            guard x < 10_000, y < 10_000 else { throw TabLinkError.invalid }
+            arguments["x"] = Double(x) / 10_000
+            arguments["y"] = Double(y) / 10_000
+            arguments["scroll"] = 0.0
+        case .scroll(let step):
+            guard (-1000...1000).contains(step), step != 0 else { throw TabLinkError.invalid }
+            arguments["x"] = 0.0
+            arguments["y"] = 0.0
+            arguments["scroll"] = Double(step) / 1000
+        }
+        guard .now < deadline, try await dispatch("apply", key: key, arguments: arguments) == "ok",
+              key == session, .now < deadline else { throw TabLinkError.expired }
+    }
+    #endif
 
     private func dispatch(_ operation: String, key: String, arguments: [String: Any]) async throws -> String {
         try Task.checkCancellation()
