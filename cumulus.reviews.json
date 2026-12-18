@@ -61,9 +61,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "In 0.11.1, StoreIdTests, LoginHandoffTests, the ledger and dispatcher tests, and the CLI login fixture passed. Work with and without outer spaces shared a UUIDv5 result. Staging differed. The second of two isolated WebKit tabs received the fresh ref, click, and hide request. Both open paths use the ledger and the same persistent or ephemeral store selection.",
-    "fingerprint": "82ca6801d170d33a2ecebe4f2c8fcb5f6eea5e7db16fc96748323eb1451df671"
+    "date": "2026-12-18",
+    "evidence": "Vapor Browser 0.13.7 build 67. WebKitEngine now sets only applicationNameForUserAgent on each tab's WKWebViewConfiguration, from the installed Safari version. The profile store selection is unchanged: each normalized profile still maps to its UUIDv5 persistent store, and ephemeral tabs keep a nonpersistent store. BrowserUserAgentTests and LifecycleTests passed, and a private daemon loaded web.whatsapp.com with the Version/27.2 Safari/605.1.15 suffix in a persistent profile.",
+    "fingerprint": "5881e42a9e55c952d01665bdc9e45cde814c11d21ae004116a69f1ee7000febb"
   },
   "browser.review": {
     "assessment": "supported",
