@@ -51,7 +51,18 @@ enum NativeTestApplication {
         guard canOrderOffscreen() else { return }
         controller.window.animationBehavior = .none
         controller.addressField.isAutomaticTextCompletionEnabled = false
+        // AppKit also reuses an NSTextView for edits. Configure that
+        // window's editor before it can request spelling candidates.
+        guard let editor = controller.window.fieldEditor(true, for: controller.addressField) as? NSTextView
+        else { return XCTFail("Expected the address field's native editor") }
+        editor.isContinuousSpellCheckingEnabled = false
+        editor.isGrammarCheckingEnabled = false
+        editor.isAutomaticSpellingCorrectionEnabled = false
+        editor.isAutomaticTextCompletionEnabled = false
         controller.show()
+        XCTAssertFalse(editor.isAutomaticTextCompletionEnabled)
+        XCTAssertFalse(editor.isContinuousSpellCheckingEnabled)
+        XCTAssertFalse(editor.isAutomaticSpellingCorrectionEnabled)
     }
 }
 

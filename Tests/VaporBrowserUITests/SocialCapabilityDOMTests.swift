@@ -357,12 +357,15 @@ final class SocialCapabilityDOMTests: XCTestCase {
         let markup = """
             <div role="navigation"><div><a role="button" aria-label="Profile" href="/@ada">Ada</a></div></div>
             <div role="dialog"><button aria-label="Create poll">Poll</button><button aria-label="Schedule">Schedule</button>
-            <div id="editor" role="textbox" aria-label="What's on your mind?" contenteditable="true" class="ProseMirror"><p><br class="ProseMirror-trailingBreak"></p></div>
+            <div id="editor" role="textbox" aria-label="What's on your mind?" contenteditable="true"
+                 spellcheck="false" autocorrect="off" class="ProseMirror"><p><br class="ProseMirror-trailingBreak"></p></div>
             <button>Post</button></div>
             """
         for text in ["Approved note", "First line\nSecond line", "One  two", "One\n\nTwo", "\nFirst\n", "Hello, 世界 🎵"] {
             let params = ["viewer": "ada", "text": text]
             try await load(page, origin: "https://substack.com", path: "/", html: markup)
+            let spelling = try await page.evaluateJavaScript("document.querySelector('#editor').spellcheck")
+            XCTAssertEqual(spelling as? Bool, false)
             try await check(true, create, 4, on: page, params: params)
             try await check(true, create, 5, on: page, params: params)
             try await check(false, create, 5, on: page, params: params, before: """
