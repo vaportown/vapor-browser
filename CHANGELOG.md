@@ -4,7 +4,7 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## 0.13.1
 
-- Site operations wait for requests started by a page action before advancing. If the site replies with a rate limit, Browser honors the pause and leaves the next button alone.
+- Browser waits for same-site fetch and XHR requests it sees during a site operation’s page action. If the site replies with a rate limit, Browser honors the pause and leaves the next button alone.
 
 ## 0.13.0
 
