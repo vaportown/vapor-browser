@@ -907,6 +907,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         await history.waitForIndex()
         let first = try await history.readFeed(.results("Route"), source: nil, depth: 0, continuation: nil, revision: nil)
         XCTAssertEqual(first.entries.count, size)
+        XCTAssertTrue(first.more)
+        let textOnly = await model.queries
+        XCTAssertEqual(textOnly, 0)
         await model.onNextQuery {
             do {
                 try await history.recordVisit(session: session, id: "latest", url: url,

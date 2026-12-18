@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.2
+
+- History can show the first page of matching visits without waiting for the local sentence model. When title, URL, and session matches fall short, Browser also looks for related pages.
+
 ## 0.13.1
 
 - Browser waits for same-site fetch and XHR requests it sees during a site operation’s page action. If the site replies with a rate limit, Browser honors the pause and leaves the next button alone.
