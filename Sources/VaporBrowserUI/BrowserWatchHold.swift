@@ -76,6 +76,7 @@ struct BrowserWatchOffer {
     let current: () -> Selection?
     let accepted: (BrowserWatchHold) throws -> Void
     let stopped: () -> Void
+    var stopMessage: (() -> String?)?
 }
 
 /// One approved main document. A new document at the same URL, or returning
@@ -93,6 +94,12 @@ final class BrowserWatchHold {
     private let read: () async throws -> CGImage
     private var disconnect: (() -> Void)?
     private var ended = false
+    #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+    private weak var phoneOwner: AnyObject?
+    #if VAPOR_PRIVATE_TAB_CONTROL && canImport(VaporWatchTransport)
+    private var phoneApproval: AnyObject?
+    #endif
+    #endif
     #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
     private var approval: TabInteractionHost?
 
@@ -135,6 +142,9 @@ final class BrowserWatchHold {
         disconnect = nil
         #if VAPOR_PRIVATE_TAB_CONTROL && VAPOR_BROWSER_PRIVATE_WATCH && canImport(VaporWatchTransport)
         approval = nil
+        #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+        phoneApproval = nil
+        #endif
         #endif
         close?()
     }
@@ -142,7 +152,7 @@ final class BrowserWatchHold {
     #if canImport(VaporWatchTransport)
     /// Only the authenticated transport may request a picture. It must
     /// validate the signed receipt for the preceding picture first.
-    func publish(transferring fd: Int32, sign: @escaping (Data) throws -> Data,
+    func publish(transferring fd: Int32, sign: @escaping @Sendable (Data) throws -> Data,
                  encode: @escaping @MainActor (CGImage) async throws -> Data) throws -> TabWatchPublisher {
         guard valid(), disconnect == nil else {
             if fd >= 0 { Darwin.close(fd) }
@@ -186,9 +196,73 @@ final class BrowserWatchHold {
 
 #if os(macOS) && compiler(>=6.2) && canImport(VaporWatchTransport) && VAPOR_BROWSER_PRIVATE_WATCH
 extension BrowserWatchHold {
+    #if VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport)
+    #if VAPOR_PRIVATE_TAB_CONTROL
+    var phoneInputApproved: Bool { phoneApproval != nil }
+
+    @available(macOS 26, *)
+    func installPhone(current: @escaping @MainActor () -> Bool, captureID: @escaping @MainActor () -> UUID?,
+                      apply: @escaping @MainActor (TabInteractionAction, UUID, ContinuousClock.Instant) async throws -> Void) throws {
+        guard valid(), phoneApproval == nil, disconnect == nil, selection.viewer.device == .iPhone
+        else { throw TabLinkError.unauthorized }
+        phoneApproval = TabWatchPairedApproval(id: id, peer: selection.viewer.peer, handoff: selection.page.handoff,
+            document: document, origin: origin, current: current, captureID: captureID,
+            apply: { [weak self] action, stamp, until in
+                guard let self, valid(), let owner = phoneOwner as? BrowserWatchPhone,
+                      owner.selection == selection, current(), .now < until else { throw TabLinkError.expired }
+                try await owner.validate()
+                guard valid(), phoneOwner === owner, owner.sourceCurrent, current(), .now < until, captureID() == stamp
+                else { throw TabLinkError.expired }
+                try await apply(action, stamp, until)
+            })
+    }
+    #endif
+
+    @available(macOS 26, *)
+    func attachPhone(_ owner: BrowserWatchPhone) throws {
+        guard selection.viewer.device == .iPhone, selection == owner.selection, disconnect == nil, valid()
+        else { throw TabLinkError.unauthorized }
+        phoneOwner = owner
+        disconnect = { [weak owner] in owner?.close() }
+    }
+
+    @available(macOS 26, *)
+    func servePhone(_ owner: BrowserWatchPhone, sender: TabWatchPairedSender,
+                    sign: @escaping TabWatchPairedHost.Sign, encoder: TabWatchEncoder) async throws {
+        guard phoneOwner === owner, owner.sourceCurrent, valid(), sender.live else { throw TabLinkError.expired }
+        #if VAPOR_PRIVATE_TAB_CONTROL
+        let decision = phoneApproval as? TabWatchPairedApproval
+        phoneApproval = nil
+        if sender.requestedTapAndScroll {
+            guard let decision else { throw TabLinkError.unauthorized }
+            try sender.approveTapAndScroll(decision)
+        }
+        #endif
+        let page = selection.page
+        let permitted: @MainActor @Sendable () -> Bool = { [weak self, weak sender, weak owner] in
+            guard let self, let owner, phoneOwner === owner, owner.sourceCurrent, sender?.live == true else { return false }
+            return valid()
+        }
+        try await sender.publish(id: id, peer: selection.viewer.peer, handoff: page.handoff, session: page.session,
+            task: page.task, tab: page.tab, profile: page.profile, document: document, origin: origin,
+            current: permitted, sign: sign, picture: { [weak self, weak owner] in
+                guard let self, let owner, permitted() else { throw TabLinkError.expired }
+                try await owner.validate()
+                guard permitted() else { throw TabLinkError.expired }
+                let image = try await read()
+                try await owner.validate()
+                guard permitted() else { throw TabLinkError.expired }
+                let data = try await encoder.encode(image, current: permitted)
+                try await owner.validate()
+                guard permitted() else { throw TabLinkError.expired }
+                return data
+            }, stopped: { [weak self, id] in self?.hangUp(id) })
+    }
+    #endif
+
     /// The signaling owner retains the stream. Only after its opening is
     /// complete may the encoder read the sealed connection's live status.
-    func serve(transferring fd: Int32, peer: TabPeer, visit: UUID, sign: @escaping (Data) throws -> Data,
+    func serve(transferring fd: Int32, peer: TabPeer, visit: UUID, sign: @escaping @Sendable (Data) throws -> Data,
                live: @escaping @Sendable () -> Bool, encoder: TabWatchEncoder) async throws {
         try await TabWatchClient.serve(transferring: fd, peer: peer, visit: visit,
             current: { [weak self] in self?.valid() == true }) { udp in
