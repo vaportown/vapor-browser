@@ -1,0 +1,48 @@
+{
+  "allowedOrigins": [
+    "https://web.telegram.org"
+  ],
+  "archetype": "social.dm.inbox.read",
+  "entryPathTemplate": "/a/",
+  "id": "telegram.dm.inbox.read@1",
+  "parameters": [
+    {
+      "defaultValue": false,
+      "name": "unreadOnly",
+      "required": false,
+      "summary": "Return only chats with unread messages, unread mentions, or a manual unread mark.",
+      "type": "boolean"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum chats to return, from 1 to 100.",
+      "type": "integer"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "nextCursor from a previous call, such as o:20:777000001, to read further down the chat list. A reordered list asks for a fresh read.",
+      "type": "string"
+    }
+  ],
+  "rung2DomExtractorJS": "const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst visible = el => Boolean(el) && el.getClientRects().length > 0 && !el.closest('[hidden], [aria-hidden=\"true\"]') && getComputedStyle(el).visibility !== 'hidden';\n// A tab in front of the person would show the preview over their work, and a focused page marks reactions read.\nconst inFront = () => document.hasFocus() || document.visibilityState === 'visible';\nconst viewerId = () => {\n  try {\n    const id = JSON.parse(localStorage.getItem('user_auth') || 'null')?.id;\n    return /^\\d{1,20}$/.test(String(id ?? '')) ? String(id) : null;\n  } catch (_) { return null; }\n};\nconst authForms = '#auth-phone-number-form, #auth-qr-form, #auth-code-form, #auth-password-form, #auth-registration-form';\n// The passcode lock screen shows a password field outside the sign-in forms.\nconst locked = () => Array.from(document.querySelectorAll('#sign-in-password')).some(el => visible(el) && !el.closest(authForms));\nconst mainList = () => Array.from(document.querySelectorAll('#LeftColumn-main .ChatFolders .chat-list')).find(visible) ?? null;\n// Read only the All chats list. Folders, the archive and search show other chats.\nconst listView = list => {\n  if (Array.from(document.querySelectorAll('#LeftColumn .ArchivedChats')).some(visible)) return 'archive';\n  if (Array.from(document.querySelectorAll('#LeftColumn .LeftSearch')).some(visible)) return 'search';\n  if (!list) return 'other';\n  const folders = list.closest('.ChatFolders');\n  const sidebar = Boolean(document.querySelector('#Main.folders-sidebar-visible')) || folders.classList.contains('ChatFolders--tabs-sidebar-shown');\n  const tabs = Array.from(folders.querySelectorAll('.TabList .Tab')).filter(visible);\n  if (!sidebar && tabs.length < 2) return 'chats';\n  // Folder tabs carry no folder id. Only All chats shows the Archived chats row; its default title is a fallback.\n  if (list.querySelector('.ListItem.chat-item-archive')) return 'chats';\n  const active = tabs.find(tab => tab.classList.contains('Tab--active'));\n  const title = active?.querySelector('.Tab_inner')?.cloneNode(true);\n  title?.querySelectorAll('.badge, .blocked, .platform').forEach(node => node.remove());\n  if (!sidebar && /^all chats$/i.test(clean(title?.innerText ?? title?.textContent, 40))) return 'chats';\n  return 'folder';\n};\nconst scrollList = async (list, top) => {\n  list.scrollTop = top;\n  list.dispatchEvent(new Event('scroll'));\n};\nconst waitForList = async deadline => {\n  let seen = 0;\n  while (Date.now() < deadline) {\n    if (Array.from(document.querySelectorAll(authForms)).some(visible)) return { availability: 'needs_sign_in' };\n    if (locked()) return { availability: 'locked' };\n    const list = mainList();\n    if (list && list.querySelector('.ListItem.Chat')) return { list };\n    // An account without chats shows an empty list. Give the first rows a few seconds to arrive.\n    if (list) {\n      seen = seen || Date.now();\n      if (Date.now() - seen > 4000) return { list };\n    }\n    const view = listView(null);\n    if (view === 'archive' || view === 'search') return { availability: 'other_view', view };\n    await sleep(250);\n  }\n  return { availability: 'loading' };\n};\nconst deadline = Date.now() + 20000;\nconst scope = { origin: location.origin, pathname: location.pathname, viewerId: viewerId() };\nif (inFront()) return { ...scope, availability: 'busy', focused: true };\nconst ready = await waitForList(deadline);\nif (!ready.list) return { ...scope, ...ready };\nconst list = ready.list;\nconst view = listView(list);\nif (view !== 'chats') return { ...scope, availability: 'other_view', view };\nconst match = String(params?.cursor ?? '').match(/^o:(\\d{1,3}):(-?\\d{1,20})$/);\nconst offset = match ? Number(match[1]) : 0;\nconst maxItems = Math.min(100, Math.max(1, Math.floor(Number(params?.maxItems ?? 20)) || 20));\nconst unreadOnly = params?.unreadOnly === true;\nconst wanted = Math.min(offset + maxItems + 1, 400);\nconst rowsByHref = new Map();\nconst collect = () => {\n  for (const row of Array.from(list.querySelectorAll('.ListItem.Chat')).slice(0, 600)) {\n    const href = row.querySelector('a.ListItem-button')?.getAttribute('href') ?? '';\n    if (row.classList.contains('chat-item-archive') || rowsByHref.has(href)) continue;\n    const top = Number.parseFloat(row.style.top);\n    const badge = row.querySelector('.chat-badge-transition');\n    const status = row.querySelector('.LastMessageMeta .MessageOutgoingStatus');\n    const last = row.querySelector('.subtitle .last-message');\n    const draft = Boolean(last?.querySelector('.draft'));\n    rowsByHref.set(href, {\n      href: clean(href, 64), top: Number.isFinite(top) ? top : null,\n      kind: row.classList.contains('private') ? 'private' : row.classList.contains('group') ? 'group' : null,\n      forum: row.classList.contains('forum'), community: row.classList.contains('community'),\n      title: clean(row.querySelector('.info .title .fullName')?.innerText, 200),\n      muted: Boolean(row.querySelector('.info-row .icon-muted')),\n      timeLabel: clean(row.querySelector('.LastMessageMeta .time')?.innerText, 40) || null,\n      outgoing: status ? clean(status.dataset.status, 16) || 'unknown' : null,\n      draft,\n      sender: last && !draft ? clean(last.querySelector('.sender-name')?.innerText, 100) || null : null,\n      summary: last && !draft ? clean(last.querySelector('.last-message-summary')?.innerText, 600) || null : null,\n      badge: badge ? {\n        text: clean(badge.innerText, 16),\n        icons: Array.from(badge.querySelectorAll('.icon')).map(icon => Array.from(icon.classList).find(name => name.startsWith('icon-') && name !== 'icon') ?? '').slice(0, 6)\n      } : null\n    });\n  }\n};\nconst unread = row => Boolean(row.badge) && (/^\\d/.test(row.badge.text) || row.badge.icons.includes('icon-mention') || (!row.badge.text && !row.badge.icons.length));\nconst enough = () => (unreadOnly ? Array.from(rowsByHref.values()).filter(unread).length : rowsByHref.size) >= wanted;\nconst startTop = list.scrollTop;\nlet atEnd = false;\nlet stalls = 0;\nlet interrupted = false;\ntry {\n  if (list.scrollTop !== 0) {\n    await beforePageAction();\n    await scrollList(list, 0);\n    await sleep(400);\n  }\n  collect();\n  if (!rowsByHref.size && !list.querySelector('.ListItem.Chat')) atEnd = true;\n  for (let step = 0; !atEnd && step < 30 && !enough() && Date.now() < deadline; step++) {\n    if (inFront()) { interrupted = true; break; }\n    const before = rowsByHref.size;\n    const height = list.scrollHeight;\n    await beforePageAction();\n    await scrollList(list, Math.min(list.scrollTop + list.clientHeight, list.scrollHeight));\n    for (let wait = 0; wait < 8 && Date.now() < deadline; wait++) {\n      await sleep(200);\n      collect();\n      if (rowsByHref.size > before || list.scrollHeight > height) break;\n    }\n    const bottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 2;\n    if (rowsByHref.size === before && list.scrollHeight === height && bottom) {\n      stalls += 1;\n      if (stalls >= 2) { atEnd = true; break; }\n    } else {\n      stalls = 0;\n    }\n  }\n} finally {\n  await scrollList(list, startTop);\n}\nif (interrupted) return { ...scope, availability: 'busy', focused: true };\nreturn {\n  ...scope, availability: 'available', focused: false, view,\n  rows: Array.from(rowsByHref.values()).slice(0, 400), atEnd\n};",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "#LeftColumn .chat-list .ListItem.Chat, #auth-phone-number-form, #auth-qr-form, #auth-code-form, #auth-password-form, #auth-registration-form",
+        "matchIndex": "0"
+      },
+      "settleMs": 800,
+      "timeoutMs": 15000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutSelector": "#auth-phone-number-form, #auth-qr-form, #auth-code-form, #auth-password-form, #auth-registration-form"
+  },
+  "summary": "List Telegram Web chats in the All chats list with the latest message preview, unread count, and mute state, without opening a chat or marking anything read. It stops when the Telegram tab is in front of the person."
+}

@@ -1,0 +1,1677 @@
+[
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 6,
+      "hasMore": false,
+      "items": [
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": false,
+            "messageId": null,
+            "readByRecipient": null,
+            "sender": "Ada Lovelace",
+            "text": "Are the compiler notes ready?",
+            "threadId": "777000001"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": null,
+          "threadId": "777000001",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "unread": true,
+          "unreadCount": 2,
+          "url": "https://web.telegram.org/a/#777000001"
+        },
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": true,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": false,
+            "messageId": null,
+            "readByRecipient": null,
+            "sender": "Grace",
+            "text": "Photo, See the diagram",
+            "threadId": "-4000000001"
+          },
+          "mentioned": true,
+          "muted": false,
+          "participants": [],
+          "peerType": "chat",
+          "pinned": null,
+          "threadId": "-4000000001",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "unread": true,
+          "unreadCount": null,
+          "url": "https://web.telegram.org/a/#-4000000001"
+        },
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": null,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": false,
+            "messageId": null,
+            "readByRecipient": null,
+            "sender": null,
+            "text": "Version 2.1 is out.",
+            "threadId": "-1001000000001"
+          },
+          "mentioned": false,
+          "muted": true,
+          "participants": [],
+          "peerType": "channel",
+          "pinned": null,
+          "threadId": "-1001000000001",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "unread": true,
+          "unreadCount": null,
+          "url": "https://web.telegram.org/a/#-1001000000001"
+        },
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": true,
+            "messageId": null,
+            "readByRecipient": true,
+            "sender": null,
+            "text": "Thanks, merged.",
+            "threadId": "777000002"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": false,
+          "threadId": "777000002",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "unread": false,
+          "unreadCount": 0,
+          "url": "https://web.telegram.org/a/#777000002"
+        },
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": true,
+            "messageId": null,
+            "readByRecipient": false,
+            "sender": null,
+            "text": "Sent the patch.",
+            "threadId": "777000003"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": null,
+          "threadId": "777000003",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "unread": true,
+          "unreadCount": null,
+          "url": "https://web.telegram.org/a/#777000003"
+        },
+        {
+          "hasDraft": true,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": true,
+          "threadId": "777000004",
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "unread": false,
+          "unreadCount": 0,
+          "url": "https://web.telegram.org/a/#777000004"
+        }
+      ],
+      "nextCursor": null,
+      "note": "Read from the Telegram Web All chats list in a background tab. Message ids and exact times are not shown there: timeLabel is the list's own label, such as 14:05, Mon or Dec 12. hasMore is null when the list may continue but did not load in time. Cursors hold a position and the chat before it, so a reordered list asks for a fresh read. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "source": "page",
+      "unreadOnly": false,
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "dom_chat_list_in_list_order",
+    "params": {},
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": false,
+            "messageId": null,
+            "readByRecipient": null,
+            "sender": "Ada Lovelace",
+            "text": "Are the compiler notes ready?",
+            "threadId": "777000001"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": null,
+          "threadId": "777000001",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "unread": true,
+          "unreadCount": 2,
+          "url": "https://web.telegram.org/a/#777000001"
+        }
+      ],
+      "nextCursor": "o:1:777000001",
+      "note": "Read from the Telegram Web All chats list in a background tab. Message ids and exact times are not shown there: timeLabel is the list's own label, such as 14:05, Mon or Dec 12. hasMore is null when the list may continue but did not load in time. Cursors hold a position and the chat before it, so a reordered list asks for a fresh read. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "source": "page",
+      "unreadOnly": true,
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "unread_only_with_max_items_pages",
+    "params": {
+      "maxItems": 1,
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": true,
+      "items": [
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": null,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": false,
+            "messageId": null,
+            "readByRecipient": null,
+            "sender": null,
+            "text": "Version 2.1 is out.",
+            "threadId": "-1001000000001"
+          },
+          "mentioned": false,
+          "muted": true,
+          "participants": [],
+          "peerType": "channel",
+          "pinned": null,
+          "threadId": "-1001000000001",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "unread": true,
+          "unreadCount": null,
+          "url": "https://web.telegram.org/a/#-1001000000001"
+        },
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": true,
+            "messageId": null,
+            "readByRecipient": true,
+            "sender": null,
+            "text": "Thanks, merged.",
+            "threadId": "777000002"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": false,
+          "threadId": "777000002",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "unread": false,
+          "unreadCount": 0,
+          "url": "https://web.telegram.org/a/#777000002"
+        }
+      ],
+      "nextCursor": "o:4:777000002",
+      "note": "Read from the Telegram Web All chats list in a background tab. Message ids and exact times are not shown there: timeLabel is the list's own label, such as 14:05, Mon or Dec 12. hasMore is null when the list may continue but did not load in time. Cursors hold a position and the chat before it, so a reordered list asks for a fresh read. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "source": "page",
+      "unreadOnly": false,
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "cursor_reads_next_page",
+    "params": {
+      "cursor": "o:2:-4000000001",
+      "maxItems": 2
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Telegram chat list changed since the last page. Read again without a cursor."
+    },
+    "mode": "project_dom",
+    "name": "cursor_after_list_reordered",
+    "params": {
+      "cursor": "o:2:777000002"
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": null,
+      "items": [
+        {
+          "hasDraft": false,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": {
+            "deliveredAtMs": null,
+            "isFromViewer": true,
+            "messageId": null,
+            "readByRecipient": false,
+            "sender": null,
+            "text": "Sent the patch.",
+            "threadId": "777000003"
+          },
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": null,
+          "threadId": "777000003",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "unread": true,
+          "unreadCount": null,
+          "url": "https://web.telegram.org/a/#777000003"
+        },
+        {
+          "hasDraft": true,
+          "isForum": false,
+          "isGroup": false,
+          "lastActivityMs": null,
+          "lastMessage": null,
+          "mentioned": false,
+          "muted": false,
+          "participants": [],
+          "peerType": "user",
+          "pinned": true,
+          "threadId": "777000004",
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "unread": false,
+          "unreadCount": 0,
+          "url": "https://web.telegram.org/a/#777000004"
+        }
+      ],
+      "nextCursor": "o:6:777000004",
+      "note": "Read from the Telegram Web All chats list in a background tab. Message ids and exact times are not shown there: timeLabel is the list's own label, such as 14:05, Mon or Dec 12. hasMore is null when the list may continue but did not load in time. Cursors hold a position and the chat before it, so a reordered list asks for a fresh read. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "source": "page",
+      "unreadOnly": false,
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "last_page_before_list_end_is_unknown",
+    "params": {
+      "cursor": "o:4:777000002",
+      "maxItems": 5
+    },
+    "rawPayload": {
+      "atEnd": false,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "nextCursor": null,
+      "note": "Read from the Telegram Web All chats list in a background tab. Message ids and exact times are not shown there: timeLabel is the list's own label, such as 14:05, Mon or Dec 12. hasMore is null when the list may continue but did not load in time. Cursors hold a position and the chat before it, so a reordered list asks for a fresh read. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "source": "page",
+      "unreadOnly": false,
+      "viewerId": "777000000"
+    },
+    "mode": "project_dom",
+    "name": "empty_chat_list",
+    "params": {},
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {},
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "locked"
+    },
+    "mode": "project_dom",
+    "name": "passcode_locked",
+    "params": {},
+    "rawPayload": {
+      "availability": "locked",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Telegram tab is in front of the person. Retry when it is in the background."
+    },
+    "mode": "project_dom",
+    "name": "tab_in_front_of_person",
+    "params": {},
+    "rawPayload": {
+      "availability": "busy",
+      "focused": true,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Telegram shows a chat folder. Select All chats and retry."
+    },
+    "mode": "project_dom",
+    "name": "folder_selected",
+    "params": {},
+    "rawPayload": {
+      "availability": "other_view",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "view": "folder"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Telegram to load the chat list."
+    },
+    "mode": "project_dom",
+    "name": "still_loading",
+    "params": {},
+    "rawPayload": {
+      "availability": "loading",
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Telegram Web chat list at web.telegram.org/a/."
+    },
+    "mode": "project_dom",
+    "name": "wrong_origin",
+    "params": {},
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org.example",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Telegram chat list format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_private_row_with_group_id",
+    "params": {},
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Telegram chat list format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_unrecognized_badge",
+    "params": {},
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "new"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use a cursor returned by telegram.dm.inbox.read@1."
+    },
+    "mode": "project_dom",
+    "name": "cursor_at_read_cap",
+    "params": {
+      "cursor": "o:400:777000001"
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use a cursor returned by telegram.dm.inbox.read@1."
+    },
+    "mode": "project_dom",
+    "name": "positional_cursor_without_chat",
+    "params": {
+      "cursor": "o:20"
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 100 chats."
+    },
+    "mode": "project_dom",
+    "name": "invalid_max_items",
+    "params": {
+      "maxItems": 0
+    },
+    "rawPayload": {
+      "atEnd": true,
+      "availability": "available",
+      "focused": false,
+      "origin": "https://web.telegram.org",
+      "pathname": "/a/",
+      "rows": [
+        {
+          "badge": {
+            "icons": [],
+            "text": "1.2K"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-1001000000001",
+          "kind": "group",
+          "muted": true,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Version 2.1 is out.",
+          "timeLabel": "Mon",
+          "title": "Release Notes",
+          "top": 144
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": "2"
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000001",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": "Are the compiler notes ready?",
+          "timeLabel": "14:05",
+          "title": "Ada Lovelace",
+          "top": 0
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-mention"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#-4000000001",
+          "kind": "group",
+          "muted": false,
+          "outgoing": null,
+          "sender": "Grace",
+          "summary": "Photo, See the diagram",
+          "timeLabel": "13:40",
+          "title": "Compiler Club",
+          "top": 72
+        },
+        {
+          "badge": null,
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000002",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "read",
+          "sender": null,
+          "summary": "Thanks, merged.",
+          "timeLabel": "Sun",
+          "title": "Grace Hopper",
+          "top": 216
+        },
+        {
+          "badge": {
+            "icons": [],
+            "text": ""
+          },
+          "community": false,
+          "draft": false,
+          "forum": false,
+          "href": "#777000003",
+          "kind": "private",
+          "muted": false,
+          "outgoing": "succeeded",
+          "sender": null,
+          "summary": "Sent the patch.",
+          "timeLabel": "Dec 10",
+          "title": "Linus Example",
+          "top": 288
+        },
+        {
+          "badge": {
+            "icons": [
+              "icon-pin-filled"
+            ],
+            "text": ""
+          },
+          "community": false,
+          "draft": true,
+          "forum": false,
+          "href": "#777000004",
+          "kind": "private",
+          "muted": false,
+          "outgoing": null,
+          "sender": null,
+          "summary": null,
+          "timeLabel": "Nov 2",
+          "title": "Example Bot",
+          "top": 360
+        }
+      ],
+      "view": "chats",
+      "viewerId": "777000000"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Telegram Web chat list at web.telegram.org/a/."
+    },
+    "mode": "project_network",
+    "name": "network_mode_rejected",
+    "params": {},
+    "rawPayload": [
+      {
+        "body": {
+          "chats": []
+        }
+      }
+    ]
+  }
+]
