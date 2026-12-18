@@ -44,7 +44,7 @@ struct HTTPResponse: Sendable {
         return HTTPResponse(statusCode: status, reasonPhrase: reason, contentType: "application/json; charset=utf-8", body: data)
     }
 
-    func serialize() -> Data {
+    func header() -> Data {
         var head = "HTTP/1.1 \(statusCode) \(reasonPhrase)\r\n"
         head += "Content-Type: \(contentType)\r\n"
         head += "Content-Length: \(body.count)\r\n"
@@ -63,7 +63,11 @@ struct HTTPResponse: Sendable {
         }
         head += "Connection: close\r\n"
         head += "\r\n"
-        var data = Data(head.utf8)
+        return Data(head.utf8)
+    }
+
+    func serialize() -> Data {
+        var data = header()
         data.append(body)
         return data
     }
@@ -416,17 +420,26 @@ final class VaporHttpServer: @unchecked Sendable {
     }
 
     private func sendResponse(_ response: HTTPResponse, on connection: NWConnection) {
-        let payload = response.serialize()
         let sent = SendState()
         queue.asyncAfter(deadline: .now() + Self.sendTimeout) { [weak connection] in
             // The peer stopped reading: give the slot back.
             guard !sent.done else { return }
             connection?.cancel()
         }
-        connection.send(content: payload, completion: .contentProcessed { _ in
+        let done = NWConnection.SendCompletion.contentProcessed { _ in
             sent.done = true
             connection.cancel()
-        })
+        }
+        // For large replies, send both parts together without copying the body
+        // into the header buffer. Close only after the final part is processed.
+        if response.body.count < 64 * 1024 {
+            connection.send(content: response.serialize(), completion: done)
+        } else {
+            connection.batch {
+                connection.send(content: response.header(), isComplete: false, completion: .contentProcessed { _ in })
+                connection.send(content: response.body, completion: done)
+            }
+        }
     }
 
     // MARK: - Admission
