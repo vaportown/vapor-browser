@@ -56,14 +56,16 @@ WINDOW_UI = {
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
-    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
+    # The two public sites share the address fixture's nonpersistent store.
+    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
 }
 # Run each Watch sheet in a separate worker. Their approval timers
 # would otherwise delay one another even when the host is idle.
-# Simulated public pages and the workflow document share a nonpersistent store.
+# Session browsing and the workflow document can reuse a nonpersistent
+# store. The search continuation has its own history and no WebKit page.
 SESSION_UI = {
     UI + '.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar',
-    UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
     UI + '.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab',
     UI + '.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument',
 }
@@ -80,10 +82,10 @@ PHONE_REVIEW_UI = {
     UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
 }
-# These history fixtures own separate directories. The destination
-# sheet uses its own window and checkpoints.
+# The chooser uses in-memory records and a separate sheet. It has
+# no credentials or checkpoints in common with the destination review.
 HISTORY_UI = {
-    UI + '.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking',
+    UI + '.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex',
     UI + '.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace',
     UI + '.WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab',
 }
