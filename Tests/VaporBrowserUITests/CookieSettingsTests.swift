@@ -111,6 +111,8 @@ final class CookieSettingsTests: XCTestCase {
     }
 
     func testInspectCancelThenRemoveFromOnlyOneStore() async throws {
+        // This can be the first window in a fresh XCTest process.
+        NativeTestApplication.start()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let observations = CookieObservations(directory: dir)

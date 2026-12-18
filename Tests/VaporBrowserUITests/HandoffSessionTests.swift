@@ -31,6 +31,14 @@ enum NativeTestApplication {
     }()
     static func start() { _ = launched }
 
+    static func canOrderOffscreen(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard NSApplication.shared.activationPolicy() == .prohibited else {
+            XCTFail("Start the offscreen test application before ordering a window", file: file, line: line)
+            return false
+        }
+        return true
+    }
+
     // These simulated HTML pages write no website data. Each window keeps
     // its own web view and script handlers, but WebKit can reuse one network
     // process per XCTest shard. Profile, cookie and credential tests need
@@ -40,6 +48,7 @@ enum NativeTestApplication {
     // Keep the machine's spelling service out of the fixture. Selection,
     // app-provided suggestions, and the native field editor stay enabled.
     static func show(_ controller: DesktopBrowserWindowController) {
+        guard canOrderOffscreen() else { return }
         controller.window.animationBehavior = .none
         controller.addressField.isAutomaticTextCompletionEnabled = false
         controller.show()
@@ -54,6 +63,7 @@ final class HandoffTestWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     func showOffscreen() {
+        guard NativeTestApplication.canOrderOffscreen() else { return }
         if let footer = contentView?.subviews.compactMap({ $0 as? HandoffFooterView }).first {
             for field: NSTextField in [footer.messageLabel, footer.noticeLabel, footer.linkField] {
                 field.isAutomaticTextCompletionEnabled = false
