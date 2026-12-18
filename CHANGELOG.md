@@ -2,9 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.6
+## 0.13.8
 
 - Read direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.inbox.read@1`, `bluesky.dm.thread.read@1`, `instagram.dm.inbox.read@1`, `instagram.dm.thread.read@1`, `reddit.dm.inbox.read@1`, and `reddit.dm.thread.read@1`. Inbox reads filter by tab and unread state. Bluesky and Reddit reads leave conversations unread. Reading an Instagram conversation marks it seen.
+
+## 0.13.6
+
+- Browser returns large screenshots to automation tools faster and uses less memory to send them.
 
 ## 0.13.5
 
