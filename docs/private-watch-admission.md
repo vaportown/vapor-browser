@@ -34,7 +34,7 @@ The executable may call the three reviewed encoder symbols and export the four W
 
 ### Expand the picture and return to its window
 
-Use Apple commit `f52175fceb83baa0be8d177283ffc4ca3bcf1a99` or its reviewed integration. The test uses the panel’s actual viewport and checks the 52 transport source files against the pin above during paired qualification. Use an Apple silicon Mac on macOS 26 with full Xcode. From the Browser root, set absolute paths to the Apple checkout and the SDK and supply the independent archive and header hashes.
+Use Apple commit `64a322f1691e4dec3d2c4090040ef74421b5c4fb` or its reviewed integration. The test uses the panel’s actual viewport and checks the 52 transport source files against the pin above during paired qualification. Use an Apple silicon Mac on macOS 26 with full Xcode. From the Browser root, set absolute paths to the Apple checkout and the SDK and supply the independent archive and header hashes.
 
 ```bash
 export VAPOR_WATCH_APPLE="$(cd ../vapor-mac && pwd -P)"
