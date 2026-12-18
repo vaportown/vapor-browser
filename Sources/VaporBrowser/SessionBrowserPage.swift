@@ -155,7 +155,7 @@ extension WebKitEngine {
 
     /// Focus an outstanding request, including while the phone has the
     /// tab. Foregrounding does not release the hold or grant page access.
-    // spec[ref view.browser.expand]
+    // spec[impl view.browser.expand]
     public func focusSessionRequest(link: BrowserSessionLink, requestId: String) async throws {
         guard let handle = SessionBrowserNeed.focusTarget(in: tabs.values, link: link, requestId: requestId,
                                                          current: { $0.sessionNeed }) else { throw Self.contextChanged }

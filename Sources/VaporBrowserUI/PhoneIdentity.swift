@@ -78,5 +78,42 @@ struct PhoneIdentity {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw TabLinkError.unavailable }
     }
+
+    #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+    /// The Watch action cannot enroll a phone or create a replacement key.
+    /// Verify the same stored item on either side of a device signature.
+    private static func existingWatchPair() throws -> Record {
+        try Task.checkCancellation()
+        var query = query
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data
+        else { throw TabLinkError.unauthorized }
+        return try JSONDecoder().decode(Record.self, from: data)
+    }
+
+    @concurrent static func watchPair() async throws -> (Self, BrowserWatchPhone.Credential) {
+        guard SecureEnclave.isAvailable else { throw Failure.secureEnclaveUnavailable }
+        let record = try existingWatchPair()
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: record.keyReference,
+                                                            authenticationContext: context)
+        guard key.publicKey.x963Representation == record.peer.hostPublicKey else { throw TabLinkError.unauthorized }
+        let check: @Sendable () throws -> Void = {
+            let latest = try existingWatchPair()
+            guard latest.peer == record.peer, latest.keyReference == record.keyReference
+            else { throw TabLinkError.unauthorized }
+        }
+        let credential = BrowserWatchPhone.Credential(peer: record.peer, check: check, sign: { proof in
+            try check()
+            let signature = try key.signature(for: proof.statement).derRepresentation
+            try check()
+            return signature
+        })
+        return (Self(key: key, peer: record.peer), credential)
+    }
+    #endif
 }
 #endif

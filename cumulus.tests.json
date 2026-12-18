@@ -257,6 +257,20 @@
         "browser.cli-mcp"
       ]
     },
+    "journeys.expanded-watch-input": {
+      "path": "scripts/check-private-paired-watch.sh",
+      "before": "WatchPaired{Action,Expansion}Tests.swift",
+      "after": "WatchPairedActionTests.swift",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.expanded-watch": {
+      "path": "Tests/VaporBrowserRemoteViewTests/vlint.journeys.json",
+      "before": "\"--journey\"",
+      "after": "\"--view-only\"",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
     "journeys.assertion": {
       "path": "scripts/test-budget-runner.py",
       "before": "if images['missing'] or images['unmapped']:",
@@ -375,6 +389,20 @@
       "path": "vlint.journeys.json",
       "before": "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff",
       "after": "HandoffLayoutTests/testLongInstructionWrapsInsteadOfTruncating",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.watch-destination-command": {
+      "path": "vlint.journeys.json",
+      "before": "WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab",
+      "after": "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.phone-permission-command": {
+      "path": "vlint.journeys.json",
+      "before": "WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab",
+      "after": "WorkflowPromptTests/testChooseHowVaporUsesOneTab",
       "expect": ["browser.journeys"],
       "expectBroken": ["browser.journeys"]
     },

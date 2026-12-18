@@ -26,8 +26,8 @@
   "browser.journeys": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "In Browser 0.13.5, vlint 0.9.2 mapped 22 journeys, six replay commands, 104 steps, and 71 distinct images. All six commands passed and every checkpoint name matched the map. Seven tests and a separate enrolled Mission on an isolated 0.7.69 host candidate exercised pinning, conflicts, manual unpin and pass expiry. A headless handoff test checked exact window selection and refused superseded and ambiguous requests before activation.",
-    "fingerprint": "a888fb3716cb2a39e2b2ea4a3edb5c3fb2fda2badefdfae285daba8e7410e5e4"
+    "evidence": "On Browser 0.13.5, vlint 0.9.2 replayed all 24 ordinary journeys in eight commands. All 77 named images appeared. Only the cookie timestamps changed. A separate private map ran all 14 paired cases on loopback. A tap at 62.5% of the panned view reached 75% across the held document exactly once. Closing withdrew the picture and the panel request selected only the original Browser window. Duplicate and superseded requests selected nothing. The private codec passed ten view-only cases and fourteen with separate input approval. The signed pair and physical phone require separate checks.",
+    "fingerprint": "2370787d5402d263c30ccc72f364f442ecc850e4fcba3460779955c0323b391b"
   },
   "browser.mcp-config": {
     "assessment": "supported",

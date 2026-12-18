@@ -10,12 +10,15 @@ cd "$ROOT_DIR"
 
 python3 scripts/check-tab-link.py
 python3 scripts/test-private-watch-codec.py
+python3 scripts/test-staged-watch.py
 
 python3 - <<'PY'
-import pathlib, re, sys
+import pathlib, re, runpy, sys
 
 root = pathlib.Path(".")
-errors = []
+# Run the same source scan before pushing and in the Linux scope job.
+# Package and binary checks still run on both macOS builds.
+errors = runpy.run_path("scripts/check-remote-view-fence.py")["source_errors"](root)
 
 for wf in sorted(root.glob(".github/workflows/*.y*ml")):
     text = wf.read_text(encoding="utf-8")

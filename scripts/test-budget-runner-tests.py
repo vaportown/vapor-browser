@@ -24,15 +24,15 @@ def log(case, state='passed', count=1):
 class BudgetRunnerTests(unittest.TestCase):
     def test_every_journey_has_one_reviewed_command(self):
         root = Path(__file__).resolve().parents[1]
-        manifest = 'vlint.journeys.json'
-        journeys = json.loads((root/manifest).read_text())['journeys']
         registry = json.loads((root/'cumulus.json').read_text())
         sources = registry['claims']['browser.journeys']['sources']
-        commands = [source['pointer'] for source in sources if source['path'] == manifest]
-        self.assertCountEqual(commands, [f'/journeys/{key}/run' for key in journeys])
-        # Cumulus checks the value at each pointer against the actual command.
-        for source in sources:
-            if source['path'] == manifest:
+        for manifest in ('vlint.journeys.json', 'Tests/VaporBrowserRemoteViewTests/vlint.journeys.json'):
+            journeys = json.loads((root/manifest).read_text())['journeys']
+            commands = [source for source in sources if source['path'] == manifest]
+            self.assertCountEqual([source['pointer'] for source in commands],
+                                  [f'/journeys/{key}/run' for key in journeys])
+            # Cumulus checks the value at each pointer against the actual command.
+            for source in commands:
                 self.assertIn('equals', source)
 
     def test_each_native_run_requires_fresh_checkpoints(self):
@@ -151,7 +151,7 @@ class BudgetRunnerTests(unittest.TestCase):
                           runner.OPERATION_CORE | runner.HISTORY_CORE)
                 capability = [f'{suite}/testFixture' for suite in suites]
                 (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.FAULT_SIMULATION,
-                                                          runner.LEDGER_SIMULATION, *ui, view]))
+                                                          runner.LEDGER_SIMULATION, runner.REPAIR_PROJECTION, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
@@ -354,34 +354,36 @@ class BudgetRunnerTests(unittest.TestCase):
         reviews = sorted(runner.PHONE_REVIEW_UI)
         self.assertEqual(len(reviews), 8)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPhonePasskeyRoundTrip', reviews)
-        self.assertEqual(len(handoffs), 15)
+        self.assertEqual(len(handoffs), 19)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testClosingLinkEntryLeavesTheHandoffActiveAndRestoresShortcuts', handoffs)
-        self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow', windows)
+        self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testOpenLinkLoadsAPastedSignInLinkInTheSameWindow', handoffs)
         self.assertNotIn('VaporBrowserUITests.HandoffLayoutTests/testVerificationPageAndHandoffControlsRemainUsable', handoffs)
-        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever', sessions)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetWithoutAnOfferSurfaceSettlesInsteadOfWaitingForever', handoffs)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalPasskeyRequiresSelectionAndApprovalAndStopsAtHandoffEnd', reviews)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testBackButtonAndClearNoticeStayWithinBoundsAtMinimumWidth', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyNoticeKeepsTheAgentInstructionVisible', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testPasskeyOfferKeepsReturnAndPhoneSharingSeparate', handoffs)
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testVeryLongInstructionTakesTheArrangementThatShowsItWhole', handoffs)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', fixtures)
-        self.assertEqual(len(independent), 14)
+        self.assertEqual(len(independent), 15)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone', handoffs)
-        self.assertEqual(len(windows), 4)
-        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', sessions)
+        self.assertEqual(len(windows), 3)
+        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', independent)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testReturnResolvesEveryWaiterAndKeepsTheActualWindow', handoffs)
         self.assertEqual(len(history), 3)
-        self.assertEqual(len(sessions), 6)
+        self.assertEqual(len(sessions), 4)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowVaporUsesOneTab', handoffs)
+        self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseWhereToWatchBeforeReviewingTheTab', history)
+        self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowAPairedPhoneUsesOneTab', sessions)
         self.assertEqual(len(fixtures), 5)
         self.assertIn('VaporBrowserUITests.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals', fixtures)
         self.assertIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', fixtures)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking', history)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSearchContinuationSeesAnArrivalDuringRanking', sessions)
         self.assertIn('VaporBrowserUITests.CookieSettingsTests/testContinuousCookieRowsAndRestoration', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', reviews)
-        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex', windows)
+        self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testChooserOffersEachPasskeyAndReturnsTheCallersIndex', history)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn', windows)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testDelegatedSignInUsesOnlyTheAuthorizedFrameAndBindsBothOrigins', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves', reviews)
@@ -398,13 +400,13 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 1)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', sessions)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', history)
-        self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', sessions)
+        self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', windows)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
         self.assertNotIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', independent)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', sessions)
-        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', history)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testCompactSuggestionsKeepTheKeyboardSelectionVisible', handoffs)
+        self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testHistorySuggestionsArriveBeforeTheModelAndKeepTheSelection', handoffs)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery', reviews)
         self.assertIn('VaporBrowserUITests.WorkflowDocumentTests/testWebKitDemonstrationCompilesAndReplaysInTheSameDocument', sessions)
         self.assertEqual(sum('.PageConditionTests/' in case for case in independent), 5)
@@ -433,26 +435,29 @@ class BudgetRunnerTests(unittest.TestCase):
                 runner.partition(runner.UI, [case for case in cases if case != required])
 
     def test_large_thread_projection_does_not_compete_with_bulk_fixture_grading(self):
-        # All three cases start QuickJS workers. The grader also fans out across cores.
+        # All four cases start QuickJS workers. The grader also fans out across cores.
         grade = 'VaporBrowserCoreTests.BuiltInCapabilitiesTests/testEveryStarterPackagePassesOfflineFixtureGrading'
         thread = 'VaporBrowserCoreTests.RedditCapabilityTests/testLargeThreadsStopAtACompleteCommentWithinTheOutputLimit'
         groups = (runner.LEDGER_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
                   runner.OPERATION_CORE | runner.HISTORY_CORE)
         hidden = 'VaporBrowserCoreTests.ProviderFixtureCoverageTests/testConflictingPageIdentityAndHiddenContentCannotReturnRows'
-        cases = [CORE, runner.FAULT_SIMULATION, runner.LEDGER_SIMULATION, grade, thread, hidden,
+        repair = 'VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest'
+        cases = [CORE, runner.FAULT_SIMULATION, runner.LEDGER_SIMULATION, grade, thread, hidden, repair,
                  *[f'{s}/testOther' for s in sorted(groups)]]
         shards = runner.partition('VaporBrowserCoreTests', cases)
-        self.assertEqual(sum(grade in shard and thread in shard and hidden in shard for shard in shards), 1)
+        self.assertEqual(sum({grade, thread, hidden, repair}.issubset(shard) for shard in shards), 1)
 
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
-            'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
+            'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
             'RedditCapabilityTests', 'McpDispatcherTests',
         )]
+        catalog.append('VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest')
         suites = ['SiteCapabilityTests']
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
-        setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome']
+        setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome',
+                 'VaporBrowserCoreTests.CapabilityRepairTests/testPrivatePackage']
         operations = [f'VaporBrowserCoreTests.{suite}/testDatabase' for suite in (
             'OperationAdmissionTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
         )]

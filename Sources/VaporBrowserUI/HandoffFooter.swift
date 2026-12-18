@@ -179,7 +179,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         openLinkButton.keyEquivalentModifierMask = [.command]
         openLinkButton.toolTip = "Open a link in this window, such as a sign-in link from an email (⌘L)"
         phoneButton.toolTip = "Pair your iPhone or share this tab"
+        #if VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
+        watchButton.toolTip = "Choose this Mac or your paired iPhone to watch in Vapor"
+        #else
         watchButton.toolTip = "Watch this tab in Vapor on this Mac"
+        #endif
         passkeyButton.toolTip = "Review the site’s sign-in request and choose a passkey."
 
         cancelButton = BrowserActionButton(title: "Cancel")
