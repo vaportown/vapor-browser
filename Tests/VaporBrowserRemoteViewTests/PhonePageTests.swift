@@ -6,7 +6,7 @@
 import AppKit
 import CryptoKit
 import VaporBrowserCore
-import VaporTabLink
+@testable import VaporTabLink
 import WebKit
 import XCTest
 @testable import VaporBrowserUI
@@ -53,11 +53,11 @@ final class PhonePageTests: ProbeTestCase {
         }
     }
 
-    @MainActor private func button(in view: NSView?) -> NSButton? {
+    @MainActor private func button(in view: NSView?, title: String = "Share tab") -> NSButton? {
         guard let view else { return nil }
-        if let button = view as? NSButton, button.title == "Share tab" { return button }
+        if let button = view as? NSButton, button.title == title { return button }
         for child in view.subviews {
-            if let result = button(in: child) { return result }
+            if let result = button(in: child, title: title) { return result }
         }
         return nil
     }
@@ -231,6 +231,153 @@ final class PhonePageTests: ProbeTestCase {
         XCTAssertNil(session.result)
         XCTAssertNil(window.attachedSheet)
         XCTAssertFalse(footer.doneButton.isHidden)
+    }
+
+    /// spec[ref view.browser.embedded] spec[ref view.remote.biometric-presence+2]
+    @MainActor func testWatchRequiresLocalApprovalAndStopsOnTheSameURLReplacement() async throws {
+        guard #available(macOS 26, *) else { throw XCTSkip("Requires macOS 26") }
+        ProbeApplication.start()
+        let window = FixtureWindow(contentRect: NSRect(x: 40, y: 40, width: 560, height: 388),
+                                   styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let document = PhonePageBridge()
+        document.install(in: configuration.userContentController)
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        let url = try XCTUnwrap(URL(string: "https://site.example/weekly"))
+        let footer = installHandoffContentView(in: window, webView: view, profile: "fixture",
+                                              initialMessage: "Check the weekly report.", initialURL: url)
+        let session = HandoffSession(window: window, footer: footer) { status in
+            HandoffResult(status: status, tabId: "fixture", url: url.absoluteString, title: "")
+        }
+        defer {
+            PhoneSharing.withdraw(from: window)
+            document.uninstall(from: configuration.userContentController)
+            session.tearDown()
+            window.orderOut(nil)
+            window.close()
+        }
+        window.center()
+        window.orderFrontRegardless()
+        let page = "<body>Weekly report</body>"
+        view.loadSimulatedRequest(URLRequest(url: url), responseHTML: page)
+        try await until(view, "isolated HTTPS document") {
+            !view.isLoading && document.documentID(in: view) != nil && window.occlusionState.contains(.visible)
+        }
+        let owner = P256.Signing.PrivateKey()
+        let peer = try TabPeer(context: TabContext(ownerID: "owner", hostID: "home", hostDeviceID: "mac", deviceID: "ios"),
+                               hostPublicKey: owner.publicKey.x963Representation,
+                               viewerPublicKey: P256.Signing.PrivateKey().publicKey.x963Representation)
+        let host = try TabHost(hostPublicKey: peer.hostPublicKey, peer: peer) {
+            try owner.signature(for: $0).derRepresentation
+        }
+        let handoff = UUID()
+        let viewer = BrowserWatchViewer(peer: peer, device: .iPhone)
+        let selection = try BrowserWatchOffer.Selection(viewer: viewer, visit: UUID(), handoff: handoff, document: UUID(),
+                                                       session: "session", task: "task", tab: "fixture", profile: "fixture")
+        var current: BrowserWatchOffer.Selection? = selection
+        var local: BrowserWatchDocument? = nil
+        var holds: [BrowserWatchHold] = []
+        var stops = 0
+        var held = false
+        let request = BrowserWatchOffer(selection: selection, current: { current },
+                                       accepted: { holds.append($0) }, stopped: { stops += 1 })
+        var saved = BrowserWatchViewer(peer: peer, device: .mac)
+        let services = PhoneServices(registration: {
+            .init(host: host, save: { _ in XCTFail("Unexpected enrollment") }, watchViewer: saved)
+        }, forget: { XCTFail("Unexpected removal") }, listen: { _ in
+            XCTFail("A watch opened a phone control listener")
+            throw TabLinkError.invalid
+        }, watch: request)
+        footer.onPhone = { [weak session, weak footer] in
+            guard let session, let footer else { return }
+            if held { PhoneSharing.withdraw(from: window); return }
+            PhoneSharing.present(handoff: handoff, window: window, view: view, document: document, footer: footer,
+                                  matches: { session.isActive }, hold: { held = $0 },
+                                  complete: { XCTFail("Watching returned the tab to the agent") },
+                                  owner: { local }, services: services)
+        }
+        let originalKey = NSApplication.shared.keyWindow
+        func review() async throws -> NSButton {
+            footer.phoneButton.performClick(nil)
+            try await until(view, "local watch review") {
+                self.button(in: window.attachedSheet?.contentView, title: "Allow watching")?.isEnabled == true
+            }
+            XCTAssertTrue(held)
+            XCTAssertFalse(PhoneSharing.isOffering(handoff, in: window))
+            let allow = try XCTUnwrap(button(in: window.attachedSheet?.contentView, title: "Allow watching"))
+            XCTAssertTrue(allow.keyEquivalent.isEmpty)
+            return allow
+        }
+        footer.phoneButton.performClick(nil)
+        XCTAssertNil(window.attachedSheet)
+        XCTAssertFalse(held)
+        XCTAssertTrue(holds.isEmpty)
+        XCTAssertEqual(stops, 1)
+        local = selection.page
+        footer.phoneButton.performClick(nil)
+        try await until(view, "different paired device refused") { stops == 2 && !held }
+        XCTAssertNil(window.attachedSheet)
+        XCTAssertTrue(holds.isEmpty)
+        saved = viewer
+        stops = 0
+        let first = try await review()
+        XCTAssertTrue(holds.isEmpty)
+        first.performClick(nil)
+        try await until(view, "approved watch") { holds.count == 1 }
+        let one = holds[0]
+        XCTAssertEqual(one.origin, "https://site.example")
+        XCTAssertEqual(one.document, selection.document)
+        var refused = 0
+        var competing = services
+        competing.watch = BrowserWatchOffer(selection: selection, current: { selection },
+            accepted: { _ in XCTFail("Replaced an active watch") }, stopped: { refused += 1 })
+        PhoneSharing.present(handoff: handoff, window: window, view: view, document: document, footer: footer,
+            matches: { true }, hold: { _ in XCTFail("Displaced the owner") }, complete: { XCTFail("Returned the tab") },
+            owner: { local }, services: competing)
+        XCTAssertEqual(refused, 1)
+        XCTAssertEqual(stops, 0)
+        XCTAssertTrue(one.valid())
+        XCTAssertTrue(PhoneSharing.isOffering(handoff, in: window))
+        XCTAssertTrue(footer.doneButton.isHidden)
+        XCTAssertFalse(footer.phoneButton.isHidden)
+        XCTAssertEqual(footer.phoneButton.keyEquivalent, "\u{1b}")
+        footer.phoneButton.performClick(nil)
+        try await until(view, "local stop") { !held }
+        XCTAssertFalse(one.valid())
+        XCTAssertEqual(stops, 1)
+        XCTAssertTrue(session.isActive)
+
+        let second = try await review()
+        second.performClick(nil)
+        try await until(view, "next approved watch") { holds.count == 2 }
+        let two = holds[1]
+        two.hangUp(one.id)
+        XCTAssertTrue(two.valid())
+        XCTAssertTrue(held)
+        view.loadSimulatedRequest(URLRequest(url: url), responseHTML: page)
+        try await until(view, "same URL reload stopped the original document") { !held && !view.isLoading }
+        XCTAssertFalse(two.valid())
+        XCTAssertEqual(stops, 2)
+        XCTAssertTrue(session.isActive)
+        XCTAssertNil(session.result)
+        XCTAssertTrue(NSApplication.shared.keyWindow === originalKey)
+
+        let third = try await review()
+        third.performClick(nil)
+        try await until(view, "approved before a history change") { holds.count == 3 }
+        _ = try await view.evaluateJavaScript("history.pushState({}, '', '/changed')")
+        try await until(view, "same origin history change stopped watching") { !held }
+        XCTAssertFalse(holds[2].valid())
+        XCTAssertEqual(stops, 3)
+
+        let stale = try await review()
+        current = nil
+        stale.performClick(nil)
+        try await until(view, "selection changed during review") { !held }
+        XCTAssertEqual(holds.count, 3)
+        XCTAssertEqual(stops, 4)
     }
 
     @MainActor func testSensitivePageAndUnsettledDocumentCannotReceiveInput() async throws {

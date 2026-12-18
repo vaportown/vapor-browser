@@ -14,6 +14,17 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let world = WKContentWorld.world(name: "town.vapor.browser.iphone")
     private let name = "vaporPhonePage"
     private weak var view: WKWebView?
+    private var generation: UUID?
+    var onReplacement: (() -> Void)?
+
+    func documentID(in sender: WKWebView) -> UUID? { sender === view ? generation : nil }
+
+    private func replace(_ sender: WKWebView?) {
+        view = sender
+        generation = sender == nil ? nil : UUID()
+        onReplacement?()
+    }
+
     let channel = PhoneDocumentChannel()
 
     package override init() { super.init() }
@@ -27,7 +38,7 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     package func uninstall(from controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: name, contentWorld: world)
-        view = nil
+        replace(nil)
         channel.disconnect()
     }
 
@@ -41,7 +52,7 @@ package final class PhonePageBridge: NSObject, WKScriptMessageHandlerWithReply {
         else { replyHandler(nil, nil); return }
 
         if id.isEmpty && value == "ready" {
-            view = sender
+            replace(sender)
             channel.connected(replyHandler)
             return
         }

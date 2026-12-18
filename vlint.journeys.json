@@ -427,6 +427,43 @@
         "Tests/VaporBrowserUITests/DesktopBrowserWindowTests.swift"
       ]
     },
+    "stop-watching-a-tab": {
+      "title": "Stop sharing a read-only tab from the Mac",
+      "start": "A synthetic handoff has an approved iPhone viewer. The window stays hidden. Requires full Xcode.",
+      "steps": [
+        {
+          "action": "Check the shared page at 1,100 points.",
+          "expect": "The footer identifies the origin and read-only access. Stop sharing replaces the handoff actions.",
+          "image": "footer-watch-1100.png"
+        },
+        {
+          "action": "Narrow the window to 560 points.",
+          "expect": "Stop sharing stays visible and owns the Escape shortcut.",
+          "image": "footer-watch-560.png"
+        },
+        {
+          "action": "Choose Stop sharing.",
+          "expect": "The read-only notice disappears. The original handoff actions return and Escape cancels the handoff.",
+          "image": "footer-watch-stopped-560.png"
+        },
+        {
+          "action": "Approve a separate view on a paired Mac and stop it.",
+          "expect": "The review and footer identify the Mac. The same Stop sharing action ends that visit.",
+          "image": "footer-watch-mac-560.png"
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-handoff.sh",
+        "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/BrowserWatchHold.swift",
+        "Sources/VaporBrowserUI/HandoffFooter.swift",
+        "Sources/VaporBrowserUI/PhoneSharing.swift",
+        "Tests/VaporBrowserUITests/HandoffLayoutTests.swift"
+      ]
+    },
     "read-long-handoff": {
       "title": "Read a long instruction as the window shrinks",
       "start": "An offscreen handoff includes a multi-line instruction. Requires full Xcode.",

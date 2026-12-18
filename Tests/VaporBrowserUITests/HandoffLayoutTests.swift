@@ -189,6 +189,79 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         }
     }
 
+    // spec[ref view.browser.embedded] spec[ref session.live.revocation]
+    @MainActor
+    func testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff() throws {
+        NativeTestApplication.start()
+        let window = HandoffTestWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 1100, height: 388),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 1100, height: 388))
+        let origin = "https://studio.example"
+        let footer = HandoffFooterView(profile: "fixture", initialMessage: "Review the weekly report.",
+                                       initialURL: URL(string: origin + "/report"))
+        content.addSubview(footer)
+        NSLayoutConstraint.activate([
+            footer.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+        ])
+        window.contentView = content
+        var stops = 0
+        footer.onPhone = { [weak footer] in
+            stops += 1
+            footer?.showPhoneStatus(nil)
+        }
+        footer.showPhoneStatus(BrowserWatchViewer.Device.iPhone.status(origin))
+        for width in [1100, 560] {
+            window.setContentSize(NSSize(width: width, height: 388))
+            content.layoutSubtreeIfNeeded()
+            XCTAssertFalse(window.isVisible)
+            XCTAssertFalse(footer.allowsNavigation)
+            XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on iPhone · https://studio.example")
+            XCTAssertFalse(footer.subtitleLabel.isHidden)
+            XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
+            XCTAssertEqual(footer.phoneButton.keyEquivalent, "\u{1b}")
+            XCTAssertFalse(footer.phoneButton.isHidden)
+            XCTAssertTrue(footer.cancelButton.isHidden)
+            XCTAssertTrue(footer.doneButton.isHidden)
+            XCTAssertTrue(footer.openLinkButton.isHidden)
+            assertActionsInside(footer)
+            assertTextFullyVisible(footer)
+            try captureFooter(footer, name: "footer-watch-\(width).png")
+        }
+        try activate(footer.phoneButton)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(stops, 1)
+        XCTAssertTrue(footer.allowsNavigation)
+        XCTAssertEqual(footer.phoneButton.title, "iPhone")
+        XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}")
+        XCTAssertFalse(footer.doneButton.isHidden)
+        XCTAssertFalse(footer.cancelButton.isHidden)
+        XCTAssertFalse(footer.subtitleLabel.stringValue.contains("Read-only"))
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        try captureFooter(footer, name: "footer-watch-stopped-560.png")
+
+        let mac = BrowserWatchViewer.Device.mac
+        XCTAssertEqual(mac.title, "Let your paired Mac watch?")
+        XCTAssertTrue(mac.detail(origin).contains("Your paired Mac can see " + origin))
+        XCTAssertFalse(mac.detail(origin).contains("iPhone"))
+        footer.showPhoneStatus(mac.status(origin))
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on Mac · https://studio.example")
+        XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
+        assertActionsInside(footer)
+        assertTextFullyVisible(footer)
+        try captureFooter(footer, name: "footer-watch-mac-560.png")
+        try activate(footer.phoneButton)
+        XCTAssertEqual(stops, 2)
+        XCTAssertTrue(footer.allowsNavigation)
+    }
+
     @MainActor
     func testLongInstructionWrapsInsteadOfTruncating() throws {
         _ = NSApplication.shared
