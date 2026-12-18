@@ -49,8 +49,16 @@ bounded 90 xcrun otool -l "$library/libvapor_app_core.a" | awk '
     }'
 cp "$host/crates/vapor-app-core/include/vapor_watch.h" "$work/"
 echo 'module VaporWatchTransport { header "vapor_watch.h" export * }' > "$work/module.modulemap"
+package=VaporWatchLab
+tab="$apple/Sources/VaporTabLink"
+if [[ "${VAPOR_WATCH_CODEC_TESTS:-0}" == 1 ]]; then
+    export NotificationTimeoutSeconds=3000
+    bounded 830 python3 scripts/check-private-watch-codec.py "$work" "$apple" "$library" "${VAPOR_WATCH_ACTION_TESTS:-0}"
+    package=connected
+    tab="$work/connected/Vendor/VaporTabLink"
+fi
 options=(-j 1 -swift-version 6 -sdk "$(xcrun --sdk macosx --show-sdk-path)"
-    -package-name VaporWatchLab -I "$work" -parse-as-library -enable-testing -warnings-as-errors)
+    -package-name "$package" -I "$work" -parse-as-library -enable-testing -warnings-as-errors)
 build_module() {
     local module="$1"
     shift
@@ -67,7 +75,11 @@ if [[ "${VAPOR_WATCH_ACTION_TESTS:-0}" == 1 ]]; then
     options+=(-D VAPOR_PRIVATE_TAB_CONTROL)
     ui+=(Sources/VaporBrowserUI/{PhoneOffer,PhonePicture,PhoneWebPage,PhonePageBridge,BrowserWatchFocus}.swift)
 fi
-build_module VaporTabLink "$apple"/Sources/VaporTabLink/*.swift
+if [[ "$package" == connected ]]; then
+    options+=(-I "$work/codec")
+    expected=$((expected + 1))
+fi
+build_module VaporTabLink "$tab"/*.swift
 build_module VaporUI "$apple"/Sources/VaporUI/{TabWatchPresentation,BrowserWatch,BrowserWatchSlot}.swift
 build_module VaporBrowserUI -D VAPOR_BROWSER_PRIVATE_WATCH "${ui[@]}"
 build_module VaporBrowserRemoteView -D VAPOR_REMOTE_VIEW_LAB \
@@ -80,11 +92,18 @@ link=(-target arm64-apple-macosx14.0 -D VAPOR_REMOTE_VIEW_LAB -D VAPOR_WATCH_PRI
     -lVaporUI -lVaporTabLink -lVaporMacCore -lVaporSpeechCore -lvapor_app_core)
 bounded 90 xcrun swiftc "${options[@]}" "${link[@]}" -D VAPOR_WATCH_VIEWER_PROCESS -module-name WatchViewer \
     -o "$work/private-watch-viewer" Tests/VaporBrowserRemoteViewTests/WatchProcessTests.swift
+if [[ "$package" == connected ]]; then link+=(-L "$bundle/Frameworks" -lVaporWatchCodec); fi
 bounded 90 xcrun swiftc "${options[@]}" "${link[@]}" \
     -module-name WatchDocumentTests -F "$developer/Library/Frameworks" -I "$developer/usr/lib" -L "$developer/usr/lib" \
     -Xlinker -rpath -Xlinker "$developer/usr/lib" -Xlinker -rpath -Xlinker "$developer/Library/Frameworks" \
     -emit-library -framework XCTest -lVaporBrowserUI -lVaporBrowserRemoteView \
     -o "$bundle/MacOS/WatchDocumentTests" Tests/VaporBrowserRemoteViewTests/{WatchDocumentTests,WatchProcessTests,WatchActionTests}.swift
+if [[ "$package" == connected ]]; then
+    cmp "$work/Contents/Frameworks/libVaporWatchCodec.dylib" "$bundle/Frameworks/libVaporWatchCodec.dylib"
+    bounded 25 xcrun otool -L "$bundle/MacOS/WatchDocumentTests" | awk '
+        /VaporWatchCodec/ { total++; if ($1 == "@loader_path/../Frameworks/libVaporWatchCodec.dylib") direct++ }
+        END { if (total != 1 || direct != 1) exit 1 }'
+fi
 python3 - "$bundle/Info.plist" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], 'wb') as info:

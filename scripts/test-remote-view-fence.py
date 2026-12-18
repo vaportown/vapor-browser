@@ -41,11 +41,11 @@ class FenceTests(unittest.TestCase):
             self.assertTrue(fence.package_errors(package))
 
     def test_private_watch_modules_and_defines_stay_out_of_products(self):
-        for name in ('VaporWatchCodec', 'VaporWatchTransport'):
+        for name in ('VaporWatchCodec', 'VaporWatchTransport', 'VaporWatchPairedTransport'):
             package = copy.deepcopy(PACKAGE)
             package['targets'].append({'name': name, 'type': 'binary'})
             self.assertTrue(any(name in e for e in fence.package_errors(package)))
-        for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL'):
+        for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL', 'VAPOR_PRIVATE_PAIRED_WATCH'):
             for kind in ({'define': {'_0': flag}}, {'unsafeFlags': {'_0': ['-D' + flag]}}):
                 package = copy.deepcopy(PACKAGE)
                 package['targets'][0]['settings'] = [{'tool': 'swift', 'kind': kind}]
@@ -53,8 +53,8 @@ class FenceTests(unittest.TestCase):
 
     def test_private_library_load_and_transport_fail_even_without_encoder_symbols(self):
         for marker in ('@rpath/libVaporWatchCodec.dylib', '@loader_path/../Frameworks/libVaporWatchCodec.dylib',
-                       'VaporWatchTransport',
-                       '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free'):
+                       'VaporWatchTransport', 'VaporWatchPairedTransport',
+                       '_vapor_watch_new', '_vapor_watch_step', '_vapor_watch_free', '_vapor_watch_paired_new'):
             root = self.tree({'app': marker})
             # A failed nm on synthetic data cannot count as a match.
             self.assertTrue(any('contains ' in e for e in fence.binary_errors(root / 'app')), marker)

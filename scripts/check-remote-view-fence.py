@@ -68,8 +68,8 @@ PRODUCT_SUFFIXES = ('.swift', '.c', '.h', '.m', '.mm', '.cpp', '.js', '.json', '
 # A separate encoder library leaves VideoToolbox symbols out of its caller.
 # Reject its load command and the private channel independently, even if the
 # library has not been copied into the bundle or Swift symbols were stripped.
-PRIVATE_WATCH_MARKERS = (b'VaporWatchCodec', b'VaporWatchTransport',
-                         b'_vapor_watch_new', b'_vapor_watch_step', b'_vapor_watch_free')
+PRIVATE_WATCH_MARKERS = (b'VaporWatchCodec', b'VaporWatchTransport', b'VaporWatchPairedTransport',
+                         b'_vapor_watch_new', b'_vapor_watch_step', b'_vapor_watch_free', b'_vapor_watch_paired_new')
 BINARY_MARKERS = (b'VaporBrowserRemoteView', b'RemoteViewInjector', b'SnapshotFrameSource', b'RemoteViewEncoder',
                   b'RemoteViewApplication', b'town.vapor.view', b'townVaporView',
                   # Selectors and functions of the capabilities above.
@@ -88,11 +88,11 @@ def package_errors(package):
     if TARGET not in targets:
         return [f'{TARGET} target is missing']
     for name, target in targets.items():
-        if name in ('VaporWatchCodec', 'VaporWatchTransport'):
+        if name in ('VaporWatchCodec', 'VaporWatchTransport', 'VaporWatchPairedTransport'):
             errors.append(f'{name} is private to the separate Watch checks')
         if target.get('type') != 'test':
             settings = json.dumps(target.get('settings', []))
-            for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL'):
+            for flag in ('VAPOR_BROWSER_PRIVATE_WATCH', 'VAPOR_PRIVATE_TAB_CONTROL', 'VAPOR_PRIVATE_PAIRED_WATCH'):
                 if flag in settings:
                     errors.append(f'{name} enables {flag} outside a test')
         deps = {next(iter(d.values()))[0] for d in target.get('dependencies', [])}

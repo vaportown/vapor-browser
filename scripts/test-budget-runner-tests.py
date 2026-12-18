@@ -142,10 +142,11 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                suites = (runner.INDEPENDENT_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
+                suites = (runner.LEDGER_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
                           runner.OPERATION_CORE | runner.HISTORY_CORE)
                 capability = [f'{suite}/testFixture' for suite in suites]
-                (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.LEDGER_SIMULATION, *ui, view]))
+                (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.FAULT_SIMULATION,
+                                                          runner.LEDGER_SIMULATION, *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
@@ -352,12 +353,14 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.HandoffLayoutTests/testVeryLongInstructionTakesTheArrangementThatShowsItWhole', sessions)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', fixtures)
         self.assertEqual(len(independent), 20)
-        self.assertEqual(len(windows), 7)
+        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone', windows)
+        self.assertEqual(len(windows), 8)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', sessions)
-        self.assertEqual(len(history), 5)
-        self.assertEqual(len(sessions), 8)
+        self.assertIn('VaporBrowserUITests.HandoffSessionTests/testReturnResolvesEveryWaiterAndKeepsTheActualWindow', history)
+        self.assertEqual(len(history), 6)
+        self.assertEqual(len(sessions), 9)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testChooseHowVaporUsesOneTab', fixtures)
-        self.assertEqual(len(fixtures), 7)
+        self.assertEqual(len(fixtures), 6)
         self.assertIn('VaporBrowserUITests.ProviderWriteReadbackTests/testWriteReadbackRejectsAmbiguousSignals', fixtures)
         self.assertIn('VaporBrowserUITests.SocialCapabilityDOMTests/testRedditStopsWhenTheViewerOrTargetChangesAfterConfirmation', fixtures)
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
@@ -381,7 +384,7 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 1)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', sessions)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testContinuousHistoryAndReturnToPlace', history)
-        self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', fixtures)
+        self.assertIn('VaporBrowserUITests.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs', sessions)
         self.assertEqual(sum('.SocialCapabilityDOMTests/' in case for case in independent), 6)
         self.assertNotIn('VaporBrowserUITests.PasskeyBridgeTests/testCancellingPhonePasskeyClosesSheetAndCancelsWorker', independent)
         self.assertEqual(sum('.SocialCapabilityDOMTests/testSubstack' in case for case in independent), 4)
@@ -417,35 +420,42 @@ class BudgetRunnerTests(unittest.TestCase):
                 runner.partition(runner.UI, incomplete)
 
     def test_large_thread_projection_does_not_compete_with_bulk_fixture_grading(self):
-        # Both cases start QuickJS workers. The grader also fans out across cores.
+        # All three cases start QuickJS workers. The grader also fans out across cores.
         grade = 'VaporBrowserCoreTests.BuiltInCapabilitiesTests/testEveryStarterPackagePassesOfflineFixtureGrading'
         thread = 'VaporBrowserCoreTests.RedditCapabilityTests/testLargeThreadsStopAtACompleteCommentWithinTheOutputLimit'
-        groups = (runner.INDEPENDENT_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
+        groups = (runner.LEDGER_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
                   runner.OPERATION_CORE | runner.HISTORY_CORE)
-        cases = [CORE, runner.LEDGER_SIMULATION, grade, thread, *[f'{s}/testOther' for s in sorted(groups)]]
+        hidden = 'VaporBrowserCoreTests.ProviderFixtureCoverageTests/testConflictingPageIdentityAndHiddenContentCannotReturnRows'
+        cases = [CORE, runner.FAULT_SIMULATION, runner.LEDGER_SIMULATION, grade, thread, hidden,
+                 *[f'{s}/testOther' for s in sorted(groups)]]
         shards = runner.partition('VaporBrowserCoreTests', cases)
-        self.assertEqual(sum(grade in shard and thread in shard for shard in shards), 1)
+        self.assertEqual(sum(grade in shard and thread in shard and hidden in shard for shard in shards), 1)
 
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
             'BuiltInCapabilitiesTests', 'CapabilityRepairTests', 'ProviderFixtureCoverageTests',
             'RedditCapabilityTests', 'McpDispatcherTests',
         )]
-        suites = ['SiteCapabilityTests', 'PublicSocialCapabilityTests']
+        suites = ['SiteCapabilityTests']
         capability = [f'VaporBrowserCoreTests.{suite}/testReadsOnlyItsPrivateFixture' for suite in suites]
         other = 'VaporBrowserCoreTests.SiteCapabilityTestsExtra/testFutureCase'
         setup = ['VaporBrowserCoreTests.AgentSetupTests/testPrivateHome']
         operations = [f'VaporBrowserCoreTests.{suite}/testDatabase' for suite in (
-            'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'EngramLedgerTests',
+            'OperationAdmissionTests', 'SubstackCapabilityTests', 'SocialWriteUncertaintyTests', 'CapabilityHealthTests', 'HTTPBodyReaderTests',
         )]
         history = [f'VaporBrowserCoreTests.{suite}/testPrivateHistory' for suite in (
-            'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests',
+            'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests',
         )]
         simulation = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
+        fault = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicFaultSimulationPreservesAllCapabilityInvariants'
+        ledger = 'VaporBrowserCoreTests.EngramLedgerTests/testOneHundredDeterministicWriteHistories'
         trace = 'VaporBrowserCoreTests.SimulationTests/testSimulationDeterminismAndTraceExport'
-        cases = [CORE, *capability, *setup, simulation, trace, *catalog, *operations, *history, other]
+        assigned = [*capability, fault, *setup, simulation, *catalog, *operations, *history, ledger]
+        cases = [CORE, *assigned, trace, other]
         shards = runner.partition('VaporBrowserCoreTests', cases)
-        self.assertEqual(shards, [[CORE, trace, other], capability, setup, catalog, operations, [*history, simulation]])
+        self.assertEqual(shards, [[CORE, trace, other], [fault], setup, catalog, operations,
+                                  [*capability, *history], [ledger, simulation]])
+        self.assertCountEqual(cases, sum(shards, []))
         results = [(self.shard_log(shard, True), 0) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
@@ -455,17 +465,16 @@ class BudgetRunnerTests(unittest.TestCase):
             self.assertFalse(runner.verified_shards(cases, shards, failed), index)
             failed[index] = (self.shard_log(shards[index][1:], True), 0)
             self.assertFalse(runner.verified_shards(cases, shards, failed), index)
-        for mandatory in [*capability, *setup, *catalog, *operations, *history, simulation]:
+        for mandatory in assigned:
             with self.assertRaises(ValueError, msg=mandatory):
                 runner.partition('VaporBrowserCoreTests', [case for case in cases if case != mandatory])
-        groups = ['INDEPENDENT_CORE', 'PRIVATE_CORE', 'CATALOG_CORE', 'OPERATION_CORE', 'HISTORY_CORE']
+        groups = ['LEDGER_CORE', 'PRIVATE_CORE', 'CATALOG_CORE', 'OPERATION_CORE', 'HISTORY_CORE']
         for index, name in enumerate(groups):
             for other in groups[:index]:
                 with patch.object(runner, name, getattr(runner, name) | getattr(runner, other)):
                     with self.assertRaisesRegex(ValueError, 'Overlapping'):
                         runner.partition('VaporBrowserCoreTests', cases)
-        for missing in ([*capability, *setup, *catalog, *operations, *history, simulation], [CORE], [CORE, *capability, simulation],
-                        [CORE, *capability, *setup, *catalog]):
+        for missing in (assigned, [CORE], [CORE, *capability, simulation], [CORE, *capability, *setup, *catalog]):
             with self.assertRaises(ValueError):
                 runner.partition('VaporBrowserCoreTests', missing)
         self.assertEqual(runner.partition('VaporBrowserRemoteViewTests', [VIEW]), [[VIEW]])

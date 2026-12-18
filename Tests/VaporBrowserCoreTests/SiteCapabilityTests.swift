@@ -7,8 +7,16 @@ import XCTest
 @testable import VaporBrowserCore
 
 final class SiteCapabilityTests: XCTestCase {
+    private static let hex = Array("0123456789abcdef".utf8)
+
     private func makeDigest(_ label: String) -> String {
-        SHA256.hash(data: Data(label.utf8)).map { String(format: "%02x", $0) }.joined()
+        var digits = [UInt8]()
+        digits.reserveCapacity(64)
+        for byte in SHA256.hash(data: Data(label.utf8)) {
+            digits.append(Self.hex[Int(byte >> 4)])
+            digits.append(Self.hex[Int(byte & 15)])
+        }
+        return String(decoding: digits, as: UTF8.self)
     }
 
     private func makeTemporaryWorkspace() throws -> URL {
@@ -1592,6 +1600,10 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertGreaterThan(totalWriteSettlements, 0)
         XCTAssertGreaterThan(totalFenceBlocks, 0)
         XCTAssertGreaterThan(totalSubjectMismatches, 0)
+        // Keep every seeded history on one database, including recovery
+        // of plans written by earlier subjects. Guard the deterministic mix.
+        XCTAssertEqual([totalReadDegradations, totalWriteSettlements, totalFenceBlocks, totalSubjectMismatches],
+                       [23, 4, 1, 3])
     }
 
     func testPostPromptClockExpiryAndCrossOriginTapFilteringFailClosed() async throws {
