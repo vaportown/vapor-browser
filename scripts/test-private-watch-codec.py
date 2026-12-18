@@ -4,10 +4,13 @@
 """Reject substitution of a private codec and any change to its reviewed boundary."""
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
+import signal
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 spec = importlib.util.spec_from_file_location('codec', Path(__file__).with_name('check-private-watch-codec.py'))
 codec = importlib.util.module_from_spec(spec)
@@ -15,6 +18,49 @@ spec.loader.exec_module(codec)
 pair_spec = importlib.util.spec_from_file_location('pair', Path(__file__).with_name('qualify-private-watch-pair.py'))
 pair = importlib.util.module_from_spec(pair_spec)
 pair_spec.loader.exec_module(pair)
+
+
+class PrivateBuildTests(unittest.TestCase):
+    def setUp(self):
+        silence = patch('builtins.print')
+        silence.start()
+        self.addCleanup(silence.stop)
+
+    def test_private_worker_limit(self):
+        for jobs in (None, '1', '2', '', '0', '3', '1 --other-option'):
+            with self.subTest(jobs=jobs), patch.object(subprocess, 'Popen') as launch, \
+                    patch.dict(os.environ, {} if jobs is None else {'VAPOR_WATCH_CODEC_JOBS': jobs}, clear=True):
+                launch.return_value.wait.return_value = 0
+                if jobs not in (None, '1', '2'):
+                    with self.assertRaises(SystemExit):
+                        codec.build_browser('tool', cwd='scratch')
+                    launch.assert_not_called()
+                    continue
+                codec.build_browser('tool', cwd='scratch')
+                launch.assert_called_once_with(['tool', '-j', jobs or '2'], cwd='scratch', stdin=subprocess.DEVNULL,
+                                               start_new_session=True)
+                launch.return_value.wait.assert_called_once_with(timeout=600)
+
+    def test_release_build_timeout_cleans_just_its_group_and_fails(self):
+        with patch.object(subprocess, 'Popen') as launch, patch.object(os, 'killpg') as kill, \
+                patch.dict(os.environ, {'VAPOR_WATCH_CODEC_JOBS': '1'}):
+            process = launch.return_value
+            process.pid = 111
+            process.returncode = None
+            process.wait.side_effect = [subprocess.TimeoutExpired('tool', 600), -9]
+            with self.assertRaisesRegex(SystemExit, 'timed out after 600 seconds'):
+                codec.build_browser('tool', cwd='scratch')
+            kill.assert_called_once_with(111, signal.SIGKILL)
+            self.assertEqual(process.wait.call_args_list, [call(timeout=600), call(timeout=5)])
+
+    def test_interruption_after_reap_cannot_signal_a_reused_pid(self):
+        with patch.object(subprocess, 'Popen') as launch, patch.object(os, 'killpg') as kill, \
+                patch.dict(os.environ, {'VAPOR_WATCH_CODEC_JOBS': '1'}):
+            launch.return_value.returncode = 0
+            launch.return_value.wait.side_effect = KeyboardInterrupt
+            with self.assertRaises(KeyboardInterrupt):
+                codec.build_browser('tool', cwd='scratch')
+            kill.assert_not_called()
 
 
 class PairedProductTests(unittest.TestCase):

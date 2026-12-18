@@ -11,8 +11,8 @@ import re
 import subprocess
 
 
-# Pin the complete set of filenames and contents at Apple 1a220bb134c0dbed9b9586e2f8f58ea4e5cd0841.
-TAB_LINK = 'ff35a47c25449afc6941095048c2bf014e22af603fc491e433849a46b56adfd5'
+# Pin the complete set of filenames and contents at Apple f52175fceb83baa0be8d177283ffc4ca3bcf1a99.
+TAB_LINK = '44765c9dcd26acd59a61298aad462bf4832123c36237d8b12dbe9140f79c906c'
 # Private arm64 archive built from Vapor 0.7.70 (1471ef7e10981be6aab9d851f7313257c1b0d4fb), paired-watch only.
 ARCHIVE = '6100a0a7d57c4b788bf70aeef5b80a3a7ec2903eaa82d09c399619c80e0e0054'
 APP_LINKS = 'c3313574669915c2cd5a154dcf4a6bb4a36266b9529620d255f84a175e77c23f'

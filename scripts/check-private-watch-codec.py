@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -47,6 +48,28 @@ def run(*args, cwd=ROOT, timeout=55):
         print(result.stdout[-4000:], file=sys.stderr)
         result.check_returncode()
     return result.stdout
+
+
+def build_browser(*args, cwd):
+    jobs = os.environ.get('VAPOR_WATCH_CODEC_JOBS', '2')
+    require(jobs in ('1', '2'), 'Choose 1 or 2 SwiftPM workers for the private Browser build.')
+    print(f'Private Browser build with {jobs} SwiftPM workers, load averages {os.getloadavg()}', flush=True)
+    # Stopping swift-build alone leaves its compiler and linker using the scratch tree.
+    process = subprocess.Popen([*args, '-j', jobs], cwd=cwd, stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        code = process.wait(timeout=600)
+    except BaseException as error:
+        if process.returncode is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait(timeout=5)
+        if isinstance(error, subprocess.TimeoutExpired):
+            raise SystemExit(f'Private Browser build timed out after 600 seconds, load averages {os.getloadavg()}') from None
+        raise
+    if code:
+        raise subprocess.CalledProcessError(code, process.args)
 
 
 def check_digest(name, data, pin):
@@ -176,12 +199,12 @@ def build(work, apple, library, actions, paired, qualify=False):
     if paired:
         flags.extend(['-Xswiftc', '-DVAPOR_PRIVATE_PAIRED_WATCH', '-Xswiftc', '-I', '-Xswiftc', paired_headers(work)])
         markers.add('_vapor_watch_paired_new')
-    run(*common, '--product', 'vapor-browser', '-j', '2', '-Xswiftc', '-warnings-as-errors',
-        '-Xswiftc', '-I', '-Xswiftc', headers, '-Xswiftc', '-I', '-Xswiftc', codec,
-        '-Xswiftc', '-DVAPOR_BROWSER_PRIVATE_WATCH', *flags, '-Xlinker', f'-L{library}',
-        '-Xlinker', '-lvapor_app_core', '-Xlinker', f'-L{frameworks}', '-Xlinker', '-lVaporWatchCodec',
-        '-Xlinker', '-lbsm', '-Xlinker', '-framework', '-Xlinker', 'SystemConfiguration',
-        cwd=connected, timeout=600)
+    build_browser(*common, '--product', 'vapor-browser', '-Xswiftc', '-warnings-as-errors',
+                  '-Xswiftc', '-I', '-Xswiftc', headers, '-Xswiftc', '-I', '-Xswiftc', codec,
+                  '-Xswiftc', '-DVAPOR_BROWSER_PRIVATE_WATCH', *flags, '-Xlinker', f'-L{library}',
+                  '-Xlinker', '-lvapor_app_core', '-Xlinker', f'-L{frameworks}', '-Xlinker', '-lVaporWatchCodec',
+                  '-Xlinker', '-lbsm', '-Xlinker', '-framework', '-Xlinker', 'SystemConfiguration',
+                  cwd=connected)
     product = Path(run(*common, '--show-bin-path', cwd=connected).strip()) / 'vapor-browser'
     executable = contents / 'MacOS/vapor-browser'
     executable.parent.mkdir()
@@ -207,6 +230,11 @@ def build(work, apple, library, actions, paired, qualify=False):
 
 
 if __name__ == '__main__':
+    def interrupted(number, _frame):
+        raise SystemExit(128 + number)
+
+    for interrupted_by in (signal.SIGALRM, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(interrupted_by, interrupted)
     require(len(sys.argv) >= 5 and sys.argv[4] in ('0', '1') and
             sys.argv[5:] in ([], ['--paired'], ['--paired', '--qualify']),
             'Run through a private Watch script')

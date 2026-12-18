@@ -17,6 +17,8 @@ The script compiles the app for arm64 macOS 14. It uses the same codec bytes in 
 
 When a pin changes, review the source diff and compare the complete sorted output of `xcrun nm -ju`, `xcrun nm -gjU`, and the dependency names from `xcrun otool -L` against a build with the earlier toolchain. Each digest covers one name per line in byte order with a final newline. Reject extra capabilities, changed loader paths, unexpected slices, and unreviewed interfaces. Record the compiler and both source revisions with the review.
 
+Both checks build a disposable release executable with two SwiftPM workers. Set `VAPOR_WATCH_CODEC_JOBS=1` to use a single worker. Choose a lightly loaded Mac with the pinned Xcode build. A 600-second timeout stops the build and its workers. Keep the log with the load averages and repeat the check when the Mac has capacity.
+
 ## Check the paired product privately
 
 Use the paired SDK arguments from the Browser agent guide. Add `VAPOR_WATCH_QUALIFY_PAIR=1` to the paired codec and action checks.
@@ -32,7 +34,7 @@ The executable may call the three reviewed encoder symbols and export the four W
 
 ### Expand the picture and return to its window
 
-Use Apple commit `fa5b50bbf90d5c1dde9dda7d88b1dd2874bca2f6` or its reviewed integration. This revision extracts the actual panel viewport while keeping the transport sources pinned above. Use an Apple silicon Mac on macOS 26 with full Xcode. From the Browser root, set absolute paths to the Apple checkout and the SDK and supply the independent archive and header hashes.
+Use Apple commit `f52175fceb83baa0be8d177283ffc4ca3bcf1a99` or its reviewed integration. The test uses the panel’s actual viewport and checks the 52 transport source files against the pin above during paired qualification. Use an Apple silicon Mac on macOS 26 with full Xcode. From the Browser root, set absolute paths to the Apple checkout and the SDK and supply the independent archive and header hashes.
 
 ```bash
 export VAPOR_WATCH_APPLE="$(cd ../vapor-mac && pwd -P)"
