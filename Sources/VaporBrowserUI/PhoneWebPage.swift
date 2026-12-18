@@ -80,6 +80,22 @@ final class PhoneWebPage {
     }
 
     func capture() async throws -> PhonePicture? {
+        guard let result = try await stablePicture() else { return nil }
+        let data = try await PhonePicture.jpeg(result.image)
+        guard result.token == session else { return nil }
+        try check()
+        return PhonePicture(jpeg: data, width: result.image.width, height: result.image.height,
+                            stamp: result.stamp, pixels: result.image)
+    }
+
+    func watchPicture() async throws -> CGImage {
+        guard bound, let result = try await stablePicture(), bound, session == result.token
+        else { throw TabLinkError.expired }
+        try check()
+        return result.image
+    }
+
+    private func stablePicture() async throws -> (token: String, stamp: String, image: CGImage)? {
         if loading || view.isLoading { return nil }
         let token = session
         do {
@@ -91,10 +107,7 @@ final class PhoneWebPage {
                 if token != session { return nil }
                 let after = try await stamp()
                 guard before == after else { continue }
-                let data = try await PhonePicture.jpeg(image)
-                if token != session { return nil }
-                try check()
-                return PhonePicture(jpeg: data, width: image.width, height: image.height, stamp: after, pixels: image)
+                return (token, after, image)
             }
             return nil
         } catch where !closed && (token != session || loading) {

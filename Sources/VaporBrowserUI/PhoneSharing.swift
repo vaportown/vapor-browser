@@ -14,10 +14,13 @@ package struct PhoneServices {
     struct Registration {
         let host: TabHost
         let save: (TabPeer) throws -> Void
+        var watchViewer: BrowserWatchViewer?
     }
     let registration: () throws -> Registration
     let forget: () throws -> Void
     let listen: (@escaping PhoneSocket.Receive) throws -> PhoneSocket
+    // The production pairing path offers only the existing stills session.
+    var watch: BrowserWatchOffer?
 
     package static let live = PhoneServices(registration: {
         let identity = try PhoneIdentity.load()
@@ -39,7 +42,7 @@ package final class PhoneSharing: NSObject {
     package static func isOffering(_ handoff: UUID, in window: NSWindow) -> Bool {
         guard let current, current.window === window, current.handoff == handoff,
               !current.stopping else { return false }
-        return current.channel?.hasOffer == true
+        return current.watch?.valid() == true || current.channel?.hasOffer == true
     }
     private let handoff: UUID
     private let window: NSWindow
@@ -50,11 +53,14 @@ package final class PhoneSharing: NSObject {
     private let hold: (Bool) -> Void
     private let complete: () -> Void
     private let services: PhoneServices
+    private let owner: () -> BrowserWatchDocument?
+    private var route: NSKeyValueObservation?
     private let prompt = WorkflowPrompt()
     private var socket: PhoneSocket?
     private var localHost: TabLocalHost?
     private var channel: PhoneExchange?
     private var page: PhoneWebPage?
+    private var watch: BrowserWatchHold?
     private var monitor: Any?
     private var timer: Task<Void, Never>?
     private var origin: String?
@@ -63,7 +69,7 @@ package final class PhoneSharing: NSObject {
     private init(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
                  footer: HandoffFooterView,
                  matches: @escaping () -> Bool, hold: @escaping (Bool) -> Void, complete: @escaping () -> Void,
-                 services: PhoneServices) {
+                 owner: @escaping () -> BrowserWatchDocument?, services: PhoneServices) {
         self.handoff = handoff
         self.window = window
         self.view = view
@@ -73,23 +79,33 @@ package final class PhoneSharing: NSObject {
         self.hold = hold
         self.complete = complete
         self.services = services
+        self.owner = owner
     }
 
     package static func present(handoff: UUID, window: NSWindow, view: WKWebView, document: PhonePageBridge,
                                 footer: HandoffFooterView,
                                 matches: @escaping () -> Bool, hold: @escaping (Bool) -> Void,
-                                complete: @escaping () -> Void, services: PhoneServices = .live) {
+                                complete: @escaping () -> Void, owner: @escaping () -> BrowserWatchDocument? = { nil },
+                                services: PhoneServices = .live) {
         if let active = current {
+            // A viewer request cannot displace a local review or an approved
+            // session. Only a local action can take over the current window.
+            if let request = services.watch { request.stopped(); return }
             active.stop()
             if active.window === window || current != nil { return }
         }
         guard matches(), !view.isLoading, window.isVisible, !window.isMiniaturized, window.attachedSheet == nil else {
+            if let request = services.watch { request.stopped(); return }
             footer.showPhoneMessage("Wait for the tab to finish loading, then choose iPhone.")
+            return
+        }
+        if let request = services.watch, owner() != request.selection.page {
+            request.stopped()
             return
         }
         let controller = PhoneSharing(handoff: handoff, window: window, view: view, document: document,
                                       footer: footer,
-                                      matches: matches, hold: hold, complete: complete, services: services)
+                                      matches: matches, hold: hold, complete: complete, owner: owner, services: services)
         current = controller
         hold(true)
         controller.observe()
@@ -103,7 +119,7 @@ package final class PhoneSharing: NSObject {
 
     package static func allowsNavigation(from window: NSWindow, to url: URL?) -> Bool {
         guard let active = current, !active.stopping, active.window === window, let origin = active.origin,
-              active.page != nil, PhoneOffer.origin(of: url) == origin else {
+              active.services.watch == nil, active.page != nil, PhoneOffer.origin(of: url) == origin else {
             interrupted(in: window)
             return false
         }
@@ -112,8 +128,13 @@ package final class PhoneSharing: NSObject {
 
     package static func loading(_ loading: Bool, in window: NSWindow) {
         guard let active = current, active.window === window else { return }
-        guard let page = active.page else { active.stop(); return }
+        guard active.services.watch == nil, let page = active.page else { active.stop(); return }
         if loading { page.navigationStarted() } else { page.navigationFinished() }
+    }
+
+    package static func documentChanged(in window: NSWindow) {
+        guard let active = current, active.window === window, active.services.watch != nil else { return }
+        active.stop()
     }
 
     package static func interrupted(in window: NSWindow) {
@@ -137,12 +158,16 @@ package final class PhoneSharing: NSObject {
             stop("Sharing needs a Mac with a Secure Enclave.")
             return
         } catch {
-            if valid { await forget(detail: "Vapor Browser couldn’t read this Mac’s pairing. Forget it to pair again.") }
+            if valid, services.watch == nil { await forget(detail: "Vapor Browser couldn’t read this Mac’s pairing. Forget it to pair again.") }
             stop()
             return
         }
         do {
             let host = identity.host
+            if let request = services.watch {
+                try await reviewWatch(request, identity: identity)
+                return
+            }
             let exchange = PhoneExchange(host: host)
             channel = exchange
             if host.peer == nil {
@@ -183,6 +208,49 @@ package final class PhoneSharing: NSObject {
         } catch {
             stop("Couldn’t share this tab. Continue on your Mac.")
         }
+    }
+
+    private func reviewWatch(_ request: BrowserWatchOffer, identity: PhoneServices.Registration) async throws {
+        let selected = request.selection
+        guard selected.page.handoff == handoff, owner() == selected.page,
+              let viewer = identity.watchViewer, viewer == selected.viewer, viewer.peer == identity.host.peer,
+              request.current() == selected,
+              let generation = document.documentID(in: view), let origin = PhoneOffer.origin(of: view.url),
+              footer.onPhone != nil, !footer.phoneButton.isHidden else { throw TabLinkError.unauthorized }
+        self.origin = origin
+        document.onReplacement = { [weak self] in self?.stop() }
+        // pushState and fragment navigation can change the page without a
+        // main-frame load. Revoke before another picture can be authorized.
+        route = view.observe(\.url, options: [.old, .new]) { [weak self] _, change in
+            if let old = change.oldValue ?? nil, let new = change.newValue ?? nil,
+               old.absoluteString.utf8.elementsEqual(new.absoluteString.utf8) { return }
+            MainActor.assumeIsolated { self?.stop() }
+        }
+        let approved = await prompt.ask(in: window, title: viewer.device.title, detail: viewer.device.detail(origin),
+            accept: "Allow watching", armAfter: .milliseconds(500))
+        guard approved, valid, document.documentID(in: view) == generation,
+              owner() == selected.page, request.current() == selected else { stop(); return }
+        try installTakeover()
+        footer.showPhoneStatus(viewer.device.status(origin))
+        window.contentView?.layoutSubtreeIfNeeded()
+        let page = PhoneWebPage(view: view, document: document, origin: origin)
+        self.page = page
+        let size = view.bounds.size, scale = window.backingScaleFactor
+        try await page.begin()
+        let hold = BrowserWatchHold(selection: selected, origin: origin, current: { [weak self] in
+            guard let self else { return false }
+            return valid && !view.isLoading && document.documentID(in: view) == generation
+                && view.bounds.size == size && window.backingScaleFactor == scale && window.attachedSheet == nil
+                && !footer.phoneButton.isHidden && footer.onPhone != nil
+                && owner() == selected.page && request.current() == selected
+        }, stop: { [weak self] in self?.stop() }, read: { [weak page] in
+            guard let page else { throw TabLinkError.expired }
+            return try await page.watchPicture()
+        })
+        guard hold.valid() else { stop(); return }
+        watch = hold
+        try request.accepted(hold)
+        if !hold.valid() { stop() }
     }
 
     private func pair(_ payload: String) async throws {
@@ -289,7 +357,7 @@ package final class PhoneSharing: NSObject {
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-                guard let self, self.valid else { self?.stop(); return }
+                guard let self, self.valid, self.watch?.valid() != false else { self?.stop(); return }
                 do { try self.channel?.check() } catch {
                     self.stop("Sharing expired. Choose iPhone to start again.")
                     return
@@ -319,6 +387,14 @@ package final class PhoneSharing: NSObject {
     private func stop(_ message: String? = nil) {
         guard Self.current === self, !stopping else { return }
         stopping = true
+        if let request = services.watch {
+            route?.invalidate()
+            route = nil
+            document.onReplacement = nil
+            watch?.invalidate()
+            watch = nil
+            request.stopped()
+        }
         timer?.cancel()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)

@@ -142,27 +142,43 @@ final class RemoteViewNativeUITests: ProbeTestCase {
     func testAMenuTheScriptMissedIsClosedByTheWatchdog() async throws {
         let (servers, tab) = try await open(installsViewScript: false)
         defer { tab.close(); servers.stop() }
+        // A hidden XCTest process can be throttled while the menu is tracking.
+        // Request timely timer delivery just for this responsiveness probe.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Measure menu tracking responsiveness")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         let watchdog = RemoteViewMenuWatchdog(limit: 2)
         let began = Box<Date?>(nil), ended = Box<Date?>(nil)
-        // Main-thread timers in common modes keep firing while the menu tracks. The count is
-        // read when the menu begins and ends tracking, so it covers exactly the time it is open.
-        // The menu under test is the first one to begin tracking after the click; another
-        // menu opening or closing never changes the counts.
-        let ticks = Box(0), ticksAtOpen = Box(0), ticksAtClose = Box(0)
+        // Wait for the matching close notification without polling the same main thread
+        // whose responsiveness the timer measures. Retain a close during the request.
+        let (closures, signal) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        // Record only real main-thread timer callbacks during the first tracked menu.
+        // A different menu opening or closing never changes the measurement.
+        let ticks = Box<[TimeInterval]>([])
         let menu = Box<ObjectIdentifier?>(nil)
         let start = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
             guard menu.value == nil, let object = note.object as? NSMenu else { return }
             menu.value = ObjectIdentifier(object)
             began.value = Date()
-            ticksAtOpen.value = ticks.value
+            ticks.value = []
         }
         let end = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { note in
             guard let object = note.object as? NSMenu, menu.value == ObjectIdentifier(object), ended.value == nil else { return }
             ended.value = Date()
-            ticksAtClose.value = ticks.value
+            signal.yield(true)
+            signal.finish()
         }
-        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in ticks.value += 1 }
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            guard let start = began.value, ended.value == nil else { return }
+            ticks.value.append(Date().timeIntervalSince(start))
+        }
         RunLoop.main.add(timer, forMode: .common)
+        defer {
+            timer.invalidate()
+            NotificationCenter.default.removeObserver(start)
+            NotificationCenter.default.removeObserver(end)
+            watchdog.stop()
+        }
         // A request served off the main thread, as the daemon's HTTP server is. The test waits
         // for it off the main thread too, so the wait itself never stops the timer.
         let served = DispatchSemaphore(value: 0)
@@ -175,19 +191,26 @@ final class RemoteViewNativeUITests: ProbeTestCase {
         let openWhenServed = ended.value == nil
         XCTAssertTrue(servedInTime, "a request off the main thread was not served within 1 s")
         XCTAssertTrue(openWhenServed, "the menu closed before the request off the main thread was served")
-        let closed = await tab.until(4) { ended.value != nil }
-        timer.invalidate()
-        NotificationCenter.default.removeObserver(start)
-        NotificationCenter.default.removeObserver(end)
-        watchdog.stop()
+        let deadline = Task.detached {
+            try await Task.sleep(for: .seconds(4))
+            signal.finish()
+        }
+        var events = closures.makeAsyncIterator()
+        let closed = await events.next() == true
+        deadline.cancel()
         let open = began.value.flatMap { start in ended.value.map { $0.timeIntervalSince(start) } } ?? -1
-        QualificationRecord.set("native_ui_watchdog", ["menu_opened": menuOpened, "closed": closed,
-                                                       "open_seconds": (open * 100).rounded() / 100, "main_ticks_while_open": ticksAtClose.value - ticksAtOpen.value])
+        let samples = ticks.value
+        let gaps = zip([0] + samples, samples + [open]).map { $1 - $0 }
+        QualificationRecord.set("native_ui_watchdog", [
+            "menu_opened": menuOpened, "closed": closed, "open_seconds": (open * 100).rounded() / 100,
+            "main_ticks_while_open": samples.count, "first_tick_ms": ((samples.first ?? -1) * 1_000).rounded(),
+            "longest_gap_ms": ((gaps.max() ?? -1) * 1_000).rounded(),
+        ])
         XCTAssertTrue(menuOpened, "the select opened no menu, so the watchdog was not exercised")
         XCTAssertTrue(closed)
         XCTAssertLessThan(open, 2.6)
         XCTAssertEqual(watchdog.cancelled, 1)
-        XCTAssertGreaterThan(ticksAtClose.value - ticksAtOpen.value, 10)
+        XCTAssertGreaterThan(samples.count, 10, "seconds after opening: \(samples)")
     }
 }
 #endif

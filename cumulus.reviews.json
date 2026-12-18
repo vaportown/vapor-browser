@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Mapped and replayed 18 journeys with vlint 0.9.2 on bb8fa061 plus the History changes. Matched 88 steps to the two offscreen runners and their 28 desktop and 33 handoff images. Inspected History 05 through 13, including the project, reason, rail icon, restored selection and the moved session. When two arrivals pushed Route 046 to row 49, Back restored the activated row and Return reopened it. The omnibar image matched across four fresh launches and the full replay. Back and Forward gave identical personal lists. The runner test for one reviewed command per journey passed. The cold native budget passed at 5128 ms across three runs.",
-    "fingerprint": "2e88347129f9c9ff249be26f75aaa54ff9d5dbaf10129adc4124769ab9d9d4e9"
+    "date": "2026-12-18",
+    "evidence": "Mapped 19 journeys across 3 replay commands with vlint 0.9.2 and verified 92 steps and 65 distinct images. Replayed stop-watching-a-tab on the hidden fixture window. Inspected all four images. Both viewer labels identify the paired device. Stop sharing remains visible at 1100 and 560 points and Escape restores the original handoff buttons. The hidden test passed. The separate WebKit consent and replacement case requires GitHub-hosted macOS.",
+    "fingerprint": "51b835623f2e6b29b436ee1432cf6f0c0a885151b56ed918cf9ccf60d3db0fd8"
   },
   "browser.mcp-config": {
     "assessment": "supported",

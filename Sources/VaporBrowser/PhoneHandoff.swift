@@ -14,6 +14,24 @@ extension TabHandle {
         guard !phoneHeld else { throw WorkflowProblem("This tab is in use on iPhone. Wait for the handoff to finish.") }
     }
 
+    #if compiler(>=6.2)
+    /// A receiver must name the same document independently of its pairing.
+    /// The general tab API stays closed while ownership is on the phone.
+    // spec[ref view.browser.pin]
+    fileprivate func watchDocument() -> BrowserWatchDocument? {
+        guard historySession != nil, hasActiveHandoff, !workflowActive, !handoffSession.isPickingElement,
+              !sessionPage.previewing, sessionPage.document.pending == nil, !webView.isLoading,
+              let request = requestID, sessionPage.request == request, let handoff = UUID(uuidString: request),
+              handoff.uuidString.utf8.elementsEqual(request.utf8), let link = sessionPage.link, link.isValid,
+              let session = link.sessionId, let task = link.taskId,
+              (try? StoreId.normalizeProfile(profile)) == profile else { return nil }
+        if !phoneHeld { observeSessionPage() }
+        guard let document = UUID(uuidString: sessionPage.document.id) else { return nil }
+        return try? BrowserWatchDocument(handoff: handoff, document: document, session: session, task: task,
+                                         tab: tabId, profile: profile)
+    }
+    #endif
+
     fileprivate func holdForPhone(_ value: Bool) {
         // Stopping the stream gives the tab back to the Mac owner. The agent
         // waits for an explicit Return to agent or Cancel in the handoff.
@@ -70,7 +88,7 @@ extension WebKitEngine {
             }, complete: { [weak handle] in
                 guard let handle, handle.requestID == id, handle.hasActiveHandoff else { return }
                 handle.handoffSession.returnToAgent()
-            })
+            }, owner: { [weak handle] in handle?.watchDocument() })
         }
         #endif
     }

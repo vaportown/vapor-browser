@@ -17,6 +17,9 @@ final class SessionBrowserPage {
 
 extension TabHandle {
     func invalidateSessionPage() {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), delegate.phoneHeld { PhoneSharing.documentChanged(in: window) }
+        #endif
         sessionPage.document.leave()
         handoffSession.cancelElementPick()
     }

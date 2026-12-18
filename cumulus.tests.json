@@ -357,6 +357,19 @@
         "browser.passkey-offer"
       ]
     },
+    "journeys.stop-watching-command": {
+      "path": "vlint.journeys.json",
+      "before": "HandoffLayoutTests/testReadOnlyWatchKeepsStopSharingVisibleAndRestoresHandoff",
+      "after": "HandoffLayoutTests/testLongInstructionWrapsInsteadOfTruncating",
+      "expect": ["browser.journeys"],
+      "expectBroken": ["browser.journeys"]
+    },
+    "journeys.stop-watching-title": {
+      "path": "vlint.journeys.json",
+      "before": "Stop sharing a read-only tab from the Mac",
+      "after": "End the shared visit",
+      "expect": []
+    },
     "journeys.passkey-offer": {
       "path": "vlint.journeys.json",
       "before": "\"scripts/replay-handoff.sh\"\n      ],\n      \"sources\": [\n        \"Sources/VaporBrowserCore/PasskeyScript.swift\"",
