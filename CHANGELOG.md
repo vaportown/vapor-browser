@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.13
+
+- Read direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.inbox.read@1`, `bluesky.dm.thread.read@1`, `instagram.dm.inbox.read@1`, `instagram.dm.thread.read@1`, `reddit.dm.inbox.read@1`, and `reddit.dm.thread.read@1`. Inbox reads filter by tab and unread state. Bluesky and Reddit reads leave conversations unread. Reading an Instagram conversation marks it seen.
+
 ## 0.13.12
 
 - History and address suggestions show real site icons for more sites, including Hacker News, Stripe, and WeChat. Browser tries each icon a site declares, then `/favicon.ico`, and loads them as ordinary images.

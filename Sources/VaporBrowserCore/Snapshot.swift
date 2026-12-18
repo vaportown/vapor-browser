@@ -752,7 +752,7 @@ public enum VaporSkillDocument {
 
     Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Ahrefs, and Google Search Console.
 
-    Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies.
+    Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies. Reading an Instagram conversation marks it seen for everyone in it. Bluesky and Reddit message reads leave conversations unread.
 
     Run one operation at a time per account. Instagram and Threads share a limit in the same profile. Check `op health --profile <name>` after an error. Wait for `retryAfterMs` before trying again. Never switch profiles, tools, or request paths to bypass a pause.
 
@@ -800,6 +800,9 @@ public enum VaporSkillDocument {
     vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
     vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
     vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle":"threads","maxItems":10}'
+    vapor-browser op run instagram.dm.inbox.read@1 --profile instagram --params '{"tab":"primary","unreadOnly":true}'
+    vapor-browser op run bluesky.dm.inbox.read@1 --profile bluesky --params '{"tab":"accepted","maxItems":20}'
+    vapor-browser op run reddit.dm.inbox.read@1 --profile reddit --params '{"source":"chat","tab":"inbox"}'
     vapor-browser op prepare reddit.post.create@1 --profile reddit --params '{"subreddit":"test","title":"Release notes","body":"The build passed."}'
     vapor-browser op prepare substack.note.create@1 --profile substack --params '{"text":"The build passed."}'
     vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Ship notes"}' --attach ./demo.png

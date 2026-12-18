@@ -112,6 +112,17 @@ Modern web applications serve dashboard JSON from sibling API subdomains (for ex
 
 `WebKitNetworkTap` captures same-origin and same-site (`eTLD+1` verified by `PublicSuffixList.registrableDomain`) main-frame JSON responses up to 2 MiB per response (8 MiB total across the 32-entry per-tab ring buffer), never recording request headers, request bodies, or cookies, and dropping third-party analytics and ad domains before buffering. Capabilities receive sibling API responses only when they declare the origin explicitly in `rung1.allowedApiOrigins`. HTTPS manifests refuse HTTP downgrades.
 
+### Chat services on another registrable domain
+
+The tap and `warmFetch` never reach an API on a different registrable domain. Bluesky chat runs on the signed-in person's PDS, and Reddit Chat runs on `matrix.redditspace.com`. A Rung 2 extractor can call such a service with the session token the site keeps in its own storage, under four rules that review enforces for every package that does so:
+
+- The extractor fixes the origin in its source (`https://matrix.redditspace.com`) or takes it only from the site's stored session for the same person. It requires `https:`, drops userinfo, and uses only `URL.origin`.
+- It sends `GET` requests with `credentials: 'omit'` and the token in one header. Parameters reach the request only through fixed patterns or `URLSearchParams`.
+- The token, raw headers, and error bodies never enter the extractor's result. Errors carry only a short service error code.
+- The requests change nothing a person or the other side of a conversation can see: no read receipts, no read markers, and no presence (`set_presence=offline`).
+
+The manifest's `summary` and the shipped capability table name the service. A package outside these rules needs a reviewed change to this section first.
+
 ### Cross-origin SSO sign-out detection (`signedOutOrigins`)
 
 Signed-out sessions on SaaS and social dashboards frequently redirect to a dedicated authentication origin (such as `auth.ahrefs.com`, `idmsa.apple.com`, or Google sign-in). `SubjectProbeSpec.signedOutOrigins` declares expected authentication origins so `SiteCapabilityStore` escalates directly to Rung 3 human handoff (`state: "handoff_required"`, `reason: "signed_out"`) while keeping temporary tabs open for sign-in. Redirects to undeclared origins fail closed with `origin_mismatch`.
@@ -175,6 +186,7 @@ Every social platform added to Vapor Browser follows one modeling contract so ag
 | Shipped | Reddit | `reddit.feed.read@1`, `reddit.comment.create@1` | Read posts and comments. Confirm the Reddit username and target before making a change. |
 | Shipped | Substack | `substack.feed.read@1`, `substack.note.create@1` | Check the selected feed and viewer. Read back a note after confirmation. |
 | Shipped | Instagram and Threads | `instagram.profile.read@1`, `threads.post.read@1` | Read visible page elements only. Stop at a sign-in dialog or unavailable page. |
+| Shipped | Direct messages on Bluesky, Instagram, and Reddit | `bluesky.dm.inbox.read@1`, `bluesky.dm.thread.read@1`, `instagram.dm.inbox.read@1`, `instagram.dm.thread.read@1`, `reddit.dm.inbox.read@1`, `reddit.dm.thread.read@1` | Instagram inbox and thread GraphQL responses through the passive tap. Bluesky chat and Reddit Chat answer from a different registrable domain (the person's PDS and `matrix.redditspace.com`), so the isolated-world extractor calls them in the page with the session the site stores, and never returns the token. Bluesky and Reddit reads open no conversation and send no read receipt. Opening an Instagram thread marks it seen. |
 | Next builder ops | GitHub, Stripe, PostHog, Cloudflare, App Store Connect | `github.notifications.read@1`, `stripe.invoices.list@1`, `posthog.insights.read@1`, `cloudflare.zones.read@1`, `asc.builds.read@1` | Same-origin and sibling `allowedApiOrigins` JSON tap + `entryPathRules` |
 
 ## Cross-platform operating system design (macOS, Linux, and Windows)

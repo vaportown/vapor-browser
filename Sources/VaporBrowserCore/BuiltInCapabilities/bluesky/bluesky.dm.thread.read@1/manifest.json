@@ -1,0 +1,51 @@
+{
+  "allowedOrigins": [
+    "https://bsky.app"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.dm.thread.read",
+  "entryPathRules": [],
+  "entryPathTemplate": "/messages",
+  "id": "bluesky.dm.thread.read@1",
+  "parameters": [
+    {
+      "name": "convoId",
+      "required": true,
+      "summary": "Conversation id (threadId) from bluesky.dm.inbox.read@1, for example 3kexampleconvo1.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 30,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum number of messages to return (1-100), newest first from the API and returned oldest first.",
+      "type": "integer"
+    },
+    {
+      "name": "cursor",
+      "required": false,
+      "summary": "Opaque nextCursor from a previous bluesky.dm.thread.read@1 result to read older messages.",
+      "type": "string"
+    }
+  ],
+  "rung2DomExtractorJS": "const isVisibleEl = (el) => {\n  if (!el || el.nodeType !== 1) return false;\n  const st = window.getComputedStyle(el);\n  if (!st || st.display === 'none' || st.visibility === 'hidden') return false;\n  if (el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  const r = el.getBoundingClientRect();\n  return r.width > 0 && r.height > 0;\n};\nconst readViewerHandle = () => {\n  const link = document.querySelector(\"a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']\");\n  if (!link) return '';\n  const href = String(link.getAttribute('href') || '').trim();\n  const m = href.match(/^\\/profile\\/([^/?#]+)/i);\n  if (!m) return '';\n  try { return decodeURIComponent(m[1]).toLowerCase(); } catch (_) { return m[1].toLowerCase(); }\n};\nconst isSignedOutPage = () => {\n  const nodes = document.querySelectorAll(\"[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']\");\n  for (const n of nodes) {\n    if (isVisibleEl(n)) return true;\n  }\n  return false;\n};\n// The chat service is reached through the signed-in account's PDS, a different registrable\n// domain from bsky.app, so the passive network tap cannot observe it. Read-only XRPC GETs run\n// in-page with the session the web app already holds; the token never leaves this function.\nconst readChatSession = () => {\n  let store = null;\n  try { store = JSON.parse(localStorage.getItem('BSKY_STORAGE') || 'null'); } catch (_) { store = null; }\n  const acct = store && store.session && store.session.currentAccount;\n  if (!acct || typeof acct !== 'object') return null;\n  const did = typeof acct.did === 'string' ? acct.did : '';\n  if (!/^did:[a-z0-9]+:[A-Za-z0-9._:%-]{4,128}$/.test(did)) return null;\n  let origin = '';\n  try {\n    const u = new URL(String(acct.pdsUrl || acct.service || ''));\n    if (u.protocol === 'https:' && !u.username && !u.password) origin = u.origin;\n  } catch (_) {}\n  return {\n    did,\n    handle: typeof acct.handle === 'string' ? acct.handle.toLowerCase() : '',\n    emailConfirmed: typeof acct.emailConfirmed === 'boolean' ? acct.emailConfirmed : null,\n    origin,\n    token: typeof acct.accessJwt === 'string' ? acct.accessJwt : ''\n  };\n};\nconst xrpcGet = async (session, nsid, query, viaChatService) => {\n  if (!session || !session.origin || !session.token) return { status: 0, body: null, error: 'no_session' };\n  const qs = new URLSearchParams();\n  for (const [k, v] of Object.entries(query || {})) {\n    if (v !== undefined && v !== null && v !== '') qs.append(k, String(v));\n  }\n  const headers = { authorization: 'Bearer ' + session.token, accept: 'application/json' };\n  if (viaChatService) headers['atproto-proxy'] = 'did:web:api.bsky.chat#bsky_chat';\n  try {\n    const qsText = qs.toString();\n    const r = await fetch(session.origin + '/xrpc/' + nsid + (qsText ? '?' + qsText : ''), {\n      method: 'GET', headers, credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000)\n    });\n    let body = null;\n    try { body = await r.json(); } catch (_) { body = null; }\n    const error = (!r.ok && body && typeof body.error === 'string') ? body.error.slice(0, 80) : '';\n    return { status: r.status, body: r.ok ? body : null, error };\n  } catch (_) {\n    return { status: 0, body: null, error: 'fetch_failed' };\n  }\n};\nconst slimMember = (m) => {\n  if (!m || typeof m !== 'object') return null;\n  return {\n    did: typeof m.did === 'string' ? m.did : '',\n    handle: typeof m.handle === 'string' ? m.handle.toLowerCase() : '',\n    displayName: typeof m.displayName === 'string' ? m.displayName.slice(0, 200) : ''\n  };\n};\nconst slimMessage = (m) => {\n  if (!m || typeof m !== 'object') return null;\n  return {\n    type: typeof m.$type === 'string' ? m.$type : '',\n    id: typeof m.id === 'string' ? m.id : '',\n    text: typeof m.text === 'string' ? m.text.slice(0, 10000) : '',\n    sentAt: typeof m.sentAt === 'string' ? m.sentAt : '',\n    senderDid: m.sender && typeof m.sender.did === 'string' ? m.sender.did : '',\n    hasEmbed: Boolean(m.embed)\n  };\n};\nconst slimConvo = (c) => {\n  if (!c || typeof c !== 'object') return null;\n  return {\n    id: typeof c.id === 'string' ? c.id : '',\n    rev: typeof c.rev === 'string' ? c.rev : '',\n    status: typeof c.status === 'string' ? c.status : '',\n    muted: typeof c.muted === 'boolean' ? c.muted : null,\n    unreadCount: typeof c.unreadCount === 'number' ? c.unreadCount : null,\n    kind: typeof c.kind === 'string' ? c.kind : '',\n    name: c.details && typeof c.details.name === 'string' ? c.details.name.slice(0, 200) : '',\n    members: Array.isArray(c.members) ? c.members.slice(0, 100).map(slimMember).filter(Boolean) : null,\n    lastMessage: slimMessage(c.lastMessage)\n  };\n};\nconst convoId = typeof (params && params.convoId) === 'string' ? params.convoId.trim() : '';\nconst rawMax = Number(params && params.maxItems);\nconst limit = Math.max(1, Math.min(Number.isFinite(rawMax) && rawMax > 0 ? Math.floor(rawMax) : 30, 100));\nconst cursor = typeof (params && params.cursor) === 'string' ? params.cursor.trim().slice(0, 512) : '';\nconst session = readChatSession();\nlet api = null;\nif (session && session.origin && session.token && /^[A-Za-z0-9_-]{3,64}$/.test(convoId)) {\n  // Read through the API from the chat list page. Opening /messages/<convoId> would mark the conversation read.\n  const convoRes = await xrpcGet(session, 'chat.bsky.convo.getConvo', { convoId }, true);\n  let messagesRes = { status: 0, body: null, error: 'skipped' };\n  if (convoRes.status === 200) {\n    messagesRes = await xrpcGet(session, 'chat.bsky.convo.getMessages', { convoId, limit: String(limit), cursor }, true);\n  }\n  api = {\n    convoStatus: convoRes.status,\n    convoError: convoRes.error,\n    convo: convoRes.body && convoRes.body.convo ? slimConvo(convoRes.body.convo) : null,\n    messagesStatus: messagesRes.status,\n    messagesError: messagesRes.error,\n    hasMessagesArray: Boolean(messagesRes.body && Array.isArray(messagesRes.body.messages)),\n    messages: messagesRes.body && Array.isArray(messagesRes.body.messages) ? messagesRes.body.messages.slice(0, 100).map(slimMessage).filter(Boolean) : [],\n    cursor: messagesRes.body && typeof messagesRes.body.cursor === 'string' ? messagesRes.body.cursor.slice(0, 512) : ''\n  };\n}\nreturn {\n  url: location.href,\n  pathname: location.pathname,\n  signedOut: isSignedOutPage(),\n  viewerHandle: readViewerHandle(),\n  session: session ? { did: session.did, handle: session.handle } : null,\n  sessionUsable: Boolean(session && session.origin && session.token),\n  requestedConvoId: convoId,\n  api\n};\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/'], [data-testid='signInButton'], [data-testid='loginForm']"
+      },
+      "settleMs": 800,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[aria-label='Profile'][href^='/profile/'], a[data-testid='bottomBarProfileBtn'][href^='/profile/']",
+    "signedOutOrigins": [],
+    "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
+  },
+  "summary": "Read messages in one Bluesky chat conversation through chat.bsky.convo.getConvo and getMessages XRPC on the signed-in person's PDS, without opening the conversation or marking it read."
+}

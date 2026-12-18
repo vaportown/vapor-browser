@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.11 build 71. SKILL.md changed its presence and wait guidance and is unchanged by the 0.13.9 and 0.13.10 merges. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 011d9cd9154219e2e9fd973a4b204bf3d6e04c54964557e431b81324b7d4c0b7 is last in shippedSkillDigests, with every released digest kept. AgentSetupTests passed in disposable homes. The managed rules block is unchanged.",
-    "fingerprint": "034356cc2224274e20946743854af3a31b40b4996a969c6e4e71cae0e83f21f9"
+    "evidence": "Vapor Browser 0.13.13 build 73. SKILL.md combines the 0.13.11 presence and wait guidance with the message read examples. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 b800b5cd039b366c66880bda0054afc391ee9a4c845eb5d1ca6e796c76edbd3e is last in shippedSkillDigests, after every released digest; the unshipped message-read digest from this branch was dropped. AgentSetupTests passed in disposable homes. The managed rules block is unchanged.",
+    "fingerprint": "298197f52ac7447fe55d3d7c38a4cb99ae9ce7abfa561cc6a3d0e984f485d55f"
   },
   "browser.tab-limits": {
     "assessment": "supported",

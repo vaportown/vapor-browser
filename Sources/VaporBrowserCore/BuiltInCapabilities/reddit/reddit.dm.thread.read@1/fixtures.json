@@ -1,0 +1,1398 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "count": 3,
+      "hasMore": true,
+      "kind": "direct",
+      "messages": [
+        {
+          "deleted": true,
+          "deliveredAtMs": 1765900000000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "$evt0001",
+          "sender": "grace_hopper",
+          "senderId": "t2_grace02",
+          "text": "",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        },
+        {
+          "deleted": false,
+          "deliveredAtMs": 1765900100000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "$evt0002",
+          "sender": "grace_hopper",
+          "senderId": "t2_grace02",
+          "text": "Are the compiler notes ready?",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        },
+        {
+          "deleted": false,
+          "deliveredAtMs": 1765900200000,
+          "edited": true,
+          "isFromViewer": true,
+          "messageId": "$evt0003",
+          "sender": "ada_lovelace",
+          "senderId": "t2_ada01",
+          "text": "Pushing the fix tonight.",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        }
+      ],
+      "nextCursor": "t12_345",
+      "participants": [
+        {
+          "userId": "t2_grace02",
+          "username": "grace_hopper"
+        }
+      ],
+      "source": "chat",
+      "threadId": "!roomGrace01:reddit.com",
+      "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "chat_thread_with_edit_and_deletion",
+    "params": {
+      "maxItems": 4,
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": false,
+      "kind": "direct",
+      "messages": [
+        {
+          "deleted": false,
+          "deliveredAtMs": 1765800000000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "$evt0000",
+          "sender": "grace_hopper",
+          "senderId": "t2_grace02",
+          "text": "Hello from last week.",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        }
+      ],
+      "nextCursor": null,
+      "participants": [
+        {
+          "userId": "t2_grace02",
+          "username": "grace_hopper"
+        }
+      ],
+      "source": "chat",
+      "threadId": "!roomGrace01:reddit.com",
+      "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "chat_thread_older_page",
+    "params": {
+      "cursor": "t12_345",
+      "maxItems": 4,
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": null,
+        "errcode": null,
+        "events": [
+          {
+            "body": "Hello from last week.",
+            "eventId": "$evt0000",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765800000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "count": 0,
+      "hasMore": false,
+      "kind": "direct",
+      "messages": [],
+      "nextCursor": null,
+      "participants": [
+        {
+          "userId": "t2_grace02",
+          "username": "grace_hopper"
+        }
+      ],
+      "source": "chat",
+      "threadId": "!roomGrace01:reddit.com",
+      "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "empty_chat_thread",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": null,
+        "errcode": null,
+        "events": [],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "count": 2,
+      "hasMore": false,
+      "kind": "archived_message",
+      "messages": [
+        {
+          "deleted": false,
+          "deliveredAtMs": 1700000000000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "t4_abc111",
+          "sender": "babbage_c",
+          "senderId": null,
+          "text": "Notes attached.",
+          "threadId": "t4_abc111",
+          "type": null
+        },
+        {
+          "deleted": false,
+          "deliveredAtMs": 1700000600000,
+          "edited": false,
+          "isFromViewer": true,
+          "messageId": "t4_abc112",
+          "sender": "ada_lovelace",
+          "senderId": null,
+          "text": "Thanks, reading now.",
+          "threadId": "t4_abc111",
+          "type": null
+        }
+      ],
+      "nextCursor": null,
+      "participants": [
+        {
+          "userId": null,
+          "username": "babbage_c"
+        }
+      ],
+      "source": "messages",
+      "threadId": "t4_abc111",
+      "title": "Analytical engine",
+      "url": "https://www.reddit.com/message/messages/abc111",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "archived_thread",
+    "params": {
+      "threadId": "t4_abc111"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "t4_abc111",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The archived Reddit conversation is not among the latest 100 threads."
+    },
+    "mode": "project_dom",
+    "name": "archived_thread_missing",
+    "params": {
+      "threadId": "t4_zzz999"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "t4_zzz999",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Reddit chat message is missing its ID, sender, or time."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_message_without_time",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": null,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Reddit chat conversation is missing its type."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_missing_type",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": null,
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit chat returned a message from another conversation."
+    },
+    "mode": "project_dom",
+    "name": "message_from_another_room",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!otherRoom:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit chat in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "page_read_another_thread",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!otherRoom:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reddit chat is signed in as a different account than the page."
+    },
+    "mode": "project_dom",
+    "name": "wrong_chat_account",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_grace02:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This Reddit direct chat does not include the signed-in account."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_direct_participants",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_linus03:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This Reddit chat is not a direct conversation."
+    },
+    "mode": "project_dom",
+    "name": "moderator_mail_room",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "reddit_modmail",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The signed-in Reddit account has not joined this chat. Accept a chat request on Reddit before reading it."
+    },
+    "mode": "project_dom",
+    "name": "not_joined",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "errcode": "M_FORBIDDEN",
+        "status": "http_403"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit chat once in this profile to refresh its session, then retry."
+    },
+    "mode": "project_dom",
+    "name": "chat_session_missing",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "status": "no_session"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a threadId from reddit.dm.inbox.read@1, such as !abc123:reddit.com or t4_abc123."
+    },
+    "mode": "project_dom",
+    "name": "invalid_thread_id",
+    "params": {
+      "threadId": "grace_hopper"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t12_345",
+        "errcode": null,
+        "events": [
+          {
+            "body": "* Pushing the fix tonight.",
+            "eventId": "$evt0004",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": "$evt0003",
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900300000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Pushing the fix tomorrow.",
+            "eventId": "$evt0003",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_ada01:reddit.com",
+            "ts": 1765900200000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "Are the compiler notes ready?",
+            "eventId": "$evt0002",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900100000,
+            "type": "m.room.message"
+          },
+          {
+            "body": "",
+            "eventId": "$evt0001",
+            "msgtype": "m.text",
+            "redacted": true,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765900000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use a cursor returned by reddit.dm.thread.read@1 for a chat conversation."
+    },
+    "mode": "project_dom",
+    "name": "cursor_on_archived_thread",
+    "params": {
+      "cursor": "t12_345",
+      "threadId": "t4_abc111"
+    },
+    "rawPayload": {
+      "chat": null,
+      "messages": {
+        "listing": true,
+        "status": 200,
+        "threads": [
+          {
+            "author": "babbage_c",
+            "body": "Notes attached.",
+            "created": 1700000000,
+            "dest": "ada_lovelace",
+            "first": null,
+            "isNew": false,
+            "kind": "t4",
+            "name": "t4_abc111",
+            "replies": [
+              {
+                "author": "ada_lovelace",
+                "body": "Thanks, reading now.",
+                "created": 1700000600,
+                "dest": "babbage_c",
+                "first": "t4_abc111",
+                "isNew": false,
+                "kind": "t4",
+                "name": "t4_abc112",
+                "replies": [],
+                "subject": "re: Analytical engine"
+              }
+            ],
+            "subject": "Analytical engine"
+          }
+        ]
+      },
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "t4_abc111",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Reddit chat in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "signed_out",
+    "params": {
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": true,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerId": ""
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "count": 1,
+      "hasMore": true,
+      "kind": "direct",
+      "messages": [
+        {
+          "deleted": false,
+          "deliveredAtMs": 1765800000000,
+          "edited": false,
+          "isFromViewer": false,
+          "messageId": "$evt0000",
+          "sender": "grace_hopper",
+          "senderId": "t2_grace02",
+          "text": "Hello from last week.",
+          "threadId": "!roomGrace01:reddit.com",
+          "type": "m.text"
+        }
+      ],
+      "nextCursor": "t11_200",
+      "participants": [
+        {
+          "userId": "t2_grace02",
+          "username": "grace_hopper"
+        }
+      ],
+      "source": "chat",
+      "threadId": "!roomGrace01:reddit.com",
+      "url": "https://www.reddit.com/chat/room/!roomGrace01:reddit.com",
+      "viewer": "ada_lovelace"
+    },
+    "mode": "project_dom",
+    "name": "short_filtered_page_with_end_has_more",
+    "params": {
+      "cursor": "t12_345",
+      "maxItems": 4,
+      "threadId": "!roomGrace01:reddit.com"
+    },
+    "rawPayload": {
+      "chat": {
+        "chatType": "direct",
+        "end": "t11_200",
+        "errcode": null,
+        "events": [
+          {
+            "body": "Hello from last week.",
+            "eventId": "$evt0000",
+            "msgtype": "m.text",
+            "redacted": false,
+            "replaces": null,
+            "roomId": "!roomGrace01:reddit.com",
+            "sender": "@t2_grace02:reddit.com",
+            "ts": 1765800000000,
+            "type": "m.room.message"
+          }
+        ],
+        "limit": 4,
+        "members": {
+          "@t2_ada01:reddit.com": {
+            "membership": "join",
+            "name": "ada_lovelace"
+          },
+          "@t2_grace02:reddit.com": {
+            "membership": "join",
+            "name": "grace_hopper"
+          }
+        },
+        "participants": [
+          "@t2_grace02:reddit.com",
+          "@t2_ada01:reddit.com"
+        ],
+        "status": "ok",
+        "viewer": "@t2_ada01:reddit.com"
+      },
+      "messages": null,
+      "origin": "https://www.reddit.com",
+      "pathname": "/chat/",
+      "signedOut": false,
+      "threadId": "!roomGrace01:reddit.com",
+      "viewerAccount": {
+        "id": "ada01",
+        "name": "ada_lovelace",
+        "status": 200
+      },
+      "viewerId": "t2_ada01"
+    }
+  }
+]

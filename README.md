@@ -249,6 +249,7 @@ Read profiles, feeds, or posts in the WebKit profile you choose. Run `vapor-brow
 vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
 vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
 vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
+vapor-browser op run instagram.dm.inbox.read@1 --profile instagram --params '{"tab":"primary","unreadOnly":true}'
 vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle":"threads","maxItems":10}'
 ```
 
