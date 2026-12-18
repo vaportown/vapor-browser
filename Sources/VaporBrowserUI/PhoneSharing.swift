@@ -158,7 +158,7 @@ package final class PhoneSharing: NSObject {
     private var valid: Bool {
         Self.current === self && !stopping && matches() && window.isVisible && !window.isMiniaturized
             && view.window === window && (page != nil || !view.isLoading) && !Task.isCancelled
-            && (page == nil || window.occlusionState.contains(.visible) || canReadOnMac)
+            && ((page == nil && focus == nil) || window.occlusionState.contains(.visible) || permittedMacOverlap)
             && (focus == nil || validMacWindow)
             && (origin == nil || PhoneOffer.origin(of: view.url) == origin)
     }
@@ -268,6 +268,11 @@ package final class PhoneSharing: NSObject {
         return !focus.verified || (receiver.isActive && !receiver.isHidden)
     }
 
+    private var permittedMacOverlap: Bool {
+        guard validMacWindow, let focus, let receiver else { return false }
+        return focus.permitsOverlap(frontmost: frontmost, receiverVisible: !receiver.isHidden)
+    }
+
     private var canReadOnMac: Bool {
         validMacWindow && focus?.canRead(frontmost: frontmost) == true
     }
@@ -286,7 +291,7 @@ package final class PhoneSharing: NSObject {
         receiver = app
         let approved = await prompt.ask(in: window, title: "Watch in Vapor on this Mac?",
             detail: "Vapor can show \(origin) for up to two minutes. It can’t tap, scroll, or type. "
-                + "Switch to Vapor, choose Watch within a minute and verify it’s you. "
+                + "Switch to Vapor, choose Watch here within a minute and verify it’s you. "
                 + "Choose Stop sharing or switch to another app to stop.",
             accept: "Allow watching", armAfter: .milliseconds(500))
         guard approved, valid, NSApp.isActive, window.occlusionState.contains(.visible),
@@ -487,7 +492,7 @@ package final class PhoneSharing: NSObject {
     }
 
     @objc private func visibilityChanged(_ note: Notification) {
-        if page != nil && !window.occlusionState.contains(.visible) && !canReadOnMac { stop() }
+        if (page != nil || focus != nil) && !window.occlusionState.contains(.visible) && !permittedMacOverlap { stop() }
     }
 
     private func stop(_ message: String? = nil) {

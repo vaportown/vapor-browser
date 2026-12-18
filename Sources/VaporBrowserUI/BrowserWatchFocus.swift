@@ -59,7 +59,7 @@ final class BrowserWatchFocus {
         if phase == .checking { return true }
         guard phase == .waiting else { return end() }
         phase = .leaving
-        transition = now + .seconds(2)
+        transition = transition ?? now + .seconds(2)
         return true
     }
 
@@ -98,6 +98,15 @@ final class BrowserWatchFocus {
         case .ended:
             return false
         }
+    }
+
+    /// Coverage by the approved receiver is possible before the two
+    /// activation notifications arrive. It cannot authorize a picture or
+    /// defer the deadline while waiting for either notification.
+    func permitsOverlap(frontmost: Int32?, receiverVisible: Bool, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard timely(now), receiverVisible, frontmost == receiver.pid else { return end() }
+        if phase == .waiting { transition = transition ?? now + .seconds(2) }
+        return true
     }
 
     func canRead(frontmost: Int32?, at now: ContinuousClock.Instant = .now) -> Bool {
