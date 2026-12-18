@@ -300,11 +300,13 @@ final class PhonePageTests: ProbeTestCase {
         }
         let originalKey = NSApplication.shared.keyWindow
         func review() async throws -> NSButton {
+            let started = ContinuousClock.now
             footer.phoneButton.performClick(nil)
             try await until(view, "local watch review after \(holds.count) approvals") {
                 !held || self.button(in: window.attachedSheet?.contentView, title: "Allow watching")?.isEnabled == true
             }
             XCTAssertTrue(held, "The watch review ended without presenting its approval button.")
+            XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(500))
             XCTAssertFalse(PhoneSharing.isOffering(handoff, in: window))
             let allow = try XCTUnwrap(button(in: window.attachedSheet?.contentView, title: "Allow watching"))
             XCTAssertTrue(allow.keyEquivalent.isEmpty)
@@ -321,8 +323,17 @@ final class PhonePageTests: ProbeTestCase {
         XCTAssertNil(window.attachedSheet)
         XCTAssertTrue(holds.isEmpty)
         saved = viewer
+        let dismissed = try await review()
+        let cancel = try XCTUnwrap(button(in: window.attachedSheet?.contentView, title: "Cancel"))
+        XCTAssertEqual(cancel.keyEquivalent, "\u{1b}")
+        cancel.performClick(nil)
+        try await until(view, "cancelled watch review") { !held && window.attachedSheet == nil }
+        XCTAssertEqual(stops, 3)
+        XCTAssertTrue(holds.isEmpty)
         stops = 0
         let first = try await review()
+        dismissed.performClick(nil)
+        XCTAssertTrue(held)
         XCTAssertTrue(holds.isEmpty)
         first.performClick(nil)
         try await until(view, "approved watch") { holds.count == 1 }
