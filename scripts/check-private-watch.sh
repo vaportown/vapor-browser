@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 
 # Compile trusted local sources into an isolated, opt-in XCTest bundle.
-# No app, WebKit view, simulator, signing identity or account is involved.
+# Runs without an app window, WebKit view, simulator or personal signing identity.
 set -euo pipefail
 umask 077
 [[ $# == 2 ]] || { echo "Usage: $0 <vapor-mac checkout> <vapor checkout>" >&2; exit 2; }
