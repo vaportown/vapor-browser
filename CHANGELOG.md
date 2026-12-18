@@ -4,7 +4,7 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## 0.13.16
 
-- Type into Lexical editors, such as Instagram's message box, in hidden tabs. `type` and `fill` insert text with the browser's editing command, so an editor that renders the text itself keeps it. A `checked_fill` step waits up to 1.5 seconds for the editor to render the text before it compares it.
+- Type into Lexical editors, such as Instagram's message box, in hidden tabs. `type` and `fill` insert text with the browser's editing command, so an editor that renders the text itself keeps it. A `checked_fill` step waits about 1.5 seconds for the editor to render the text, then compares it.
 
 ## 0.13.15
 
