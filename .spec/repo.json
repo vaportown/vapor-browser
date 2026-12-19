@@ -37,6 +37,8 @@
     {"name": "task", "path": "Sources/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "task", "path": "Tests/**", "reason": "identifiers, wire names, and interface strings here are renamed in a later layer of the rename plan; remove this exception when that layer lands"},
     {"name": "account", "path": "skills/vapor-browser/SKILL.md", "reason": "the skill's account is a sign-in at a website the agent browses, an account outside Vapor, which the glossary keeps"},
-    {"name": "account", "path": "scripts/test-login-handoff.py", "reason": "the fixture's account is a sign-in at a website, an account outside Vapor, which the glossary keeps"}
+    {"name": "account", "path": "scripts/test-login-handoff.py", "reason": "the fixture's account is a sign-in at a website, an account outside Vapor, which the glossary keeps"},
+    {"name": "account", "path": "docs/site-actions.md", "reason": "the catalog quotes each site action's summary from Sources, where an account is a sign-in at a website such as Instagram, an account outside Vapor, which the glossary keeps"},
+    {"name": "account", "path": "docs/images/sites/LICENSES.txt", "reason": "the CC0 legal text for the Simple Icons marks is quoted verbatim, and its account is not a Vapor term"}
   ]
 }
