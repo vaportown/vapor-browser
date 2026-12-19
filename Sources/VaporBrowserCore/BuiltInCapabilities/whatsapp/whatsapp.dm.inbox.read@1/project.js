@@ -132,6 +132,7 @@ export function transform({ mode, params = {}, payload: page } = {}) {
     if (page[key] !== null && !(Number.isSafeInteger(page[key]) && page[key] >= 0)) return fail("Check the WhatsApp chat list format.");
   }
   if (page.notice !== null && page.notice !== undefined && typeof page.notice !== "string") return fail("Check the WhatsApp chat list format.");
+  if (page.viewRestored !== undefined && typeof page.viewRestored !== "boolean") return fail("Check the WhatsApp chat list format.");
   const seen = new Set();
   const found = [];
   for (const [index, row] of page.rows.entries()) {
@@ -163,6 +164,8 @@ export function transform({ mode, params = {}, payload: page } = {}) {
       availability: "available", source: "page", note: pageNote, list, unreadOnly, archived, count: items.length,
       totalCount: total, shownCount: all.length, archivedUnreadCount: page.archivedUnread ?? null,
       connectionNotice: notice && offline.test(notice) ? notice : null,
+      // False when the tab did not return to All chats, so the next read reports another view.
+      viewRestored: page.viewRestored !== false,
       hasMore, nextCursor: null, items
     }
   };

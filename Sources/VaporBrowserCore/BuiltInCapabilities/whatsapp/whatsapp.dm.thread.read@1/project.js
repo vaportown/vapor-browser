@@ -43,19 +43,27 @@ function plainOf(value) {
   return match ? { time: clip(match[1], 40), date: clip(match[2], 60), sender: clip(match[3], 100) || null } : null;
 }
 
+// The tail marks the first bubble of a run, and the bubble's side marks the rest. A status shows only on the person's own messages.
+function isOwn(raw) {
+  if (raw.service) return false;
+  if (raw.own || raw.incoming) return raw.own;
+  if (raw.side === "right" || raw.side === "left") return raw.side === "right";
+  return isStrings(raw.metaIcons, 24) && statusOf(raw.metaIcons) !== null;
+}
+
 function message(raw, context) {
   if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !/^[A-Za-z0-9@._:-]{4,200}$/.test(raw.id)) return null;
   for (const key of ["service", "own", "incoming", "media", "forwarded"]) if (typeof raw[key] !== "boolean") return null;
   if (typeof raw.text !== "string" || typeof raw.metaText !== "string" || typeof raw.plain !== "string") return null;
   if (!isStrings(raw.metaIcons, 24) || !isStrings(raw.bodyIcons, 24) || !isStrings(raw.testids, 24)) return null;
+  if (raw.side !== null && raw.side !== undefined && raw.side !== "left" && raw.side !== "right") return null;
   for (const key of ["link", "dateLabel"]) {
     if (raw[key] !== null && raw[key] !== undefined && typeof raw[key] !== "string") return null;
   }
   const link = typeof raw.link === "string" && raw.link.length <= 2048 && /^https?:\/\/[^\s]+$/.test(raw.link) ? raw.link : null;
   const plain = plainOf(raw.plain);
   const status = raw.service ? null : statusOf(raw.metaIcons);
-  // Only the first bubble in a run has a tail, and only the person's own messages show a status.
-  const own = !raw.service && (raw.own || (!raw.incoming && status !== null));
+  const own = isOwn(raw);
   const time = raw.metaText.match(/\d{1,2}[:.]\d{2}(?:\s?[AaPp]\.?\s?[Mm]\.?)?/)?.[0] ?? null;
   let sender = null;
   if (!own && !raw.service) sender = plain?.sender ?? (context.isGroup ? null : context.title);
@@ -84,6 +92,10 @@ export function transform({ mode, params = {}, payload: page } = {}) {
     return fail("Open WhatsApp Web at web.whatsapp.com.");
   }
   if (typeof page.requestedThreadId !== "string" || page.requestedThreadId !== threadId) return fail("Open the requested WhatsApp chat.");
+  // A chat left open marks new messages read once the person focuses the tab, so this outranks every other result.
+  if (page.restored === false) {
+    return fail("WhatsApp kept the chat open after the read. Close it in WhatsApp before bringing the tab to the front, or new messages will be marked read.");
+  }
   if (["needs_sign_in", "locked", "other_session"].includes(page.availability)) {
     return { ok: true, inspectedCount: 0, output: { availability: page.availability } };
   }
@@ -99,9 +111,11 @@ export function transform({ mode, params = {}, payload: page } = {}) {
     return fail(page.view === "archive" ? "WhatsApp shows the archived chats. Return to the chat list, or set archived to true."
       : page.view === "search" ? "WhatsApp shows a search. Clear it and retry."
       : page.view === "filter" ? "WhatsApp shows a filtered list. Select All and retry."
+      : page.view === "chat_open" ? "WhatsApp has a chat open in this tab. Close it and retry."
       : "WhatsApp shows another panel. Return to the chat list and retry.");
   }
   if (page.availability !== "available") return fail("Wait for WhatsApp to load the chat list.");
+  if (page.opened === true && page.restored !== true) return fail("Check the WhatsApp chat format.");
   if (page.focused !== false || page.list !== (archived ? "archived" : "chats")) return fail("Check the WhatsApp chat format.");
   if (page.shared === true) {
     return fail("More than one WhatsApp chat shows this title, so the read cannot tell them apart. Read it in WhatsApp.");
@@ -124,7 +138,7 @@ export function transform({ mode, params = {}, payload: page } = {}) {
   if (!Array.isArray(page.messages) || page.messages.length > 300) return fail("Check the WhatsApp message format.");
   const title = threadId;
   // Two different senders mark a group. One sender may be the person the chat is with under another name.
-  const named = new Set(page.messages.filter(raw => raw && raw.own !== true).map(raw => plainOf(raw.plain)?.sender).filter(Boolean));
+  const named = new Set(page.messages.filter(raw => raw && typeof raw === "object" && !isOwn(raw)).map(raw => plainOf(raw.plain)?.sender).filter(Boolean));
   const rowSender = typeof row.sender === "string" && row.sender && !/^you$/i.test(row.sender);
   const isGroup = row.subgroup || Boolean(row.community) || rowSender || named.size > 1 ? true : null;
   const context = { threadId, title, isGroup };

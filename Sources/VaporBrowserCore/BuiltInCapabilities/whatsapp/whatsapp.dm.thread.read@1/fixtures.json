@@ -49,6 +49,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -69,6 +70,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -76,7 +78,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -87,6 +89,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -108,6 +111,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -127,6 +131,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -143,6 +148,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -308,6 +314,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Yesterday"
         },
         {
@@ -324,6 +331,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Yesterday"
         },
         {
@@ -342,6 +350,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Yesterday"
         },
         {
@@ -360,6 +369,7 @@
           ],
           "media": true,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -376,6 +386,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -527,6 +538,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -676,6 +688,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -694,6 +707,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -714,6 +728,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -822,6 +837,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -842,6 +858,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -849,7 +866,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -860,6 +877,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -881,6 +899,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -900,6 +919,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -916,6 +936,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -1025,6 +1046,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1045,6 +1067,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1052,7 +1075,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -1063,6 +1086,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -1084,6 +1108,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1103,6 +1128,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1119,6 +1145,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -1227,6 +1254,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1247,6 +1275,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1254,7 +1283,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -1265,6 +1294,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -1286,6 +1316,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1305,6 +1336,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1321,6 +1353,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -1383,6 +1416,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1403,6 +1437,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1410,7 +1445,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -1421,6 +1456,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -1442,6 +1478,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1461,6 +1498,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1477,6 +1515,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -1637,6 +1676,346 @@
     }
   },
   {
+    "name": "own_run_without_tail_stays_private",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "side": null,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60007",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:06 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Second line.",
+          "link": null,
+          "metaText": "10:06 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "side": "right",
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60008",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:07 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "side": "left",
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 3,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": [
+        {
+          "messageId": "3EB0A1B2C3D4E5F60002",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "text": "Working on them now.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:00 AM",
+          "status": "read",
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60007",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "text": "Second line.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:06 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60008",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "audio",
+          "text": null,
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:07 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "chat_left_open_after_read",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "side": null,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "side": null,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "side": "right",
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "side": null,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "side": null,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "side": null,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": false
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp kept the chat open after the read. Close it in WhatsApp before bringing the tab to the front, or new messages will be marked read."
+    }
+  },
+  {
+    "name": "chat_open_before_read",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "other_view",
+      "view": "chat_open"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp has a chat open in this tab. Close it and retry."
+    }
+  },
+  {
     "name": "chat_did_not_open",
     "mode": "project_dom",
     "params": {
@@ -1728,6 +2107,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1748,6 +2128,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1755,7 +2136,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -1766,6 +2147,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -1787,6 +2169,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1806,6 +2189,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1822,6 +2206,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -1884,6 +2269,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1904,6 +2290,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1911,7 +2298,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -1922,6 +2309,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -1943,6 +2331,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1962,6 +2351,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -1978,6 +2368,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -2197,6 +2588,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -2258,6 +2650,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2278,6 +2671,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2285,7 +2679,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -2296,6 +2690,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -2317,6 +2712,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2336,6 +2732,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2352,6 +2749,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -2413,6 +2811,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2433,6 +2832,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2440,7 +2840,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -2451,6 +2851,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -2472,6 +2873,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2491,6 +2893,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2507,6 +2910,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],
@@ -2568,6 +2972,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2588,6 +2993,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2595,7 +3001,7 @@
           "service": false,
           "own": false,
           "incoming": false,
-          "plain": "",
+          "plain": "[10:01 AM, 12/18/2026] Charles Babbage: ",
           "text": "The whiteboard",
           "link": null,
           "metaText": "10:01 AM",
@@ -2606,6 +3012,7 @@
           "testids": [],
           "media": true,
           "forwarded": false,
+          "side": "right",
           "dateLabel": "Today"
         },
         {
@@ -2627,6 +3034,7 @@
           ],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2646,6 +3054,7 @@
           ],
           "media": false,
           "forwarded": true,
+          "side": null,
           "dateLabel": "Today"
         },
         {
@@ -2662,6 +3071,7 @@
           "testids": [],
           "media": false,
           "forwarded": false,
+          "side": null,
           "dateLabel": "Today"
         }
       ],

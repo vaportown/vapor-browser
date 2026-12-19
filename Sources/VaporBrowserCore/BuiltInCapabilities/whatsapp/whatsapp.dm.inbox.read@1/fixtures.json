@@ -156,6 +156,7 @@
       "shownCount": 7,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": true,
       "nextCursor": null,
       "items": [
@@ -517,6 +518,7 @@
       "shownCount": 7,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": true,
       "nextCursor": null,
       "items": [
@@ -697,6 +699,7 @@
       "shownCount": 3,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": true,
       "nextCursor": null,
       "items": [
@@ -829,6 +832,7 @@
       "shownCount": 2,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": false,
       "nextCursor": null,
       "items": [
@@ -928,6 +932,7 @@
       "shownCount": 2,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": null,
       "nextCursor": null,
       "items": [
@@ -1018,6 +1023,7 @@
       "shownCount": 0,
       "archivedUnreadCount": null,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": false,
       "nextCursor": null,
       "items": []
@@ -1107,6 +1113,7 @@
       "shownCount": 2,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": false,
       "nextCursor": null,
       "items": [
@@ -1234,6 +1241,7 @@
       "shownCount": 2,
       "archivedUnreadCount": 2,
       "connectionNotice": null,
+      "viewRestored": true,
       "hasMore": false,
       "nextCursor": null,
       "items": [
@@ -1294,6 +1302,95 @@
           "pinned": false,
           "favorite": false,
           "sharedTitle": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "view_not_restored",
+    "mode": "project_dom",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "unread",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        }
+      ],
+      "total": 1,
+      "archivedUnread": 2,
+      "notice": null,
+      "viewRestored": false
+    },
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "unread",
+      "unreadOnly": true,
+      "archived": false,
+      "count": 1,
+      "totalCount": 1,
+      "shownCount": 1,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "viewRestored": false,
+      "hasMore": false,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
         }
       ]
     }
@@ -1455,6 +1552,7 @@
       "shownCount": 7,
       "archivedUnreadCount": 2,
       "connectionNotice": "Computer not connected. Make sure your computer has an active internet connection.",
+      "viewRestored": true,
       "hasMore": true,
       "nextCursor": null,
       "items": [
