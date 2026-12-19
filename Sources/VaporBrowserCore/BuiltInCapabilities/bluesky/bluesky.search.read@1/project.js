@@ -238,6 +238,8 @@ export function transform(envelope) {
   }
   const maxItems = clampInt(params.maxItems, 20, 1, 100);
 
+  // The manifest no longer taps these responses. A signed-in page calls the person's PDS,
+  // which the tap does not read, and a signed-out page makes no such call.
   if (envelope.mode === "project_network") {
     const exchanges = unwrapNetworkExchanges(envelope.payload);
     for (let i = exchanges.length - 1; i >= 0; i -= 1) {

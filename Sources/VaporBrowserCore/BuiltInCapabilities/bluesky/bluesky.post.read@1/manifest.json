@@ -46,6 +46,7 @@
       }
     ],
     "tapScrollPages": 0,
+    "tapSignedOutOnly": true,
     "tapUrlSubstrings": [
       "/xrpc/app.bsky.unspecced.getPostThreadV2",
       "/xrpc/app.bsky.feed.getPostThread"

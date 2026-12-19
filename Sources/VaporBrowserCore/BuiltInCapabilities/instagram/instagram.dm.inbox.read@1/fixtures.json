@@ -5095,5 +5095,2113 @@
       "origin": "https://www.threads.com",
       "pathname": "/"
     }
+  },
+  {
+    "expectedInspectedCount": 8,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 8,
+      "hasMore": false,
+      "items": [
+        {
+          "isGroup": false,
+          "lastActivityMs": 1766000000000,
+          "lastMessage": {
+            "deliveredAtMs": 1766000000000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+            "sender": "grace_h",
+            "text": "Draft attached.",
+            "threadId": "110000000000101"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Grace Hopper",
+              "handle": "grace_h"
+            }
+          ],
+          "threadId": "110000000000101",
+          "title": "Grace Hopper",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000101/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999940000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999940000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+            "sender": "alan.t",
+            "text": "See you at the meetup.",
+            "threadId": "110000000000102"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Alan Turing",
+              "handle": "alan.t"
+            }
+          ],
+          "threadId": "110000000000102",
+          "title": "Alan Turing",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000102/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999880000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999880000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+            "sender": "edsger_d",
+            "text": "Shortest path found.",
+            "threadId": "110000000000103"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Edsger Dijkstra",
+              "handle": "edsger_d"
+            }
+          ],
+          "threadId": "110000000000103",
+          "title": "Edsger Dijkstra",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000103/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999820000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999820000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+            "sender": "barbara_l",
+            "text": "Substitution holds.",
+            "threadId": "110000000000104"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Barbara Liskov",
+              "handle": "barbara_l"
+            }
+          ],
+          "threadId": "110000000000104",
+          "title": "Barbara Liskov",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000104/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999760000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999760000,
+            "isFromViewer": true,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA105",
+            "sender": null,
+            "text": "Pipes are ready.",
+            "threadId": "110000000000105"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": null,
+              "handle": "ken_t"
+            }
+          ],
+          "threadId": "110000000000105",
+          "title": "ken_t",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000105/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999700000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999700000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA106",
+            "sender": null,
+            "text": "Orbit numbers check out.",
+            "threadId": "110000000000106"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Katherine Johnson",
+              "handle": null
+            }
+          ],
+          "threadId": "110000000000106",
+          "title": "Katherine Johnson",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000106/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999640000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999640000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA107",
+            "sender": "donald_k",
+            "text": "Volume four is next.",
+            "threadId": "110000000000107"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Donald Knuth",
+              "handle": "donald_k"
+            }
+          ],
+          "threadId": "110000000000107",
+          "title": "Donald Knuth",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000107/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999580000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999580000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA108",
+            "sender": "frances_a",
+            "text": "Compiler notes merged.",
+            "threadId": "110000000000108"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Frances Allen",
+              "handle": "frances_a"
+            }
+          ],
+          "threadId": "110000000000108",
+          "title": "Frances Allen",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000108/"
+        }
+      ],
+      "tab": "primary",
+      "unreadOnly": false
+    },
+    "mode": "project_network",
+    "name": "scrolled_pages_merge_until_list_ends",
+    "params": {
+      "maxItems": 100,
+      "tab": "primary"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "get_slide_mailbox_for_iris_subscription": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000101",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000101",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1766000000000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000101",
+                                "text_body": "Draft attached.",
+                                "timestamp_ms": "1766000000000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000101",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1766000000000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000101",
+                        "thread_key": "110000000000101",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Grace Hopper",
+                            "id": "6000000001",
+                            "interop_messaging_user_fbid": "17840000000101",
+                            "is_verified": false,
+                            "username": "grace_h"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000101"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000102",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000102",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999940000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000102",
+                                "text_body": "See you at the meetup.",
+                                "timestamp_ms": "1765999940000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000102",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999940000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000102",
+                        "thread_key": "110000000000102",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Alan Turing",
+                            "id": "6000000002",
+                            "interop_messaging_user_fbid": "17840000000102",
+                            "is_verified": false,
+                            "username": "alan.t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000102"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000103",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000103",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999880000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000103",
+                                "text_body": "Shortest path found.",
+                                "timestamp_ms": "1765999880000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000103",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999880000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000103",
+                        "thread_key": "110000000000103",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Edsger Dijkstra",
+                            "id": "6000000003",
+                            "interop_messaging_user_fbid": "17840000000103",
+                            "is_verified": false,
+                            "username": "edsger_d"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000103"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      },
+      {
+        "body": {
+          "data": {
+            "fetch__SlideMailbox": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_system_folder_and_ig_inbox_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000104",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000104",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999820000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000104",
+                                "text_body": "Substitution holds.",
+                                "timestamp_ms": "1765999820000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000104",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999820000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000104",
+                        "thread_key": "110000000000104",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Barbara Liskov",
+                            "id": "6000000004",
+                            "interop_messaging_user_fbid": "17840000000104",
+                            "is_verified": false,
+                            "username": "barbara_l"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000104"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000105",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000105",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999760000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA105",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000000001",
+                                "text_body": "Pipes are ready.",
+                                "timestamp_ms": "1765999760000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000105",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999760000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000105",
+                        "thread_key": "110000000000105",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "",
+                            "id": "6000000005",
+                            "interop_messaging_user_fbid": "17840000000105",
+                            "is_verified": false,
+                            "username": "ken_t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000105"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000106",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000106",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999700000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA106",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000106",
+                                "text_body": "Orbit numbers check out.",
+                                "timestamp_ms": "1765999700000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000106",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999700000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000106",
+                        "thread_key": "110000000000106",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Katherine Johnson",
+                            "id": "6000000006",
+                            "interop_messaging_user_fbid": "17840000000106",
+                            "is_verified": false,
+                            "username": "Katherine Johnson"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000106"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      },
+      {
+        "body": {
+          "data": {
+            "fetch__SlideMailbox": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_system_folder_and_ig_inbox_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000107",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000107",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999640000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA107",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000107",
+                                "text_body": "Volume four is next.",
+                                "timestamp_ms": "1765999640000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000107",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999640000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000107",
+                        "thread_key": "110000000000107",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Donald Knuth",
+                            "id": "6000000007",
+                            "interop_messaging_user_fbid": "17840000000107",
+                            "is_verified": false,
+                            "username": "donald_k"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000107"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000108",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000108",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999580000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA108",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000108",
+                                "text_body": "Compiler notes merged.",
+                                "timestamp_ms": "1765999580000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000108",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999580000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000108",
+                        "thread_key": "110000000000108",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Frances Allen",
+                            "id": "6000000008",
+                            "interop_messaging_user_fbid": "17840000000108",
+                            "is_verified": false,
+                            "username": "frances_a"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000108"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur2",
+                  "has_next_page": false
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 8,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 4,
+      "hasMore": true,
+      "items": [
+        {
+          "isGroup": false,
+          "lastActivityMs": 1766000000000,
+          "lastMessage": {
+            "deliveredAtMs": 1766000000000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+            "sender": "grace_h",
+            "text": "Draft attached.",
+            "threadId": "110000000000101"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Grace Hopper",
+              "handle": "grace_h"
+            }
+          ],
+          "threadId": "110000000000101",
+          "title": "Grace Hopper",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000101/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999940000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999940000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+            "sender": "alan.t",
+            "text": "See you at the meetup.",
+            "threadId": "110000000000102"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Alan Turing",
+              "handle": "alan.t"
+            }
+          ],
+          "threadId": "110000000000102",
+          "title": "Alan Turing",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000102/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999880000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999880000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+            "sender": "edsger_d",
+            "text": "Shortest path found.",
+            "threadId": "110000000000103"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Edsger Dijkstra",
+              "handle": "edsger_d"
+            }
+          ],
+          "threadId": "110000000000103",
+          "title": "Edsger Dijkstra",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000103/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999820000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999820000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+            "sender": "barbara_l",
+            "text": "Substitution holds.",
+            "threadId": "110000000000104"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Barbara Liskov",
+              "handle": "barbara_l"
+            }
+          ],
+          "threadId": "110000000000104",
+          "title": "Barbara Liskov",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000104/"
+        }
+      ],
+      "tab": "primary",
+      "unreadOnly": false
+    },
+    "mode": "project_network",
+    "name": "scrolled_pages_stop_at_max_items",
+    "params": {
+      "maxItems": 4,
+      "tab": "primary"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "get_slide_mailbox_for_iris_subscription": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000101",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000101",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1766000000000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000101",
+                                "text_body": "Draft attached.",
+                                "timestamp_ms": "1766000000000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000101",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1766000000000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000101",
+                        "thread_key": "110000000000101",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Grace Hopper",
+                            "id": "6000000001",
+                            "interop_messaging_user_fbid": "17840000000101",
+                            "is_verified": false,
+                            "username": "grace_h"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000101"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000102",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000102",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999940000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000102",
+                                "text_body": "See you at the meetup.",
+                                "timestamp_ms": "1765999940000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000102",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999940000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000102",
+                        "thread_key": "110000000000102",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Alan Turing",
+                            "id": "6000000002",
+                            "interop_messaging_user_fbid": "17840000000102",
+                            "is_verified": false,
+                            "username": "alan.t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000102"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000103",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000103",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999880000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000103",
+                                "text_body": "Shortest path found.",
+                                "timestamp_ms": "1765999880000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000103",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999880000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000103",
+                        "thread_key": "110000000000103",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Edsger Dijkstra",
+                            "id": "6000000003",
+                            "interop_messaging_user_fbid": "17840000000103",
+                            "is_verified": false,
+                            "username": "edsger_d"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000103"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      },
+      {
+        "body": {
+          "data": {
+            "fetch__SlideMailbox": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_system_folder_and_ig_inbox_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000104",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000104",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999820000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000104",
+                                "text_body": "Substitution holds.",
+                                "timestamp_ms": "1765999820000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000104",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999820000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000104",
+                        "thread_key": "110000000000104",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Barbara Liskov",
+                            "id": "6000000004",
+                            "interop_messaging_user_fbid": "17840000000104",
+                            "is_verified": false,
+                            "username": "barbara_l"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000104"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000105",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000105",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999760000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA105",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000000001",
+                                "text_body": "Pipes are ready.",
+                                "timestamp_ms": "1765999760000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000105",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999760000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000105",
+                        "thread_key": "110000000000105",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "",
+                            "id": "6000000005",
+                            "interop_messaging_user_fbid": "17840000000105",
+                            "is_verified": false,
+                            "username": "ken_t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000105"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000106",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000106",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999700000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA106",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000106",
+                                "text_body": "Orbit numbers check out.",
+                                "timestamp_ms": "1765999700000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000106",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999700000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000106",
+                        "thread_key": "110000000000106",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Katherine Johnson",
+                            "id": "6000000006",
+                            "interop_messaging_user_fbid": "17840000000106",
+                            "is_verified": false,
+                            "username": "Katherine Johnson"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000106"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      },
+      {
+        "body": {
+          "data": {
+            "fetch__SlideMailbox": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_system_folder_and_ig_inbox_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000107",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000107",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999640000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA107",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000107",
+                                "text_body": "Volume four is next.",
+                                "timestamp_ms": "1765999640000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000107",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999640000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000107",
+                        "thread_key": "110000000000107",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Donald Knuth",
+                            "id": "6000000007",
+                            "interop_messaging_user_fbid": "17840000000107",
+                            "is_verified": false,
+                            "username": "donald_k"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000107"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000108",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000108",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999580000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA108",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000108",
+                                "text_body": "Compiler notes merged.",
+                                "timestamp_ms": "1765999580000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000108",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999580000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000108",
+                        "thread_key": "110000000000108",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Frances Allen",
+                            "id": "6000000008",
+                            "interop_messaging_user_fbid": "17840000000108",
+                            "is_verified": false,
+                            "username": "frances_a"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000108"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur2",
+                  "has_next_page": false
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 6,
+      "hasMore": true,
+      "items": [
+        {
+          "isGroup": false,
+          "lastActivityMs": 1766000000000,
+          "lastMessage": {
+            "deliveredAtMs": 1766000000000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+            "sender": "grace_h",
+            "text": "Draft attached.",
+            "threadId": "110000000000101"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Grace Hopper",
+              "handle": "grace_h"
+            }
+          ],
+          "threadId": "110000000000101",
+          "title": "Grace Hopper",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000101/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999940000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999940000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+            "sender": "alan.t",
+            "text": "See you at the meetup.",
+            "threadId": "110000000000102"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Alan Turing",
+              "handle": "alan.t"
+            }
+          ],
+          "threadId": "110000000000102",
+          "title": "Alan Turing",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000102/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999880000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999880000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+            "sender": "edsger_d",
+            "text": "Shortest path found.",
+            "threadId": "110000000000103"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Edsger Dijkstra",
+              "handle": "edsger_d"
+            }
+          ],
+          "threadId": "110000000000103",
+          "title": "Edsger Dijkstra",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000103/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999820000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999820000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+            "sender": "barbara_l",
+            "text": "Substitution holds.",
+            "threadId": "110000000000104"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Barbara Liskov",
+              "handle": "barbara_l"
+            }
+          ],
+          "threadId": "110000000000104",
+          "title": "Barbara Liskov",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000104/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999760000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999760000,
+            "isFromViewer": true,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA105",
+            "sender": null,
+            "text": "Pipes are ready.",
+            "threadId": "110000000000105"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": null,
+              "handle": "ken_t"
+            }
+          ],
+          "threadId": "110000000000105",
+          "title": "ken_t",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000105/"
+        },
+        {
+          "isGroup": false,
+          "lastActivityMs": 1765999700000,
+          "lastMessage": {
+            "deliveredAtMs": 1765999700000,
+            "isFromViewer": false,
+            "kind": "text",
+            "link": null,
+            "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAA106",
+            "sender": null,
+            "text": "Orbit numbers check out.",
+            "threadId": "110000000000106"
+          },
+          "muted": false,
+          "participants": [
+            {
+              "displayName": "Katherine Johnson",
+              "handle": null
+            }
+          ],
+          "threadId": "110000000000106",
+          "title": "Katherine Johnson",
+          "unread": false,
+          "url": "https://www.instagram.com/direct/t/110000000000106/"
+        }
+      ],
+      "tab": "primary",
+      "unreadOnly": false
+    },
+    "mode": "project_network",
+    "name": "scrolled_pages_before_list_end_have_more",
+    "params": {
+      "maxItems": 100,
+      "tab": "primary"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "get_slide_mailbox_for_iris_subscription": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000101",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000101",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1766000000000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA101",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000101",
+                                "text_body": "Draft attached.",
+                                "timestamp_ms": "1766000000000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000101",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1766000000000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000101",
+                        "thread_key": "110000000000101",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Grace Hopper",
+                            "id": "6000000001",
+                            "interop_messaging_user_fbid": "17840000000101",
+                            "is_verified": false,
+                            "username": "grace_h"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000101"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000102",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000102",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999940000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA102",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000102",
+                                "text_body": "See you at the meetup.",
+                                "timestamp_ms": "1765999940000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000102",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999940000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000102",
+                        "thread_key": "110000000000102",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Alan Turing",
+                            "id": "6000000002",
+                            "interop_messaging_user_fbid": "17840000000102",
+                            "is_verified": false,
+                            "username": "alan.t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000102"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000103",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000103",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999880000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA103",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000103",
+                                "text_body": "Shortest path found.",
+                                "timestamp_ms": "1765999880000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000103",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999880000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000103",
+                        "thread_key": "110000000000103",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Edsger Dijkstra",
+                            "id": "6000000003",
+                            "interop_messaging_user_fbid": "17840000000103",
+                            "is_verified": false,
+                            "username": "edsger_d"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000103"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      },
+      {
+        "body": {
+          "data": {
+            "fetch__SlideMailbox": {
+              "__typename": "XDTSlideMailbox",
+              "id": "mailbox1",
+              "threads_by_system_folder_and_ig_inbox_folder": {
+                "edges": [
+                  {
+                    "cursor": "c110000000000104",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000104",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999820000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA104",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000104",
+                                "text_body": "Substitution holds.",
+                                "timestamp_ms": "1765999820000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000104",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999820000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000104",
+                        "thread_key": "110000000000104",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Barbara Liskov",
+                            "id": "6000000004",
+                            "interop_messaging_user_fbid": "17840000000104",
+                            "is_verified": false,
+                            "username": "barbara_l"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000104"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000105",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000105",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999760000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA105",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000000001",
+                                "text_body": "Pipes are ready.",
+                                "timestamp_ms": "1765999760000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000105",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999760000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000105",
+                        "thread_key": "110000000000105",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "",
+                            "id": "6000000005",
+                            "interop_messaging_user_fbid": "17840000000105",
+                            "is_verified": false,
+                            "username": "ken_t"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000105"
+                    }
+                  },
+                  {
+                    "cursor": "c110000000000106",
+                    "node": {
+                      "__typename": "XDTSlideThreadContainer",
+                      "as_ig_direct_thread": {
+                        "folder": "PRIMARY",
+                        "id": "110000000000106",
+                        "is_group": false,
+                        "is_muted": false,
+                        "is_pin": false,
+                        "last_activity_timestamp_ms": "1765999700000",
+                        "marked_as_unread": false,
+                        "messaging_folder_tag": "INBOX",
+                        "named": false,
+                        "slide_messages": {
+                          "edges": [
+                            {
+                              "node": {
+                                "__typename": "SlideMessage",
+                                "content": {
+                                  "__typename": "SlideMessageText"
+                                },
+                                "content_type": "TEXT",
+                                "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAA106",
+                                "igd_snippet": null,
+                                "sender_fbid": "17840000000106",
+                                "text_body": "Orbit numbers check out.",
+                                "timestamp_ms": "1765999700000"
+                              }
+                            }
+                          ],
+                          "page_info": {
+                            "end_cursor": "m110000000000106",
+                            "has_next_page": false
+                          }
+                        },
+                        "slide_read_receipts": [
+                          {
+                            "participant_fbid": "17840000000000001",
+                            "watermark_timestamp_ms": "1765999700000"
+                          }
+                        ],
+                        "system_folder": "INBOX",
+                        "thread_fbid": "110000000000106",
+                        "thread_key": "110000000000106",
+                        "thread_subtype": "IG_ONE_TO_ONE",
+                        "thread_title": "",
+                        "users": [
+                          {
+                            "full_name": "Katherine Johnson",
+                            "id": "6000000006",
+                            "interop_messaging_user_fbid": "17840000000106",
+                            "is_verified": false,
+                            "username": "Katherine Johnson"
+                          }
+                        ],
+                        "viewer": {
+                          "id": "5000000000",
+                          "interop_messaging_user_fbid": "17840000000000001"
+                        },
+                        "viewer_id": "5000000000"
+                      },
+                      "id": "110000000000106"
+                    }
+                  }
+                ],
+                "page_info": {
+                  "end_cursor": "cur3",
+                  "has_next_page": true
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      }
+    ]
   }
 ]

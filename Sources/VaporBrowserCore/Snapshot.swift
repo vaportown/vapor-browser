@@ -766,7 +766,7 @@ public enum VaporSkillDocument {
 
     Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Hacker News, Ahrefs, and Google Search Console.
 
-    Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter checks the network response first. If it needs the page, it reads Replies. Reading an Instagram conversation marks it seen for everyone in it. Bluesky and Reddit message reads leave conversations unread.
+    Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter reads the Replies tab. Reading an Instagram conversation marks it seen for everyone in it. Bluesky and Reddit message reads leave conversations unread.
 
     Run one operation at a time per account. Instagram and Threads share a limit in the same profile. Check `op health --profile <name>` after an error. Wait for `retryAfterMs` before trying again. Never switch profiles, tools, or request paths to bypass a pause.
 

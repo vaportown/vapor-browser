@@ -53,6 +53,7 @@
     ],
     "tapScrollPages": 0,
     "tapScrollPagesParam": "scrollPages",
+    "tapSignedOutOnly": true,
     "tapUrlSubstrings": [
       "/xrpc/app.bsky.feed.getTimeline",
       "/xrpc/app.bsky.feed.getAuthorFeed",

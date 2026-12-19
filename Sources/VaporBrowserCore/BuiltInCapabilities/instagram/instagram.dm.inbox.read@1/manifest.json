@@ -36,11 +36,15 @@
       "defaultValue": 20,
       "name": "maxItems",
       "required": false,
-      "summary": "Maximum threads to return, from 1 to 100. Instagram loads about 15 threads at first.",
+      "summary": "Maximum threads to return, from 1 to 100. The read scrolls the thread list until it has that many or the list ends.",
       "type": "integer"
     }
   ],
   "rung1": {
+    "tapBodySubstrings": [
+      "\"get_slide_mailbox_for_iris_subscription\"",
+      "\"fetch__SlideMailbox\""
+    ],
     "tapPreSteps": [
       {
         "kind": "wait_for",
@@ -60,6 +64,19 @@
         "settleMs": 2500,
         "whenEquals": "general",
         "whenParam": "tab"
+      },
+      {
+        "appearVisible": true,
+        "itemsOnLoad": 15,
+        "itemsPerScroll": 5,
+        "kind": "scroll",
+        "locator": {
+          "cssSelector": "[role=\"navigation\"][aria-label=\"Thread list\"]"
+        },
+        "pages": 2,
+        "paramName": "maxItems",
+        "settleMs": 1200,
+        "whenSelectorPresent": "[role=\"navigation\"][aria-label=\"Thread list\"]"
       }
     ],
     "tapUrlSubstrings": [
@@ -87,6 +104,16 @@
       "settleMs": 2500,
       "whenEquals": "general",
       "whenParam": "tab"
+    },
+    {
+      "kind": "scroll",
+      "locator": {
+        "cssSelector": "[role=\"navigation\"][aria-label=\"Thread list\"]"
+      },
+      "pages": 20,
+      "settleMs": 600,
+      "value": "up",
+      "whenSelectorPresent": "[role=\"navigation\"][aria-label=\"Thread list\"]"
     }
   ],
   "safety": "read",

@@ -2,9 +2,15 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.22
+## 0.13.23
 
 - Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
+
+## 0.13.22
+
+- `instagram.dm.inbox.read@1` reads past the first 15 threads. It scrolls the thread list in steps of about five threads until it has `maxItems` threads or the list ends, then reads every page it loaded. While it scrolls, the hidden tab reports itself visible, because Instagram loads more threads only for a visible page. `hasMore` is false once the last page says the list ended. A participant whose name stands in place of an Instagram username, with spaces, no longer fails the whole read. The page fallback returns the list to its top before it reads the visible rows.
+- Bluesky feed, post, and profile reads skip the network tap when signed in and read the page right away. A signed-in Bluesky page calls the person's PDS, which the tap does not read, so these reads used to wait six seconds for nothing. Signed out, they still read `public.api.bsky.app` and `api.bsky.app`. The search and notifications reads now always read the page: signed in they call the PDS, and signed out the page makes no such call. The `mentions` filter reads the Replies tab.
+- Packages can describe these reads. A `scroll` step with `itemsPerScroll` (and `itemsOnLoad`) takes its wanted item count from `paramName` and stops early when the list stops growing at its end. `appearVisible` presents a hidden page as visible during a scroll. A scroll selector that names a list scrolls the first scrolling box inside it. `rung1.tapBodySubstrings` keeps only responses whose body contains one of the strings, and holds them between steps so other responses cannot push them out. `rung1.tapSignedOutOnly` skips the tap when the subject probe finds a signed-in viewer.
 
 ## 0.13.21
 
