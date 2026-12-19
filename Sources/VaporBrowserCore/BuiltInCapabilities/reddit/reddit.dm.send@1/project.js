@@ -18,7 +18,8 @@ function username(value) {
 }
 
 function request(params) {
-  const text = typeof params.text === "string" ? params.text : "";
+  // The chat textarea stores line breaks as \n.
+  const text = typeof params.text === "string" ? params.text.replace(/\r\n?/g, "\n") : "";
   const threadId = clean(params.threadId);
   const recipient = clean(params.recipientUsername).replace(/^\/?u\//i, "");
   if (!text.trim() || text.length > 10000) return { error: "Enter message text up to 10,000 characters." };

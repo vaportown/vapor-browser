@@ -788,6 +788,7 @@
     "rawPayload": {
       "domReadback": {
         "composerCleared": false,
+        "composerHoldsText": true,
         "composerPresent": true,
         "errorAlert": "Failed to send",
         "headerHandles": [
@@ -914,6 +915,34 @@
           "ada_lovelace"
         ],
         "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram showed a send failure: Failed to send",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_on_failure_without_composer",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerHoldsText": false,
+        "composerPresent": false,
+        "errorAlert": "Failed to send",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 0,
+        "messageFound": false,
         "pathname": "/direct/t/110000000000001/",
         "url": "https://www.instagram.com/direct/t/110000000000001/"
       }

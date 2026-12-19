@@ -149,6 +149,16 @@ export function transform(envelope) {
     const conflict = viewerConflict(dom);
     if (conflict) return { ok: false, reason: conflict };
     const viewerDid = dom.session && isDid(dom.session.did) ? dom.session.did : "";
+    // Checked steps compare the profile link with this handle before each action.
+    const viewerHandle = typeof dom.viewerHandle === "string" ? dom.viewerHandle.trim().toLowerCase() : "";
+    if (!isCanonicalBskyHandle(viewerHandle)) {
+      return { ok: false, reason: "Bluesky did not show the signed-in profile link in this tab." };
+    }
+    // Readback matches by text within two minutes, so refuse a recent identical message.
+    const duplicate = () => dom.recentDuplicate === true
+      ? { ok: false, reason: "You sent the same Bluesky message in this conversation in the last 10 minutes." }
+      : dom.recentDuplicate === false ? null
+        : { ok: false, reason: "Bluesky did not return recent messages, so a repeated message cannot be ruled out." };
     if (!viewerDid || dom.sessionUsable !== true) {
       return { ok: false, reason: "Bluesky chat session is unavailable in this tab; the recipient could not be verified." };
     }
@@ -185,6 +195,8 @@ export function transform(envelope) {
       if (dom.composerFound !== true || dom.composerDisabled === true) {
         return { ok: false, reason: "Bluesky message composer is not ready or is disabled in conversation " + convoIdRaw + "." };
       }
+      const repeated = duplicate();
+      if (repeated) return repeated;
       const isGroup = convo.kind === "group" || others.length > 1;
       const target = isGroup
         ? "group " + (convo.name ? "\"" + convo.name + "\" " : "") + "with " + others.slice(0, 5).map(describeMember).join(", ") + (others.length > 5 ? " and " + (others.length - 5) + " more" : "")
@@ -193,6 +205,7 @@ export function transform(envelope) {
         ok: true,
         resolved: {
           sendRoute: "convo",
+          resolvedViewerHandle: viewerHandle,
           resolvedConvoId: convoIdRaw,
           resolvedRecipientDid: isGroup ? "" : others[0].did,
           resolvedRecipientCount: others.length
@@ -238,10 +251,13 @@ export function transform(envelope) {
       if (convo.status === "request") {
         return { ok: false, reason: "@" + handle + " already sent you a chat request. Accept it in Bluesky before replying." };
       }
+      const repeated = duplicate();
+      if (repeated) return repeated;
       return {
         ok: true,
         resolved: {
           sendRoute: "existing",
+          resolvedViewerHandle: viewerHandle,
           resolvedConvoId: convo.id,
           resolvedRecipientDid: profile.did,
           resolvedRecipientCount: 1
@@ -262,6 +278,7 @@ export function transform(envelope) {
       ok: true,
       resolved: {
         sendRoute: "profile",
+        resolvedViewerHandle: viewerHandle,
         resolvedConvoId: "",
         resolvedRecipientDid: profile.did,
         resolvedRecipientCount: 1
@@ -288,9 +305,7 @@ export function transform(envelope) {
           reason: "Bluesky showed a send failure while a matching message was also found: " + (errorToast || "failed message bubble") + "."
         };
       }
-      if (failed && dom.apiStatus === 200) {
-        return { status: "absent", output: null, reason: "Bluesky marked the message as failed and the conversation does not contain it." };
-      }
+      // A failed bubble can be left from an earlier send, so it never proves this one absent.
       return { status: "unknown", output: null, reason: "Bluesky could not confirm the direct message. " + (errorToast || "A failed message bubble is visible.") };
     }
     if (confirmed) {

@@ -6,6 +6,7 @@
         "resolvedConvoId": "3kexampleconvo1a",
         "resolvedRecipientCount": 1,
         "resolvedRecipientDid": "did:plc:examplegrace000000000002",
+        "resolvedViewerHandle": "ada.bsky.social",
         "sendRoute": "convo"
       },
       "summaryDetail": "Bluesky DM to @grace.bsky.social (Grace Hopper) in conversation 3kexampleconvo1a"
@@ -57,6 +58,7 @@
         "pathname": "/messages/3kexampleconvo1a",
         "profile": null,
         "profileStatus": 0,
+        "recentDuplicate": false,
         "session": {
           "did": "did:plc:exampleada0000000000001",
           "emailConfirmed": true,
@@ -76,6 +78,7 @@
         "resolvedConvoId": "3kexampleconvo2b",
         "resolvedRecipientCount": 2,
         "resolvedRecipientDid": "",
+        "resolvedViewerHandle": "ada.bsky.social",
         "sendRoute": "convo"
       },
       "summaryDetail": "Bluesky DM to group \"Analytical Engine\" with @grace.bsky.social (Grace Hopper), @alan.bsky.social (Alan Turing) in conversation 3kexampleconvo2b"
@@ -132,6 +135,7 @@
         "pathname": "/messages/3kexampleconvo2b",
         "profile": null,
         "profileStatus": 0,
+        "recentDuplicate": false,
         "session": {
           "did": "did:plc:exampleada0000000000001",
           "emailConfirmed": true,
@@ -151,6 +155,7 @@
         "resolvedConvoId": "3kexampleconvo1a",
         "resolvedRecipientCount": 1,
         "resolvedRecipientDid": "did:plc:examplegrace000000000002",
+        "resolvedViewerHandle": "ada.bsky.social",
         "sendRoute": "existing"
       },
       "summaryDetail": "Bluesky DM to @grace.bsky.social (Grace Hopper) [did:plc:examplegrace000000000002] in conversation 3kexampleconvo1a"
@@ -212,6 +217,7 @@
           "handle": "grace.bsky.social"
         },
         "profileStatus": 200,
+        "recentDuplicate": false,
         "session": {
           "did": "did:plc:exampleada0000000000001",
           "emailConfirmed": true,
@@ -232,6 +238,7 @@
         "resolvedConvoId": "",
         "resolvedRecipientCount": 1,
         "resolvedRecipientDid": "did:plc:examplegrace000000000002",
+        "resolvedViewerHandle": "ada.bsky.social",
         "sendRoute": "profile"
       },
       "summaryDetail": "Bluesky DM to @grace.bsky.social (Grace Hopper) [did:plc:examplegrace000000000002] in a new conversation"
@@ -1010,11 +1017,11 @@
   {
     "expectedOutput": {
       "output": null,
-      "reason": "Bluesky marked the message as failed and the conversation does not contain it.",
-      "status": "absent"
+      "reason": "Bluesky could not confirm the direct message. A failed message bubble is visible.",
+      "status": "unknown"
     },
     "mode": "verify_readback",
-    "name": "readback_absent_when_failed_bubble",
+    "name": "readback_unknown_when_failed_bubble",
     "params": {
       "convoId": "3kexampleconvo1a",
       "text": "Notes are ready."
@@ -1202,6 +1209,146 @@
         "recipientInConvo": true,
         "url": "https://bsky.app/messages/3kexampleconvo1a",
         "viewerInConvo": false
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "You sent the same Bluesky message in this conversation in the last 10 minutes."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_refuses_recent_identical_message",
+    "params": {
+      "convoId": "3kexampleconvo1a",
+      "text": "Notes are ready."
+    },
+    "rawPayload": {
+      "dom": {
+        "availability": null,
+        "availabilityStatus": 0,
+        "composerDisabled": false,
+        "composerFound": true,
+        "convo": {
+          "id": "3kexampleconvo1a",
+          "kind": "",
+          "lastMessage": {
+            "hasEmbed": false,
+            "id": "3kexamplemsg0002",
+            "senderDid": "did:plc:examplegrace000000000002",
+            "sentAt": "2023-11-14T22:15:00.000Z",
+            "text": "Shall we review the compiler notes?",
+            "type": "chat.bsky.convo.defs#messageView"
+          },
+          "members": [
+            {
+              "did": "did:plc:exampleada0000000000001",
+              "displayName": "Ada Lovelace",
+              "handle": "ada.bsky.social"
+            },
+            {
+              "did": "did:plc:examplegrace000000000002",
+              "displayName": "Grace Hopper",
+              "handle": "grace.bsky.social"
+            }
+          ],
+          "muted": false,
+          "name": "",
+          "rev": "3kexamplerev0001",
+          "status": "accepted",
+          "unreadCount": 2
+        },
+        "convoError": "",
+        "convoStatus": 200,
+        "messageBtnPresent": false,
+        "pathname": "/messages/3kexampleconvo1a",
+        "profile": null,
+        "profileStatus": 0,
+        "recentDuplicate": true,
+        "session": {
+          "did": "did:plc:exampleada0000000000001",
+          "emailConfirmed": true,
+          "handle": "ada.bsky.social"
+        },
+        "sessionUsable": true,
+        "signedOut": false,
+        "url": "https://bsky.app/messages/3kexampleconvo1a",
+        "viewerHandle": "ada.bsky.social"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Bluesky did not return recent messages, so a repeated message cannot be ruled out."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_requires_recent_messages_for_existing_convo",
+    "params": {
+      "recipientHandle": "grace.bsky.social",
+      "text": "Notes are ready."
+    },
+    "rawPayload": {
+      "dom": {
+        "availability": {
+          "canChat": true,
+          "convo": {
+            "id": "3kexampleconvo1a",
+            "kind": "",
+            "lastMessage": {
+              "hasEmbed": false,
+              "id": "3kexamplemsg0002",
+              "senderDid": "did:plc:examplegrace000000000002",
+              "sentAt": "2023-11-14T22:15:00.000Z",
+              "text": "Shall we review the compiler notes?",
+              "type": "chat.bsky.convo.defs#messageView"
+            },
+            "members": [
+              {
+                "did": "did:plc:exampleada0000000000001",
+                "displayName": "Ada Lovelace",
+                "handle": "ada.bsky.social"
+              },
+              {
+                "did": "did:plc:examplegrace000000000002",
+                "displayName": "Grace Hopper",
+                "handle": "grace.bsky.social"
+              }
+            ],
+            "muted": false,
+            "name": "",
+            "rev": "3kexamplerev0001",
+            "status": "accepted",
+            "unreadCount": 2
+          }
+        },
+        "availabilityStatus": 200,
+        "composerDisabled": false,
+        "composerFound": false,
+        "convo": null,
+        "convoError": "",
+        "convoStatus": 0,
+        "messageBtnPresent": true,
+        "pathname": "/profile/grace.bsky.social",
+        "profile": {
+          "allowIncoming": "all",
+          "blockedBy": false,
+          "blocking": false,
+          "did": "did:plc:examplegrace000000000002",
+          "displayName": "Grace Hopper",
+          "handle": "grace.bsky.social"
+        },
+        "profileStatus": 200,
+        "session": {
+          "did": "did:plc:exampleada0000000000001",
+          "emailConfirmed": true,
+          "handle": "ada.bsky.social"
+        },
+        "sessionUsable": true,
+        "signedOut": false,
+        "url": "https://bsky.app/profile/grace.bsky.social",
+        "urlMatchesProfile": true,
+        "viewerHandle": "ada.bsky.social"
       }
     }
   }

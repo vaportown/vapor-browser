@@ -74,7 +74,9 @@ function readback(params, dom) {
   const error = clean(dom.errorAlert);
   if (error) {
     if (found || cleared) return { status: "unknown", output: null, reason: "Instagram showed a send error and a sent message together: " + error };
-    return { status: "absent", output: null, reason: "Instagram rejected the direct message: " + error };
+    // A failure marker can belong to an earlier message. Only text left in the composer shows this send stopped.
+    if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "Instagram rejected the direct message: " + error };
+    return { status: "unknown", output: null, reason: "Instagram showed a send failure: " + error };
   }
   if (found && cleared) {
     const output = { sent: true, threadId: resolvedThread, url: origin + "/direct/t/" + resolvedThread + "/" };
