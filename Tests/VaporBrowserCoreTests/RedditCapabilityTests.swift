@@ -288,6 +288,44 @@ final class RedditCapabilityTests: XCTestCase {
         }
     }
 
+    func testStoredViewerIDAndPressedClicksRequireBoundedExclusiveSettings() throws {
+        let original = try JSONEncoder().encode(BuiltInCapabilities.telegramDmSendV1.manifest)
+        func validate(_ change: (inout [String: Any]) -> Void) throws {
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: original) as? [String: Any])
+            change(&object)
+            let data = try JSONSerialization.data(withJSONObject: object)
+            try JSONDecoder().decode(CapabilityManifest.self, from: data).validate()
+        }
+        func probe(_ change: @escaping (inout [String: Any]) -> Void) -> (inout [String: Any]) -> Void {
+            { object in
+                var probe = object["subjectProbe"] as? [String: Any] ?? [:]
+                change(&probe)
+                object["subjectProbe"] = probe
+            }
+        }
+        func step(_ index: Int, value: Any?) -> (inout [String: Any]) -> Void {
+            { object in
+                var steps = object["rung2Steps"] as? [[String: Any]] ?? []
+                steps[index]["value"] = value
+                object["rung2Steps"] = steps
+            }
+        }
+        try validate { _ in }
+        XCTAssertEqual(BuiltInCapabilities.whatsappDmSendV1.manifest.subjectProbe?.viewerIdStorageKey, "last-wid-md")
+        try validate(step(0, value: nil))
+        for value in ["tap", "Press", ""] {
+            XCTAssertThrowsError(try validate(step(0, value: value)), value)
+        }
+        XCTAssertThrowsError(try validate(probe { $0["cookieName"] = "session" }))
+        XCTAssertThrowsError(try validate(probe { $0["viewerIdSelector"] = "#me"; $0["viewerIdAttribute"] = "data-id" }))
+        for key in [nil, "", "a\u{1}b", String(repeating: "k", count: 129)] as [String?] {
+            XCTAssertThrowsError(try validate(probe { $0["viewerIdStorageKey"] = key }), key ?? "nil")
+        }
+        for pattern in [nil, "", "\\d+", "(\\d+)(x)", "(", String(repeating: "a", count: 255) + "(b)"] as [String?] {
+            XCTAssertThrowsError(try validate(probe { $0["viewerIdStoragePattern"] = pattern }), pattern ?? "nil")
+        }
+    }
+
     func testSavedReaderSharesTheRedditViewerLockAndCooldownAcrossProfiles() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

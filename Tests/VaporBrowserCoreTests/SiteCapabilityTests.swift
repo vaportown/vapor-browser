@@ -4122,7 +4122,7 @@ final class SiteCapabilityTests: XCTestCase {
             pacing: .testing
         )
         let allDm = try await store.list(domain: nil, archetype: "social.dm")
-        XCTAssertEqual(allDm.count, 20)
+        XCTAssertEqual(allDm.count, 22)
         XCTAssertTrue(allDm.allSatisfy { ($0.archetype ?? "").hasPrefix("social.dm.") })
 
         let xDmSend = try await store.list(domain: "x", archetype: "social.dm.send")
@@ -4130,6 +4130,7 @@ final class SiteCapabilityTests: XCTestCase {
         let dmSends = try await store.list(domain: nil, archetype: "social.dm.send")
         XCTAssertEqual(Set(dmSends.map(\.id.rawValue)), [
             "x.dm.send@1", "linkedin.dm.send@1", "bluesky.dm.send@1", "reddit.dm.send@1", "instagram.dm.send@1",
+            "telegram.dm.send@1", "whatsapp.dm.send@1",
         ])
         XCTAssertTrue(dmSends.allSatisfy { $0.safety == .writeConfirmed })
 

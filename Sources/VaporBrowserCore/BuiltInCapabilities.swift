@@ -194,9 +194,11 @@ public enum BuiltInCapabilities {
 
     public static var telegramDmInboxReadV1: CapabilityPackage { requirePackage("telegram.dm.inbox.read@1") }
     public static var telegramDmThreadReadV1: CapabilityPackage { requirePackage("telegram.dm.thread.read@1") }
+    public static var telegramDmSendV1: CapabilityPackage { requirePackage("telegram.dm.send@1") }
 
     public static var whatsappDmInboxReadV1: CapabilityPackage { requirePackage("whatsapp.dm.inbox.read@1") }
     public static var whatsappDmThreadReadV1: CapabilityPackage { requirePackage("whatsapp.dm.thread.read@1") }
+    public static var whatsappDmSendV1: CapabilityPackage { requirePackage("whatsapp.dm.send@1") }
 
     static func starter(id: String) -> CapabilityPackage? {
         starters.byId[id]?.load()

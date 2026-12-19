@@ -11,6 +11,9 @@
 /// still resolve to exactly one displayed scope. Unlike `wait_for` and
 /// `click`, a checked lookup never falls back to a host's light DOM, and an
 /// invalid selector finds no scope.
+///
+/// A `checked_click` with `value: "press"` sends pointer and mouse down and up
+/// events before the click, for pages that act on the press.
 public enum CheckedUIAction {
     public static func program(for step: CapabilityUIStep) throws -> String {
         guard step.kind == .checkedClick || step.kind == .checkedFill, let check = step.targetCheckJS else {
@@ -18,6 +21,7 @@ public enum CheckedUIAction {
         }
         return ShadowSelectorScript.splitTopLevel + #"""
         const filling = \#(step.kind == .checkedFill ? "true" : "false");
+        const pressing = \#(step.kind == .checkedClick && step.value == "press" ? "true" : "false");
         const locator = JSON.parse(locatorJSON);
         const parentOf = el => el.parentElement || el.getRootNode().host;
         const displayed = el => {
@@ -119,6 +123,18 @@ public enum CheckedUIAction {
         target.scrollIntoView({block: 'nearest', inline: 'nearest'});
         if (!filling) {
           if (!ready()) return false;
+          if (pressing) {
+            // Some lists open an item on the press, not on the click. Send the
+            // pointer and mouse sequence a person's click makes, at the center.
+            const box = target.getBoundingClientRect();
+            const at = {bubbles: true, cancelable: true, composed: true, view: window, button: 0,
+              clientX: box.left + box.width / 2, clientY: box.top + box.height / 2};
+            const pointer = {pointerId: 1, pointerType: 'mouse', isPrimary: true};
+            target.dispatchEvent(new PointerEvent('pointerdown', {...at, ...pointer, buttons: 1}));
+            target.dispatchEvent(new MouseEvent('mousedown', {...at, buttons: 1}));
+            target.dispatchEvent(new PointerEvent('pointerup', {...at, ...pointer, buttons: 0}));
+            target.dispatchEvent(new MouseEvent('mouseup', {...at, buttons: 0}));
+          }
           target.click();
           return true;
         }

@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 113)
+        XCTAssertEqual(packages.count, 115)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -183,8 +183,10 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "hn.notifications.read@1",
             "telegram.dm.inbox.read@1",
             "telegram.dm.thread.read@1",
+            "telegram.dm.send@1",
             "whatsapp.dm.inbox.read@1",
             "whatsapp.dm.thread.read@1",
+            "whatsapp.dm.send@1",
         ]
         XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
 

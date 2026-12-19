@@ -586,6 +586,186 @@ final class SocialCapabilityDOMTests: XCTestCase {
         }
     }
 
+    private func run(_ script: String, on page: WKWebView, params: [String: String]) async throws -> [String: Any] {
+        let result = try await page.callAsyncJavaScript(
+            "const setTimeout = callback => callback();\n" + script, arguments: ["params": params],
+            in: nil, contentWorld: .world(name: "SocialFixture")
+        )
+        return try XCTUnwrap(result as? [String: Any])
+    }
+
+    func testTelegramSendActsOnlyInTheConfirmedChat() async throws {
+        let page = page("web.telegram.org")
+        let send = BuiltInCapabilities.telegramDmSendV1
+        let origin = "https://web.telegram.org"
+        let params = ["threadId": "777000001", "viewerId": "555000111", "threadTitle": "Ada Lovelace", "text": "Hello  there"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        func row(_ id: String, _ title: String, _ last: String = "Hi") -> String {
+            ##"<div class="ListItem Chat private"><a class="ListItem-button" href="#\##(id)"><div class="info">"## +
+                #"<div class="title"><h3 class="fullName">\#(title)</h3></div><p class="last-message">\#(last)</p></div></a></div>"#
+        }
+        func own(_ text: String, _ status: String) -> String {
+            #"<div class="message-list-item own" data-message-id="4245"><div class="text-content">\#(text)"# +
+                #"<span class="MessageMeta"><span class="message-time">9:41</span><div class="MessageOutgoingStatus" data-status="\#(status)">"# +
+                #"<i class="icon icon-check"></i></div></span></div></div>"#
+        }
+        func chat(peer: String = "777000001", title: String = "Ada Lovelace", messages: String = "", box: String = "<p><br></p>") -> String {
+            """
+            <div id="LeftColumn"><div id="LeftColumn-main"><div class="ChatFolders"><div class="chat-list">
+              \(row("777000001", "Ada Lovelace"))\(row("777000002", "Grace Hopper"))
+            </div></div></div></div>
+            <div id="MiddleColumn">
+              <div class="MiddleHeader"><div class="ChatInfo"><div class="Avatar" data-peer-id="\(peer)">A</div>
+                <div class="info"><h3 class="fullName">\(title)</h3></div></div></div>
+              <div class="MessageList" data-list-key="\(peer)_-1_thread" style="min-height: 40px">\(messages)</div>
+              <div class="middle-column-footer"><div id="editable-message-text" contenteditable="true" role="textbox">\(box)</div>
+                <button class="Button send main-button">Send</button></div>
+            </div>
+            """
+        }
+        let signIn = "localStorage.setItem('user_auth', JSON.stringify({dcID: 2, id: '555000111'}));"
+        // The chat list row opens on the press. Another title, a draft, or another account stops it.
+        try await load(page, origin: origin, path: "/a/", html: chat())
+        try await change(signIn + """
+            document.addEventListener('mousedown', event => {
+              document.body.dataset.pressed = event.target.closest('a')?.getAttribute('href') ?? '';
+            }, true);
+            """)
+        try await check(true, send, 0, on: page, params: params)
+        let pressed = try await page.evaluateJavaScript("document.body.dataset.pressed")
+        XCTAssertEqual(pressed as? String, "#777000001")
+        try await check(false, send, 0, on: page, params: params.merging(["threadTitle": "Grace Hopper"]) { $1 })
+        try await check(false, send, 0, on: page, params: params.merging(["viewerId": "555000222"]) { $1 })
+        try await load(page, origin: origin, path: "/a/", html: chat().replacingOccurrences(
+            of: #"<p class="last-message">Hi</p>"#, with: #"<p class="last-message"><span class="draft">Draft:</span> later</p>"#))
+        try await check(false, send, 0, on: page, params: params)
+
+        // The fill and the send act only in the confirmed chat, with no earlier copy of the text.
+        try await load(page, origin: origin, path: "/a/#777000001", html: chat(messages: own("Earlier", "read")))
+        try await check(true, send, 2, on: page, params: params)
+        try await check(true, send, 3, on: page, params: params)
+        try await check(false, send, 3, on: page, params: params, before: """
+            document.querySelector('#editable-message-text').textContent = 'Changed';
+            """)
+        for html in [chat(peer: "777000002"), chat(title: "Grace Hopper"), chat(messages: own("Hello there", "read")),
+                     chat(box: "<p>Draft</p>")] {
+            try await load(page, origin: origin, path: "/a/#777000001", html: html)
+            try await check(false, send, 2, on: page, params: params)
+        }
+        try await load(page, origin: origin, path: "/a/#777000002", html: chat())
+        try await check(false, send, 2, on: page, params: params)
+
+        // The read-back finds the newest own message once, reads its mark, and closes the chat.
+        let readback = try XCTUnwrap(send.manifest.writeReadbackDomJS)
+        for (messages, count, status) in [
+            (own("Earlier", "read") + own("Hello there", "succeeded"), 1, "succeeded"),
+            (own("Hello there", "pending"), 1, "pending"),
+            (own("Hello there", "succeeded") + own("Hello there", "succeeded"), 2, "succeeded"),
+            (own("Hello there", "succeeded") + own("Later", "succeeded"), 1, nil),
+        ] as [(String, Int, String?)] {
+            try await load(page, origin: origin, path: "/a/#777000001", html: chat(messages: messages))
+            try await change("""
+                document.addEventListener('keydown', event => {
+                  if (event.key === 'Escape') document.querySelector('#MiddleColumn .MiddleHeader')?.remove();
+                });
+                """)
+            let state = try await run(readback, on: page, params: params)
+            XCTAssertEqual(state["matchCount"] as? Int, count, messages)
+            XCTAssertEqual(state["newestStatus"] as? String, status, messages)
+            XCTAssertEqual(state["composerCleared"] as? Bool, true)
+            XCTAssertEqual(state["chatClosed"] as? Bool, true)
+        }
+    }
+
+    func testWhatsAppSendActsOnlyInTheOneChatWithTheTitle() async throws {
+        let page = page("web.whatsapp.com")
+        let send = BuiltInCapabilities.whatsappDmSendV1
+        let origin = "https://web.whatsapp.com"
+        let params = ["threadId": "Ada Lovelace", "viewerId": "15550100123", "rowIndex": "1", "text": "Hello  there"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        func row(_ index: Int, _ title: String, selected: Bool = false, preview: String = "Hi") -> String {
+            #"<div role="row"><div role="gridcell"><div aria-selected="\#(selected)" data-chatlist-index="\#(index)">"# +
+                #"<div data-testid="cell-frame-container"><div data-testid="cell-frame-title"><span title="\#(title)">\#(title)</span></div>"# +
+                #"<div data-testid="cell-frame-secondary"><span>\#(preview)</span></div></div></div></div></div>"#
+        }
+        // WhatsApp nests the text span inside the bubble. A quoted copy in a reply never counts.
+        func message(_ id: String, _ text: String, own: Bool, mark: String = "msg-check", quote: String = "") -> String {
+            let tail = own ? #"<span data-testid="tail-out"></span>"# : #"<span data-testid="tail-in"></span>"#
+            let status = own ? "<svg><title>\(mark)</title></svg>" : ""
+            let quoted = quote.isEmpty ? "" : #"<div data-testid="quoted-message"><span data-testid="selectable-text">\#(quote)</span></div>"#
+            return #"<div role="row"><div data-id="\#(id)"><div data-testid="msg-container">\#(tail)\#(quoted)"# +
+                #"<span data-testid="selectable-text"><span>\#(text)</span></span>"# +
+                #"<div data-testid="msg-meta"><span>9:41</span>\#(status)</div></div></div></div>"#
+        }
+        func app(rows: String? = nil, header: String = "Ada Lovelace", messages: String = "", box: String = "<p><br></p>") -> String {
+            """
+            <div id="pane-side"><div role="grid">\(rows ?? row(0, "Grace Hopper") + row(1, "Ada Lovelace", selected: true))</div></div>
+            <div id="main">
+              <header><span data-testid="conversation-info-header-chat-title">\(header)</span></header>
+              <div data-testid="conversation-panel-messages" style="min-height: 40px">\(messages)</div>
+              <footer><div contenteditable="true" role="textbox">\(box)</div><button aria-label="Send">Send</button></footer>
+            </div>
+            """
+        }
+        let signIn = "localStorage.setItem('last-wid-md', JSON.stringify('15550100123:12@c.us'));"
+        // The row opens on the press, only while one drawn chat has the confirmed title at the confirmed index.
+        try await load(page, origin: origin, path: "/", html: app(rows: row(0, "Grace Hopper") + row(1, "Ada Lovelace")))
+        try await change(signIn + """
+            document.addEventListener('mousedown', event => {
+              document.body.dataset.pressed = event.target.closest('[data-chatlist-index]')?.dataset.chatlistIndex ?? '';
+            }, true);
+            """)
+        try await check(true, send, 0, on: page, params: params)
+        let pressed = try await page.evaluateJavaScript("document.body.dataset.pressed")
+        XCTAssertEqual(pressed as? String, "1")
+        try await check(false, send, 0, on: page, params: params.merging(["viewerId": "15550100999"]) { $1 })
+        for rows in [row(0, "Ada Lovelace") + row(1, "Ada Lovelace"), row(0, "Ada Lovelace") + row(1, "Grace Hopper"),
+                     row(0, "Grace Hopper") + row(1, "Ada Lovelace", preview: "Draft: later")] {
+            try await load(page, origin: origin, path: "/", html: app(rows: rows))
+            try await check(false, send, 0, on: page, params: params)
+        }
+
+        // The fill and the send act only in the selected chat, with no earlier copy of the text.
+        try await load(page, origin: origin, path: "/", html: app(messages: message("A1", "Earlier", own: true)))
+        try await check(true, send, 2, on: page, params: params)
+        try await check(true, send, 3, on: page, params: params)
+        try await check(false, send, 3, on: page, params: params, before: """
+            document.querySelector('#main footer [contenteditable]').textContent = 'Changed';
+            """)
+        for html in [app(header: "Grace Hopper"), app(rows: row(0, "Grace Hopper", selected: true) + row(1, "Ada Lovelace")),
+                     app(rows: row(0, "Ada Lovelace") + row(1, "Ada Lovelace", selected: true)),
+                     app(messages: message("A1", "Hello there", own: false)), app(box: "<p>Draft</p>")] {
+            try await load(page, origin: origin, path: "/", html: html)
+            try await check(false, send, 2, on: page, params: params)
+        }
+
+        // The read-back counts one bubble once, reads the newest own message's mark, and closes the chat.
+        let readback = try XCTUnwrap(send.manifest.writeReadbackDomJS)
+        for (messages, count, newest, marks) in [
+            (message("A1", "Earlier", own: true) + message("A2", "Hello there", own: true), 1, true, ["msg-check"]),
+            (message("A2", "Hello there", own: true, mark: "msg-time"), 1, true, ["msg-time"]),
+            (message("A2", "Hello there", own: true) + message("B1", "Reply", own: false, quote: "Hello there"), 1, true, ["msg-check"]),
+            (message("A2", "Hello there", own: true) + message("A3", "Later", own: true), 1, false, []),
+            (message("A2", "Hello there", own: true) + message("A3", "Hello there", own: true), 2, false, []),
+        ] as [(String, Int, Bool, [String])] {
+            try await load(page, origin: origin, path: "/", html: app(messages: messages))
+            try await change("""
+                document.addEventListener('keydown', event => {
+                  if (event.key === 'Escape') document.querySelector('#main')?.remove();
+                });
+                """)
+            let state = try await run(readback, on: page, params: params)
+            XCTAssertEqual(state["matchCount"] as? Int, count, messages)
+            XCTAssertEqual(state["newestMatches"] as? Bool, newest, messages)
+            XCTAssertEqual(state["newestMarks"] as? [String], marks, messages)
+            XCTAssertEqual(state["chatClosed"] as? Bool, true)
+        }
+    }
+
     func testSubstackRequiresFreshNotesWithTheApprovedText() async throws {
         let page = page("substack.com")
         let create = BuiltInCapabilities.substackNoteCreateV1

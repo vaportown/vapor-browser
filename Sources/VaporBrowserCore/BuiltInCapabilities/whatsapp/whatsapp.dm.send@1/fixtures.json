@@ -1,0 +1,1077 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "rowIndex": "3",
+        "viewerId": "15550100123"
+      },
+      "summaryDetail": "WhatsApp message to Ada Lovelace. Opening the chat marks it read."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_person",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "rowIndex": "3",
+        "viewerId": "15550100123"
+      },
+      "summaryDetail": "WhatsApp message to Announcements in Compiler club. Opening the chat marks it read."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_community_group",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Announcements"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": "Compiler club",
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Announcements"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp does not show a chat titled Ada Lovelace among the chats it draws at the top of the list. Check the title with whatsapp.dm.inbox.read@1."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_empty_chat_not_drawn",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 0,
+        "pathname": "/",
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_schema_drift_row_missing",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": null,
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_schema_drift_no_row_index",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": null,
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows more than one chat titled Ada Lovelace. Send from WhatsApp so the right chat is chosen."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_wrong_target_shared_title",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 2,
+        "pathname": "/",
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_wrong_target_other_title",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Grace Hopper"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a different account than the one this profile linked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_wrong_target_other_account",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100999"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a different account than the one this profile linked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_wrong_target_no_account",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": null
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This WhatsApp chat holds an unsent draft. Send or clear it in WhatsApp first."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_draft",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": true,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp did not report whether this chat holds a draft."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_conflicting_signal_draft_unknown",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": "Draft",
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter the threadId, the chat title, exactly as whatsapp.dm.inbox.read@1 returned it."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_untrimmed_title",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": " Ada  Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Link WhatsApp Web in this profile with the QR code before sending."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_qr_sign_in",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "needs_sign_in",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Another WhatsApp Web window holds the session. Choose Use here in WhatsApp yourself, then retry."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_other_session",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "other_session",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp Web is still loading in this tab. Run whatsapp.dm.inbox.read@1 in this profile, then prepare again."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_still_loading",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "loading",
+        "syncing": true,
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows the archived chats. Return to the chat list and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_archive",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "other_view",
+        "view": "archive",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a filtered list. Select All and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_filter",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "other_view",
+        "view": "filter",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open WhatsApp dialog and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_dialog",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "dialog",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Message text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_empty_text",
+    "params": {
+      "text": "",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This operation sends WhatsApp messages of up to 4,096 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_long_text",
+    "params": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.whatsapp.com",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use WhatsApp Web to send this message."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_wrong_origin",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "matches": 1,
+        "pathname": "/",
+        "row": {
+          "community": null,
+          "draft": false,
+          "rowIndex": "3",
+          "title": "Ada Lovelace"
+        },
+        "shown": 20,
+        "state": "available",
+        "viewerId": "15550100123"
+      },
+      "origin": "https://web.telegram.org",
+      "viewerHandle": null,
+      "viewerSubject": "@15550100123"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "chatClosed": true,
+        "messageId": "3EB0C0FFEE000001",
+        "sent": true,
+        "status": "sent",
+        "threadId": "Ada Lovelace"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_sent",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-check"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "chatClosed": true,
+        "messageId": "3EB0C0FFEE000001",
+        "sent": true,
+        "status": "delivered",
+        "threadId": "Ada Lovelace"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_delivered",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-dblcheck"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "chatClosed": true,
+        "messageId": "3EB0C0FFEE000001",
+        "sent": true,
+        "status": "read",
+        "threadId": "Ada Lovelace"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_read_mark",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "wds-ic-read"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp still shows the clock on the message. Check the chat before sending again.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_pending_clock",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-time"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp marked the message as not sent. Check the chat before sending again.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_failed_mark",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-error"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp showed the message without a sent mark.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_no_mark",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp shows more than one matching message. Check the chat.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_two_matches",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 2,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [],
+        "newestMatches": false,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The matching message is not the newest one you sent in this chat. Check the chat.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_not_newest",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [],
+        "newestMatches": false,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The WhatsApp tab left the chat before the message could be read back.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_left_chat",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-check"
+        ],
+        "newestMatches": true,
+        "openTitle": "Grace Hopper",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message appeared, but the message box did not clear after sending.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_conflicting_signal_composer_not_cleared",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-check"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message box cleared, but the sent message was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_cleared_not_visible",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 0,
+        "messageId": null,
+        "newestMarks": [],
+        "newestMatches": false,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message stayed in the WhatsApp message box and was not sent.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_text_stayed",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerPresent": true,
+        "matchCount": 0,
+        "messageId": null,
+        "newestMarks": [],
+        "newestMatches": false,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp shows no message box in this chat, so nothing was typed or sent. Only admins may be able to post here.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_no_message_box",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": false,
+        "composerHoldsText": false,
+        "composerPresent": false,
+        "matchCount": 0,
+        "messageId": null,
+        "newestMarks": [],
+        "newestMatches": false,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The matching message is not the newest one you sent in this chat. Check the chat.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_schema_drift_marks_not_strings",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          1
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  }
+]

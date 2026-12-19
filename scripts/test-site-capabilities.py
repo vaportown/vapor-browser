@@ -3016,7 +3016,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert all(op["safety"] == ("write_confirmed" if op["id"] == "instagram.dm.send@1" else "read")
                        for op in public_ops), public_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 20 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 22 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",
