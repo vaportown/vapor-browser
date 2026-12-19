@@ -337,6 +337,12 @@ public struct Rung1Spec: Codable, Equatable, Sendable {
     public let tapPreSteps: [CapabilityUIStep]
     /// Same-origin CSRF cookie-to-header mirrors applied inside the page during `warmFetch`.
     public let cookieMirrors: [Rung1CookieMirror]
+    /// Optional response-body substrings. When set, the tap keeps only matching exchanges whose body contains one,
+    /// and keeps them across `tapPreSteps` so a long list of other responses cannot push them out.
+    public let tapBodySubstrings: [String]
+    /// Skip the tap when the subject probe finds a signed-in viewer, because the site then answers from a host
+    /// the tap does not read.
+    public let tapSignedOutOnly: Bool
 
     public init(
         tapUrlSubstrings: [String] = [],
@@ -349,7 +355,9 @@ public struct Rung1Spec: Codable, Equatable, Sendable {
         tapScrollPagesParam: String? = nil,
         tapWaitMs: Int = 0,
         tapPreSteps: [CapabilityUIStep] = [],
-        cookieMirrors: [Rung1CookieMirror] = []
+        cookieMirrors: [Rung1CookieMirror] = [],
+        tapBodySubstrings: [String] = [],
+        tapSignedOutOnly: Bool = false
     ) {
         self.tapUrlSubstrings = tapUrlSubstrings
         self.allowedApiOrigins = allowedApiOrigins
@@ -362,11 +370,14 @@ public struct Rung1Spec: Codable, Equatable, Sendable {
         self.tapWaitMs = tapWaitMs
         self.tapPreSteps = tapPreSteps
         self.cookieMirrors = cookieMirrors
+        self.tapBodySubstrings = tapBodySubstrings
+        self.tapSignedOutOnly = tapSignedOutOnly
     }
 
     private enum CodingKeys: String, CodingKey {
         case tapUrlSubstrings, allowedApiOrigins, graphqlOperationName, fallbackQueryId, graphqlBundleGlobals
         case warmFetchEnabled, tapScrollPages, tapScrollPagesParam, tapWaitMs, tapPreSteps, cookieMirrors
+        case tapBodySubstrings, tapSignedOutOnly
     }
 
     public init(from decoder: Decoder) throws {
@@ -382,6 +393,26 @@ public struct Rung1Spec: Codable, Equatable, Sendable {
         self.tapWaitMs = try c.decodeIfPresent(Int.self, forKey: .tapWaitMs) ?? 0
         self.tapPreSteps = try c.decodeIfPresent([CapabilityUIStep].self, forKey: .tapPreSteps) ?? []
         self.cookieMirrors = try c.decodeIfPresent([Rung1CookieMirror].self, forKey: .cookieMirrors) ?? []
+        self.tapBodySubstrings = try c.decodeIfPresent([String].self, forKey: .tapBodySubstrings) ?? []
+        self.tapSignedOutOnly = try c.decodeIfPresent(Bool.self, forKey: .tapSignedOutOnly) ?? false
+    }
+
+    // Leave out unset newer keys so packages that do not use them keep their revision digests.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(tapUrlSubstrings, forKey: .tapUrlSubstrings)
+        try c.encode(allowedApiOrigins, forKey: .allowedApiOrigins)
+        try c.encodeIfPresent(graphqlOperationName, forKey: .graphqlOperationName)
+        try c.encodeIfPresent(fallbackQueryId, forKey: .fallbackQueryId)
+        try c.encode(graphqlBundleGlobals, forKey: .graphqlBundleGlobals)
+        try c.encode(warmFetchEnabled, forKey: .warmFetchEnabled)
+        try c.encode(tapScrollPages, forKey: .tapScrollPages)
+        try c.encodeIfPresent(tapScrollPagesParam, forKey: .tapScrollPagesParam)
+        try c.encode(tapWaitMs, forKey: .tapWaitMs)
+        try c.encode(tapPreSteps, forKey: .tapPreSteps)
+        try c.encode(cookieMirrors, forKey: .cookieMirrors)
+        if !tapBodySubstrings.isEmpty { try c.encode(tapBodySubstrings, forKey: .tapBodySubstrings) }
+        if tapSignedOutOnly { try c.encode(tapSignedOutOnly, forKey: .tapSignedOutOnly) }
     }
 }
 
@@ -491,6 +522,14 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public let whenSelectorAbsent: String?
     /// Bounded child steps executed for each element of `paramName` when `kind == .repeatGroup` (no nested repeat groups).
     public let steps: [CapabilityUIStep]?
+    /// Items one `.scroll` loads. With it, `paramName` names the wanted item count instead of the scroll count,
+    /// and the step stops early once the list stops growing at its end.
+    public let itemsPerScroll: Int?
+    /// Items the page shows before the first scroll, subtracted from the wanted count (with `itemsPerScroll`).
+    public let itemsOnLoad: Int?
+    /// When `true`, a `.scroll` presents the hidden page as visible while it scrolls, for lists that load
+    /// more only while the person could see them.
+    public let appearVisible: Bool?
 
     public init(
         kind: Kind,
@@ -509,7 +548,10 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         suppressFilePicker: Bool? = nil,
         whenSelectorPresent: String? = nil,
         whenSelectorAbsent: String? = nil,
-        steps: [CapabilityUIStep]? = nil
+        steps: [CapabilityUIStep]? = nil,
+        itemsPerScroll: Int? = nil,
+        itemsOnLoad: Int? = nil,
+        appearVisible: Bool? = nil
     ) {
         self.kind = kind
         self.pathTemplate = pathTemplate
@@ -528,6 +570,9 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
         self.whenSelectorPresent = whenSelectorPresent
         self.whenSelectorAbsent = whenSelectorAbsent
         self.steps = steps
+        self.itemsPerScroll = itemsPerScroll
+        self.itemsOnLoad = itemsOnLoad
+        self.appearVisible = appearVisible
     }
 }
 
@@ -952,6 +997,12 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard rung1.tapPreSteps.count <= 16 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 16-step tapPreSteps ceiling.")
             }
+            guard rung1.tapBodySubstrings.count <= 8,
+                  rung1.tapBodySubstrings.allSatisfy({ (1...128).contains($0.utf8.count) }),
+                  rung1.tapBodySubstrings.isEmpty || !rung1.tapUrlSubstrings.isEmpty
+            else {
+                throw SiteCapabilityProblem("rung1.tapBodySubstrings on '\(id)' needs tapUrlSubstrings and up to 8 entries of 1 to 128 bytes.")
+            }
         }
         let paramNames = parameters.map(\.name)
         guard Set(paramNames).count == paramNames.count else {
@@ -1056,6 +1107,21 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     ) throws {
         if step.targetCheckJS != nil, step.kind != .checkedClick && step.kind != .checkedFill {
             throw SiteCapabilityProblem("Only checked clicks and fills can specify targetCheckJS on '\(id)'.")
+        }
+        if step.kind != .scroll, step.itemsPerScroll != nil || step.itemsOnLoad != nil || step.appearVisible != nil {
+            throw SiteCapabilityProblem("Only scroll steps can set itemsPerScroll, itemsOnLoad, or appearVisible on '\(id)'.")
+        }
+        if step.itemsOnLoad != nil, step.itemsPerScroll == nil {
+            throw SiteCapabilityProblem("A scroll step on '\(id)' can set itemsOnLoad only with itemsPerScroll.")
+        }
+        if let perScroll = step.itemsPerScroll {
+            guard (1...100).contains(perScroll), (0...1_000).contains(step.itemsOnLoad ?? 0),
+                  let name = step.paramName, parametersByName[name]?.type == .integer
+            else {
+                throw SiteCapabilityProblem(
+                    "A scroll step with itemsPerScroll on '\(id)' needs 1 to 100 items a scroll, at most 1000 items on load, and an integer paramName."
+                )
+            }
         }
         if let matchIndex = step.locator?.matchIndex {
             guard SemanticLocator.isValidMatchIndex(matchIndex) else {
@@ -1442,6 +1508,8 @@ public struct NetworkTapExchange: Codable, Equatable, Sendable {
     public static let maxBodyBytes = 2_097_152
     /// Maximum cumulative response bytes buffered across one tab's ring buffer (8 MiB).
     public static let maxTotalBufferBytes = 8_388_608
+    /// Largest set of response bodies one tap read hands to its projector.
+    public static let maxBatchBytes = 3_400_000
 
     public let sequence: UInt64
     public let timestampMs: UInt64
@@ -1933,12 +2001,14 @@ public protocol SiteCapabilityHostDriver: Sendable {
         params: [String: JSONValue]
     ) async throws -> JSONValue?
 
-    /// Reads captured passive JSON responses from `allowedOrigins` matching `urlSubstrings`,
-    /// running optional `preSteps`, waiting up to `waitMs`, and scrolling `scrollPages` as configured.
+    /// Reads captured passive JSON responses from `allowedOrigins` matching `urlSubstrings`
+    /// (and one of `bodySubstrings` when set), running optional `preSteps`, waiting up to `waitMs`,
+    /// and scrolling `scrollPages` as configured.
     func readNetworkTap(
         tabId: String,
         allowedOrigins: Set<String>,
         urlSubstrings: [String],
+        bodySubstrings: [String],
         scrollPages: Int,
         waitMs: Int,
         preSteps: [CapabilityUIStep],

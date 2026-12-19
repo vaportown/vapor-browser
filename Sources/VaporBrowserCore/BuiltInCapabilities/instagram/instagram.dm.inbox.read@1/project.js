@@ -10,11 +10,14 @@ const username = value => typeof value === "string" && /^[\w.]{1,30}$/.test(valu
 const safeUrl = value => typeof value === "string" && value.length <= 2048 && /^https:\/\/[^\s]+$/.test(value) ? value : null;
 
 function person(user) {
-  if (!user || typeof user !== "object" || !username(user.username)) return null;
-  return {
-    handle: user.username.toLowerCase(), displayName: clip(user.full_name, 100) || null,
-    fbid: digits(user.interop_messaging_user_fbid)
-  };
+  if (!user || typeof user !== "object" || typeof user.username !== "string") return null;
+  const fbid = digits(user.interop_messaging_user_fbid);
+  const displayName = clip(user.full_name, 100) || null;
+  if (username(user.username)) return { handle: user.username.toLowerCase(), displayName, fbid };
+  // Some participants carry a name with spaces in place of an Instagram username.
+  // Keep them by name, without a handle, when Instagram gives their messaging ID.
+  const name = displayName || clip(user.username, 100);
+  return fbid && name ? { handle: null, displayName: name, fbid } : null;
 }
 
 function message(node, context) {
@@ -179,7 +182,9 @@ export function transform({ mode, params = {}, payload } = {}) {
 
   const byId = new Map();
   const seenTabs = new Set();
+  // A scrolled read sees each page. Earlier pages say more follow; the last page says whether the list ended.
   let more = false;
+  let ended = false;
   for (const { list } of containers) {
     let matched = false;
     for (const edge of list.edges) {
@@ -195,6 +200,7 @@ export function transform({ mode, params = {}, payload } = {}) {
       if (!prior || item.lastActivityMs >= prior.lastActivityMs) byId.set(item.threadId, item);
     }
     if (matched && list.page_info?.has_next_page === true) more = true;
+    if (matched && list.page_info?.has_next_page === false) ended = true;
   }
 
   if (!byId.size) {
@@ -210,7 +216,7 @@ export function transform({ mode, params = {}, payload } = {}) {
     ok: true, inspectedCount: byId.size,
     output: {
       availability: "available", tab, unreadOnly, count: items.length,
-      hasMore: more || filtered.length > items.length, items
+      hasMore: (more && !ended) || filtered.length > items.length, items
     }
   };
 }
