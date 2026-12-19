@@ -219,21 +219,22 @@ public struct PresenceProcess: Equatable, Sendable {
 }
 
 public enum PresenceVideoFilter {
-    /// Utilities that keep the display awake on purpose; never a sign of video.
+    /// Utilities that keep the display awake on purpose; never a sign of video. Vapor's Mac app holds
+    /// the display on while it keeps the Mac unlocked for agents. The same list as vapord's
+    /// (vaportown/vapor `crates/vapor-os/src/presence.rs`).
     public static let keepAwakeProcesses: Set<String> = [
-        "Amphetamine", "Amphetamine Enhancer", "caffeinate", "KeepingYouAwake", "Lungo", "powerd", "Theine",
+        "Amphetamine", "Amphetamine Enhancer", "caffeinate", "KeepingYouAwake", "Lungo", "powerd", "Theine", "Vapor",
     ]
 
-    /// Assertion names that keep the display awake on purpose, whatever process holds them. Vapor's
-    /// Keep awake and Keep unlocked switches (vapor-mac `KeepAwakeController`) hold
-    /// PreventUserIdleDisplaySleep in the Vapor app itself, which can also play media, so its
-    /// assertions are told apart by name, not by process.
-    public static let keepAwakeNames: Set<String> = [
-        "Vapor Keep awake", "Vapor Keep unlocked", "Keep awake while Vapor is open",
-    ]
+    /// Vapor's own keep-awake assertions, by the label they carry, whichever process holds them: the
+    /// Mac app's "Vapor Keep unlocked" and "Vapor Keep awake", and the "Keep awake while Vapor is
+    /// open" reason of the vapor CLI. vapord applies the same rule.
+    public static func isVaporKeepAwake(_ label: String) -> Bool {
+        label.hasPrefix("Vapor Keep ") || label.contains("while Vapor is open")
+    }
 
     /// Assertions owned by these processes, or their descendants, come from agents and builds.
-    public static let agentProcesses: Set<String> = ["claude", "codex", "cursor-agent", "xcodebuild"]
+    public static let agentProcesses: Set<String> = ["claude", "codex", "agy", "cursor-agent", "xcodebuild", "vapor", "vapord"]
 
     /// Assertion types that keep the display on.
     public static let displaySleepTypes: Set<String> = ["PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion"]
@@ -256,7 +257,7 @@ public enum PresenceVideoFilter {
         for raw in assertions {
             guard displaySleepTypes.contains(raw.type) || raw.trueType.map(displaySleepTypes.contains) == true,
                   !ignoredPIDs.contains(raw.pid), !raw.onBehalfOf.map(ignoredPIDs.contains).isTrue else { continue }
-            if let assertionName = raw.name, keepAwakeNames.contains(assertionName) { continue }
+            if let label = raw.name, isVaporKeepAwake(label) { continue }
             let owner = info(raw.pid)
             // The ignored processes' own WebKit helpers.
             if let responsible = owner?.responsible, responsible != raw.pid, ignoredPIDs.contains(responsible) { continue }

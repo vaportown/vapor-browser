@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.18
+
+- `presence` classifies video with the same rule as vapord. Assertions from the Vapor app, and any assertion labelled "Vapor Keep ..." or "... while Vapor is open", are keep-awake, whichever process holds them. vapord, the vapor CLI, and agy count as agents, so assertions from them and their children are not video. A browser's "Video Wake Lock" still counts.
+
 ## 0.13.17
 
 - `op confirm` no longer counts a review the person never saw as a decline. While the person is away or typing, the write review waits up to five minutes for its window, following the same presence rules as `show`. During video or a call the window opens without focus or behind, with the review sheet attached. If the window never appears, `op confirm` fails with `approval_not_shown`, writes nothing, and leaves the plan prepared so it can be confirmed again before it expires. A caller that stops waiting gets the same result. Confirm write accepts clicks after the sheet has been on screen for half a second.

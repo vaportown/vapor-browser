@@ -58,27 +58,33 @@ final class HandoffPresentationTests: XCTestCase {
     }
 
     func testVideoFilterSkipsVaporKeepAwakeAssertionsByName() {
-        // `pmset -g assertions` on a Mac with Vapor's Keep awake and Keep unlocked on and no video playing.
-        let processes: [Int32: PresenceProcess] = [
-            83101: PresenceProcess(name: "Vapor", ppid: 1),
-            82105: PresenceProcess(name: "Google Chrome", ppid: 1),
-            10: PresenceProcess(name: "IINA", ppid: 1),
-        ]
-        let idle = [
-            PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleSystemSleep", name: "Vapor Keep awake"),
+        // The display assertions `pmset -g assertions` listed on a Mac running the Vapor app with no
+        // video playing, as replayed in vapord's test, plus a browser playing video at the end.
+        let idleMac = [
             PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleDisplaySleep", name: "Vapor Keep unlocked"),
-            PresencePowerAssertion(pid: 82105, process: "Google Chrome", type: "NoIdleSleepAssertion",
-                                   name: "WebRTC has active PeerConnections"),
+            PresencePowerAssertion(pid: 73117, process: "caffeinate", type: "PreventUserIdleDisplaySleep",
+                                   name: "caffeinate command-line tool"),
+            // The same label under another process name, such as a renamed build.
+            PresencePowerAssertion(pid: 83102, process: "Vapor Preview", type: "PreventUserIdleDisplaySleep",
+                                   name: "Vapor Keep unlocked"),
+            PresencePowerAssertion(pid: 83103, process: "vapor-helper", type: "PreventUserIdleDisplaySleep",
+                                   name: "Keep awake while Vapor is open"),
         ]
-        XCTAssertEqual(PresenceVideoFilter.video(idle) { processes[$0] }, [])
-        XCTAssertNotEqual(PresenceClassifier.classify(PresenceFacts(video: PresenceVideoFilter.video(idle) { processes[$0] })).state,
+        let unknown: (Int32) -> PresenceProcess? = { _ in nil }
+        XCTAssertEqual(PresenceVideoFilter.video(idleMac, processInfo: unknown), [])
+        XCTAssertNotEqual(PresenceClassifier.classify(PresenceFacts(video: PresenceVideoFilter.video(idleMac, processInfo: unknown))).state,
                           .video)
-        // A media assertion from the same app, and real playback elsewhere, still count.
-        let playing = idle + [
-            PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleDisplaySleep", name: "Video Wake Lock"),
-            PresencePowerAssertion(pid: 10, process: "IINA", type: "PreventUserIdleDisplaySleep", name: "IINA playback"),
+        let playing = idleMac + [
+            PresencePowerAssertion(pid: 82105, process: "Google Chrome", type: "PreventUserIdleDisplaySleep", name: "Video Wake Lock"),
         ]
-        XCTAssertEqual(PresenceVideoFilter.video(playing) { processes[$0] }, ["IINA", "Vapor"])
+        XCTAssertEqual(PresenceVideoFilter.video(playing, processInfo: unknown), ["Google Chrome"])
+        // vapord and the vapor CLI, and anything they start, are agents.
+        let tree: [Int32: PresenceProcess] = [
+            5: PresenceProcess(name: "vapord", ppid: 1),
+            6: PresenceProcess(name: "node", ppid: 5),
+        ]
+        let child = [PresencePowerAssertion(pid: 6, process: "node", type: "PreventUserIdleDisplaySleep", name: "build")]
+        XCTAssertEqual(PresenceVideoFilter.video(child) { tree[$0] }, [])
     }
 
     func testVideoFilterSkipsWebKitHelpersOfThisProcess() {
