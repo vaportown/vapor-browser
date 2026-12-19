@@ -1069,6 +1069,16 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 )
             }
         }
+        if [.waitFor, .click, .fill, .press, .attachFiles, .checkedClick, .checkedFill].contains(step.kind),
+           step.locator?.cssSelector?.contains(">>>") == true {
+            throw SiteCapabilityProblem(
+                "A cssSelector on '\(id)' cannot cross a shadow root. Put the hosts and '>>>' in scopeSelector."
+            )
+        }
+        if let scope = step.locator?.scopeSelector, scope.contains(">>>"),
+           scope.range(of: #"(^|,)\s*>>>|>>>\s*($|,|>|\+|~)"#, options: .regularExpression) != nil {
+            throw SiteCapabilityProblem("A scopeSelector on '\(id)' needs a selector on both sides of each '>>>', starting with a compound selector.")
+        }
         switch step.kind {
         case .navigate:
             guard allowRepeatGroup else {
