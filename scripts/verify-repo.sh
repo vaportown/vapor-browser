@@ -9,6 +9,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 python3 scripts/check-tab-link.py
+python3 scripts/site-actions-doc.py --check
 python3 scripts/test-private-watch-codec.py
 python3 scripts/test-staged-watch.py
 

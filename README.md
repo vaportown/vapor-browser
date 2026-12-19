@@ -15,6 +15,8 @@
   ·
   <a href="#browser-history-cookies-and-handoffs">History &amp; handoffs</a>
   ·
+  <a href="#site-actions">Site actions</a>
+  ·
   <a href="#teach-a-demonstrated-workflow">Workflows</a>
   ·
   <a href="#why-not-a-chrome-profile">Why not Chrome</a>
@@ -243,62 +245,69 @@ Select **Start teaching** in the native window and demonstrate up to 32 clicks a
 
 Collect matching IDs and integer amounts across up to eight linked, open tabs in a named profile. The `browser_read` MCP tool and `vapor-browser read --json` accept the same pinned `table.sum@1` request. A receipt key retrieves the original result after a restart. [Mission command and invoice example](https://github.com/vaportown/vapor/blob/main/docs/browser-missions.md)
 
-## Site capabilities and virtualized scrolling
+## Site actions
 
-Read profiles, feeds, or posts in the WebKit profile you choose. Run `vapor-browser op list --domain reddit` to see the version and confirmation requirements for each Reddit action.
+Your agent can read feeds, inboxes, search results, and analytics on the sites you use. It can also post, reply, like, follow, or send a message once you approve the exact change. Each action is a versioned package that runs in the Vapor Browser profile you signed in to, so it needs no API key, OAuth app, or third-party server.
+
+<!-- site-actions:start -->
+Vapor Browser bundles 136 site actions on 13 sites: 90 reads and 46 writes.
+
+| | Site | Read | Write after you approve |
+| --- | --- | --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/x-dark.svg"><img src="docs/images/sites/x-light.svg" alt="" width="20" height="20"></picture> | [X](docs/site-actions.md#x) | timeline, threads with replies, bookmarks, search, profiles, notifications, message inbox, conversations, followers and following, analytics, lists, list timelines | post, reply, quote, like, repost, bookmark, delete a post, direct message, follow people, mute and block, thread, message requests |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/linkedin-dark.svg"><img src="docs/images/sites/linkedin-light.svg" alt="" width="20" height="20"></picture> | [LinkedIn](docs/site-actions.md#linkedin) | feeds, posts and comments, profiles, search, notifications, message inbox, conversations, company pages, page followers, invitable connections, connections, invitations, analytics, page posts, saved items | post, comment, repost with comment, like, repost, save, delete a post, direct message, invite page followers, page post, connect, answer invitations |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/instagram-dark.svg"><img src="docs/images/sites/instagram-light.svg" alt="" width="20" height="20"></picture> | [Instagram](docs/site-actions.md#instagram) | feeds, posts and comments, profiles, message inbox, conversations, notifications, saved items, search | direct message, like, save, comment, follow people |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/threads-dark.svg"><img src="docs/images/sites/threads-light.svg" alt="" width="20" height="20"></picture> | [Threads](docs/site-actions.md#threads) | feeds, posts and comments, profiles, search, notifications | post, comment, like, follow people |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/tiktok-dark.svg"><img src="docs/images/sites/tiktok-light.svg" alt="" width="20" height="20"></picture> | [TikTok](docs/site-actions.md#tiktok) | feeds, posts and comments, profiles, search, notifications | None |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/bluesky-dark.svg"><img src="docs/images/sites/bluesky-light.svg" alt="" width="20" height="20"></picture> | [Bluesky](docs/site-actions.md#bluesky) | feeds, posts and comments, profiles, search, notifications, message inbox, conversations | post, thread, like, repost, follow people, delete a post, direct message |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/reddit-dark.svg"><img src="docs/images/sites/reddit-light.svg" alt="" width="20" height="20"></picture> | [Reddit](docs/site-actions.md#reddit) | feeds, posts and comments, profiles, search, notifications, saved items, message inbox, conversations | post, comment, upvote, downvote, save, follow people, direct message |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/hackernews-dark.svg"><img src="docs/images/sites/hackernews-light.svg" alt="" width="20" height="20"></picture> | [Hacker News](docs/site-actions.md#hacker-news) | feeds, posts and comments, profiles, search, notifications, saved items | comment, upvote, favorite, post |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/substack-dark.svg"><img src="docs/images/sites/substack-light.svg" alt="" width="20" height="20"></picture> | [Substack](docs/site-actions.md#substack) | feeds, saved items, posts and comments, profiles, search, notifications, unread count, subscriptions | note, like, save |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/telegram-dark.svg"><img src="docs/images/sites/telegram-light.svg" alt="" width="20" height="20"></picture> | [Telegram](docs/site-actions.md#telegram) | message inbox, conversations | direct message |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/whatsapp-dark.svg"><img src="docs/images/sites/whatsapp-light.svg" alt="" width="20" height="20"></picture> | [WhatsApp](docs/site-actions.md#whatsapp) | message inbox, conversations | direct message |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/ahrefs-dark.svg"><img src="docs/images/sites/ahrefs-light.svg" alt="" width="20" height="20"></picture> | [Ahrefs](docs/site-actions.md#ahrefs) | keyword overview, site overview, backlinks, referring domains, organic keywords, top pages, competitors, keyword ideas, SERP overview, Rank Tracker, Site Audit issues | None |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/google-search-console-dark.svg"><img src="docs/images/sites/google-search-console-light.svg" alt="" width="20" height="20"></picture> | [Google Search Console](docs/site-actions.md#google-search-console) | search queries | None |
+<!-- site-actions:end -->
+
+The [site action catalog](docs/site-actions.md) lists every action with what it reads or changes. Run `vapor-browser op list --domain <site>` to see the installed versions, and `op inspect <id>` for an action's parameters.
+
+### Read a page as JSON
+
+Pass the profile that holds the sign-in. A read returns structured items. It never posts, likes, follows, or sends, though opening some pages leaves a trace on the site, listed below.
 
 ```bash
-vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":"rust","sort":"new","maxItems":10}'
-vapor-browser op run substack.feed.read@1 --profile substack --params '{"tab":"for-you","maxItems":10}'
-vapor-browser op run instagram.profile.read@1 --profile instagram --params '{"handle":"instagram"}'
-vapor-browser op run instagram.dm.inbox.read@1 --profile instagram --params '{"tab":"primary","unreadOnly":true}'
-vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle":"threads","maxItems":10}'
-```
-
-| Site | What you can read | What you can prepare for confirmation |
-| --- | --- | --- |
-| Reddit | Feeds, posts and comments, profiles, search results, notifications, and saved items | A text post, comment, vote, save, or follow change |
-| Substack | Feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count | A note or a change to a note’s like or save state |
-| Instagram | Visible profiles, feeds, posts, notifications, saved posts, post search results, and direct messages | A like, save, comment, follow change, or direct message |
-| Threads | Visible profiles, feeds, posts, notifications, and search results | A post, reply, like, or follow change |
-| TikTok | For You and Following feeds, posts with top-level comments, profiles, search results, and Activity | Nothing |
-
-Use the same profile name to open Instagram and Threads together. Each site can ask you to sign in separately. An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
-
-For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` opens Replies and reads the visible list. The All tab can stay in the page while hidden.
-
-Use `op prepare` to review who is signed in, what will change, and where. Use `op confirm` with the plan ID only after the person approves the change.
-
-The catalog also covers X, LinkedIn, Bluesky, Hacker News, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install personal packages with `op install --dir <directory>`. Each directory contains `manifest.json`, `project.js`, and `fixtures.json`.
-
-Run `vapor-browser op health --profile instagram` before retrying a failed read. Instagram and Threads share one limit in this profile. Wait for `retryAfterMs` to reach zero. If a page changes, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure.
-
-```bash
-vapor-browser op list
-vapor-browser op test
 vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
-vapor-browser op run x.search.read@1 --profile x --params '{"query":"vapor browser","tab":"latest"}'
-vapor-browser op run x.dm.inbox.read@1 --profile x --params '{"maxItems":20}'
-vapor-browser op run linkedin.feed.read@1 --profile linkedin --params '{"maxItems":20}'
-vapor-browser op run linkedin.dm.inbox.read@1 --profile linkedin --params '{"maxItems":20}'
-vapor-browser op run linkedin.company.list@1 --profile linkedin
-vapor-browser op run linkedin.company.followers.read@1 --profile linkedin --params '{"companyId":"1000001","maxItems":20}'
-vapor-browser op run bluesky.profile.read@1 --profile bluesky --params '{"handle":"bsky.app"}'
-vapor-browser op run bluesky.feed.read@1 --profile bluesky --params '{"handle":"bsky.app","maxItems":20}'
-vapor-browser op prepare reddit.post.create@1 --profile reddit --params '{"subreddit":"test","title":"Release notes","body":"The build passed."}'
-vapor-browser op prepare substack.note.create@1 --profile substack --params '{"text":"The build passed."}'
-vapor-browser op prepare x.post.create@1 --profile x --params '{"text":"Release notes"}' --attach ./demo.png
-vapor-browser op prepare x.dm.send@1 --profile x --params '{"recipientHandle":"ada_lovelace","text":"Hi there"}'
-vapor-browser op prepare linkedin.post.create@1 --profile linkedin --params '{"text":"Release notes"}' --attach ./demo.png
-vapor-browser op prepare linkedin.company.invite_followers@1 --profile linkedin --params '{"companyId":"1000001","profileIds":"ACoAA0000000002"}'
-vapor-browser op prepare bluesky.thread.create@1 --profile bluesky --params '{"posts":["Part one","Part two"]}'
-vapor-browser op capture tab_1 --as linear.issues.list@1 --out ./linear-issues
-vapor-browser scroll tab_1 --count 4 --pages 1.2 --count-selector 'article[data-testid="tweet"]'
+vapor-browser op run hn.feed.read@1 --profile hn --params '{"tab":"news","maxItems":30}'
+vapor-browser op run telegram.dm.inbox.read@1 --profile telegram --params '{"maxItems":20}'
 ```
 
-Each package chooses its sources. A read can use a page tool, a matching JSON response, a same-origin request, or the rendered page. WebKit keeps the profile’s cookies. Vapor Browser filters sensitive fields from receipts and captured packages.
+### Write after the person approves
 
-The CLI reads `--attach` files and verifies their SHA-256 digests before staging. The service checks who is signed in and records the write before dispatch. If confirmation returns an uncertain outcome, inspect the site before trying again. See [how site capabilities work](docs/site-capabilities-and-platforms.md).
+A write takes two commands, so the person sees the change before it happens.
+
+1. `op prepare` opens the site, checks who is signed in, finds the target, and returns a plan that names the signed-in user, the target, and the text. The plan expires after 15 minutes.
+2. `op confirm <planId>` shows that plan for review in the Browser window. After the person approves, Browser checks the signed-in user and the site again before it writes, then reads the site back.
+
+```bash
+vapor-browser op prepare hn.comment.create@1 --profile hn --params '{"id":"8863","text":"Thanks for the write-up."}'
+vapor-browser op confirm <planId>
+```
+
+The result is `applied`, `absent`, or `unknown`. Browser never retries a write on its own. For `unknown`, check the site, then record what you found with `op confirm <planId> --reconcile applied` or `--reconcile absent`. If the person approved the plan in your chat instead, pass `--no-prompt` to skip the window.
+
+### What the site sees
+
+Each action works through the site's own pages, the way you would. Opening an Instagram thread marks it seen, and a Telegram or WhatsApp send marks the chat read. A TikTok feed read plays videos, which TikTok counts as views. Reading notifications can clear the badge. [The catalog](docs/site-actions.md#what-the-site-sees) lists the known traces.
+
+Browser runs one action at a time per site and profile, waits at least two seconds between actions, and backs off after errors or rate limits. A read that reaches a sign-in page returns `needs_sign_in`. Hand the tab to the person with `login` or `show` to sign in or pass a security check. Vapor Browser filters sensitive fields from receipts and captured packages. Each site's terms of service apply to automated use of your sign-in.
+
+### Add or repair an action
+
+Each package directory holds `manifest.json`, `project.js`, and `fixtures.json`. Run `op test` to check the installed packages against their offline fixtures, and `op install --dir <directory>` to add your own. To build one from a page you are looking at, run `op capture <tabId> --as <id> --out <dir>`. When a site changes its page, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure. Run `op health --profile <name>` before retrying a failed read, and wait for `retryAfterMs` to reach zero.
+
+For feeds that render rows only while they scroll into view, `vapor-browser scroll <tabId> --count 4 --pages 1.2 --count-selector '<css>'` scrolls a hidden tab until enough rows mount. [How site actions work](docs/site-capabilities-and-platforms.md) covers read paths, write checks, and the rate limits in detail.
+
+Product names and logos belong to their owners and identify the sites these actions work with. Their use does not imply endorsement. [Logo sources](docs/images/sites/LICENSES.txt).
 
 ## Connect an agent
 
@@ -532,6 +541,7 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 ## Documentation
 
 - [`skills/vapor-browser/SKILL.md`](skills/vapor-browser/SKILL.md): agent CLI skill and workflow instructions for Claude Code, Codex, and Antigravity.
+- [`docs/site-actions.md`](docs/site-actions.md): every bundled site action by site, with what it reads or changes.
 - [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md): multi-site capability package scaling, network capture compiler, and cross-platform engine design for macOS, Linux, and Windows.
 - [`docs/remote-view-qualification.md`](docs/remote-view-qualification.md): WebKit snapshot capture measurements and H.264 frame budgets on GitHub hosted macOS runners.
 - [`docs/diagrams/README.md`](docs/diagrams/README.md): instructions to regenerate light and dark architecture SVGs via `vapor-diagrams`.
