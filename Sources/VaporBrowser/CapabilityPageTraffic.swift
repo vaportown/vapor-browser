@@ -14,11 +14,19 @@ final class CapabilityPageTraffic {
     private var origin: String?
     private var inspectedThrough: UInt64 = 0
     private var matches: ((NetworkTapExchange) -> Bool)?
+    private var collecting: ((NetworkTapExchange) -> Bool)?
+    /// Responses kept by `collecting`, oldest first, within the tap's own limits.
+    private(set) var collected: [NetworkTapExchange] = []
 
     /// Reconsider the initial page load when the operation declares its API
     /// endpoints. The same check then runs between every step and every scroll.
-    func watch(_ matches: @escaping (NetworkTapExchange) -> Bool) {
+    func watch(
+        _ matches: @escaping (NetworkTapExchange) -> Bool,
+        collecting: ((NetworkTapExchange) -> Bool)? = nil
+    ) {
         self.matches = matches
+        self.collecting = collecting
+        collected = []
         inspectedThrough = 0
     }
 
@@ -59,6 +67,7 @@ final class CapabilityPageTraffic {
         var rejectedThrough: UInt64?
         for item in tab.networkTapExchanges where item.sequence > inspectedThrough {
             inspectedThrough = item.sequence
+            if collecting?(item) == true { collect(item) }
             let relevant = matches?(item) == true || (firstActionSequence.map { item.sequence >= $0 } == true
                 && (try? LearnedWorkflow.origin(of: URL(string: item.url))) == origin)
             guard relevant || item.status == 429 || item.retryAfterMs != nil,
@@ -70,8 +79,18 @@ final class CapabilityPageTraffic {
             // A throttle can arrive before the operation declares its endpoints.
             // A reused tab must not return a response from before that refusal.
             tab.networkTapExchanges.removeAll { $0.sequence <= last }
+            collected.removeAll { $0.sequence <= last }
             throw stop
         }
+    }
+
+    // Keep the first responses: a list read needs its first page more than its last.
+    // Stay within the batch a read projects, so the read never drops the first page.
+    private func collect(_ item: NetworkTapExchange) {
+        let bytes = collected.reduce(0) { $0 + $1.responseBody.utf8.count }
+        guard collected.count < WebKitNetworkTap.maxRingEntries * 2,
+              bytes + item.responseBody.utf8.count <= NetworkTapExchange.maxBatchBytes else { return }
+        collected.append(item)
     }
 
     /// A single callback in the operation's isolated world spaces each request or

@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "0.13.21: SKILL.md gains three op prepare examples for bluesky.dm.send@1, instagram.dm.send@1, and reddit.dm.send@1. VaporSkillDocument.markdown matches SKILL.md byte for byte (SnapshotTests pass), and the new digest is appended to shippedSkillDigests with earlier digests kept (AgentSetupTests pass). The setup paths, marker rules, and uninstall behaviour in README.md and AGENTS.md are unchanged.",
-    "fingerprint": "e3e3ec22a11a795595a083d1b8627f888ccf7dfc94f61f74af55af70f2aece1a"
+    "evidence": "Vapor Browser 0.13.22 build 82. SKILL.md combines the 0.13.21 message-send examples with one changed sentence: the Bluesky mentions filter reads the Replies tab. VaporSkillDocument.markdown matches it byte for byte. Its SHA-256 713f6527601befdda6167cc8530d970df168fbcfef9cf0c8877b0f0365fea138 is last in shippedSkillDigests after every released digest, and this branch's unshipped digest was dropped. Setup paths, markers, and rules are unchanged.",
+    "fingerprint": "b39b26fcfeeb4828062f79c2c1a10ae5cec7da83afb70ca31e17d7cdb2ceb3b9"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -116,7 +116,7 @@
   "spec.pin": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Browser 0.13.22 pins vapor-spec 8194a2b (attention statements). spec show crypto.passkey.alg-explicit reads the pinned rule; spec check --verify-pin ../vapor-spec and tool/ci-check.sh at 8194a2b pass; in a disposable copy an edited index with a matching digest failed both (2 errors; index differs from 8194a2b); the conflicting-rule probe reopens only spec.pin.",
+    "evidence": "Browser 0.13.24 pins vapor-spec 8194a2b (attention statements). spec show crypto.passkey.alg-explicit reads the pinned rule; spec check --verify-pin ../vapor-spec and tool/ci-check.sh at 8194a2b pass; in a disposable copy an edited index with a matching digest failed both (2 errors; index differs from 8194a2b); the conflicting-rule probe reopens only spec.pin.",
     "fingerprint": "7001cd1cd9c7cd6af31e5aed7bf88a22b777b248abacaa950c7c76e90d7886ad"
   }
 }

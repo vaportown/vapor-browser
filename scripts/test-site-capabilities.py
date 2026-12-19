@@ -40,6 +40,7 @@ daemon_base = f"http://127.0.0.1:{daemon_port}"
 
 published_posts: list[str] = []
 provider_calls: list[str] = []
+paged_requests: list[int] = []
 force_indeterminate_readback = False
 stalled_write_closed = threading.Event()
 
@@ -198,6 +199,58 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
 </html>"""
             headers = {"Set-Cookie": "viewer_sid=sub_alpha_1; Path=/; HttpOnly"}
             self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/paged-list":
+            # A list that loads five rows a page, only while the page is visible,
+            # inside a scrolling box within the named list. Each page also brings
+            # a burst of unrelated responses on a matching path.
+            html = """<!doctype html>
+<html><body>
+  <span id="viewer-handle">@pager</span>
+  <nav role="navigation" aria-label="Thread list" style="display:block">
+    <div id="box" style="height:200px;overflow-y:auto"><div id="rows"></div></div>
+  </nav>
+  <script>
+    let page = 0, loading = false, done = false;
+    const box = document.getElementById('box'), rows = document.getElementById('rows');
+    function load() {
+      loading = true;
+      fetch('/api/paged?page=' + page).then((r) => r.json()).then((j) => {
+        for (const item of j.pagedMailbox.items) {
+          const row = document.createElement('div');
+          row.className = 'paged-row';
+          row.style.height = '60px';
+          row.textContent = item.id;
+          rows.appendChild(row);
+        }
+        done = !j.pagedMailbox.hasNext;
+        page += 1;
+        loading = false;
+        for (let i = 0; i < 12; i += 1) fetch('/api/paged-noise?n=' + page + '-' + i);
+      });
+    }
+    load();
+    box.addEventListener('scroll', () => {
+      if (document.visibilityState !== 'visible' || loading || done) return;
+      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 120) load();
+    });
+  </script>
+</body></html>"""
+            headers = {"Set-Cookie": "viewer_sid=sub_pager; Path=/; HttpOnly"}
+            self._send(200, "text/html; charset=utf-8", html.encode("utf-8"), headers)
+            return
+
+        if parsed.path == "/api/paged":
+            number = int(query.get("page", ["0"])[0])
+            paged_requests.append(number)
+            items = [{"id": f"row-{number * 5 + k}"} for k in range(5)]
+            body = json.dumps({"pagedMailbox": {"items": items, "hasNext": number < 7}}).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", body)
+            return
+
+        if parsed.path == "/api/paged-noise":
+            self._send(200, "application/json; charset=utf-8", json.dumps({"noise": "x" * 200}).encode("utf-8"))
             return
 
         if parsed.path == "/api/feed.json":
@@ -2963,7 +3016,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert all(op["safety"] == ("write_confirmed" if op["id"] == "instagram.dm.send@1" else "read")
                        for op in public_ops), public_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 18 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 20 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",
@@ -3146,6 +3199,94 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "decoyClicked": False,
             "posted": ["Thread alpha", "Thread beta", "Thread gamma"],
         }, bsky_res
+
+        # A scroll step loads a list to the wanted count while the hidden page
+        # appears visible, scrolls the box inside the named list, stops at the
+        # list's end, and keeps the wanted responses through bursts of others.
+        def paged_package(name, extra_rung1):
+            pkg = Path(home) / f"pkg-{name}"
+            pkg.mkdir(parents=True, exist_ok=True)
+            selector = '[role="navigation"][aria-label="Thread list"]'
+            rung1 = {
+                "tapUrlSubstrings": ["/api/paged"],
+                "tapBodySubstrings": ['"pagedMailbox"'],
+                "tapWaitMs": 1000,
+                "tapPreSteps": [
+                    {"kind": "wait_for", "locator": {"cssSelector": ".paged-row"}, "timeoutMs": 4000},
+                    {
+                        "kind": "scroll", "locator": {"cssSelector": selector}, "paramName": "maxItems",
+                        "itemsPerScroll": 5, "itemsOnLoad": 5, "appearVisible": True, "pages": 2, "settleMs": 300,
+                    },
+                ],
+            }
+            rung1.update(extra_rung1)
+            (pkg / "manifest.json").write_text(json.dumps({
+                "schemaVersion": 1, "id": f"local.{name}.read@1", "summary": "Read a list that loads as it scrolls.",
+                "allowedOrigins": [site_origin], "entryPathTemplate": "/paged-list", "safety": "read",
+                "subjectProbe": {"cookieName": "viewer_sid", "handleSelector": "#viewer-handle"},
+                "parameters": [{"name": "maxItems", "type": "integer", "required": False, "defaultValue": 10,
+                                "summary": "Rows to read."}],
+                "rung1": rung1,
+                "rung2DomExtractorJS": "return { items: Array.from(document.querySelectorAll('.paged-row')).map((el) => ({ id: el.textContent })) };",
+            }), encoding="utf-8")
+            (pkg / "project.js").write_text("""
+                export function transform({ mode, params, payload }) {
+                  const seen = new Map();
+                  if (mode === 'project_network') {
+                    for (const exchange of payload) {
+                      const page = exchange && exchange.body && exchange.body.pagedMailbox;
+                      if (!page) return { ok: false, reason: 'unexpected_response' };
+                      for (const item of page.items) seen.set(item.id, item);
+                    }
+                  } else if (mode === 'project_dom') {
+                    for (const item of payload.items || []) seen.set(item.id, item);
+                  } else {
+                    return { ok: false, reason: 'unsupported_mode' };
+                  }
+                  if (!seen.size) return { ok: false, reason: 'no_rows' };
+                  const items = Array.from(seen.values());
+                  return { ok: true, inspectedCount: items.length, output: { count: items.length, items } };
+                }
+            """, encoding="utf-8")
+            (pkg / "fixtures.json").write_text(json.dumps([{
+                "name": "pages", "mode": "project_network", "params": {"maxItems": 10},
+                "rawPayload": [{"url": f"{site_origin}/api/paged", "status": 200,
+                                "body": {"pagedMailbox": {"items": [{"id": "row-0"}], "hasNext": True}}}],
+                "expectedInspectedCount": 1, "expectedOutput": {"count": 1, "items": [{"id": "row-0"}]},
+            }]), encoding="utf-8")
+            cli("op", "install", "--dir", str(pkg))
+
+        paged_package("paged", {})
+        paged_requests.clear()
+        paged = json.loads(cli(
+            "op", "run", "local.paged.read@1", "--profile", "pager", "--key", make_key("paged-30"),
+            "--params", json.dumps({"maxItems": 30}),
+        ).stdout)
+        assert paged["state"] == "ok" and paged["rungUsed"] == "network_tap", paged
+        ids = {item["id"] for item in paged["output"]["items"]}
+        assert {"row-0", "row-29"} <= ids, paged
+        assert set(range(6)) <= set(paged_requests) and len(paged_requests) <= 7, paged_requests
+        paged_requests.clear()
+        time.sleep(3)  # Reads on one site wait out the previous read's pause.
+        paged_all = json.loads(cli(
+            "op", "run", "local.paged.read@1", "--profile", "pager-end", "--key", make_key("paged-100"),
+            "--params", json.dumps({"maxItems": 100}),
+        ).stdout)
+        assert paged_all["state"] == "ok" and paged_all["output"]["count"] == 40, paged_all
+        assert sorted(paged_requests) == list(range(8)), paged_requests
+
+        # Signed in, a signed-out-only tap is skipped and the page is read.
+        paged_package("paged.signedout", {"tapSignedOutOnly": True})
+        paged_requests.clear()
+        time.sleep(3)  # Reads on one site wait out the previous read's pause.
+        skipped = json.loads(cli(
+            "op", "run", "local.paged.signedout.read@1", "--profile", "pager-in", "--key", make_key("paged-in"),
+            "--params", json.dumps({"maxItems": 30}),
+        ).stdout)
+        assert skipped["state"] == "ok" and skipped["rungUsed"] == "ui_macro", skipped
+        assert skipped["degradedFrom"] == [], skipped
+        assert paged_requests == [0], paged_requests
+        print("PASS: scroll to a count, visible-only lists, and signed-out-only taps", flush=True)
 
         invitations.result()
         print("PASS: multi-click and thread composition checks", flush=True)

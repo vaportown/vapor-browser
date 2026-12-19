@@ -27,30 +27,6 @@
       "type": "integer"
     }
   ],
-  "rung1": {
-    "allowedApiOrigins": [
-      "https://public.api.bsky.app",
-      "https://api.bsky.app"
-    ],
-    "cookieMirrors": [],
-    "graphqlBundleGlobals": [],
-    "tapPreSteps": [
-      {
-        "kind": "wait_for",
-        "locator": {
-          "cssSelector": "[data-testid='notificationsScreen']"
-        },
-        "settleMs": 800,
-        "timeoutMs": 8000
-      }
-    ],
-    "tapScrollPages": 0,
-    "tapUrlSubstrings": [
-      "/xrpc/app.bsky.notification.listNotifications"
-    ],
-    "tapWaitMs": 6000,
-    "warmFetchEnabled": false
-  },
   "rung2DomExtractorJS": "const displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst isVisibleEl = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst deadline = Date.now() + 4500;\nconst wanted = params.filter === 'mentions' ? 'mentions' : 'all';\nconst rowSelector = '[data-testid^=\"notification-\"], [data-testid=\"notificationItem\"], [data-testid^=\"feedItem-by-\"]';\nlet activeTab = '';\nlet list;\nlet empty = false;\nconst items = [];\ndo {\n  const screen = Array.from(document.querySelectorAll('[data-testid=\"notificationsScreen\"]')).find(isVisibleEl);\n  const lists = screen ? Array.from(screen.querySelectorAll('[data-testid^=\"notificationsList-\"]')) : [];\n  // Switching filters leaves the previous panel mounted. Never merge its rows into the new one.\n  const visible = lists.filter(isVisibleEl);\n  list = visible.length === 1 ? visible[0] : null;\n  const key = list?.getAttribute('data-testid');\n  activeTab = key === 'notificationsList-conversations' ? 'mentions' : key === 'notificationsList-all' ? 'all' : '';\n  if (screen && !lists.length) {\n    const tab = screen.querySelector('[role=\"tablist\"] [role=\"tab\"][aria-selected=\"true\"]');\n    const label = (tab?.innerText || tab?.getAttribute('aria-label') || '').trim().toLowerCase();\n    activeTab = ['mentions', 'replies'].includes(label) ? 'mentions' : label;\n    if (activeTab) list = screen;\n  }\n  if (list && activeTab === wanted) {\n    for (const row of list.querySelectorAll(rowSelector)) {\n      if (!isVisibleEl(row) || row.parentElement?.closest(rowSelector)) continue;\n      const match = row.getAttribute('data-testid').match(/^notification-([a-zA-Z]+)-/);\n      const reason = (match?.[1] || 'unknown').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();\n      const links = Array.from(row.querySelectorAll('a[href^=\"/profile/\"]'))\n        .filter(el => el.closest(rowSelector) === row && isVisibleEl(el));\n      const postLink = links.find(el => el.matches('[href*=\"/post/\"]'));\n      const profile = links[0];\n      const path = profile?.getAttribute('href') || '';\n      const authorHandle = path.match(/^\\/profile\\/([a-z0-9.:-]+)(?:\\/|$)/i)?.[1].toLowerCase() || '';\n      const post = postLink?.getAttribute('href') || '';\n      const text = row.innerText.replace(/\\s+/g, ' ').trim().slice(0, 280);\n      if (!text) continue;\n      const permalink = /^\\/profile\\/[a-z0-9.:-]+\\/post\\/[a-z0-9_-]+$/i.test(post)\n        ? 'https://bsky.app' + post : authorHandle ? 'https://bsky.app/profile/' + authorHandle : '';\n      items.push({authorHandle, reason, permalink, text});\n      if (items.length === 100) break;\n    }\n    if (items.length) break;\n    empty = /\\b(?:no notifications|nothing (?:here|to see)|all caught up|no replies)\\b/i.test(list.innerText);\n    if (empty) break;\n  }\n  await new Promise(resolve => setTimeout(resolve, 120));\n} while (Date.now() < deadline);\nreturn {\n  url: location.href, pathname: location.pathname, activeTab, items,\n  containerFound: Boolean(list && (empty || items.length))\n};",
   "rung2Steps": [
     {
@@ -91,5 +67,5 @@
     "signedOutOrigins": [],
     "signedOutSelector": "[data-testid='signInButton'], [data-testid='signinOrCreateAccount'], [data-testid='loginForm'], [data-testid='noSessionView'], button[aria-label='Sign in'], button[aria-label='Create account']"
   },
-  "summary": "Read Bluesky notifications (all or mentions, replies, and quotes) via passive listNotifications XRPC tap with DOM fallback."
+  "summary": "Read Bluesky notifications (all or mentions, replies, and quotes) from the notifications page."
 }

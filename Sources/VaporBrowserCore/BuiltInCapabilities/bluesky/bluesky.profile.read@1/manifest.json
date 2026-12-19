@@ -33,6 +33,7 @@
       }
     ],
     "tapScrollPages": 0,
+    "tapSignedOutOnly": true,
     "tapUrlSubstrings": [
       "/xrpc/app.bsky.actor.getProfile"
     ],

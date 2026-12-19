@@ -295,6 +295,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         tabId: String,
         allowedOrigins: Set<String>,
         urlSubstrings: [String],
+        bodySubstrings: [String],
         scrollPages: Int,
         waitMs: Int,
         preSteps: [CapabilityUIStep],
@@ -314,11 +315,23 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                   effectiveAllowedOrigins.contains(exOrigin) else { return false }
             return urlSubstrings.contains { !$0.isEmpty && exchange.url.contains($0) }
         }
+        func wanted(_ exchange: NetworkTapExchange) -> Bool {
+            matches(exchange) && (bodySubstrings.isEmpty || bodySubstrings.contains {
+                !$0.isEmpty && exchange.responseBody.contains($0)
+            })
+        }
+        // With body substrings, keep wanted responses between steps too, so a
+        // stream of other responses cannot push them out of the tab's ring.
         func matchingExchanges(in tab: TabHandle) -> [NetworkTapExchange] {
-            tab.networkTapExchanges.filter(matches).sorted { $0.sequence < $1.sequence }
+            var bySequence: [UInt64: NetworkTapExchange] = [:]
+            for exchange in traffic.collected + tab.networkTapExchanges.filter(wanted) {
+                bySequence[exchange.sequence] = exchange
+            }
+            return bySequence.values.sorted { $0.sequence < $1.sequence }
         }
 
-        traffic.watch(matches)
+        let collecting: ((NetworkTapExchange) -> Bool)? = bodySubstrings.isEmpty ? nil : { wanted($0) }
+        traffic.watch(matches, collecting: collecting)
         func checkResponses() throws {
             try traffic.check(engine.workflowTab(tabId))
         }
@@ -336,7 +349,18 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let clampedWaitMs = min(max(waitMs, 0), 15_000)
         if clampedWaitMs > 0 {
             let deadline = ContinuousClock.now + .milliseconds(clampedWaitMs)
-            while true {
+            // Collected responses can predate the steps, so wait for the last
+            // page a scroll asked for: one second without a new wanted response.
+            var lastCount = 0
+            var quietSince = ContinuousClock.now
+            while collecting != nil {
+                try checkResponses()
+                let count = matchingExchanges(in: try engine.workflowTab(tabId)).count
+                if count != lastCount { lastCount = count; quietSince = .now }
+                if (count > 0 && ContinuousClock.now - quietSince >= .seconds(1)) || ContinuousClock.now >= deadline { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            while collecting == nil {
                 let currentTab = try engine.workflowTab(tabId)
                 if !matchingExchanges(in: currentTab).isEmpty {
                     // Allow co-dispatched sibling API calls (for example Ahrefs /v4/ke* fan-out) a brief settle window.
@@ -632,20 +656,31 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
 
             case .scroll:
                 let direction = (step.value?.isEmpty == false) ? step.value! : "down"
-                let count = Self.resolveScrollCount(step: step, params: params)
+                let toItems = step.itemsPerScroll != nil
+                let count = toItems ? Self.resolveItemScrollCount(step: step, params: params)
+                    : Self.resolveScrollCount(step: step, params: params)
                 let pages = min(max(step.pages ?? 1.0, 0.1), 20.0)
                 let settleMs = min(max(step.settleMs ?? 250, 0), 5_000)
                 let resolvedSelector = try step.locator.map { try Self.resolveLocator($0, params: params) }?.cssSelector
+                var lastHeight: Double?
+                var stalls = 0
                 for _ in 0..<count {
                     try verifyTabOrigin(tabId: tabId, expectedOrigin: origin)
                     try await traffic.beforeAction(on: engine.workflowTab(tabId))
-                    _ = try await engine.scroll(
+                    let result = try await engine.scroll(
                         request: ScrollRequest(
                             tabId: tabId, direction: direction, pages: pages, count: 1,
                             selector: resolvedSelector, countSelector: nil, settleMs: settleMs
                         ),
-                        expectedOrigin: origin
+                        expectedOrigin: origin,
+                        appearVisible: step.appearVisible == true
                     )
+                    // A list that stays at its end without growing for two scrolls has no more items.
+                    guard toItems else { continue }
+                    let atEnd = direction == "up" ? result.scrollY <= 0 : result.atBottom
+                    stalls = atEnd && lastHeight.map({ result.scrollHeight <= $0 }) == true ? stalls + 1 : 0
+                    lastHeight = result.scrollHeight
+                    if stalls >= 2 { break }
                 }
 
             case .checkedClick, .checkedFill:
@@ -1474,6 +1509,16 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             }
         }
         return min(max(step.count ?? 1, 1), 50)
+    }
+
+    /// Scrolls needed to load the wanted items beyond those shown on load, at most 50.
+    static func resolveItemScrollCount(step: CapabilityUIStep, params: [String: JSONValue]) -> Int {
+        guard let perScroll = step.itemsPerScroll, perScroll > 0 else { return 0 }
+        let raw = step.paramName.flatMap { params[$0] }
+        let wanted = raw?.intValue.map { Int(clamping: $0) } ?? raw?.stringValue.flatMap { Int($0) } ?? 0
+        let remaining = min(max(wanted, 0), 10_000) - max(step.itemsOnLoad ?? 0, 0)
+        guard remaining > 0 else { return 0 }
+        return min((remaining + perScroll - 1) / perScroll, 50)
     }
 
     private static func resolveFillText(step: CapabilityUIStep, params: [String: JSONValue]) throws -> String {
