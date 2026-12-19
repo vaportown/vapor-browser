@@ -82,6 +82,8 @@ PHONE_REVIEW_UI = {
     UI + '.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey',
     UI + '.PasskeyBridgeTests/testPhonePasskeyRoundTrip',
     UI + '.PasskeyBridgeTests/testRelatedOriginPhoneSignInAndDelegatedFrameRecovery',
+    # The write review owns its offscreen window and sheet, and shares nothing with the passkey cases.
+    UI + '.WorkflowPromptTests/testWriteReviewWaitsForPresenceThenAsksOnWindowShownWithoutFocus',
 }
 # The chooser uses in-memory records and a separate sheet. It has
 # no credentials or checkpoints in common with the destination review.

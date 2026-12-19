@@ -293,7 +293,10 @@ final class WorkflowPromptTests: XCTestCase {
             case .showWithoutFocus, .showBehind: parent.showOffscreen()
             case let other: XCTFail("Unexpected decision \(other) for \(facts)")
             }
-            let dialog = try await sheet(in: parent)
+            // The review polls for the window, so wait on the clock rather than a fixed number of yields.
+            let deadline = ContinuousClock.now + .seconds(3)
+            while parent.attachedSheet == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            let dialog = try XCTUnwrap(parent.attachedSheet)
             XCTAssertTrue(dialog.sheetParent === parent)
             XCTAssertFalse(parent.isKeyWindow)
             if choice != "Cancel" {
