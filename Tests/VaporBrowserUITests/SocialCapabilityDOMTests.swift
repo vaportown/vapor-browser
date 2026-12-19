@@ -553,6 +553,39 @@ final class SocialCapabilityDOMTests: XCTestCase {
         }
     }
 
+    func testInstagramReadbackCountsANestedBubbleOnce() async throws {
+        let page = page("www.instagram.com")
+        let send = BuiltInCapabilities.instagramDmSendV1
+        let readback = try XCTUnwrap(send.manifest.writeReadbackDomJS)
+        let params = ["threadId": "110000000000001", "text": "Hello  there"]
+        // Instagram renders a sent bubble as span[dir=auto] around div[dir=auto], both holding the text.
+        func bubble(_ text: String) -> String {
+            #"<div role="row"><span dir="auto"><div dir="auto">\#(text)</div></span></div>"#
+        }
+        for (bubbles, found, count) in [
+            ([bubble("Hello there")], true, 1),
+            ([bubble("Hello there"), bubble("Hello there")], true, 2),
+            ([bubble("Hello there again")], false, 0),
+        ] {
+            try await load(page, origin: "https://www.instagram.com", path: "/direct/t/110000000000001/", html: """
+                <main>
+                  <div><div role="button"><svg aria-label="Conversation information"></svg></div>
+                    <h2>Ada</h2><a href="/ada_l/">ada_l</a></div>
+                  \(bubbles.joined())
+                  <div role="textbox" contenteditable="true"></div>
+                </main>
+                """)
+            let result = try await page.callAsyncJavaScript(
+                "const setTimeout = callback => callback();\n" + readback, arguments: ["params": params],
+                in: nil, contentWorld: .world(name: "SocialFixture")
+            )
+            let state = try XCTUnwrap(result as? [String: Any])
+            XCTAssertEqual(state["messageFound"] as? Bool, found, "\(bubbles)")
+            XCTAssertEqual(state["matchCount"] as? Int, count, "\(bubbles)")
+            XCTAssertEqual(state["composerCleared"] as? Bool, true)
+        }
+    }
+
     func testSubstackRequiresFreshNotesWithTheApprovedText() async throws {
         let page = page("substack.com")
         let create = BuiltInCapabilities.substackNoteCreateV1

@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.25
+
+- `instagram.dm.send@1` reports a sent message as sent. Instagram renders each bubble as a `div[dir=auto]` inside a `span[dir=auto]`, and the read-back counted both as two matching messages, which returned `unknown`. It now counts only the outermost match.
+
 ## 0.13.24
 
 - With vapord on this Mac, handoff windows and write reviews take a turn from vapord's attention line, so only one agent interrupts the person at a time.
