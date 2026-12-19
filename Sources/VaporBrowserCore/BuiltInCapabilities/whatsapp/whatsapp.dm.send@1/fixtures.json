@@ -688,6 +688,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -722,6 +723,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -756,6 +758,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -785,6 +788,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -814,6 +818,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -843,6 +848,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [],
@@ -870,6 +876,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 2,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [],
@@ -897,6 +904,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [],
@@ -924,6 +932,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -953,6 +962,7 @@
         "composerCleared": false,
         "composerHoldsText": true,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [
@@ -982,6 +992,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 0,
         "messageId": null,
         "newestMarks": [],
@@ -994,7 +1005,67 @@
   {
     "expectedOutput": {
       "output": null,
-      "reason": "The message stayed in the WhatsApp message box and was not sent.",
+      "reason": "WhatsApp is signed in as someone other than the confirmed person, so the send could not be read back.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_other_account",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "confirmedViewerId": "15550100123",
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-check"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100999"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "WhatsApp is signed in as someone other than the confirmed person, so the send could not be read back.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_no_confirmed_account",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "chatClosed": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerPresent": true,
+        "confirmedViewerId": null,
+        "matchCount": 1,
+        "messageId": "3EB0C0FFEE000001",
+        "newestMarks": [
+          "msg-check"
+        ],
+        "newestMatches": true,
+        "openTitle": "Ada Lovelace",
+        "viewerId": "15550100123"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message was not sent. Its text stays in the WhatsApp message box as a draft in this chat. Tell the person, who can send or delete it. Later sends to this chat refuse until the draft is gone.",
       "status": "absent"
     },
     "mode": "verify_readback",
@@ -1009,6 +1080,7 @@
         "composerCleared": false,
         "composerHoldsText": true,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 0,
         "messageId": null,
         "newestMarks": [],
@@ -1036,6 +1108,7 @@
         "composerCleared": false,
         "composerHoldsText": false,
         "composerPresent": false,
+        "confirmedViewerId": "15550100123",
         "matchCount": 0,
         "messageId": null,
         "newestMarks": [],
@@ -1063,6 +1136,7 @@
         "composerCleared": true,
         "composerHoldsText": false,
         "composerPresent": true,
+        "confirmedViewerId": "15550100123",
         "matchCount": 1,
         "messageId": "3EB0C0FFEE000001",
         "newestMarks": [

@@ -59,6 +59,9 @@ function readback(params, dom) {
   if (dom.hash !== "#" + id || dom.listKey !== id + "_-1_thread" || dom.headerPeer !== id) {
     return { status: "unknown", output: null, reason: "The Telegram tab left the chat before the message could be read back." };
   }
+  if (typeof dom.viewerId !== "string" || !/^\d{1,20}$/.test(dom.viewerId) || dom.viewerId !== dom.confirmedViewerId) {
+    return { status: "unknown", output: null, reason: "Telegram is signed in as someone other than the confirmed person, so the send could not be read back." };
+  }
   // A chat where the person cannot post shows no message box, so the send typed nothing.
   if (dom.composerPresent === false && dom.matchCount === 0 && dom.listKey === id + "_-1_thread") {
     return { status: "absent", output: null, reason: "Telegram shows no message box in this chat, so nothing was typed or sent. You may not be allowed to post here." };
@@ -66,7 +69,7 @@ function readback(params, dom) {
   const count = Number.isSafeInteger(dom.matchCount) ? dom.matchCount : -1;
   if (count > 1) return { status: "unknown", output: null, reason: "Telegram shows more than one matching message. Check the chat." };
   if (count === 0) {
-    if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "The message stayed in the Telegram message box and was not sent." };
+    if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "The message was not sent. Its text stays in the Telegram message box as a draft in this chat, which Telegram syncs to the person's other devices. Tell the person, who can send or delete it. Later sends to this chat refuse until the draft is gone." };
     return { status: "unknown", output: null, reason: dom.composerCleared === true
       ? "The message box cleared, but the sent message was not visible yet."
       : "Could not verify whether the Telegram message was sent." };

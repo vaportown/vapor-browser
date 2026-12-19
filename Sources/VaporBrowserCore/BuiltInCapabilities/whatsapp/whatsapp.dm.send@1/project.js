@@ -72,6 +72,9 @@ function readback(params, dom) {
   if (dom.openTitle !== chat) {
     return { status: "unknown", output: null, reason: "The WhatsApp tab left the chat before the message could be read back." };
   }
+  if (typeof dom.viewerId !== "string" || !/^\d{5,20}$/.test(dom.viewerId) || dom.viewerId !== dom.confirmedViewerId) {
+    return { status: "unknown", output: null, reason: "WhatsApp is signed in as someone other than the confirmed person, so the send could not be read back." };
+  }
   const closed = typeof dom.chatClosed === "boolean" ? { chatClosed: dom.chatClosed } : {};
   const count = Number.isSafeInteger(dom.matchCount) ? dom.matchCount : -1;
   // A chat where the person cannot post, such as an admins-only group, shows no message box, so the send typed nothing.
@@ -80,7 +83,7 @@ function readback(params, dom) {
   }
   if (count > 1) return { status: "unknown", output: null, reason: "WhatsApp shows more than one matching message. Check the chat." };
   if (count === 0) {
-    if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "The message stayed in the WhatsApp message box and was not sent." };
+    if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "The message was not sent. Its text stays in the WhatsApp message box as a draft in this chat. Tell the person, who can send or delete it. Later sends to this chat refuse until the draft is gone." };
     return { status: "unknown", output: null, reason: dom.composerCleared === true
       ? "The message box cleared, but the sent message was not visible yet."
       : "Could not verify whether the WhatsApp message was sent." };
