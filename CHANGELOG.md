@@ -2,11 +2,19 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.26
+## 0.13.27
 
 - `telegram.dm.send@1` and `whatsapp.dm.send@1` send a direct message after preflight checks and the person's confirmation. Sending opens the chat, which marks its messages read. Preparation refuses a WhatsApp title that two chats share, a Telegram forum or community, and a chat with an unsent draft. Each step checks that the open chat is the confirmed one, and the read-back returns `unknown` for a pending clock or a second copy of the text.
 - A capability's `subjectProbe` can read the signed-in person's ID from page storage with `viewerIdStorageKey` and a one-group `viewerIdStoragePattern`.
 - A `checked_click` step with `value: "press"` sends pointer and mouse down and up events before the click, for lists that open a row on mouse down.
+
+## 0.13.26
+
+- Write to Hacker News with `hn.comment.create@1`, `hn.post.engage@1`, and `hn.post.create@1`, and read favorites and upvoted items with `hn.saved.read@1`. Each write names the signed-in username and the target item in the confirmation, fills and clicks only inside the reply or submit form it checked, and reads the result back once.
+- A comment reply is read back from the person's comments page, and a submitted story from their submissions page. Votes and favorites are read back from the item page.
+- A reply checks up to five pages of the discussion for the same comment, and refuses a longer discussion. A story is refused when the person's recent submissions already hold one with the same title and link, or the same title as a text post.
+- A "posting too fast" page, an expired form, or a closed item returns `absent` with a `reason`. A confirmation page, a page Browser does not recognize, or a result it cannot find returns `unknown`. A link submitted recently returns `absent` with reason `duplicate` and the existing story.
+- Checked fills accept `input[type=url]` fields as well as text fields and text areas.
 
 ## 0.13.25
 

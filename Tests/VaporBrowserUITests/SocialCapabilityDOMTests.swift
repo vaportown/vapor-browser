@@ -851,4 +851,209 @@ final class SocialCapabilityDOMTests: XCTestCase {
             """)
         try await check(false, engage, 0, on: page, params: params)
     }
+
+    // A synthetic Hacker News item page: top bar, the item with its vote and favorite links, and its reply form.
+    private func hackerNewsItem(viewer: String = "example_ada", parent: String = "9900000001", login: Bool = false) -> String {
+        """
+        <center><table id="hnmain"><tr><td><span class="pagetop">\(login ? #"<a href="login?goto=news">login</a>"# :
+            #"<a id="me" href="user?id=\#(viewer)">\#(viewer)</a> | <a id="logout" href="logout?auth=a">logout</a>"#)</span></td></tr>
+        <tr><td><table class="fatitem">
+          <tr class="athing submission" id="9900000001"><td class="votelinks"><center>
+            <a id="up_9900000001" class="clicky" href="vote?id=9900000001&amp;how=up&amp;auth=a&amp;goto=item%3Fid%3D9900000001">
+            <div class="votearrow" style="width:10px;height:10px"></div></a></center></td>
+            <td class="title"><span class="titleline"><a href="https://example.com/notes">Example notes</a></span></td></tr>
+          <tr><td></td><td class="subtext"><span class="subline">by <a href="user?id=example_grace">example_grace</a>
+            <span id="unv_9900000001"></span> | <a href="fave?id=9900000001&amp;auth=a">favorite</a></span></td></tr>
+          <tr><td></td><td><form action="comment" method="post"><input type="hidden" name="parent" value="\(parent)">
+            <input type="hidden" name="goto" value="item?id=\(parent)"><input type="hidden" name="hmac" value="h">
+            <textarea name="text" rows="8" cols="80"></textarea><br><input type="submit" value="add comment"></form></td></tr>
+        </table></td></tr></table></center>
+        """
+    }
+
+    func testHackerNewsReplyFillsAndSubmitsOnlyTheConfirmedItemForm() async throws {
+        let page = page("news.ycombinator.com")
+        let origin = "https://news.ycombinator.com"
+        let path = "/item?id=9900000001"
+        let reply = BuiltInCapabilities.hnCommentCreateV1
+        let params = ["id": "9900000001", "text": "Snapshot the *DOM* first.\n\nThen replay it.", "viewerName": "example_ada",
+                      "itemKind": "story", "submitLabel": "add comment"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        // Keep the form on this page: record what the submit button would post.
+        let hold = """
+            document.documentElement.setAttribute('op', 'item');
+            document.addEventListener('submit', event => {
+              event.preventDefault();
+              document.body.dataset.sent = new FormData(event.target).get('parent') + ':' + new FormData(event.target).get('text');
+            });
+            """
+        try await load(page, origin: origin, path: path, html: hackerNewsItem())
+        try await change(hold)
+        let preflight = try await page.callAsyncJavaScript(
+            XCTUnwrap(reply.manifest.writePreflightDomJS), arguments: ["params": params], in: nil, contentWorld: .world(name: "SocialFixture"))
+        let before = try XCTUnwrap(preflight as? [String: Any])
+        XCTAssertEqual(before["form"] as? String, "ready")
+        XCTAssertEqual(before["viewerName"] as? String, "example_ada")
+        XCTAssertEqual(before["submitLabel"] as? String, "add comment")
+        XCTAssertEqual((before["item"] as? [String: Any])?["kind"] as? String, "story")
+        XCTAssertEqual(before["duplicate"] as? Bool, false)
+
+        try await check(true, reply, 0, on: page, params: params)
+        try await check(true, reply, 1, on: page, params: params)
+        let sent = try await page.evaluateJavaScript("document.body.dataset.sent")
+        XCTAssertEqual(sent as? String, "9900000001:" + params["text"]!)
+
+        // Another viewer, a signed-out bar, a form for another item, or a draft stops the fill.
+        for html in [hackerNewsItem(viewer: "example_bob"), hackerNewsItem(login: true), hackerNewsItem(parent: "9900000002")] {
+            try await load(page, origin: origin, path: path, html: html)
+            try await check(false, reply, 0, on: page, params: params)
+        }
+        try await load(page, origin: origin, path: path, html: hackerNewsItem())
+        try await change("document.querySelector('textarea').value = 'Draft';")
+        try await check(false, reply, 0, on: page, params: params)
+        // Submit sends only the approved text.
+        try await change("document.querySelector('textarea').value = 'Snapshot the DOM first.';")
+        try await check(false, reply, 1, on: page, params: params)
+    }
+
+    func testHackerNewsReadbackFindsOnlyAFreshReplyToTheItem() async throws {
+        let page = page("news.ycombinator.com")
+        let origin = "https://news.ycombinator.com"
+        let readback = try XCTUnwrap(BuiltInCapabilities.hnCommentCreateV1.manifest.writeReadbackDomJS)
+        let params = ["id": "9900000001", "text": "Snapshot the *DOM* first.\n\nThen replay it.", "viewerName": "example_ada"]
+        let now = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: "Z", with: "")
+        // The comments page renders italics without asterisks and paragraphs as <p>.
+        func threads(parent: String, age: String, viewer: String = "example_ada") -> String {
+            """
+            <html op="threads"><body><center><table id="hnmain"><tr><td><span class="pagetop">
+            <a id="me" href="user?id=\(viewer)">\(viewer)</a></span></td></tr><tr><td><table>
+            <tr class="athing comtr" id="9900000150"><td><table><tr><td class="ind" indent="0"></td><td>
+              <span class="comhead"><a href="user?id=example_ada">example_ada</a> <span class="age" title="\(age) 1765864800">
+              <a href="item?id=9900000150">just now</a></span><span class="navs"> | <a href="item?id=\(parent)">parent</a></span></span>
+              <div class="comment"><div class="commtext c00">Snapshot the <i>DOM</i> first.<p>Then replay it.</p></div></div>
+            </td></tr></table></td></tr></table></td></tr></table></center></body></html>
+            """
+        }
+        func run(_ listed: String) async throws -> [String: Any] {
+            let result = try await page.callAsyncJavaScript(
+                "const setTimeout = callback => callback();\n" +
+                    "const fetch = async () => ({ ok: true, status: 200, text: async () => served });\n" + readback,
+                arguments: ["params": params, "served": listed], in: nil, contentWorld: .world(name: "SocialFixture"))
+            return try XCTUnwrap(result as? [String: Any])
+        }
+        try await load(page, origin: origin, path: "/item?id=9900000001", html: hackerNewsItem())
+        let found = try await run(threads(parent: "9900000001", age: now))
+        XCTAssertEqual(found["pending"] as? Bool, false)
+        XCTAssertEqual(found["viewerMatches"] as? Bool, true)
+        XCTAssertEqual(found["op"] as? String, "threads")
+        let matches = try XCTUnwrap(found["matches"] as? [[String: Any]])
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertEqual(matches.first?["id"] as? String, "9900000150")
+        XCTAssertEqual(matches.first?["fresh"] as? Bool, true)
+
+        let elsewhere = try await run(threads(parent: "9900000002", age: now))
+        XCTAssertEqual((elsewhere["matches"] as? [Any])?.count, 0)
+        let old = try await run(threads(parent: "9900000001", age: "2025-03-01T12:00:00"))
+        XCTAssertEqual((old["matches"] as? [[String: Any]])?.first?["fresh"] as? Bool, false)
+        let other = try await run(threads(parent: "9900000001", age: now, viewer: "example_bob"))
+        XCTAssertEqual(other["viewerMatches"] as? Bool, false)
+
+        // The tab still shows the filled form, so the post has not finished.
+        _ = try await page.callAsyncJavaScript("document.querySelector('textarea').value = text;",
+                                               arguments: ["text": params["text"]!], in: nil, contentWorld: .page)
+        let waiting = try await run(threads(parent: "9900000001", age: now))
+        XCTAssertEqual(waiting["pending"] as? Bool, true)
+
+        // HN answers a fast post with a plain page in place of the redirect.
+        try await load(page, origin: origin, path: "/comment", html: "You're posting too fast. Please slow down. Thanks.")
+        let refused = try await run(threads(parent: "9900000002", age: now))
+        XCTAssertEqual(refused["notice"] as? String, "rate_limited")
+        XCTAssertEqual((refused["matches"] as? [Any])?.count, 0)
+    }
+
+    func testHackerNewsUpvoteClicksOnlyTheItemArrowAndReadsTheVoteBack() async throws {
+        let page = page("news.ycombinator.com")
+        let origin = "https://news.ycombinator.com"
+        let path = "/item?id=9900000001"
+        let engage = BuiltInCapabilities.hnPostEngageV1
+        let params = ["id": "9900000001", "action": "upvote", "viewerName": "example_ada", "itemKind": "story"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        let hold = """
+            document.documentElement.setAttribute('op', 'item');
+            document.addEventListener('click', event => {
+              const link = event.target.closest('a');
+              if (link) { event.preventDefault(); document.body.dataset.clicked = link.id || link.getAttribute('href'); }
+            });
+            """
+        try await load(page, origin: origin, path: path, html: hackerNewsItem())
+        try await change(hold)
+        try await check(true, engage, 0, on: page, params: params)
+        let clicked = try await page.evaluateJavaScript("document.body.dataset.clicked")
+        XCTAssertEqual(clicked as? String, "up_9900000001")
+        // The favorite step refuses the vote branch's link, and a hidden arrow means the vote is already in.
+        try await check(false, engage, 3, on: page, params: params.merging(["action": "unfavorite"]) { $1 })
+        try await change("document.getElementById('up_9900000001').classList.add('nosee');")
+        try await check(false, engage, 0, on: page, params: params)
+
+        // Read back the server's item page: a hidden arrow and an unvote link.
+        let voted = hackerNewsItem().replacingOccurrences(of: #"class="clicky""#, with: #"class="clicky nosee""#)
+            .replacingOccurrences(of: #"<span id="unv_9900000001"></span>"#,
+                                  with: #"<span id="unv_9900000001"> | <a id="un_9900000001" class="clicky" href="vote?id=9900000001&amp;how=un&amp;auth=a">unvote</a></span>"#)
+        let readback = try XCTUnwrap(engage.manifest.writeReadbackDomJS)
+        let result = try await page.callAsyncJavaScript(
+            "const setTimeout = callback => callback();\n" +
+                "const fetch = async () => ({ ok: true, status: 200, text: async () => served });\n" + readback,
+            arguments: ["params": params, "served": "<html op=\"item\"><body>" + voted + "</body></html>"],
+            in: nil, contentWorld: .world(name: "SocialFixture"))
+        let state = try XCTUnwrap(result as? [String: Any])
+        XCTAssertEqual(state["vote"] as? String, "upvoted")
+        XCTAssertEqual(state["saved"] as? String, "unsaved")
+        XCTAssertEqual(state["viewerMatches"] as? Bool, true)
+        XCTAssertEqual(state["itemId"] as? String, "9900000001")
+    }
+
+    func testHackerNewsSubmitFillsTheURLFieldAndPostsTheApprovedStory() async throws {
+        let page = page("news.ycombinator.com")
+        let origin = "https://news.ycombinator.com"
+        let create = BuiltInCapabilities.hnPostCreateV1
+        let params = ["title": "Example notes", "url": "https://example.com/notes", "viewerName": "example_ada"]
+        let form = """
+            <center><table id="hnmain"><tr><td><span class="pagetop"><b>Submit</b></span></td></tr><tr><td>
+            <form action="/r" method="post"><input type="hidden" name="fnid" value="f"><input type="hidden" name="fnop" value="submit-page">
+            <table><tr><td>title</td><td><input type="text" name="title" value="" size="50"></td></tr>
+            <tr><td>url</td><td><input type="url" name="url" value="" size="50"></td></tr>
+            <tr><td>text</td><td><textarea name="text" rows="4" cols="49"></textarea></td></tr>
+            <tr><td></td><td><input type="submit" value="submit"></td></tr></table></form></td></tr></table></center>
+            """
+        try await load(page, origin: origin, path: "/submit", html: form)
+        _ = try await page.callAsyncJavaScript("""
+            document.documentElement.setAttribute('op', 'submit');
+            document.addEventListener('submit', event => {
+              event.preventDefault();
+              const data = new FormData(event.target);
+              document.body.dataset.sent = [data.get('title'), data.get('url'), data.get('text')].join('|');
+            });
+            """, arguments: [:], in: nil, contentWorld: .page)
+        // Steps 0 and 1 open the page. The text step is skipped without text.
+        try await check(false, create, 3, on: page, params: params)
+        try await check(true, create, 2, on: page, params: params)
+        try await check(true, create, 3, on: page, params: params)
+        try await check(true, create, 5, on: page, params: params)
+        let sent = try await page.evaluateJavaScript("document.body.dataset.sent")
+        XCTAssertEqual(sent as? String, "Example notes|https://example.com/notes|")
+
+        // A login link on the page, or text the person did not approve, stops the story.
+        try await load(page, origin: origin, path: "/submit", html: form + #"<a href="login?goto=submit">login</a>"#)
+        try await check(false, create, 2, on: page, params: params)
+        try await load(page, origin: origin, path: "/submit", html: form)
+        try await check(true, create, 2, on: page, params: params)
+        try await check(true, create, 3, on: page, params: params)
+        _ = try await page.callAsyncJavaScript("document.querySelector('textarea').value = 'Extra';",
+                                               arguments: [:], in: nil, contentWorld: .page)
+        try await check(false, create, 5, on: page, params: params)
+    }
 }

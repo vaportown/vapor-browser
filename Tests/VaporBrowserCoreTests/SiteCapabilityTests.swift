@@ -4134,6 +4134,13 @@ final class SiteCapabilityTests: XCTestCase {
         ])
         XCTAssertTrue(dmSends.allSatisfy { $0.safety == .writeConfirmed })
 
+        let hnWrites = try await store.list(domain: "hn", archetype: nil).filter { $0.safety == .writeConfirmed }
+        XCTAssertEqual(Set(hnWrites.map(\.id.rawValue)), ["hn.comment.create@1", "hn.post.engage@1", "hn.post.create@1"])
+        let hnSaved = try await store.list(domain: "hn", archetype: "social.saved.read")
+        XCTAssertEqual(hnSaved.map(\.id.rawValue), ["hn.saved.read@1"])
+        let engages = try await store.list(domain: nil, archetype: "social.post.engage")
+        XCTAssertTrue(engages.map(\.id.rawValue).contains("hn.post.engage@1"))
+
         let seo = try await store.list(domain: nil, archetype: "seo")
         XCTAssertEqual(Set(seo.map(\.id.rawValue)), Set(["ahrefs.keywords.overview@1", "gsc.performance.queries@1", "ahrefs.site.overview@1", "ahrefs.site.backlinks@1", "ahrefs.site.refdomains@1", "ahrefs.site.organic_keywords@1", "ahrefs.site.top_pages@1", "ahrefs.site.competitors@1", "ahrefs.keywords.ideas@1", "ahrefs.keywords.serp@1", "ahrefs.rank_tracker.read@1", "ahrefs.site_audit.issues@1"]))
 
