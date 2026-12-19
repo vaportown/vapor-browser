@@ -1,6 +1,39 @@
 {
   "version": 1,
   "journeys": {
+    "private-openrouter-checkout": {
+      "title": "Add credits in a private OpenRouter window",
+      "start": "Use full Xcode. This offscreen replay uses a synthetic page with no network or payment.",
+      "steps": [
+        {
+          "action": "Open a new checkout from a personal terminal.",
+          "expect": "The window shows the site's host and a reminder to confirm the OpenRouter sign-in. Each visit uses its own temporary store.",
+          "image": "checkout-wide.png"
+        },
+        {
+          "action": "Narrow the window to 480 points.",
+          "expect": "The site, sign-in reminder, Close, and Use another browser fit beside the page.",
+          "image": "checkout-compact.png"
+        },
+        {
+          "action": "Interrupt the web content process.",
+          "expect": "A separate browser stays available. The interruption reports no purchase.",
+          "image": "checkout-recovery.png"
+        },
+        {
+          "action": "Select Use another browser, then close a separate checkout.",
+          "expect": "Only the first window requests a fallback. Neither returns a URL, page content, or receipt."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/CreditWindow.swift",
+        "Tests/VaporBrowserUITests/CreditWindowTests.swift"
+      ]
+    },
     "return-to-browser-window": {
       "title": "Return to the window that requested your attention",
       "start": "Use full Xcode. This headless replay checks the exact window selection before Browser brings anything forward. The handoff requests are synthetic.",

@@ -697,6 +697,7 @@
         {"path": "scripts/check-private-paired-watch.sh", "range": {"start": "if [[ $# == 1 && \"${1:-}\" == --journey ]]; then", "end": "\"${VAPOR_WATCH_HEADER_SHA256:?}\" \"${VAPOR_WATCH_PAIRED_HEADER_SHA256:?}\""}},
         {"path": "vlint.journeys.json", "pointer": "/journeys/return-to-browser-window/run", "equals": ["bash", "scripts/replay-handoff.sh", "SessionBrowserContextTests/testFocusFollowsOnlyTheOriginalWindowRequest"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/pin-browser-in-mission/run", "equals": ["bash", "scripts/replay-handoff.sh", "MissionPanelTests"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/private-openrouter-checkout/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/inspect-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/point-to-an-element/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/complete-browser-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
@@ -730,7 +731,7 @@
         {
           "path": "scripts/replay-desktop-browser.sh",
           "range": {
-            "start": "filter='VaporBrowserUITests\\.(DesktopBrowserWindow|CookieSettings|WebFilePicker)Tests/'",
+            "start": "filter='VaporBrowserUITests\\.(DesktopBrowserWindow|CookieSettings|WebFilePicker|CreditWindow)Tests/'",
             "end": "swift test --package-path \"$ROOT_DIR\" --disable-sandbox -j 2 --filter \"$filter\""
           }
         },

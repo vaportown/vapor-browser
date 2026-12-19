@@ -2,9 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.20
+## 0.13.21
 
 - Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
+
+## 0.13.20
+
+- Run `vapor-browser checkout openrouter` from a personal terminal to add credits on OpenRouter. The private window uses temporary website storage and stays outside the Browser daemon. From Vapor, choose **Use another browser** if your sign-in or bank needs a different browser.
 
 ## 0.13.19
 
