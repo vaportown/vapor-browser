@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 118)
+        XCTAssertEqual(packages.count, 134)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -161,9 +161,21 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "instagram.dm.inbox.read@1",
             "instagram.dm.thread.read@1",
             "instagram.dm.send@1",
+            "instagram.post.engage@1",
+            "instagram.comment.create@1",
+            "instagram.user.follow@1",
+            "instagram.notifications.read@1",
+            "instagram.saved.read@1",
+            "instagram.search.read@1",
             "threads.feed.read@1",
             "threads.post.read@1",
             "threads.profile.read@1",
+            "threads.post.create@1",
+            "threads.comment.create@1",
+            "threads.post.engage@1",
+            "threads.user.follow@1",
+            "threads.search.read@1",
+            "threads.notifications.read@1",
             "ahrefs.keywords.overview@1",
             "ahrefs.site.overview@1",
             "ahrefs.site.backlinks@1",
@@ -181,6 +193,10 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "hn.profile.read@1",
             "hn.search.read@1",
             "hn.notifications.read@1",
+            "hn.saved.read@1",
+            "hn.comment.create@1",
+            "hn.post.engage@1",
+            "hn.post.create@1",
             "telegram.dm.inbox.read@1",
             "telegram.dm.thread.read@1",
             "whatsapp.dm.inbox.read@1",

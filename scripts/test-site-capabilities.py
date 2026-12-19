@@ -995,8 +995,25 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             "threads.feed.read@1",
             "threads.post.read@1",
             "threads.profile.read@1",
+            "instagram.post.engage@1",
+            "instagram.comment.create@1",
+            "instagram.user.follow@1",
+            "instagram.notifications.read@1",
+            "instagram.saved.read@1",
+            "instagram.search.read@1",
+            "threads.post.create@1",
+            "threads.comment.create@1",
+            "threads.post.engage@1",
+            "threads.user.follow@1",
+            "threads.search.read@1",
+            "threads.notifications.read@1",
             "ahrefs.keywords.overview@1",
             "gsc.performance.queries@1",
+            "tiktok.feed.read@1",
+            "tiktok.post.read@1",
+            "tiktok.profile.read@1",
+            "tiktok.search.read@1",
+            "tiktok.notifications.read@1",
         ]:
             assert expected_id in listed_ids, listed_ids
 
@@ -2995,9 +3012,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         for domain, confirmed in {
             "reddit": {"post.create", "comment.create", "post.engage", "user.follow", "dm.send"},
             "substack": {"note.create", "note.engage"},
+            "hn": {"comment.create", "post.engage", "post.create"},
         }.items():
             ops = json.loads(cli("op", "list", "--domain", domain).stdout)
-            assert len(ops) == {"reddit": 13, "substack": 10}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
+            assert len(ops) == {"reddit": 13, "substack": 10, "hn": 9}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
             write_ids = {f"{domain}.{action}@1" for action in confirmed}
             assert {op["id"] for op in ops if op["safety"] == "write_confirmed"} == write_ids, ops
             assert all(op["safety"] == "read" for op in ops if op["id"] not in write_ids), ops
@@ -3006,14 +3024,27 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             expected_ops = {
                 f"{domain}.{resource}.read@1": f"social.{resource}.read" for resource in ("feed", "post", "profile")
             }
+            expected_ops.update({
+                f"{domain}.post.engage@1": "social.post.engage",
+                f"{domain}.comment.create@1": "social.reply.create",
+                f"{domain}.user.follow@1": "social.graph.follow",
+                f"{domain}.notifications.read@1": "social.notifications.read",
+                f"{domain}.search.read@1": "social.search.read",
+            })
+            writes = {f"{domain}.post.engage@1", f"{domain}.comment.create@1", f"{domain}.user.follow@1"}
             if domain == "instagram":
                 expected_ops.update({
                     "instagram.dm.inbox.read@1": "social.dm.inbox.read",
                     "instagram.dm.thread.read@1": "social.dm.thread.read",
                     "instagram.dm.send@1": "social.dm.send",
+                    "instagram.saved.read@1": "social.saved.read",
                 })
+                writes.add("instagram.dm.send@1")
+            else:
+                expected_ops["threads.post.create@1"] = "social.post.create"
+                writes.add("threads.post.create@1")
             assert {op["id"]: op["archetype"] for op in public_ops} == expected_ops, public_ops
-            assert all(op["safety"] == ("write_confirmed" if op["id"] == "instagram.dm.send@1" else "read")
+            assert all(op["safety"] == ("write_confirmed" if op["id"] in writes else "read")
                        for op in public_ops), public_ops
         tiktok_ops = json.loads(cli("op", "list", "--domain", "tiktok").stdout)
         assert {op["id"]: op["archetype"] for op in tiktok_ops} == {

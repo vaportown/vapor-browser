@@ -1,0 +1,451 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "handle": "ada_lovelace",
+      "items": [
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Cx9AbC1dEfG",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Cx9AbC1dEfG",
+          "text": null,
+          "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+        },
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Dy8_zz-1",
+          "kind": "reel",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Dy8_zz-1",
+          "text": null,
+          "url": "https://www.instagram.com/p/Dy8_zz-1/"
+        },
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Ez7Q",
+          "kind": "reel",
+          "media": {
+            "altText": "Synth patch."
+          },
+          "metrics": null,
+          "shortcode": "Ez7Q",
+          "text": null,
+          "url": "https://www.instagram.com/reel/Ez7Q/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "saved_grid",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "handle": "ada_lovelace",
+      "items": [
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Cx9AbC1dEfG",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Cx9AbC1dEfG",
+          "text": null,
+          "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "first_saved",
+    "params": {
+      "handle": "Ada_Lovelace",
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "handle": "ada_lovelace",
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "empty_saved",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [],
+      "empty": true,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for your saved posts to load."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_grid",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram saved post links."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_card",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [
+        {
+          "changed": true
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open your own Instagram saved posts. Use your own username as handle."
+    },
+    "mode": "project_dom",
+    "name": "redirected_to_another_profile",
+    "params": {
+      "handle": "grace.hopper"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/grace.hopper/",
+      "references": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open your own Instagram saved posts. Use your own username as handle."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_back_link",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/grace.hopper/saved/"
+      ],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open your own Instagram saved posts. Use your own username as handle."
+    },
+    "mode": "project_dom",
+    "name": "stale_reference",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": [
+        "/grace.hopper/"
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter your Instagram username without @."
+    },
+    "mode": "project_dom",
+    "name": "invalid_handle",
+    "params": {
+      "handle": "@ada"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "backLinks": [
+        "/ada_lovelace/saved/"
+      ],
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "headings": [
+        "All Posts"
+      ],
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/",
+      "references": []
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/accounts/login/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "handle": "Ada_Lovelace"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/ada_lovelace/saved/all-posts/"
+    }
+  }
+]

@@ -168,10 +168,22 @@ public enum BuiltInCapabilities {
     public static var instagramDmInboxReadV1: CapabilityPackage { requirePackage("instagram.dm.inbox.read@1") }
     public static var instagramDmThreadReadV1: CapabilityPackage { requirePackage("instagram.dm.thread.read@1") }
     public static var instagramDmSendV1: CapabilityPackage { requirePackage("instagram.dm.send@1") }
+    public static var instagramPostEngageV1: CapabilityPackage { requirePackage("instagram.post.engage@1") }
+    public static var instagramCommentCreateV1: CapabilityPackage { requirePackage("instagram.comment.create@1") }
+    public static var instagramUserFollowV1: CapabilityPackage { requirePackage("instagram.user.follow@1") }
+    public static var instagramNotificationsReadV1: CapabilityPackage { requirePackage("instagram.notifications.read@1") }
+    public static var instagramSavedReadV1: CapabilityPackage { requirePackage("instagram.saved.read@1") }
+    public static var instagramSearchReadV1: CapabilityPackage { requirePackage("instagram.search.read@1") }
 
     public static var threadsFeedReadV1: CapabilityPackage { requirePackage("threads.feed.read@1") }
     public static var threadsPostReadV1: CapabilityPackage { requirePackage("threads.post.read@1") }
     public static var threadsProfileReadV1: CapabilityPackage { requirePackage("threads.profile.read@1") }
+    public static var threadsPostCreateV1: CapabilityPackage { requirePackage("threads.post.create@1") }
+    public static var threadsCommentCreateV1: CapabilityPackage { requirePackage("threads.comment.create@1") }
+    public static var threadsPostEngageV1: CapabilityPackage { requirePackage("threads.post.engage@1") }
+    public static var threadsUserFollowV1: CapabilityPackage { requirePackage("threads.user.follow@1") }
+    public static var threadsSearchReadV1: CapabilityPackage { requirePackage("threads.search.read@1") }
+    public static var threadsNotificationsReadV1: CapabilityPackage { requirePackage("threads.notifications.read@1") }
 
     public static var ahrefsKeywordsOverviewV1: CapabilityPackage { requirePackage("ahrefs.keywords.overview@1") }
     public static var ahrefsSiteOverviewV1: CapabilityPackage { requirePackage("ahrefs.site.overview@1") }
@@ -191,6 +203,10 @@ public enum BuiltInCapabilities {
     public static var hnProfileReadV1: CapabilityPackage { requirePackage("hn.profile.read@1") }
     public static var hnSearchReadV1: CapabilityPackage { requirePackage("hn.search.read@1") }
     public static var hnNotificationsReadV1: CapabilityPackage { requirePackage("hn.notifications.read@1") }
+    public static var hnSavedReadV1: CapabilityPackage { requirePackage("hn.saved.read@1") }
+    public static var hnCommentCreateV1: CapabilityPackage { requirePackage("hn.comment.create@1") }
+    public static var hnPostEngageV1: CapabilityPackage { requirePackage("hn.post.engage@1") }
+    public static var hnPostCreateV1: CapabilityPackage { requirePackage("hn.post.create@1") }
 
     public static var telegramDmInboxReadV1: CapabilityPackage { requirePackage("telegram.dm.inbox.read@1") }
     public static var telegramDmThreadReadV1: CapabilityPackage { requirePackage("telegram.dm.thread.read@1") }
