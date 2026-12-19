@@ -853,7 +853,7 @@ private final class BrowserHeader: NSView {
     }
 }
 
-private final class DesktopBrowserWindow: NSWindow {
+final class DesktopBrowserWindow: NSWindow {
     let offscreen: Bool
     var handleShortcut: ((NSEvent) -> Bool)?
 

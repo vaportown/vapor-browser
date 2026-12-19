@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "On Browser 0.13.5, vlint 0.9.2 replayed all 24 ordinary journeys in eight commands. All 77 named images appeared. Only the cookie timestamps changed. A separate private map ran all 14 paired cases on loopback. A tap at 62.5% of the panned view reached 75% across the held document exactly once. Closing withdrew the picture and the panel request selected only the original Browser window. Duplicate and superseded requests selected nothing. The private codec passed ten view-only cases and fourteen with separate input approval. The signed pair and physical phone require separate checks.",
-    "fingerprint": "2370787d5402d263c30ccc72f364f442ecc850e4fcba3460779955c0323b391b"
+    "date": "2026-12-19",
+    "evidence": "Vapor Browser 0.13.19 build 79. Full Xcode with vlint 0.9.2 map --summary and walk --all passed 25 offscreen journeys in eight replay groups. Compared the 80 distinct PNG names with the map. None missing or unmapped. Checked the compact, wide, and recovery checkout captures, the desktop filter, handoff commands, and the pinned spec.",
+    "fingerprint": "0eb0c63dcc9cb459158a1dd64867f3b032f3c773b45e8a127ced7ec99504f144"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -43,9 +43,9 @@
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.11 build 71, merged with 0.13.10. scripts/test-cli-output.py passed: exact JSON at 262,144 bytes and private files above the limit, changing fields and a large integer, a long title with a bounded summary, missing paths, unwritable output, and failed writes after clearing logs. This branch changes only the error text for a daemon too old for a command and the help check in main.swift.",
-    "fingerprint": "2085e97c8e9e1a6e3535183dcc63c8fcc2e8414498edbfbbf27cf94fea661dd0"
+    "date": "2026-12-19",
+    "evidence": "Vapor Browser 0.13.19 build 79. scripts/test-cli-output.py passed. Verified the 262,144-byte boundary, a long title, receipts, saved contents, omitted paths, and file failures with synthetic logs. WebKitEngine.logs copies entries and clears them before returning the response. New checkout refusals returned status 2 without daemon commands.",
+    "fingerprint": "6d85e7bd9473ef11b7321c8496e0c8f0f5bcb6fa5eec5f2540a485fde0fe14ad"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "0.13.20: SKILL.md gains three op prepare examples for bluesky.dm.send@1, instagram.dm.send@1, and reddit.dm.send@1. VaporSkillDocument.markdown matches SKILL.md byte for byte (SnapshotTests pass), and the new digest is appended to shippedSkillDigests with earlier digests kept (AgentSetupTests pass). The setup paths, marker rules, and uninstall behaviour in README.md and AGENTS.md are unchanged.",
-    "fingerprint": "9d10f55dabb208aa4fbda3cbc300a3d21e05012b9fee51bd4e38b526376e4c68"
+    "evidence": "0.13.21: SKILL.md gains three op prepare examples for bluesky.dm.send@1, instagram.dm.send@1, and reddit.dm.send@1. VaporSkillDocument.markdown matches SKILL.md byte for byte (SnapshotTests pass), and the new digest is appended to shippedSkillDigests with earlier digests kept (AgentSetupTests pass). The setup paths, marker rules, and uninstall behaviour in README.md and AGENTS.md are unchanged.",
+    "fingerprint": "e3e3ec22a11a795595a083d1b8627f888ccf7dfc94f61f74af55af70f2aece1a"
   },
   "browser.tab-limits": {
     "assessment": "supported",
