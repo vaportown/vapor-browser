@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.28
+
+- `telegram.dm.send@1` and `whatsapp.dm.send@1` send a direct message after preflight checks and the person's confirmation. Sending opens the chat, which marks its messages read. Preparation refuses a WhatsApp title that two chats share, a Telegram forum or community, and a chat with an unsent draft. Each step checks that the open chat is the confirmed one, and the read-back returns `unknown` for a pending clock or a second copy of the text. If a check stops the send after the text is typed, the read-back returns `absent` and says the text stays in that chat as a draft. The read-back returns `unknown` when a different person is signed in.
+- A capability's `subjectProbe` can read the signed-in person's ID from page storage with `viewerIdStorageKey` and a one-group `viewerIdStoragePattern`.
+- A `checked_click` step with `value: "press"` sends pointer and mouse down and up events before the click, for lists that open a row on mouse down.
+
 ## 0.13.27
 
 - Act on Instagram with `instagram.post.engage@1` (like, unlike, save, unsave), `instagram.comment.create@1`, and `instagram.user.follow@1` (follow, unfollow). Read Instagram with `instagram.notifications.read@1`, `instagram.saved.read@1`, and `instagram.search.read@1`, which lists posts and reels for words or a hashtag.

@@ -190,7 +190,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             var signedOut = false
             var handle: String?
             let hasHandleSelector = !(probe.handleSelector?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-            let needsViewerId = probe.viewerIdSelector != nil
+            let needsViewerId = probe.viewerIdSelector != nil || probe.viewerIdStorageKey != nil
             let maxAttempts = hasHandleSelector || needsViewerId ? 8 : 1
             for attempt in 0..<maxAttempts {
                 try self.traffic.check(tab)
@@ -205,6 +205,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                         "handleAttribute": probe.handleAttribute ?? "",
                         "viewerIdSelector": probe.viewerIdSelector ?? "",
                         "viewerIdAttribute": probe.viewerIdAttribute ?? "",
+                        "viewerIdStorageKey": probe.viewerIdStorageKey ?? "",
+                        "viewerIdStoragePattern": probe.viewerIdStoragePattern ?? "",
                         "signedOutSelector": probe.signedOutSelector ?? "",
                     ],
                     in: nil,
@@ -1806,6 +1808,14 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
           const value = nodes[0].getAttribute(viewerIdAttribute);
           if (value && value.length <= 64) viewerId = value;
         }
+      } catch (_) {}
+    }
+    // Some apps keep the account ID only in their own storage. Read one key and take the pattern's capture.
+    if (viewerIdStorageKey && viewerIdStoragePattern && !signedOut) {
+      try {
+        const stored = window.localStorage.getItem(viewerIdStorageKey);
+        const match = typeof stored === 'string' && stored.length <= 4096 ? new RegExp(viewerIdStoragePattern).exec(stored) : null;
+        if (match && typeof match[1] === 'string' && match[1].length > 0 && match[1].length <= 64) viewerId = match[1];
       } catch (_) {}
     }
     return JSON.stringify({ signedOut, cookieValue, rawHandle, viewerId });

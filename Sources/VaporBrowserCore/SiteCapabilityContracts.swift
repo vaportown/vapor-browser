@@ -247,6 +247,10 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
     public let viewerIdSelector: String?
     /// The account ID comes from this attribute on the matched element.
     public let viewerIdAttribute: String?
+    /// A same-origin `localStorage` key holding the signed-in account ID, for apps that render no ID in the page.
+    public let viewerIdStorageKey: String?
+    /// A regular expression with one capture group that finds the account ID in the stored value.
+    public let viewerIdStoragePattern: String?
     /// CSS selector whose presence indicates a signed-out page or login wall.
     public let signedOutSelector: String?
     /// Optional SSO or authentication origins (for example `https://accounts.google.com`) that confirm signed-out state when redirected to.
@@ -258,6 +262,8 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         handleAttribute: String? = nil,
         viewerIdSelector: String? = nil,
         viewerIdAttribute: String? = nil,
+        viewerIdStorageKey: String? = nil,
+        viewerIdStoragePattern: String? = nil,
         signedOutSelector: String? = nil,
         signedOutOrigins: [String] = []
     ) {
@@ -266,12 +272,15 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         self.handleAttribute = handleAttribute
         self.viewerIdSelector = viewerIdSelector
         self.viewerIdAttribute = viewerIdAttribute
+        self.viewerIdStorageKey = viewerIdStorageKey
+        self.viewerIdStoragePattern = viewerIdStoragePattern
         self.signedOutSelector = signedOutSelector
         self.signedOutOrigins = signedOutOrigins
     }
 
     private enum CodingKeys: String, CodingKey {
         case cookieName, handleSelector, handleAttribute, viewerIdSelector, viewerIdAttribute
+        case viewerIdStorageKey, viewerIdStoragePattern
         case signedOutSelector, signedOutOrigins
     }
 
@@ -282,6 +291,8 @@ public struct SubjectProbeSpec: Codable, Equatable, Sendable {
         self.handleAttribute = try c.decodeIfPresent(String.self, forKey: .handleAttribute)
         self.viewerIdSelector = try c.decodeIfPresent(String.self, forKey: .viewerIdSelector)
         self.viewerIdAttribute = try c.decodeIfPresent(String.self, forKey: .viewerIdAttribute)
+        self.viewerIdStorageKey = try c.decodeIfPresent(String.self, forKey: .viewerIdStorageKey)
+        self.viewerIdStoragePattern = try c.decodeIfPresent(String.self, forKey: .viewerIdStoragePattern)
         self.signedOutSelector = try c.decodeIfPresent(String.self, forKey: .signedOutSelector)
         self.signedOutOrigins = try c.decodeIfPresent([String].self, forKey: .signedOutOrigins) ?? []
     }
@@ -501,7 +512,8 @@ public struct CapabilityUIStep: Codable, Equatable, Sendable {
     public let targetCheckJS: String?
     /// Parameter name whose string value fills `.fill`, dynamic scroll count, multi-item `.click`, or `.repeatGroup` array iteration.
     public let paramName: String?
-    /// Literal text for `.fill` or key name for `.press` or direction (`down`/`up`) for `.scroll`.
+    /// Literal text for `.fill`, key name for `.press`, direction (`down`/`up`) for `.scroll`, or `press` for a
+    /// `.checkedClick` that sends pointer and mouse down and up events before the click.
     public let value: String?
     public let count: Int?
     public let pages: Double?
@@ -954,6 +966,18 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                     throw SiteCapabilityProblem("Set viewerIdSelector to a CSS selector of up to 1024 bytes and viewerIdAttribute to an attribute name of up to 128 bytes on '\(id)'.")
                 }
             }
+            if subjectProbe.viewerIdStorageKey != nil || subjectProbe.viewerIdStoragePattern != nil {
+                guard subjectProbe.cookieName == nil, subjectProbe.viewerIdSelector == nil, subjectProbe.viewerIdAttribute == nil else {
+                    throw SiteCapabilityProblem("Choose one source for the account ID on '\(id)': a cookie, a page element, or stored data.")
+                }
+                guard let key = subjectProbe.viewerIdStorageKey, (1...128).contains(key.utf8.count),
+                      key.rangeOfCharacter(from: .controlCharacters) == nil,
+                      let pattern = subjectProbe.viewerIdStoragePattern, (1...256).contains(pattern.utf8.count),
+                      pattern.rangeOfCharacter(from: .controlCharacters) == nil,
+                      let expression = try? NSRegularExpression(pattern: pattern), expression.numberOfCaptureGroups == 1 else {
+                    throw SiteCapabilityProblem("Set viewerIdStorageKey to a storage key of up to 128 bytes and viewerIdStoragePattern to a pattern of up to 256 bytes with one capture group on '\(id)'.")
+                }
+            }
             guard subjectProbe.signedOutOrigins.count <= 8 else {
                 throw SiteCapabilityProblem("Capability '\(id)' exceeds the 8-origin signedOutOrigins ceiling.")
             }
@@ -1163,7 +1187,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                   [locator.testId, locator.elementId, locator.ariaLabel, locator.placeholder].allSatisfy({ $0 == nil }),
                   (hasText(locator.cssSelector) && locator.role == nil && locator.name == nil) ||
                       (locator.cssSelector == nil && hasText(locator.role) && hasText(locator.name)),
-                  step.kind == .checkedFill ? hasText(step.paramName) || step.value != nil : step.paramName == nil
+                  step.kind == .checkedFill ? hasText(step.paramName) || step.value != nil
+                      : step.paramName == nil && (step.value == nil || step.value == "press")
             else {
                 throw SiteCapabilityProblem("A checked action on '\(id)' needs a confirmed write, a scoped locator, and a target check up to 16 KiB.")
             }
