@@ -45,6 +45,9 @@ public final class CreditWindow: NSObject, NSWindowDelegate, WKNavigationDelegat
         app.activate(ignoringOtherApps: true)
         controller.page.load(URLRequest(url: start))
         app.run()
+        if controller.outcome == 3 {
+            FileHandle.standardError.write(Data("Open \(start.absoluteString) in a private browser window.\n".utf8))
+        }
         return controller.outcome
     }
 
