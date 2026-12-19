@@ -51,8 +51,8 @@ public struct VapordAttention: Sendable {
     let token: String
     let send: Send
 
-    /// How long one hold lasts before Browser must renew it: vapord's limit.
-    public static let holdSeconds = 600
+    /// How long one hold lasts before Browser must renew it.
+    public static let holdSeconds = 180
     /// Renew a hold this often while its window is up.
     public static let renewInterval: TimeInterval = 120
     /// Stop renewing a hold this long after it was granted, so one ignored window cannot keep the
@@ -87,8 +87,9 @@ public struct VapordAttention: Sendable {
     /// Asks for a turn to show a window (`purpose` is `window`, or `approval` for a write review),
     /// or asks again about `id` to keep its place or extend its hold. Never waits on vapord's side:
     /// Browser polls.
-    public func ask(id: String? = nil, purpose: String = "window", now: Bool = false, pid: Int32? = nil) async -> Reply {
-        var body: [String: Any] = ["wait_secs": 0, "hold_secs": Self.holdSeconds]
+    public func ask(id: String? = nil, purpose: String = "window", now: Bool = false, pid: Int32? = nil,
+                    hold: Int = VapordAttention.holdSeconds) async -> Reply {
+        var body: [String: Any] = ["wait_secs": 0, "hold_secs": min(max(hold, 1), 600)]
         if let id {
             guard Self.isID(id) else { return .notFound }
             body["id"] = id

@@ -103,6 +103,14 @@ final class VapordAttentionTests: XCTestCase {
         _ = await client(recorder).ask(id: "att_9", now: true, pid: 7)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: recorder.requests.first?.httpBody ?? Data()) as? [String: Any])
         XCTAssertEqual(Set(body.keys), ["id", "hold_secs", "wait_secs"])
+        XCTAssertEqual(body["hold_secs"] as? Int, VapordAttention.holdSeconds)
+        let capped = Recorder([(200, "{}"), (200, "{}")])
+        _ = await client(capped).ask(id: "att_9", hold: 5_000)
+        _ = await client(capped).ask(id: "att_9", hold: 0)
+        let holds = capped.requests.compactMap {
+            (try? JSONSerialization.jsonObject(with: $0.httpBody ?? Data()) as? [String: Any])?["hold_secs"] as? Int
+        }
+        XCTAssertEqual(holds, [600, 1], "vapord's limits")
     }
 
     func testLocalReadsTheTokenFromATemporaryHomeAndRefusesARemoteAddress() throws {

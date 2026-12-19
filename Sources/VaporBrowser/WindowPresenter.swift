@@ -184,9 +184,8 @@ final class WindowPresenter {
                                                       interval: Self.awayInterval)
             schedule()
         case .waitForTypingPause:
-            // vapord's typing rule waits up to 8 s; asking it twice a second is enough.
-            let interval = owns(handle) ? 0.5 : Self.typingInterval
-            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false, interval: interval)
+            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false,
+                                                      interval: Self.typingInterval)
             schedule()
         case .waitForTurn:
             pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false,
@@ -218,6 +217,8 @@ final class WindowPresenter {
         var turn = turns[key] ?? Turn(handle: Weak(handle), id: nil, purpose: "window", now: false)
         turn.purpose = approval ? "approval" : "window"
         turn.now = now
+        // A new handoff on the tab starts the longest-hold clock again.
+        if turn.granted != nil { turn.granted = Date() }
         turns[key] = turn
     }
 
@@ -233,17 +234,13 @@ final class WindowPresenter {
         }
     }
 
-    private func owns(_ handle: TabHandle) -> Bool {
-        turns[ObjectIdentifier(handle)]?.id != nil
-    }
-
     /// Asks vapord for this window's turn, or about the turn it already has. Nil when vapord does not
     /// answer or the turn ended, so the caller falls back to Browser's own presence rules.
     private func turn(_ handle: TabHandle) async -> PresentationDecision? {
         let key = ObjectIdentifier(handle)
         guard let client = attention(), var turn = turns[key], turn.handle.handle === handle else { return nil }
         // Another request for this window is on its way: wait for its answer on the next tick.
-        guard !turn.asking else { return .waitForTurn("asking vapord") }
+        guard !turn.asking else { return .waitForTypingPause("checking whether the person is busy") }
         turn.asking = true
         turns[key] = turn
         let pid = getpid()
@@ -254,33 +251,33 @@ final class WindowPresenter {
             turn.granted = nil
             reply = await client.ask(id: nil, purpose: turn.purpose, now: turn.now, pid: pid)
         }
-        turn.asking = false
         // The handoff ended, or the window was forgotten, while vapord answered.
         guard let current = turns[key], current.handle.handle === handle, handle.hasActiveHandoff else {
             if case .answer(let answer) = reply, !reply.ended { Task { await client.release(id: answer.id) } }
             if turns[key]?.handle.handle === handle { turns[key]?.asking = false }
             return nil
         }
+        // Write back only what vapord answered: `present` may have changed the purpose meanwhile.
+        func settle(id: String?, granted: Date?) {
+            turns[key]?.id = id
+            turns[key]?.granted = granted
+            turns[key]?.asking = false
+        }
         switch reply {
         case .unreachable:
             // Keep the id: vapord may answer about it next time.
             quiet()
-            turns[key] = turn
+            settle(id: turn.id, granted: turn.granted)
             return nil
         case .notFound:
-            turn.id = nil
-            turns[key] = turn
+            settle(id: nil, granted: nil)
             return nil
         case .answer(let answer):
             guard let decision = PresentationDecision(vapord: answer) else {
-                turn.id = nil
-                turn.granted = nil
-                turns[key] = turn
+                settle(id: nil, granted: nil)
                 return nil
             }
-            turn.id = answer.id
-            if answer.state == "held", turn.granted == nil { turn.granted = Date() }
-            turns[key] = turn
+            settle(id: answer.id, granted: answer.state == "held" ? (turn.granted ?? Date()) : nil)
             scheduleRenewal()
             return decision
         }
@@ -308,9 +305,11 @@ final class WindowPresenter {
             }
             // A waiting turn is asked about by the presenter's own ticks; a hold stops renewing at its limit.
             guard pending[key] == nil, let id = turn.id, !turn.asking, let granted = turn.granted,
-                  Date().timeIntervalSince(granted) < VapordAttention.longestHold,
+                  case let left = VapordAttention.longestHold - Date().timeIntervalSince(granted), left >= 1,
                   let client = attention() else { continue }
-            Task { _ = await client.ask(id: id) }
+            // Never extend the hold past the longest hold from the grant.
+            let hold = min(VapordAttention.holdSeconds, Int(left))
+            Task { _ = await client.ask(id: id, hold: hold) }
         }
         if !turns.values.contains(where: { $0.id != nil }) {
             renewTimer?.invalidate()
