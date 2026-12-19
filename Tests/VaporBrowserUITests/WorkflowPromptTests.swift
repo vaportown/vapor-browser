@@ -265,6 +265,17 @@ final class WorkflowPromptTests: XCTestCase {
             timeout: .seconds(5), poll: .milliseconds(10), stillWanted: { false }, waitingReason: { nil })
         XCTAssertEqual(ended, .notShown("the review ended before the window was shown"))
 
+        // The caller gives up after the sheet attached: the person never answered, so it is not a decline.
+        parent.showOffscreen()
+        let abandoned = Task {
+            await prompt.review(in: parent, title: "Confirm write", detail: "Send one message", accept: "Confirm write")
+        }
+        _ = try await sheet(in: parent)
+        abandoned.cancel()
+        let abandonedAnswer = await abandoned.value
+        XCTAssertEqual(abandonedAnswer, .notShown("the review was cancelled before the person answered"))
+        XCTAssertNil(parent.attachedSheet)
+
         // Video, then a call: the presenter shows the window without focus or behind. The review
         // attaches to it, so the sheet is on the window when the person looks. The person approves
         // the first and cancels the second, which is a decline because they saw it.
@@ -273,7 +284,8 @@ final class WorkflowPromptTests: XCTestCase {
             let review = Task {
                 await prompt.reviewWhenShown(
                     in: parent, title: "Confirm write", detail: "Send one message", accept: "Confirm write",
-                    timeout: .seconds(5), poll: .milliseconds(10), stillWanted: { true }, waitingReason: { nil })
+                    timeout: .seconds(5), armAfter: .milliseconds(100), poll: .milliseconds(10), stillWanted: { true },
+                    waitingReason: { nil })
             }
             try await Task.sleep(for: .milliseconds(30))
             XCTAssertNil(parent.attachedSheet, "No review before the window is shown")
@@ -284,13 +296,18 @@ final class WorkflowPromptTests: XCTestCase {
             let dialog = try await sheet(in: parent)
             XCTAssertTrue(dialog.sheetParent === parent)
             XCTAssertFalse(parent.isKeyWindow)
+            if choice != "Cancel" {
+                try button(choice, in: dialog).performClick(nil)
+                XCTAssertTrue(parent.attachedSheet === dialog, "Confirm write is not armed yet")
+                while !prompt.isArmed { try await Task.sleep(for: .milliseconds(10)) }
+            }
             try button(choice, in: dialog).performClick(nil)
             let answer = await review.value
             XCTAssertEqual(answer, choice == "Cancel" ? .declined : .accepted)
         }
     }
 
-    func testHiddenParentOrUnrenderableReviewIsDeclined() async {
+    func testHiddenParentIsNotShownAndUnrenderableReviewIsDeclined() async {
         let parent = window()
         let prompt = WorkflowPrompt()
         defer { prompt.cancel(); parent.close() }
@@ -299,6 +316,8 @@ final class WorkflowPromptTests: XCTestCase {
                 await prompt.ask(in: parent, title: "Review", detail: detail, accept: "Allow")
             }
             XCTAssertFalse(result)
+            let refused = await prompt.review(in: parent, title: "Review", detail: detail, accept: "Allow")
+            XCTAssertEqual(refused, .declined, "Asking again cannot show it")
             XCTAssertNil(parent.attachedSheet)
         }
         parent.orderOut(nil)

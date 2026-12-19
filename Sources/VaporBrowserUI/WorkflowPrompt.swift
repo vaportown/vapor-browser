@@ -30,7 +30,8 @@ public final class WorkflowPrompt: NSObject {
     /// How a single-approval review ended.
     public enum Answer: Equatable, Sendable {
         case accepted
-        /// The sheet was on the window and the person cancelled, or the window closed or minimized.
+        /// The sheet was on the window and the person cancelled, or the window closed or minimized
+        /// while it was attached. A review too long or too large to show is also refused this way.
         case declined
         /// The sheet never attached. The reason says why, such as a hidden window.
         case notShown(String)
@@ -41,6 +42,9 @@ public final class WorkflowPrompt: NSObject {
         guard Self.isPlain(accept, maxBytes: 32) else { return .notShown("the approval label cannot be shown") }
         switch await show(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter, destructive: destructive) {
         case .answered(let choice): return choice == 0 ? .accepted : .declined
+        // A review that can never be shown is refused, as `ask` refuses it: asking again cannot help.
+        case .unrenderable: return .declined
+        case .cancelled: return .notShown("the review was cancelled before the person answered")
         case .notShown(let reason): return .notShown(reason)
         }
     }
@@ -51,7 +55,8 @@ public final class WorkflowPrompt: NSObject {
     /// cancelled, or `timeout` passes, using `waitingReason` (such as "screen locked") when it has one.
     public func reviewWhenShown(
         in window: NSWindow, title: String, detail: String, accept: String, timeout: Duration,
-        poll: Duration = .milliseconds(100), stillWanted: () -> Bool, waitingReason: () -> String?
+        armAfter: Duration? = nil, poll: Duration = .milliseconds(100), stillWanted: () -> Bool,
+        waitingReason: () -> String?
     ) async -> Answer {
         let deadline = ContinuousClock.now + timeout
         while !window.isVisible || window.isMiniaturized {
@@ -63,7 +68,7 @@ public final class WorkflowPrompt: NSObject {
             }
             try? await Task.sleep(for: poll)
         }
-        return await review(in: window, title: title, detail: detail, accept: accept)
+        return await review(in: window, title: title, detail: detail, accept: accept, armAfter: armAfter)
     }
 
     /// Offers two to six options, one button each, plus Cancel. Use ask for
@@ -93,7 +98,7 @@ public final class WorkflowPrompt: NSObject {
         return nil
     }
 
-    private enum Shown { case answered(Int?), notShown(String) }
+    private enum Shown { case answered(Int?), unrenderable, cancelled, notShown(String) }
 
     private func show(
         in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?,
@@ -103,10 +108,10 @@ public final class WorkflowPrompt: NSObject {
         guard window.isVisible, !window.isMiniaturized else { return .notShown("the window is not on screen") }
         guard Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
               let sheet = makeSheet(in: window, title: title, detail: detail, options: options, destructive: destructive, accessory: accessory)
-        else { return .notShown("the review is too long or contains characters it cannot show") }
+        else { return .unrenderable }
 
         let id = UUID()
-        return .answered(await withTaskCancellationHandler {
+        let choice: Int? = await withTaskCancellationHandler {
             await withCheckedContinuation { answer in
                 guard !Task.isCancelled else { answer.resume(returning: nil); return }
                 pending = Pending(id: id, parent: window, sheet: sheet, answer: answer, armed: armAfter == nil)
@@ -123,7 +128,10 @@ public final class WorkflowPrompt: NSObject {
             }
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(id: id, choice: nil) }
-        })
+        }
+        // The caller gave up, not the person.
+        if choice == nil, Task.isCancelled { return .cancelled }
+        return .answered(choice)
     }
 
     /// Enables the approval buttons once the sheet has stayed attached and on screen for `delay`.

@@ -919,6 +919,9 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
                 detail: summary,
                 accept: "Confirm write",
                 timeout: Self.writeReviewPresentationTimeout,
+                // The window may have just appeared under the pointer: a click aimed at what was
+                // there must not land on Confirm write.
+                armAfter: .milliseconds(500),
                 stillWanted: { tab.hasActiveHandoff },
                 waitingReason: { Self.waitingReason(tab.presentation) }
             )
