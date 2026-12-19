@@ -841,6 +841,9 @@ public enum VaporSkillDocument {
     vapor-browser op prepare bluesky.thread.create@1 --profile bluesky --params '{"posts":["Part one of the thread","Part two with details"]}'
     vapor-browser op prepare bluesky.post.engage@1 --profile bluesky --params '{"handle":"ada.bsky.social","rkey":"3ktestpost0001","action":"like"}'
     vapor-browser op prepare bluesky.user.follow@1 --profile bluesky --params '{"handle":"ada.bsky.social","action":"follow"}'
+    vapor-browser op prepare bluesky.dm.send@1 --profile bluesky --params '{"recipientHandle":"ada.bsky.social","text":"Hi there"}'
+    vapor-browser op prepare instagram.dm.send@1 --profile instagram --params '{"threadId":"110000000000001","text":"Hi there"}'
+    vapor-browser op prepare reddit.dm.send@1 --profile reddit --params '{"threadId":"!abc123:reddit.com","text":"Hi there"}'
     vapor-browser op confirm <planId>
     ```
 
