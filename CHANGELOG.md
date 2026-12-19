@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.22
+
+- `instagram.dm.inbox.read@1` reads past the first 15 threads. It scrolls the thread list in steps of about five threads until it has `maxItems` threads or the list ends, then reads every page it loaded. While it scrolls, the hidden tab reports itself visible, because Instagram loads more threads only for a visible page. `hasMore` is false once the last page says the list ended. A participant whose name stands in place of an Instagram username, with spaces, no longer fails the whole read. The page fallback returns the list to its top before it reads the visible rows.
+- Bluesky feed, post, and profile reads skip the network tap when signed in and read the page right away. A signed-in Bluesky page calls the person's PDS, which the tap does not read, so these reads used to wait six seconds for nothing. Signed out, they still read `public.api.bsky.app` and `api.bsky.app`. The search and notifications reads now always read the page: signed in they call the PDS, and signed out the page makes no such call. The `mentions` filter reads the Replies tab.
+- Packages can describe these reads. A `scroll` step with `itemsPerScroll` (and `itemsOnLoad`) takes its wanted item count from `paramName` and stops early when the list stops growing at its end. `appearVisible` presents a hidden page as visible during a scroll. A scroll selector that names a list scrolls the first scrolling box inside it. `rung1.tapBodySubstrings` keeps only responses whose body contains one of the strings, and holds them between steps so other responses cannot push them out. `rung1.tapSignedOutOnly` skips the tap when the subject probe finds a signed-in viewer.
+
 ## 0.13.19
 
 - A `checked_click` or `checked_fill` scope can cross open shadow roots with `>>>`, for example `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last must match a host with an open shadow root, and the selector must resolve to exactly one displayed scope before the target check runs. Unlike `wait_for` and `click`, a checked lookup never falls back to a host's light DOM. A package fails validation if a wait, click, fill, press, attach, or checked step's locator `cssSelector` contains `>>>`, which never matched, even beside a `testId` that did. A `>>>` in `scopeSelector` also needs a compound selector on each side.

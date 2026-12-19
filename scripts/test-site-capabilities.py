@@ -3265,6 +3265,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         assert {"row-0", "row-29"} <= ids, paged
         assert set(range(6)) <= set(paged_requests) and len(paged_requests) <= 7, paged_requests
         paged_requests.clear()
+        time.sleep(3)  # Reads on one site wait out the previous read's pause.
         paged_all = json.loads(cli(
             "op", "run", "local.paged.read@1", "--profile", "pager-end", "--key", make_key("paged-100"),
             "--params", json.dumps({"maxItems": 100}),
@@ -3275,6 +3276,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         # Signed in, a signed-out-only tap is skipped and the page is read.
         paged_package("paged.signedout", {"tapSignedOutOnly": True})
         paged_requests.clear()
+        time.sleep(3)  # Reads on one site wait out the previous read's pause.
         skipped = json.loads(cli(
             "op", "run", "local.paged.signedout.read@1", "--profile", "pager-in", "--key", make_key("paged-in"),
             "--params", json.dumps({"maxItems": 30}),
