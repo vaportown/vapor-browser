@@ -1,0 +1,90 @@
+{
+  "allowedOrigins": [
+    "https://www.threads.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.graph.follow",
+  "entryPathRules": [],
+  "entryPathTemplate": "/@{{handle}}",
+  "id": "threads.user.follow@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Lowercase Threads username without @.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "follow",
+        "unfollow"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Relationship action: follow or unfollow.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Follow",
+        "role": "button",
+        "scopeSelector": "[role=\"region\"]:has(a[href=\"/@{{handle}}/replies\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "const handle = String(params.handle || '').trim();\nif (location.pathname.replace(/\\/$/, '') !== '/@' + handle) return false;\nconst blocking = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"], form[action^=\"/login\"]'))\n  .some(el => isActionVisible(el) && String(el.innerText || '').trim());\nconst viewers = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n  .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n  .map(a => String(a.getAttribute('href') || '').replace(/^\\/@/, '').replace(/\\/$/, '').toLowerCase()));\nconst sameViewer = viewers.size === 1 && viewers.has(String(params.viewerHandle || ''));\nif (blocking || !sameViewer) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nif (!title.includes('(@' + handle + ')')) return false;\nif (target.closest('[data-pressable-container], [role=\"dialog\"]')) return false;\nreturn String(target.innerText || '').trim() === 'Follow';",
+      "whenEquals": "follow",
+      "whenParam": "followLabel"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Follow back",
+        "role": "button",
+        "scopeSelector": "[role=\"region\"]:has(a[href=\"/@{{handle}}/replies\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "const handle = String(params.handle || '').trim();\nif (location.pathname.replace(/\\/$/, '') !== '/@' + handle) return false;\nconst blocking = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"], form[action^=\"/login\"]'))\n  .some(el => isActionVisible(el) && String(el.innerText || '').trim());\nconst viewers = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n  .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n  .map(a => String(a.getAttribute('href') || '').replace(/^\\/@/, '').replace(/\\/$/, '').toLowerCase()));\nconst sameViewer = viewers.size === 1 && viewers.has(String(params.viewerHandle || ''));\nif (blocking || !sameViewer) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nif (!title.includes('(@' + handle + ')')) return false;\nif (target.closest('[data-pressable-container], [role=\"dialog\"]')) return false;\nreturn String(target.innerText || '').trim() === 'Follow back';",
+      "whenEquals": "follow back",
+      "whenParam": "followLabel"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Following",
+        "role": "button",
+        "scopeSelector": "[role=\"region\"]:has(a[href=\"/@{{handle}}/replies\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "const handle = String(params.handle || '').trim();\nif (location.pathname.replace(/\\/$/, '') !== '/@' + handle) return false;\nconst blocking = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"], form[action^=\"/login\"]'))\n  .some(el => isActionVisible(el) && String(el.innerText || '').trim());\nconst viewers = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n  .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n  .map(a => String(a.getAttribute('href') || '').replace(/^\\/@/, '').replace(/\\/$/, '').toLowerCase()));\nconst sameViewer = viewers.size === 1 && viewers.has(String(params.viewerHandle || ''));\nif (blocking || !sameViewer) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nif (!title.includes('(@' + handle + ')')) return false;\nif (target.closest('[data-pressable-container], [role=\"dialog\"]')) return false;\nreturn String(target.innerText || '').trim() === 'Following';",
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Unfollow",
+        "role": "button",
+        "scopeSelector": "[role=\"dialog\"]"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "const handle = String(params.handle || '').trim();\nif (location.pathname.replace(/\\/$/, '') !== '/@' + handle) return false;\nconst viewers = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n  .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n  .map(a => String(a.getAttribute('href') || '').replace(/^\\/@/, '').replace(/\\/$/, '').toLowerCase()));\nif (viewers.size !== 1 || !viewers.has(String(params.viewerHandle || ''))) return false;\n// The confirmation must be the only dialog and must name the person being unfollowed.\nconst dialogs = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"]'))\n  .filter(el => isActionVisible(el) && String(el.innerText || '').trim());\nconst dialog = target.closest('[role=\"dialog\"], [role=\"alertdialog\"]');\nif (dialogs.length !== 1 || !dialog || !dialog.contains(dialogs[0]) && !dialogs[0].contains(dialog)) return false;\nif (!String(dialog.innerText || '').split(/[\\s@?]+/).includes(handle)) return false;\nreturn String(target.innerText || '').trim() === 'Unfollow';",
+      "whenEquals": "unfollow",
+      "whenParam": "action",
+      "whenSelectorPresent": "[role=\"dialog\"]"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "handleAttribute": "href",
+    "handleSelector": "[role=\"navigation\"] a[href^=\"/@\"]:has(svg)",
+    "signedOutSelector": "form[action^=\"/login\"]"
+  },
+  "summary": "Follow or unfollow a Threads profile after human confirmation, then read the profile's button back.",
+  "writePreflightDomJS": "const handle = String((params && params.handle) || '').trim();\nconst clean = (value, limit = 4000) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation's Profile link names the signed-in person.\nconst viewerOf = () => {\n  const found = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n    .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n    .map(a => (pathOf(a.getAttribute('href')).match(/^\\/@([\\w.]{1,30})\\/?$/) || [])[1]).filter(Boolean).map(h => h.toLowerCase()));\n  return found.size === 1 ? Array.from(found)[0] : '';\n};\nconst iconNames = el => Array.from(el.querySelectorAll('svg title')).map(t => t.textContent.trim());\nconst openDialogs = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]'))\n  .filter(el => displayed(el) && clean(el.innerText));\nconst signedOut = () => Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(displayed) ||\n  /^\\/login\\/?$/.test(location.pathname);\nconst unavailable = () => Array.from(document.querySelectorAll('h1, h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|this (?:account|profile) is private)[.!]?$/i.test(clean(el.innerText)));\nconst headerLabels = () => {\n  const regions = Array.from(document.querySelectorAll('[role=\"region\"]')).filter(region =>\n    displayed(region) && region.querySelector('a[href=\"/@' + handle + '/replies\"]'));\n  if (regions.length !== 1) return null;\n  return Array.from(regions[0].querySelectorAll('[role=\"button\"]')).filter(el => displayed(el) && !el.closest('[data-pressable-container]'))\n    .map(el => clean(el.innerText, 40)).filter(text => /^(?:Follow|Following|Follow back|Requested|Edit profile)$/.test(text));\n};\nfor (let i = 0; i < 24; i += 1) {\n  const labels = headerLabels();\n  if (signedOut() || unavailable() || (labels && labels.length)) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nconst title = clean(document.head.querySelector('meta[property=\"og:title\"]')?.content, 300);\nconst match = title.match(/^(.*?)\\s*\\(@([\\w.]{1,30})\\)/);\nreturn {\n  pathname: location.pathname, signIn: signedOut(), unavailable: unavailable(), dialog: openDialogs().length > 0,\n  viewerHandle: viewerOf(), headerButtons: headerLabels(),\n  profileHandle: match ? match[2].toLowerCase() : '', profileName: match ? clean(match[1], 100) : '',\n  references: Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')).map(el => pathOf(el.href || el.content))\n};",
+  "writeReadbackDomJS": "const handle = String((params && params.handle) || '').trim();\nconst action = String((params && params.action) || '').trim().toLowerCase();\nconst clean = (value, limit = 4000) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation's Profile link names the signed-in person.\nconst viewerOf = () => {\n  const found = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n    .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n    .map(a => (pathOf(a.getAttribute('href')).match(/^\\/@([\\w.]{1,30})\\/?$/) || [])[1]).filter(Boolean).map(h => h.toLowerCase()));\n  return found.size === 1 ? Array.from(found)[0] : '';\n};\nconst iconNames = el => Array.from(el.querySelectorAll('svg title')).map(t => t.textContent.trim());\nconst openDialogs = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]'))\n  .filter(el => displayed(el) && clean(el.innerText));\nconst signedOut = () => Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(displayed) ||\n  /^\\/login\\/?$/.test(location.pathname);\nconst unavailable = () => Array.from(document.querySelectorAll('h1, h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|this (?:account|profile) is private)[.!]?$/i.test(clean(el.innerText)));\nconst headerLabels = () => {\n  const regions = Array.from(document.querySelectorAll('[role=\"region\"]')).filter(region =>\n    displayed(region) && region.querySelector('a[href=\"/@' + handle + '/replies\"]'));\n  if (regions.length !== 1) return null;\n  return Array.from(regions[0].querySelectorAll('[role=\"button\"]')).filter(el => displayed(el) && !el.closest('[data-pressable-container]'))\n    .map(el => clean(el.innerText, 40)).filter(text => /^(?:Follow|Following|Follow back|Requested|Edit profile)$/.test(text));\n};\nlet state = {};\nfor (let attempt = 0; attempt < 16; attempt += 1) {\n  const labels = headerLabels();\n  const errorText = Array.from(document.querySelectorAll('[role=\"alert\"], [role=\"status\"]')).filter(displayed)\n    .map(el => clean(el.innerText, 200)).find(text => /\\b(?:couldn.t|could not|failed|try again|something went wrong|error|limit)\\b/i.test(text)) || '';\n  state = { pathname: location.pathname, headerButtons: labels, dialog: openDialogs().length > 0, errorText };\n  const done = labels && (action === 'follow' ? labels.some(l => l === 'Following' || l === 'Requested')\n    : labels.some(l => l === 'Follow' || l === 'Follow back'));\n  if (errorText || (done && !state.dialog)) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn state;"
+}

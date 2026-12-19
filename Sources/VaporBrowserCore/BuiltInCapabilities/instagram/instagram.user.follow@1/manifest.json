@@ -1,0 +1,96 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.graph.follow",
+  "entryPathRules": [],
+  "entryPathTemplate": "/{{handle}}/",
+  "id": "instagram.user.follow@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Instagram username without @.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "follow",
+        "unfollow"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Relationship action: follow or unfollow. A private account receives a follow request.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "button, [role=\"button\"]",
+        "scopeSelector": "main header"
+      },
+      "settleMs": 400,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Follow",
+        "role": "button",
+        "scopeSelector": "main header"
+      },
+      "settleMs": 1200,
+      "targetCheckJS": "// Act only on the confirmed profile header, as the confirmed account, with nothing covering the page.\nconst handle = String(params.handle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nconst match = title.match(/\\(@([\\w.]{1,30})\\)/);\nif (!match || match[1].toLowerCase() !== handle) return false;\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nif (!target.closest('main header')) return false;\n// Only the button for the frozen state.\nreturn String(target.innerText || '').trim() === 'Follow';",
+      "whenEquals": "Follow",
+      "whenParam": "followLabel"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Follow Back",
+        "role": "button",
+        "scopeSelector": "main header"
+      },
+      "settleMs": 1200,
+      "targetCheckJS": "// Act only on the confirmed profile header, as the confirmed account, with nothing covering the page.\nconst handle = String(params.handle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nconst match = title.match(/\\(@([\\w.]{1,30})\\)/);\nif (!match || match[1].toLowerCase() !== handle) return false;\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nif (!target.closest('main header')) return false;\n// Only the button for the frozen state.\nreturn String(target.innerText || '').trim() === 'Follow Back';",
+      "whenEquals": "Follow Back",
+      "whenParam": "followLabel"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Following",
+        "role": "button",
+        "scopeSelector": "main header"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "// Act only on the confirmed profile header, as the confirmed account, with nothing covering the page.\nconst handle = String(params.handle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nconst match = title.match(/\\(@([\\w.]{1,30})\\)/);\nif (!match || match[1].toLowerCase() !== handle) return false;\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nif (!target.closest('main header')) return false;\n// Only the button for the frozen state.\nreturn String(target.innerText || '').trim() === 'Following';",
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Unfollow",
+        "role": "button",
+        "scopeSelector": "[role=\"dialog\"]"
+      },
+      "settleMs": 1200,
+      "targetCheckJS": "// The Following menu names the profile it belongs to. Unfollow only inside that menu.\nconst handle = String(params.handle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nconst menu = target.closest('[role=\"dialog\"]');\nif (!menu || Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"]')).filter(isActionVisible).length !== 1) return false;\nconst names = Array.from(menu.querySelectorAll('span[dir=\"auto\"]')).filter(el => isActionVisible(el) && !el.closest('[role=\"button\"]'))\n  .map(el => String(el.innerText || '').trim().toLowerCase());\nreturn names.includes(handle) && String(target.innerText || '').trim() === 'Unfollow';",
+      "whenEquals": "unfollow",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "Follow or unfollow an Instagram account after preflight profile and account checks and human confirmation, then read the button state back.",
+  "writePreflightDomJS": "const clean = (value, limit = 200) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation outside main links the signed-in person's profile with their picture.\nconst viewers = () => {\n  const found = new Set();\n  for (const img of document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')) {\n    if (img.closest('main') || !displayed(img)) continue;\n    const handle = pathOf(img.closest('a[href]').getAttribute('href')).match(/^\\/([\\w.]{1,30})\\/$/)?.[1]?.toLowerCase();\n    if (handle && img.alt.slice(0, -\"'s profile picture\".length).toLowerCase() === handle) found.add(handle);\n  }\n  return Array.from(found);\n};\nconst signIn = () => Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(displayed);\nconst dialogOpen = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).some(displayed);\nconst unavailable = () => Array.from(document.querySelectorAll('main h1, main h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|content unavailable)[.!]?$/i.test(clean(el.innerText)));\n// Instagram reports a blocked or failed action in a dialog or an alert.\nconst failureText = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], [role=\"alert\"]')).filter(displayed)\n  .map(el => clean(el.innerText, 200)).find(text => /\\b(?:try again later|action blocked|couldn.t|could not|something went wrong|we restrict certain activity)\\b/i.test(text)) || '';\nconst headerButtons = name => Array.from(document.querySelectorAll('main header button, main header [role=\"button\"]'))\n  .filter(el => displayed(el) && clean(el.getAttribute('aria-label') || el.innerText) === name).length;\nconst profileState = () => {\n  const title = clean(document.head.querySelector('meta[property=\"og:title\"]')?.content, 300).match(/^(.*?)\\s*\\(@([\\w.]{1,30})\\)/);\n  return {\n    pathname: location.pathname, profileHandle: title ? title[2].toLowerCase() : '', profileName: title ? clean(title[1], 100) : '',\n    headerHandles: Array.from(document.querySelectorAll('main header h1, main header h2')).filter(displayed)\n      .map(el => clean(el.innerText, 64).replace(/^@/, '').toLowerCase()),\n    follow: headerButtons('Follow'), followBack: headerButtons('Follow Back'), following: headerButtons('Following'),\n    requested: headerButtons('Requested'), editProfile: headerButtons('Edit profile')\n  };\n};\nfor (let i = 0; i < 24; i += 1) {\n  const s = profileState();\n  if (s.follow + s.followBack + s.following + s.requested + s.editProfile > 0 || signIn() || unavailable()) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn { ...profileState(), viewers: viewers(), signIn: signIn(), dialog: dialogOpen(), unavailable: unavailable() };",
+  "writeReadbackDomJS": "const clean = (value, limit = 200) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation outside main links the signed-in person's profile with their picture.\nconst viewers = () => {\n  const found = new Set();\n  for (const img of document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')) {\n    if (img.closest('main') || !displayed(img)) continue;\n    const handle = pathOf(img.closest('a[href]').getAttribute('href')).match(/^\\/([\\w.]{1,30})\\/$/)?.[1]?.toLowerCase();\n    if (handle && img.alt.slice(0, -\"'s profile picture\".length).toLowerCase() === handle) found.add(handle);\n  }\n  return Array.from(found);\n};\nconst signIn = () => Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(displayed);\nconst dialogOpen = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).some(displayed);\nconst unavailable = () => Array.from(document.querySelectorAll('main h1, main h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|content unavailable)[.!]?$/i.test(clean(el.innerText)));\n// Instagram reports a blocked or failed action in a dialog or an alert.\nconst failureText = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], [role=\"alert\"]')).filter(displayed)\n  .map(el => clean(el.innerText, 200)).find(text => /\\b(?:try again later|action blocked|couldn.t|could not|something went wrong|we restrict certain activity)\\b/i.test(text)) || '';\nconst headerButtons = name => Array.from(document.querySelectorAll('main header button, main header [role=\"button\"]'))\n  .filter(el => displayed(el) && clean(el.getAttribute('aria-label') || el.innerText) === name).length;\nconst profileState = () => {\n  const title = clean(document.head.querySelector('meta[property=\"og:title\"]')?.content, 300).match(/^(.*?)\\s*\\(@([\\w.]{1,30})\\)/);\n  return {\n    pathname: location.pathname, profileHandle: title ? title[2].toLowerCase() : '', profileName: title ? clean(title[1], 100) : '',\n    headerHandles: Array.from(document.querySelectorAll('main header h1, main header h2')).filter(displayed)\n      .map(el => clean(el.innerText, 64).replace(/^@/, '').toLowerCase()),\n    follow: headerButtons('Follow'), followBack: headerButtons('Follow Back'), following: headerButtons('Following'),\n    requested: headerButtons('Requested'), editProfile: headerButtons('Edit profile')\n  };\n};\nconst action = String((params && params.action) || '').trim().toLowerCase();\nlet state = {};\nfor (let attempt = 0; attempt < 16; attempt += 1) {\n  state = { ...profileState(), errorText: failureText() };\n  const done = action === 'follow' ? state.following + state.requested === 1 && state.follow + state.followBack === 0\n    : state.follow + state.followBack === 1 && state.following + state.requested === 0;\n  if (state.errorText || done) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn state;"
+}

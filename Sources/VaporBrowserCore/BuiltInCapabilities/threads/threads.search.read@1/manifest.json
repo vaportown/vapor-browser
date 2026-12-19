@@ -1,0 +1,65 @@
+{
+  "allowedOrigins": [
+    "https://www.threads.com"
+  ],
+  "archetype": "social.search.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/search?q={{query}}&serp_type=default&filter=recent",
+      "whenParamEquals": "recent",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/search?q={{query}}&serp_type=default&filter=profiles",
+      "whenParamEquals": "profiles",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/search?q={{query}}&serp_type=default",
+  "id": "threads.search.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": true,
+      "summary": "Search text, 1 to 100 characters. Threads may add the search to your recent searches (unverified).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "top",
+        "recent",
+        "profiles"
+      ],
+      "defaultValue": "top",
+      "name": "tab",
+      "required": false,
+      "summary": "Result tab: top or recent posts, or profiles.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 10,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum results to return, from 1 to 25.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname };\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst visible = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst visiblePrompt = el => displayed(el) && (visible(el) ||\n  Array.from(el.querySelectorAll('*')).some(visible) ||\n  (getComputedStyle(el).display === 'contents' && Array.from(el.childNodes).some(child =>\n    child.nodeType === Node.TEXT_NODE && child.textContent.trim())));\nif (Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(visiblePrompt)) return { ...scope, availability: 'needs_sign_in' };\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).find(visiblePrompt);\nif (dialog || /^\\/(?:accounts\\/)?login\\/?$/.test(location.pathname)) {\n  const prompt = !dialog || /\\b(?:log in|sign in|sign up|join (?:Instagram|Threads)|create (?:an )?account)\\b/i.test(clean(dialog.innerText));\n  return { ...scope, availability: prompt ? 'needs_sign_in' : 'unavailable' };\n}\nconst content = el => visible(el) && !el.closest('aside, nav, [role=\"navigation\"], [role=\"dialog\"], [role=\"alertdialog\"]');\nconst publicText = (el, limit) => {\n  if (!content(el)) return '';\n  const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n  let text = '';\n  for (let i = 0; i < 256 && text.length < limit && nodes.nextNode(); i++) {\n    const parent = nodes.currentNode.parentElement;\n    if (content(parent) && !parent.closest('button, [role=\"button\"]')) text += nodes.currentNode.data;\n  }\n  return clean(text, limit);\n};\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"region\"] h2, [role=\"alert\"]'))\n  .some(el => content(el) && !el.closest('article') && /^(?:this (?:account|profile) is private|(?:sorry, )?this page isn.t available|post unavailable|page not found)[.!]?$/i.test(clean(el.innerText)));\nif (notice) return { ...scope, availability: 'unavailable' };\nconst pathOf = value => {\n  if (!value) return null;\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin && url.pathname.length <= 128 ? url.pathname : null;\n  } catch { return null; }\n};\nconst refs = Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]'));\nif (refs.length > 2) return null;\nconst params_ = new URL(location.href).searchParams;\nconst selected = Array.from(document.querySelectorAll('a[aria-current=\"page\"][href^=\"/search\"][aria-label]')).filter(content);\nconst page = {\n  ...scope, availability: 'available', references: refs.map(el => pathOf(el.href || el.content)),\n  query: clean(params_.get('q'), 200), filter: clean(params_.get('filter'), 40), serpType: clean(params_.get('serp_type'), 40),\n  input: clean(Array.from(document.querySelectorAll('input[type=\"search\"]')).find(content)?.value, 200),\n  selectedTabs: selected.map(a => clean(a.getAttribute('aria-label'), 40))\n};\nconst route = path => path?.match(/^\\/@([\\w.]{1,30})\\/post\\/([\\w-]{1,32})\\/?$/);\nconst cards = Array.from(document.querySelectorAll('[role=\"region\"] [data-pressable-container]')).filter(content).slice(0, 120);\nconst posts = [];\nconst profiles = [];\nfor (const card of cards) {\n  if (cards.some(other => other !== card && card.contains(other))) continue;\n  const stamps = Array.from(card.querySelectorAll('a[href] time[datetime]')).filter(content)\n    .filter(time => route(pathOf(time.closest('a').href)));\n  if (stamps.length) {\n    // A post card shows one permalink time. A quote inside it adds a second, which this read does not attribute.\n    if (stamps.length !== 1) { posts.push({ path: null }); continue; }\n    const path = pathOf(stamps[0].closest('a').href);\n    const parts = Array.from(card.querySelectorAll('span[dir=\"auto\"]')).slice(0, 64).filter(el => content(el) &&\n      !el.closest('a, button, time, [role=\"button\"], [role=\"link\"]') && clean(el.innerText));\n    const lines = parts.filter(el => !parts.some(outer => outer !== el && outer.contains(el)));\n    const image = Array.from(card.querySelectorAll('img[alt]')).find(el => content(el) && !el.closest('a[href^=\"/@\"]:not([href*=\"/post/\"]), button'));\n    posts.push({ path, author: route(path)[1], createdAt: clean(stamps[0].getAttribute('datetime'), 64),\n      text: clean(lines.slice(0, 8).map(el => publicText(el, 1000)).join(' '), 1000), alt: clean(image?.alt, 400) });\n  } else {\n    const handles = new Set(Array.from(card.querySelectorAll('a[href^=\"/@\"]')).filter(content)\n      .map(a => pathOf(a.href)?.replace(/\\/$/, '').toLowerCase()).filter(Boolean));\n    const button = Array.from(card.querySelectorAll('[role=\"button\"]')).filter(content).map(el => clean(el.innerText, 40))\n      .filter(text => /^(?:Follow|Following|Follow back|Requested)$/.test(text));\n    const lines = Array.from(card.querySelectorAll('span[dir=\"auto\"]')).filter(el => content(el) && !el.closest('a, [role=\"button\"]'))\n      .filter(el => !el.parentElement.closest('span[dir=\"auto\"]')).map(el => publicText(el, 200)).filter(Boolean);\n    const followers = lines.find(line => /^[\\d.,]+[KMB]? followers?$/i.test(line)) || '';\n    profiles.push({ paths: Array.from(handles), button: button.length === 1 ? button[0] : null,\n      name: lines.find(line => line !== followers) || '', followers });\n  }\n  if (posts.length + profiles.length >= 60) break;\n}\nconst region = Array.from(document.querySelectorAll('[role=\"region\"]')).find(content);\npage.empty = !cards.length && Boolean(region) && /\\bNo results\\b/i.test(clean(region.innerText, 2000));\nreturn { ...page, posts, profiles };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [role=\"alert\"], form[action^=\"/login\"], [role=\"region\"] [data-pressable-container]",
+        "matchIndex": "0"
+      },
+      "settleMs": 600,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutSelector": "form[action^=\"/login\"]"
+  },
+  "summary": "Search Threads and list the visible posts or profiles for one query and tab."
+}

@@ -803,6 +803,62 @@
   },
   {
     "expectedOutput": {
+      "output": null,
+      "reason": "Return did not send the Instagram message: the text is still in the composer.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_when_return_left_the_text",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 0,
+        "messageFound": false,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message appeared, but the composer did not clear after sending.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_text_kept_but_message_visible",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
       "ok": false,
       "reason": "Enter an Instagram username without @."
     },

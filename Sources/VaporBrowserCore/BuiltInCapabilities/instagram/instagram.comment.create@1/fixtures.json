@@ -1,0 +1,664 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "author": "ada_lovelace",
+        "viewerHandle": "charles_babbage"
+      },
+      "summaryDetail": "Comment on @ada_lovelace's Instagram post Cx9AbC1dEfG as @charles_babbage"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_comment_ready",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post Cx9AbC1dEfG already shows a comment with the same text. Change the text or check the post."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_duplicate",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": true,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not report whether post Cx9AbC1dEfG already shows this comment."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unreported_duplicate",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Instagram comment box already holds a draft. Clear it first."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_draft",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": false,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Comments on post Cx9AbC1dEfG are limited or turned off."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_limited_comments",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": true,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not post Cx9AbC1dEfG."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_other_post",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Zz1/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one author for post Cx9AbC1dEfG."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_conflicting_authors",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine."
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/grace.hopper/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram comments are limited to 2,200 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_long_text",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Comment text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_empty_text",
+    "params": {
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "  "
+    },
+    "rawPayload": {
+      "dom": {
+        "commentsLimited": false,
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "posted": true,
+        "shortcode": "Cx9AbC1dEfG",
+        "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram shows more than one matching comment. Check the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_two_matches",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 2,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "A matching comment appeared, but Instagram did not show it under your account.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_other_author",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment appeared, but the comment box did not clear.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_not_cleared",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": false,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Post did not submit the Instagram comment: the text is still in the comment box.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_text_left",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box still holds the text and is locked. Instagram may still be posting the comment.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_text_in_locked_box",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerLocked": true,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box still holds the text and is locked. Instagram may still be posting the comment.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_text_without_lock_state",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram rejected the comment: Couldn't post comment.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_on_rejection",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "Couldn't post comment.",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram showed an error and a posted comment together: Couldn't post comment.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_error_with_comment",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "Couldn't post comment.",
+        "matchCount": 1,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box cleared, but the comment was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_cleared_not_visible",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Instagram tab left post Cx9AbC1dEfG before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_left_post",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/direct/inbox/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box cleared, but the comment was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_schema_drift",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": true,
+        "composerCleared": true,
+        "composerHoldsText": false,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": "1",
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  }
+]

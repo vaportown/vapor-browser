@@ -1,0 +1,428 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "items": [
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Cx9AbC1dEfG",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Cx9AbC1dEfG",
+          "text": null,
+          "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+        },
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Dy8_zz-1",
+          "kind": "reel",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Dy8_zz-1",
+          "text": null,
+          "url": "https://www.instagram.com/p/Dy8_zz-1/"
+        },
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Ez7Q",
+          "kind": "reel",
+          "media": {
+            "altText": "Synth patch."
+          },
+          "metrics": null,
+          "shortcode": "Ez7Q",
+          "text": null,
+          "url": "https://www.instagram.com/reel/Ez7Q/"
+        }
+      ],
+      "query": "#ModularSynth"
+    },
+    "mode": "project_dom",
+    "name": "hashtag_results",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "items": [
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Cx9AbC1dEfG",
+          "kind": "post",
+          "media": {
+            "altText": "A compiler diagram."
+          },
+          "metrics": null,
+          "shortcode": "Cx9AbC1dEfG",
+          "text": null,
+          "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+        },
+        {
+          "author": null,
+          "createdAt": null,
+          "id": "Dy8_zz-1",
+          "kind": "reel",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Dy8_zz-1",
+          "text": null,
+          "url": "https://www.instagram.com/p/Dy8_zz-1/"
+        }
+      ],
+      "query": "modular synth"
+    },
+    "mode": "project_dom",
+    "name": "words_results_capitalized_title",
+    "params": {
+      "maxItems": 2,
+      "query": "modular synth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "modular synth",
+      "references": [],
+      "title": "Modular synth"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "items": [],
+      "query": "#ModularSynth"
+    },
+    "mode": "project_dom",
+    "name": "no_results",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [],
+      "empty": true,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Instagram to load the results."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_results",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram result links."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_card",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "changed": true
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Instagram results for this search."
+    },
+    "mode": "project_dom",
+    "name": "other_search",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#jazz",
+      "references": [],
+      "title": "#jazz"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Instagram results for this search."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_title",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#jazz"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Instagram results for this search."
+    },
+    "mode": "project_dom",
+    "name": "stale_reference",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [
+        "/explore/"
+      ],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a search of 1 to 100 characters."
+    },
+    "mode": "project_dom",
+    "name": "empty_query",
+    "params": {
+      "query": "  "
+    },
+    "rawPayload": {
+      "availability": "available",
+      "cards": [
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "",
+          "path": "/p/Dy8_zz-1/",
+          "reel": true
+        },
+        {
+          "alt": "A compiler diagram.",
+          "path": "/p/Cx9AbC1dEfG/",
+          "reel": false
+        },
+        {
+          "alt": "Synth patch.",
+          "path": "/reel/Ez7Q/",
+          "reel": false
+        }
+      ],
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/",
+      "query": "#modularsynth",
+      "references": [],
+      "title": "#modularsynth"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/accounts/login/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "query": "#ModularSynth"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/explore/search/keyword/"
+    }
+  }
+]
