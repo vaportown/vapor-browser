@@ -7,7 +7,7 @@ All notable changes to Vapor Browser are documented in this file.
 - With vapord on this Mac, handoff windows and write reviews take a turn from vapord's attention line, so only one agent interrupts the person at a time.
 - Browser asks `POST /v2/attention` on vapord's loopback listener with the local token. It shows the window the way vapord answers: `front`, `no_focus`, or `behind`.
 - A write review takes an `approval` turn, and other windows take a `window` turn. A window waiting behind another agent reports `waitingForTurn`.
-- Browser renews a turn every 2 minutes for at most 10 minutes, and releases it when the handoff ends or the window closes.
+- Browser renews a turn every minute for at most 10 minutes, and releases it when the handoff ends or the window closes.
 - `show --now` shows the window at once and takes the next turn, so other agents wait until it is done.
 - Without vapord, with a vapord that has no attention line, or for 30 seconds after vapord fails to answer, Browser keeps its own presence rules.
 
