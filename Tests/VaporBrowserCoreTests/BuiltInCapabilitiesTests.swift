@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 131)
+        XCTAssertEqual(packages.count, 136)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -203,6 +203,11 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "whatsapp.dm.inbox.read@1",
             "whatsapp.dm.thread.read@1",
             "whatsapp.dm.send@1",
+            "tiktok.feed.read@1",
+            "tiktok.post.read@1",
+            "tiktok.profile.read@1",
+            "tiktok.search.read@1",
+            "tiktok.notifications.read@1",
         ]
         XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
 
@@ -339,5 +344,77 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         let absentResult = try EngramSandbox.transform(module: postCreate.moduleSource, input: absentEnvelope)
         XCTAssertEqual(absentResult["status"], .string("absent"))
         XCTAssertEqual(absentResult["output"], .null)
+    }
+
+    func testOnlyReadsIgnoreRefusalsFromNamedPathPrefixes() throws {
+        let post = BuiltInCapabilities.tiktokPostReadV1.manifest
+        XCTAssertEqual(post.ignoredRefusalPaths, ["/tiktok/v1/im/"])
+        XCTAssertEqual(BuiltInCapabilities.tiktokNotificationsReadV1.manifest.ignoredRefusalPaths, ["/tiktok/v1/im/"])
+        XCTAssertTrue(BuiltInCapabilities.all.allSatisfy {
+            $0.manifest.ignoredRefusalPaths.isEmpty || $0.manifest.id.domain == "tiktok"
+        })
+
+        func manifest(_ paths: [String], safety: String = "read", entry: String = "/home",
+                      rule: String? = nil, tap: String = "/api/feed/") throws -> CapabilityManifest {
+            let encode = { (value: [String]) in String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+            let rules = rule.map { #"[{"whenParamPresent":"tab","pathTemplate":"\#($0)"}]"# } ?? "[]"
+            let json = """
+                {"schemaVersion":1,"id":"example.page.read@1","summary":"Read a page.","allowedOrigins":["https://example.org"],
+                 "safety":"\(safety)","entryPathTemplate":"\(entry)","entryPathRules":\(rules),
+                 "rung1":{"tapUrlSubstrings":\(try encode([tap]))},"rung2DomExtractorJS":"return {};",
+                 "ignoredRefusalPaths":\(try encode(paths))}
+                """
+            return try JSONDecoder().decode(CapabilityManifest.self, from: Data(json.utf8))
+        }
+        XCTAssertNoThrow(try manifest(["/api/im/"]).validate())
+        XCTAssertNoThrow(try manifest(["/tiktok/v1/im/"], entry: "/@{{handle}}").validate())
+        XCTAssertThrowsError(try manifest(["/api/im/"], safety: "write_confirmed").validate())
+        let malformed = ["api/im/", "/", "//evil.example/", "/api/im", "/api/../x/", "/api/./x/", "/api/im/?x",
+                         "/api//im/", String(repeating: "/a", count: 70) + "/"]
+        for bad in malformed { XCTAssertThrowsError(try manifest([bad]).validate(), bad) }
+        // At least two whole segments.
+        XCTAssertThrowsError(try manifest(["/api/"]).validate())
+        // Never a prefix that overlaps the read's own tapped endpoints.
+        XCTAssertThrowsError(try manifest(["/api/feed/"]).validate())
+        XCTAssertThrowsError(try manifest(["/api/feed/list/"]).validate())
+        XCTAssertThrowsError(try manifest(["/api/feed/"], tap: "/api/feed/list/").validate())
+        XCTAssertThrowsError(try manifest(["/api/im/"], tap: "/api/im").validate())
+        // Never a prefix that covers an entry path, from the template or a rule.
+        XCTAssertThrowsError(try manifest(["/home/inbox/"], entry: "/home/inbox/{{id}}").validate())
+        XCTAssertThrowsError(try manifest(["/home/inbox/"], entry: "/home").validate())
+        XCTAssertThrowsError(try manifest(["/inbox/all/"], rule: "/inbox/all").validate())
+        XCTAssertThrowsError(try manifest((1...9).map { "/p/\($0)/" }).validate())
+
+        // A manifest without the field encodes as before, so its digest does not change.
+        let plain = try manifest([])
+        let encoded = try XCTUnwrap(String(data: JSONEncoder().encode(plain), encoding: .utf8))
+        XCTAssertFalse(encoded.contains("ignoredRefusalPaths"))
+        XCTAssertEqual(try JSONDecoder().decode(CapabilityManifest.self, from: Data(encoded.utf8)), plain)
+    }
+
+    func testIgnoredRefusalsAreOnlyPlainRefusalsFromTheListedService() {
+        let origin = "https://www.tiktok.com"
+        func ignores(_ status: Int, _ url: String, retryAfterMs: UInt64? = nil, matchesOperation: Bool = false) -> Bool {
+            CapabilityRefusalPaths.ignores(
+                status: status, retryAfterMs: retryAfterMs, url: url, operationOrigin: origin,
+                matchesOperation: matchesOperation, prefixes: ["/tiktok/v1/im/"]
+            )
+        }
+        let service = "https://www.tiktok.com/tiktok/v1/im/user/profile/?aid=1988"
+        XCTAssertTrue(ignores(403, service))
+        XCTAssertTrue(ignores(401, service))
+        XCTAssertFalse(ignores(429, service), "A rate limit always stops the read")
+        XCTAssertFalse(ignores(500, service))
+        XCTAssertFalse(ignores(403, service, retryAfterMs: 1_000), "A requested delay always stops the read")
+        XCTAssertFalse(ignores(403, service, matchesOperation: true), "The read's own endpoints always stop it")
+        XCTAssertFalse(ignores(403, "https://im.tiktok.com/tiktok/v1/im/user/profile/"), "Another origin")
+        XCTAssertFalse(ignores(403, "https://www.tiktok.com/tiktok/v1/imx/user/"), "Not a segment boundary")
+        XCTAssertFalse(ignores(403, "https://www.tiktok.com/tiktok/v1/im"), "The bare service path")
+        XCTAssertFalse(ignores(403, "https://www.tiktok.com/api/comment/list/"))
+        // A 2xx response with an error envelope is never ignored. Only the HTTP status qualifies.
+        XCTAssertFalse(ignores(200, service))
+        XCTAssertFalse(CapabilityRefusalPaths.ignores(
+            status: 403, retryAfterMs: nil, url: service, operationOrigin: origin, matchesOperation: false, prefixes: []
+        ))
     }
 }

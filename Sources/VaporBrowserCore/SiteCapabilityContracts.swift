@@ -820,6 +820,10 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
     public let writeReadbackDomJS: String?
     /// Whether this `writeConfirmed` capability accepts local media attachments (`--attach`).
     public let allowsAttachments: Bool
+    /// Same-origin path prefixes of a read whose 401 and 403 responses never stop it. Use one only for a
+    /// page service that refuses every request in this browser, such as TikTok's web messaging. A 429,
+    /// `Retry-After`, or refusal from the operation's own endpoints still stops the read.
+    public let ignoredRefusalPaths: [String]
 
     public init(
         schemaVersion: Int = CapabilityManifest.currentSchemaVersion,
@@ -838,7 +842,8 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         rung2DomExtractorJS: String? = nil,
         writePreflightDomJS: String? = nil,
         writeReadbackDomJS: String? = nil,
-        allowsAttachments: Bool = false
+        allowsAttachments: Bool = false,
+        ignoredRefusalPaths: [String] = []
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -857,12 +862,13 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.writePreflightDomJS = writePreflightDomJS
         self.writeReadbackDomJS = writeReadbackDomJS
         self.allowsAttachments = allowsAttachments
+        self.ignoredRefusalPaths = ignoredRefusalPaths
     }
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, archetype, summary, allowedOrigins, entryPathTemplate, entryPathRules, safety, subjectProbe
         case parameters, rung0ToolName, rung1, rung2Steps, rung2DomExtractorJS
-        case writePreflightDomJS, writeReadbackDomJS, allowsAttachments
+        case writePreflightDomJS, writeReadbackDomJS, allowsAttachments, ignoredRefusalPaths
     }
 
     public init(from decoder: Decoder) throws {
@@ -884,6 +890,30 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
         self.writePreflightDomJS = try c.decodeIfPresent(String.self, forKey: .writePreflightDomJS)
         self.writeReadbackDomJS = try c.decodeIfPresent(String.self, forKey: .writeReadbackDomJS)
         self.allowsAttachments = try c.decodeIfPresent(Bool.self, forKey: .allowsAttachments) ?? false
+        self.ignoredRefusalPaths = try c.decodeIfPresent([String].self, forKey: .ignoredRefusalPaths) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion)
+        try c.encode(id, forKey: .id)
+        try c.encodeIfPresent(archetype, forKey: .archetype)
+        try c.encode(summary, forKey: .summary)
+        try c.encode(allowedOrigins, forKey: .allowedOrigins)
+        try c.encodeIfPresent(entryPathTemplate, forKey: .entryPathTemplate)
+        try c.encode(entryPathRules, forKey: .entryPathRules)
+        try c.encode(safety, forKey: .safety)
+        try c.encodeIfPresent(subjectProbe, forKey: .subjectProbe)
+        try c.encode(parameters, forKey: .parameters)
+        try c.encodeIfPresent(rung0ToolName, forKey: .rung0ToolName)
+        try c.encodeIfPresent(rung1, forKey: .rung1)
+        try c.encode(rung2Steps, forKey: .rung2Steps)
+        try c.encodeIfPresent(rung2DomExtractorJS, forKey: .rung2DomExtractorJS)
+        try c.encodeIfPresent(writePreflightDomJS, forKey: .writePreflightDomJS)
+        try c.encodeIfPresent(writeReadbackDomJS, forKey: .writeReadbackDomJS)
+        try c.encode(allowsAttachments, forKey: .allowsAttachments)
+        // Older manifests and their digests stay byte-identical without the field.
+        if !ignoredRefusalPaths.isEmpty { try c.encode(ignoredRefusalPaths, forKey: .ignoredRefusalPaths) }
     }
 
     public var supportedRungs: [CapabilityRung] {
@@ -951,6 +981,19 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
                 }
             } else if rule.whenAlsoParamEquals != nil {
                 throw SiteCapabilityProblem("entryPathRule on '\(id)' requires whenAlsoParamPresent whenever whenAlsoParamEquals is set.")
+            }
+        }
+        if !ignoredRefusalPaths.isEmpty {
+            guard safety == .read, ignoredRefusalPaths.count <= 8 else {
+                throw SiteCapabilityProblem("Only a read on '\(id)' can ignore refusals, from at most 8 path prefixes.")
+            }
+            let entries = [entryPathTemplate].compactMap { $0 } + entryPathRules.map(\.pathTemplate)
+            for prefix in ignoredRefusalPaths {
+                if let problem = CapabilityRefusalPaths.problem(
+                    prefix, tapUrlSubstrings: rung1?.tapUrlSubstrings ?? [], entryPathTemplates: entries
+                ) {
+                    throw SiteCapabilityProblem("Ignored refusal path '\(prefix)' on '\(id)' \(problem).")
+                }
             }
         }
         if let subjectProbe {
@@ -2012,6 +2055,9 @@ public protocol SiteCapabilityHostDriver: Sendable {
     /// Closes a temporary tab previously opened by `acquireTab`.
     func releaseTemporaryTab(tabId: String) async
 
+    /// Applies `CapabilityManifest.ignoredRefusalPaths` to this operation's page traffic.
+    func ignoreRefusals(pathPrefixes: [String]) async
+
     /// Probes current document origin, signed-out state, and active viewer subject/handle.
     func probeSubject(
         tabId: String,
@@ -2085,4 +2131,8 @@ public protocol SiteCapabilityHostDriver: Sendable {
         tabId: String,
         message: String
     ) async throws -> String
+}
+
+public extension SiteCapabilityHostDriver {
+    func ignoreRefusals(pathPrefixes: [String]) async {}
 }

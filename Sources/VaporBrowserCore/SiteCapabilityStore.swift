@@ -651,6 +651,7 @@ public actor SiteCapabilityStore {
             recover: request.recover, nowMs: nowMs
         ) { return prior }
 
+        await driver.ignoreRefusals(pathPrefixes: manifest.ignoredRefusalPaths)
         // Settle the receipt before releasing the permit. A simultaneous recovery
         // must never replace an observed failure with an interruption.
         do {

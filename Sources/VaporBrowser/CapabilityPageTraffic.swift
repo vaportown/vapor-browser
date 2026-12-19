@@ -17,6 +17,8 @@ final class CapabilityPageTraffic {
     private var collecting: ((NetworkTapExchange) -> Bool)?
     /// Responses kept by `collecting`, oldest first, within the tap's own limits.
     private(set) var collected: [NetworkTapExchange] = []
+    /// Same-origin path prefixes whose 401 and 403 responses never stop the operation.
+    var ignoredRefusalPaths: [String] = []
 
     /// Reconsider the initial page load when the operation declares its API
     /// endpoints. The same check then runs between every step and every scroll.
@@ -71,6 +73,7 @@ final class CapabilityPageTraffic {
             let relevant = matches?(item) == true || (firstActionSequence.map { item.sequence >= $0 } == true
                 && (try? LearnedWorkflow.origin(of: URL(string: item.url))) == origin)
             guard relevant || item.status == 429 || item.retryAfterMs != nil,
+                  !ignoresRefusal(item),
                   let stop = CapabilityHTTPStop.response(item) else { continue }
             refusals.append(stop)
             rejectedThrough = item.sequence
@@ -82,6 +85,15 @@ final class CapabilityPageTraffic {
             collected.removeAll { $0.sequence <= last }
             throw stop
         }
+    }
+
+    // A manifest can name a page service that refuses every request in this browser.
+    // Its refusals never stop the read, unless they carry a delay or come from the read's own endpoints.
+    private func ignoresRefusal(_ item: NetworkTapExchange) -> Bool {
+        CapabilityRefusalPaths.ignores(
+            status: item.status, retryAfterMs: item.retryAfterMs, url: item.url, operationOrigin: origin ?? "",
+            matchesOperation: matches?(item) == true, prefixes: ignoredRefusalPaths
+        )
     }
 
     // Keep the first responses: a list read needs its first page more than its last.

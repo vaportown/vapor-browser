@@ -216,6 +216,12 @@ public enum BuiltInCapabilities {
     public static var whatsappDmThreadReadV1: CapabilityPackage { requirePackage("whatsapp.dm.thread.read@1") }
     public static var whatsappDmSendV1: CapabilityPackage { requirePackage("whatsapp.dm.send@1") }
 
+    public static var tiktokFeedReadV1: CapabilityPackage { requirePackage("tiktok.feed.read@1") }
+    public static var tiktokPostReadV1: CapabilityPackage { requirePackage("tiktok.post.read@1") }
+    public static var tiktokProfileReadV1: CapabilityPackage { requirePackage("tiktok.profile.read@1") }
+    public static var tiktokSearchReadV1: CapabilityPackage { requirePackage("tiktok.search.read@1") }
+    public static var tiktokNotificationsReadV1: CapabilityPackage { requirePackage("tiktok.notifications.read@1") }
+
     static func starter(id: String) -> CapabilityPackage? {
         starters.byId[id]?.load()
     }

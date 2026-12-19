@@ -1,0 +1,822 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "comments": [
+        {
+          "author": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "byCreator": false,
+          "createdText": "2d ago",
+          "id": null,
+          "likes": 1200,
+          "pinned": false,
+          "replyCount": 4,
+          "text": "That crumb is perfect"
+        },
+        {
+          "author": {
+            "displayName": "Ada Baker",
+            "handle": "ada.bakes",
+            "url": "https://www.tiktok.com/@ada.bakes"
+          },
+          "byCreator": true,
+          "createdText": "1d ago",
+          "id": null,
+          "likes": 8,
+          "pinned": true,
+          "replyCount": 0,
+          "text": "Thank you, recipe in bio"
+        }
+      ],
+      "commentsShown": true,
+      "post": {
+        "author": {
+          "displayName": "Ada Baker",
+          "handle": "ada.bakes",
+          "id": "7000000000000000001",
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "url": "https://www.tiktok.com/@ada.bakes",
+          "verified": false
+        },
+        "createdAt": "2026-12-11T14:40:00.000Z",
+        "hashtags": [
+          "sourdough"
+        ],
+        "id": "7300000000000000001",
+        "isAd": false,
+        "isPinned": false,
+        "media": {
+          "durationSec": 42,
+          "imageCount": null,
+          "type": "video"
+        },
+        "metrics": {
+          "comments": 7,
+          "likes": 85,
+          "plays": 1200,
+          "reposts": 0,
+          "saves": 9,
+          "shares": 3
+        },
+        "music": {
+          "author": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "text": "Crumb shot after a 72% hydration bake #sourdough",
+        "url": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001"
+      }
+    },
+    "mode": "project_dom",
+    "name": "video_with_comments",
+    "params": {
+      "handle": "ada.bakes",
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "authorName": "Grace Cook",
+          "authorPath": "/@grace_cooks",
+          "byCreator": false,
+          "likes": "1.2K",
+          "pinned": false,
+          "replies": "4",
+          "text": "That crumb is perfect",
+          "time": "2d ago"
+        },
+        {
+          "authorName": "Ada Baker",
+          "authorPath": "/@ada.bakes",
+          "byCreator": true,
+          "likes": "8",
+          "pinned": true,
+          "replies": "",
+          "text": "Thank you, recipe in bio",
+          "time": "1d ago"
+        }
+      ],
+      "commentsShown": true,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "comments": [
+        {
+          "author": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "byCreator": false,
+          "createdText": "2d ago",
+          "id": null,
+          "likes": 1200,
+          "pinned": false,
+          "replyCount": 4,
+          "text": "That crumb is perfect"
+        }
+      ],
+      "commentsShown": true,
+      "post": {
+        "author": {
+          "displayName": "Ada Baker",
+          "handle": "ada.bakes",
+          "id": "7000000000000000001",
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "url": "https://www.tiktok.com/@ada.bakes",
+          "verified": false
+        },
+        "createdAt": "2026-12-11T14:40:00.000Z",
+        "hashtags": [
+          "sourdough"
+        ],
+        "id": "7300000000000000003",
+        "isAd": false,
+        "isPinned": false,
+        "media": {
+          "durationSec": null,
+          "imageCount": 3,
+          "type": "photo"
+        },
+        "metrics": {
+          "comments": 7,
+          "likes": 85,
+          "plays": 1200,
+          "reposts": 0,
+          "saves": 9,
+          "shares": 3
+        },
+        "music": {
+          "author": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "text": "Three loaves, three scorings",
+        "url": "https://www.tiktok.com/@ada.bakes/photo/7300000000000000003"
+      }
+    },
+    "mode": "project_dom",
+    "name": "photo_post_by_id_only",
+    "params": {
+      "maxComments": 1,
+      "videoId": "7300000000000000003"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "authorName": "Grace Cook",
+          "authorPath": "/@grace_cooks",
+          "byCreator": false,
+          "likes": "1.2K",
+          "pinned": false,
+          "replies": "4",
+          "text": "That crumb is perfect",
+          "time": "2d ago"
+        },
+        {
+          "authorName": "Ada Baker",
+          "authorPath": "/@ada.bakes",
+          "byCreator": true,
+          "likes": "8",
+          "pinned": true,
+          "replies": "",
+          "text": "Thank you, recipe in bio",
+          "time": "1d ago"
+        }
+      ],
+      "commentsShown": true,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Three loaves, three scorings",
+        "id": "7300000000000000003",
+        "imagePost": {
+          "images": [
+            {},
+            {},
+            {}
+          ]
+        },
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 0
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/photo/7300000000000000003",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "comments": [],
+      "commentsShown": false,
+      "post": {
+        "author": {
+          "displayName": "Ada Baker",
+          "handle": "ada.bakes",
+          "id": "7000000000000000001",
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "url": "https://www.tiktok.com/@ada.bakes",
+          "verified": false
+        },
+        "createdAt": "2026-12-11T14:40:00.000Z",
+        "hashtags": [
+          "sourdough"
+        ],
+        "id": "7300000000000000001",
+        "isAd": false,
+        "isPinned": false,
+        "media": {
+          "durationSec": 42,
+          "imageCount": null,
+          "type": "video"
+        },
+        "metrics": {
+          "comments": 7,
+          "likes": 85,
+          "plays": 1200,
+          "reposts": 0,
+          "saves": 9,
+          "shares": 3
+        },
+        "music": {
+          "author": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "text": "Crumb shot after a 72% hydration bake #sourdough",
+        "url": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001"
+      }
+    },
+    "mode": "project_dom",
+    "name": "video_without_comments",
+    "params": {
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "removed_video",
+    "params": {
+      "videoId": "7300000000000000009"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": null,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000009",
+      "statusCode": 10204
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok drew a comment in an unknown format."
+    },
+    "mode": "project_dom",
+    "name": "comment_drift",
+    "params": {
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [
+        {
+          "changed": true
+        }
+      ],
+      "commentsShown": true,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok described this video in an unknown format."
+    },
+    "mode": "project_dom",
+    "name": "item_drift",
+    "params": {
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "changed": true
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested TikTok video."
+    },
+    "mode": "project_dom",
+    "name": "other_video_page",
+    "params": {
+      "videoId": "7300000000000000002"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The page describes a different TikTok video."
+    },
+    "mode": "project_dom",
+    "name": "stale_page_data",
+    "params": {
+      "videoId": "7300000000000000002"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@grace_cooks/video/7300000000000000002",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The TikTok video belongs to a different account."
+    },
+    "mode": "project_dom",
+    "name": "other_author",
+    "params": {
+      "handle": "grace_cooks",
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://www.tiktok.com",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use the TikTok page."
+    },
+    "mode": "project_dom",
+    "name": "other_origin",
+    "params": {
+      "videoId": "7300000000000000001"
+    },
+    "rawPayload": {
+      "comments": [],
+      "commentsShown": false,
+      "item": {
+        "author": {
+          "id": "7000000000000000001",
+          "nickname": "Ada Baker",
+          "privateAccount": false,
+          "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+          "secret": "[REDACTED]",
+          "signature": "Bakes bread on weekends.",
+          "uniqueId": "ada.bakes",
+          "verified": false
+        },
+        "authorStatsV2": {
+          "followerCount": "15300",
+          "followingCount": "42",
+          "friendCount": "12",
+          "heartCount": "250000",
+          "videoCount": "87"
+        },
+        "createTime": 1797000000,
+        "desc": "Crumb shot after a 72% hydration bake #sourdough",
+        "id": "7300000000000000001",
+        "isAd": false,
+        "music": {
+          "authorName": "Ada Baker",
+          "id": "7100000000000000001",
+          "original": true,
+          "title": "original sound"
+        },
+        "stats": {
+          "collectCount": 9,
+          "commentCount": 7,
+          "diggCount": 85,
+          "playCount": 1200,
+          "shareCount": 3
+        },
+        "statsV2": {
+          "collectCount": "9",
+          "commentCount": "7",
+          "diggCount": "85",
+          "playCount": "1200",
+          "repostCount": "0",
+          "shareCount": "3"
+        },
+        "textExtra": [
+          {
+            "hashtagName": "sourdough"
+          }
+        ],
+        "video": {
+          "duration": 42
+        }
+      },
+      "origin": "https://example.org",
+      "pathname": "/@ada.bakes/video/7300000000000000001",
+      "statusCode": 0
+    }
+  }
+]

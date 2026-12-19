@@ -1,0 +1,76 @@
+{
+  "allowedOrigins": [
+    "https://www.tiktok.com"
+  ],
+  "archetype": "social.feed.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/following",
+      "whenParamEquals": "following",
+      "whenParamPresent": "feed"
+    }
+  ],
+  "entryPathTemplate": "/foryou",
+  "id": "tiktok.feed.read@1",
+  "parameters": [
+    {
+      "allowedValues": [
+        "foryou",
+        "following"
+      ],
+      "defaultValue": "foryou",
+      "name": "feed",
+      "required": false,
+      "summary": "Feed to read: foryou or following (needs sign-in).",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum posts to return, from 1 to 50.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "tapBodySubstrings": [
+      "\"itemList\":"
+    ],
+    "tapPreSteps": [
+      {
+        "kind": "wait_for",
+        "locator": {
+          "cssSelector": "article[data-e2e=\"recommend-list-item-container\"], [data-e2e=\"top-login-button\"]",
+          "matchIndex": "0"
+        },
+        "settleMs": 800,
+        "timeoutMs": 10000
+      }
+    ],
+    "tapUrlSubstrings": [
+      "/api/recommend/item_list/",
+      "/api/preload/item_list/",
+      "/api/following/item_list/"
+    ],
+    "tapWaitMs": 8000
+  },
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname.replace(/\\/+$/, '') || '/' };\nconst ssr = (() => {\n  try {\n    const el = document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__');\n    const data = el ? JSON.parse(el.textContent) : null;\n    return data && data.__DEFAULT_SCOPE__ && typeof data.__DEFAULT_SCOPE__ === 'object' ? data.__DEFAULT_SCOPE__ : null;\n  } catch (_) { return null; }\n})();\nconst signedIn = document.querySelector('a[data-e2e=\"nav-profile\"][href^=\"/@\"]') ? true\n  : (document.querySelector('[data-e2e=\"top-login-button\"]') ? false : null);\nconst clean = (value, limit = 2200) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit);\nconst pathOf = href => {\n  try {\n    const url = new URL(href, location.href);\n    return url.origin === location.origin && url.pathname.length <= 160 ? url.pathname : null;\n  } catch (_) { return null; }\n};\nconst slimAuthor = a => a && typeof a === 'object' ? {\n  id: a.id, uniqueId: a.uniqueId, nickname: a.nickname, secUid: a.secUid, verified: a.verified,\n  privateAccount: a.privateAccount, signature: a.signature\n} : null;\nconst slim = it => it && typeof it === 'object' ? {\n  id: it.id, desc: it.desc, createTime: it.createTime, isAd: it.isAd, isPinnedItem: it.isPinnedItem,\n  author: slimAuthor(it.author), stats: it.stats, statsV2: it.statsV2,\n  music: it.music && { id: it.music.id, title: it.music.title, authorName: it.music.authorName, original: it.music.original },\n  video: it.video && { duration: it.video.duration },\n  imagePost: it.imagePost && Array.isArray(it.imagePost.images) ? { images: it.imagePost.images.map(() => 0) } : undefined,\n  textExtra: Array.isArray(it.textExtra) ? it.textExtra.slice(0, 60).map(t => ({ hashtagName: t && t.hashtagName })) : []\n} : null;\nconst updated = ssr && ssr['webapp.updated-items'];\nconst preloaded = (scope.pathname === '/' || scope.pathname === '/foryou') && Array.isArray(updated)\n  ? updated.slice(0, 30).map(slim) : [];\nconst posts = [];\nfor (const art of Array.from(document.querySelectorAll('article[data-e2e=\"recommend-list-item-container\"]')).slice(0, 60)) {\n  const desc = art.querySelector('[data-e2e=\"video-desc\"]');\n  const by = art.querySelector('a[data-e2e=\"video-author-avatar\"][href^=\"/@\"]') || art.querySelector('a[href^=\"/@\"]');\n  const link = art.querySelector('a[href*=\"/video/\"], a[href*=\"/photo/\"]');\n  const wrapper = art.querySelector('[id^=\"xgwrapper-\"]');\n  const handle = by ? (pathOf(by.href) || '').replace(/^\\/@/, '').split('/')[0] : '';\n  const path = link ? pathOf(link.href) : (wrapper && handle ? '/@' + handle + '/video/' + wrapper.id.split('-').pop() : null);\n  if (!desc || !path) continue;\n  const name = art.querySelector('[data-e2e=\"video-author-nickname\"], [data-e2e=\"video-author-uniqueid\"]');\n  posts.push({ path, text: clean(desc.innerText), authorName: name ? clean(name.innerText, 100) : '' });\n}\nreturn { ...scope, signedIn, preloaded, posts };\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "article[data-e2e=\"recommend-list-item-container\"], [data-e2e=\"top-login-button\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 800,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[data-e2e=\"nav-profile\"][href^=\"/@\"]"
+  },
+  "summary": "Read the TikTok For You or Following feed through a passive tap of the feed responses, with the preloaded page data as a fallback. Opening the feed plays videos, which TikTok counts as views."
+}
