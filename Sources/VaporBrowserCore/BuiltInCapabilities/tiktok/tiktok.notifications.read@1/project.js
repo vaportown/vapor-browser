@@ -195,6 +195,8 @@ function cards(list, seen, out) {
 // Notice groups confirmed in the web app. Other tabs read the drawn list.
 const GROUPS = { followers: 7 };
 const TABS = ["all", "likes", "comments", "mentions", "followers"];
+// A filtered tab can still show the All list for a moment after the click. Each row must be of the tab's kind.
+const KINDS = { likes: "like", comments: "comment", mentions: "mention", followers: "follow" };
 
 function follower(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -289,6 +291,7 @@ export function transform({ mode, params = {}, payload } = {}) {
     for (const raw of page.rows) {
       const notice = row(raw);
       if (!notice) return fail("TikTok drew a notification in an unknown format.");
+      if (KINDS[tab] && notice.kind !== KINDS[tab]) return fail("Wait for the TikTok " + tab + " tab to replace the list.");
       out.push(notice);
     }
     if (!out.length && page.empty !== true) return fail("Wait for TikTok Activity to load.");

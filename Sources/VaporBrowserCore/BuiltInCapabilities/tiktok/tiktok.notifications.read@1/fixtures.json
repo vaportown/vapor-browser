@@ -422,5 +422,83 @@
       "selectedTab": "all",
       "signedIn": true
     }
+  },
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": null,
+      "items": [
+        {
+          "actor": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": null,
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "createdAt": null,
+          "createdText": "2d ago",
+          "id": null,
+          "isRead": null,
+          "kind": "like",
+          "postUrl": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001",
+          "text": "liked your video."
+        }
+      ],
+      "tab": "likes"
+    },
+    "mode": "project_dom",
+    "name": "likes_tab_rows",
+    "params": {
+      "tab": "likes"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "liked your video. · 2d ago",
+          "postPath": "/@ada.bakes/video/7300000000000000001"
+        }
+      ],
+      "selectedTab": "likes",
+      "signedIn": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for the TikTok likes tab to replace the list."
+    },
+    "mode": "project_dom",
+    "name": "all_rows_under_likes_tab",
+    "params": {
+      "tab": "likes"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "liked your video. · 2d ago",
+          "postPath": "/@ada.bakes/video/7300000000000000001"
+        },
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "started following you. · 9-26",
+          "postPath": null
+        }
+      ],
+      "selectedTab": "likes",
+      "signedIn": true
+    }
   }
 ]

@@ -90,11 +90,10 @@ final class CapabilityPageTraffic {
     // A manifest can name a page service that refuses every request in this browser.
     // Its refusals never stop the read, unless they carry a delay or come from the read's own endpoints.
     private func ignoresRefusal(_ item: NetworkTapExchange) -> Bool {
-        guard !ignoredRefusalPaths.isEmpty, item.status == 401 || item.status == 403, item.retryAfterMs == nil,
-              matches?(item) != true, let url = URL(string: item.url),
-              let itemOrigin = try? LearnedWorkflow.origin(of: url), itemOrigin == origin else { return false }
-        let path = url.path.isEmpty ? "/" : url.path
-        return ignoredRefusalPaths.contains { path.hasPrefix($0) }
+        CapabilityRefusalPaths.ignores(
+            status: item.status, retryAfterMs: item.retryAfterMs, url: item.url, operationOrigin: origin ?? "",
+            matchesOperation: matches?(item) == true, prefixes: ignoredRefusalPaths
+        )
     }
 
     // Keep the first responses: a list read needs its first page more than its last.

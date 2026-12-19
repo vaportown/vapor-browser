@@ -975,10 +975,12 @@ public struct CapabilityManifest: Codable, Equatable, Sendable {
             guard safety == .read, ignoredRefusalPaths.count <= 8 else {
                 throw SiteCapabilityProblem("Only a read on '\(id)' can ignore refusals, from at most 8 path prefixes.")
             }
+            let entries = [entryPathTemplate].compactMap { $0 } + entryPathRules.map(\.pathTemplate)
             for prefix in ignoredRefusalPaths {
-                guard prefix.utf8.count <= 128, prefix.count > 1, prefix.hasPrefix("/"), !prefix.hasPrefix("//"),
-                      prefix.range(of: #"^/[A-Za-z0-9._~/-]+\z"#, options: .regularExpression) != nil else {
-                    throw SiteCapabilityProblem("Ignored refusal path '\(prefix)' on '\(id)' must be a path prefix of up to 128 bytes starting with '/'.")
+                if let problem = CapabilityRefusalPaths.problem(
+                    prefix, tapUrlSubstrings: rung1?.tapUrlSubstrings ?? [], entryPathTemplates: entries
+                ) {
+                    throw SiteCapabilityProblem("Ignored refusal path '\(prefix)' on '\(id)' \(problem).")
                 }
             }
         }
