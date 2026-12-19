@@ -797,9 +797,11 @@ public actor SiteCapabilityStore {
                 }
 
                 // Rung 1a: Passive `NetworkTap` JSON projection
+                // A signed-in page can answer from a host the tap does not read.
                 if CapabilityRung.networkTap.rank <= ceiling.rank,
                    let rung1 = manifest.rung1,
-                   !rung1.tapUrlSubstrings.isEmpty
+                   !rung1.tapUrlSubstrings.isEmpty,
+                   !(rung1.tapSignedOutOnly && (snapshot.handle != nil || snapshot.subject != nil))
                 {
                     let allowedRung1Origins = Self.allowedRung1Origins(
                         observedOrigin: observedOrigin,
@@ -812,6 +814,7 @@ public actor SiteCapabilityStore {
                             tabId: tabId,
                             allowedOrigins: allowedRung1Origins,
                             urlSubstrings: rung1.tapUrlSubstrings,
+                            bodySubstrings: rung1.tapBodySubstrings,
                             scrollPages: scrollPages,
                             waitMs: rung1.tapWaitMs,
                             preSteps: rung1.tapPreSteps,

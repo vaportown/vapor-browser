@@ -18,7 +18,7 @@ extension WebKitEngine {
         try await scroll(request: request, expectedOrigin: nil)
     }
 
-    func scroll(request: ScrollRequest, expectedOrigin: String?) async throws -> ScrollResult {
+    func scroll(request: ScrollRequest, expectedOrigin: String?, appearVisible: Bool = false) async throws -> ScrollResult {
         let req = try request.validated()
         return try await withBusyTab(tabId: req.tabId) { tab in
             let rawResult = try await tab.webView.callAsyncJavaScript(
@@ -32,6 +32,7 @@ extension WebKitEngine {
                     "selector": req.selector ?? "",
                     "countSelector": req.countSelector ?? "",
                     "settleMs": req.settleMs,
+                    "appearVisible": appearVisible,
                 ],
                 in: nil,
                 contentWorld: .page
@@ -67,6 +68,14 @@ extension WebKitEngine {
       }
       if (!containerEl) {
         return JSON.stringify({ ok: false, error: "Scroll selector '" + selector + "' did not match any element." });
+      }
+      // A selector can name a list whose scrolling box is inside it.
+      if (containerEl.scrollHeight <= containerEl.clientHeight) {
+        const inner = Array.from(containerEl.querySelectorAll('*')).slice(0, 2000).find((el) => {
+          const overflow = getComputedStyle(el).overflowY;
+          return (overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight;
+        });
+        if (inner) containerEl = inner;
       }
     }
     if (typeof countSelector === 'string' && countSelector.length > 0) {
@@ -166,7 +175,16 @@ extension WebKitEngine {
       return { scrollY, scrollHeight, innerHeight, atBottom };
     };
 
+    // Some lists load more only while the page is visible. For the length of this
+    // scroll, a hidden page reports itself visible, then the browser's value returns.
+    const presentVisible = appearVisible === true && document.visibilityState === 'hidden' &&
+      !Object.getOwnPropertyDescriptor(document, 'hidden') &&
+      !Object.getOwnPropertyDescriptor(document, 'visibilityState');
     try {
+      if (presentVisible) {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      }
       const sign = direction === 'up' ? -1 : 1;
       let stepsCompleted = 0;
       let consecutiveBoundaryStalls = 0;
@@ -234,6 +252,10 @@ extension WebKitEngine {
         }
       });
     } finally {
+      if (presentVisible) {
+        delete document.hidden;
+        delete document.visibilityState;
+      }
       window.requestAnimationFrame = origRAF;
       window.cancelAnimationFrame = origCAF;
     }

@@ -5445,6 +5445,54 @@ final class SiteCapabilityTests: XCTestCase {
         }
     }
 
+    func testScrollToItemsAndTapBodyRulesValidate() throws {
+        func manifest(steps: [CapabilityUIStep] = [], rung1: Rung1Spec? = nil) -> CapabilityManifest {
+            CapabilityManifest(
+                id: try! CapabilityId(validating: "demo.scroll.items@1"),
+                summary: "Validate scroll-to-items rules.",
+                allowedOrigins: ["https://example.com"],
+                entryPathTemplate: "/",
+                safety: .read,
+                parameters: [
+                    CapabilityParamSpec(name: "maxItems", type: .integer, required: false, summary: "Rows"),
+                    CapabilityParamSpec(name: "tab", type: .string, required: false, summary: "Tab"),
+                ],
+                rung1: rung1,
+                rung2Steps: steps
+            )
+        }
+        let list = SemanticLocator(cssSelector: "nav")
+        XCTAssertNoThrow(try manifest(steps: [CapabilityUIStep(
+            kind: .scroll, locator: list, paramName: "maxItems", itemsPerScroll: 5, itemsOnLoad: 15, appearVisible: true
+        )]).validate())
+        XCTAssertNoThrow(try manifest(rung1: Rung1Spec(
+            tapUrlSubstrings: ["/api"], tapPreSteps: [CapabilityUIStep(kind: .scroll, appearVisible: true)],
+            tapBodySubstrings: ["\"data\""], tapSignedOutOnly: true
+        )).validate())
+        let rejected: [[CapabilityUIStep]] = [
+            [CapabilityUIStep(kind: .click, locator: list, appearVisible: true)],
+            [CapabilityUIStep(kind: .scroll, paramName: "maxItems", itemsOnLoad: 5)],
+            [CapabilityUIStep(kind: .scroll, itemsPerScroll: 5)],
+            [CapabilityUIStep(kind: .scroll, paramName: "tab", itemsPerScroll: 5)],
+            [CapabilityUIStep(kind: .scroll, paramName: "maxItems", itemsPerScroll: 0)],
+            [CapabilityUIStep(kind: .scroll, paramName: "maxItems", itemsPerScroll: 5, itemsOnLoad: 1_001)],
+        ]
+        for steps in rejected {
+            XCTAssertThrowsError(try manifest(steps: steps).validate(), "\(steps)")
+        }
+        XCTAssertThrowsError(try manifest(rung1: Rung1Spec(warmFetchEnabled: true, tapBodySubstrings: ["x"])).validate())
+        XCTAssertThrowsError(try manifest(rung1: Rung1Spec(
+            tapUrlSubstrings: ["/api"], tapBodySubstrings: Array(repeating: "x", count: 9)
+        )).validate())
+
+        // Unset newer keys stay out of the encoding, so other packages keep their digests.
+        let plain = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Rung1Spec(tapUrlSubstrings: ["/api"])))
+        XCTAssertNil((plain as? [String: Any])?["tapBodySubstrings"])
+        XCTAssertNil((plain as? [String: Any])?["tapSignedOutOnly"])
+        let set = Rung1Spec(tapUrlSubstrings: ["/api"], tapBodySubstrings: ["x"], tapSignedOutOnly: true)
+        XCTAssertEqual(try JSONDecoder().decode(Rung1Spec.self, from: JSONEncoder().encode(set)), set)
+    }
+
     func testBlueskySocialSuiteEdgeCasesAndReadbackInvariants() throws {
         let feedCap = BuiltInCapabilities.blueskyFeedReadV1
         let postCap = BuiltInCapabilities.blueskyPostReadV1
@@ -6154,6 +6202,7 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         tabId: String,
         allowedOrigins: Set<String>,
         urlSubstrings: [String],
+        bodySubstrings: [String],
         scrollPages: Int,
         waitMs: Int,
         preSteps: [CapabilityUIStep],
