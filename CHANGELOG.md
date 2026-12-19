@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.19
+
+- A `checked_click` or `checked_fill` scope can cross open shadow roots with `>>>`, for example `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last must match a host with an open shadow root, and the selector must resolve to exactly one displayed scope before the target check runs. A package fails validation if a locator's `cssSelector` contains `>>>`, which never matched, or if a `>>>` in `scopeSelector` lacks a selector on either side.
+
 ## 0.13.18
 
 - `presence` classifies video with the same rule as vapord. Assertions from the Vapor app, and any assertion labelled "Vapor Keep ..." or "... while Vapor is open", are keep-awake, whichever process holds them. vapord, the vapor CLI, and agy count as agents, so assertions from them and their children are not video. A browser's "Video Wake Lock" still counts.

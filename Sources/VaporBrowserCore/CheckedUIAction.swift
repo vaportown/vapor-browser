@@ -4,12 +4,17 @@
 /// Resolve, check, and act in a single WebKit call. A prior wait or preflight
 /// cannot authorize a replacement control. The locator and input travel as
 /// arguments, separate from the package's isolated-world predicate.
+///
+/// A scope selector may cross open shadow roots with `>>>`, as in
+/// `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last
+/// must match a host with an open shadow root, and the whole selector must
+/// still resolve to exactly one displayed scope.
 public enum CheckedUIAction {
     public static func program(for step: CapabilityUIStep) throws -> String {
         guard step.kind == .checkedClick || step.kind == .checkedFill, let check = step.targetCheckJS else {
             throw SiteCapabilityProblem("A checked action requires a target check.")
         }
-        return #"""
+        return ShadowSelectorScript.splitTopLevel + #"""
         const filling = \#(step.kind == .checkedFill ? "true" : "false");
         const locator = JSON.parse(locatorJSON);
         const parentOf = el => el.parentElement || el.getRootNode().host;
@@ -61,9 +66,26 @@ public enum CheckedUIAction {
           return value !== null && normalize(value) === normalize(text);
         };
         const nameOf = el => (el.getAttribute('aria-label') || el.innerText || el.value || '').trim().replace(/\s+/g, ' ');
+        // Search each part inside the open shadow roots of the previous part's
+        // matches. A closed or missing shadow root ends that path.
+        const queryScopes = selector => {
+          if (!selector.includes('>>>')) return Array.from(document.querySelectorAll(selector));
+          const found = new Set();
+          for (const branch of splitTopLevel(selector, ',')) {
+            const parts = splitTopLevel(branch, '>>>');
+            if (parts.length === 0) return [];
+            let roots = [document];
+            parts.forEach((part, index) => {
+              const matches = roots.flatMap(root => Array.from(root.querySelectorAll(part)));
+              roots = index < parts.length - 1 ? matches.map(el => el.shadowRoot).filter(Boolean) : matches;
+            });
+            for (const el of roots) found.add(el);
+          }
+          return Array.from(found);
+        };
         const lookup = () => {
           if (location.origin !== expectedOrigin || !locator.scopeSelector) return null;
-          const scopes = Array.from(document.querySelectorAll(locator.scopeSelector)).filter(displayed);
+          const scopes = queryScopes(locator.scopeSelector).filter(displayed);
           if (scopes.length !== 1) return null;
           const scope = scopes[0];
           const controls = [];

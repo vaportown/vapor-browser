@@ -53,7 +53,8 @@ final class RedditCapabilityTests: XCTestCase {
                 XCTAssertFalse(try XCTUnwrap(step.targetCheckJS, id).isEmpty)
                 XCTAssertNil(step.locator?.matchIndex, id)
                 let locator = try XCTUnwrap(step.locator, id)
-                // Only scopeSelector can traverse an open shadow root in the WebKit driver.
+                // A cssSelector never crosses a shadow root. Only scopeSelector
+                // crosses open shadow roots, one `>>>` per root.
                 XCTAssertFalse(locator.cssSelector?.contains(">>>") == true, id)
                 XCTAssertTrue(locator.scopeSelector?.contains("{{viewerId}}") == true, id)
                 for key in ["handle", "subreddit", "postId"] where manifest.parameters.contains(where: { $0.name == key }) {
@@ -86,6 +87,20 @@ final class RedditCapabilityTests: XCTestCase {
             SemanticLocator(role: "button", scopeSelector: "main"),
         ] {
             XCTAssertThrowsError(try validate(.init(kind: .checkedClick, locator: invalid, targetCheckJS: "return true")))
+        }
+        try validate(.init(kind: .checkedClick, locator: SemanticLocator(
+            cssSelector: "button", scopeSelector: "rs-app >>> rs-room[room=\"a\"] >>> rs-message-composer, main"
+        ), targetCheckJS: "return true"))
+        for scope in [">>> main", "main >>>", "main >>> >>> form", "main >>>, form", "form, >>> main"] {
+            XCTAssertThrowsError(try validate(.init(
+                kind: .checkedClick, locator: SemanticLocator(cssSelector: "button", scopeSelector: scope), targetCheckJS: "return true"
+            )), scope)
+        }
+        for kind in [CapabilityUIStep.Kind.checkedClick, .click, .waitFor] {
+            XCTAssertThrowsError(try validate(.init(
+                kind: kind, locator: SemanticLocator(cssSelector: "rs-app >>> button", scopeSelector: "main"),
+                targetCheckJS: kind == .checkedClick ? "return true" : nil
+            )), kind.rawValue)
         }
         XCTAssertThrowsError(try validate(.init(kind: .click, locator: locator, targetCheckJS: "return true")))
         XCTAssertThrowsError(try validate(.init(kind: .checkedFill, locator: locator, targetCheckJS: "return true")))
