@@ -2,11 +2,17 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.28
+## 0.13.29
 
 - Read TikTok with `tiktok.feed.read@1`, `tiktok.post.read@1`, `tiktok.profile.read@1`, `tiktok.search.read@1`, and `tiktok.notifications.read@1`. Feeds, search, and profile videos come from the responses the page requests. A post and a profile header come from the data TikTok embeds in the page, and comments from the opened comment panel.
 - A read manifest can name same-origin path prefixes of at least two whole segments in `ignoredRefusalPaths`, outside its tapped endpoints and entry paths. A 401 or 403 from those paths no longer stops the read, so TikTok's web messaging service, which refuses every request in Browser, cannot fail a signed-in TikTok read. A 429, a `Retry-After`, or a refusal from the read's own endpoints still stops it.
 - Opening TikTok Activity shows the All tab first and may mark every notification read. Opening a feed or a post likely counts as a view, and a search may be added to TikTok search history. TikTok messages do not load in Browser, so there are no TikTok message reads.
+
+## 0.13.28
+
+- `telegram.dm.send@1` and `whatsapp.dm.send@1` send a direct message after preflight checks and the person's confirmation. Sending opens the chat, which marks its messages read. Preparation refuses a WhatsApp title that two chats share, a Telegram forum or community, and a chat with an unsent draft. Each step checks that the open chat is the confirmed one, and the read-back returns `unknown` for a pending clock or a second copy of the text. If a check stops the send after the text is typed, the read-back returns `absent` and says the text stays in that chat as a draft. The read-back returns `unknown` when a different person is signed in.
+- A capability's `subjectProbe` can read the signed-in person's ID from page storage with `viewerIdStorageKey` and a one-group `viewerIdStoragePattern`.
+- A `checked_click` step with `value: "press"` sends pointer and mouse down and up events before the click, for lists that open a row on mouse down.
 
 ## 0.13.27
 

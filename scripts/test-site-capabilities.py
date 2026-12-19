@@ -3053,7 +3053,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         }, tiktok_ops
         assert all(op["safety"] == "read" for op in tiktok_ops), tiktok_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 20 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 22 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",
