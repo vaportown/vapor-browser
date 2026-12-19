@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import AppKit
+import VaporBrowserCore
 @testable import VaporBrowserUI
 import XCTest
 
@@ -237,6 +238,58 @@ final class WorkflowPromptTests: XCTestCase {
         XCTAssertFalse(closed)
     }
 
+    // A write review waits for the presenter, which reads presence first. Synthetic presence
+    // readings stand in for the probe; the window stays offscreen and never takes focus.
+    func testWriteReviewWaitsForPresenceThenAsksOnWindowShownWithoutFocus() async throws {
+        let parent = window()
+        let prompt = WorkflowPrompt()
+        defer { prompt.cancel(); parent.close() }
+        let policy = PresentationPolicy()
+        func decide(_ facts: PresenceFacts) -> PresentationDecision {
+            policy.decide(PresenceClassifier.classify(facts), now: false, browserIsActive: false, typingWaited: 0)
+        }
+
+        // Screen locked: the presenter holds the window, so the review is never shown and never declined.
+        parent.orderOut(nil)
+        XCTAssertEqual(decide(PresenceFacts(locked: true)), .waitForReturn("screen locked"))
+        let locked = await prompt.reviewWhenShown(
+            in: parent, title: "Confirm write", detail: "Send one message", accept: "Confirm write",
+            timeout: .milliseconds(150), poll: .milliseconds(10), stillWanted: { true },
+            waitingReason: { "waiting for the person to return: screen locked" })
+        XCTAssertEqual(locked, .notShown("waiting for the person to return: screen locked"))
+        XCTAssertNil(parent.attachedSheet)
+
+        // The handoff ends while the window is still held: stop at once.
+        let ended = await prompt.reviewWhenShown(
+            in: parent, title: "Confirm write", detail: "Send one message", accept: "Confirm write",
+            timeout: .seconds(5), poll: .milliseconds(10), stillWanted: { false }, waitingReason: { nil })
+        XCTAssertEqual(ended, .notShown("the review ended before the window was shown"))
+
+        // Video, then a call: the presenter shows the window without focus or behind. The review
+        // attaches to it, so the sheet is on the window when the person looks. The person approves
+        // the first and cancels the second, which is a decline because they saw it.
+        for (facts, choice) in [(PresenceFacts(video: ["IINA"]), "Confirm write"), (PresenceFacts(camera: true), "Cancel")] {
+            parent.orderOut(nil)
+            let review = Task {
+                await prompt.reviewWhenShown(
+                    in: parent, title: "Confirm write", detail: "Send one message", accept: "Confirm write",
+                    timeout: .seconds(5), poll: .milliseconds(10), stillWanted: { true }, waitingReason: { nil })
+            }
+            try await Task.sleep(for: .milliseconds(30))
+            XCTAssertNil(parent.attachedSheet, "No review before the window is shown")
+            switch decide(facts) {
+            case .showWithoutFocus, .showBehind: parent.showOffscreen()
+            case let other: XCTFail("Unexpected decision \(other) for \(facts)")
+            }
+            let dialog = try await sheet(in: parent)
+            XCTAssertTrue(dialog.sheetParent === parent)
+            XCTAssertFalse(parent.isKeyWindow)
+            try button(choice, in: dialog).performClick(nil)
+            let answer = await review.value
+            XCTAssertEqual(answer, choice == "Cancel" ? .declined : .accepted)
+        }
+    }
+
     func testHiddenParentOrUnrenderableReviewIsDeclined() async {
         let parent = window()
         let prompt = WorkflowPrompt()
@@ -253,5 +306,9 @@ final class WorkflowPromptTests: XCTestCase {
             await prompt.ask(in: parent, title: "Review", detail: "Click the button", accept: "Allow")
         }
         XCTAssertFalse(result)
+        // A caller that must tell an unseen review from a decline can.
+        let unseen = await prompt.review(in: parent, title: "Review", detail: "Click the button", accept: "Allow")
+        XCTAssertEqual(unseen, .notShown("the window is not on screen"))
+        XCTAssertNil(parent.attachedSheet)
     }
 }

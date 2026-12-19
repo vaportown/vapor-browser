@@ -57,6 +57,30 @@ final class HandoffPresentationTests: XCTestCase {
         XCTAssertEqual(PresenceVideoFilter.video(assertions, ignoring: [40]) { processes[$0] }, ["IINA", "Music"])
     }
 
+    func testVideoFilterSkipsVaporKeepAwakeAssertionsByName() {
+        // `pmset -g assertions` on a Mac with Vapor's Keep awake and Keep unlocked on and no video playing.
+        let processes: [Int32: PresenceProcess] = [
+            83101: PresenceProcess(name: "Vapor", ppid: 1),
+            82105: PresenceProcess(name: "Google Chrome", ppid: 1),
+            10: PresenceProcess(name: "IINA", ppid: 1),
+        ]
+        let idle = [
+            PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleSystemSleep", name: "Vapor Keep awake"),
+            PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleDisplaySleep", name: "Vapor Keep unlocked"),
+            PresencePowerAssertion(pid: 82105, process: "Google Chrome", type: "NoIdleSleepAssertion",
+                                   name: "WebRTC has active PeerConnections"),
+        ]
+        XCTAssertEqual(PresenceVideoFilter.video(idle) { processes[$0] }, [])
+        XCTAssertNotEqual(PresenceClassifier.classify(PresenceFacts(video: PresenceVideoFilter.video(idle) { processes[$0] })).state,
+                          .video)
+        // A media assertion from the same app, and real playback elsewhere, still count.
+        let playing = idle + [
+            PresencePowerAssertion(pid: 83101, process: "Vapor", type: "PreventUserIdleDisplaySleep", name: "Video Wake Lock"),
+            PresencePowerAssertion(pid: 10, process: "IINA", type: "PreventUserIdleDisplaySleep", name: "IINA playback"),
+        ]
+        XCTAssertEqual(PresenceVideoFilter.video(playing) { processes[$0] }, ["IINA", "Vapor"])
+    }
+
     func testVideoFilterSkipsWebKitHelpersOfThisProcess() {
         // WebKit's media process is a launchd child; macOS holds the app that owns the web view responsible for it.
         let processes: [Int32: PresenceProcess] = [

@@ -903,22 +903,48 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         tabId: String,
         capability: CapabilityId,
         summary: String
-    ) async throws -> Bool {
+    ) async throws -> WriteApprovalAnswer {
         try await engine.withBusyTab(tabId: tabId) { tab in
-            try self.engine.presentWindow(
+            // The presenter reads presence first: it may hold the window while the person is away or
+            // typing, open it behind a call, or show it without focus during video.
+            try await self.engine.presentWindowAfterPresence(
                 for: tab,
                 message: "Review and confirm \(capability.rawValue), then choose Confirm write.",
                 resetDefaultIfNil: true
             )
             defer { tab.handoffSession.returnToAgent() }
-            return await tab.workflowPrompt.ask(
+            let answer = await tab.workflowPrompt.reviewWhenShown(
                 in: tab.window,
                 title: "Confirm \(capability.rawValue)",
                 detail: summary,
-                accept: "Confirm write"
+                accept: "Confirm write",
+                timeout: Self.writeReviewPresentationTimeout,
+                stillWanted: { tab.hasActiveHandoff },
+                waitingReason: { Self.waitingReason(tab.presentation) }
             )
+            switch answer {
+            case .accepted: return .approved
+            case .declined: return .declined
+            case .notShown(let reason):
+                // Drop the queued window so it does not appear later without its review.
+                WindowPresenter.shared.forget(tab)
+                return .notShown(reason)
+            }
         }
     }
+
+    /// Why a write review's window is still hidden, in the words `op confirm` reports.
+    static func waitingReason(_ outcome: PresentationOutcome?) -> String? {
+        guard let outcome else { return nil }
+        switch outcome.mode {
+        case .waitingForReturn: return "waiting for the person to return: \(outcome.reason ?? "away")"
+        case .waitingForTypingPause: return "waiting for a pause: \(outcome.reason ?? "the person is typing")"
+        case .shown, .shownWithoutFocus, .shownBehind: return outcome.reason.map { "the window was hidden after it was shown (\($0))" }
+        }
+    }
+
+    /// How long a write review waits for the presenter to show its window. A plan lives 15 minutes.
+    static let writeReviewPresentationTimeout: Duration = .seconds(300)
 
     public func readbackWriteDom(
         tabId: String,

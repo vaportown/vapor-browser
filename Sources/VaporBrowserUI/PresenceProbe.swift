@@ -212,7 +212,8 @@ private func readAssertions() -> [PresencePowerAssertion]? {
                 process: entry["Process Name"] as? String,
                 type: type,
                 trueType: trueType == type ? nil : trueType,
-                onBehalfOf: (entry["AssertionOnBehalfOfPID"] as? NSNumber)?.int32Value
+                onBehalfOf: (entry["AssertionOnBehalfOfPID"] as? NSNumber)?.int32Value,
+                name: entry["AssertName"] as? String
             ))
         }
     }

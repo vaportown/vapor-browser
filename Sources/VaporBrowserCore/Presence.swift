@@ -190,13 +190,17 @@ public struct PresencePowerAssertion: Equatable, Sendable {
     public var trueType: String?
     /// `AssertionOnBehalfOfPID`: the process a helper, such as a WebKit media process, holds it for.
     public var onBehalfOf: Int32?
+    /// `AssertName`: the reason the owner gave, such as "Vapor Keep unlocked".
+    public var name: String?
 
-    public init(pid: Int32, process: String?, type: String, trueType: String? = nil, onBehalfOf: Int32? = nil) {
+    public init(pid: Int32, process: String?, type: String, trueType: String? = nil, onBehalfOf: Int32? = nil,
+                name: String? = nil) {
         self.pid = pid
         self.process = process
         self.type = type
         self.trueType = trueType
         self.onBehalfOf = onBehalfOf
+        self.name = name
     }
 }
 
@@ -218,6 +222,14 @@ public enum PresenceVideoFilter {
     /// Utilities that keep the display awake on purpose; never a sign of video.
     public static let keepAwakeProcesses: Set<String> = [
         "Amphetamine", "Amphetamine Enhancer", "caffeinate", "KeepingYouAwake", "Lungo", "powerd", "Theine",
+    ]
+
+    /// Assertion names that keep the display awake on purpose, whatever process holds them. Vapor's
+    /// Keep awake and Keep unlocked switches (vapor-mac `KeepAwakeController`) hold
+    /// PreventUserIdleDisplaySleep in the Vapor app itself, which can also play media, so its
+    /// assertions are told apart by name, not by process.
+    public static let keepAwakeNames: Set<String> = [
+        "Vapor Keep awake", "Vapor Keep unlocked", "Keep awake while Vapor is open",
     ]
 
     /// Assertions owned by these processes, or their descendants, come from agents and builds.
@@ -244,6 +256,7 @@ public enum PresenceVideoFilter {
         for raw in assertions {
             guard displaySleepTypes.contains(raw.type) || raw.trueType.map(displaySleepTypes.contains) == true,
                   !ignoredPIDs.contains(raw.pid), !raw.onBehalfOf.map(ignoredPIDs.contains).isTrue else { continue }
+            if let assertionName = raw.name, keepAwakeNames.contains(assertionName) { continue }
             let owner = info(raw.pid)
             // The ignored processes' own WebKit helpers.
             if let responsible = owner?.responsible, responsible != raw.pid, ignoredPIDs.contains(responsible) { continue }

@@ -17,6 +17,16 @@ public actor SiteCapabilityStore {
     /// Write plan validity window in milliseconds (15 minutes).
     static let writePlanTTLMs: UInt64 = 15 * 60 * 1000
 
+    /// What `op confirm` reports when the review window never reached the screen. Nothing was written.
+    static func approvalNotShownMessage(planId: UUID, reason: String) -> String {
+        let id = planId.uuidString
+        let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "approval_not_shown: The review for write plan '\(id)' did not reach the screen"
+            + (why.isEmpty ? "" : " (\(why))")
+            + ". Nothing was written and nothing was declined. The plan stays prepared until it expires."
+            + " Run `vapor-browser op confirm \(id)` again when the person is at the Mac."
+    }
+
     private static let redactedPlaceholder = "[REDACTED]"
     private static let sensitiveNormalizedKeys: Set<String> = [
         "authorization",
@@ -1524,13 +1534,18 @@ public actor SiteCapabilityStore {
             var activeScope = liveScope
             var activePreflightResolved = initialPreflight.resolved
             if request.promptInWindow {
-                let approvedInWindow = try await driver.promptWriteApproval(
+                let answer = try await driver.promptWriteApproval(
                     tabId: tabId,
                     capability: manifest.id,
                     summary: stored.summary
                 )
                 let postPromptNowMs = nowMs ?? clock()
-                if !approvedInWindow {
+                if case .notShown(let reason) = answer {
+                    // The person never saw the review, so it is not a decline. Leave the plan prepared
+                    // and its staged attachments in place so the agent can ask again before it expires.
+                    throw SiteCapabilityProblem(Self.approvalNotShownMessage(planId: planUUID, reason: reason), outcome: .unavailable)
+                }
+                if answer != .approved {
                     deleteStagedAttachments(for: planUUID)
                     return try await historyStore.cancelCapabilityWrite(
                         planId: planUUID,
