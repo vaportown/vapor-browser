@@ -1,0 +1,676 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "story",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Upvote Hacker News story 9900000001 (\u201cExample compiler release notes\u201d) as example_ada"
+    },
+    "mode": "verify_preflight",
+    "name": "upvote_story",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "story",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Remove the upvote from Hacker News story 9900000001 (\u201cExample compiler release notes\u201d) as example_ada"
+    },
+    "mode": "verify_preflight",
+    "name": "unvote_recent_vote",
+    "params": {
+      "action": "unvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "upvoted"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "comment",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Favorite Hacker News comment 9900000101 by example_grace as example_ada"
+    },
+    "mode": "verify_preflight",
+    "name": "favorite_comment",
+    "params": {
+      "action": "favorite",
+      "id": "9900000101"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000101",
+          "kind": "comment",
+          "marker": null,
+          "title": null
+        },
+        "itemParam": "9900000101",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "story",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Unfavorite Hacker News story 9900000001 (\u201cExample compiler release notes\u201d) as example_ada"
+    },
+    "mode": "verify_preflight",
+    "name": "unfavorite_story",
+    "params": {
+      "action": "unfavorite",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "saved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The item already shows this vote state."
+    },
+    "mode": "verify_preflight",
+    "name": "already_upvoted",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "upvoted"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The item already shows this vote state."
+    },
+    "mode": "verify_preflight",
+    "name": "upvoted_earlier",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "locked"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News no longer offers unvote for this item."
+    },
+    "mode": "verify_preflight",
+    "name": "unvote_after_window",
+    "params": {
+      "action": "unvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "locked"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News does not let you vote on your own items."
+    },
+    "mode": "verify_preflight",
+    "name": "own_item",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_ada",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "own"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The item already shows this favorite state."
+    },
+    "mode": "verify_preflight",
+    "name": "already_favorite",
+    "params": {
+      "action": "favorite",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "saved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the item\u2019s current vote and favorite controls before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "favorite_link_changed",
+    "params": {
+      "action": "favorite",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unexpected",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This Hacker News item is flagged. Choose another item."
+    },
+    "mode": "verify_preflight",
+    "name": "flagged_item",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": "[flagged]",
+          "title": null
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "closed"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News item."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_item",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000002",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "signed_out",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": true,
+        "viewerName": "",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "viewer_signals_disagree",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "notice": null,
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "saved": "unsaved",
+        "signedOut": false,
+        "viewerName": "example_ada",
+        "vote": "none"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_bob"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "upvote",
+        "id": "9900000001",
+        "vote": "upvoted"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "upvote_applied",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000001",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "unsaved",
+        "viewerMatches": true,
+        "vote": "upvoted"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unvote",
+        "id": "9900000001",
+        "vote": "none"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "unvote_applied",
+    "params": {
+      "action": "unvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000001",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "unsaved",
+        "viewerMatches": true,
+        "vote": "none"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "favorite",
+        "favorite": "saved",
+        "id": "9900000001"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "favorite_applied",
+    "params": {
+      "action": "favorite",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000001",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "saved",
+        "viewerMatches": true,
+        "vote": "none"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "vote_not_shown",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000001",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "unsaved",
+        "viewerMatches": true,
+        "vote": "none"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "item_page_of_another_session",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000001",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "unsaved",
+        "viewerMatches": false,
+        "vote": "upvoted"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "another_item",
+    "params": {
+      "action": "upvote",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": "9900000002",
+        "itemStatus": 200,
+        "notice": null,
+        "origin": "https://news.ycombinator.com",
+        "saved": "unsaved",
+        "viewerMatches": true,
+        "vote": "upvoted"
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "reason": "blocked"
+      },
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "item_page_limited",
+    "params": {
+      "action": "favorite",
+      "id": "9900000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "itemId": null,
+        "itemStatus": 200,
+        "notice": "blocked",
+        "origin": "https://news.ycombinator.com",
+        "saved": null,
+        "viewerMatches": false,
+        "vote": null
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

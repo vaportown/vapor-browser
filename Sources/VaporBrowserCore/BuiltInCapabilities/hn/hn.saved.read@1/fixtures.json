@@ -1,0 +1,1022 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "inspectedCount": 3,
+      "ok": true,
+      "output": {
+        "availability": "available",
+        "count": 3,
+        "cursor": null,
+        "hasMore": true,
+        "items": [
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-16T06:00:00Z",
+            "domain": "example.com",
+            "id": "9900000001",
+            "link": "https://example.com/9900000001",
+            "metrics": {
+              "comments": 12,
+              "points": 42
+            },
+            "title": "Example compiler release notes",
+            "type": "story",
+            "url": "https://news.ycombinator.com/item?id=9900000001"
+          },
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-16T06:00:00Z",
+            "domain": null,
+            "id": "9900000002",
+            "link": "https://news.ycombinator.com/item?id=9900000002",
+            "metrics": {
+              "comments": 0,
+              "points": 42
+            },
+            "title": "Ask HN: How do you test offline fixtures?",
+            "type": "story",
+            "url": "https://news.ycombinator.com/item?id=9900000002"
+          },
+          {
+            "author": null,
+            "createdAt": "2026-12-16T06:00:00Z",
+            "domain": "example.com",
+            "id": "9900000003",
+            "link": "https://example.com/9900000003",
+            "metrics": {
+              "comments": null,
+              "points": null
+            },
+            "title": "Example Corp is hiring",
+            "type": "story",
+            "url": "https://news.ycombinator.com/item?id=9900000003"
+          }
+        ],
+        "kind": "stories",
+        "list": "favorites",
+        "nextCursor": "p=2",
+        "viewer": "example_ada"
+      }
+    },
+    "mode": "project_dom",
+    "name": "favorite_stories",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "inspectedCount": 2,
+      "ok": true,
+      "output": {
+        "availability": "available",
+        "count": 2,
+        "cursor": null,
+        "hasMore": true,
+        "items": [
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-17T09:00:00Z",
+            "id": "9900000201",
+            "parentId": "9900000001",
+            "status": "visible",
+            "storyId": "9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": "Snapshot the DOM.\n\nThen replay it.",
+            "type": "comment",
+            "url": "https://news.ycombinator.com/item?id=9900000201"
+          },
+          {
+            "author": null,
+            "createdAt": "2026-12-17T09:00:00Z",
+            "id": "9900000202",
+            "parentId": "9900000201",
+            "status": "flagged",
+            "storyId": "9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": null,
+            "type": "comment",
+            "url": "https://news.ycombinator.com/item?id=9900000202"
+          }
+        ],
+        "kind": "comments",
+        "list": "upvoted",
+        "nextCursor": "next=9900000100&time=1.765864800e9",
+        "viewer": "example_ada"
+      }
+    },
+    "mode": "project_dom",
+    "name": "upvoted_comments",
+    "params": {
+      "kind": "comments",
+      "list": "upvoted"
+    },
+    "rawPayload": {
+      "listOp": "upvoted",
+      "listPath": "/upvoted?id=example_ada&comments=t",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "upvoted?id=example_ada&comments=t&next=9900000100&time=1.765864800e9",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-17T09:00:00",
+          "author": "example_grace",
+          "id": "9900000201",
+          "kind": "comment",
+          "marker": null,
+          "parent": "item?id=9900000001",
+          "story": "item?id=9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Snapshot the DOM.\n\nThen replay it."
+        },
+        {
+          "age": "2026-12-17T09:00:00",
+          "author": null,
+          "id": "9900000202",
+          "kind": "comment",
+          "marker": "[flagged]",
+          "parent": "item?id=9900000201",
+          "story": "item?id=9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": null
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "inspectedCount": 2,
+      "ok": true,
+      "output": {
+        "availability": "available",
+        "count": 2,
+        "cursor": "next=9900000100&time=1.765864800e9",
+        "hasMore": false,
+        "items": [
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-17T09:00:00Z",
+            "id": "9900000201",
+            "parentId": "9900000001",
+            "status": "visible",
+            "storyId": "9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": "Snapshot the DOM.\n\nThen replay it.",
+            "type": "comment",
+            "url": "https://news.ycombinator.com/item?id=9900000201"
+          },
+          {
+            "author": null,
+            "createdAt": "2026-12-17T09:00:00Z",
+            "id": "9900000202",
+            "parentId": "9900000201",
+            "status": "flagged",
+            "storyId": "9900000001",
+            "storyTitle": "Example compiler release notes",
+            "text": null,
+            "type": "comment",
+            "url": "https://news.ycombinator.com/item?id=9900000202"
+          }
+        ],
+        "kind": "comments",
+        "list": "upvoted",
+        "nextCursor": null,
+        "viewer": "example_ada"
+      }
+    },
+    "mode": "project_dom",
+    "name": "upvoted_next_page",
+    "params": {
+      "cursor": "next=9900000100&time=1.765864800e9",
+      "kind": "comments",
+      "list": "upvoted"
+    },
+    "rawPayload": {
+      "listOp": "upvoted",
+      "listPath": "/upvoted?id=example_ada&comments=t&next=9900000100&time=1.765864800e9",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": null,
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-17T09:00:00",
+          "author": "example_grace",
+          "id": "9900000201",
+          "kind": "comment",
+          "marker": null,
+          "parent": "item?id=9900000001",
+          "story": "item?id=9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Snapshot the DOM.\n\nThen replay it."
+        },
+        {
+          "age": "2026-12-17T09:00:00",
+          "author": null,
+          "id": "9900000202",
+          "kind": "comment",
+          "marker": "[flagged]",
+          "parent": "item?id=9900000201",
+          "story": "item?id=9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": null
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "inspectedCount": 3,
+      "ok": true,
+      "output": {
+        "availability": "available",
+        "count": 2,
+        "cursor": null,
+        "hasMore": true,
+        "items": [
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-16T06:00:00Z",
+            "domain": "example.com",
+            "id": "9900000001",
+            "link": "https://example.com/9900000001",
+            "metrics": {
+              "comments": 12,
+              "points": 42
+            },
+            "title": "Example compiler release notes",
+            "type": "story",
+            "url": "https://news.ycombinator.com/item?id=9900000001"
+          },
+          {
+            "author": "example_grace",
+            "createdAt": "2026-12-16T06:00:00Z",
+            "domain": null,
+            "id": "9900000002",
+            "link": "https://news.ycombinator.com/item?id=9900000002",
+            "metrics": {
+              "comments": 0,
+              "points": 42
+            },
+            "title": "Ask HN: How do you test offline fixtures?",
+            "type": "story",
+            "url": "https://news.ycombinator.com/item?id=9900000002"
+          }
+        ],
+        "kind": "stories",
+        "list": "favorites",
+        "nextCursor": null,
+        "truncated": true,
+        "viewer": "example_ada"
+      }
+    },
+    "mode": "project_dom",
+    "name": "max_items_cuts_page",
+    "params": {
+      "maxItems": 2
+    },
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": true,
+      "output": {
+        "availability": "available",
+        "count": 0,
+        "cursor": null,
+        "hasMore": false,
+        "items": [],
+        "kind": "stories",
+        "list": "favorites",
+        "nextCursor": null,
+        "viewer": "example_ada"
+      }
+    },
+    "mode": "project_dom",
+    "name": "empty_favorites",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": null,
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "inspectedCount": 0,
+      "ok": true,
+      "output": {
+        "availability": "needs_sign_in"
+      }
+    },
+    "mode": "project_dom",
+    "name": "signed_out",
+    "params": {},
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News story row is missing its ID, title, text, or link."
+    },
+    "mode": "project_dom",
+    "name": "story_row_drift",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "changed": true,
+          "id": "9900000001"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A Hacker News story row is missing its ID, title, text, or link."
+    },
+    "mode": "project_dom",
+    "name": "comment_row_in_story_list",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        },
+        {
+          "age": "2026-12-17T09:00:00",
+          "author": "example_grace",
+          "id": "9900000201",
+          "kind": "comment",
+          "marker": null,
+          "parent": "item?id=9900000001",
+          "story": "item?id=9900000001",
+          "storyTitle": "Example compiler release notes",
+          "text": "Snapshot the DOM.\n\nThen replay it."
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Hacker News to load the list."
+    },
+    "mode": "project_dom",
+    "name": "missing_rows",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested list for the signed-in Hacker News account."
+    },
+    "mode": "project_dom",
+    "name": "other_users_list",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_bob",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The list belongs to a different Hacker News session."
+    },
+    "mode": "project_dom",
+    "name": "session_changed_between_pages",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_bob",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Hacker News in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "viewer_signals_disagree",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_bob",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested list for the signed-in Hacker News account."
+    },
+    "mode": "project_dom",
+    "name": "list_reports_other_op",
+    "params": {},
+    "rawPayload": {
+      "listOp": "upvoted",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The list links to a different Hacker News page."
+    },
+    "mode": "project_dom",
+    "name": "next_link_to_other_list",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "upvoted?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "project_dom",
+    "name": "list_rate_limited",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 503,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Hacker News in the signed-in profile."
+    },
+    "mode": "project_dom",
+    "name": "wrong_entry_page",
+    "params": {},
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "news",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/news",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use the nextCursor from an earlier read of the same Hacker News list."
+    },
+    "mode": "project_dom",
+    "name": "bad_cursor",
+    "params": {
+      "cursor": "p=2&goto=news"
+    },
+    "rawPayload": {
+      "listOp": "favorites",
+      "listPath": "/favorites?id=example_ada",
+      "listStatus": 200,
+      "listViewer": "example_ada",
+      "listed": true,
+      "more": "favorites?id=example_ada&p=2",
+      "observedViewerHandle": "example_ada",
+      "op": "lists",
+      "origin": "https://news.ycombinator.com",
+      "pathname": "/lists",
+      "rows": [
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "12\u00a0comments",
+          "href": "https://example.com/9900000001",
+          "id": "9900000001",
+          "kind": "story",
+          "score": "42 points",
+          "site": "example.com",
+          "title": "Example compiler release notes"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": "example_grace",
+          "comments": "discuss",
+          "href": "item?id=9900000002",
+          "id": "9900000002",
+          "kind": "story",
+          "score": "42 points",
+          "site": null,
+          "title": "Ask HN: How do you test offline fixtures?"
+        },
+        {
+          "age": "2026-12-16T06:00:00 1765864800",
+          "author": null,
+          "comments": null,
+          "href": "https://example.com/9900000003",
+          "id": "9900000003",
+          "kind": "story",
+          "score": null,
+          "site": "example.com",
+          "title": "Example Corp is hiring"
+        }
+      ],
+      "search": "",
+      "viewer": "example_ada"
+    }
+  }
+]

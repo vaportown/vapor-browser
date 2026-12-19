@@ -3007,9 +3007,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         for domain, confirmed in {
             "reddit": {"post.create", "comment.create", "post.engage", "user.follow", "dm.send"},
             "substack": {"note.create", "note.engage"},
+            "hn": {"comment.create", "post.engage", "post.create"},
         }.items():
             ops = json.loads(cli("op", "list", "--domain", domain).stdout)
-            assert len(ops) == {"reddit": 13, "substack": 10}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
+            assert len(ops) == {"reddit": 13, "substack": 10, "hn": 9}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
             write_ids = {f"{domain}.{action}@1" for action in confirmed}
             assert {op["id"] for op in ops if op["safety"] == "write_confirmed"} == write_ids, ops
             assert all(op["safety"] == "read" for op in ops if op["id"] not in write_ids), ops
