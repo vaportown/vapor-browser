@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.19
+
+- Run `vapor-browser checkout openrouter` from a personal terminal to add credits on OpenRouter. The private window uses temporary website storage and stays outside the Browser daemon. From Vapor, choose **Use another browser** if your sign-in or bank needs a different browser.
+
 ## 0.13.18
 
 - `presence` classifies video with the same rule as vapord. Assertions from the Vapor app, and any assertion labelled "Vapor Keep ..." or "... while Vapor is open", are keep-awake, whichever process holds them. vapord, the vapor CLI, and agy count as agents, so assertions from them and their children are not video. A browser's "Video Wake Lock" still counts.

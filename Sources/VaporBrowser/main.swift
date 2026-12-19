@@ -39,6 +39,7 @@ private func helpText() -> String {
             [--allow-origin <origin,...>]   Web origins allowed to call the daemon (default: none)
       service <install|uninstall|status>    Manage the macOS LaunchAgent (town.vapor.browser)
       mcp [--url <url>] [--standalone]      Run stdio MCP server (proxies to daemon or runs in-process)
+      checkout openrouter                   Add OpenRouter credits in a private window outside the daemon
       login <profile> [url] [--daemon-url <url>] [--message "..."] [--now]
                                             Sign in through the persistent Browser host; Return to agent keeps the page open
       skill                                 Print concise agent skill instructions (SKILL.md)
@@ -186,7 +187,7 @@ private func positionalArgs(in args: [String], valueFlags: Set<String>) -> [Stri
 // MARK: - macOS Standard Edit/App Menus (enables Cmd+C/V/A/Q in WKWebView)
 
 @MainActor
-private func installStandardMenus() {
+private func installStandardMenus(quitTitle: String = "Close Vapor Browser Windows") {
     let mainMenu = NSMenu()
 
     let appMenuItem = NSMenuItem()
@@ -194,7 +195,7 @@ private func installStandardMenus() {
     // ⌘Q reaches `DaemonAppDelegate.applicationShouldTerminate`, which hides the windows and
     // keeps the daemon serving: agents and other windows depend on it.
     appMenu.addItem(
-        withTitle: "Close Vapor Browser Windows",
+        withTitle: quitTitle,
         action: #selector(NSApplication.terminate(_:)),
         keyEquivalent: "q"
     )
@@ -2697,6 +2698,24 @@ if CommandHelp.wantsHelp(subArgs, command: subcommand) {
         printHelp()
     }
     exit(0)
+}
+
+// This process has no agent interface. It receives no profile, account,
+// navigation URL, or payment data, and returns no page contents.
+if subcommand == "checkout" {
+    guard subArgs == ["openrouter"] else {
+        logStderr("Usage: vapor-browser checkout openrouter")
+        exit(2)
+    }
+    let markers = ["VAPOR_SESSION_ID", "VAPOR_TASK_ID", "VAPOR_ACCOUNT_ID", "VAPOR_OPENCODE_CHILD",
+                   "VAPOR_SESSION_TOKEN", "VAPOR_SESSION_CREDENTIAL", "VAPOR_SESSION_LINK_CREDENTIAL"]
+    guard isatty(STDIN_FILENO) != 0, !markers.contains(where: { getenv($0) != nil }) else {
+        logStderr("Open checkout from a personal terminal.")
+        exit(2)
+    }
+    _ = NSApplication.shared
+    installStandardMenus(quitTitle: "Close private checkout")
+    exit(CreditWindow.run())
 }
 
 /// Records the command (name only) and exits. The daemon (`serve`) and maintainer commands report nothing.
