@@ -15,12 +15,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -43,12 +45,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -68,12 +72,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": null,
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -93,12 +99,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": null,
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 0,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -118,12 +126,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "newest",
         "origin": "https://news.ycombinator.com",
         "pathname": "/newest",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -143,12 +153,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": true,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": ""
       },
       "origin": "https://news.ycombinator.com",
@@ -168,12 +180,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -193,12 +207,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -217,12 +233,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -242,12 +260,14 @@
     },
     "rawPayload": {
       "dom": {
+        "duplicate": false,
         "form": "ready",
         "op": "lists",
         "origin": "https://news.ycombinator.com",
         "pathname": "/lists",
         "signedOut": false,
         "submitStatus": 200,
+        "submittedStatus": 200,
         "viewerName": "example_ada"
       },
       "origin": "https://news.ycombinator.com",
@@ -394,33 +414,83 @@
   },
   {
     "expectedOutput": {
-      "output": null,
-      "status": "unknown"
+      "ok": false,
+      "reason": "Your recent submissions include a story with this title and link, or could not be read. Check them before retrying."
     },
-    "mode": "verify_readback",
-    "name": "own_fresh_story_shown",
+    "mode": "verify_preflight",
+    "name": "own_fresh_story_already_listed",
     "params": {
       "title": "Example compiler release notes",
       "url": "https://example.com/notes"
     },
     "rawPayload": {
-      "domReadback": {
-        "listStatus": 200,
-        "matches": [],
-        "notice": null,
-        "op": "submitted",
+      "dom": {
+        "duplicate": true,
+        "form": "ready",
+        "op": "lists",
         "origin": "https://news.ycombinator.com",
-        "pathname": "/item",
-        "pending": false,
-        "shownStory": {
-          "author": "example_ada",
-          "fresh": true,
-          "id": "9900000300"
-        },
-        "viewer": "example_ada",
-        "viewerMatches": true
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "submittedStatus": 200,
+        "viewerName": "example_ada"
       },
-      "rung": "ui_macro"
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Your recent submissions include a story with this title and link, or could not be read. Check them before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "text_post_already_listed",
+    "params": {
+      "text": "We replay saved pages.\n\nWhat do you use?",
+      "title": "Ask HN: How do you test offline fixtures?"
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": true,
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "submittedStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Your recent submissions include a story with this title and link, or could not be read. Check them before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "submissions_unreadable",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": null,
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "submittedStatus": 503,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
     }
   },
   {

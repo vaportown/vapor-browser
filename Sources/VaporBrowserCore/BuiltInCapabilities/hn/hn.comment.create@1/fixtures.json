@@ -17,6 +17,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -56,6 +57,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -90,6 +92,77 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
+        "duplicate": true,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This discussion is too long to check for the same comment. Check the item on Hacker News first."
+    },
+    "mode": "verify_preflight",
+    "name": "discussion_too_long_to_check",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "checkedAllPages": false,
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Clear the draft in the reply form and check the item for the same comment before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "already_posted_on_later_page",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "checkedAllPages": true,
         "duplicate": true,
         "form": "ready",
         "item": {
@@ -124,6 +197,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "draft",
         "item": {
@@ -158,6 +232,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "unexpected",
         "item": {
@@ -192,6 +267,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": null,
         "item": {
@@ -226,6 +302,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": null,
         "item": {
@@ -260,6 +337,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -294,6 +372,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -328,6 +407,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -362,6 +442,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -396,6 +477,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {
@@ -453,6 +535,7 @@
     },
     "rawPayload": {
       "dom": {
+        "checkedAllPages": true,
         "duplicate": false,
         "form": "ready",
         "item": {

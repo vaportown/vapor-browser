@@ -25,6 +25,9 @@ export function transform({ mode, params = {}, payload } = {}) {
     if (page.submitStatus !== 200 || page.form !== "ready") {
       return failure("Hacker News shows no submit form for this session. It may limit new submissions.");
     }
+    if (page.submittedStatus !== 200 || page.duplicate !== false) {
+      return failure("Your recent submissions include a story with this title and link, or could not be read. Check them before retrying.");
+    }
     return {
       ok: true,
       resolved: { viewerName: page.viewerName },

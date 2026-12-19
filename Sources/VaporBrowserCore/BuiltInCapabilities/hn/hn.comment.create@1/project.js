@@ -26,6 +26,9 @@ export function transform({ mode, params = {}, payload } = {}) {
     if (!item || item.id !== id || !["story", "comment"].includes(item.kind)) return failure("Open the requested Hacker News item.");
     if (item.marker) return failure("This Hacker News item is " + clean(item.marker).replace(/[[\]]/g, "").toLowerCase() + ". Choose another item.");
     if (page.form === null) return failure("Hacker News shows no reply form for this item. It may be closed to new comments.");
+    if (page.duplicate === false && page.checkedAllPages !== true) {
+      return failure("This discussion is too long to check for the same comment. Check the item on Hacker News first.");
+    }
     if (page.form !== "ready" || page.duplicate !== false ||
         !(item.kind === "story" ? page.submitLabel === "add comment" : page.submitLabel === "reply")) {
       return failure("Clear the draft in the reply form and check the item for the same comment before retrying.");
