@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.26
+
+- Write to Hacker News with `hn.comment.create@1`, `hn.post.engage@1`, and `hn.post.create@1`, and read favorites and upvoted items with `hn.saved.read@1`. Each write names the signed-in username and the target item in the confirmation, fills and clicks only inside the reply or submit form it checked, and reads the result back once.
+- A comment reply is read back from the person's comments page, and a submitted story from their submissions page. Votes and favorites are read back from the item page.
+- A "posting too fast" page, an expired form, or a closed item returns `absent` with a `reason`. A confirmation page, a page Browser does not recognize, or a result it cannot find returns `unknown`. A link submitted recently returns `absent` with reason `duplicate` and the existing story.
+- Checked fills accept `input[type=url]` fields as well as text fields and text areas.
+
 ## 0.13.25
 
 - `instagram.dm.send@1` reports a sent message as sent. Instagram renders each bubble as a `div[dir=auto]` inside a `span[dir=auto]`, and the read-back counted both as two matching messages, which returned `unknown`. It now counts only the outermost match.

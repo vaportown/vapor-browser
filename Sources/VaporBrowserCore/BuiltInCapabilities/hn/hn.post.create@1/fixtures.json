@@ -1,0 +1,510 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Submit \u201cExample compiler release notes\u201d to Hacker News as example_ada linking https://example.com/notes"
+    },
+    "mode": "verify_preflight",
+    "name": "link_story",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Submit \u201cAsk HN: How do you test offline fixtures?\u201d to Hacker News as example_ada as a text post"
+    },
+    "mode": "verify_preflight",
+    "name": "text_story",
+    "params": {
+      "text": "We replay saved pages.\n\nWhat do you use?",
+      "title": "Ask HN: How do you test offline fixtures?"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News shows no submit form for this session. It may limit new submissions."
+    },
+    "mode": "verify_preflight",
+    "name": "form_changed",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": null,
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News shows no submit form for this session. It may limit new submissions."
+    },
+    "mode": "verify_preflight",
+    "name": "submit_page_redirects",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": null,
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 0,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open Hacker News in the signed-in profile."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_page",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "newest",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/newest",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "signed_out",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": true,
+        "submitStatus": 200,
+        "viewerName": ""
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "viewer_signals_disagree",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_bob"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a title up to 80 characters and an http or https URL, text up to 10,000 characters, or both."
+    },
+    "mode": "verify_preflight",
+    "name": "title_too_long",
+    "params": {
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a title up to 80 characters and an http or https URL, text up to 10,000 characters, or both."
+    },
+    "mode": "verify_preflight",
+    "name": "neither_url_nor_text",
+    "params": {
+      "title": "Example"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a title up to 80 characters and an http or https URL, text up to 10,000 characters, or both."
+    },
+    "mode": "verify_preflight",
+    "name": "url_not_http",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "javascript:alert(1)"
+    },
+    "rawPayload": {
+      "dom": {
+        "form": "ready",
+        "op": "lists",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/lists",
+        "signedOut": false,
+        "submitStatus": 200,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "id": "9900000300",
+        "link": "https://example.com/notes",
+        "title": "Example compiler release notes",
+        "url": "https://news.ycombinator.com/item?id=9900000300"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "listed_on_submissions",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000300"
+          }
+        ],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/newest",
+        "pending": false,
+        "shownStory": null,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "id": "9900000301",
+        "link": "https://news.ycombinator.com/item?id=9900000301",
+        "title": "Ask HN: How do you test offline fixtures?",
+        "url": "https://news.ycombinator.com/item?id=9900000301"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "text_story_listed",
+    "params": {
+      "text": "We replay saved pages.\n\nWhat do you use?",
+      "title": "Ask HN: How do you test offline fixtures?"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000301"
+          }
+        ],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/newest",
+        "pending": false,
+        "shownStory": null,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "reason": "rate_limited"
+      },
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "submitting_too_fast",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": "rate_limited",
+        "op": null,
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/r",
+        "pending": false,
+        "shownStory": null,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "existingId": "9900000009",
+        "reason": "duplicate",
+        "url": "https://news.ycombinator.com/item?id=9900000009"
+      },
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "duplicate_link",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "shownStory": {
+          "author": "example_grace",
+          "fresh": false,
+          "id": "9900000009"
+        },
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "own_fresh_story_shown",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "shownStory": {
+          "author": "example_ada",
+          "fresh": true,
+          "id": "9900000300"
+        },
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "still_on_form",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/submit",
+        "pending": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "older_story_same_title",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": false,
+            "id": "9900000300"
+          }
+        ],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/newest",
+        "pending": false,
+        "shownStory": null,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "submissions_of_another_session",
+    "params": {
+      "title": "Example compiler release notes",
+      "url": "https://example.com/notes"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000300"
+          }
+        ],
+        "notice": null,
+        "op": "submitted",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/newest",
+        "pending": false,
+        "shownStory": null,
+        "viewer": "example_ada",
+        "viewerMatches": false
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

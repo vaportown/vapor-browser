@@ -1,0 +1,802 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "story",
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Comment as example_ada on Hacker News story 9900000001 (\u201cExample compiler release notes\u201d)"
+    },
+    "mode": "verify_preflight",
+    "name": "story_reply_form",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "itemKind": "comment",
+        "submitLabel": "reply",
+        "viewerName": "example_ada"
+      },
+      "summaryDetail": "Comment as example_ada on Hacker News comment 9900000101 by example_grace"
+    },
+    "mode": "verify_preflight",
+    "name": "comment_reply_form",
+    "params": {
+      "id": "9900000101",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000101",
+          "kind": "comment",
+          "marker": null,
+          "title": null
+        },
+        "itemParam": "9900000101",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "reply",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Clear the draft in the reply form and check the item for the same comment before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "already_posted",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": true,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Clear the draft in the reply form and check the item for the same comment before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "draft_in_form",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "draft",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Clear the draft in the reply form and check the item for the same comment before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "form_fields_changed",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "unexpected",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": null,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News shows no reply form for this item. It may be closed to new comments."
+    },
+    "mode": "verify_preflight",
+    "name": "no_reply_form",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": null,
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": null,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This Hacker News item is dead. Choose another item."
+    },
+    "mode": "verify_preflight",
+    "name": "dead_item",
+    "params": {
+      "id": "9900000101",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": null,
+        "item": {
+          "author": "example_grace",
+          "id": "9900000101",
+          "kind": "comment",
+          "marker": "[dead]",
+          "title": null
+        },
+        "itemParam": "9900000101",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": null,
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News item."
+    },
+    "mode": "verify_preflight",
+    "name": "wrong_item",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000002",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Hacker News item."
+    },
+    "mode": "verify_preflight",
+    "name": "other_item_page",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000002",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Clear the draft in the reply form and check the item for the same comment before retrying."
+    },
+    "mode": "verify_preflight",
+    "name": "label_disagrees_with_kind",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "reply",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "signed_out",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": true,
+        "submitLabel": "add comment",
+        "viewerName": ""
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Hacker News in this profile and retry."
+    },
+    "mode": "verify_preflight",
+    "name": "viewer_signals_disagree",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_bob"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Hacker News is limiting requests. Wait a minute, then try again."
+    },
+    "mode": "verify_preflight",
+    "name": "rate_limited_page",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "dom": {
+        "itemParam": "9900000001",
+        "notice": "blocked",
+        "op": null,
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a numeric Hacker News item ID and a comment up to 10,000 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "too_long",
+    "params": {
+      "id": "9900000001",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "rawPayload": {
+      "dom": {
+        "duplicate": false,
+        "form": "ready",
+        "item": {
+          "author": "example_grace",
+          "id": "9900000001",
+          "kind": "story",
+          "marker": null,
+          "title": "Example compiler release notes"
+        },
+        "itemParam": "9900000001",
+        "op": "item",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "signedOut": false,
+        "submitLabel": "add comment",
+        "viewerName": "example_ada"
+      },
+      "origin": "https://news.ycombinator.com",
+      "viewerHandle": "@example_ada"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "author": "example_ada",
+        "commentId": "9900000150",
+        "parentId": "9900000001",
+        "url": "https://news.ycombinator.com/item?id=9900000150"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "comment_on_threads",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000150"
+          }
+        ],
+        "notice": null,
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "reason": "rate_limited"
+      },
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "posting_too_fast",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": "rate_limited",
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/comment",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "reason": "expired_form"
+      },
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "expired_form",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": "expired_form",
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/comment",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "author": "example_ada",
+        "commentId": "9900000150",
+        "parentId": "9900000001",
+        "url": "https://news.ycombinator.com/item?id=9900000150"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "refusal_but_comment_listed",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000150"
+          }
+        ],
+        "notice": "rate_limited",
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/comment",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "reason": "needs_confirmation"
+      },
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "please_confirm",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": "needs_confirmation",
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/comment",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "still_on_form",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "not_listed_yet",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [],
+        "notice": null,
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "earlier_identical_comment",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": false,
+            "id": "9900000150"
+          }
+        ],
+        "notice": null,
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "two_matching_comments",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000150"
+          },
+          {
+            "fresh": true,
+            "id": "9900000151"
+          }
+        ],
+        "notice": null,
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": true
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "threads_of_another_session",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 200,
+        "matches": [
+          {
+            "fresh": true,
+            "id": "9900000150"
+          }
+        ],
+        "notice": null,
+        "op": "threads",
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": false
+      },
+      "rung": "ui_macro"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "threads_unavailable",
+    "params": {
+      "id": "9900000001",
+      "text": "Snapshot the DOM first."
+    },
+    "rawPayload": {
+      "domReadback": {
+        "listStatus": 503,
+        "matches": [],
+        "notice": null,
+        "op": null,
+        "origin": "https://news.ycombinator.com",
+        "pathname": "/item",
+        "pending": false,
+        "viewer": "example_ada",
+        "viewerMatches": false
+      },
+      "rung": "ui_macro"
+    }
+  }
+]

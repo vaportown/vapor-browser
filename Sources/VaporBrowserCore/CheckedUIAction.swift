@@ -61,7 +61,7 @@ public enum CheckedUIAction {
         };
         const editorMatches = (el, text) => {
           if (!isActionVisible(el) || typeof text !== 'string') return false;
-          if (el.matches('textarea, input[type="text"]')) return !el.readOnly && el.value === normalize(text);
+          if (el.matches('textarea, input[type="text"], input[type="url"]')) return !el.readOnly && el.value === normalize(text);
           if (!el.isContentEditable || el.shadowRoot) return false;
           if (text === '' && (el.querySelectorAll('br').length > 1 || el.querySelectorAll('p, div').length > 1)) return false;
           const value = structuralText(el);

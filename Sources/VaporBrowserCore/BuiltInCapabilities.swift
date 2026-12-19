@@ -191,6 +191,10 @@ public enum BuiltInCapabilities {
     public static var hnProfileReadV1: CapabilityPackage { requirePackage("hn.profile.read@1") }
     public static var hnSearchReadV1: CapabilityPackage { requirePackage("hn.search.read@1") }
     public static var hnNotificationsReadV1: CapabilityPackage { requirePackage("hn.notifications.read@1") }
+    public static var hnSavedReadV1: CapabilityPackage { requirePackage("hn.saved.read@1") }
+    public static var hnCommentCreateV1: CapabilityPackage { requirePackage("hn.comment.create@1") }
+    public static var hnPostEngageV1: CapabilityPackage { requirePackage("hn.post.engage@1") }
+    public static var hnPostCreateV1: CapabilityPackage { requirePackage("hn.post.create@1") }
 
     public static var telegramDmInboxReadV1: CapabilityPackage { requirePackage("telegram.dm.inbox.read@1") }
     public static var telegramDmThreadReadV1: CapabilityPackage { requirePackage("telegram.dm.thread.read@1") }
