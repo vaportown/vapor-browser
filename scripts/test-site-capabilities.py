@@ -2961,7 +2961,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert {op["id"]: op["archetype"] for op in public_ops} == expected_ops, public_ops
             assert all(op["safety"] == "read" for op in public_ops), public_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 15 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 17 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",

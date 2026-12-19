@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.20
+
+- Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
+
 ## 0.13.19
 
 - A `checked_click` or `checked_fill` scope can cross open shadow roots with `>>>`, for example `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last must match a host with an open shadow root, and the selector must resolve to exactly one displayed scope before the target check runs. Unlike `wait_for` and `click`, a checked lookup never falls back to a host's light DOM. A package fails validation if a wait, click, fill, press, attach, or checked step's locator `cssSelector` contains `>>>`, which never matched, even beside a `testId` that did. A `>>>` in `scopeSelector` also needs a compound selector on each side.

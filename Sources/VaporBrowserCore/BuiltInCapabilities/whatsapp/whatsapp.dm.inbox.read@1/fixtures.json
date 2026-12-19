@@ -1,0 +1,2633 @@
+[
+  {
+    "name": "dom_chat_list_in_list_order",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 7,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 7,
+      "totalCount": 41,
+      "shownCount": 7,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": true,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": "Ada Lovelace",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Are the compiler notes ready?",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10:05 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": true,
+          "favorite": false
+        },
+        {
+          "threadId": "Charles Babbage",
+          "title": "Charles Babbage",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Charles Babbage",
+            "sender": null,
+            "isFromViewer": true,
+            "kind": "text",
+            "text": "Sent the draft.",
+            "status": "read",
+            "deliveredAtMs": null,
+            "readByRecipient": true
+          },
+          "timeLabel": "9:40 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "+1 555-0100",
+          "title": "+1 555-0100",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "+1 555-0100",
+            "sender": "+1 555-0100",
+            "isFromViewer": false,
+            "kind": "voice",
+            "text": "Voice message",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Yesterday",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": null,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Difference Engine Team",
+          "title": "Difference Engine Team",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": "Analytical Society",
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Difference Engine Team",
+            "sender": null,
+            "isFromViewer": null,
+            "kind": "system",
+            "text": "Mary joined from the community",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Yesterday",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Mary Somerville",
+          "title": "Mary Somerville",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Mary Somerville",
+            "sender": "Mary Somerville",
+            "isFromViewer": false,
+            "kind": "deleted",
+            "text": "This message was deleted",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Tuesday",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": true
+        },
+        {
+          "threadId": "Herschel Lab",
+          "title": "Herschel Lab",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Herschel Lab",
+            "sender": "Caroline",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Telescope booked for Friday 😀",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "12/3/2026",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 1204,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "max_items_reports_more",
+    "mode": "project_dom",
+    "params": {
+      "maxItems": 3
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 7,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 3,
+      "totalCount": 41,
+      "shownCount": 7,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": true,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": "Ada Lovelace",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Are the compiler notes ready?",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10:05 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": true,
+          "favorite": false
+        },
+        {
+          "threadId": "Charles Babbage",
+          "title": "Charles Babbage",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Charles Babbage",
+            "sender": null,
+            "isFromViewer": true,
+            "kind": "text",
+            "text": "Sent the draft.",
+            "status": "read",
+            "deliveredAtMs": null,
+            "readByRecipient": true
+          },
+          "timeLabel": "9:40 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "unread_only_through_filter",
+    "mode": "project_dom",
+    "params": {
+      "unreadOnly": true,
+      "maxItems": 2
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "unread",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 3,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "unread",
+      "unreadOnly": true,
+      "archived": false,
+      "count": 2,
+      "totalCount": 3,
+      "shownCount": 3,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": true,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "+1 555-0100",
+          "title": "+1 555-0100",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "+1 555-0100",
+            "sender": "+1 555-0100",
+            "isFromViewer": false,
+            "kind": "voice",
+            "text": "Voice message",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Yesterday",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": null,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "unread_filter_drops_rows_without_unread",
+    "mode": "project_dom",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "unread",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        }
+      ],
+      "total": 2,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "unread",
+      "unreadOnly": true,
+      "archived": false,
+      "count": 1,
+      "totalCount": 2,
+      "shownCount": 2,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "archived_list",
+    "mode": "project_dom",
+    "params": {
+      "archived": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "archived",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Old Project",
+          "timeLabel": "11/2/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Ada",
+          "text": "Closing this out",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "+44 20 7946 0000",
+          "timeLabel": "10/30/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Missed voice call",
+          "subtype": null,
+          "icons": [
+            "ic-phone-callback-filled"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "2 unread messages"
+          ],
+          "badge": "2"
+        }
+      ],
+      "total": null,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "archived",
+      "unreadOnly": false,
+      "archived": true,
+      "count": 2,
+      "totalCount": null,
+      "shownCount": 2,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": null,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Old Project",
+          "title": "Old Project",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": true,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Old Project",
+            "sender": "Ada",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Closing this out",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "11/2/2026",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "+44 20 7946 0000",
+          "title": "+44 20 7946 0000",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": true,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "+44 20 7946 0000",
+            "sender": "+44 20 7946 0000",
+            "isFromViewer": false,
+            "kind": "call",
+            "text": "Missed voice call",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10/30/2026",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 2,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "empty_chat_list",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [],
+      "total": 0,
+      "archivedUnread": null,
+      "notice": null
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 0,
+      "totalCount": 0,
+      "shownCount": 0,
+      "archivedUnreadCount": null,
+      "connectionNotice": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "items": []
+    }
+  },
+  {
+    "name": "repeated_position_counts_once",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        }
+      ],
+      "total": 2,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 2,
+      "totalCount": 2,
+      "shownCount": 2,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": "Ada Lovelace",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Are the compiler notes ready?",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10:05 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": true,
+          "favorite": false
+        },
+        {
+          "threadId": "Charles Babbage",
+          "title": "Charles Babbage",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Charles Babbage",
+            "sender": null,
+            "isFromViewer": true,
+            "kind": "text",
+            "text": "Sent the draft.",
+            "status": "read",
+            "deliveredAtMs": null,
+            "readByRecipient": true
+          },
+          "timeLabel": "9:40 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared_titles_are_marked",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Ada Lovelace",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        }
+      ],
+      "total": 2,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 2,
+      "totalCount": 2,
+      "shownCount": 2,
+      "archivedUnreadCount": 2,
+      "connectionNotice": null,
+      "hasMore": false,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": "Ada Lovelace",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Are the compiler notes ready?",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10:05 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": true,
+          "favorite": false,
+          "sharedTitle": true
+        },
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": null,
+            "isFromViewer": true,
+            "kind": "text",
+            "text": "Sent the draft.",
+            "status": "read",
+            "deliveredAtMs": null,
+            "readByRecipient": true
+          },
+          "timeLabel": "9:40 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false,
+          "sharedTitle": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "computer_not_connected_notice",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": "Computer not connected. Make sure your computer has an active internet connection."
+    },
+    "expectedInspectedCount": 7,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from the WhatsApp Web chat list in a background tab. WhatsApp draws only the chats that fit its window and draws no more while the tab is hidden, so a read returns the top of the list, about 20 chats, and totalCount says how many the list holds. unreadOnly uses WhatsApp's Unread filter and archived reads the Archived list, each from its top, and the read returns to All chats. totalCount is null for the Archived list. WhatsApp shows no chat id, so threadId is the chat title as listed. timeLabel is the list's own label, such as 9:41 AM, Yesterday or 12/3/2026. The read opens no chat and marks nothing read. It stops when the tab is in front of the person.",
+      "list": "chats",
+      "unreadOnly": false,
+      "archived": false,
+      "count": 7,
+      "totalCount": 41,
+      "shownCount": 7,
+      "archivedUnreadCount": 2,
+      "connectionNotice": "Computer not connected. Make sure your computer has an active internet connection.",
+      "hasMore": true,
+      "nextCursor": null,
+      "items": [
+        {
+          "threadId": "Ada Lovelace",
+          "title": "Ada Lovelace",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Ada Lovelace",
+            "sender": "Ada Lovelace",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Are the compiler notes ready?",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "10:05 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": true,
+          "favorite": false
+        },
+        {
+          "threadId": "Charles Babbage",
+          "title": "Charles Babbage",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Charles Babbage",
+            "sender": null,
+            "isFromViewer": true,
+            "kind": "text",
+            "text": "Sent the draft.",
+            "status": "read",
+            "deliveredAtMs": null,
+            "readByRecipient": true
+          },
+          "timeLabel": "9:40 AM",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Analytical Engine Club",
+          "title": "Analytical Engine Club",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Analytical Engine Club",
+            "sender": "Grace",
+            "isFromViewer": false,
+            "kind": "photo",
+            "text": "See the diagram",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "9:12 AM",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 3,
+          "mentioned": false,
+          "muted": true,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "+1 555-0100",
+          "title": "+1 555-0100",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "+1 555-0100",
+            "sender": "+1 555-0100",
+            "isFromViewer": false,
+            "kind": "voice",
+            "text": "Voice message",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Yesterday",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": null,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Difference Engine Team",
+          "title": "Difference Engine Team",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": "Analytical Society",
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Difference Engine Team",
+            "sender": null,
+            "isFromViewer": null,
+            "kind": "system",
+            "text": "Mary joined from the community",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Yesterday",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        },
+        {
+          "threadId": "Mary Somerville",
+          "title": "Mary Somerville",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": null,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Mary Somerville",
+            "sender": "Mary Somerville",
+            "isFromViewer": false,
+            "kind": "deleted",
+            "text": "This message was deleted",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "Tuesday",
+          "lastActivityMs": null,
+          "unread": false,
+          "unreadCount": 0,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": true
+        },
+        {
+          "threadId": "Herschel Lab",
+          "title": "Herschel Lab",
+          "url": "https://web.whatsapp.com/",
+          "isGroup": true,
+          "community": null,
+          "archived": false,
+          "participants": [],
+          "lastMessage": {
+            "messageId": null,
+            "threadId": "Herschel Lab",
+            "sender": "Caroline",
+            "isFromViewer": false,
+            "kind": "text",
+            "text": "Telescope booked for Friday 😀",
+            "status": null,
+            "deliveredAtMs": null,
+            "readByRecipient": null
+          },
+          "timeLabel": "12/3/2026",
+          "lastActivityMs": null,
+          "unread": true,
+          "unreadCount": 1204,
+          "mentioned": false,
+          "muted": false,
+          "pinned": false,
+          "favorite": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "needs_sign_in",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "needs_sign_in"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    }
+  },
+  {
+    "name": "app_locked",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "locked"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "locked"
+    }
+  },
+  {
+    "name": "open_in_another_window",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "other_session"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "other_session"
+    }
+  },
+  {
+    "name": "still_syncing_from_phone",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "syncing",
+      "syncProgress": 40
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp Web is still downloading messages from the phone (40%). Retry when it shows the chat list."
+    }
+  },
+  {
+    "name": "still_loading",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "loading"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for WhatsApp to load the chat list."
+    }
+  },
+  {
+    "name": "tab_in_front_of_person",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "busy",
+      "focused": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The WhatsApp tab is in front of the person. Retry when it is in the background."
+    }
+  },
+  {
+    "name": "dialog_open",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "busy",
+      "focused": false
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open WhatsApp dialog and retry."
+    }
+  },
+  {
+    "name": "archive_view_open",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "other_view",
+      "view": "archive"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows the archived chats. Return to the chat list, or set archived to true."
+    }
+  },
+  {
+    "name": "search_open",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "other_view",
+      "view": "search"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a search. Clear it and retry."
+    }
+  },
+  {
+    "name": "filter_selected",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "other_view",
+      "view": "filter"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a filtered list. Select All and retry."
+    }
+  },
+  {
+    "name": "no_unread_filter",
+    "mode": "project_dom",
+    "params": {
+      "unreadOnly": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "other_view",
+      "view": "no_unread_filter"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows no Unread filter. Read without unreadOnly."
+    }
+  },
+  {
+    "name": "list_scrolled_down",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 10,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 11,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 13,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 14,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 15,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 16,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows the chat list scrolled down. Scroll it to the top and retry."
+    }
+  },
+  {
+    "name": "page_read_other_list",
+    "mode": "project_dom",
+    "params": {
+      "archived": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    }
+  },
+  {
+    "name": "schema_drift_unrecognized_badge",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "new"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    }
+  },
+  {
+    "name": "schema_drift_row_without_title",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 0,
+          "top": 0,
+          "title": "",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat list format."
+    }
+  },
+  {
+    "name": "wrong_origin",
+    "mode": "project_dom",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://example.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open WhatsApp Web at web.whatsapp.com."
+    }
+  },
+  {
+    "name": "invalid_max_items",
+    "mode": "project_dom",
+    "params": {
+      "maxItems": 0
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 50 chats."
+    }
+  },
+  {
+    "name": "network_mode_rejected",
+    "mode": "project_network",
+    "params": {},
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "rows": [
+        {
+          "index": 2,
+          "top": 152,
+          "title": "Analytical Engine Club",
+          "timeLabel": "9:12 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": "Grace",
+          "text": "See the diagram",
+          "subtype": null,
+          "icons": [
+            "status-image"
+          ],
+          "rowIcons": [
+            "ic-notifications-off"
+          ],
+          "labels": [
+            "3 unread messages",
+            "Muted chat"
+          ],
+          "badge": "3"
+        },
+        {
+          "index": 0,
+          "top": 0,
+          "title": "Ada Lovelace",
+          "timeLabel": "10:05 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Are the compiler notes ready?",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [
+            "ic-push-pin"
+          ],
+          "labels": [
+            "Pinned chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 1,
+          "top": 76,
+          "title": "Charles Babbage",
+          "timeLabel": "9:40 AM",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Sent the draft.",
+          "subtype": null,
+          "icons": [
+            "wds-ic-read"
+          ],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 3,
+          "top": 228,
+          "title": "+1 555-0100",
+          "timeLabel": "Yesterday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "Voice message",
+          "subtype": null,
+          "icons": [
+            "ic-mic"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Unread"
+          ],
+          "badge": ""
+        },
+        {
+          "index": 4,
+          "top": 304,
+          "title": "Difference Engine Team",
+          "timeLabel": "Yesterday",
+          "community": "Analytical Society",
+          "subgroup": true,
+          "sender": null,
+          "text": "Mary joined from the community",
+          "subtype": "subtype-linked_group_join",
+          "icons": [],
+          "rowIcons": [],
+          "labels": [],
+          "badge": null
+        },
+        {
+          "index": 5,
+          "top": 380,
+          "title": "Mary Somerville",
+          "timeLabel": "Tuesday",
+          "community": null,
+          "subgroup": false,
+          "sender": null,
+          "text": "This message was deleted",
+          "subtype": null,
+          "icons": [
+            "ic-block"
+          ],
+          "rowIcons": [],
+          "labels": [
+            "Starred chat"
+          ],
+          "badge": null
+        },
+        {
+          "index": 6,
+          "top": 456,
+          "title": "Herschel Lab",
+          "timeLabel": "12/3/2026",
+          "community": null,
+          "subgroup": false,
+          "sender": "Caroline",
+          "text": "Telescope booked for Friday 😀",
+          "subtype": null,
+          "icons": [],
+          "rowIcons": [],
+          "labels": [
+            "1,204 unread messages"
+          ],
+          "badge": "999+"
+        }
+      ],
+      "total": 41,
+      "archivedUnread": 2,
+      "notice": null
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open WhatsApp Web at web.whatsapp.com."
+    }
+  }
+]

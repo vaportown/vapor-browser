@@ -108,6 +108,8 @@
     "hn.search.read@1",
     "hn.notifications.read@1",
     "telegram.dm.inbox.read@1",
-    "telegram.dm.thread.read@1"
+    "telegram.dm.thread.read@1",
+    "whatsapp.dm.inbox.read@1",
+    "whatsapp.dm.thread.read@1"
   ]
 }

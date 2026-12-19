@@ -1,0 +1,2676 @@
+[
+  {
+    "name": "private_chat_without_unread",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 6,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": [
+        {
+          "messageId": "3EB0A1B2C3D4E5F60001",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Morning! 😀",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "9:58 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60002",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "text": "Working on them now.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:00 AM",
+          "status": "read",
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60003",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "photo",
+          "text": "The whiteboard",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:01 AM",
+          "status": "delivered",
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60004",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "voice",
+          "text": null,
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:02 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60005",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "link",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "forwarded": true,
+          "edited": true,
+          "dateLabel": "Today",
+          "timeLabel": "10:03 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60006",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:05 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "group_chat_with_senders_and_system_message",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Herschel Lab"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Herschel Lab",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Herschel Lab",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": "Caroline",
+        "text": "Telescope booked for Friday",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Herschel Lab",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0C0FFEE0000000001",
+          "service": true,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "Caroline added William",
+          "link": null,
+          "metaText": "",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Yesterday"
+        },
+        {
+          "id": "3EB0C0FFEE0000000002",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[4:10 PM, 12/17/2026] William: ",
+          "text": "Thanks for adding me.",
+          "link": null,
+          "metaText": "4:10 PM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Yesterday"
+        },
+        {
+          "id": "3EB0C0FFEE0000000003",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[4:12 PM, 12/17/2026] Charles Babbage: ",
+          "text": "Welcome.",
+          "link": null,
+          "metaText": "4:12 PM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Yesterday"
+        },
+        {
+          "id": "3EB0C0FFEE0000000004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "Sky chart",
+          "link": null,
+          "metaText": "8:30 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "image-thumb"
+          ],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0C0FFEE0000000005",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[8:31 AM, 12/18/2026] Caroline: ",
+          "text": "Telescope booked for Friday",
+          "link": null,
+          "metaText": "8:31 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 5,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Herschel Lab",
+      "url": "https://web.whatsapp.com/",
+      "title": "Herschel Lab",
+      "isGroup": true,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 5,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": [
+        {
+          "messageId": "3EB0C0FFEE0000000001",
+          "threadId": "Herschel Lab",
+          "sender": null,
+          "isFromViewer": null,
+          "kind": "system",
+          "text": "Caroline added William",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Yesterday",
+          "timeLabel": null,
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0C0FFEE0000000002",
+          "threadId": "Herschel Lab",
+          "sender": "William",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Thanks for adding me.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Yesterday",
+          "timeLabel": "4:10 PM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0C0FFEE0000000003",
+          "threadId": "Herschel Lab",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "text": "Welcome.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Yesterday",
+          "timeLabel": "4:12 PM",
+          "status": "read",
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0C0FFEE0000000004",
+          "threadId": "Herschel Lab",
+          "sender": null,
+          "isFromViewer": false,
+          "kind": "photo",
+          "text": "Sky chart",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "8:30 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0C0FFEE0000000005",
+          "threadId": "Herschel Lab",
+          "sender": "Caroline",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Telescope booked for Friday",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "8:31 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "community_group_in_archived_list",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Difference Engine Team",
+      "archived": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Difference Engine Team",
+      "availability": "available",
+      "focused": false,
+      "list": "archived",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Difference Engine Team",
+        "timeLabel": "10:05 AM",
+        "community": "Analytical Society",
+        "subgroup": true,
+        "sender": null,
+        "text": "Mary joined from the community",
+        "subtype": "subtype-linked_group_join",
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Difference Engine Team",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0D00D000000000001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[7:00 AM, 12/18/2026] Mary Somerville: ",
+          "text": "Hello all.",
+          "link": null,
+          "metaText": "7:00 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Difference Engine Team",
+      "url": "https://web.whatsapp.com/",
+      "title": "Difference Engine Team",
+      "isGroup": true,
+      "community": "Analytical Society",
+      "archived": true,
+      "participants": [],
+      "count": 1,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": [
+        {
+          "messageId": "3EB0D00D000000000001",
+          "threadId": "Difference Engine Team",
+          "sender": "Mary Somerville",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Hello all.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "7:00 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "chat_without_messages",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 0,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": []
+    }
+  },
+  {
+    "name": "duplicate_message_ids_count_once",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 2,
+      "syncing": false,
+      "closed": true,
+      "hasMore": null,
+      "nextCursor": null,
+      "messages": [
+        {
+          "messageId": "3EB0A1B2C3D4E5F60001",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Morning! 😀",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "9:58 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60002",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "text",
+          "text": "Working on them now.",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:00 AM",
+          "status": "read",
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "max_items_returns_newest_with_cursor",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace",
+      "maxItems": 2
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 2,
+      "syncing": false,
+      "closed": true,
+      "hasMore": true,
+      "nextCursor": "before:3EB0A1B2C3D4E5F60005",
+      "messages": [
+        {
+          "messageId": "3EB0A1B2C3D4E5F60005",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "link",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "forwarded": true,
+          "edited": true,
+          "dateLabel": "Today",
+          "timeLabel": "10:03 AM",
+          "status": null,
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60006",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "text",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:05 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "cursor_reads_older_loaded_messages",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace",
+      "maxItems": 2,
+      "cursor": "before:3EB0A1B2C3D4E5F60005"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "availability": "available",
+      "source": "page",
+      "note": "Read from WhatsApp Web in a background tab. The read opens a chat only when the chat list shows nothing unread in it, so opening it marks nothing read and sends no read receipt, and it closes the chat afterwards. WhatsApp marks messages that arrive while a chat is open read only in a focused window, and the read stops when the tab is in front of the person. It reaches chats WhatsApp draws at the top of the chat list or the Archived list, about 20 each. dateLabel and timeLabel are the page's own labels. WhatsApp loads older messages only in a visible window, so this read reaches the messages it shows first.",
+      "threadId": "Ada Lovelace",
+      "url": "https://web.whatsapp.com/",
+      "title": "Ada Lovelace",
+      "isGroup": null,
+      "community": null,
+      "archived": false,
+      "participants": [],
+      "count": 2,
+      "syncing": false,
+      "closed": true,
+      "hasMore": true,
+      "nextCursor": "before:3EB0A1B2C3D4E5F60003",
+      "messages": [
+        {
+          "messageId": "3EB0A1B2C3D4E5F60003",
+          "threadId": "Ada Lovelace",
+          "sender": null,
+          "isFromViewer": true,
+          "kind": "photo",
+          "text": "The whiteboard",
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:01 AM",
+          "status": "delivered",
+          "deliveredAtMs": null
+        },
+        {
+          "messageId": "3EB0A1B2C3D4E5F60004",
+          "threadId": "Ada Lovelace",
+          "sender": "Ada Lovelace",
+          "isFromViewer": false,
+          "kind": "voice",
+          "text": null,
+          "link": null,
+          "forwarded": false,
+          "edited": false,
+          "dateLabel": "Today",
+          "timeLabel": "10:02 AM",
+          "status": null,
+          "deliveredAtMs": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "cursor_not_loaded",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace",
+      "cursor": "before:3EB0FFFFFFFFFFFF0000"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp did not load the message at this cursor. Read again without a cursor."
+    }
+  },
+  {
+    "name": "cursor_past_loaded_window",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace",
+      "cursor": "before:3EB0A1B2C3D4E5F60001"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp loaded no messages older than this cursor."
+    }
+  },
+  {
+    "name": "unread_chat_left_closed",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Analytical Engine Club"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Analytical Engine Club",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Analytical Engine Club",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [
+          "3 unread messages"
+        ],
+        "badge": "3"
+      },
+      "unread": true,
+      "opened": false
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This WhatsApp chat has unread messages. Opening it marks them read and sends read receipts, so the read leaves it closed. Read its latest message from whatsapp.dm.inbox.read@1."
+    }
+  },
+  {
+    "name": "shared_title_refused",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "shared": true,
+      "shown": 20
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "More than one WhatsApp chat shows this title, so the read cannot tell them apart. Read it in WhatsApp."
+    }
+  },
+  {
+    "name": "chat_not_shown",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Grace Hopper"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Grace Hopper",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": false,
+      "shared": false,
+      "shown": 20
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp did not show this chat among the chats it draws at the top of the chat list in a background tab. Check the threadId from whatsapp.dm.inbox.read@1, or set archived to true for an archived chat."
+    }
+  },
+  {
+    "name": "archived_chat_not_shown",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Grace Hopper",
+      "archived": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Grace Hopper",
+      "availability": "available",
+      "focused": false,
+      "list": "archived",
+      "listed": false,
+      "shared": false,
+      "shown": 4
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp did not show this chat among the chats it draws at the top of the Archived list in a background tab. Check the threadId from whatsapp.dm.inbox.read@1."
+    }
+  },
+  {
+    "name": "different_chat_opened",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Charles Babbage",
+      "syncing": false,
+      "messages": [],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp opened a different chat."
+    }
+  },
+  {
+    "name": "chat_did_not_open",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": false,
+      "openedTitle": null,
+      "syncing": false,
+      "messages": [],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp did not open this chat. Reload the page and try again."
+    }
+  },
+  {
+    "name": "page_answered_other_request",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Charles Babbage",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested WhatsApp chat."
+    }
+  },
+  {
+    "name": "page_read_other_list",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace",
+      "archived": true
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp chat format."
+    }
+  },
+  {
+    "name": "needs_sign_in",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "needs_sign_in"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    }
+  },
+  {
+    "name": "app_locked",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "locked"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "locked"
+    }
+  },
+  {
+    "name": "open_in_another_window",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "other_session"
+    },
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "other_session"
+    }
+  },
+  {
+    "name": "still_syncing_from_phone",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "syncing",
+      "syncProgress": 85
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp Web is still downloading messages from the phone (85%). Retry when it shows the chat list."
+    }
+  },
+  {
+    "name": "still_loading",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "loading"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for WhatsApp to load the chat list."
+    }
+  },
+  {
+    "name": "tab_in_front_of_person",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "busy",
+      "focused": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The WhatsApp tab is in front of the person. Retry when it is in the background."
+    }
+  },
+  {
+    "name": "dialog_open",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "busy",
+      "focused": false
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open WhatsApp dialog and retry."
+    }
+  },
+  {
+    "name": "archive_view_open",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "other_view",
+      "view": "archive"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows the archived chats. Return to the chat list, or set archived to true."
+    }
+  },
+  {
+    "name": "search_open",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "other_view",
+      "view": "search"
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "WhatsApp shows a search. Clear it and retry."
+    }
+  },
+  {
+    "name": "schema_drift_message_id",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "not an id!",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the WhatsApp message format."
+    }
+  },
+  {
+    "name": "invalid_thread_id",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "   "
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter the threadId, the chat title, from whatsapp.dm.inbox.read@1."
+    }
+  },
+  {
+    "name": "wrong_origin",
+    "mode": "project_dom",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://example.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open WhatsApp Web at web.whatsapp.com."
+    }
+  },
+  {
+    "name": "network_mode_rejected",
+    "mode": "project_network",
+    "params": {
+      "threadId": "Ada Lovelace"
+    },
+    "rawPayload": {
+      "origin": "https://web.whatsapp.com",
+      "pathname": "/",
+      "requestedThreadId": "Ada Lovelace",
+      "availability": "available",
+      "focused": false,
+      "list": "chats",
+      "listed": true,
+      "row": {
+        "index": 0,
+        "top": 0,
+        "title": "Ada Lovelace",
+        "timeLabel": "10:05 AM",
+        "community": null,
+        "subgroup": false,
+        "sender": null,
+        "text": "Are the compiler notes ready?",
+        "subtype": null,
+        "icons": [],
+        "rowIcons": [],
+        "labels": [],
+        "badge": null
+      },
+      "unread": false,
+      "opened": true,
+      "openedTitle": "Ada Lovelace",
+      "syncing": false,
+      "messages": [
+        {
+          "id": "3EB0A1B2C3D4E5F60001",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "[9:58 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Morning! 😀",
+          "link": null,
+          "metaText": "9:58 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "tail-in"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60002",
+          "service": false,
+          "own": true,
+          "incoming": false,
+          "plain": "[10:00 AM, 12/18/2026] Charles Babbage: ",
+          "text": "Working on them now.",
+          "link": null,
+          "metaText": "10:00 AM",
+          "metaIcons": [
+            "wds-ic-read"
+          ],
+          "bodyIcons": [],
+          "testids": [
+            "tail-out"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60003",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "",
+          "text": "The whiteboard",
+          "link": null,
+          "metaText": "10:01 AM",
+          "metaIcons": [
+            "wds-ic-delivered"
+          ],
+          "bodyIcons": [],
+          "testids": [],
+          "media": true,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60004",
+          "service": false,
+          "own": false,
+          "incoming": true,
+          "plain": "",
+          "text": "",
+          "link": null,
+          "metaText": "10:02 AM",
+          "metaIcons": [],
+          "bodyIcons": [
+            "ic-ptt"
+          ],
+          "testids": [
+            "tail-in",
+            "audio-play"
+          ],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60005",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:03 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Notes at https://example.com/notes",
+          "link": "https://example.com/notes",
+          "metaText": "Edited 10:04 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [
+            "link-preview-container",
+            "link-preview-title"
+          ],
+          "media": false,
+          "forwarded": true,
+          "dateLabel": "Today"
+        },
+        {
+          "id": "3EB0A1B2C3D4E5F60006",
+          "service": false,
+          "own": false,
+          "incoming": false,
+          "plain": "[10:05 AM, 12/18/2026] Ada Lovelace: ",
+          "text": "Are the compiler notes ready?",
+          "link": null,
+          "metaText": "10:05 AM",
+          "metaIcons": [],
+          "bodyIcons": [],
+          "testids": [],
+          "media": false,
+          "forwarded": false,
+          "dateLabel": "Today"
+        }
+      ],
+      "notice": null,
+      "restored": true
+    },
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open WhatsApp Web at web.whatsapp.com."
+    }
+  }
+]
