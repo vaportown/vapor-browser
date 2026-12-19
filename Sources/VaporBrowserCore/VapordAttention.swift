@@ -28,18 +28,36 @@ public struct VapordAttention: Sendable {
         }
     }
 
+    /// What vapord said about a request.
+    public enum Reply: Equatable, Sendable {
+        case answer(Answer)
+        /// vapord has no such request (it ended long ago or vapord restarted), or no attention line.
+        case notFound
+        /// vapord did not answer, answered too slowly, or refused the request.
+        case unreachable
+
+        /// vapord answered that the request ended (released, expired, abandoned, or its holder exited).
+        public var ended: Bool {
+            if case .answer(let answer) = self { return answer.state == "ended" }
+            return false
+        }
+    }
+
     /// The HTTP exchange, replaceable in tests. Returns the status and body, or nil when vapord
-    /// cannot be reached.
-    public typealias Send = @Sendable (URLRequest) -> (status: Int, body: Data)?
+    /// cannot be reached in time.
+    public typealias Send = @Sendable (URLRequest) async -> (status: Int, body: Data)?
 
     public let base: URL
     let token: String
     let send: Send
 
-    /// How long a hold lasts before Browser must renew it.
+    /// How long one hold lasts before Browser must renew it: vapord's limit.
     public static let holdSeconds = 600
-    /// Renew a hold this often while its window waits for the person.
+    /// Renew a hold this often while its window is up.
     public static let renewInterval: TimeInterval = 120
+    /// Stop renewing a hold this long after it was granted, so one ignored window cannot keep the
+    /// person's attention from every other agent.
+    public static let longestHold: TimeInterval = 600
 
     public init(base: URL, token: String, send: @escaping Send = VapordAttention.urlSession) {
         self.base = base
@@ -68,59 +86,61 @@ public struct VapordAttention: Sendable {
 
     /// Asks for a turn to show a window (`purpose` is `window`, or `approval` for a write review),
     /// or asks again about `id` to keep its place or extend its hold. Never waits on vapord's side:
-    /// Browser polls. Nil when vapord cannot be reached or has no line.
-    public func ask(id: String? = nil, purpose: String = "window", now: Bool = false, pid: Int32? = nil) -> Answer? {
-        var body: [String: Any] = ["wait_secs": 0]
+    /// Browser polls.
+    public func ask(id: String? = nil, purpose: String = "window", now: Bool = false, pid: Int32? = nil) async -> Reply {
+        var body: [String: Any] = ["wait_secs": 0, "hold_secs": Self.holdSeconds]
         if let id {
+            guard Self.isID(id) else { return .notFound }
             body["id"] = id
-            body["hold_secs"] = Self.holdSeconds
         } else {
             body["purpose"] = purpose
-            body["hold_secs"] = Self.holdSeconds
             if now { body["now"] = true }
             if let pid { body["pid"] = Int(pid) }
         }
-        return post("v2/attention", body: body)
+        return await post("v2/attention", body: body)
     }
 
-    /// Ends a request, waiting or held. Errors are ignored: the hold ends with Browser in any case.
+    /// Ends a request, waiting or held.
     @discardableResult
-    public func release(id: String) -> Answer? {
-        guard id.hasPrefix("att_"), id.utf8.count <= 64,
-              id.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || $0 == "_" }) else { return nil }
-        return post("v2/attention/\(id)/release", body: [:])
+    public func release(id: String) async -> Reply {
+        guard Self.isID(id) else { return .notFound }
+        return await post("v2/attention/\(id)/release", body: [:])
     }
 
-    private func post(_ path: String, body: [String: Any]) -> Answer? {
+    static func isID(_ id: String) -> Bool {
+        id.hasPrefix("att_") && id.utf8.count <= 64
+            && id.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || $0 == "_" }
+    }
+
+    private func post(_ path: String, body: [String: Any]) async -> Reply {
         var request = URLRequest(url: base.appendingPathComponent(path))
         request.httpMethod = "POST"
-        request.timeoutInterval = 3
+        request.timeoutInterval = 2
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        guard let (status, data) = send(request), (200..<300).contains(status) else { return nil }
-        return try? JSONDecoder().decode(Answer.self, from: data)
-    }
-
-    /// A blocking exchange with a short timeout. Call it off the main thread.
-    public static let urlSession: Send = { request in
-        let box = ExchangeBox()
-        let done = DispatchSemaphore(value: 0)
-        let task = URLSession(configuration: .ephemeral).dataTask(with: request) { data, response, _ in
-            if let http = response as? HTTPURLResponse { box.set((http.statusCode, data ?? Data())) }
-            done.signal()
+        guard let (status, data) = await send(request) else { return .unreachable }
+        if status == 404 { return .notFound }
+        guard (200..<300).contains(status), let answer = try? JSONDecoder().decode(Answer.self, from: data) else {
+            return .unreachable
         }
-        task.resume()
-        if done.wait(timeout: .now() + request.timeoutInterval + 1) == .timedOut { task.cancel(); return nil }
-        return box.value
+        return .answer(answer)
     }
-}
 
-private final class ExchangeBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: (status: Int, body: Data)?
-    func set(_ value: (status: Int, body: Data)) { lock.withLock { stored = value } }
-    var value: (status: Int, body: Data)? { lock.withLock { stored } }
+    private static let session = URLSession(configuration: {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 2
+        configuration.timeoutIntervalForResource = 3
+        configuration.connectionProxyDictionary = [:]
+        return configuration
+    }())
+
+    /// One shared session with a short timeout.
+    public static let urlSession: Send = { request in
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else { return nil }
+        return (http.statusCode, data)
+    }
 }
 
 extension PresentationDecision {

@@ -1570,6 +1570,8 @@ public final class WebKitEngine: SessionBrowserEngine {
         handle.presentationResult = nil
         Task { @MainActor [weak handle] in
             guard let result = await handle?.waitForHandoff() else { return }
+            // Give the person's attention to the next agent as soon as the handoff ends.
+            if let handle { WindowPresenter.shared.handoffEnded(handle) }
             if let handle, handle.presentationToken == token { handle.presentationResult = result }
         }
     }

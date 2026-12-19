@@ -22,6 +22,19 @@ final class WindowPresenter {
         var since: Date
         /// The last decision was to wait for the person to return.
         var away: Bool
+        /// Ask again after this long.
+        var interval: TimeInterval = 0.5
+    }
+
+    /// A window's place in vapord's line.
+    private struct Turn {
+        let handle: Weak
+        var id: String?
+        var purpose: String
+        var now: Bool
+        var granted: Date?
+        /// A request to vapord is on its way; a second one waits for it.
+        var asking = false
     }
 
     private let probe = SystemPresenceProbe()
@@ -34,12 +47,18 @@ final class WindowPresenter {
     private var observing = false
     private var latest: (report: PresenceReport, at: Date)?
     /// The vapord turn each window holds or waits for.
-    private var turns: [ObjectIdentifier: (handle: Weak, id: String)] = [:]
-    /// Windows that show a write review take an `approval` turn; others take `window`.
-    private var purposes: [ObjectIdentifier: String] = [:]
+    private var turns: [ObjectIdentifier: Turn] = [:]
     private var renewTimer: Timer?
     /// Reads vapord's address and local token; replaceable in tests.
-    var attention: () -> VapordAttention? = { VapordAttention.local() }
+    var locate: () -> VapordAttention? = { VapordAttention.local() }
+    private var located: (client: VapordAttention?, at: Date)?
+    /// After vapord fails to answer, Browser uses its own presence rules until this time.
+    private var quietUntil = Date.distantPast
+    /// Asking vapord again before this long uses the address and token read last time.
+    static let locateInterval: TimeInterval = 60
+    static let quietInterval: TimeInterval = 30
+    /// A window waiting for its turn, or for the person to return, asks vapord this often.
+    static let turnInterval: TimeInterval = 3
 
     /// While everyone pending waits for the person to return, check this often; unlock and wake
     /// notifications check at once.
@@ -68,12 +87,16 @@ final class WindowPresenter {
     @discardableResult
     func present(_ handle: TabHandle, now: Bool, approval: Bool = false) async -> PresentationOutcome {
         pending.removeValue(forKey: ObjectIdentifier(handle))
-        if approval { purposes[ObjectIdentifier(handle)] = "approval" }
-        if let decision = await turn(handle, now: now) {
+        prepareTurn(handle, approval: approval, now: now)
+        if now {
+            // Show at once, and take a turn so other agents wait until this window is done.
+            follow(handle)
+            return apply(handle, report: nil, now: true, entry: nil)
+        }
+        if let decision = await turn(handle) {
             guard handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
             return perform(handle, decision: decision, presence: nil, since: Date())
         }
-        if now { return apply(handle, report: nil, now: true, entry: nil) }
         let report = await report()
         // The person or another request may have ended the handoff during the reading.
         guard handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
@@ -85,9 +108,9 @@ final class WindowPresenter {
     @discardableResult
     func presentSoon(_ handle: TabHandle, now: Bool) -> PresentationOutcome {
         pending.removeValue(forKey: ObjectIdentifier(handle))
+        prepareTurn(handle, approval: false, now: now)
         if now {
-            // Show at once, and take a turn so other agents wait until this window is done.
-            Task { _ = await self.turn(handle, now: true) }
+            follow(handle)
             return apply(handle, report: nil, now: true, entry: nil)
         }
         // With vapord, the turn is asked for on the next tick, off the main thread.
@@ -112,9 +135,15 @@ final class WindowPresenter {
     func forget(_ handle: TabHandle) {
         pending.removeValue(forKey: ObjectIdentifier(handle))
         releaseTurn(ObjectIdentifier(handle))
-        purposes.removeValue(forKey: ObjectIdentifier(handle))
         unattended.removeAll { $0.handle == nil || $0.handle === handle }
         handle.presentation = nil
+    }
+
+    /// The handoff ended (Done, Cancel, or a finished review): give the turn to the next agent at once.
+    func handoffEnded(_ handle: TabHandle) {
+        guard !handle.hasActiveHandoff else { return }
+        pending.removeValue(forKey: ObjectIdentifier(handle))
+        releaseTurn(ObjectIdentifier(handle))
     }
 
     func activate(_ handle: TabHandle) {
@@ -151,47 +180,121 @@ final class WindowPresenter {
             show(handle, mode: .behind)
             remember(handle)
         case .waitForReturn:
-            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: true)
+            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: true,
+                                                      interval: Self.awayInterval)
             schedule()
-        case .waitForTypingPause, .waitForTurn:
-            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false)
+        case .waitForTypingPause:
+            // vapord's typing rule waits up to 8 s; asking it twice a second is enough.
+            let interval = owns(handle) ? 0.5 : Self.typingInterval
+            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false, interval: interval)
+            schedule()
+        case .waitForTurn:
+            pending[ObjectIdentifier(handle)] = Entry(handle: Weak(handle), since: since, away: false,
+                                                      interval: Self.turnInterval)
             schedule()
         }
         return outcome
     }
 
+    /// vapord's client, re-read at most once a minute, and nil for a while after vapord failed to answer.
+    private func attention() -> VapordAttention? {
+        guard Date() >= quietUntil else { return nil }
+        if let located, Date().timeIntervalSince(located.at) < Self.locateInterval { return located.client }
+        let client = locate()
+        located = (client, Date())
+        return client
+    }
+
+    private func quiet() {
+        quietUntil = Date().addingTimeInterval(Self.quietInterval)
+        located = nil
+    }
+
+    /// Records the purpose and urgency of the window's next request. A different tab at a reused
+    /// address never inherits another window's turn.
+    private func prepareTurn(_ handle: TabHandle, approval: Bool, now: Bool) {
+        let key = ObjectIdentifier(handle)
+        if let turn = turns[key], turn.handle.handle !== handle { releaseTurn(key) }
+        var turn = turns[key] ?? Turn(handle: Weak(handle), id: nil, purpose: "window", now: false)
+        turn.purpose = approval ? "approval" : "window"
+        turn.now = now
+        turns[key] = turn
+    }
+
+    /// For a window already on screen: asks for its turn, and keeps its place in line until vapord
+    /// grants it, so other agents wait until this window is done.
+    private func follow(_ handle: TabHandle) {
+        Task {
+            var decision = await self.turn(handle)
+            while let waiting = decision, PresentationOutcome(waiting, presence: nil).isPending, handle.hasActiveHandoff {
+                try? await Task.sleep(for: .seconds(Self.turnInterval))
+                decision = await self.turn(handle)
+            }
+        }
+    }
+
+    private func owns(_ handle: TabHandle) -> Bool {
+        turns[ObjectIdentifier(handle)]?.id != nil
+    }
+
     /// Asks vapord for this window's turn, or about the turn it already has. Nil when vapord does not
     /// answer or the turn ended, so the caller falls back to Browser's own presence rules.
-    private func turn(_ handle: TabHandle, now: Bool) async -> PresentationDecision? {
-        guard let attention = attention() else { return nil }
+    private func turn(_ handle: TabHandle) async -> PresentationDecision? {
         let key = ObjectIdentifier(handle)
-        let known = turns[key]?.id
+        guard let client = attention(), var turn = turns[key], turn.handle.handle === handle else { return nil }
+        // Another request for this window is on its way: wait for its answer on the next tick.
+        guard !turn.asking else { return .waitForTurn("asking vapord") }
+        turn.asking = true
+        turns[key] = turn
         let pid = getpid()
-        let purpose = purposes[key] ?? "window"
-        var answer = await Task.detached { attention.ask(id: known, purpose: purpose, now: now, pid: pid) }.value
-        if known != nil, answer == nil || answer?.state == "ended" {
+        var reply = await client.ask(id: turn.id, purpose: turn.purpose, now: turn.now, pid: pid)
+        if turn.id != nil, reply == .notFound || reply.ended {
             // The turn expired or vapord restarted: ask for a new one.
-            turns.removeValue(forKey: key)
-            answer = await Task.detached { attention.ask(id: nil, purpose: purpose, now: now, pid: pid) }.value
+            turn.id = nil
+            turn.granted = nil
+            reply = await client.ask(id: nil, purpose: turn.purpose, now: turn.now, pid: pid)
         }
-        guard let answer, let decision = PresentationDecision(vapord: answer) else {
-            turns.removeValue(forKey: key)
+        turn.asking = false
+        // The handoff ended, or the window was forgotten, while vapord answered.
+        guard let current = turns[key], current.handle.handle === handle, handle.hasActiveHandoff else {
+            if case .answer(let answer) = reply, !reply.ended { Task { await client.release(id: answer.id) } }
+            if turns[key]?.handle.handle === handle { turns[key]?.asking = false }
             return nil
         }
-        turns[key] = (Weak(handle), answer.id)
-        scheduleRenewal()
-        return decision
+        switch reply {
+        case .unreachable:
+            // Keep the id: vapord may answer about it next time.
+            quiet()
+            turns[key] = turn
+            return nil
+        case .notFound:
+            turn.id = nil
+            turns[key] = turn
+            return nil
+        case .answer(let answer):
+            guard let decision = PresentationDecision(vapord: answer) else {
+                turn.id = nil
+                turn.granted = nil
+                turns[key] = turn
+                return nil
+            }
+            turn.id = answer.id
+            if answer.state == "held", turn.granted == nil { turn.granted = Date() }
+            turns[key] = turn
+            scheduleRenewal()
+            return decision
+        }
     }
 
     private func releaseTurn(_ key: ObjectIdentifier) {
-        guard let (_, id) = turns.removeValue(forKey: key), let attention = attention() else { return }
-        Task.detached { attention.release(id: id) }
+        guard let turn = turns.removeValue(forKey: key), let id = turn.id, let client = located?.client ?? locate() else { return }
+        Task { await client.release(id: id) }
     }
 
-    /// Keeps held turns alive while their windows wait for the person, and releases turns whose
-    /// handoff ended without `forget`.
+    /// Keeps held turns alive while their windows are up, for at most `VapordAttention.longestHold`,
+    /// and releases turns whose window went away.
     private func scheduleRenewal() {
-        guard renewTimer == nil, !turns.isEmpty else { return }
+        guard renewTimer == nil, turns.values.contains(where: { $0.id != nil }) else { return }
         renewTimer = Timer.scheduledTimer(withTimeInterval: VapordAttention.renewInterval, repeats: true) { _ in
             Task { @MainActor in WindowPresenter.shared.renew() }
         }
@@ -203,13 +306,13 @@ final class WindowPresenter {
                 releaseTurn(key)
                 continue
             }
-            // A waiting turn is asked about by the presenter's own ticks.
-            if pending[key] == nil, let attention = attention() {
-                let id = turn.id
-                Task.detached { _ = attention.ask(id: id) }
-            }
+            // A waiting turn is asked about by the presenter's own ticks; a hold stops renewing at its limit.
+            guard pending[key] == nil, let id = turn.id, !turn.asking, let granted = turn.granted,
+                  Date().timeIntervalSince(granted) < VapordAttention.longestHold,
+                  let client = attention() else { continue }
+            Task { _ = await client.ask(id: id) }
         }
-        if turns.isEmpty {
+        if !turns.values.contains(where: { $0.id != nil }) {
             renewTimer?.invalidate()
             renewTimer = nil
         }
@@ -258,7 +361,7 @@ final class WindowPresenter {
             timer = nil
             return
         }
-        let interval = delay ?? (pending.values.allSatisfy(\.away) ? Self.awayInterval : Self.typingInterval)
+        let interval = delay ?? pending.values.map(\.interval).min() ?? Self.typingInterval
         if let timer, timer.isValid, timer.fireDate <= Date().addingTimeInterval(interval) { return }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
@@ -297,7 +400,7 @@ final class WindowPresenter {
         for (key, entry) in pending {
             pending.removeValue(forKey: key)
             guard let handle = entry.handle.handle, handle.hasActiveHandoff else { continue }
-            if let decision = await turn(handle, now: false) {
+            if let decision = await turn(handle) {
                 guard handle.hasActiveHandoff else { continue }
                 _ = perform(handle, decision: decision, presence: nil, since: entry.since)
                 continue

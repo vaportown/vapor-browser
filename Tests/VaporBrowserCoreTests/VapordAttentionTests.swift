@@ -24,10 +24,19 @@ final class VapordAttentionTests: XCTestCase {
         VapordAttention(base: URL(string: "http://127.0.0.1:7845")!, token: "t") { recorder.send($0) }
     }
 
+    private func answer(_ reply: VapordAttention.Reply) throws -> VapordAttention.Answer {
+        guard case .answer(let answer) = reply else {
+            XCTFail("expected an answer, got \(reply)")
+            throw CancellationError()
+        }
+        return answer
+    }
+
     // spec[verify person.attention.request]
-    func testAsksForAWindowTurnWithTheTokenAndMapsTheAnswer() throws {
+    func testAsksForAWindowTurnWithTheTokenAndMapsTheAnswer() async throws {
         let recorder = Recorder([(200, #"{"id":"att_1","purpose":"window","state":"held","presentation":"behind","ahead":0,"presence":"on_call"}"#)])
-        let answer = try XCTUnwrap(client(recorder).ask(now: false, pid: 42))
+        let reply = await client(recorder).ask(now: false, pid: 42)
+        guard case .answer(let answer) = reply else { return XCTFail("\(reply)") }
         let request = try XCTUnwrap(recorder.requests.first)
         XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:7845/v2/attention")
         XCTAssertEqual(request.httpMethod, "POST")
@@ -60,27 +69,38 @@ final class VapordAttentionTests: XCTestCase {
         XCTAssertTrue(PresentationOutcome(.waitForTurn("x"), presence: nil).isPending)
     }
 
-    func testAnUnreachableOrOlderVapordFallsBackAndReleaseChecksTheId() throws {
-        let recorder = Recorder([nil, (404, #"{"error":"no such /v2 route"}"#), (200, "not json")])
+    func testTellsAnOlderVapordFromAnUnreachableOneAndReleaseChecksTheId() async throws {
+        let recorder = Recorder([nil, (404, #"{"error":"no such /v2 route"}"#), (200, "not json"), (429, "{}"),
+                                 (200, #"{"id":"att_1","purpose":"window","state":"ended","ahead":0,"presence":"idle","ended":"expired"}"#)])
         let attention = client(recorder)
-        XCTAssertNil(attention.ask())
-        XCTAssertNil(attention.ask())
-        XCTAssertNil(attention.ask())
-        XCTAssertNil(attention.release(id: "../../v2/notifications"))
-        XCTAssertEqual(recorder.requests.count, 3, "a bad id never reaches vapord")
+        var reply = await attention.ask()
+        XCTAssertEqual(reply, .unreachable)
+        reply = await attention.ask()
+        XCTAssertEqual(reply, .notFound)
+        reply = await attention.ask()
+        XCTAssertEqual(reply, .unreachable)
+        reply = await attention.ask()
+        XCTAssertEqual(reply, .unreachable)
+        reply = await attention.ask(id: "att_1")
+        XCTAssertTrue(reply.ended)
+        reply = await attention.release(id: "../../v2/notifications")
+        XCTAssertEqual(reply, .notFound)
+        reply = await attention.ask(id: "att_../x")
+        XCTAssertEqual(reply, .notFound)
+        XCTAssertEqual(recorder.requests.count, 5, "a bad id never reaches vapord")
     }
 
-    func testAWriteReviewAsksForAnApprovalTurn() throws {
+    func testAWriteReviewAsksForAnApprovalTurn() async throws {
         let recorder = Recorder([(200, #"{"id":"att_2","purpose":"approval","state":"waiting","ahead":1,"presence":"available"}"#)])
-        let answer = try XCTUnwrap(client(recorder).ask(purpose: "approval"))
+        let answer = try answer(await client(recorder).ask(purpose: "approval"))
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: recorder.requests.first?.httpBody ?? Data()) as? [String: Any])
         XCTAssertEqual(body["purpose"] as? String, "approval")
         XCTAssertEqual(PresentationDecision(vapord: answer), .waitForTurn("1 request ahead"))
     }
 
-    func testRenewalSendsOnlyTheIdAndTheHold() throws {
+    func testRenewalSendsOnlyTheIdAndTheHold() async throws {
         let recorder = Recorder([(200, #"{"id":"att_9","purpose":"window","state":"held","presentation":"front","presence":"idle"}"#)])
-        _ = client(recorder).ask(id: "att_9", now: true, pid: 7)
+        _ = await client(recorder).ask(id: "att_9", now: true, pid: 7)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: recorder.requests.first?.httpBody ?? Data()) as? [String: Any])
         XCTAssertEqual(Set(body.keys), ["id", "hold_secs", "wait_secs"])
     }
