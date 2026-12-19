@@ -155,7 +155,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
 
     private static func tiktokData(_ scope: String) -> String {
         """
-        <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":{\(scope)}}</script>
+        <div><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":{\(scope)}}</script></div>
         """
     }
 

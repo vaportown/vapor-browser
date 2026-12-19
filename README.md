@@ -261,6 +261,7 @@ vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle"
 | Substack | Feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count | A note or a change to a note’s like or save state |
 | Instagram | Visible profiles, feeds, posts, notifications, saved posts, post search results, and direct messages | A like, save, comment, follow change, or direct message |
 | Threads | Visible profiles, feeds, posts, notifications, and search results | A post, reply, like, or follow change |
+| TikTok | For You and Following feeds, posts with top-level comments, profiles, search results, and Activity | Nothing |
 
 Use the same profile name to open Instagram and Threads together. Each site can ask you to sign in separately. An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
 
@@ -268,7 +269,7 @@ For Bluesky, `bluesky.notifications.read@1` with `{"filter":"mentions"}` opens R
 
 Use `op prepare` to review who is signed in, what will change, and where. Use `op confirm` with the plan ID only after the person approves the change.
 
-The catalog also covers X, LinkedIn, Bluesky, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install personal packages with `op install --dir <directory>`. Each directory contains `manifest.json`, `project.js`, and `fixtures.json`.
+The catalog also covers X, LinkedIn, Bluesky, Hacker News, Ahrefs, and Google Search Console. Run `op test` to check the installed packages against their offline fixtures. Install personal packages with `op install --dir <directory>`. Each directory contains `manifest.json`, `project.js`, and `fixtures.json`.
 
 Run `vapor-browser op health --profile instagram` before retrying a failed read. Instagram and Threads share one limit in this profile. Wait for `retryAfterMs` to reach zero. If a page changes, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure.
 

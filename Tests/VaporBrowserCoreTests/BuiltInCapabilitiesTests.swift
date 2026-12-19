@@ -355,7 +355,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         func manifest(_ paths: [String], safety: String = "read") throws -> CapabilityManifest {
             let json = """
                 {"schemaVersion":1,"id":"example.page.read@1","summary":"Read a page.","allowedOrigins":["https://example.org"],
-                 "safety":"\(safety)","ignoredRefusalPaths":\(String(decoding: try JSONEncoder().encode(paths), as: UTF8.self))}
+                 "safety":"\(safety)","rung2DomExtractorJS":"return {};","ignoredRefusalPaths":\(String(decoding: try JSONEncoder().encode(paths), as: UTF8.self))}
                 """
             return try JSONDecoder().decode(CapabilityManifest.self, from: Data(json.utf8))
         }

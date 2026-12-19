@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.28
+
+- Read TikTok with `tiktok.feed.read@1`, `tiktok.post.read@1`, `tiktok.profile.read@1`, `tiktok.search.read@1`, and `tiktok.notifications.read@1`. Feeds, search, and profile videos come from the responses the page requests. A post and a profile header come from the data TikTok embeds in the page, and comments from the opened comment panel.
+- A read manifest can name same-origin paths in `ignoredRefusalPaths`. A 401 or 403 from those paths no longer stops the read, so TikTok's web messaging service, which refuses every request in Browser, cannot fail a signed-in TikTok read. A 429, a `Retry-After`, or a refusal from the read's own endpoints still stops it.
+- Opening a TikTok Activity tab marks its notifications read, and opening a feed counts as a view. TikTok messages do not load in Browser, so there are no TikTok message reads.
+
 ## 0.13.27
 
 - Act on Instagram with `instagram.post.engage@1` (like, unlike, save, unsave), `instagram.comment.create@1`, and `instagram.user.follow@1` (follow, unfollow). Read Instagram with `instagram.notifications.read@1`, `instagram.saved.read@1`, and `instagram.search.read@1`, which lists posts and reels for words or a hashtag.
