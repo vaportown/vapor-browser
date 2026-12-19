@@ -1,4 +1,4 @@
-These marks identify the sites that Vapor Browser's site actions work with. Their owners keep all rights to their trademarks. Use does not imply affiliation or endorsement. Each file has a light and a dark variant that differ only in fill colour.
+These marks identify the sites that Vapor Browser's site actions work with. Their owners keep all rights to their trademarks. Use does not imply affiliation or endorsement. Each file has a light and a dark variant that differ only in fill color.
 
 Simple Icons 16.41.0 (CC0-1.0 collection)
 https://github.com/simple-icons/simple-icons/blob/16.41.0/DISCLAIMER.md
@@ -16,7 +16,7 @@ whatsapp-*.svg from icons/whatsapp.svg
 google-search-console-*.svg from icons/googlesearchconsole.svg
 
 Ahrefs
-ahrefs-*.svg from the path in https://ahrefs.com/favicon.svg, retrieved 2026-12-19, recoloured to one fill.
+ahrefs-*.svg from the path in https://ahrefs.com/favicon.svg, retrieved 2026-12-19, recolored to one fill. Ahrefs grants no licence for it. It is used only to name the site.
 
 LinkedIn
 linkedin-*.svg is a text monogram drawn for this repository. Simple Icons removed the LinkedIn mark at LinkedIn's request, so this repository does not use it.

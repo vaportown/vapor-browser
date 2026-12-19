@@ -260,7 +260,7 @@ Vapor Browser bundles 136 site actions on 13 sites: 90 reads and 46 writes.
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/threads-dark.svg"><img src="docs/images/sites/threads-light.svg" alt="" width="20" height="20"></picture> | [Threads](docs/site-actions.md#threads) | feeds, posts and comments, profiles, search, notifications | post, comment, like, follow people |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/tiktok-dark.svg"><img src="docs/images/sites/tiktok-light.svg" alt="" width="20" height="20"></picture> | [TikTok](docs/site-actions.md#tiktok) | feeds, posts and comments, profiles, search, notifications | None |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/bluesky-dark.svg"><img src="docs/images/sites/bluesky-light.svg" alt="" width="20" height="20"></picture> | [Bluesky](docs/site-actions.md#bluesky) | feeds, posts and comments, profiles, search, notifications, message inbox, conversations | post, thread, like, repost, follow people, delete a post, direct message |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/reddit-dark.svg"><img src="docs/images/sites/reddit-light.svg" alt="" width="20" height="20"></picture> | [Reddit](docs/site-actions.md#reddit) | feeds, posts and comments, profiles, search, notifications, saved items, message inbox, conversations | post, comment, upvote, save, follow people, direct message |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/reddit-dark.svg"><img src="docs/images/sites/reddit-light.svg" alt="" width="20" height="20"></picture> | [Reddit](docs/site-actions.md#reddit) | feeds, posts and comments, profiles, search, notifications, saved items, message inbox, conversations | post, comment, upvote, downvote, save, follow people, direct message |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/hackernews-dark.svg"><img src="docs/images/sites/hackernews-light.svg" alt="" width="20" height="20"></picture> | [Hacker News](docs/site-actions.md#hacker-news) | feeds, posts and comments, profiles, search, notifications, saved items | comment, upvote, favorite, post |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/substack-dark.svg"><img src="docs/images/sites/substack-light.svg" alt="" width="20" height="20"></picture> | [Substack](docs/site-actions.md#substack) | feeds, saved items, posts and comments, profiles, search, notifications, unread count, subscriptions | note, like, save |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/telegram-dark.svg"><img src="docs/images/sites/telegram-light.svg" alt="" width="20" height="20"></picture> | [Telegram](docs/site-actions.md#telegram) | message inbox, conversations | direct message |
@@ -269,11 +269,11 @@ Vapor Browser bundles 136 site actions on 13 sites: 90 reads and 46 writes.
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sites/google-search-console-dark.svg"><img src="docs/images/sites/google-search-console-light.svg" alt="" width="20" height="20"></picture> | [Google Search Console](docs/site-actions.md#google-search-console) | search queries | None |
 <!-- site-actions:end -->
 
-The [site action catalog](docs/site-actions.md) lists every action with what it reads or changes. Run `vapor-browser op list --domain <site>` to see the installed versions and their parameters.
+The [site action catalog](docs/site-actions.md) lists every action with what it reads or changes. Run `vapor-browser op list --domain <site>` to see the installed versions, and `op inspect <id>` for an action's parameters.
 
 ### Read a page as JSON
 
-Pass the profile that holds the sign-in. A read returns structured items and never clicks a control that changes anything on the site.
+Pass the profile that holds the sign-in. A read returns structured items. It never posts, likes, follows, or sends, though opening some pages leaves a trace on the site, listed below.
 
 ```bash
 vapor-browser op run x.timeline.read@1 --profile x --params '{"feed":"both","maxItems":25}'
@@ -286,7 +286,7 @@ vapor-browser op run telegram.dm.inbox.read@1 --profile telegram --params '{"max
 A write takes two commands, so the person sees the change before it happens.
 
 1. `op prepare` opens the site, checks who is signed in, finds the target, and returns a plan that names the signed-in user, the target, and the text. The plan expires after 15 minutes.
-2. `op confirm <planId>` shows that plan for review in the Browser window. After the person approves, Browser checks the signed-in user and target again before each click, then reads the site back.
+2. `op confirm <planId>` shows that plan for review in the Browser window. After the person approves, Browser checks the signed-in user and the site again before it writes, then reads the site back.
 
 ```bash
 vapor-browser op prepare hn.comment.create@1 --profile hn --params '{"id":"8863","text":"Thanks for the write-up."}'
@@ -297,9 +297,9 @@ The result is `applied`, `absent`, or `unknown`. Browser never retries a write o
 
 ### What the site sees
 
-Each action works through the site's own pages, the way you would. Some reads leave a trace, and the catalog names each one. Opening an Instagram, Telegram, or WhatsApp conversation can mark it read. TikTok counts videos that a feed or post read plays as views. Reading notifications can clear the badge.
+Each action works through the site's own pages, the way you would. Opening an Instagram thread marks it seen, and a Telegram or WhatsApp send marks the chat read. A TikTok feed read plays videos, which TikTok counts as views. Reading notifications can clear the badge. [The catalog](docs/site-actions.md#what-the-site-sees) lists the known traces.
 
-Browser runs one action at a time per site and profile, waits at least two seconds between actions, and backs off after errors or rate limits. It stops at a sign-in page, a CAPTCHA, or a security check and hands the tab to the person with `login` or `show`. Each site's terms of service apply to automated use of your sign-in.
+Browser runs one action at a time per site and profile, waits at least two seconds between actions, and backs off after errors or rate limits. A read that reaches a sign-in page returns `needs_sign_in`. Hand the tab to the person with `login` or `show` to sign in or pass a security check. Vapor Browser filters sensitive fields from receipts and captured packages. Each site's terms of service apply to automated use of your sign-in.
 
 ### Add or repair an action
 

@@ -2,14 +2,14 @@
 
 Vapor Browser bundles site actions: versioned packages that read a signed-in site as JSON or make one approved change to it. Each runs in the Vapor Browser profile you choose, with that profile's cookies, so you need no API key or OAuth app. The tables below come from the packages in this release. `python3 scripts/site-actions-doc.py` regenerates them, and `scripts/verify-repo.sh` fails when they differ.
 
-- **Read** actions open the page, collect items from the site's own responses or the rendered page, and return JSON. They never click a control that changes the account.
-- **Write, confirmed** actions run in two steps. `op prepare` checks the signed-in user and the target and returns a plan. `op confirm <planId>` shows the plan in the Browser window. After the person approves it, Browser checks the signed-in user and target again before each click, then reads the result back as `applied`, `absent`, or `unknown`. It never retries a write on its own.
+- **Read** actions open the page, collect items from the site's own responses or the rendered page, and return JSON. They never post, like, follow, or send. Opening some pages leaves a trace, listed in [What the site sees](#what-the-site-sees).
+- **Write, confirmed** actions run in two steps. `op prepare` checks the signed-in user and the target and returns a plan. `op confirm <planId>` shows the plan in the Browser window. After the person approves it, Browser checks the signed-in user and the site again before it writes. Some packages, such as the Instagram and Threads writes, also recheck the target before each click. Browser then reads the result back as `applied`, `absent`, or `unknown`. It never retries a write on its own.
 
 Read [how site actions work](site-capabilities-and-platforms.md) for read paths, rate limits, health reports, and local repairs.
 
 ## Before you start
 
-Sign in once per profile with `vapor-browser login <profile> <url>`. Use one profile name per sign-in. Instagram and Threads can share a profile, and each site asks you to sign in separately. A read that reaches a sign-in page returns `needs_sign_in`, and a page that hides the content returns `unavailable`.
+Sign in once per profile with `vapor-browser login <profile> <url>`. Use one profile name per sign-in. Instagram and Threads can share a profile and one rate limit, and each site asks you to sign in separately. A read that reaches a sign-in page returns `needs_sign_in`, and a page that hides the content returns `unavailable`. An Instagram or Threads profile grid can supply only links and image descriptions.
 
 ```bash
 vapor-browser login instagram https://www.instagram.com/
@@ -41,14 +41,14 @@ The CLI reads `--attach` files and checks their SHA-256 digests before staging t
 
 ## What the site sees
 
-Actions use the site's own pages, so the site sees the same activity as a person browsing. The summaries below name each known trace. The main ones:
+Actions use the site's own pages, so the site sees the same activity as a person browsing. These are the known traces:
 
 - Opening an Instagram thread marks it seen. A Telegram or WhatsApp send opens the chat, which marks its messages read. The Telegram thread read uses Quick Preview, and the WhatsApp thread read opens only chats with no unread messages, so neither marks anything read.
-- Reading TikTok feeds and posts plays videos, which TikTok probably counts as views. Opening TikTok Activity can mark every notification read.
+- A TikTok feed read plays videos, which TikTok counts as views. A post page can autoplay its video, which may count as a view. Opening TikTok Activity can mark every notification read.
 - Opening notifications on Instagram, Threads, and TikTok can clear the badge.
 - Loading Telegram Web can show you online for a moment.
 
-Browser runs one action at a time per site and profile. It waits at least two seconds between actions and five after a confirmed write, and backs off after errors or a rate limit. It stops at a sign-in page, a CAPTCHA, or a security check. Each site's terms of service apply to automated use of your sign-in.
+Browser runs one action at a time per site and profile. It waits at least two seconds between actions and five after a confirmed write, and backs off after errors or a rate limit. A read that reaches a sign-in page returns `needs_sign_in`. Hand the tab to the person with `login` or `show` to sign in or pass a security check. Vapor Browser filters sensitive fields from receipts and captured packages. Each site's terms of service apply to automated use of your sign-in.
 
 ## Actions by site
 

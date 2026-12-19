@@ -9,6 +9,7 @@ differs from the packages, so the tables cannot drift from catalog.json.
 """
 
 import json
+import re
 import pathlib
 import sys
 
@@ -57,7 +58,7 @@ LABELS = {
     "company.invite_followers": "invite page followers", "network.connect": "connect",
     "network.invitation.respond": "answer invitations",
 }
-UNDO = ("un", "downvote")
+UNDO = ("un",)
 
 
 def load():
@@ -70,6 +71,9 @@ def load():
     unknown = sorted(set(actions) - {s[0] for s in SITES})
     if unknown:
         sys.exit(f"site-actions-doc: add a display name for {', '.join(unknown)}")
+    empty = [s[0] for s in SITES if s[0] not in actions]
+    if empty:
+        sys.exit(f"site-actions-doc: remove {', '.join(empty)} from SITES or bundle its packages")
     return actions
 
 
@@ -80,7 +84,14 @@ def mark(file, size):
 
 
 def anchor(title):
-    return title.lower().replace(" ", "-")
+    # GitHub's heading slug: lowercase, drop punctuation, spaces to hyphens.
+    return re.sub(r"[^a-z0-9 _-]", "", title.lower()).replace(" ", "-")
+
+
+def label(name, manifest):
+    if name not in LABELS:
+        sys.exit(f"site-actions-doc: add a README label for {manifest['id']} to LABELS")
+    return LABELS[name]
 
 
 def name_of(manifest):
@@ -92,13 +103,13 @@ def write_label(manifest):
     if name.endswith(".engage"):
         values = next(p["allowedValues"] for p in manifest["parameters"] if p.get("name") == "action")
         return ", ".join(v for v in values if not v.startswith(UNDO))
-    return LABELS[name]
+    return label(name, manifest)
 
 
 def readme_table(actions):
     rows = ["| | Site | Read | Write after you approve |", "| --- | --- | --- | --- |"]
     for prefix, title, file in SITES:
-        reads = [LABELS[name_of(m)] for m in actions[prefix] if m["safety"] == "read"]
+        reads = [label(name_of(m), m) for m in actions[prefix] if m["safety"] == "read"]
         writes = []
         for m in actions[prefix]:
             if m["safety"] != "read":
@@ -134,6 +145,8 @@ def replace(text, tag, body, path):
 
 
 def main():
+    if sys.argv[1:] not in ([], ["--check"]):
+        sys.exit("usage: site-actions-doc.py [--check]")
     check = sys.argv[1:] == ["--check"]
     actions = load()
     stale = []
