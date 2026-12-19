@@ -40,7 +40,7 @@ final class RedditCapabilityTests: XCTestCase {
     }
 
     func testWritesUseScopedControlsAndRequireConfirmation() throws {
-        for package in writes {
+        for package in writes + [BuiltInCapabilities.redditDmSendV1] {
             let manifest = package.manifest
             let id = manifest.id.rawValue
             XCTAssertEqual(manifest.safety, .writeConfirmed, id)
@@ -48,7 +48,7 @@ final class RedditCapabilityTests: XCTestCase {
             XCTAssertNil(manifest.rung1, id)
             XCTAssertNotNil(manifest.writePreflightDomJS, id)
             XCTAssertNotNil(manifest.writeReadbackDomJS, id)
-            for step in manifest.rung2Steps where step.kind != .waitFor {
+            for step in manifest.rung2Steps where step.kind != .waitFor && step.kind != .navigate {
                 XCTAssertTrue([.checkedFill, .checkedClick].contains(step.kind), id)
                 XCTAssertFalse(try XCTUnwrap(step.targetCheckJS, id).isEmpty)
                 XCTAssertNil(step.locator?.matchIndex, id)
@@ -60,6 +60,36 @@ final class RedditCapabilityTests: XCTestCase {
                 for key in ["handle", "subreddit", "postId"] where manifest.parameters.contains(where: { $0.name == key }) {
                     XCTAssertTrue(locator.scopeSelector?.contains("{{" + key + "}}") == true, id)
                 }
+            }
+        }
+    }
+
+    // The chat composer sits three open shadow roots deep, so every checked
+    // step names the viewer and the room in a piercing scope.
+    func testChatSendScopesTheComposerOfOneRoom() throws {
+        let manifest = BuiltInCapabilities.redditDmSendV1.manifest
+        XCTAssertEqual(manifest.archetype, "social.dm.send")
+        let checked = manifest.rung2Steps.filter { [.checkedFill, .checkedClick].contains($0.kind) }
+        XCTAssertEqual(checked.map(\.kind), [.checkedFill, .checkedClick])
+        for step in manifest.rung2Steps where step.kind != .navigate {
+            let scope = try XCTUnwrap(step.locator?.scopeSelector)
+            XCTAssertEqual(scope.components(separatedBy: ">>>").count, 3, scope)
+            XCTAssertTrue(scope.contains("rs-room[room=\"!{{roomLocal}}:reddit.com\"]"), scope)
+            XCTAssertTrue(scope.contains("rs-message-composer[room=\"!{{roomLocal}}:reddit.com\"]"), scope)
+        }
+    }
+
+    // The engine copies preflight `resolved` values into missing parameters for
+    // the steps and the readback script. A resolved key named like an omitted
+    // parameter would change what the readback script reads, as when a
+    // resolved threadId turned a recipient lookup into a room lookup.
+    func testResolvedValuesNeverShadowParameters() throws {
+        for package in BuiltInCapabilities.all where package.manifest.safety == .writeConfirmed {
+            let names = Set(package.manifest.parameters.map(\.name))
+            for fixture in package.fixtures {
+                guard case .object(let resolved)? = fixture.expectedOutput["resolved"] else { continue }
+                let omitted = names.filter { fixture.params[$0] == nil }
+                XCTAssertTrue(omitted.isDisjoint(with: resolved.keys), "\(package.manifest.id.rawValue) \(fixture.name)")
             }
         }
     }

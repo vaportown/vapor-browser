@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 110)
+        XCTAssertEqual(packages.count, 113)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -131,6 +131,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "bluesky.post.delete@1",
             "bluesky.dm.inbox.read@1",
             "bluesky.dm.thread.read@1",
+            "bluesky.dm.send@1",
             "reddit.feed.read@1",
             "reddit.post.read@1",
             "reddit.profile.read@1",
@@ -143,6 +144,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "reddit.user.follow@1",
             "reddit.dm.inbox.read@1",
             "reddit.dm.thread.read@1",
+            "reddit.dm.send@1",
             "substack.feed.read@1",
             "substack.saved.read@1",
             "substack.post.read@1",
@@ -158,6 +160,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "instagram.profile.read@1",
             "instagram.dm.inbox.read@1",
             "instagram.dm.thread.read@1",
+            "instagram.dm.send@1",
             "threads.feed.read@1",
             "threads.post.read@1",
             "threads.profile.read@1",

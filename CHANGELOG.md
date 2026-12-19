@@ -2,9 +2,16 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.21
+## 0.13.22
 
 - Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
+
+## 0.13.21
+
+- Send direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.send@1`, `instagram.dm.send@1`, and `reddit.dm.send@1`. Each send asks the person to confirm the named recipient, then reads the message back. Bluesky sends to a conversation or to a handle, starting a conversation from the profile when none exists. Instagram sends to a thread or from a profile. Reddit sends in an existing direct chat, by threadId or by username.
+- Bluesky and Reddit fill and click only inside the one visible conversation, with checked steps that recheck the signed-in person and the conversation at the moment of each action. Reddit reaches its composer through open shadow roots.
+- Bluesky and Reddit refuse a message you sent to the same conversation in the last 10 minutes. An Instagram send counts as sent only when exactly one matching message is visible and none was visible before the fill.
+- A failure marker alone never reports a send as absent, since it can belong to an earlier message. Instagram reports absent only when the text is still in the composer.
 
 ## 0.13.20
 

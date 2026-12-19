@@ -2938,13 +2938,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
         arch_list = json.loads(cli("op", "list", "--archetype", "social.thread").stdout)
         assert [c["id"] for c in arch_list] == ["bluesky.thread.create@1", "local.thread.repeat@1", "x.thread.create@1"], arch_list
         bsky_domain_list = json.loads(cli("op", "list", "--domain", "bluesky").stdout)
-        assert len(bsky_domain_list) == 12, bsky_domain_list
+        assert len(bsky_domain_list) == 13, bsky_domain_list
         for domain, confirmed in {
-            "reddit": {"post.create", "comment.create", "post.engage", "user.follow"},
+            "reddit": {"post.create", "comment.create", "post.engage", "user.follow", "dm.send"},
             "substack": {"note.create", "note.engage"},
         }.items():
             ops = json.loads(cli("op", "list", "--domain", domain).stdout)
-            assert len(ops) == {"reddit": 12, "substack": 10}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
+            assert len(ops) == {"reddit": 13, "substack": 10}[domain] and all(op["id"].startswith(domain + ".") for op in ops), ops
             write_ids = {f"{domain}.{action}@1" for action in confirmed}
             assert {op["id"] for op in ops if op["safety"] == "write_confirmed"} == write_ids, ops
             assert all(op["safety"] == "read" for op in ops if op["id"] not in write_ids), ops
@@ -2957,11 +2957,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 expected_ops.update({
                     "instagram.dm.inbox.read@1": "social.dm.inbox.read",
                     "instagram.dm.thread.read@1": "social.dm.thread.read",
+                    "instagram.dm.send@1": "social.dm.send",
                 })
             assert {op["id"]: op["archetype"] for op in public_ops} == expected_ops, public_ops
-            assert all(op["safety"] == "read" for op in public_ops), public_ops
+            assert all(op["safety"] == ("write_confirmed" if op["id"] == "instagram.dm.send@1" else "read")
+                       for op in public_ops), public_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
-        assert len(dm_arch_list) == 17 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
+        assert len(dm_arch_list) == 20 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 
         bad_enum = cli(
             "op",

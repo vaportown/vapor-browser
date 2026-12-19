@@ -4122,11 +4122,16 @@ final class SiteCapabilityTests: XCTestCase {
             pacing: .testing
         )
         let allDm = try await store.list(domain: nil, archetype: "social.dm")
-        XCTAssertEqual(allDm.count, 17)
+        XCTAssertEqual(allDm.count, 20)
         XCTAssertTrue(allDm.allSatisfy { ($0.archetype ?? "").hasPrefix("social.dm.") })
 
         let xDmSend = try await store.list(domain: "x", archetype: "social.dm.send")
         XCTAssertEqual(xDmSend.map(\.id.rawValue), ["x.dm.send@1"])
+        let dmSends = try await store.list(domain: nil, archetype: "social.dm.send")
+        XCTAssertEqual(Set(dmSends.map(\.id.rawValue)), [
+            "x.dm.send@1", "linkedin.dm.send@1", "bluesky.dm.send@1", "reddit.dm.send@1", "instagram.dm.send@1",
+        ])
+        XCTAssertTrue(dmSends.allSatisfy { $0.safety == .writeConfirmed })
 
         let seo = try await store.list(domain: nil, archetype: "seo")
         XCTAssertEqual(Set(seo.map(\.id.rawValue)), Set(["ahrefs.keywords.overview@1", "gsc.performance.queries@1", "ahrefs.site.overview@1", "ahrefs.site.backlinks@1", "ahrefs.site.refdomains@1", "ahrefs.site.organic_keywords@1", "ahrefs.site.top_pages@1", "ahrefs.site.competitors@1", "ahrefs.keywords.ideas@1", "ahrefs.keywords.serp@1", "ahrefs.rank_tracker.read@1", "ahrefs.site_audit.issues@1"]))
