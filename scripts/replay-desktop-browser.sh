@@ -11,6 +11,6 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]
 fi
 # Exercise the desktop window, settings, and its file picker together.
 # Pass a desktop test method to run only that case.
-filter='VaporBrowserUITests\.(DesktopBrowserWindow|CookieSettings|WebFilePicker)Tests/'
+filter='VaporBrowserUITests\.(DesktopBrowserWindow|CookieSettings|WebFilePicker|CreditWindow)Tests/'
 if [[ -n "${1:-}" ]]; then filter="DesktopBrowserWindowTests/$1"; fi
 swift test --package-path "$ROOT_DIR" --disable-sandbox -j 2 --filter "$filter"

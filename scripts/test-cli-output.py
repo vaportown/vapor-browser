@@ -68,6 +68,19 @@ def check_updates(server, home):
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
            "VAPOR_TELEMETRY_DISABLED": "1"}
 
+    server.commands = []
+    for args, reason in [
+        (["openrouter"], "personal terminal"),
+        (["openrouter", "https://example.invalid"], "Usage"),
+        (["different"], "Usage"),
+    ]:
+        result = subprocess.run(
+            [binary, "checkout", *args], cwd=home, env=env, stdin=subprocess.DEVNULL,
+            text=True, capture_output=True, timeout=10,
+        )
+        assert result.returncode == 2 and reason in result.stderr and not result.stdout
+        assert not server.commands
+
     def report(features):
         server.reports = {"/v1/features": features, "/health": {"version": "0.0.1"}}
         return subprocess.run(

@@ -427,6 +427,56 @@ final class SocialCapabilityDOMTests: XCTestCase {
         try await check(false, fill, origin: origin, on: page, params: params)
     }
 
+    func testRedditChatSendFillsAndSendsOnlyInTheConfirmedRoom() async throws {
+        let page = page("www.reddit.com")
+        let send = BuiltInCapabilities.redditDmSendV1
+        let params = ["viewerId": "t2_abc", "roomLocal": "room1", "text": "Approved text"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        let build = """
+            const open = (parent, tag, room) => {
+              const el = document.createElement(tag);
+              if (room) el.setAttribute('room', room);
+              parent.append(el);
+              return el.attachShadow({mode: 'open'});
+            };
+            const shell = open(document.querySelector('shreddit-app'), 'rs-app');
+            window.addRoom = room => {
+              const composer = open(open(shell, 'rs-room', room), 'rs-message-composer', room);
+              composer.innerHTML = '<form><textarea aria-label="Write message"></textarea>' +
+                '<button type="submit" aria-label="Send message" disabled>Send</button></form>';
+              const [box, button] = composer.querySelectorAll('textarea, button');
+              box.addEventListener('input', () => setTimeout(() => { button.disabled = !box.value; }));
+              button.addEventListener('click', event => {
+                event.preventDefault();
+                document.body.dataset.sent = room + ':' + box.value;
+              });
+            };
+            """
+        let app = #"<shreddit-app logged-in-user-id="t2_abc" user-logged-in="true"></shreddit-app>"#
+        try await load(page, origin: "https://www.reddit.com", path: "/chat/room/!room1:reddit.com", html: app)
+        try await change(build + "addRoom('!room1:reddit.com');")
+        try await check(true, send, 2, on: page, params: params)
+        try await change("await new Promise(resolve => setTimeout(resolve, 20))")
+        try await check(true, send, 4, on: page, params: params)
+        let sent = try await page.evaluateJavaScript("document.body.dataset.sent")
+        XCTAssertEqual(sent as? String, "!room1:reddit.com:Approved text")
+
+        // Another room on screen, another viewer, or a draft stops the fill.
+        try await load(page, origin: "https://www.reddit.com", path: "/chat/room/!room1:reddit.com", html: app)
+        try await change(build + "addRoom('!room2:reddit.com');")
+        try await check(false, send, 2, on: page, params: params)
+        try await load(page, origin: "https://www.reddit.com", path: "/chat/room/!room1:reddit.com",
+                       html: app.replacingOccurrences(of: "t2_abc", with: "t2_other"))
+        try await change(build + "addRoom('!room1:reddit.com');")
+        try await check(false, send, 2, on: page, params: params)
+        try await load(page, origin: "https://www.reddit.com", path: "/chat/room/!room1:reddit.com", html: app)
+        try await change(build + "addRoom('!room1:reddit.com'); shell.querySelector('rs-room').shadowRoot" +
+                         ".querySelector('rs-message-composer').shadowRoot.querySelector('textarea').value = 'Draft';")
+        try await check(false, send, 2, on: page, params: params)
+    }
+
     // Compare the same note in the editor and in the feed after Post.
     private func substackTextVariants() -> [(String, Bool)] {
         [

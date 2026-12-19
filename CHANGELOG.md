@@ -2,9 +2,20 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.13.20
+## 0.13.22
 
 - Handoff windows and write reviews take a turn from vapord's attention line when vapord runs on this Mac, so only one agent interrupts the person at a time. Browser asks `POST /v2/attention` on vapord's loopback listener with the local token, shows the window as vapord says (`front`, `no_focus`, or `behind`), renews the turn while the window waits for the person, and releases it when the handoff ends. A window waiting behind another agent reports `waitingForTurn`. Without vapord, or with a vapord that has no attention line, Browser keeps its own presence rules.
+
+## 0.13.21
+
+- Send direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.send@1`, `instagram.dm.send@1`, and `reddit.dm.send@1`. Each send asks the person to confirm the named recipient, then reads the message back. Bluesky sends to a conversation or to a handle, starting a conversation from the profile when none exists. Instagram sends to a thread or from a profile. Reddit sends in an existing direct chat, by threadId or by username.
+- Bluesky and Reddit fill and click only inside the one visible conversation, with checked steps that recheck the signed-in person and the conversation at the moment of each action. Reddit reaches its composer through open shadow roots.
+- Bluesky and Reddit refuse a message you sent to the same conversation in the last 10 minutes. An Instagram send counts as sent only when exactly one matching message is visible and none was visible before the fill.
+- A failure marker alone never reports a send as absent, since it can belong to an earlier message. Instagram reports absent only when the text is still in the composer.
+
+## 0.13.20
+
+- Run `vapor-browser checkout openrouter` from a personal terminal to add credits on OpenRouter. The private window uses temporary website storage and stays outside the Browser daemon. From Vapor, choose **Use another browser** if your sign-in or bank needs a different browser.
 
 ## 0.13.19
 
