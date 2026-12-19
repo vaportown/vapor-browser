@@ -50,6 +50,7 @@ The limit covers reads, preparation, confirmation, reconciliation, and automatic
 | Another operation holds the lock | Wait for it to finish. The busy caller can reuse its key. |
 | Service or execution failure | Wait at least 30 seconds. |
 | Rate limit, sign-in, exhausted read paths, or uncertain write | Wait at least 60 seconds. Resolve any sign-in or write uncertainty before continuing. |
+| `approval_not_shown` from `op confirm` | The review window never reached the screen, so nothing was written or declined. Ask the person, then confirm the same plan again before it expires. |
 | Repeated errors | The delay doubles up to 30 minutes. A longer `Retry-After` takes precedence. |
 
 A refusal ends the attempt, including a recognized API error inside HTTP 200. Browser can try a different read path when a projection rejects the response. A write uses one transport. If its result is `unknown`, verify the effect on the site. Record conclusive evidence with `op confirm <planId> --reconcile applied` or `--reconcile absent`. Leave the plan pending when the evidence is inconclusive.

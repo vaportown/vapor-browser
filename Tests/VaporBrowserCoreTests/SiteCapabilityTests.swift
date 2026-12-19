@@ -708,6 +708,28 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertEqual(initialCounts.warmFetchCalls, 0)
         XCTAssertEqual(initialCounts.uiMacroCalls, 0)
 
+        // A review that never reached the screen is not a decline: nothing is dispatched or
+        // cancelled, and the same plan can be reviewed again.
+        await driver.setPromptAnswer(.notShown("waiting for the person to return: screen locked"))
+        do {
+            _ = try await store.confirm(
+                request: CapabilityConfirmRequest(planId: firstPlanId, approve: true, promptInWindow: true),
+                driver: driver,
+                nowMs: 1_050
+            )
+            XCTFail("A review the person never saw must not settle the plan")
+        } catch let problem as SiteCapabilityProblem {
+            XCTAssertTrue(problem.message.hasPrefix("approval_not_shown: "), problem.message)
+            XCTAssertTrue(problem.message.contains("(waiting for the person to return: screen locked)"), problem.message)
+            XCTAssertTrue(problem.message.contains("Nothing was written"), problem.message)
+            XCTAssertTrue(problem.message.contains("vapor-browser op confirm \(firstPlanId)"), problem.message)
+            XCTAssertEqual(problem.outcome, .unavailable)
+        }
+        let afterUnseen = await driver.counters()
+        XCTAssertEqual(afterUnseen.promptApprovalCalls, initialCounts.promptApprovalCalls + 1)
+        XCTAssertEqual(afterUnseen.warmFetchCalls, 0)
+        XCTAssertEqual(afterUnseen.uiMacroCalls, 0)
+
         // Declining in the native confirmation prompt cancels the plan without dispatching.
         await driver.setPromptApproval(false)
         let declined = try await store.confirm(
@@ -6022,7 +6044,7 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     private var warmFetchResponse = WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}")
     private var uiMacroSlice: JSONValue = .object([:])
 
-    private var promptApprovalResult = true
+    private var promptApprovalResult = WriteApprovalAnswer.approved
     private var throwOnWarmFetch = false
     private var writeWarmFetchStatus = 200
     private var readbackDomValue: JSONValue = .object(["state": .string("applied")])
@@ -6041,7 +6063,11 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     }
 
     func setPromptApproval(_ approved: Bool) {
-        promptApprovalResult = approved
+        promptApprovalResult = approved ? .approved : .declined
+    }
+
+    func setPromptAnswer(_ answer: WriteApprovalAnswer) {
+        promptApprovalResult = answer
     }
 
     func setCancelDuringNetworkTap(_ enabled: Bool) {
@@ -6211,7 +6237,7 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         tabId: String,
         capability: CapabilityId,
         summary: String
-    ) async throws -> Bool {
+    ) async throws -> WriteApprovalAnswer {
         stats.promptApprovalCalls += 1
         stats.lastPromptSummary = summary
         if let promptHook {

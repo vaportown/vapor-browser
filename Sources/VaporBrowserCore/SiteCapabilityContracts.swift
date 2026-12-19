@@ -1884,6 +1884,16 @@ public struct WarmFetchResponse: Codable, Equatable, Sendable {
     }
 }
 
+/// The person's answer to a write review in the tab's window.
+public enum WriteApprovalAnswer: Equatable, Sendable {
+    /// The person chose the approval button.
+    case approved
+    /// The person saw the review and cancelled it, or closed or minimized the window.
+    case declined
+    /// The review never reached the screen, for example while the person was away. The reason says why.
+    case notShown(String)
+}
+
 /// Browser host abstraction consumed by `SiteCapabilityStore` so the 4-rung state machine,
 /// `ReadOnlyBailout`, `ViewerSubjectParity`, and `EngramLedger` write fencing run identically
 /// against live `WKWebView` tabs and deterministic in-memory fault-injection drivers.
@@ -1951,11 +1961,12 @@ public protocol SiteCapabilityHostDriver: Sendable {
     ) async throws -> JSONValue
 
     /// Presents the native window and asks the person via `WorkflowPrompt` to confirm a prepared write summary.
+    /// Returns `.notShown` when the review never reached the screen, so the store can tell it from a decline.
     func promptWriteApproval(
         tabId: String,
         capability: CapabilityId,
         summary: String
-    ) async throws -> Bool
+    ) async throws -> WriteApprovalAnswer
 
     /// Evaluates isolated-world readback JavaScript in `tabId` after a write dispatch.
     func readbackWriteDom(

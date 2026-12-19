@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.17
+
+- `op confirm` no longer counts a review the person never saw as a decline. While the person is away or typing, the write review waits up to five minutes for its window, following the same presence rules as `show`. During video or a call the window opens without focus or behind, with the review sheet attached. If the window never appears, `op confirm` fails with `approval_not_shown`, writes nothing, and leaves the plan prepared so it can be confirmed again before it expires. A caller that stops waiting gets the same result. Confirm write accepts clicks after the sheet has been on screen for half a second.
+- `presence` no longer reports video while Vapor's Keep awake or Keep unlocked switch is on. Those power assertions are recognized by name, so media playback in other apps, and in Vapor itself, still counts.
+
 ## 0.13.16
 
 - Type into Lexical editors, such as Instagram's message box, in hidden tabs. `type` and `fill` insert text with the browser's editing command, so an editor that renders the text itself keeps it. A `checked_fill` step waits about 1.5 seconds for the editor to render the text, then compares it.

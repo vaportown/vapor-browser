@@ -24,8 +24,51 @@ public final class WorkflowPrompt: NSObject {
     /// With `armAfter`, the approval buttons stay disabled until the sheet has been on screen
     /// that long, so a click aimed at the page underneath cannot land on them.
     public func ask(in window: NSWindow, title: String, detail: String, accept: String, armAfter: Duration? = nil, destructive: Bool = false) async -> Bool {
-        guard Self.isPlain(accept, maxBytes: 32) else { return false }
-        return await present(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter, destructive: destructive) == 0
+        await review(in: window, title: title, detail: detail, accept: accept, armAfter: armAfter, destructive: destructive) == .accepted
+    }
+
+    /// How a single-approval review ended.
+    public enum Answer: Equatable, Sendable {
+        case accepted
+        /// The sheet was on the window and the person cancelled, or the window closed or minimized
+        /// while it was attached. A review too long or too large to show is also refused this way.
+        case declined
+        /// The sheet never attached. The reason says why, such as a hidden window.
+        case notShown(String)
+    }
+
+    /// Like `ask`, but tells a review the person never saw apart from one they declined.
+    public func review(in window: NSWindow, title: String, detail: String, accept: String, armAfter: Duration? = nil, destructive: Bool = false) async -> Answer {
+        guard Self.isPlain(accept, maxBytes: 32) else { return .notShown("the approval label cannot be shown") }
+        switch await show(in: window, title: title, detail: detail, options: [accept], armAfter: armAfter, destructive: destructive) {
+        case .answered(let choice): return choice == 0 ? .accepted : .declined
+        // A review that can never be shown is refused, as `ask` refuses it: asking again cannot help.
+        case .unrenderable: return .declined
+        case .cancelled: return .notShown("the review was cancelled before the person answered")
+        case .notShown(let reason): return .notShown(reason)
+        }
+    }
+
+    /// Waits for a presenter to put `window` on screen, then reviews like `review`. A presenter can
+    /// hold a window back while the person is away or typing, so a hidden window is not yet a
+    /// decline. Stops waiting with `.notShown` when `stillWanted` turns false, the task is
+    /// cancelled, or `timeout` passes, using `waitingReason` (such as "screen locked") when it has one.
+    public func reviewWhenShown(
+        in window: NSWindow, title: String, detail: String, accept: String, timeout: Duration,
+        armAfter: Duration? = nil, poll: Duration = .milliseconds(100), stillWanted: () -> Bool,
+        waitingReason: () -> String?
+    ) async -> Answer {
+        let deadline = ContinuousClock.now + timeout
+        while !window.isVisible || window.isMiniaturized {
+            guard stillWanted(), !Task.isCancelled else {
+                return .notShown(waitingReason() ?? "the review ended before the window was shown")
+            }
+            guard ContinuousClock.now < deadline else {
+                return .notShown(waitingReason() ?? "the window was not shown in time")
+            }
+            try? await Task.sleep(for: poll)
+        }
+        return await review(in: window, title: title, detail: detail, accept: accept, armAfter: armAfter)
     }
 
     /// Offers two to six options, one button each, plus Cancel. Use ask for
@@ -48,13 +91,27 @@ public final class WorkflowPrompt: NSObject {
         in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?,
         destructive: Bool = false, accessory: NSView? = nil, didShow: () -> Void = {}
     ) async -> Int? {
-        guard pending == nil, window.attachedSheet == nil, window.isVisible, !window.isMiniaturized,
-              Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
+        if case .answered(let choice) = await show(in: window, title: title, detail: detail, options: options, armAfter: armAfter,
+                                                   destructive: destructive, accessory: accessory, didShow: didShow) {
+            return choice
+        }
+        return nil
+    }
+
+    private enum Shown { case answered(Int?), unrenderable, cancelled, notShown(String) }
+
+    private func show(
+        in window: NSWindow, title: String, detail: String, options: [String], armAfter: Duration?,
+        destructive: Bool = false, accessory: NSView? = nil, didShow: () -> Void = {}
+    ) async -> Shown {
+        guard pending == nil, window.attachedSheet == nil else { return .notShown("another review is open on the window") }
+        guard window.isVisible, !window.isMiniaturized else { return .notShown("the window is not on screen") }
+        guard Self.isPlain(title, maxBytes: 96), Self.isPlain(detail, maxBytes: 2048, multiline: true),
               let sheet = makeSheet(in: window, title: title, detail: detail, options: options, destructive: destructive, accessory: accessory)
-        else { return nil }
+        else { return .unrenderable }
 
         let id = UUID()
-        return await withTaskCancellationHandler {
+        let choice: Int? = await withTaskCancellationHandler {
             await withCheckedContinuation { answer in
                 guard !Task.isCancelled else { answer.resume(returning: nil); return }
                 pending = Pending(id: id, parent: window, sheet: sheet, answer: answer, armed: armAfter == nil)
@@ -72,6 +129,9 @@ public final class WorkflowPrompt: NSObject {
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(id: id, choice: nil) }
         }
+        // The caller gave up, not the person.
+        if choice == nil, Task.isCancelled { return .cancelled }
+        return .answered(choice)
     }
 
     /// Enables the approval buttons once the sheet has stayed attached and on screen for `delay`.
