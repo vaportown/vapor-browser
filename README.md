@@ -204,6 +204,8 @@ vapor-browser show --hide                  # hide every agent window
 | Video playing | Shows the window without taking keyboard focus and bounces the Dock icon |
 | Otherwise | Brings the window forward on the screen with the pointer, sized to fit |
 
+When vapord runs on this Mac, Browser asks it for a turn first, so the window waits while another agent has the person's attention. vapord applies the same presence rules, and Browser shows the window the way vapord answers. Without vapord, Browser reads presence itself.
+
 Click the bounced Dock icon to bring that window forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
 
 ## Save an article to Links

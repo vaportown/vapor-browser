@@ -2,6 +2,15 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.24
+
+- With vapord on this Mac, handoff windows and write reviews take a turn from vapord's attention line, so only one agent interrupts the person at a time.
+- Browser asks `POST /v2/attention` on vapord's loopback listener with the local token. It shows the window the way vapord answers: `front`, `no_focus`, or `behind`.
+- A write review takes an `approval` turn, and other windows take a `window` turn. A window waiting behind another agent reports `waitingForTurn`.
+- Browser renews a turn every minute for at most 10 minutes, and releases it when the handoff ends or the window closes.
+- `show --now` shows the window at once and takes the next turn, so other agents wait until it is done.
+- Without vapord, with a vapord that has no attention line, or for 30 seconds after vapord fails to answer, Browser keeps its own presence rules.
+
 ## 0.13.23
 
 - Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
