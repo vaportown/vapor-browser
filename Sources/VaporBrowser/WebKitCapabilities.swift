@@ -910,7 +910,8 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
             try await self.engine.presentWindowAfterPresence(
                 for: tab,
                 message: "Review and confirm \(capability.rawValue), then choose Confirm write.",
-                resetDefaultIfNil: true
+                resetDefaultIfNil: true,
+                approval: true
             )
             defer { tab.handoffSession.returnToAgent() }
             let answer = await tab.workflowPrompt.reviewWhenShown(

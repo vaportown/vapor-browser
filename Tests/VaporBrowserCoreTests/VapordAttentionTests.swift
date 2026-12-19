@@ -70,6 +70,14 @@ final class VapordAttentionTests: XCTestCase {
         XCTAssertEqual(recorder.requests.count, 3, "a bad id never reaches vapord")
     }
 
+    func testAWriteReviewAsksForAnApprovalTurn() throws {
+        let recorder = Recorder([(200, #"{"id":"att_2","purpose":"approval","state":"waiting","ahead":1,"presence":"available"}"#)])
+        let answer = try XCTUnwrap(client(recorder).ask(purpose: "approval"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: recorder.requests.first?.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["purpose"] as? String, "approval")
+        XCTAssertEqual(PresentationDecision(vapord: answer), .waitForTurn("1 request ahead"))
+    }
+
     func testRenewalSendsOnlyTheIdAndTheHold() throws {
         let recorder = Recorder([(200, #"{"id":"att_9","purpose":"window","state":"held","presentation":"front","presence":"idle"}"#)])
         _ = client(recorder).ask(id: "att_9", now: true, pid: 7)

@@ -35,6 +35,8 @@ final class WindowPresenter {
     private var latest: (report: PresenceReport, at: Date)?
     /// The vapord turn each window holds or waits for.
     private var turns: [ObjectIdentifier: (handle: Weak, id: String)] = [:]
+    /// Windows that show a write review take an `approval` turn; others take `window`.
+    private var purposes: [ObjectIdentifier: String] = [:]
     private var renewTimer: Timer?
     /// Reads vapord's address and local token; replaceable in tests.
     var attention: () -> VapordAttention? = { VapordAttention.local() }
@@ -64,8 +66,9 @@ final class WindowPresenter {
 
     /// Reads presence off the main thread, then shows `handle`'s window or queues it.
     @discardableResult
-    func present(_ handle: TabHandle, now: Bool) async -> PresentationOutcome {
+    func present(_ handle: TabHandle, now: Bool, approval: Bool = false) async -> PresentationOutcome {
         pending.removeValue(forKey: ObjectIdentifier(handle))
+        if approval { purposes[ObjectIdentifier(handle)] = "approval" }
         if let decision = await turn(handle, now: now) {
             guard handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
             return perform(handle, decision: decision, presence: nil, since: Date())
@@ -109,6 +112,7 @@ final class WindowPresenter {
     func forget(_ handle: TabHandle) {
         pending.removeValue(forKey: ObjectIdentifier(handle))
         releaseTurn(ObjectIdentifier(handle))
+        purposes.removeValue(forKey: ObjectIdentifier(handle))
         unattended.removeAll { $0.handle == nil || $0.handle === handle }
         handle.presentation = nil
     }
@@ -163,11 +167,12 @@ final class WindowPresenter {
         let key = ObjectIdentifier(handle)
         let known = turns[key]?.id
         let pid = getpid()
-        var answer = await Task.detached { attention.ask(id: known, now: now, pid: pid) }.value
+        let purpose = purposes[key] ?? "window"
+        var answer = await Task.detached { attention.ask(id: known, purpose: purpose, now: now, pid: pid) }.value
         if known != nil, answer == nil || answer?.state == "ended" {
             // The turn expired or vapord restarted: ask for a new one.
             turns.removeValue(forKey: key)
-            answer = await Task.detached { attention.ask(id: nil, now: now, pid: pid) }.value
+            answer = await Task.detached { attention.ask(id: nil, purpose: purpose, now: now, pid: pid) }.value
         }
         guard let answer, let decision = PresentationDecision(vapord: answer) else {
             turns.removeValue(forKey: key)

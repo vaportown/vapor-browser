@@ -66,15 +66,16 @@ public struct VapordAttention: Sendable {
         return VapordAttention(base: base, token: token)
     }
 
-    /// Asks for a turn to show a window, or asks again about `id` to keep its place or extend its hold.
-    /// Never waits on vapord's side: Browser polls. Nil when vapord cannot be reached or has no line.
-    public func ask(id: String? = nil, now: Bool = false, pid: Int32? = nil) -> Answer? {
+    /// Asks for a turn to show a window (`purpose` is `window`, or `approval` for a write review),
+    /// or asks again about `id` to keep its place or extend its hold. Never waits on vapord's side:
+    /// Browser polls. Nil when vapord cannot be reached or has no line.
+    public func ask(id: String? = nil, purpose: String = "window", now: Bool = false, pid: Int32? = nil) -> Answer? {
         var body: [String: Any] = ["wait_secs": 0]
         if let id {
             body["id"] = id
             body["hold_secs"] = Self.holdSeconds
         } else {
-            body["purpose"] = "window"
+            body["purpose"] = purpose
             body["hold_secs"] = Self.holdSeconds
             if now { body["now"] = true }
             if let pid { body["pid"] = Int(pid) }

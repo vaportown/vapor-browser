@@ -1535,9 +1535,9 @@ public final class WebKitEngine: SessionBrowserEngine {
 
     /// Starts the handoff, reads presence off the main thread, then shows or queues the window.
     @discardableResult
-    func presentWindowAfterPresence(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false, now: Bool = false) async throws -> PresentationOutcome {
+    func presentWindowAfterPresence(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool = false, now: Bool = false, approval: Bool = false) async throws -> PresentationOutcome {
         try prepareWindow(for: handle, message: message, resetDefaultIfNil: resetDefaultIfNil, claim: claim)
-        return await WindowPresenter.shared.present(handle, now: now)
+        return await WindowPresenter.shared.present(handle, now: now, approval: approval)
     }
 
     private func prepareWindow(for handle: TabHandle, message: String?, resetDefaultIfNil: Bool, claim: Bool) throws {
