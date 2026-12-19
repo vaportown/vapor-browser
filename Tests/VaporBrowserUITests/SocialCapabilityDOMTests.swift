@@ -374,7 +374,8 @@ final class SocialCapabilityDOMTests: XCTestCase {
             };
             const app = document.querySelector('main').attachShadow({mode: 'open'});
             window.addRoom = (room, mode) => {
-              const composer = host(host(app, 'x-room', room), 'x-composer', room, mode);
+              const outer = host(app, 'x-room', room, mode);
+              const composer = host(outer, 'x-composer', room);
               composer.innerHTML = '<textarea aria-label="Write message"></textarea><button type="submit" disabled>Send</button>';
               const [box, button] = composer.children;
               box.addEventListener('input', () => setTimeout(() => { button.disabled = !box.value; }));
@@ -398,8 +399,28 @@ final class SocialCapabilityDOMTests: XCTestCase {
         try await change(build + "app.querySelector('x-room').hidden = true;")
         try await check(false, fill, origin: origin, on: page, params: params)
         try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
-        try await change(build.replacingOccurrences(of: "addRoom('one');", with: "addRoom('one', 'closed');"))
+        // A closed room root is never searched as light DOM, even when a
+        // matching composer sits in the host's light DOM.
+        try await change(build.replacingOccurrences(of: "addRoom('one');", with: """
+            addRoom('one', 'closed');
+            const light = document.createElement('x-composer');
+            light.setAttribute('room', 'one');
+            light.attachShadow({mode: 'open'}).innerHTML = '<textarea aria-label="Write message"></textarea>';
+            app.querySelector('x-room').append(light);
+            """))
         try await check(false, fill, origin: origin, on: page, params: params)
+        // A plain comma branch joins the piercing branch in one uniqueness check.
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        try await change(build)
+        let mixed = CapabilityUIStep(
+            kind: .checkedFill,
+            locator: SemanticLocator(cssSelector: "textarea", scopeSelector: scope + ", aside"),
+            targetCheckJS: "return true;", paramName: "text"
+        )
+        try await check(true, mixed, origin: origin, on: page, params: params)
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main><aside><textarea></textarea></aside>")
+        try await change(build)
+        try await check(false, mixed, origin: origin, on: page, params: params)
         // Another room's composer never satisfies this room's scope.
         try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
         try await change(build.replacingOccurrences(of: "addRoom('one');", with: "addRoom('two');"))

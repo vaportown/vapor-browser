@@ -8,7 +8,9 @@
 /// A scope selector may cross open shadow roots with `>>>`, as in
 /// `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last
 /// must match a host with an open shadow root, and the whole selector must
-/// still resolve to exactly one displayed scope.
+/// still resolve to exactly one displayed scope. Unlike `wait_for` and
+/// `click`, a checked lookup never falls back to a host's light DOM, and an
+/// invalid selector finds no scope.
 public enum CheckedUIAction {
     public static func program(for step: CapabilityUIStep) throws -> String {
         guard step.kind == .checkedClick || step.kind == .checkedFill, let check = step.targetCheckJS else {
@@ -71,15 +73,18 @@ public enum CheckedUIAction {
         const queryScopes = selector => {
           if (!selector.includes('>>>')) return Array.from(document.querySelectorAll(selector));
           const found = new Set();
-          for (const branch of splitTopLevel(selector, ',')) {
-            const parts = splitTopLevel(branch, '>>>');
-            if (parts.length === 0) return [];
-            let roots = [document];
-            parts.forEach((part, index) => {
-              const matches = roots.flatMap(root => Array.from(root.querySelectorAll(part)));
-              roots = index < parts.length - 1 ? matches.map(el => el.shadowRoot).filter(Boolean) : matches;
-            });
-            for (const el of roots) found.add(el);
+          try {
+            for (const branch of splitTopLevel(selector, ',')) {
+              const parts = splitTopLevel(branch, '>>>');
+              let roots = [document];
+              parts.forEach((part, index) => {
+                const matches = roots.flatMap(root => Array.from(root.querySelectorAll(part)));
+                roots = index < parts.length - 1 ? matches.map(el => el.shadowRoot).filter(Boolean) : matches;
+              });
+              for (const el of roots) found.add(el);
+            }
+          } catch (_) {
+            return [];
           }
           return Array.from(found);
         };

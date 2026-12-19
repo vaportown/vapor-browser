@@ -91,15 +91,16 @@ final class RedditCapabilityTests: XCTestCase {
         try validate(.init(kind: .checkedClick, locator: SemanticLocator(
             cssSelector: "button", scopeSelector: "rs-app >>> rs-room[room=\"a\"] >>> rs-message-composer, main"
         ), targetCheckJS: "return true"))
-        for scope in [">>> main", "main >>>", "main >>> >>> form", "main >>>, form", "form, >>> main"] {
+        for scope in [">>> main", "main >>>", "main >>> >>> form", "main >>>, form", "form, >>> main", "main >>>> form", "main >>> + form"] {
             XCTAssertThrowsError(try validate(.init(
                 kind: .checkedClick, locator: SemanticLocator(cssSelector: "button", scopeSelector: scope), targetCheckJS: "return true"
             )), scope)
         }
-        for kind in [CapabilityUIStep.Kind.checkedClick, .click, .waitFor] {
+        for kind in [CapabilityUIStep.Kind.checkedClick, .checkedFill, .click, .fill, .waitFor, .press] {
             XCTAssertThrowsError(try validate(.init(
                 kind: kind, locator: SemanticLocator(cssSelector: "rs-app >>> button", scopeSelector: "main"),
-                targetCheckJS: kind == .checkedClick ? "return true" : nil
+                targetCheckJS: kind == .checkedClick || kind == .checkedFill ? "return true" : nil,
+                paramName: kind == .checkedFill ? "text" : nil
             )), kind.rawValue)
         }
         XCTAssertThrowsError(try validate(.init(kind: .click, locator: locator, targetCheckJS: "return true")))
