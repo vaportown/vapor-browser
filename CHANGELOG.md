@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.20
+
+- Handoff windows and write reviews take a turn from vapord's attention line when vapord runs on this Mac, so only one agent interrupts the person at a time. Browser asks `POST /v2/attention` on vapord's loopback listener with the local token, shows the window as vapord says (`front`, `no_focus`, or `behind`), renews the turn while the window waits for the person, and releases it when the handoff ends. A window waiting behind another agent reports `waitingForTurn`. Without vapord, or with a vapord that has no attention line, Browser keeps its own presence rules.
+
 ## 0.13.19
 
 - A `checked_click` or `checked_fill` scope can cross open shadow roots with `>>>`, for example `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last must match a host with an open shadow root, and the selector must resolve to exactly one displayed scope before the target check runs. Unlike `wait_for` and `click`, a checked lookup never falls back to a host's light DOM. A package fails validation if a wait, click, fill, press, attach, or checked step's locator `cssSelector` contains `>>>`, which never matched, even beside a `testId` that did. A `>>>` in `scopeSelector` also needs a compound selector on each side.

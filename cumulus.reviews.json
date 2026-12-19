@@ -115,8 +115,8 @@
   },
   "spec.pin": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Compared crypto.passkey.alg-explicit and index bytes to vapor-spec d4983d8ae762. Native verification and tool/ci-check.sh against origin/main passed with a trusted clone. Both rejected a disposable index whose edited rule matched a recomputed local digest. Only spec.pin reopened on the rule probe. A lock date edit affected no claims.",
-    "fingerprint": "52956ef18c84bbd2202a1a7cd01f7078cd1600b5da2f89e113f50c7d6093c892"
+    "date": "2026-12-19",
+    "evidence": "Browser 0.13.20 pins vapor-spec 8194a2b (attention statements). spec show crypto.passkey.alg-explicit reads the pinned rule; spec check --verify-pin ../vapor-spec and tool/ci-check.sh at 8194a2b pass; in a disposable copy an edited index with a matching digest failed both (2 errors; index differs from 8194a2b); the conflicting-rule probe reopens only spec.pin.",
+    "fingerprint": "7001cd1cd9c7cd6af31e5aed7bf88a22b777b248abacaa950c7c76e90d7886ad"
   }
 }

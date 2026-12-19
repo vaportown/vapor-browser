@@ -942,6 +942,7 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         switch outcome.mode {
         case .waitingForReturn: return "waiting for the person to return: \(outcome.reason ?? "away")"
         case .waitingForTypingPause: return "waiting for a pause: \(outcome.reason ?? "the person is typing")"
+        case .waitingForTurn: return "waiting for another agent to finish: \(outcome.reason ?? "in line")"
         case .shown, .shownWithoutFocus, .shownBehind: return outcome.reason.map { "the window was hidden after it was shown (\($0))" }
         }
     }

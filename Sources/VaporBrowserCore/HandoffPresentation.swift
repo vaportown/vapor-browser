@@ -22,6 +22,8 @@ public enum PresentationDecision: Equatable, Sendable {
     case waitForReturn(String)
     /// Keep the request pending until the person pauses typing in another app.
     case waitForTypingPause(String)
+    /// Keep the request pending while another agent holds the person's attention in vapord.
+    case waitForTurn(String)
 }
 
 public struct PresentationPolicy: Equatable, Sendable {
@@ -69,6 +71,7 @@ public struct PresentationOutcome: Codable, Equatable, Sendable {
         case shownBehind
         case waitingForReturn
         case waitingForTypingPause
+        case waitingForTurn
     }
 
     public var mode: Mode
@@ -90,10 +93,11 @@ public struct PresentationOutcome: Codable, Equatable, Sendable {
         case .showBehind(let reason): self.init(mode: .shownBehind, reason: reason, presence: presence)
         case .waitForReturn(let reason): self.init(mode: .waitingForReturn, reason: reason, presence: presence)
         case .waitForTypingPause(let reason): self.init(mode: .waitingForTypingPause, reason: reason, presence: presence)
+        case .waitForTurn(let reason): self.init(mode: .waitingForTurn, reason: reason, presence: presence)
         }
     }
 
-    public var isPending: Bool { mode == .waitingForReturn || mode == .waitingForTypingPause }
+    public var isPending: Bool { mode == .waitingForReturn || mode == .waitingForTypingPause || mode == .waitingForTurn }
 
     /// One sentence for a person reading the CLI's standard error.
     public var summary: String {
@@ -107,6 +111,8 @@ public struct PresentationOutcome: Codable, Equatable, Sendable {
             return "The person is away (\(reason ?? "screen locked")). Browser will show the window when they return. The request stays open."
         case .waitingForTypingPause:
             return "The person is \(reason ?? "typing"). Browser will show the window after a short pause."
+        case .waitingForTurn:
+            return "Another agent has the person's attention (\(reason ?? "in line")). Browser will show the window when it is done."
         }
     }
 }
