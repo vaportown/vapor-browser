@@ -279,6 +279,18 @@
         "browser.journeys"
       ]
     },
+    "journeys.checkout-filter": {
+      "path": "scripts/replay-desktop-browser.sh",
+      "before": "WebFilePicker|CreditWindow",
+      "after": "WebFilePicker",
+      "expect": ["browser.journeys"]
+    },
+    "journeys.checkout-neighbor": {
+      "path": "vlint.journeys.json",
+      "before": "Add credits in a private OpenRouter window",
+      "after": "View OpenRouter credits in a private window",
+      "expect": []
+    },
     "journeys.desktop-filter": {
       "path": "scripts/replay-desktop-browser.sh",
       "before": "DesktopBrowserWindow|CookieSettings|WebFilePicker",
