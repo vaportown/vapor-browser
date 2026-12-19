@@ -66,6 +66,10 @@ function readback(params, dom) {
     if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "Instagram rejected the comment: " + error };
     return { status: "unknown", output: null, reason: "Instagram showed an error: " + error };
   }
+  // A locked box that keeps the text can still be posting, so only an editable box shows the click did not submit.
+  if (matches === 0 && dom.composerHoldsText === true && dom.composerLocked !== false) {
+    return { status: "unknown", output: null, reason: "The comment box still holds the text and is locked. Instagram may still be posting the comment." };
+  }
   if (matches === 0 && dom.composerHoldsText === true) {
     return { status: "absent", output: null, reason: "Post did not submit the Instagram comment: the text is still in the comment box." };
   }

@@ -10,7 +10,7 @@
       "defaultValue": 20,
       "name": "maxItems",
       "required": false,
-      "summary": "Maximum activity items to return, from 1 to 50.",
+      "summary": "Maximum activity items to return, from 1 to 50. Opening the Activity page likely clears the Threads Activity badge.",
       "type": "integer"
     }
   ],

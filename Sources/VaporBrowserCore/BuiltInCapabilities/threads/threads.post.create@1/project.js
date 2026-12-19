@@ -26,7 +26,10 @@ function preflight(params, dom) {
       : "Threads did not report whether a post with this text is already visible.");
   }
   const viewerHandle = dom.viewerHandle.toLowerCase();
-  return { ok: true, resolved: { viewerHandle }, summaryDetail: "Public Threads post as @" + viewerHandle };
+  if (!Array.isArray(dom.seenPosts) || !dom.seenPosts.every(code => typeof code === "string" && /^[\w-]{1,32}$/.test(code))) {
+    return fail("Threads did not report which of your posts are already on the page.");
+  }
+  return { ok: true, resolved: { viewerHandle, seenPostIds: dom.seenPosts.join(",") }, summaryDetail: "Public Threads post as @" + viewerHandle };
 }
 
 function readback(params, dom) {
@@ -41,6 +44,10 @@ function readback(params, dom) {
   }
   if (count > 1) return { status: "unknown", output: null, reason: "Threads shows more than one matching post. Check your profile." };
   const post = route(dom.postPath);
+  const seen = String(params.seenPostIds || "").split(",").filter(Boolean);
+  if (!open && count === 1 && post && post[1].toLowerCase() === String(params.viewerHandle || "") && seen.includes(post[2])) {
+    return { status: "unknown", output: null, reason: "The matching post was already on the page before posting. Check your profile." };
+  }
   if (!open && count === 1 && post && post[1].toLowerCase() === String(params.viewerHandle || "")) {
     const author = post[1].toLowerCase();
     return { status: "applied", output: { posted: true, author, shortcode: post[2], url: origin + "/@" + author + "/post/" + post[2] } };

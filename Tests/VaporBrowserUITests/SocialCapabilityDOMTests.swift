@@ -838,5 +838,15 @@ final class SocialCapabilityDOMTests: XCTestCase {
         XCTAssertEqual(after["matchCount"] as? Int, 1)
         XCTAssertEqual(after["byViewer"] as? Bool, true)
         XCTAssertEqual(after["composerCleared"] as? Bool, true)
+
+        // A disabled box that keeps the text reads as locked, so readback cannot call the comment unsent.
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost())
+        _ = try await page.callAsyncJavaScript(
+            "const box = document.querySelector('textarea'); box.value = 'Lovely engine'; box.disabled = true;",
+            arguments: [:], in: nil, contentWorld: .page)
+        let pending = try await instagramProbe(comment.manifest.writeReadbackDomJS, on: page, params: params)
+        XCTAssertEqual(pending["composerHoldsText"] as? Bool, true)
+        XCTAssertEqual(pending["composerLocked"] as? Bool, true)
+        XCTAssertEqual(pending["matchCount"] as? Int, 0)
     }
 }

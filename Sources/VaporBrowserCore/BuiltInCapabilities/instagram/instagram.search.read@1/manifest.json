@@ -37,5 +37,5 @@
   "subjectProbe": {
     "signedOutSelector": "form[action^=\"/accounts/login\"]"
   },
-  "summary": "Search Instagram posts and reels by words or hashtag."
+  "summary": "Search Instagram posts and reels by words or hashtag. Instagram may add the search to your recent searches (unverified)."
 }

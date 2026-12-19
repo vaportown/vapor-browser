@@ -321,6 +321,7 @@
         "byViewer": true,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 1,
@@ -350,6 +351,7 @@
         "byViewer": true,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 2,
@@ -379,6 +381,7 @@
         "byViewer": false,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 1,
@@ -408,6 +411,7 @@
         "byViewer": true,
         "composerCleared": false,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 1,
@@ -426,6 +430,66 @@
     },
     "mode": "verify_readback",
     "name": "readback_absent_text_left",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerLocked": false,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box still holds the text and is locked. Instagram may still be posting the comment.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_text_in_locked_box",
+    "params": {
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "text": "Lovely notes on the engine.",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "byViewer": false,
+        "composerCleared": false,
+        "composerHoldsText": true,
+        "composerLocked": true,
+        "composerPresent": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/p/Cx9AbC1dEfG/"
+        ]
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The comment box still holds the text and is locked. Instagram may still be posting the comment.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_text_without_lock_state",
     "params": {
       "author": "ada_lovelace",
       "shortcode": "Cx9AbC1dEfG",
@@ -466,6 +530,7 @@
         "byViewer": false,
         "composerCleared": false,
         "composerHoldsText": true,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "Couldn't post comment.",
         "matchCount": 0,
@@ -495,6 +560,7 @@
         "byViewer": true,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "Couldn't post comment.",
         "matchCount": 1,
@@ -524,6 +590,7 @@
         "byViewer": false,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 0,
@@ -553,6 +620,7 @@
         "byViewer": true,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": 1,
@@ -582,6 +650,7 @@
         "byViewer": true,
         "composerCleared": true,
         "composerHoldsText": false,
+        "composerLocked": false,
         "composerPresent": true,
         "errorText": "",
         "matchCount": "1",

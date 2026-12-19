@@ -21,7 +21,7 @@
     {
       "name": "query",
       "required": true,
-      "summary": "Search text, 1 to 100 characters.",
+      "summary": "Search text, 1 to 100 characters. Threads may add the search to your recent searches (unverified).",
       "type": "string"
     },
     {

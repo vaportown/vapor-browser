@@ -3,6 +3,7 @@
     "expectedOutput": {
       "ok": true,
       "resolved": {
+        "seenPostIds": "Cp-0",
         "viewerHandle": "grace.hopper"
       },
       "summaryDetail": "Public Threads post as @grace.hopper"
@@ -21,6 +22,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -46,6 +50,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -71,6 +78,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -96,6 +106,9 @@
           "What’s new?"
         ],
         "pathname": "/@grace.hopper",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -119,6 +132,9 @@
         "duplicateVisible": false,
         "openers": [],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -144,6 +160,9 @@
           "Post about AI Threads..."
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -169,6 +188,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -194,6 +216,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": ""
       },
@@ -219,6 +244,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": true,
         "viewerHandle": "grace.hopper"
       },
@@ -244,6 +272,9 @@
           "What’s new?"
         ],
         "pathname": "/",
+        "seenPosts": [
+          "Cp-0"
+        ],
         "signIn": false,
         "viewerHandle": "grace.hopper"
       },
@@ -263,6 +294,7 @@
     "mode": "verify_readback",
     "name": "readback_post_applied",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
@@ -286,6 +318,7 @@
     "mode": "verify_readback",
     "name": "readback_absent_when_text_stays",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
@@ -309,6 +342,7 @@
     "mode": "verify_readback",
     "name": "readback_unknown_error_with_post",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
@@ -332,6 +366,7 @@
     "mode": "verify_readback",
     "name": "readback_unknown_two_matches",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
@@ -355,6 +390,7 @@
     "mode": "verify_readback",
     "name": "readback_unknown_not_visible",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
@@ -371,6 +407,55 @@
   },
   {
     "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not report which of your posts are already on the page."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_missing_seen_posts",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The matching post was already on the page before posting. Check your profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_post_seen_before",
+    "params": {
+      "seenPostIds": "Cp-0",
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/",
+        "postPath": "/@grace.hopper/post/Cp-0"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
       "output": null,
       "reason": "The composer closed, but the post was not visible yet. Check your profile.",
       "status": "unknown"
@@ -378,6 +463,7 @@
     "mode": "verify_readback",
     "name": "readback_unknown_post_by_other_account",
     "params": {
+      "seenPostIds": "Cp-0",
       "text": "Compiler notes are up.",
       "viewerHandle": "grace.hopper"
     },
