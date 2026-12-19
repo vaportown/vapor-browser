@@ -1,0 +1,79 @@
+{
+  "allowedOrigins": [
+    "https://www.tiktok.com"
+  ],
+  "archetype": "social.search.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/search/video?q={{query}}",
+      "whenParamEquals": "videos",
+      "whenParamPresent": "tab"
+    },
+    {
+      "pathTemplate": "/search/user?q={{query}}",
+      "whenParamEquals": "users",
+      "whenParamPresent": "tab"
+    }
+  ],
+  "entryPathTemplate": "/search?q={{query}}",
+  "id": "tiktok.search.read@1",
+  "parameters": [
+    {
+      "name": "query",
+      "required": true,
+      "summary": "Search text, up to 200 characters.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "top",
+        "videos",
+        "users"
+      ],
+      "defaultValue": "top",
+      "name": "tab",
+      "required": false,
+      "summary": "Results tab: top, videos, or users.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 12,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum results to return, from 1 to 30.",
+      "type": "integer"
+    }
+  ],
+  "rung1": {
+    "tapBodySubstrings": [
+      "\"data\":",
+      "\"item_list\":",
+      "\"user_list\":"
+    ],
+    "tapUrlSubstrings": [
+      "/api/search/general/full/",
+      "/api/search/item/full/",
+      "/api/search/user/full/"
+    ],
+    "tapWaitMs": 8000
+  },
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname.replace(/\\/+$/, '') || '/' };\nconst ssr = (() => {\n  try {\n    const el = document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__');\n    const data = el ? JSON.parse(el.textContent) : null;\n    return data && data.__DEFAULT_SCOPE__ && typeof data.__DEFAULT_SCOPE__ === 'object' ? data.__DEFAULT_SCOPE__ : null;\n  } catch (_) { return null; }\n})();\nconst signedIn = document.querySelector('a[data-e2e=\"nav-profile\"][href^=\"/@\"]') ? true\n  : (document.querySelector('[data-e2e=\"top-login-button\"]') ? false : null);\nconst clean = (value, limit = 2200) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit);\nconst pathOf = href => {\n  try {\n    const url = new URL(href, location.href);\n    return url.origin === location.origin && url.pathname.length <= 160 ? url.pathname : null;\n  } catch (_) { return null; }\n};\nconst slimAuthor = a => a && typeof a === 'object' ? {\n  id: a.id, uniqueId: a.uniqueId, nickname: a.nickname, secUid: a.secUid, verified: a.verified,\n  privateAccount: a.privateAccount, signature: a.signature\n} : null;\nconst slim = it => it && typeof it === 'object' ? {\n  id: it.id, desc: it.desc, createTime: it.createTime, isAd: it.isAd, isPinnedItem: it.isPinnedItem,\n  author: slimAuthor(it.author), stats: it.stats, statsV2: it.statsV2,\n  music: it.music && { id: it.music.id, title: it.music.title, authorName: it.music.authorName, original: it.music.original },\n  video: it.video && { duration: it.video.duration },\n  imagePost: it.imagePost && Array.isArray(it.imagePost.images) ? { images: it.imagePost.images.map(() => 0) } : undefined,\n  textExtra: Array.isArray(it.textExtra) ? it.textExtra.slice(0, 60).map(t => ({ hashtagName: t && t.hashtagName })) : []\n} : null;\nconst query = new URLSearchParams(location.search).get('q') || '';\nconst posts = [];\nfor (const el of Array.from(document.querySelectorAll('[data-e2e=\"search_top-item\"], [data-e2e=\"search_video-item\"]')).slice(0, 60)) {\n  const cell = el.closest('[id^=\"grid-item-container-\"]') || el.parentElement || el;\n  const link = el.querySelector('a[href*=\"/video/\"], a[href*=\"/photo/\"]');\n  if (!link) continue;\n  const caption = cell.querySelector('[data-e2e=\"search-card-video-caption\"]');\n  const name = cell.querySelector('[data-e2e=\"search-card-user-unique-id\"]');\n  const views = el.querySelector('[data-e2e=\"video-views\"]');\n  posts.push({\n    path: pathOf(link.href), text: caption ? clean(caption.innerText) : '',\n    authorName: name ? clean(name.innerText, 100) : '', views: views ? clean(views.innerText, 20) : ''\n  });\n}\nconst users = [];\nfor (const a of Array.from(document.querySelectorAll('[data-e2e=\"search-user-results\"] a[href^=\"/@\"]')).slice(0, 60)) {\n  const texts = Array.from(a.querySelectorAll('p')).map(p => clean(p.textContent, 100));\n  const before = label => { const i = texts.indexOf(label); return i > 0 ? texts[i - 1] : ''; };\n  users.push({ path: pathOf(a.href), name: texts[0] || '', handle: texts[1] || '', followers: before('Followers'), likes: before('Likes') });\n}\nreturn { ...scope, query, posts, users, noResults: /\\bNo results found\\b/i.test(clean(document.body.innerText, 20000)) };\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-e2e=\"search_top-item\"], [data-e2e=\"search_video-item\"], [data-e2e=\"search-user-results\"] a",
+        "matchIndex": "0"
+      },
+      "settleMs": 800,
+      "timeoutMs": 10000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[data-e2e=\"nav-profile\"][href^=\"/@\"]"
+  },
+  "summary": "Search TikTok for videos or users through a passive tap of the search responses, with a fallback that reads the result cards."
+}

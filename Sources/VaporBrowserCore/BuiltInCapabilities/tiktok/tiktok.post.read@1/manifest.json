@@ -1,0 +1,67 @@
+{
+  "allowedOrigins": [
+    "https://www.tiktok.com"
+  ],
+  "archetype": "social.post.read",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/@{{handle}}/video/{{videoId}}",
+      "whenParamPresent": "handle"
+    }
+  ],
+  "entryPathTemplate": "/@/video/{{videoId}}",
+  "id": "tiktok.post.read@1",
+  "ignoredRefusalPaths": [
+    "/tiktok/v1/im/"
+  ],
+  "parameters": [
+    {
+      "name": "videoId",
+      "required": true,
+      "summary": "Numeric video ID from the TikTok link.",
+      "type": "string"
+    },
+    {
+      "name": "handle",
+      "required": false,
+      "summary": "Optional TikTok username of the author, without @. The read fails if the video belongs to someone else.",
+      "type": "string"
+    },
+    {
+      "defaultValue": 20,
+      "name": "maxComments",
+      "required": false,
+      "summary": "Maximum top-level comments to return, from 0 to 50.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname.replace(/\\/+$/, '') || '/' };\nconst ssr = (() => {\n  try {\n    const el = document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__');\n    const data = el ? JSON.parse(el.textContent) : null;\n    return data && data.__DEFAULT_SCOPE__ && typeof data.__DEFAULT_SCOPE__ === 'object' ? data.__DEFAULT_SCOPE__ : null;\n  } catch (_) { return null; }\n})();\nconst signedIn = document.querySelector('a[data-e2e=\"nav-profile\"][href^=\"/@\"]') ? true\n  : (document.querySelector('[data-e2e=\"top-login-button\"]') ? false : null);\nconst clean = (value, limit = 2200) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit);\nconst pathOf = href => {\n  try {\n    const url = new URL(href, location.href);\n    return url.origin === location.origin && url.pathname.length <= 160 ? url.pathname : null;\n  } catch (_) { return null; }\n};\nconst slimAuthor = a => a && typeof a === 'object' ? {\n  id: a.id, uniqueId: a.uniqueId, nickname: a.nickname, secUid: a.secUid, verified: a.verified,\n  privateAccount: a.privateAccount, signature: a.signature\n} : null;\nconst slim = it => it && typeof it === 'object' ? {\n  id: it.id, desc: it.desc, createTime: it.createTime, isAd: it.isAd, isPinnedItem: it.isPinnedItem,\n  author: slimAuthor(it.author), stats: it.stats, statsV2: it.statsV2,\n  music: it.music && { id: it.music.id, title: it.music.title, authorName: it.music.authorName, original: it.music.original },\n  video: it.video && { duration: it.video.duration },\n  imagePost: it.imagePost && Array.isArray(it.imagePost.images) ? { images: it.imagePost.images.map(() => 0) } : undefined,\n  textExtra: Array.isArray(it.textExtra) ? it.textExtra.slice(0, 60).map(t => ({ hashtagName: t && t.hashtagName })) : []\n} : null;\nconst detail = ssr && ssr['webapp.video-detail'];\nconst raw = detail && detail.itemInfo ? detail.itemInfo.itemStruct : null;\nconst comments = [];\nconst first = Array.from(document.querySelectorAll('[data-e2e=\"comment-level-1\"]'));\nfor (const el of first.slice(0, 60)) {\n  let row = el;\n  for (let i = 0; i < 8 && row.parentElement && row.parentElement.querySelectorAll('[data-e2e=\"comment-level-1\"]').length === 1; i++) {\n    row = row.parentElement;\n  }\n  const user = row.querySelector('[data-e2e=\"comment-username-1\"] a[href^=\"/@\"]');\n  const reply = row.querySelector('[data-e2e=\"comment-reply-1\"]');\n  const time = reply && reply.parentElement && reply.parentElement.previousElementSibling;\n  const like = row.querySelector('[data-key-interaction=\"comment_like\"]');\n  const more = clean(row.innerText).match(/View (\\d[\\d.,]*[KMB]?) repl/i);\n  const labels = Array.from(row.querySelectorAll('span, p, div')).filter(x => !x.closest('[data-e2e=\"comment-level-1\"]') && x.children.length === 0)\n    .map(x => clean(x.textContent, 40));\n  comments.push({\n    authorPath: user ? pathOf(user.href) : null,\n    authorName: user ? clean(user.innerText, 100) : '',\n    text: clean(el.innerText),\n    time: time ? clean(time.textContent, 40) : '',\n    likes: like ? clean(like.innerText, 20) : '',\n    replies: more ? more[1] : '',\n    pinned: labels.includes('Pinned'),\n    byCreator: labels.includes('Creator')\n  });\n}\nreturn {\n  ...scope,\n  statusCode: detail ? detail.statusCode : null,\n  item: slim(raw),\n  commentsShown: first.length > 0,\n  comments\n};\n",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[data-e2e=\"comment-icon\"], [data-e2e=\"browse-video\"], [data-e2e=\"nav-search\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 1200,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "click",
+      "locator": {
+        "cssSelector": "[data-e2e=\"comment-icon\"]",
+        "matchIndex": "0"
+      },
+      "settleMs": 3000,
+      "whenSelectorAbsent": "[data-e2e=\"comment-level-1\"]",
+      "whenSelectorPresent": "[data-e2e=\"comment-icon\"]"
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "handleAttribute": "href",
+    "handleSelector": "a[data-e2e=\"nav-profile\"][href^=\"/@\"]"
+  },
+  "summary": "Read one TikTok video or photo post from the page data: author, caption, metrics, sound, and time, plus the top-level comments the page shows after opening the comment panel."
+}

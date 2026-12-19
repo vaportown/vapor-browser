@@ -124,6 +124,10 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         return (opened.tabId, true)
     }
 
+    public func ignoreRefusals(pathPrefixes: [String]) async {
+        traffic.ignoredRefusalPaths = pathPrefixes
+    }
+
     public func releaseTemporaryTab(tabId: String) async {
         if let tab = try? engine.workflowTab(tabId), tab.isHumanHeld {
             return

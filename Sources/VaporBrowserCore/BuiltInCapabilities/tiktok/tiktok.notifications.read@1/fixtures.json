@@ -1,0 +1,426 @@
+[
+  {
+    "expectedInspectedCount": 1,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "actor": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": "7000000000000000002",
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "createdAt": "2026-09-26T16:37:18.000Z",
+          "createdText": null,
+          "id": "7600000000000000001",
+          "isRead": false,
+          "kind": "follow",
+          "postUrl": null,
+          "text": "started following you."
+        }
+      ],
+      "tab": "followers"
+    },
+    "mode": "project_network",
+    "name": "followers_response",
+    "params": {
+      "tab": "followers"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "notice_lists": [
+            {
+              "group": 7,
+              "has_more": 1,
+              "max_time": 1,
+              "min_time": 1,
+              "notice_list": [
+                {
+                  "create_time": 1790440638,
+                  "follow": {
+                    "follow_button_type": 1,
+                    "from_user": {
+                      "nickname": "Grace Cook",
+                      "secret": "[REDACTED]",
+                      "uid": "7000000000000000002",
+                      "unique_id": "grace_cooks"
+                    }
+                  },
+                  "has_read": false,
+                  "nid_str": "7600000000000000001",
+                  "type": 33
+                }
+              ]
+            }
+          ],
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/notice/multi/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&group_list=%5B%7B%22count%22%3A20%2C%22is_mark_read%22%3A1%2C%22group%22%3A7%2C%22max_time%22%3A0%2C%22min_time%22%3A0%7D%5D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "hasMore": false,
+      "items": [],
+      "tab": "followers"
+    },
+    "mode": "project_network",
+    "name": "followers_empty",
+    "params": {
+      "tab": "followers"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "notice_lists": [
+            {
+              "group": 7,
+              "has_more": 0,
+              "max_time": 1,
+              "min_time": 1,
+              "notice_list": []
+            }
+          ],
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/notice/multi/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&group_list=%5B%7B%22count%22%3A20%2C%22is_mark_read%22%3A1%2C%22group%22%3A7%2C%22max_time%22%3A0%2C%22min_time%22%3A0%7D%5D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok sent a notification in an unknown format."
+    },
+    "mode": "project_network",
+    "name": "notice_drift",
+    "params": {
+      "tab": "followers"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "notice_lists": [
+            {
+              "group": 7,
+              "has_more": 1,
+              "max_time": 1,
+              "min_time": 1,
+              "notice_list": [
+                {
+                  "changed": true
+                }
+              ]
+            }
+          ],
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/notice/multi/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&group_list=%5B%7B%22count%22%3A20%2C%22is_mark_read%22%3A1%2C%22group%22%3A7%2C%22max_time%22%3A0%2C%22min_time%22%3A0%7D%5D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok answered with a different notification group."
+    },
+    "mode": "project_network",
+    "name": "other_group_answered",
+    "params": {
+      "tab": "followers"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "notice_lists": [
+            {
+              "group": 3,
+              "has_more": 1,
+              "max_time": 1,
+              "min_time": 1,
+              "notice_list": [
+                {
+                  "create_time": 1790440638,
+                  "follow": {
+                    "follow_button_type": 1,
+                    "from_user": {
+                      "nickname": "Grace Cook",
+                      "secret": "[REDACTED]",
+                      "uid": "7000000000000000002",
+                      "unique_id": "grace_cooks"
+                    }
+                  },
+                  "has_read": false,
+                  "nid_str": "7600000000000000001",
+                  "type": 33
+                }
+              ]
+            }
+          ],
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/notice/multi/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&group_list=%5B%7B%22count%22%3A20%2C%22is_mark_read%22%3A1%2C%22group%22%3A7%2C%22max_time%22%3A0%2C%22min_time%22%3A0%7D%5D"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Read the likes tab from the page."
+    },
+    "mode": "project_network",
+    "name": "likes_tab_reads_the_page",
+    "params": {
+      "tab": "likes"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "notice_lists": [
+            {
+              "group": 7,
+              "has_more": 1,
+              "max_time": 1,
+              "min_time": 1,
+              "notice_list": [
+                {
+                  "create_time": 1790440638,
+                  "follow": {
+                    "follow_button_type": 1,
+                    "from_user": {
+                      "nickname": "Grace Cook",
+                      "secret": "[REDACTED]",
+                      "uid": "7000000000000000002",
+                      "unique_id": "grace_cooks"
+                    }
+                  },
+                  "has_read": false,
+                  "nid_str": "7600000000000000001",
+                  "type": 33
+                }
+              ]
+            }
+          ],
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/notice/multi/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&group_list=%5B%7B%22count%22%3A20%2C%22is_mark_read%22%3A1%2C%22group%22%3A7%2C%22max_time%22%3A0%2C%22min_time%22%3A0%7D%5D"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "hasMore": null,
+      "items": [
+        {
+          "actor": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": null,
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "createdAt": null,
+          "createdText": "2d ago",
+          "id": null,
+          "isRead": null,
+          "kind": "like",
+          "postUrl": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001",
+          "text": "liked your video."
+        },
+        {
+          "actor": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": null,
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "createdAt": null,
+          "createdText": "12-8",
+          "id": null,
+          "isRead": null,
+          "kind": "comment",
+          "postUrl": null,
+          "text": "commented: Great crumb"
+        },
+        {
+          "actor": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": null,
+            "url": "https://www.tiktok.com/@grace_cooks"
+          },
+          "createdAt": null,
+          "createdText": "9-26",
+          "id": null,
+          "isRead": null,
+          "kind": "follow",
+          "postUrl": null,
+          "text": "started following you."
+        }
+      ],
+      "tab": "all"
+    },
+    "mode": "project_dom",
+    "name": "drawn_rows",
+    "params": {
+      "tab": "all"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "liked your video. · 2d ago",
+          "postPath": "/@ada.bakes/video/7300000000000000001"
+        },
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "commented: Great crumb · 12-8",
+          "postPath": null
+        },
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "started following you. · 9-26",
+          "postPath": null
+        }
+      ],
+      "selectedTab": "all",
+      "signedIn": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "hasMore": null,
+      "items": [],
+      "tab": "mentions"
+    },
+    "mode": "project_dom",
+    "name": "empty_tab",
+    "params": {
+      "tab": "mentions"
+    },
+    "rawPayload": {
+      "empty": true,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [],
+      "selectedTab": "mentions",
+      "signedIn": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "signed_out",
+    "params": {
+      "tab": "all"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [],
+      "selectedTab": null,
+      "signedIn": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok drew a notification in an unknown format."
+    },
+    "mode": "project_dom",
+    "name": "row_drift",
+    "params": {
+      "tab": "all"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [
+        {
+          "changed": true
+        }
+      ],
+      "selectedTab": "all",
+      "signedIn": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the likes tab in TikTok Activity."
+    },
+    "mode": "project_dom",
+    "name": "other_tab_selected",
+    "params": {
+      "tab": "likes"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [
+        {
+          "actorName": "Grace Cook",
+          "actorPath": "/@grace_cooks",
+          "content": "started following you. · 9-26",
+          "postPath": null
+        }
+      ],
+      "selectedTab": "followers",
+      "signedIn": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for TikTok Activity to load."
+    },
+    "mode": "project_dom",
+    "name": "list_not_loaded",
+    "params": {
+      "tab": "all"
+    },
+    "rawPayload": {
+      "empty": false,
+      "origin": "https://www.tiktok.com",
+      "pathname": "/explore",
+      "rows": [],
+      "selectedTab": "all",
+      "signedIn": true
+    }
+  }
+]

@@ -80,7 +80,7 @@ final class ProviderFixtureCoverageTests: XCTestCase {
 
     func testUnrecognizedRowsCannotProduceASuccessfulRead() throws {
         // Keep the valid page and target. Only the row format changes.
-        let providers = ["x", "linkedin", "bluesky", "ahrefs", "gsc", "reddit", "substack", "hn", "telegram", "whatsapp"]
+        let providers = ["x", "linkedin", "bluesky", "ahrefs", "gsc", "reddit", "substack", "hn", "telegram", "whatsapp", "tiktok"]
         let fields = ["articles", "users", "notifications", "restLists", "items", "messages", "followers", "people", "posts", "rows"]
         var cases: [(module: String, input: JSONValue)] = []
         var labels: [String] = []
@@ -130,6 +130,8 @@ final class ProviderFixtureCoverageTests: XCTestCase {
             "substack.subscriptions.read@1": ["subscriptions"],
             "ahrefs.keywords.overview@1": ["rows"],
             "gsc.performance.queries@1": ["rows"],
+            "tiktok.search.read@1": ["item_list", "user_list"],
+            "tiktok.notifications.read@1": ["notice_list"],
         ]
 
         func replacingRows(in value: JSONValue, field: String, with rows: [JSONValue]) -> JSONValue {

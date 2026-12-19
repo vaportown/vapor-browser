@@ -3015,6 +3015,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
             assert {op["id"]: op["archetype"] for op in public_ops} == expected_ops, public_ops
             assert all(op["safety"] == ("write_confirmed" if op["id"] == "instagram.dm.send@1" else "read")
                        for op in public_ops), public_ops
+        tiktok_ops = json.loads(cli("op", "list", "--domain", "tiktok").stdout)
+        assert {op["id"]: op["archetype"] for op in tiktok_ops} == {
+            f"tiktok.{resource}.read@1": f"social.{resource}.read"
+            for resource in ("feed", "post", "profile", "search", "notifications")
+        }, tiktok_ops
+        assert all(op["safety"] == "read" for op in tiktok_ops), tiktok_ops
         dm_arch_list = json.loads(cli("op", "list", "--archetype", "social.dm").stdout)
         assert len(dm_arch_list) == 20 and all(c["archetype"].startswith("social.dm.") for c in dm_arch_list), dm_arch_list
 

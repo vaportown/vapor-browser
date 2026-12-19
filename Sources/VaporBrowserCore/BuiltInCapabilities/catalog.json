@@ -113,6 +113,11 @@
     "telegram.dm.inbox.read@1",
     "telegram.dm.thread.read@1",
     "whatsapp.dm.inbox.read@1",
-    "whatsapp.dm.thread.read@1"
+    "whatsapp.dm.thread.read@1",
+    "tiktok.feed.read@1",
+    "tiktok.post.read@1",
+    "tiktok.profile.read@1",
+    "tiktok.search.read@1",
+    "tiktok.notifications.read@1"
   ]
 }

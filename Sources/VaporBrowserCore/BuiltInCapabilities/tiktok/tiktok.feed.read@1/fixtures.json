@@ -1,0 +1,1298 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "cursor": null,
+      "feed": "foryou",
+      "hasMore": true,
+      "items": [
+        {
+          "author": {
+            "displayName": "Ada Baker",
+            "handle": "ada.bakes",
+            "id": "7000000000000000001",
+            "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+            "url": "https://www.tiktok.com/@ada.bakes",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "sourdough"
+          ],
+          "id": "7300000000000000001",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": 42,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 1200,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Ada Baker",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Crumb shot after a 72% hydration bake #sourdough",
+          "url": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001"
+        },
+        {
+          "author": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": "7000000000000000002",
+            "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+            "url": "https://www.tiktok.com/@grace_cooks",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "noodles"
+          ],
+          "id": "7300000000000000002",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": 42,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 56000,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Grace Cook",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Weeknight noodles in ten minutes",
+          "url": "https://www.tiktok.com/@grace_cooks/video/7300000000000000002"
+        },
+        {
+          "author": {
+            "displayName": "Ada Baker",
+            "handle": "ada.bakes",
+            "id": "7000000000000000001",
+            "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+            "url": "https://www.tiktok.com/@ada.bakes",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "sourdough"
+          ],
+          "id": "7300000000000000003",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": null,
+            "imageCount": 3,
+            "type": "photo"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 1200,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Ada Baker",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Three loaves, three scorings",
+          "url": "https://www.tiktok.com/@ada.bakes/photo/7300000000000000003"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "for_you_responses",
+    "params": {
+      "feed": "foryou",
+      "maxItems": 20
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "extra": {
+            "now": 1797000000000
+          },
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            }
+          ],
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/preload/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&count=3&from_page=fyp"
+      },
+      {
+        "body": {
+          "extra": {
+            "now": 1797000000000
+          },
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            },
+            {
+              "author": {
+                "id": "7000000000000000002",
+                "nickname": "Grace Cook",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "grace_cooks",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Weeknight noodles in ten minutes",
+              "id": "7300000000000000002",
+              "isAd": false,
+              "music": {
+                "authorName": "Grace Cook",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 56000,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "56000",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "noodles"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            },
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Three loaves, three scorings",
+              "id": "7300000000000000003",
+              "imagePost": {
+                "images": [
+                  {},
+                  {},
+                  {}
+                ]
+              },
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 0
+              }
+            }
+          ],
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/recommend/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&count=6&from_page=fyp&pullType=1"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "cursor": "1797000000",
+      "feed": "following",
+      "hasMore": true,
+      "items": [
+        {
+          "author": {
+            "displayName": "Ada Baker",
+            "handle": "ada.bakes",
+            "id": "7000000000000000001",
+            "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+            "url": "https://www.tiktok.com/@ada.bakes",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "sourdough"
+          ],
+          "id": "7300000000000000001",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": 42,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 1200,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Ada Baker",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Crumb shot after a 72% hydration bake #sourdough",
+          "url": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001"
+        },
+        {
+          "author": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": "7000000000000000002",
+            "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+            "url": "https://www.tiktok.com/@grace_cooks",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "noodles"
+          ],
+          "id": "7300000000000000002",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": 42,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 56000,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Grace Cook",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Weeknight noodles in ten minutes",
+          "url": "https://www.tiktok.com/@grace_cooks/video/7300000000000000002"
+        }
+      ]
+    },
+    "mode": "project_network",
+    "name": "following_response",
+    "params": {
+      "feed": "following",
+      "maxItems": 2
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "extra": {
+            "now": 1797000000000
+          },
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000002",
+                "nickname": "Grace Cook",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "grace_cooks",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Weeknight noodles in ten minutes",
+              "id": "7300000000000000002",
+              "isAd": false,
+              "music": {
+                "authorName": "Grace Cook",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 56000,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "56000",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "noodles"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            }
+          ],
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/recommend/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=fyp"
+      },
+      {
+        "body": {
+          "cursor": "1797000000",
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            },
+            {
+              "author": {
+                "id": "7000000000000000002",
+                "nickname": "Grace Cook",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "grace_cooks",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Weeknight noodles in ten minutes",
+              "id": "7300000000000000002",
+              "isAd": false,
+              "music": {
+                "authorName": "Grace Cook",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 56000,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "56000",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "noodles"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            },
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Three loaves, three scorings",
+              "id": "7300000000000000003",
+              "imagePost": {
+                "images": [
+                  {},
+                  {},
+                  {}
+                ]
+              },
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 0
+              }
+            }
+          ],
+          "level": 1,
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/following/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&count=9&from_page=following&level=1"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "cursor": "1797000000",
+      "feed": "following",
+      "hasMore": false,
+      "items": []
+    },
+    "mode": "project_network",
+    "name": "empty_following_feed",
+    "params": {
+      "feed": "following"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "cursor": "1797000000",
+          "hasMore": false,
+          "itemList": [],
+          "level": 1,
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/following/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=following"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok sent a foryou feed item in an unknown format."
+    },
+    "mode": "project_network",
+    "name": "feed_row_drift",
+    "params": {
+      "feed": "foryou"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "extra": {
+            "now": 1797000000000
+          },
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            },
+            {
+              "changed": true
+            }
+          ],
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/recommend/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=fyp"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Missing the TikTok following feed response."
+    },
+    "mode": "project_network",
+    "name": "following_asked_but_for_you_answered",
+    "params": {
+      "feed": "following"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "extra": {
+            "now": 1797000000000
+          },
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            }
+          ],
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/recommend/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=fyp"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok answered a feed request for a different feed."
+    },
+    "mode": "project_network",
+    "name": "feed_path_and_page_disagree",
+    "params": {
+      "feed": "following"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "cursor": "1797000000",
+          "hasMore": true,
+          "itemList": [
+            {
+              "author": {
+                "id": "7000000000000000001",
+                "nickname": "Ada Baker",
+                "privateAccount": false,
+                "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+                "secret": "[REDACTED]",
+                "signature": "Bakes bread on weekends.",
+                "uniqueId": "ada.bakes",
+                "verified": false
+              },
+              "authorStatsV2": {
+                "followerCount": "15300",
+                "followingCount": "42",
+                "friendCount": "12",
+                "heartCount": "250000",
+                "videoCount": "87"
+              },
+              "createTime": 1797000000,
+              "desc": "Crumb shot after a 72% hydration bake #sourdough",
+              "id": "7300000000000000001",
+              "isAd": false,
+              "music": {
+                "authorName": "Ada Baker",
+                "id": "7100000000000000001",
+                "original": true,
+                "title": "original sound"
+              },
+              "stats": {
+                "collectCount": 9,
+                "commentCount": 7,
+                "diggCount": 85,
+                "playCount": 1200,
+                "shareCount": 3
+              },
+              "statsV2": {
+                "collectCount": "9",
+                "commentCount": "7",
+                "diggCount": "85",
+                "playCount": "1200",
+                "repostCount": "0",
+                "shareCount": "3"
+              },
+              "textExtra": [
+                {
+                  "hashtagName": "sourdough"
+                }
+              ],
+              "video": {
+                "duration": 42
+              }
+            }
+          ],
+          "level": 1,
+          "statusCode": 0,
+          "status_code": 0
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/following/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=fyp"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok refused the foryou feed request."
+    },
+    "mode": "project_network",
+    "name": "refused_feed",
+    "params": {
+      "feed": "foryou"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "itemList": [],
+          "statusCode": 10101,
+          "status_code": 10101
+        },
+        "method": "GET",
+        "status": 200,
+        "url": "https://www.tiktok.com/api/recommend/item_list/?WebIdLastTime=1797000000&aid=1988&app_name=tiktok_web&device_platform=web_pc&from_page=fyp"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "cursor": null,
+      "feed": "foryou",
+      "hasMore": null,
+      "items": [
+        {
+          "author": {
+            "displayName": "Grace Cook",
+            "handle": "grace_cooks",
+            "id": "7000000000000000002",
+            "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+            "url": "https://www.tiktok.com/@grace_cooks",
+            "verified": false
+          },
+          "createdAt": "2026-12-11T14:40:00.000Z",
+          "hashtags": [
+            "noodles"
+          ],
+          "id": "7300000000000000002",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": 42,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": 7,
+            "likes": 85,
+            "plays": 56000,
+            "reposts": 0,
+            "saves": 9,
+            "shares": 3
+          },
+          "music": {
+            "author": "Grace Cook",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "text": "Weeknight noodles in ten minutes",
+          "url": "https://www.tiktok.com/@grace_cooks/video/7300000000000000002"
+        },
+        {
+          "author": {
+            "displayName": "Ada Baker",
+            "handle": "ada.bakes",
+            "id": null,
+            "secUid": null,
+            "url": "https://www.tiktok.com/@ada.bakes",
+            "verified": false
+          },
+          "createdAt": null,
+          "hashtags": [],
+          "id": "7300000000000000001",
+          "isAd": false,
+          "isPinned": false,
+          "media": {
+            "durationSec": null,
+            "imageCount": null,
+            "type": "video"
+          },
+          "metrics": {
+            "comments": null,
+            "likes": null,
+            "plays": null,
+            "reposts": null,
+            "saves": null,
+            "shares": null
+          },
+          "music": null,
+          "text": "Crumb shot",
+          "url": "https://www.tiktok.com/@ada.bakes/video/7300000000000000001"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "preloaded_page",
+    "params": {
+      "feed": "foryou"
+    },
+    "rawPayload": {
+      "origin": "https://www.tiktok.com",
+      "pathname": "/foryou",
+      "posts": [
+        {
+          "authorName": "Ada Baker",
+          "path": "/@ada.bakes/video/7300000000000000001",
+          "text": "Crumb shot"
+        }
+      ],
+      "preloaded": [
+        {
+          "author": {
+            "id": "7000000000000000002",
+            "nickname": "Grace Cook",
+            "privateAccount": false,
+            "secUid": "MS4wLjABAAAAgrace_cooksSynthetic",
+            "secret": "[REDACTED]",
+            "signature": "Bakes bread on weekends.",
+            "uniqueId": "grace_cooks",
+            "verified": false
+          },
+          "authorStatsV2": {
+            "followerCount": "15300",
+            "followingCount": "42",
+            "friendCount": "12",
+            "heartCount": "250000",
+            "videoCount": "87"
+          },
+          "createTime": 1797000000,
+          "desc": "Weeknight noodles in ten minutes",
+          "id": "7300000000000000002",
+          "isAd": false,
+          "music": {
+            "authorName": "Grace Cook",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "stats": {
+            "collectCount": 9,
+            "commentCount": 7,
+            "diggCount": 85,
+            "playCount": 56000,
+            "shareCount": 3
+          },
+          "statsV2": {
+            "collectCount": "9",
+            "commentCount": "7",
+            "diggCount": "85",
+            "playCount": "56000",
+            "repostCount": "0",
+            "shareCount": "3"
+          },
+          "textExtra": [
+            {
+              "hashtagName": "noodles"
+            }
+          ],
+          "video": {
+            "duration": 42
+          }
+        }
+      ],
+      "signedIn": true
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "following_page_signed_out",
+    "params": {
+      "feed": "following"
+    },
+    "rawPayload": {
+      "origin": "https://www.tiktok.com",
+      "pathname": "/following",
+      "posts": [],
+      "preloaded": [],
+      "signedIn": false
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the TikTok following feed."
+    },
+    "mode": "project_dom",
+    "name": "other_page",
+    "params": {
+      "feed": "following"
+    },
+    "rawPayload": {
+      "origin": "https://www.tiktok.com",
+      "pathname": "/foryou",
+      "posts": [],
+      "preloaded": [
+        {
+          "author": {
+            "id": "7000000000000000001",
+            "nickname": "Ada Baker",
+            "privateAccount": false,
+            "secUid": "MS4wLjABAAAAada_bakesSynthetic",
+            "secret": "[REDACTED]",
+            "signature": "Bakes bread on weekends.",
+            "uniqueId": "ada.bakes",
+            "verified": false
+          },
+          "authorStatsV2": {
+            "followerCount": "15300",
+            "followingCount": "42",
+            "friendCount": "12",
+            "heartCount": "250000",
+            "videoCount": "87"
+          },
+          "createTime": 1797000000,
+          "desc": "Crumb shot after a 72% hydration bake #sourdough",
+          "id": "7300000000000000001",
+          "isAd": false,
+          "music": {
+            "authorName": "Ada Baker",
+            "id": "7100000000000000001",
+            "original": true,
+            "title": "original sound"
+          },
+          "stats": {
+            "collectCount": 9,
+            "commentCount": 7,
+            "diggCount": 85,
+            "playCount": 1200,
+            "shareCount": 3
+          },
+          "statsV2": {
+            "collectCount": "9",
+            "commentCount": "7",
+            "diggCount": "85",
+            "playCount": "1200",
+            "repostCount": "0",
+            "shareCount": "3"
+          },
+          "textExtra": [
+            {
+              "hashtagName": "sourdough"
+            }
+          ],
+          "video": {
+            "duration": 42
+          }
+        }
+      ],
+      "signedIn": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "TikTok drew a feed item in an unknown format."
+    },
+    "mode": "project_dom",
+    "name": "drawn_card_drift",
+    "params": {
+      "feed": "foryou"
+    },
+    "rawPayload": {
+      "origin": "https://www.tiktok.com",
+      "pathname": "/foryou",
+      "posts": [
+        {
+          "changed": true
+        }
+      ],
+      "preloaded": [],
+      "signedIn": true
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for the TikTok feed to load."
+    },
+    "mode": "project_dom",
+    "name": "feed_not_drawn",
+    "params": {
+      "feed": "foryou"
+    },
+    "rawPayload": {
+      "origin": "https://www.tiktok.com",
+      "pathname": "/",
+      "posts": [],
+      "preloaded": [],
+      "signedIn": true
+    }
+  }
+]

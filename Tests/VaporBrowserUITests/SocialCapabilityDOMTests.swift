@@ -153,6 +153,149 @@ final class SocialCapabilityDOMTests: XCTestCase {
         XCTAssertEqual(click.locator?.name, "Replies")
     }
 
+    private static func tiktokData(_ scope: String) -> String {
+        """
+        <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":{\(scope)}}</script>
+        """
+    }
+
+    func testTikTokPostReadsPageDataAndTopLevelComments() async throws {
+        let page = page("www.tiktok.com")
+        let item = #""webapp.video-detail":{"statusCode":0,"itemInfo":{"itemStruct":{"id":"7300000000000000001","desc":"Crumb shot","createTime":1797000000,"author":{"id":"7000000000000000001","uniqueId":"ada.bakes","nickname":"Ada Baker","secUid":"MS4wSynthetic","verified":false},"stats":{"playCount":1200},"statsV2":{"playCount":"1200","diggCount":"85"},"music":{"id":"7100000000000000001","title":"original sound","authorName":"Ada Baker","original":true},"video":{"duration":42,"playAddr":"https://example.org/video"},"textExtra":[{"hashtagName":"sourdough"}]}}}"#
+        let post = try await extract(BuiltInCapabilities.tiktokPostReadV1, on: page,
+                                     path: "/@ada.bakes/video/7300000000000000001",
+                                     params: ["videoId": "7300000000000000001"], html: Self.tiktokData(item) + """
+            <div class="CommentListContainer">
+              <div class="CommentObject">
+                <div class="CommentItem">
+                  <div data-e2e="comment-username-1"><a href="/@grace_cooks"><p>Grace Cook</p></a></div>
+                  <span data-e2e="comment-level-1"><span>That crumb is perfect</span></span>
+                  <div><span>2d ago</span><div><p data-e2e="comment-reply-1" role="button">Reply</p></div></div>
+                  <div data-key-interaction="comment_like" role="button" aria-label="Like 1.2K likes"><span>1.2K</span></div>
+                </div>
+                <div class="ReplyContainer">View 4 replies
+                  <div data-e2e="comment-username-2"><a href="/@ada.bakes">Ada Baker</a></div>
+                  <span data-e2e="comment-level-2">Thanks</span>
+                </div>
+              </div>
+              <div class="CommentObject">
+                <div class="CommentItem">
+                  <div data-e2e="comment-username-1"><a href="/@ada.bakes"><p>Ada Baker</p></a><span>Creator</span></div>
+                  <span data-e2e="comment-level-1"><span>Recipe in bio</span></span>
+                  <div><span>1d ago</span><div><p data-e2e="comment-reply-1" role="button">Reply</p></div></div>
+                  <div data-key-interaction="comment_like" role="button"><span>8</span></div>
+                </div>
+              </div>
+            </div>
+            """)
+        XCTAssertEqual(post["pathname"] as? String, "/@ada.bakes/video/7300000000000000001")
+        XCTAssertEqual(post["statusCode"] as? Int, 0)
+        let raw = try XCTUnwrap(post["item"] as? [String: Any])
+        XCTAssertEqual(raw["id"] as? String, "7300000000000000001")
+        XCTAssertNil(raw["video"].flatMap { ($0 as? [String: Any])?["playAddr"] }, "The extractor keeps only the fields the read needs")
+        let comments = try XCTUnwrap(post["comments"] as? [[String: Any]])
+        XCTAssertEqual(comments.compactMap { $0["authorPath"] as? String }, ["/@grace_cooks", "/@ada.bakes"])
+        XCTAssertEqual(comments.compactMap { $0["text"] as? String }, ["That crumb is perfect", "Recipe in bio"])
+        XCTAssertEqual(comments.first?["time"] as? String, "2d ago")
+        XCTAssertEqual(comments.first?["likes"] as? String, "1.2K")
+        XCTAssertEqual(comments.first?["replies"] as? String, "4")
+        XCTAssertEqual(comments.last?["byCreator"] as? Bool, true)
+        let click = try XCTUnwrap(BuiltInCapabilities.tiktokPostReadV1.manifest.rung2Steps.first { $0.kind == .click })
+        XCTAssertEqual(click.locator?.cssSelector, "[data-e2e=\"comment-icon\"]")
+        XCTAssertEqual(click.whenSelectorAbsent, "[data-e2e=\"comment-level-1\"]")
+    }
+
+    func testTikTokProfileAndSearchReadPageDataAndCards() async throws {
+        let page = page("www.tiktok.com")
+        let user = #""webapp.user-detail":{"statusCode":0,"userInfo":{"user":{"id":"7000000000000000001","uniqueId":"ada.bakes","nickname":"Ada Baker","signature":"Bakes bread","privateAccount":false},"statsV2":{"followerCount":"15300","videoCount":"2"}}}"#
+        let profile = try await extract(BuiltInCapabilities.tiktokProfileReadV1, on: page, path: "/@ada.bakes",
+                                        params: ["handle": "ada.bakes"], html: Self.tiktokData(user) + """
+            <div data-e2e="user-page">
+              <div data-e2e="user-post-item"><a href="https://www.tiktok.com/@ada.bakes/video/7300000000000000001">
+                <img alt="Crumb shot"><strong data-e2e="video-views">1.2K</strong></a></div>
+              <div data-e2e="user-post-item"><span>Loading</span></div>
+            </div>
+            """)
+        XCTAssertEqual((profile["user"] as? [String: Any])?["uniqueId"] as? String, "ada.bakes")
+        XCTAssertEqual((profile["stats"] as? [String: Any])?["followerCount"] as? String, "15300")
+        let grid = try XCTUnwrap(profile["posts"] as? [[String: Any]])
+        XCTAssertEqual(grid.compactMap { $0["path"] as? String }, ["/@ada.bakes/video/7300000000000000001"])
+        XCTAssertEqual(grid.first?["views"] as? String, "1.2K")
+        XCTAssertEqual(profile["gridEmpty"] as? Bool, false)
+
+        let search = BuiltInCapabilities.tiktokSearchReadV1
+        let videos = try await extract(search, on: page, path: "/search/video?q=sourdough",
+                                       params: ["query": "sourdough", "tab": "videos"], html: """
+            <div data-e2e="search_video-item-list">
+              <div id="grid-item-container-0">
+                <div data-e2e="search_video-item"><a href="https://www.tiktok.com/@ada.bakes/video/7300000000000000001">
+                  <strong data-e2e="video-views">93.4K</strong></a></div>
+                <div data-e2e="search-card-desc">
+                  <div data-e2e="search-card-video-caption"><span>Crumb shot</span></div>
+                  <a data-e2e="search-card-user-link" href="/@ada.bakes"><p data-e2e="search-card-user-unique-id">Ada Baker</p></a>
+                </div>
+              </div>
+              <div id="grid-item-container-1"><div data-e2e="search_video-item"><span>Live</span></div></div>
+            </div>
+            """)
+        XCTAssertEqual(videos["query"] as? String, "sourdough")
+        let cards = try XCTUnwrap(videos["posts"] as? [[String: Any]])
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertEqual(cards.first?["text"] as? String, "Crumb shot")
+        XCTAssertEqual(cards.first?["authorName"] as? String, "Ada Baker")
+        let people = try await extract(search, on: page, path: "/search/user?q=grace",
+                                       params: ["query": "grace", "tab": "users"], html: """
+            <div data-e2e="search-user-results">
+              <a href="/@grace_cooks"><div><p>Grace Cook</p><p>grace_cooks</p>
+                <div><p>824.5K</p><p>Followers</p></div><p> · </p><div><p>12.5M</p><p>Likes</p></div></div></a>
+            </div>
+            """)
+        let users = try XCTUnwrap(people["users"] as? [[String: Any]])
+        XCTAssertEqual(users.first?["path"] as? String, "/@grace_cooks")
+        XCTAssertEqual(users.first?["handle"] as? String, "grace_cooks")
+        XCTAssertEqual(users.first?["followers"] as? String, "824.5K")
+        XCTAssertEqual(users.first?["likes"] as? String, "12.5M")
+    }
+
+    func testTikTokFeedAndActivityReadTheDrawnLists() async throws {
+        let page = page("www.tiktok.com")
+        let feed = try await extract(BuiltInCapabilities.tiktokFeedReadV1, on: page, path: "/following",
+                                     params: ["feed": "following"], html: """
+            <a data-e2e="nav-profile" href="/@viewer.example">Profile</a>
+            <article data-e2e="recommend-list-item-container">
+              <a data-e2e="video-author-avatar" href="/@ada.bakes">Ada</a>
+              <div id="xgwrapper-0-7300000000000000001"></div>
+              <div data-e2e="video-desc">Crumb shot</div>
+            </article>
+            <article data-e2e="recommend-list-item-container"><div id="xgwrapper-1-7300000000000000002"></div></article>
+            """)
+        XCTAssertEqual(feed["signedIn"] as? Bool, true)
+        let posts = try XCTUnwrap(feed["posts"] as? [[String: Any]])
+        XCTAssertEqual(posts.compactMap { $0["path"] as? String }, ["/@ada.bakes/video/7300000000000000001"])
+        XCTAssertEqual((feed["preloaded"] as? [Any])?.count, 0)
+
+        let activity = try await extract(BuiltInCapabilities.tiktokNotificationsReadV1, on: page, path: "/explore",
+                                         params: ["tab": "followers"], html: """
+            <a data-e2e="nav-profile" href="/@viewer.example">Profile</a>
+            <div data-e2e="inbox-bar">
+              <button data-e2e="all" aria-selected="false">All activity</button>
+              <button data-e2e="followers" aria-selected="true">Followers</button>
+            </div>
+            <div data-e2e="inbox-list"><p>Previous</p><ul>
+              <li><div data-e2e="inbox-list-item"><a data-e2e="inbox-title" href="/@grace_cooks">Grace Cook</a>
+                <p data-e2e="inbox-content"><span><span>started following you.</span><span> · 9-26</span></span></p>
+                <button data-e2e="follow-back">Follow back</button></div></li>
+            </ul></div>
+            """)
+        XCTAssertEqual(activity["selectedTab"] as? String, "followers")
+        let rows = try XCTUnwrap(activity["rows"] as? [[String: Any]])
+        XCTAssertEqual(rows.first?["actorPath"] as? String, "/@grace_cooks")
+        XCTAssertEqual(rows.first?["content"] as? String, "started following you. · 9-26")
+        XCTAssertEqual(activity["empty"] as? Bool, false)
+        let opens = BuiltInCapabilities.tiktokNotificationsReadV1.manifest.rung2Steps.filter { $0.kind == .click }
+        XCTAssertEqual(opens.first?.whenSelectorAbsent, "[data-e2e=\"inbox-list\"]", "Activity opens only when it is closed")
+    }
+
     func testSubstackHomeRequiresOneSelectedFeed() async throws {
         let page = page("substack.com")
         let feed = BuiltInCapabilities.substackFeedReadV1

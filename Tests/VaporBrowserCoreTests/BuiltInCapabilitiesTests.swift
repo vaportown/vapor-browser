@@ -69,7 +69,7 @@ final class BuiltInCapabilitiesTests: XCTestCase {
 
     func testCatalogContainsValidatedStarterCapabilities() throws {
         let packages = BuiltInCapabilities.all
-        XCTAssertEqual(packages.count, 113)
+        XCTAssertEqual(packages.count, 118)
 
         let expectedIds = [
             "x.timeline.read@1",
@@ -185,6 +185,11 @@ final class BuiltInCapabilitiesTests: XCTestCase {
             "telegram.dm.thread.read@1",
             "whatsapp.dm.inbox.read@1",
             "whatsapp.dm.thread.read@1",
+            "tiktok.feed.read@1",
+            "tiktok.post.read@1",
+            "tiktok.profile.read@1",
+            "tiktok.search.read@1",
+            "tiktok.notifications.read@1",
         ]
         XCTAssertEqual(packages.map(\.manifest.id.rawValue), expectedIds)
 
@@ -321,5 +326,34 @@ final class BuiltInCapabilitiesTests: XCTestCase {
         let absentResult = try EngramSandbox.transform(module: postCreate.moduleSource, input: absentEnvelope)
         XCTAssertEqual(absentResult["status"], .string("absent"))
         XCTAssertEqual(absentResult["output"], .null)
+    }
+
+    func testOnlyReadsIgnoreRefusalsFromNamedPathPrefixes() throws {
+        let post = BuiltInCapabilities.tiktokPostReadV1.manifest
+        XCTAssertEqual(post.ignoredRefusalPaths, ["/tiktok/v1/im/"])
+        XCTAssertEqual(BuiltInCapabilities.tiktokNotificationsReadV1.manifest.ignoredRefusalPaths, ["/tiktok/v1/im/"])
+        XCTAssertTrue(BuiltInCapabilities.all.allSatisfy {
+            $0.manifest.ignoredRefusalPaths.isEmpty || $0.manifest.id.domain == "tiktok"
+        })
+
+        func manifest(_ paths: [String], safety: String = "read") throws -> CapabilityManifest {
+            let json = """
+                {"schemaVersion":1,"id":"example.page.read@1","summary":"Read a page.","allowedOrigins":["https://example.org"],
+                 "safety":"\(safety)","ignoredRefusalPaths":\(String(decoding: try JSONEncoder().encode(paths), as: UTF8.self))}
+                """
+            return try JSONDecoder().decode(CapabilityManifest.self, from: Data(json.utf8))
+        }
+        XCTAssertNoThrow(try manifest(["/api/im/"]).validate())
+        XCTAssertThrowsError(try manifest(["/api/im/"], safety: "write_confirmed").validate())
+        for bad in ["api/im", "/", "//evil.example/", "/api/../x?y", String(repeating: "/a", count: 70)] {
+            XCTAssertThrowsError(try manifest([bad]).validate(), bad)
+        }
+        XCTAssertThrowsError(try manifest((1...9).map { "/p\($0)/" }).validate())
+
+        // A manifest without the field encodes as before, so its digest does not change.
+        let plain = try manifest([])
+        let encoded = try XCTUnwrap(String(data: JSONEncoder().encode(plain), encoding: .utf8))
+        XCTAssertFalse(encoded.contains("ignoredRefusalPaths"))
+        XCTAssertEqual(try JSONDecoder().decode(CapabilityManifest.self, from: Data(encoded.utf8)), plain)
     }
 }
