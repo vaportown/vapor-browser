@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.14 build 74. SKILL.md adds the Hacker News catalog entry and read examples to the 0.13.13 skill. VaporSkillDocument.markdown matches it byte for byte and SnapshotTests passed. Its SHA-256 34a77ac3880ea459b8ce2980091a94f22c44fc696b47520a2c21d75d445fc2a4 is last in shippedSkillDigests, after every released digest; this branch's unshipped digests were dropped. AgentSetupTests passed in disposable homes. Setup paths, markers, and rules are unchanged.",
-    "fingerprint": "cf4a0c1d3fe68f76bc7f44ee32d170682b7d79b9a703e827c5bc48020760b511"
+    "date": "2026-12-19",
+    "evidence": "0.13.20: SKILL.md gains three op prepare examples for bluesky.dm.send@1, instagram.dm.send@1, and reddit.dm.send@1. VaporSkillDocument.markdown matches SKILL.md byte for byte (SnapshotTests pass), and the new digest is appended to shippedSkillDigests with earlier digests kept (AgentSetupTests pass). The setup paths, marker rules, and uninstall behaviour in README.md and AGENTS.md are unchanged.",
+    "fingerprint": "9d10f55dabb208aa4fbda3cbc300a3d21e05012b9fee51bd4e38b526376e4c68"
   },
   "browser.tab-limits": {
     "assessment": "supported",

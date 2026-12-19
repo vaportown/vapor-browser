@@ -1,0 +1,97 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.dm.send",
+  "entryPathRules": [
+    {
+      "pathTemplate": "/{{recipientHandle}}/",
+      "whenParamPresent": "recipientHandle"
+    }
+  ],
+  "entryPathTemplate": "/direct/t/{{threadId}}/",
+  "id": "instagram.dm.send@1",
+  "parameters": [
+    {
+      "name": "text",
+      "required": true,
+      "summary": "Direct message text to send (1-1000 characters).",
+      "type": "string"
+    },
+    {
+      "name": "threadId",
+      "required": false,
+      "summary": "Numeric thread ID from instagram.dm.inbox.read@1 (for example 110000000000001). Provide threadId or recipientHandle.",
+      "type": "string"
+    },
+    {
+      "name": "recipientHandle",
+      "required": false,
+      "summary": "Instagram username without @ for a 1:1 message. Browser opens the thread from the person's profile. Provide threadId or recipientHandle.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "checked_click",
+      "locator": {
+        "name": "Message",
+        "role": "button",
+        "scopeSelector": "main header"
+      },
+      "settleMs": 1500,
+      "targetCheckJS": "const handle = String(params.recipientHandle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nconst title = String(document.head.querySelector('meta[property=\"og:title\"]')?.content || '');\nconst match = title.match(/\\(@([\\w.]{1,30})\\)/);\nif (!match || match[1].toLowerCase() !== handle) return false;\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nreturn String(target.innerText || '').trim() === 'Message' && Boolean(target.closest('main header'));",
+      "whenEquals": "profile",
+      "whenParam": "sendMode"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "[role=\"button\"]:has(svg[aria-label=\"Expand\"])",
+        "scopeSelector": "body"
+      },
+      "settleMs": 1500,
+      "targetCheckJS": "const handle = String(params.recipientHandle || '').trim().toLowerCase();\nif (!handle || location.pathname.replace(/\\/$/, '').toLowerCase() !== '/' + handle) return false;\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\n// Message opens a chat window outside main. Expand opens its full thread.\nconst icons = Array.from(document.querySelectorAll('svg[aria-label=\"Expand\"]')).filter(isActionVisible);\nif (icons.length !== 1 || !target.contains(icons[0])) return false;\nlet chat = target;\nfor (let i = 0; chat && i < 8 && !chat.querySelector('[role=\"textbox\"][contenteditable=\"true\"]'); i += 1) chat = chat.parentElement;\nif (!chat || chat.closest('main') || chat.querySelector('main')) return false;\nif (chat.querySelectorAll('[role=\"textbox\"][contenteditable=\"true\"]').length !== 1) return false;\nconst first = chat.querySelector('a[href]');\nif (!first) return false;\nconst match = new URL(first.getAttribute('href'), location.href).pathname.match(/^\\/([\\w.]{1,30})\\/?$/);\nreturn Boolean(match) && match[1].toLowerCase() === handle;",
+      "whenEquals": "profile",
+      "whenParam": "sendMode"
+    },
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"textbox\"][contenteditable=\"true\"]",
+        "scopeSelector": "main"
+      },
+      "settleMs": 600,
+      "timeoutMs": 15000
+    },
+    {
+      "kind": "checked_fill",
+      "locator": {
+        "cssSelector": "[role=\"textbox\"][contenteditable=\"true\"]",
+        "scopeSelector": "main"
+      },
+      "paramName": "text",
+      "settleMs": 350,
+      "targetCheckJS": "if (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst threadId = String(params.threadId || '').trim();\nconst handle = String(params.recipientHandle || '').trim().toLowerCase();\nconst path = location.pathname.replace(/\\/$/, '');\nif (threadId ? path !== '/direct/t/' + threadId : !handle || !/^\\/direct\\/t\\/\\d{1,40}$/.test(path)) return false;\nconst icons = Array.from(document.querySelectorAll('main svg[aria-label=\"Conversation information\"]')).filter(isActionVisible);\nif (icons.length !== 1) return false;\nlet header = icons[0].closest('[role=\"button\"], button');\nfor (let i = 0; header && i < 4 && !header.querySelector('h2'); i += 1) header = header.parentElement;\nif (!header || !header.querySelector('h2')) return false;\n// The send is new only if no visible bubble held the same text before it.\nconst sent = String(params.text || '').replace(/\\s+/g, ' ').trim();\nconst bubbles = Array.from(document.querySelectorAll('main div[dir=\"auto\"], main span[dir=\"auto\"]'));\nif (bubbles.some(el => isActionVisible(el) && !el.closest('[role=\"textbox\"], [role=\"navigation\"], [role=\"dialog\"]') &&\n    !header.contains(el) && String(el.innerText || '').replace(/\\s+/g, ' ').trim() === sent)) return false;\nconst handles = new Set();\nfor (const link of header.querySelectorAll('a[href]')) {\n  const match = new URL(link.getAttribute('href'), location.href).pathname.match(/^\\/([\\w.]{1,30})\\/?$/);\n  if (match) handles.add(match[1].toLowerCase());\n}\nif (threadId) {\n  // Confirm the header still names the thread frozen at preflight.\n  const title = String(header.querySelector('h2').innerText || '').replace(/\\s+/g, ' ').trim();\n  return title === String(params.threadTitle || '') && (!params.threadHandle || (handles.size === 1 && handles.has(params.threadHandle)));\n}\nreturn handles.size === 1 && handles.has(handle);"
+    },
+    {
+      "kind": "press",
+      "locator": {
+        "cssSelector": "[role=\"textbox\"][contenteditable=\"true\"]",
+        "scopeSelector": "main"
+      },
+      "settleMs": 1600,
+      "value": "Enter"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "Send an Instagram direct message in an existing thread or to a person's profile after preflight recipient verification and human confirmation.",
+  "writePreflightDomJS": "const threadId = String((params && params.threadId) || '').trim();\nconst handle = String((params && params.recipientHandle) || '').trim().toLowerCase();\nconst profileMode = Boolean(handle && !threadId);\nconst clean = (value, limit = 200) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\nconst composers = () => Array.from(document.querySelectorAll('main [role=\"textbox\"][contenteditable=\"true\"]')).filter(displayed);\n// The thread header holds the conversation information button, the title, and a profile link for a 1:1 thread.\nconst threadHeader = () => {\n  const icons = Array.from(document.querySelectorAll('main svg[aria-label=\"Conversation information\"]')).filter(displayed);\n  if (icons.length !== 1) return null;\n  let node = icons[0].closest('[role=\"button\"], button');\n  for (let i = 0; node && i < 4; i += 1) {\n    node = node.parentElement;\n    if (node && node.querySelector('h2')) return node;\n  }\n  return null;\n};\nconst messageButtons = () => Array.from(document.querySelectorAll('main header [role=\"button\"], main header button'))\n  .filter(el => displayed(el) && clean(el.innerText) === 'Message');\nfor (let i = 0; i < 24; i += 1) {\n  const ready = profileMode ? messageButtons().length > 0 : (composers().length > 0 && threadHeader());\n  if (ready) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nconst signIn = Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(displayed);\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).some(displayed);\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|content unavailable)[.!]?$/i.test(clean(el.innerText)));\nconst result = { pathname: location.pathname, signIn, dialog, unavailable: notice };\nif (profileMode) {\n  const title = clean(document.head.querySelector('meta[property=\"og:title\"]')?.content, 300);\n  const match = title.match(/^(.*?)\\s*\\(@([\\w.]{1,30})\\)/);\n  result.mode = 'profile';\n  result.profileHandle = match ? match[2].toLowerCase() : '';\n  result.profileName = match ? clean(match[1], 100) : '';\n  result.headerHandles = Array.from(document.querySelectorAll('main header h1, main header h2')).filter(displayed)\n    .map(el => clean(el.innerText, 64).replace(/^@/, '').toLowerCase());\n  result.messageButtons = messageButtons().length;\n} else {\n  const header = threadHeader();\n  const links = header ? Array.from(header.querySelectorAll('a[href]')).filter(displayed)\n    .map(a => pathOf(a.getAttribute('href')).match(/^\\/([\\w.]{1,30})\\/?$/)).filter(Boolean).map(m => m[1].toLowerCase()) : [];\n  const box = composers();\n  result.mode = 'thread';\n  result.title = header ? clean(header.querySelector('h2')?.innerText, 200) : '';\n  result.headerHandles = Array.from(new Set(links));\n  result.composers = box.length;\n  result.composerDisabled = box.some(el => el.getAttribute('aria-disabled') === 'true');\n  result.composerEmpty = box.length === 1 && clean(box[0].innerText) === '';\n  // Readback treats a matching bubble as new only if none was visible before the send.\n  const sent = clean(params && params.text, 4000);\n  result.duplicateVisible = Boolean(sent) && Array.from(document.querySelectorAll('main div[dir=\"auto\"], main span[dir=\"auto\"]'))\n    .some(el => displayed(el) && !el.closest('[role=\"textbox\"], [role=\"navigation\"], [role=\"dialog\"]') &&\n      !(header && header.contains(el)) && clean(el.innerText, 4000) === sent);\n}\nreturn result;",
+  "writeReadbackDomJS": "const sent = String((params && params.text) || '').replace(/\\s+/g, ' ').trim();\nconst threadId = String((params && params.threadId) || '').trim();\nconst handle = String((params && (params.recipientHandle || '')) || '').trim().toLowerCase();\nconst clean = value => String(value ?? '').replace(/\\s+/g, ' ').trim();\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst header = () => {\n  const icons = Array.from(document.querySelectorAll('main svg[aria-label=\"Conversation information\"]')).filter(displayed);\n  if (icons.length !== 1) return null;\n  let node = icons[0].closest('[role=\"button\"], button');\n  for (let i = 0; node && i < 4; i += 1) {\n    node = node.parentElement;\n    if (node && node.querySelector('h2')) return node;\n  }\n  return null;\n};\nlet state = {};\nfor (let attempt = 0; attempt < 16; attempt += 1) {\n  const head = header();\n  const box = Array.from(document.querySelectorAll('main [role=\"textbox\"][contenteditable=\"true\"]')).filter(displayed);\n  const inThread = Array.from(document.querySelectorAll('main div[dir=\"auto\"], main span[dir=\"auto\"]'))\n    .filter(el => displayed(el) && !el.closest('[role=\"textbox\"], [role=\"navigation\"], [role=\"dialog\"]') && !(head && head.contains(el)));\n  // Compare whole bubbles so a longer message containing the text does not count.\n  const matches = sent ? inThread.filter(el => clean(el.innerText) === sent).length : 0;\n  const failure = Array.from(document.querySelectorAll('main [role=\"alert\"], main [aria-label], [role=\"alert\"]'))\n    .filter(displayed).map(el => clean(el.getAttribute('aria-label') || el.innerText).slice(0, 160))\n    .find(text => /^(?:failed to send|couldn.t send(?: message)?|message (?:failed|not sent)|not delivered)\\b/i.test(text)) || '';\n  const links = head ? Array.from(head.querySelectorAll('a[href]')).map(a => {\n    try { return new URL(a.getAttribute('href'), location.href).pathname.match(/^\\/([\\w.]{1,30})\\/?$/); } catch (_) { return null; }\n  }).filter(Boolean).map(m => m[1].toLowerCase()) : [];\n  state = {\n    url: location.href, pathname: location.pathname, headerHandles: Array.from(new Set(links)),\n    messageFound: matches > 0, matchCount: matches, composerPresent: box.length === 1,\n    composerCleared: box.length === 1 && clean(box[0].innerText) === '', errorAlert: failure\n  };\n  if (failure || (state.messageFound && state.composerCleared)) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn state;"
+}

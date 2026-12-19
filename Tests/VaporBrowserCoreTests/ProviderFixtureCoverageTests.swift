@@ -43,7 +43,8 @@ final class ProviderFixtureCoverageTests: XCTestCase {
     func testConflictingPageIdentityAndHiddenContentCannotReturnRows() throws {
         var cases: [(module: String, input: JSONValue)] = []
         var expected: [(id: String, status: String?)] = []
-        for package in BuiltInCapabilities.all where ["instagram", "threads"].contains(package.manifest.id.domain) {
+        for package in BuiltInCapabilities.all
+            where ["instagram", "threads"].contains(package.manifest.id.domain) && package.manifest.safety == .read {
             let sample = try XCTUnwrap(package.fixtures.first { $0.expectedOutput["availability"] == .string("available") })
             let page = try XCTUnwrap(sample.rawPayload.objectValue)
             let id = package.manifest.id.rawValue

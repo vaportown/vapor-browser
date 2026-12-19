@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.20
+
+- Send direct messages on Bluesky, Instagram, and Reddit with `bluesky.dm.send@1`, `instagram.dm.send@1`, and `reddit.dm.send@1`. Each send asks the person to confirm the named recipient, then reads the message back. Bluesky sends to a conversation or to a handle, starting a conversation from the profile when none exists. Instagram sends to a thread or from a profile. Reddit sends in an existing direct chat, by threadId or by username.
+- Bluesky and Reddit fill and click only inside the one visible conversation, with checked steps that recheck the viewer and the conversation at the moment of each action. Reddit reaches its composer through open shadow roots.
+- An Instagram send counts the message as sent only when exactly one matching message is visible and none was visible before the fill.
+
 ## 0.13.19
 
 - A `checked_click` or `checked_fill` scope can cross open shadow roots with `>>>`, for example `rs-app >>> rs-room >>> rs-message-composer`. Each part before the last must match a host with an open shadow root, and the selector must resolve to exactly one displayed scope before the target check runs. Unlike `wait_for` and `click`, a checked lookup never falls back to a host's light DOM. A package fails validation if a wait, click, fill, press, attach, or checked step's locator `cssSelector` contains `>>>`, which never matched, even beside a `testId` that did. A `>>>` in `scopeSelector` also needs a compound selector on each side.

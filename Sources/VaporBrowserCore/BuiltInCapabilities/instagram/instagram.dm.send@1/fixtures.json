@@ -1,0 +1,922 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "sendMode": "thread",
+        "threadHandle": "ada_lovelace",
+        "threadTitle": "Ada Lovelace"
+      },
+      "summaryDetail": "Instagram DM to Ada Lovelace (@ada_lovelace) in thread 110000000000001"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_existing_thread",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "sendMode": "thread",
+        "threadTitle": "Compiler club"
+      },
+      "summaryDetail": "Instagram DM to Compiler club in thread 110000000000001"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_group_thread_without_profile_link",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Compiler club",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "sendMode": "profile",
+        "threadTitle": "Ada Lovelace"
+      },
+      "summaryDetail": "Instagram DM to Ada Lovelace (@ada_lovelace) from their profile"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_ok_profile_recipient",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "dialog": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "messageButtons": 1,
+        "mode": "profile",
+        "pathname": "/ada_lovelace/",
+        "profileHandle": "ada_lovelace",
+        "profileName": "Ada Lovelace",
+        "signIn": false,
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab does not match the requested threadId."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_thread_mismatch",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000002/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not the profile of @ada_lovelace."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_wrong_profile",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "dialog": false,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "messageButtons": 1,
+        "mode": "profile",
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Ada Lovelace",
+        "signIn": false,
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not the profile of @ada_lovelace."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_conflicting_profile_identity",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "dialog": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "messageButtons": 1,
+        "mode": "profile",
+        "pathname": "/ada_lovelace/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Ada Lovelace",
+        "signIn": false,
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram does not offer a Message button on @ada_lovelace's profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_missing_message_button",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "dialog": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "messageButtons": 0,
+        "mode": "profile",
+        "pathname": "/ada_lovelace/",
+        "profileHandle": "ada_lovelace",
+        "profileName": "Ada Lovelace",
+        "signIn": false,
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Instagram composer already holds a draft. Clear it before sending."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_existing_draft",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": false,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Instagram message composer is not available in this thread."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_disabled_composer",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": true,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one thread title for this conversation."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_ambiguous_header",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace",
+          "grace.hopper"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Instagram in this profile before sending."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_signed_out",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": true,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Provide either threadId or recipientHandle, not both."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_both_targets",
+    "params": {
+      "recipientHandle": "ada_lovelace",
+      "text": "Hi",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Provide threadId for an existing thread or recipientHandle for a person."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_missing_target",
+    "params": {
+      "text": "Hi"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Direct message text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_empty_text",
+    "params": {
+      "text": "   ",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram direct messages are limited to 1,000 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_long_text",
+    "params": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter the numeric threadId from instagram.dm.inbox.read@1."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_non_numeric_thread",
+    "params": {
+      "text": "Hi",
+      "threadId": "2-abc"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Use Instagram to send this message."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_wrong_origin",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "sent": true,
+        "threadId": "110000000000001",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_thread",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "recipientHandle": "ada_lovelace",
+        "sent": true,
+        "threadId": "110000000000007",
+        "url": "https://www.instagram.com/direct/t/110000000000007/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_applied_profile_opened_thread",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000007/",
+        "url": "https://www.instagram.com/direct/t/110000000000007/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram did not open a thread with @ada_lovelace before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_profile_opened_other_person",
+    "params": {
+      "recipientHandle": "Ada_Lovelace",
+      "text": "Hello Ada"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000007/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Instagram tab left the requested thread before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_left_thread",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/inbox/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The message appeared, but the composer did not clear after sending.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_composer_not_cleared",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer cleared, but the sent message was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_message_not_visible",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 0,
+        "messageFound": false,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram showed a send error and a sent message together: Failed to send",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_error_with_positive_signal",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "Failed to send",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 1,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram rejected the direct message: Failed to send",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_on_send_failure",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": false,
+        "composerPresent": true,
+        "errorAlert": "Failed to send",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 0,
+        "messageFound": false,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter an Instagram username without @."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_at_prefixed_handle",
+    "params": {
+      "recipientHandle": "@ada_lovelace",
+      "text": "Hi"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "dialog": false,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "messageButtons": 1,
+        "mode": "profile",
+        "pathname": "/ada_lovelace/",
+        "profileHandle": "ada_lovelace",
+        "profileName": "Ada Lovelace",
+        "signIn": false,
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "This Instagram thread already shows the same message. Change the text or check the conversation."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_blocks_visible_duplicate",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "attachmentCount": 0,
+      "attachments": [],
+      "dom": {
+        "composerDisabled": false,
+        "composerEmpty": true,
+        "composers": 1,
+        "dialog": false,
+        "duplicateVisible": true,
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "mode": "thread",
+        "pathname": "/direct/t/110000000000001/",
+        "signIn": false,
+        "title": "Ada Lovelace",
+        "unavailable": false
+      },
+      "origin": "https://www.instagram.com",
+      "viewerHandle": null,
+      "viewerSubject": "s"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram shows more than one matching message. Check the conversation.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_two_matches",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "matchCount": 2,
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer cleared, but the sent message was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_match_without_count",
+    "params": {
+      "text": "Notes are in the shared folder.",
+      "threadId": "110000000000001"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerCleared": true,
+        "composerPresent": true,
+        "errorAlert": "",
+        "headerHandles": [
+          "ada_lovelace"
+        ],
+        "messageFound": true,
+        "pathname": "/direct/t/110000000000001/",
+        "url": "https://www.instagram.com/direct/t/110000000000001/"
+      }
+    }
+  }
+]
