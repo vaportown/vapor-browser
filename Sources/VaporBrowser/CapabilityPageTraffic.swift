@@ -85,10 +85,11 @@ final class CapabilityPageTraffic {
     }
 
     // Keep the first responses: a list read needs its first page more than its last.
+    // Stay within the batch a read projects, so the read never drops the first page.
     private func collect(_ item: NetworkTapExchange) {
         let bytes = collected.reduce(0) { $0 + $1.responseBody.utf8.count }
         guard collected.count < WebKitNetworkTap.maxRingEntries * 2,
-              bytes + item.responseBody.utf8.count <= NetworkTapExchange.maxTotalBufferBytes else { return }
+              bytes + item.responseBody.utf8.count <= NetworkTapExchange.maxBatchBytes else { return }
         collected.append(item)
     }
 

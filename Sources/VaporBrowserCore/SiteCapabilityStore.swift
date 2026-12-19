@@ -832,7 +832,7 @@ public actor SiteCapabilityStore {
                         if let stop = CapabilityHTTPStop.strongest(eligibleExchanges) { throw stop }
                         // Bound cumulative network payload bytes to fit inside EngramSandbox.maxInputJSONBytes
                         // while preserving chronological order and favoring the newest captured exchanges.
-                        let maxBatchBytes = 3_400_000
+                        let maxBatchBytes = NetworkTapExchange.maxBatchBytes
                         var selectedReversed: [NetworkTapExchange] = []
                         var runningBytes = 0
                         for exchange in eligibleExchanges.reversed() {

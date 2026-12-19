@@ -70,12 +70,19 @@ extension WebKitEngine {
         return JSON.stringify({ ok: false, error: "Scroll selector '" + selector + "' did not match any element." });
       }
       // A selector can name a list whose scrolling box is inside it.
+      // Take a scrolling box at least half the list's height, so a short carousel is skipped.
       if (containerEl.scrollHeight <= containerEl.clientHeight) {
-        const inner = Array.from(containerEl.querySelectorAll('*')).slice(0, 2000).find((el) => {
-          const overflow = getComputedStyle(el).overflowY;
-          return (overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight;
-        });
-        if (inner) containerEl = inner;
+        const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_ELEMENT);
+        for (let seen = 0; seen < 2000 && walker.nextNode(); seen += 1) {
+          const el = walker.currentNode;
+          const style = getComputedStyle(el);
+          // A box that scrolls one way computes overflow-x as auto too, so judge by size.
+          if ((style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+              el.scrollHeight > el.clientHeight && el.clientHeight * 2 >= containerEl.clientHeight) {
+            containerEl = el;
+            break;
+          }
+        }
       }
     }
     if (typeof countSelector === 'string' && countSelector.length > 0) {

@@ -1508,6 +1508,8 @@ public struct NetworkTapExchange: Codable, Equatable, Sendable {
     public static let maxBodyBytes = 2_097_152
     /// Maximum cumulative response bytes buffered across one tab's ring buffer (8 MiB).
     public static let maxTotalBufferBytes = 8_388_608
+    /// Largest set of response bodies one tap read hands to its projector.
+    public static let maxBatchBytes = 3_400_000
 
     public let sequence: UInt64
     public let timestampMs: UInt64

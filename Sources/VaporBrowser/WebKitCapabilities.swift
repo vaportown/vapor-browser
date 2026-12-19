@@ -349,7 +349,18 @@ public final class WebKitCapabilityDriver: SiteCapabilityHostDriver {
         let clampedWaitMs = min(max(waitMs, 0), 15_000)
         if clampedWaitMs > 0 {
             let deadline = ContinuousClock.now + .milliseconds(clampedWaitMs)
-            while true {
+            // Collected responses can predate the steps, so wait for the last
+            // page a scroll asked for: one second without a new wanted response.
+            var lastCount = 0
+            var quietSince = ContinuousClock.now
+            while collecting != nil {
+                try checkResponses()
+                let count = matchingExchanges(in: try engine.workflowTab(tabId)).count
+                if count != lastCount { lastCount = count; quietSince = .now }
+                if (count > 0 && ContinuousClock.now - quietSince >= .seconds(1)) || ContinuousClock.now >= deadline { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            while collecting == nil {
                 let currentTab = try engine.workflowTab(tabId)
                 if !matchingExchanges(in: currentTab).isEmpty {
                     // Allow co-dispatched sibling API calls (for example Ahrefs /v4/ke* fan-out) a brief settle window.
