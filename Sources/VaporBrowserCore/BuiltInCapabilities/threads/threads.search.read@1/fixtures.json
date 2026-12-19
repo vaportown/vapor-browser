@@ -1,0 +1,770 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "id": "Bx9_",
+          "kind": "post",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": "Compiler notes are up.",
+          "url": "https://www.threads.com/@ada.dev/post/Bx9_"
+        },
+        {
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "id": "Cq-1",
+          "kind": "post",
+          "media": {
+            "altText": "A diagram of a parser."
+          },
+          "metrics": null,
+          "shortcode": "Cq-1",
+          "text": null,
+          "url": "https://www.threads.com/@grace.hopper/post/Cq-1"
+        }
+      ],
+      "query": "compiler notes",
+      "tab": "top"
+    },
+    "mode": "project_dom",
+    "name": "top_posts",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "items": [
+        {
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "id": "Bx9_",
+          "kind": "post",
+          "media": null,
+          "metrics": null,
+          "shortcode": "Bx9_",
+          "text": "Compiler notes are up.",
+          "url": "https://www.threads.com/@ada.dev/post/Bx9_"
+        }
+      ],
+      "query": "compiler notes",
+      "tab": "recent"
+    },
+    "mode": "project_dom",
+    "name": "recent_first_post",
+    "params": {
+      "maxItems": 1,
+      "query": "compiler notes",
+      "tab": "Recent"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "recent",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Recent"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "items": [
+        {
+          "displayName": "Compiler Club",
+          "followersText": "28 followers",
+          "handle": "compiler.club",
+          "kind": "profile",
+          "url": "https://www.threads.com/@compiler.club",
+          "viewerFollowing": false
+        },
+        {
+          "displayName": null,
+          "followersText": "1.2K followers",
+          "handle": "grace.hopper",
+          "kind": "profile",
+          "url": "https://www.threads.com/@grace.hopper",
+          "viewerFollowing": true
+        },
+        {
+          "displayName": null,
+          "followersText": null,
+          "handle": "ada.dev",
+          "kind": "profile",
+          "url": "https://www.threads.com/@ada.dev",
+          "viewerFollowing": null
+        }
+      ],
+      "query": "compiler notes",
+      "tab": "profiles"
+    },
+    "mode": "project_dom",
+    "name": "profiles_tab",
+    "params": {
+      "query": "compiler notes",
+      "tab": "profiles"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "profiles",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        },
+        {
+          "button": "Following",
+          "followers": "1.2K followers",
+          "name": "grace.hopper",
+          "paths": [
+            "/@grace.hopper"
+          ]
+        },
+        {
+          "button": null,
+          "followers": "",
+          "name": "",
+          "paths": [
+            "/@ada.dev"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Profiles"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "items": [],
+      "query": "compiler notes",
+      "tab": "top"
+    },
+    "mode": "project_dom",
+    "name": "empty_results",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": true,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [],
+      "profiles": [],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Threads to show search results."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_results",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [],
+      "profiles": [],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads search results format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_post_row",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "changed": true
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads search results format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_quote_card",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "path": null
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads search results format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_profile_with_two_links",
+    "params": {
+      "query": "compiler notes",
+      "tab": "profiles"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "profiles",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "",
+          "name": "",
+          "paths": [
+            "/@ada.dev",
+            "/@grace.hopper"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Profiles"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads search."
+    },
+    "mode": "project_dom",
+    "name": "wrong_query",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads search."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_search_box",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "other words",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads search."
+    },
+    "mode": "project_dom",
+    "name": "wrong_tab_selected",
+    "params": {
+      "query": "compiler notes",
+      "tab": "recent"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "recent",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the requested Threads search."
+    },
+    "mode": "project_dom",
+    "name": "tab_filter_mismatch",
+    "params": {
+      "query": "compiler notes",
+      "tab": "profiles"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Profiles"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose the top, recent, or profiles tab."
+    },
+    "mode": "project_dom",
+    "name": "invalid_tab",
+    "params": {
+      "query": "compiler notes",
+      "tab": "people"
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "filter": "",
+      "input": "compiler notes",
+      "origin": "https://www.threads.com",
+      "pathname": "/search",
+      "posts": [
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        },
+        {
+          "alt": "A diagram of a parser.",
+          "author": "grace.hopper",
+          "createdAt": "2026-03-11T09:00:00.000Z",
+          "path": "/@grace.hopper/post/Cq-1",
+          "text": ""
+        },
+        {
+          "alt": "",
+          "author": "ada.dev",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "path": "/@ada.dev/post/Bx9_",
+          "text": "Compiler notes are up."
+        }
+      ],
+      "profiles": [
+        {
+          "button": "Follow",
+          "followers": "28 followers",
+          "name": "Compiler Club",
+          "paths": [
+            "/@compiler.club"
+          ]
+        }
+      ],
+      "query": "compiler notes",
+      "references": [],
+      "selectedTabs": [
+        "Top"
+      ],
+      "serpType": "default"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.threads.com",
+      "pathname": "/login"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {
+      "query": "compiler notes"
+    },
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.threads.com",
+      "pathname": "/search"
+    }
+  }
+]

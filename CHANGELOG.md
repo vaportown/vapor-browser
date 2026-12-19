@@ -2,6 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.26
+
+- Act on Instagram with `instagram.post.engage@1` (like, unlike, save, unsave), `instagram.comment.create@1`, and `instagram.user.follow@1` (follow, unfollow). Read Instagram with `instagram.notifications.read@1`, `instagram.saved.read@1`, and `instagram.search.read@1`, which lists posts and reels for words or a hashtag.
+- Act on Threads with `threads.post.create@1`, `threads.comment.create@1`, `threads.post.engage@1` (like, unlike), and `threads.user.follow@1`. Read Threads with `threads.search.read@1` (Top, Recent, or Profiles) and `threads.notifications.read@1`.
+- Each new write names the signed-in viewer and the target in the confirmation, re-checks both before each click or fill, and reads the result back as applied, absent, or unknown.
+- `instagram.dm.thread.read@1` no longer fails a thread with a participant whose name stands in place of an Instagram username. It keeps that participant by name, as the inbox read does.
+- `instagram.dm.send@1` reports `absent` when Return did not send: the text stays in the composer and no new bubble appears after about six seconds.
+
 ## 0.13.25
 
 - `instagram.dm.send@1` reports a sent message as sent. Instagram renders each bubble as a `div[dir=auto]` inside a `span[dir=auto]`, and the read-back counted both as two matching messages, which returned `unknown`. It now counts only the outermost match.

@@ -1,0 +1,506 @@
+[
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 4,
+      "hasMore": null,
+      "items": [
+        {
+          "actors": [
+            "ada_lovelace"
+          ],
+          "kind": "follow",
+          "section": "This week",
+          "target": null,
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "grace.hopper",
+            "ada_lovelace"
+          ],
+          "kind": "like",
+          "section": "This week",
+          "target": {
+            "kind": "post",
+            "shortcode": "Cx9AbC1dEfG",
+            "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+          },
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "grace.hopper"
+          ],
+          "kind": "comment",
+          "section": "Earlier",
+          "target": {
+            "kind": "post",
+            "shortcode": "Cx9AbC1dEfG",
+            "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+          },
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": null
+        },
+        {
+          "actors": [],
+          "kind": "other",
+          "section": "Earlier",
+          "target": null,
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "visible_notifications",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": [
+        {
+          "actors": [
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/",
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [
+            "/p/Cx9AbC1dEfG/"
+          ],
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/"
+          ],
+          "external": false,
+          "section": "Earlier",
+          "targets": [
+            "/p/Cx9AbC1dEfG/c/17900000000000001/"
+          ],
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": ""
+        },
+        {
+          "actors": [],
+          "external": true,
+          "section": "Earlier",
+          "targets": [],
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 4,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": true,
+      "items": [
+        {
+          "actors": [
+            "ada_lovelace"
+          ],
+          "kind": "follow",
+          "section": "This week",
+          "target": null,
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "grace.hopper",
+            "ada_lovelace"
+          ],
+          "kind": "like",
+          "section": "This week",
+          "target": {
+            "kind": "post",
+            "shortcode": "Cx9AbC1dEfG",
+            "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+          },
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        }
+      ]
+    },
+    "mode": "project_dom",
+    "name": "max_items_keeps_newest",
+    "params": {
+      "maxItems": 2
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": [
+        {
+          "actors": [
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/",
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [
+            "/p/Cx9AbC1dEfG/"
+          ],
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/"
+          ],
+          "external": false,
+          "section": "Earlier",
+          "targets": [
+            "/p/Cx9AbC1dEfG/c/17900000000000001/"
+          ],
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": ""
+        },
+        {
+          "actors": [],
+          "external": true,
+          "section": "Earlier",
+          "targets": [],
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "items": []
+    },
+    "mode": "project_dom",
+    "name": "empty_list",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": true,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Instagram to load notifications."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_list_fails",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram notification format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_row",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": [
+        {
+          "changed": true
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram notification format."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_actor_link",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": [
+        {
+          "actors": [
+            "/explore/tags/x/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Instagram notifications page."
+    },
+    "mode": "project_dom",
+    "name": "wrong_page",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/direct/inbox/",
+      "references": [],
+      "rows": [
+        {
+          "actors": [
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/",
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [
+            "/p/Cx9AbC1dEfG/"
+          ],
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/"
+          ],
+          "external": false,
+          "section": "Earlier",
+          "targets": [
+            "/p/Cx9AbC1dEfG/c/17900000000000001/"
+          ],
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": ""
+        },
+        {
+          "actors": [],
+          "external": true,
+          "section": "Earlier",
+          "targets": [],
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Instagram notifications page."
+    },
+    "mode": "project_dom",
+    "name": "stale_reference",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [
+        "/ada_lovelace/"
+      ],
+      "rows": [
+        {
+          "actors": [
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/",
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [
+            "/p/Cx9AbC1dEfG/"
+          ],
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/"
+          ],
+          "external": false,
+          "section": "Earlier",
+          "targets": [
+            "/p/Cx9AbC1dEfG/c/17900000000000001/"
+          ],
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": ""
+        },
+        {
+          "actors": [],
+          "external": true,
+          "section": "Earlier",
+          "targets": [],
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 50 notifications."
+    },
+    "mode": "project_dom",
+    "name": "invalid_maximum",
+    "params": {
+      "maxItems": 51
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/",
+      "references": [],
+      "rows": [
+        {
+          "actors": [
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [],
+          "text": "ada_lovelace started following you. 2d",
+          "timeLabel": "2 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/",
+            "/ada_lovelace/"
+          ],
+          "external": false,
+          "section": "This week",
+          "targets": [
+            "/p/Cx9AbC1dEfG/"
+          ],
+          "text": "grace.hopper and ada_lovelace liked your reel. 3d",
+          "timeLabel": "3 days ago"
+        },
+        {
+          "actors": [
+            "/grace.hopper/"
+          ],
+          "external": false,
+          "section": "Earlier",
+          "targets": [
+            "/p/Cx9AbC1dEfG/c/17900000000000001/"
+          ],
+          "text": "grace.hopper commented: Lovely compiler notes",
+          "timeLabel": ""
+        },
+        {
+          "actors": [],
+          "external": true,
+          "section": "Earlier",
+          "targets": [],
+          "text": "You have 1 new follower on Threads. 1d",
+          "timeLabel": "a day ago"
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {},
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.instagram.com",
+      "pathname": "/accounts/login/"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {},
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.instagram.com",
+      "pathname": "/notifications/"
+    }
+  }
+]

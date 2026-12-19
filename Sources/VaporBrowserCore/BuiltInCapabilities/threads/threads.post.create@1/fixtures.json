@@ -1,0 +1,395 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "viewerHandle": "grace.hopper"
+      },
+      "summaryDetail": "Public Threads post as @grace.hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_post_ready",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_empty_text",
+    "params": {
+      "text": ""
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads posts are limited to 500 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_long_text",
+    "params": {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Threads home page to post."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_other_page",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/@grace.hopper",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show one home composer. Close extra topic columns or try again."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_two_columns",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 2,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show one home composer. Close extra topic columns or try again."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_topic_composer",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "Post about AI Threads..."
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A post of yours with this text is already on the page. Change the text or check your profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_duplicate",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": true,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show which account is signed in."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unknown_viewer",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": ""
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Threads in this profile before posting."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_signed_out",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": false,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": true,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open Threads dialog before posting."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_open_dialog",
+    "params": {
+      "text": "Compiler notes are up."
+    },
+    "rawPayload": {
+      "dom": {
+        "columns": 1,
+        "dialog": true,
+        "duplicateVisible": false,
+        "openers": [
+          "What’s new?"
+        ],
+        "pathname": "/",
+        "signIn": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "author": "grace.hopper",
+        "posted": true,
+        "shortcode": "Cq-1",
+        "url": "https://www.threads.com/@grace.hopper/post/Cq-1"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_post_applied",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/",
+        "postPath": "/@grace.hopper/post/Cq-1"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Post did not publish: the text is still in the composer.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_when_text_stays",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": true,
+        "dialogOpen": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/",
+        "postPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads showed an error: Something went wrong",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_error_with_post",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "Something went wrong",
+        "matchCount": 1,
+        "pathname": "/",
+        "postPath": "/@grace.hopper/post/Cq-1"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads shows more than one matching post. Check your profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_two_matches",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 2,
+        "pathname": "/",
+        "postPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer closed, but the post was not visible yet. Check your profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_not_visible",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/",
+        "postPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer closed, but the post was not visible yet. Check your profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_post_by_other_account",
+    "params": {
+      "text": "Compiler notes are up.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/",
+        "postPath": "/@alan.t/post/Cq-1"
+      }
+    }
+  }
+]

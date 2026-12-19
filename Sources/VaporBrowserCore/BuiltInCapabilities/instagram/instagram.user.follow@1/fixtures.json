@@ -1,0 +1,610 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "followLabel": "Follow",
+        "viewerHandle": "ada_lovelace"
+      },
+      "summaryDetail": "Follow Grace Hopper (@grace.hopper) on Instagram as @ada_lovelace"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_ready",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "followLabel": "Follow Back",
+        "viewerHandle": "ada_lovelace"
+      },
+      "summaryDetail": "Follow Grace Hopper (@grace.hopper) on Instagram as @ada_lovelace"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_back_ready",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 0,
+        "followBack": 1,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "viewerHandle": "ada_lovelace"
+      },
+      "summaryDetail": "Unfollow Grace Hopper (@grace.hopper) on Instagram as @ada_lovelace"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_unfollow_ready",
+    "params": {
+      "action": "unfollow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Already following @grace.hopper on Instagram."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_already_following",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram shows a pending request to @grace.hopper. Cancel it in Instagram."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_pending_request_unfollow",
+    "params": {
+      "action": "unfollow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 0,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not the profile of @grace.hopper."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_wrong_profile",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "ada.dev"
+        ],
+        "pathname": "/ada.dev/",
+        "profileHandle": "ada.dev",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not the profile of @grace.hopper."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_conflicting_identity",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper.fan"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Cannot follow your own Instagram profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_self",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "grace.hopper"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one follow button on @grace.hopper's profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_two_buttons",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one follow button on @grace.hopper's profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_no_buttons",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 0,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "ada_lovelace"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show which account is signed in."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unknown_viewer",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "editProfile": 0,
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": []
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": true,
+        "handle": "grace.hopper",
+        "requested": false,
+        "url": "https://www.instagram.com/grace.hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_applied",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": false,
+        "handle": "grace.hopper",
+        "requested": true,
+        "url": "https://www.instagram.com/grace.hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_private_follow_requested",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 0,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 1
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unfollow",
+        "following": false,
+        "handle": "grace.hopper",
+        "requested": false,
+        "url": "https://www.instagram.com/grace.hopper/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_applied",
+    "params": {
+      "action": "unfollow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 1,
+        "followBack": 0,
+        "following": 0,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram did not show @grace.hopper as unfollowed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_not_observed",
+    "params": {
+      "action": "unfollow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram showed an error and the new state together: Try Again Later",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_error_conflicts",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "Try Again Later",
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Instagram tab left @grace.hopper's profile before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_left_profile",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 0,
+        "followBack": 0,
+        "following": 1,
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/explore/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram did not show one follow button on @grace.hopper's profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_schema_drift",
+    "params": {
+      "action": "follow",
+      "handle": "Grace.Hopper",
+      "viewerHandle": "ada_lovelace"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "editProfile": 0,
+        "errorText": "",
+        "follow": 0,
+        "followBack": 0,
+        "following": "yes",
+        "headerHandles": [
+          "grace.hopper"
+        ],
+        "pathname": "/grace.hopper/",
+        "profileHandle": "grace.hopper",
+        "profileName": "Grace Hopper",
+        "requested": 0
+      }
+    }
+  }
+]

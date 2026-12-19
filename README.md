@@ -259,7 +259,8 @@ vapor-browser op run threads.feed.read@1 --profile instagram --params '{"handle"
 | --- | --- | --- |
 | Reddit | Feeds, posts and comments, profiles, search results, notifications, and saved items | A text post, comment, vote, save, or follow change |
 | Substack | Feeds, posts, profiles, search results, saved items, subscriptions, notifications, and the unread count | A note or a change to a note’s like or save state |
-| Instagram and Threads | Visible profiles, feeds, and posts | Read only |
+| Instagram | Visible profiles, feeds, posts, notifications, saved posts, post search results, and direct messages | A like, save, comment, follow change, or direct message |
+| Threads | Visible profiles, feeds, posts, notifications, and search results | A post, reply, like, or follow change |
 
 Use the same profile name to open Instagram and Threads together. Each site can ask you to sign in separately. An Instagram or Threads page can return `needs_sign_in` or `unavailable`. A sign-in prompt hides the underlying posts from the result. A profile grid may supply only links and image descriptions.
 

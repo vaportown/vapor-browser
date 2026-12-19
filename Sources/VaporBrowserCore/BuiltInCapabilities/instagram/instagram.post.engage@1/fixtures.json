@@ -1,0 +1,518 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "author": "ada_lovelace",
+        "viewerHandle": "charles_babbage"
+      },
+      "summaryDetail": "Like @ada_lovelace's Instagram post Cx9AbC1dEfG as @charles_babbage"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_like_ready",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "author": "ada_lovelace",
+        "viewerHandle": "charles_babbage"
+      },
+      "summaryDetail": "Unsave @ada_lovelace's Instagram post Cx9AbC1dEfG as @charles_babbage"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_unsave_ready",
+    "params": {
+      "action": "unsave",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post Cx9AbC1dEfG is already saved."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_already_saved",
+    "params": {
+      "action": "save",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Post Cx9AbC1dEfG is not liked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_not_liked",
+    "params": {
+      "action": "unlike",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Instagram tab is not post Cx9AbC1dEfG."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_other_post",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Zz1/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one author for post Cx9AbC1dEfG."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_conflicting_authors",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "grace.hopper",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show which account is signed in."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unknown_viewer",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage",
+          "grace.hopper"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show one action row for post Cx9AbC1dEfG."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_two_action_rows",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 2,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Instagram did not show whether post Cx9AbC1dEfG is liked."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unreadable_state",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": null,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open Instagram dialog first."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_open_dialog",
+    "params": {
+      "action": "like",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": true,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose like, unlike, save, or unsave."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_bad_action",
+    "params": {
+      "action": "repost",
+      "shortcode": "Cx9AbC1dEfG"
+    },
+    "rawPayload": {
+      "dom": {
+        "bars": 1,
+        "describedAuthor": "ada_lovelace",
+        "dialog": false,
+        "likeEnabled": true,
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/",
+          "/ada_lovelace/reel/Cx9AbC1dEfG/"
+        ],
+        "saveEnabled": true,
+        "saved": true,
+        "signIn": false,
+        "unavailable": false,
+        "viewers": [
+          "charles_babbage"
+        ]
+      },
+      "origin": "https://www.instagram.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "like",
+        "liked": true,
+        "saved": true,
+        "shortcode": "Cx9AbC1dEfG",
+        "url": "https://www.instagram.com/p/Cx9AbC1dEfG/"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_like_applied",
+    "params": {
+      "action": "like",
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bars": 1,
+        "errorText": "",
+        "liked": true,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/"
+        ],
+        "saved": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram did not show post Cx9AbC1dEfG as liked.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_like_not_observed",
+    "params": {
+      "action": "like",
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bars": 1,
+        "errorText": "",
+        "liked": false,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/"
+        ],
+        "saved": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Instagram showed an error and the new state together: Try Again Later",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_error_with_new_state",
+    "params": {
+      "action": "like",
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bars": 1,
+        "errorText": "Try Again Later",
+        "liked": true,
+        "pathname": "/p/Cx9AbC1dEfG/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/"
+        ],
+        "saved": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Instagram tab left post Cx9AbC1dEfG before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_left_post",
+    "params": {
+      "action": "like",
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "bars": 1,
+        "errorText": "",
+        "liked": true,
+        "pathname": "/ada_lovelace/",
+        "references": [
+          "/reel/Cx9AbC1dEfG/"
+        ],
+        "saved": true
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Instagram tab left post Cx9AbC1dEfG before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_schema_drift",
+    "params": {
+      "action": "like",
+      "author": "ada_lovelace",
+      "shortcode": "Cx9AbC1dEfG",
+      "viewerHandle": "charles_babbage"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "changed": true
+      }
+    }
+  }
+]
