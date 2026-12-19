@@ -7,8 +7,8 @@ import Foundation
 
 /// Centralized semantic version for `vapor-browser` core, daemon, CLI, and MCP server.
 public enum VaporBrowserVersion {
-    public static let current = "0.13.24"
-    public static let buildNumber = "84"
+    public static let current = "0.13.25"
+    public static let buildNumber = "85"
 }
 
 // MARK: - Tab Activity & Reaper Policy
