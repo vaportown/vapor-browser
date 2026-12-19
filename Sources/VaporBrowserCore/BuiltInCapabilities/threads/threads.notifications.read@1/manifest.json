@@ -1,0 +1,35 @@
+{
+  "allowedOrigins": [
+    "https://www.threads.com"
+  ],
+  "archetype": "social.notifications.read",
+  "entryPathTemplate": "/activity",
+  "id": "threads.notifications.read@1",
+  "parameters": [
+    {
+      "defaultValue": 20,
+      "name": "maxItems",
+      "required": false,
+      "summary": "Maximum activity items to return, from 1 to 50. Opening the Activity page likely clears the Threads Activity badge.",
+      "type": "integer"
+    }
+  ],
+  "rung2DomExtractorJS": "const scope = { origin: location.origin, pathname: location.pathname };\nconst clean = (value, limit = 512) => String(value ?? '').replace(/\\s+/g, ' ').trim().slice(0, limit).replace(/[\\ud800-\\udbff]$/, '');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility === 'hidden' ||\n        Number(style.opacity) === 0) return false;\n  }\n  return true;\n};\nconst visible = el => displayed(el) && Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\nconst visiblePrompt = el => displayed(el) && (visible(el) ||\n  Array.from(el.querySelectorAll('*')).some(visible) ||\n  (getComputedStyle(el).display === 'contents' && Array.from(el.childNodes).some(child =>\n    child.nodeType === Node.TEXT_NODE && child.textContent.trim())));\nif (Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(visiblePrompt)) return { ...scope, availability: 'needs_sign_in' };\nconst dialog = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).find(visiblePrompt);\nif (dialog || /^\\/(?:accounts\\/)?login\\/?$/.test(location.pathname)) {\n  const prompt = !dialog || /\\b(?:log in|sign in|sign up|join (?:Instagram|Threads)|create (?:an )?account)\\b/i.test(clean(dialog.innerText));\n  return { ...scope, availability: prompt ? 'needs_sign_in' : 'unavailable' };\n}\nconst content = el => visible(el) && !el.closest('aside, nav, [role=\"navigation\"], [role=\"dialog\"], [role=\"alertdialog\"]');\nconst publicText = (el, limit) => {\n  if (!content(el)) return '';\n  const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);\n  let text = '';\n  for (let i = 0; i < 256 && text.length < limit && nodes.nextNode(); i++) {\n    const parent = nodes.currentNode.parentElement;\n    if (content(parent) && !parent.closest('button, [role=\"button\"]')) text += nodes.currentNode.data;\n  }\n  return clean(text, limit);\n};\nconst notice = Array.from(document.querySelectorAll('main h1, main h2, [role=\"region\"] h2, [role=\"alert\"]'))\n  .some(el => content(el) && !el.closest('article') && /^(?:this (?:account|profile) is private|(?:sorry, )?this page isn.t available|post unavailable|page not found)[.!]?$/i.test(clean(el.innerText)));\nif (notice) return { ...scope, availability: 'unavailable' };\nconst pathOf = value => {\n  if (!value) return null;\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin && url.pathname.length <= 128 ? url.pathname : null;\n  } catch { return null; }\n};\nconst refs = Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]'));\nif (refs.length > 2) return null;\nconst page = { ...scope, availability: 'available', references: refs.map(el => pathOf(el.href || el.content)) };\nconst LIKE = 'div:has(> div:nth-child(4) > [role=\"button\"]) > div:first-child > [role=\"button\"]:not([aria-haspopup]):has(svg)';\nconst cards = Array.from(document.querySelectorAll('[role=\"region\"] [data-pressable-container]')).filter(content).slice(0, 120);\nconst rows = [];\nfor (const card of cards) {\n  if (cards.some(other => other !== card && card.contains(other))) continue;\n  const names = Array.from(card.querySelectorAll('[data-activity-profile-name]')).filter(content);\n  const actors = new Set(names.flatMap(el => Array.from(el.querySelectorAll('a[href^=\"/@\"]')))\n    .map(a => pathOf(a.href)?.replace(/\\/$/, '').toLowerCase()).filter(Boolean));\n  // \"and 13 others\" follows the name inside the same line.\n  const others = names.map(el => clean((el.closest('span[dir=\"auto\"]') || el).innerText, 200).match(/\\band ([\\d,]+) others?\\b/i)).find(Boolean);\n  const times = Array.from(card.querySelectorAll('time[datetime]')).filter(content);\n  const posts = Array.from(card.querySelectorAll('a[href*=\"/post/\"]')).filter(content).map(a => ({\n    path: pathOf(a.href)?.replace(/\\/media\\/?$/, ''), text: publicText(a, 500) }));\n  const notes = Array.from(card.querySelectorAll('span[dir=\"auto\"]')).filter(el => content(el) &&\n    !el.closest('a, time, [role=\"button\"], [data-activity-profile-name]') && !el.querySelector('time, [data-activity-profile-name]') &&\n    !el.parentElement.closest('span[dir=\"auto\"]'))\n    .map(el => publicText(el, 500)).filter(Boolean);\n  const buttons = Array.from(card.querySelectorAll('[role=\"button\"]')).filter(content).map(el => clean(el.innerText, 40))\n    .filter(text => /^(?:Follow|Following|Follow back|Requested)$/.test(text));\n  rows.push({ actors: Array.from(actors), others: others ? Number(others[1].replace(/,/g, '')) : 0,\n    createdAt: times.length === 1 ? clean(times[0].getAttribute('datetime'), 64) : null,\n    posts, notes: notes.slice(0, 4), button: buttons.length === 1 ? buttons[0] : null,\n    actions: Array.from(card.querySelectorAll(LIKE)).some(content) });\n  if (rows.length === 60) break;\n}\nconst region = Array.from(document.querySelectorAll('[role=\"region\"]')).find(content);\npage.empty = !cards.length && Boolean(region) && /\\b(?:no activity|nothing to see here)\\b/i.test(clean(region.innerText, 2000));\nreturn { ...page, rows };",
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [role=\"alert\"], form[action^=\"/login\"], [role=\"region\"] [data-pressable-container]",
+        "matchIndex": "0"
+      },
+      "settleMs": 600,
+      "timeoutMs": 8000
+    }
+  ],
+  "safety": "read",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "signedOutSelector": "form[action^=\"/login\"]"
+  },
+  "summary": "Read the visible items on the Threads Activity page: follows, replies, and activity on your posts."
+}

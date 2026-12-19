@@ -1,0 +1,549 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+        "viewerHandle": "grace.hopper"
+      },
+      "summaryDetail": "Reply to @ada.dev's Threads post Bx9_ as @grace.hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_reply_ready",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Reply text must not be empty."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_empty_text",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "  "
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads replies are limited to 500 characters."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_long_text",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Threads tab is not the post Bx9_ by @ada.dev."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_wrong_post",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Other",
+        "references": [
+          "/@ada.dev/post/Other"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Threads tab is not the post Bx9_ by @ada.dev."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_conflicting_reference",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@grace.hopper/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show exactly one post Bx9_ on this page."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_missing_post",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 0,
+        "createdAt": "",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "The Reply control is not available on post Bx9_."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_missing_reply_control",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 0,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "You already have a reply with this text on the page. Change the text or check the post."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_duplicate",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": true,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not report whether a reply with this text is already visible."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unreported_duplicate",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": null,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Close the open Threads dialog before replying."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_open_dialog",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": true,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Threads in this profile before replying."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_signed_out",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "text": "Nice work on the parser."
+    },
+    "rawPayload": {
+      "dom": {
+        "cards": 1,
+        "createdAt": "2026-03-12T10:00:00.000Z",
+        "dialog": false,
+        "duplicateVisible": false,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "references": [
+          "/@ada.dev/post/Bx9_"
+        ],
+        "replyControls": 1,
+        "signIn": true,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "author": "grace.hopper",
+        "inReplyTo": "https://www.threads.com/@ada.dev/post/Bx9_",
+        "replied": true,
+        "shortcode": "Cq-1",
+        "url": "https://www.threads.com/@grace.hopper/post/Cq-1"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_reply_applied",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": "/@grace.hopper/post/Cq-1"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Post did not send the reply: the text is still in the composer.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_when_text_stays",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": true,
+        "dialogOpen": true,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads rejected the reply: Couldn't post reply",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_absent_on_rejection",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": true,
+        "dialogOpen": true,
+        "errorText": "Couldn't post reply",
+        "matchCount": 0,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads showed an error: Something went wrong",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_error_with_reply",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "Something went wrong",
+        "matchCount": 1,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": "/@grace.hopper/post/Cq-1"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads shows more than one matching reply. Check the post.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_two_matches",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 2,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer closed, but the reply was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_not_visible",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 0,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": ""
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The composer closed, but the reply was not visible yet.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_reply_by_other_account",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/@ada.dev/post/Bx9_",
+        "replyPath": "/@alan.t/post/Cq-1"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Threads tab left the post before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_after_leaving_post",
+    "params": {
+      "handle": "ada.dev",
+      "shortcode": "Bx9_",
+      "targetCreatedAt": "2026-03-12T10:00:00.000Z",
+      "text": "Nice work on the parser.",
+      "viewerHandle": "grace.hopper"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "composerHoldsText": false,
+        "dialogOpen": false,
+        "errorText": "",
+        "matchCount": 1,
+        "pathname": "/",
+        "replyPath": "/@grace.hopper/post/Cq-1"
+      }
+    }
+  }
+]

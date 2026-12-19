@@ -1,0 +1,94 @@
+{
+  "allowedOrigins": [
+    "https://www.instagram.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.engage",
+  "entryPathRules": [],
+  "entryPathTemplate": "/p/{{shortcode}}/",
+  "id": "instagram.post.engage@1",
+  "parameters": [
+    {
+      "name": "shortcode",
+      "required": true,
+      "summary": "Case-sensitive post or reel code from the permalink (for example Cx9AbC1dEfG).",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "like",
+        "unlike",
+        "save",
+        "unsave"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Engagement action: like, unlike, save, or unsave.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "svg[aria-label=\"Comment\"]",
+        "scopeSelector": "main section:has(svg[aria-label=\"Comment\"]):has(svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"])"
+      },
+      "settleMs": 400,
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "[role=\"button\"]:has(svg[aria-label=\"Like\"])",
+        "scopeSelector": "main section:has(svg[aria-label=\"Comment\"]):has(svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "// Act only on the confirmed post, as the confirmed account, with nothing covering the page.\nconst code = String(params.shortcode || '');\nconst route = value => { try { return new URL(value, location.href).pathname.match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/); } catch (_) { return null; } };\nconst here = route(location.href);\nif (!here || here[3] !== code) return false;\nfor (const el of document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')) {\n  const ref = route(el.href || el.content);\n  if (!ref || ref[3] !== code || (ref[1] && ref[1].toLowerCase() !== params.author)) return false;\n}\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nconst icons = target.querySelectorAll('svg[aria-label]');\nreturn icons.length === 1 && icons[0].getAttribute('aria-label') === 'Like';",
+      "whenEquals": "like",
+      "whenParam": "action"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "[role=\"button\"]:has(svg[aria-label=\"Unlike\"])",
+        "scopeSelector": "main section:has(svg[aria-label=\"Comment\"]):has(svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "// Act only on the confirmed post, as the confirmed account, with nothing covering the page.\nconst code = String(params.shortcode || '');\nconst route = value => { try { return new URL(value, location.href).pathname.match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/); } catch (_) { return null; } };\nconst here = route(location.href);\nif (!here || here[3] !== code) return false;\nfor (const el of document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')) {\n  const ref = route(el.href || el.content);\n  if (!ref || ref[3] !== code || (ref[1] && ref[1].toLowerCase() !== params.author)) return false;\n}\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nconst icons = target.querySelectorAll('svg[aria-label]');\nreturn icons.length === 1 && icons[0].getAttribute('aria-label') === 'Unlike';",
+      "whenEquals": "unlike",
+      "whenParam": "action"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "[role=\"button\"]:has(svg[aria-label=\"Save\"])",
+        "scopeSelector": "main section:has(svg[aria-label=\"Comment\"]):has(svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "// Act only on the confirmed post, as the confirmed account, with nothing covering the page.\nconst code = String(params.shortcode || '');\nconst route = value => { try { return new URL(value, location.href).pathname.match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/); } catch (_) { return null; } };\nconst here = route(location.href);\nif (!here || here[3] !== code) return false;\nfor (const el of document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')) {\n  const ref = route(el.href || el.content);\n  if (!ref || ref[3] !== code || (ref[1] && ref[1].toLowerCase() !== params.author)) return false;\n}\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nconst icons = target.querySelectorAll('svg[aria-label]');\nreturn icons.length === 1 && icons[0].getAttribute('aria-label') === 'Save';",
+      "whenEquals": "save",
+      "whenParam": "action"
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "[role=\"button\"]:has(svg[aria-label=\"Remove\"])",
+        "scopeSelector": "main section:has(svg[aria-label=\"Comment\"]):has(svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"])"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "// Act only on the confirmed post, as the confirmed account, with nothing covering the page.\nconst code = String(params.shortcode || '');\nconst route = value => { try { return new URL(value, location.href).pathname.match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/); } catch (_) { return null; } };\nconst here = route(location.href);\nif (!here || here[3] !== code) return false;\nfor (const el of document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')) {\n  const ref = route(el.href || el.content);\n  if (!ref || ref[3] !== code || (ref[1] && ref[1].toLowerCase() !== params.author)) return false;\n}\nif (Array.from(document.querySelectorAll('[role=\"dialog\"], [aria-modal=\"true\"], form[action^=\"/accounts/login\"]')).some(isActionVisible)) return false;\nconst me = Array.from(document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')).filter(img => !img.closest('main') && isActionVisible(img))\n  .map(img => img.alt.slice(0, -\"'s profile picture\".length).toLowerCase());\nif (new Set(me).size !== 1 || me[0] !== params.viewerHandle) return false;\nconst icons = target.querySelectorAll('svg[aria-label]');\nreturn icons.length === 1 && icons[0].getAttribute('aria-label') === 'Remove';",
+      "whenEquals": "unsave",
+      "whenParam": "action"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "signedOutSelector": "form[action^=\"/accounts/login\"]"
+  },
+  "summary": "Like, unlike, save, or unsave an Instagram post after preflight author and account checks and human confirmation, then read the new state back.",
+  "writePreflightDomJS": "const clean = (value, limit = 200) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation outside main links the signed-in person's profile with their picture.\nconst viewers = () => {\n  const found = new Set();\n  for (const img of document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')) {\n    if (img.closest('main') || !displayed(img)) continue;\n    const handle = pathOf(img.closest('a[href]').getAttribute('href')).match(/^\\/([\\w.]{1,30})\\/$/)?.[1]?.toLowerCase();\n    if (handle && img.alt.slice(0, -\"'s profile picture\".length).toLowerCase() === handle) found.add(handle);\n  }\n  return Array.from(found);\n};\nconst signIn = () => Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(displayed);\nconst dialogOpen = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).some(displayed);\nconst unavailable = () => Array.from(document.querySelectorAll('main h1, main h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|content unavailable)[.!]?$/i.test(clean(el.innerText)));\n// Instagram reports a blocked or failed action in a dialog or an alert.\nconst failureText = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], [role=\"alert\"]')).filter(displayed)\n  .map(el => clean(el.innerText, 200)).find(text => /\\b(?:try again later|action blocked|couldn.t|could not|something went wrong|we restrict certain activity)\\b/i.test(text)) || '';\nconst route = value => pathOf(value).match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/);\nconst postRefs = () => Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]'))\n  .map(el => pathOf(el.href || el.content));\n// og:description reads \"N likes, N comments - author on date: ...\".\nconst describedAuthor = () => clean(document.head.querySelector('meta[property=\"og:description\"]')?.content, 400)\n  .match(/-\\s*([\\w.]{1,30}) on [^:]{1,100}:/)?.[1]?.toLowerCase() || '';\n// The post's own action row holds Comment and Save. Comment rows hold only small Like hearts.\nconst bars = () => {\n  const all = Array.from(document.querySelectorAll('main section')).filter(el => displayed(el) &&\n    el.querySelector('svg[aria-label=\"Comment\"]') && el.querySelector('svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"]'));\n  return all.filter(el => !all.some(inner => inner !== el && el.contains(inner)));\n};\nconst toggle = (bar, off, on) => {\n  const a = bar.querySelectorAll('svg[aria-label=\"' + off + '\"]').length;\n  const b = bar.querySelectorAll('svg[aria-label=\"' + on + '\"]').length;\n  return a + b === 1 ? b === 1 : null;\n};\nfor (let i = 0; i < 24; i += 1) {\n  if (bars().length || signIn() || unavailable()) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nconst found = bars();\nconst bar = found.length === 1 ? found[0] : null;\nconst enabled = label => Boolean(bar && Array.from(bar.querySelectorAll('svg[aria-label=\"' + label + '\"]'))\n  .some(svg => { const button = svg.closest('[role=\"button\"], button'); return button && displayed(button) && button.getAttribute('aria-disabled') !== 'true'; }));\nreturn {\n  pathname: location.pathname, references: postRefs(), describedAuthor: describedAuthor(), viewers: viewers(),\n  signIn: signIn(), dialog: dialogOpen(), unavailable: unavailable(), bars: found.length,\n  liked: bar ? toggle(bar, 'Like', 'Unlike') : null, saved: bar ? toggle(bar, 'Save', 'Remove') : null,\n  likeEnabled: enabled('Like') || enabled('Unlike'), saveEnabled: enabled('Save') || enabled('Remove')\n};",
+  "writeReadbackDomJS": "const clean = (value, limit = 200) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation outside main links the signed-in person's profile with their picture.\nconst viewers = () => {\n  const found = new Set();\n  for (const img of document.querySelectorAll('a[href] img[alt$=\"\\'s profile picture\"]')) {\n    if (img.closest('main') || !displayed(img)) continue;\n    const handle = pathOf(img.closest('a[href]').getAttribute('href')).match(/^\\/([\\w.]{1,30})\\/$/)?.[1]?.toLowerCase();\n    if (handle && img.alt.slice(0, -\"'s profile picture\".length).toLowerCase() === handle) found.add(handle);\n  }\n  return Array.from(found);\n};\nconst signIn = () => Array.from(document.querySelectorAll('form[action^=\"/accounts/login\"]')).some(displayed);\nconst dialogOpen = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]')).some(displayed);\nconst unavailable = () => Array.from(document.querySelectorAll('main h1, main h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|content unavailable)[.!]?$/i.test(clean(el.innerText)));\n// Instagram reports a blocked or failed action in a dialog or an alert.\nconst failureText = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], [role=\"alert\"]')).filter(displayed)\n  .map(el => clean(el.innerText, 200)).find(text => /\\b(?:try again later|action blocked|couldn.t|could not|something went wrong|we restrict certain activity)\\b/i.test(text)) || '';\nconst route = value => pathOf(value).match(/^\\/(?:([\\w.]+)\\/)?(p|reel)\\/([\\w-]{1,32})\\/?$/);\nconst postRefs = () => Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]'))\n  .map(el => pathOf(el.href || el.content));\n// og:description reads \"N likes, N comments - author on date: ...\".\nconst describedAuthor = () => clean(document.head.querySelector('meta[property=\"og:description\"]')?.content, 400)\n  .match(/-\\s*([\\w.]{1,30}) on [^:]{1,100}:/)?.[1]?.toLowerCase() || '';\n// The post's own action row holds Comment and Save. Comment rows hold only small Like hearts.\nconst bars = () => {\n  const all = Array.from(document.querySelectorAll('main section')).filter(el => displayed(el) &&\n    el.querySelector('svg[aria-label=\"Comment\"]') && el.querySelector('svg[aria-label=\"Save\"], svg[aria-label=\"Remove\"]'));\n  return all.filter(el => !all.some(inner => inner !== el && el.contains(inner)));\n};\nconst toggle = (bar, off, on) => {\n  const a = bar.querySelectorAll('svg[aria-label=\"' + off + '\"]').length;\n  const b = bar.querySelectorAll('svg[aria-label=\"' + on + '\"]').length;\n  return a + b === 1 ? b === 1 : null;\n};\nconst action = String((params && params.action) || '').trim().toLowerCase();\nlet state = {};\nfor (let attempt = 0; attempt < 16; attempt += 1) {\n  const found = bars();\n  const bar = found.length === 1 ? found[0] : null;\n  state = {\n    pathname: location.pathname, references: postRefs(), bars: found.length,\n    liked: bar ? toggle(bar, 'Like', 'Unlike') : null, saved: bar ? toggle(bar, 'Save', 'Remove') : null,\n    errorText: failureText()\n  };\n  const done = { like: state.liked === true, unlike: state.liked === false, save: state.saved === true, unsave: state.saved === false }[action];\n  if (state.errorText || done) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn state;"
+}

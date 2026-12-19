@@ -1,0 +1,557 @@
+[
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 3,
+      "hasMore": null,
+      "items": [
+        {
+          "actor": "grace.hopper",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "kind": "activity",
+          "othersCount": 13,
+          "postUrl": null,
+          "subjectUrl": "https://www.threads.com/@ada.dev/post/Bx9_",
+          "text": "Release notes are out.",
+          "viewerFollowing": null
+        },
+        {
+          "actor": "alan.t",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "kind": "follow",
+          "othersCount": 0,
+          "postUrl": null,
+          "subjectUrl": null,
+          "text": "Followed from your post",
+          "viewerFollowing": false
+        },
+        {
+          "actor": "grace.hopper",
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "kind": "reply",
+          "othersCount": 0,
+          "postUrl": "https://www.threads.com/@grace.hopper/post/Cq-1",
+          "subjectUrl": null,
+          "text": "Nice work on the parser.",
+          "viewerFollowing": null
+        }
+      ],
+      "note": "Read from the visible Activity list. kind is follow, reply, or activity (likes, reposts, quotes, and mentions are not told apart there)."
+    },
+    "mode": "project_dom",
+    "name": "activity_kinds",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        },
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        },
+        {
+          "actions": true,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "notes": [
+            "Release notes are out."
+          ],
+          "others": 0,
+          "posts": [
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": ""
+            },
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": "Nice work on the parser."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 3,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 1,
+      "hasMore": true,
+      "items": [
+        {
+          "actor": "grace.hopper",
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "kind": "activity",
+          "othersCount": 13,
+          "postUrl": null,
+          "subjectUrl": "https://www.threads.com/@ada.dev/post/Bx9_",
+          "text": "Release notes are out.",
+          "viewerFollowing": null
+        }
+      ],
+      "note": "Read from the visible Activity list. kind is follow, reply, or activity (likes, reposts, quotes, and mentions are not told apart there)."
+    },
+    "mode": "project_dom",
+    "name": "max_items_keeps_newest",
+    "params": {
+      "maxItems": 1
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        },
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        },
+        {
+          "actions": true,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "notes": [
+            "Release notes are out."
+          ],
+          "others": 0,
+          "posts": [
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": ""
+            },
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": "Nice work on the parser."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 0,
+      "hasMore": null,
+      "items": [],
+      "note": "Read from the visible Activity list. kind is follow, reply, or activity (likes, reposts, quotes, and mentions are not told apart there)."
+    },
+    "mode": "project_dom",
+    "name": "empty_activity",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": true,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Wait for Threads to show activity."
+    },
+    "mode": "project_dom",
+    "name": "unloaded_activity",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": []
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads activity format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_row",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "changed": true
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads activity format."
+    },
+    "mode": "project_dom",
+    "name": "schema_drift_numeric_time",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": 1773300000,
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Threads activity format."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_actors",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper",
+            "/@alan.t"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Threads Activity page."
+    },
+    "mode": "project_dom",
+    "name": "wrong_page",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/@ada.dev",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        },
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        },
+        {
+          "actions": true,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "notes": [
+            "Release notes are out."
+          ],
+          "others": 0,
+          "posts": [
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": ""
+            },
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": "Nice work on the parser."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Open the Threads Activity page."
+    },
+    "mode": "project_dom",
+    "name": "conflicting_reference",
+    "params": {},
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [
+        "/activity",
+        "/@ada.dev"
+      ],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        },
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        },
+        {
+          "actions": true,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "notes": [
+            "Release notes are out."
+          ],
+          "others": 0,
+          "posts": [
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": ""
+            },
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": "Nice work on the parser."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Choose a maximum from 1 to 50 items."
+    },
+    "mode": "project_dom",
+    "name": "invalid_maximum",
+    "params": {
+      "maxItems": 0
+    },
+    "rawPayload": {
+      "availability": "available",
+      "empty": false,
+      "origin": "https://www.threads.com",
+      "pathname": "/activity",
+      "references": [],
+      "rows": [
+        {
+          "actions": false,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T10:00:00.000Z",
+          "notes": [],
+          "others": 13,
+          "posts": [
+            {
+              "path": "/@ada.dev/post/Bx9_",
+              "text": "Release notes are out."
+            }
+          ]
+        },
+        {
+          "actions": false,
+          "actors": [
+            "/@alan.t"
+          ],
+          "button": "Follow back",
+          "createdAt": "2026-03-12T09:00:00.000Z",
+          "notes": [
+            "Followed from your post"
+          ],
+          "others": 0,
+          "posts": []
+        },
+        {
+          "actions": true,
+          "actors": [
+            "/@grace.hopper"
+          ],
+          "button": null,
+          "createdAt": "2026-03-12T08:00:00.000Z",
+          "notes": [
+            "Release notes are out."
+          ],
+          "others": 0,
+          "posts": [
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": ""
+            },
+            {
+              "path": "/@grace.hopper/post/Cq-1",
+              "text": "Nice work on the parser."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "needs_sign_in"
+    },
+    "mode": "project_dom",
+    "name": "needs_sign_in",
+    "params": {},
+    "rawPayload": {
+      "availability": "needs_sign_in",
+      "origin": "https://www.threads.com",
+      "pathname": "/login"
+    }
+  },
+  {
+    "expectedInspectedCount": 0,
+    "expectedOutput": {
+      "availability": "unavailable"
+    },
+    "mode": "project_dom",
+    "name": "unavailable",
+    "params": {},
+    "rawPayload": {
+      "availability": "unavailable",
+      "origin": "https://www.threads.com",
+      "pathname": "/activity"
+    }
+  }
+]

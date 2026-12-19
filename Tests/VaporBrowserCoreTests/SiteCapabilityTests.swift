@@ -4512,6 +4512,8 @@ final class SiteCapabilityTests: XCTestCase {
                 "bluesky.user.follow@1",
                 "reddit.user.follow@1",
                 "substack.subscriptions.read@1",
+                "instagram.user.follow@1",
+                "threads.user.follow@1",
             ])
         )
 

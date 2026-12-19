@@ -676,6 +676,8 @@ final class SocialCapabilityDOMTests: XCTestCase {
             XCTAssertEqual(state["newestStatus"] as? String, status, messages)
             XCTAssertEqual(state["composerCleared"] as? Bool, true)
             XCTAssertEqual(state["chatClosed"] as? Bool, true)
+            XCTAssertEqual(state["viewerId"] as? String, params["viewerId"])
+            XCTAssertEqual(state["confirmedViewerId"] as? String, params["viewerId"])
         }
     }
 
@@ -763,6 +765,8 @@ final class SocialCapabilityDOMTests: XCTestCase {
             XCTAssertEqual(state["newestMatches"] as? Bool, newest, messages)
             XCTAssertEqual(state["newestMarks"] as? [String], marks, messages)
             XCTAssertEqual(state["chatClosed"] as? Bool, true)
+            XCTAssertEqual(state["viewerId"] as? String, params["viewerId"])
+            XCTAssertEqual(state["confirmedViewerId"] as? String, params["viewerId"])
         }
     }
 
@@ -850,6 +854,184 @@ final class SocialCapabilityDOMTests: XCTestCase {
               '<article><a href="/@eve/note/c-456">Quote</a><a href="/@bob/note/c-123">Source</a><button aria-label="Like">Like</button></article>');
             """)
         try await check(false, engage, 0, on: page, params: params)
+    }
+
+    // MARK: Instagram engagement, follows, and comments
+
+    private func instagramHead(_ page: WKWebView, _ html: String) async throws {
+        _ = try await page.callAsyncJavaScript("""
+            document.head.querySelectorAll('link[rel="canonical"], meta[property]').forEach(el => el.remove());
+            document.head.insertAdjacentHTML('beforeend', html);
+            """, arguments: ["html": html], in: nil, contentWorld: .page)
+    }
+
+    private func instagramProbe(_ script: String?, on page: WKWebView, params: [String: String]) async throws -> [String: Any] {
+        let result = try await page.callAsyncJavaScript(
+            "const setTimeout = callback => callback();\n" + XCTUnwrap(script), arguments: ["params": params],
+            in: nil, contentWorld: .world(name: "SocialFixture")
+        )
+        return try XCTUnwrap(result as? [String: Any])
+    }
+
+    private let instagramViewer = """
+        <nav><a href="/charles_babbage/"><img alt="charles_babbage's profile picture" width="24" height="24"></a></nav>
+        """
+
+    private func instagramPost(like: String = "Like", save: String = "Save") -> String {
+        """
+        <main><div><section>
+          <div role="button"><div><svg aria-label="\(like)" width="24" height="24"></svg></div></div>
+          <div role="button"><div><svg aria-label="Comment" width="24" height="24"></svg></div></div>
+          <div role="button"><div><svg aria-label="\(save)" width="24" height="24"></svg></div></div>
+        </section></div>
+        <ul><li><a href="/grace.hopper/">grace.hopper</a> <span dir="auto">Nice engine</span>
+          <div role="button"><svg aria-label="Like" width="12" height="12"></svg></div></li></ul>
+        <form method="POST"><div role="button"><svg aria-label="Emoji" width="24" height="24"></svg></div>
+          <textarea aria-label="Add a comment…" placeholder="Add a comment…"></textarea></form>
+        </main>
+        """
+    }
+
+    func testInstagramEngageActsOnlyOnTheConfirmedPostAndAccount() async throws {
+        let page = page("www.instagram.com")
+        let engage = BuiltInCapabilities.instagramPostEngageV1
+        let path = "/p/Cx9AbC1dEfG/"
+        let head = """
+            <link rel="canonical" href="https://www.instagram.com/p/Cx9AbC1dEfG/">
+            <meta property="og:url" content="https://www.instagram.com/ada_lovelace/p/Cx9AbC1dEfG/">
+            <meta property="og:description" content="12 likes, 3 comments - ada_lovelace on May 1, 2026: &quot;Engine notes&quot;">
+            """
+        var params = ["shortcode": "Cx9AbC1dEfG", "action": "like", "author": "ada_lovelace", "viewerHandle": "charles_babbage"]
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost())
+        try await instagramHead(page, head)
+        let state = try await instagramProbe(engage.manifest.writePreflightDomJS, on: page, params: params)
+        XCTAssertEqual(state["bars"] as? Int, 1)
+        XCTAssertEqual(state["liked"] as? Bool, false)
+        XCTAssertEqual(state["saved"] as? Bool, false)
+        XCTAssertEqual(state["describedAuthor"] as? String, "ada_lovelace")
+        XCTAssertEqual(state["viewers"] as? [String], ["charles_babbage"])
+        // Step 1 likes, step 3 saves. Each finds the one control in the post's own action row.
+        try await check(true, engage, 1, on: page, params: params)
+        try await check(true, engage, 3, on: page, params: params)
+        try await check(false, engage, 2, on: page, params: params)
+
+        // Another account, another post, another author, or an open dialog stops the click.
+        params["viewerHandle"] = "grace.hopper"
+        try await check(false, engage, 1, on: page, params: params)
+        params["viewerHandle"] = "charles_babbage"
+        try await load(page, origin: "https://www.instagram.com", path: "/p/Zz1/", html: instagramViewer + instagramPost())
+        try await check(false, engage, 1, on: page, params: params)
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost())
+        try await instagramHead(page, head.replacingOccurrences(of: "/ada_lovelace/p/", with: "/grace.hopper/p/"))
+        try await check(false, engage, 1, on: page, params: params)
+        try await instagramHead(page, head)
+        try await load(page, origin: "https://www.instagram.com", path: path,
+                       html: instagramViewer + instagramPost() + #"<div role="dialog"><p>Try Again Later</p></div>"#)
+        try await check(false, engage, 1, on: page, params: params)
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost() + instagramPost())
+        try await check(false, engage, 1, on: page, params: params)
+
+        // Readback sees the new state of the one action row.
+        try await load(page, origin: "https://www.instagram.com", path: path,
+                       html: instagramViewer + instagramPost(like: "Unlike", save: "Remove"))
+        let after = try await instagramProbe(engage.manifest.writeReadbackDomJS, on: page, params: params)
+        XCTAssertEqual(after["liked"] as? Bool, true)
+        XCTAssertEqual(after["saved"] as? Bool, true)
+        XCTAssertEqual(after["errorText"] as? String, "")
+    }
+
+    func testInstagramFollowAndUnfollowStayOnTheConfirmedProfile() async throws {
+        let page = page("www.instagram.com")
+        let follow = BuiltInCapabilities.instagramUserFollowV1
+        var params = ["handle": "grace.hopper", "action": "follow", "followLabel": "Follow", "viewerHandle": "charles_babbage"]
+        func header(_ label: String) -> String {
+            """
+            <main><header><section><h2>grace.hopper</h2></section>
+              <section><button type="button"><div><div dir="auto">\(label)</div></div></button>
+              <div role="button">Message</div></section></header></main>
+            """
+        }
+        try await load(page, origin: "https://www.instagram.com", path: "/grace.hopper/", html: instagramViewer + header("Follow"))
+        try await instagramHead(page, #"<meta property="og:title" content="Grace Hopper (@grace.hopper) • Instagram photos and videos">"#)
+        let state = try await instagramProbe(follow.manifest.writePreflightDomJS, on: page, params: params)
+        XCTAssertEqual(state["profileHandle"] as? String, "grace.hopper")
+        XCTAssertEqual(state["headerHandles"] as? [String], ["grace.hopper"])
+        XCTAssertEqual(state["follow"] as? Int, 1)
+        XCTAssertEqual(state["following"] as? Int, 0)
+        try await check(true, follow, 1, on: page, params: params)
+        try await check(false, follow, 2, on: page, params: params)
+        params["viewerHandle"] = "ada_lovelace"
+        try await check(false, follow, 1, on: page, params: params)
+        params["viewerHandle"] = "charles_babbage"
+        try await load(page, origin: "https://www.instagram.com", path: "/ada_lovelace/", html: instagramViewer + header("Follow"))
+        try await check(false, follow, 1, on: page, params: params)
+
+        // Unfollow opens the Following menu, then clicks Unfollow inside the menu for this profile.
+        params["action"] = "unfollow"
+        try await load(page, origin: "https://www.instagram.com", path: "/grace.hopper/", html: instagramViewer + header("Following"))
+        try await check(true, follow, 3, on: page, params: params)
+        let menu = """
+            <div role="dialog" aria-modal="true"><span dir="auto">%@</span>
+              <div role="button"><span dir="auto">Mute</span></div><div role="button">Unfollow</div></div>
+            """
+        try await load(page, origin: "https://www.instagram.com", path: "/grace.hopper/",
+                       html: instagramViewer + header("Following") + menu.replacingOccurrences(of: "%@", with: "grace.hopper"))
+        try await check(true, follow, 4, on: page, params: params)
+        try await check(false, follow, 3, on: page, params: params)
+        try await load(page, origin: "https://www.instagram.com", path: "/grace.hopper/",
+                       html: instagramViewer + header("Following") + menu.replacingOccurrences(of: "%@", with: "ada_lovelace"))
+        try await check(false, follow, 4, on: page, params: params)
+
+        try await load(page, origin: "https://www.instagram.com", path: "/grace.hopper/", html: instagramViewer + header("Requested"))
+        let after = try await instagramProbe(follow.manifest.writeReadbackDomJS, on: page, params: params)
+        XCTAssertEqual(after["requested"] as? Int, 1)
+        XCTAssertEqual(after["follow"] as? Int, 0)
+    }
+
+    func testInstagramCommentFillsAndPostsOnlyTheApprovedText() async throws {
+        let page = page("www.instagram.com")
+        let comment = BuiltInCapabilities.instagramCommentCreateV1
+        let path = "/p/Cx9AbC1dEfG/"
+        let params = ["shortcode": "Cx9AbC1dEfG", "text": "Lovely  engine", "author": "ada_lovelace", "viewerHandle": "charles_babbage"]
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost())
+        try await instagramHead(page, #"<link rel="canonical" href="https://www.instagram.com/p/Cx9AbC1dEfG/">"#)
+        let state = try await instagramProbe(comment.manifest.writePreflightDomJS, on: page, params: params)
+        XCTAssertEqual(state["composers"] as? Int, 1)
+        XCTAssertEqual(state["composerEmpty"] as? Bool, true)
+        XCTAssertEqual(state["duplicateVisible"] as? Bool, false)
+        try await check(true, comment, 1, on: page, params: params)
+        let filled = try await page.evaluateJavaScript("document.querySelector('textarea').value")
+        XCTAssertEqual(filled as? String, "Lovely  engine")
+        _ = try await page.callAsyncJavaScript(
+            #"document.querySelector('form').insertAdjacentHTML('beforeend', '<div role="button">Post</div>')"#,
+            arguments: [:], in: nil, contentWorld: .page)
+        try await check(true, comment, 3, on: page, params: params)
+        // A changed draft stops Post.
+        _ = try await page.callAsyncJavaScript("document.querySelector('textarea').value = 'Edited'", arguments: [:], in: nil, contentWorld: .page)
+        try await check(false, comment, 3, on: page, params: params)
+
+        // The same text already on the post stops the fill.
+        try await load(page, origin: "https://www.instagram.com", path: path,
+                       html: instagramViewer + instagramPost().replacingOccurrences(of: "Nice engine", with: "Lovely engine"))
+        try await check(false, comment, 1, on: page, params: params)
+
+        // Readback counts one comment by the viewer and a cleared box.
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost().replacingOccurrences(
+            of: "<ul>", with: #"<ul><li><a href="/charles_babbage/">charles_babbage</a> <span dir="auto"><span dir="auto">Lovely engine</span></span></li>"#))
+        let after = try await instagramProbe(comment.manifest.writeReadbackDomJS, on: page, params: params)
+        XCTAssertEqual(after["matchCount"] as? Int, 1)
+        XCTAssertEqual(after["byViewer"] as? Bool, true)
+        XCTAssertEqual(after["composerCleared"] as? Bool, true)
+
+        // A disabled box that keeps the text reads as locked, so readback cannot call the comment unsent.
+        try await load(page, origin: "https://www.instagram.com", path: path, html: instagramViewer + instagramPost())
+        _ = try await page.callAsyncJavaScript(
+            "const box = document.querySelector('textarea'); box.value = 'Lovely engine'; box.disabled = true;",
+            arguments: [:], in: nil, contentWorld: .page)
+        let pending = try await instagramProbe(comment.manifest.writeReadbackDomJS, on: page, params: params)
+        XCTAssertEqual(pending["composerHoldsText"] as? Bool, true)
+        XCTAssertEqual(pending["composerLocked"] as? Bool, true)
+        XCTAssertEqual(pending["matchCount"] as? Int, 0)
     }
 
     // A synthetic Hacker News item page: top bar, the item with its vote and favorite links, and its reply form.

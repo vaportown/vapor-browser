@@ -1380,6 +1380,284 @@
     ]
   },
   {
+    "expectedInspectedCount": 2,
+    "expectedOutput": {
+      "availability": "available",
+      "count": 2,
+      "hasMore": false,
+      "isGroup": true,
+      "messages": [
+        {
+          "deliveredAtMs": 1765000300000,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA013",
+          "sender": "ada_lovelace",
+          "text": "Are the compiler notes ready?",
+          "threadId": "110000000000001"
+        },
+        {
+          "deliveredAtMs": 1765000500000,
+          "isFromViewer": false,
+          "kind": "text",
+          "link": null,
+          "messageId": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA021",
+          "sender": null,
+          "text": "Benchmarks are green.",
+          "threadId": "110000000000001"
+        }
+      ],
+      "participants": [
+        {
+          "displayName": "Ada Lovelace",
+          "handle": "ada_lovelace"
+        },
+        {
+          "displayName": "Grace Hopper",
+          "handle": null
+        }
+      ],
+      "threadId": "110000000000001",
+      "title": "Compiler club",
+      "url": "https://www.instagram.com/direct/t/110000000000001/",
+      "viewerHandle": "charles_babbage"
+    },
+    "mode": "project_network",
+    "name": "group_thread_keeps_participant_named_without_username",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "get_slide_thread_nullable": {
+              "as_ig_direct_thread": {
+                "__typename": "XDTSlideThread",
+                "id": "1100000000000011",
+                "is_group": true,
+                "slide_messages": {
+                  "edges": [
+                    {
+                      "node": {
+                        "__typename": "SlideMessage",
+                        "content": {
+                          "__isSlideMessageContent": "SlideMessageText",
+                          "__typename": "SlideMessageText"
+                        },
+                        "content_type": "TEXT",
+                        "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA021",
+                        "message_id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA021",
+                        "sender": {
+                          "id": "17840000000000003",
+                          "user_dict": {
+                            "full_name": "Grace Hopper",
+                            "id": "5000000002",
+                            "interop_messaging_user_fbid": "17840000000000003",
+                            "is_verified": true,
+                            "pk": "5000000002",
+                            "username": "Grace Hopper"
+                          }
+                        },
+                        "sender_fbid": "17840000000000003",
+                        "text_body": "Benchmarks are green.",
+                        "thread_fbid": "1100000000000011",
+                        "timestamp_ms": "1765000500000"
+                      }
+                    },
+                    {
+                      "node": {
+                        "__typename": "SlideMessage",
+                        "content": {
+                          "__isSlideMessageContent": "SlideMessageText",
+                          "__typename": "SlideMessageText"
+                        },
+                        "content_type": "TEXT",
+                        "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA013",
+                        "message_id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA013",
+                        "sender": {
+                          "id": "17840000000000002",
+                          "user_dict": {
+                            "full_name": "Ada Lovelace",
+                            "id": "5000000001",
+                            "interop_messaging_user_fbid": "17840000000000002",
+                            "is_verified": false,
+                            "pk": "5000000001",
+                            "username": "ada_lovelace"
+                          }
+                        },
+                        "sender_fbid": "17840000000000002",
+                        "text_body": "Are the compiler notes ready?",
+                        "thread_fbid": "1100000000000011",
+                        "timestamp_ms": "1765000300000"
+                      }
+                    }
+                  ],
+                  "page_info": {
+                    "end_cursor": "e",
+                    "has_next_page": false,
+                    "has_previous_page": false,
+                    "start_cursor": "s"
+                  }
+                },
+                "thread_fbid": "1100000000000011",
+                "thread_key": "110000000000001",
+                "thread_title": "Compiler club",
+                "users": [
+                  {
+                    "full_name": "Ada Lovelace",
+                    "id": "5000000001",
+                    "interop_messaging_user_fbid": "17840000000000002",
+                    "is_verified": false,
+                    "pk": "5000000001",
+                    "username": "ada_lovelace"
+                  },
+                  {
+                    "full_name": "Grace Hopper",
+                    "id": "5000000002",
+                    "interop_messaging_user_fbid": "17840000000000003",
+                    "is_verified": true,
+                    "pk": "5000000002",
+                    "username": "Grace Hopper"
+                  }
+                ],
+                "viewer": {
+                  "full_name": "Charles Babbage",
+                  "id": "5000000000",
+                  "interop_messaging_user_fbid": "17840000000000001",
+                  "username": "charles_babbage"
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Check the Instagram thread format."
+    },
+    "mode": "project_network",
+    "name": "participant_without_username_or_messaging_id_fails",
+    "params": {
+      "threadId": "110000000000001"
+    },
+    "rawPayload": [
+      {
+        "body": {
+          "data": {
+            "get_slide_thread_nullable": {
+              "as_ig_direct_thread": {
+                "__typename": "XDTSlideThread",
+                "id": "1100000000000011",
+                "is_group": true,
+                "slide_messages": {
+                  "edges": [
+                    {
+                      "node": {
+                        "__typename": "SlideMessage",
+                        "content": {
+                          "__isSlideMessageContent": "SlideMessageText",
+                          "__typename": "SlideMessageText"
+                        },
+                        "content_type": "TEXT",
+                        "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA021",
+                        "message_id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA021",
+                        "sender": {
+                          "id": "17840000000000003",
+                          "user_dict": {
+                            "full_name": "Grace Hopper",
+                            "id": "5000000002",
+                            "interop_messaging_user_fbid": "17840000000000003",
+                            "is_verified": true,
+                            "pk": "5000000002",
+                            "username": "Grace Hopper"
+                          }
+                        },
+                        "sender_fbid": "17840000000000003",
+                        "text_body": "Benchmarks are green.",
+                        "thread_fbid": "1100000000000011",
+                        "timestamp_ms": "1765000500000"
+                      }
+                    },
+                    {
+                      "node": {
+                        "__typename": "SlideMessage",
+                        "content": {
+                          "__isSlideMessageContent": "SlideMessageText",
+                          "__typename": "SlideMessageText"
+                        },
+                        "content_type": "TEXT",
+                        "id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA013",
+                        "message_id": "mid.$cAAAAAAAAAAAAAAAAAAAAAAAA013",
+                        "sender": {
+                          "id": "17840000000000002",
+                          "user_dict": {
+                            "full_name": "Ada Lovelace",
+                            "id": "5000000001",
+                            "interop_messaging_user_fbid": "17840000000000002",
+                            "is_verified": false,
+                            "pk": "5000000001",
+                            "username": "ada_lovelace"
+                          }
+                        },
+                        "sender_fbid": "17840000000000002",
+                        "text_body": "Are the compiler notes ready?",
+                        "thread_fbid": "1100000000000011",
+                        "timestamp_ms": "1765000300000"
+                      }
+                    }
+                  ],
+                  "page_info": {
+                    "end_cursor": "e",
+                    "has_next_page": false,
+                    "has_previous_page": false,
+                    "start_cursor": "s"
+                  }
+                },
+                "thread_fbid": "1100000000000011",
+                "thread_key": "110000000000001",
+                "thread_title": "Compiler club",
+                "users": [
+                  {
+                    "full_name": "Ada Lovelace",
+                    "id": "5000000001",
+                    "interop_messaging_user_fbid": "17840000000000002",
+                    "is_verified": false,
+                    "pk": "5000000001",
+                    "username": "ada_lovelace"
+                  },
+                  {
+                    "full_name": "Grace Hopper",
+                    "id": "5000000002",
+                    "is_verified": true,
+                    "pk": "5000000002",
+                    "username": "Grace Hopper"
+                  }
+                ],
+                "viewer": {
+                  "full_name": "Charles Babbage",
+                  "id": "5000000000",
+                  "interop_messaging_user_fbid": "17840000000000001",
+                  "username": "charles_babbage"
+                }
+              }
+            }
+          }
+        },
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.instagram.com/api/graphql"
+      }
+    ]
+  },
+  {
     "expectedInspectedCount": 0,
     "expectedOutput": {
       "availability": "available",

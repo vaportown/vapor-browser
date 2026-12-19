@@ -1,0 +1,64 @@
+{
+  "allowedOrigins": [
+    "https://www.threads.com"
+  ],
+  "allowsAttachments": false,
+  "archetype": "social.post.engage",
+  "entryPathRules": [],
+  "entryPathTemplate": "/@{{handle}}/post/{{shortcode}}",
+  "id": "threads.post.engage@1",
+  "parameters": [
+    {
+      "name": "handle",
+      "required": true,
+      "summary": "Threads username of the post's author, without @.",
+      "type": "string"
+    },
+    {
+      "name": "shortcode",
+      "required": true,
+      "summary": "Case-sensitive post code from the permalink.",
+      "type": "string"
+    },
+    {
+      "allowedValues": [
+        "like",
+        "unlike"
+      ],
+      "name": "action",
+      "required": true,
+      "summary": "Engagement action: like or unlike.",
+      "type": "string"
+    }
+  ],
+  "rung2Steps": [
+    {
+      "kind": "wait_for",
+      "locator": {
+        "cssSelector": "div:has(> div:nth-child(4) > [role=\"button\"]) > div:first-child > [role=\"button\"]:not([aria-haspopup]):has(svg)",
+        "scopeSelector": "[data-pressable-container]:has(a[href$=\"/post/{{shortcode}}\"] time)"
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "kind": "checked_click",
+      "locator": {
+        "cssSelector": "div:has(> div:nth-child(4) > [role=\"button\"]) > div:first-child > [role=\"button\"]:not([aria-haspopup]):has(svg)",
+        "scopeSelector": "[data-pressable-container]:has(a[href$=\"/post/{{shortcode}}\"] time)"
+      },
+      "settleMs": 900,
+      "targetCheckJS": "const handle = String(params.handle || '').trim().toLowerCase();\nconst code = String(params.shortcode || '').trim();\nconst want = String(params.action || '').trim().toLowerCase() === 'unlike' ? 'Unlike' : 'Like';\nconst route = location.pathname.replace(/\\/$/, '').match(/^\\/@([\\w.]{1,30})\\/post\\/([\\w-]{1,32})$/);\nif (!route || route[1].toLowerCase() !== handle || route[2] !== code) return false;\nconst blocking = Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"], form[action^=\"/login\"]'))\n  .some(el => isActionVisible(el) && String(el.innerText || '').trim());\nconst viewers = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n  .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n  .map(a => String(a.getAttribute('href') || '').replace(/^\\/@/, '').replace(/\\/$/, '').toLowerCase()));\nconst sameViewer = viewers.size === 1 && viewers.has(String(params.viewerHandle || ''));\nif (blocking || !sameViewer) return false;\nconst card = target.closest('[data-pressable-container]');\nif (!card) return false;\n// The card must hold one permalink, the confirmed post's.\nconst stamps = Array.from(card.querySelectorAll('a[href] time')).map(t => new URL(t.closest('a').getAttribute('href'), location.href).pathname.replace(/\\/$/, ''));\nconst stamp = stamps.length === 1 ? stamps[0].match(/^\\/@([\\w.]{1,30})\\/post\\/([\\w-]{1,32})$/) : null;\nif (!stamp || stamp[1].toLowerCase() !== handle || stamp[2] !== code) return false;\nconst icons = Array.from(target.querySelectorAll('svg title')).map(t => t.textContent.trim());\nreturn icons.length === 1 && icons[0] === want;"
+    }
+  ],
+  "safety": "write_confirmed",
+  "schemaVersion": 1,
+  "subjectProbe": {
+    "cookieName": "ds_user_id",
+    "handleAttribute": "href",
+    "handleSelector": "[role=\"navigation\"] a[href^=\"/@\"]:has(svg)",
+    "signedOutSelector": "form[action^=\"/login\"]"
+  },
+  "summary": "Like or unlike a Threads post after human confirmation, then read the like state back.",
+  "writePreflightDomJS": "const handle = String((params && params.handle) || '').trim().toLowerCase();\nconst code = String((params && params.shortcode) || '').trim();\nconst clean = (value, limit = 4000) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation's Profile link names the signed-in person.\nconst viewerOf = () => {\n  const found = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n    .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n    .map(a => (pathOf(a.getAttribute('href')).match(/^\\/@([\\w.]{1,30})\\/?$/) || [])[1]).filter(Boolean).map(h => h.toLowerCase()));\n  return found.size === 1 ? Array.from(found)[0] : '';\n};\nconst iconNames = el => Array.from(el.querySelectorAll('svg title')).map(t => t.textContent.trim());\nconst openDialogs = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]'))\n  .filter(el => displayed(el) && clean(el.innerText));\nconst signedOut = () => Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(displayed) ||\n  /^\\/login\\/?$/.test(location.pathname);\nconst unavailable = () => Array.from(document.querySelectorAll('h1, h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|this (?:account|profile) is private)[.!]?$/i.test(clean(el.innerText)));\nconst routeOf = path => (path || '').match(/^\\/@([\\w.]{1,30})\\/post\\/([\\w-]{1,32})\\/?$/);\nconst isTarget = path => {\n  const route = routeOf(path);\n  return Boolean(route) && route[1].toLowerCase() === handle && route[2] === code;\n};\n// The innermost card holding the target's permalink time.\nconst targetCards = () => {\n  const cards = Array.from(document.querySelectorAll('[data-pressable-container]')).filter(card =>\n    displayed(card) && Array.from(card.querySelectorAll('a[href] time')).some(t => isTarget(pathOf(t.closest('a').getAttribute('href')))));\n  return cards.filter(card => !cards.some(other => other !== card && card.contains(other)));\n};\nconst LIKE = 'div:has(> div:nth-child(4) > [role=\"button\"]) > div:first-child > [role=\"button\"]:not([aria-haspopup]):has(svg)';\nfor (let i = 0; i < 24; i += 1) {\n  const cards = targetCards();\n  if (signedOut() || unavailable() || (cards.length === 1 && cards[0].querySelector(LIKE))) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nconst cards = targetCards();\nconst result = {\n  pathname: location.pathname, signIn: signedOut(), unavailable: unavailable(), dialog: openDialogs().length > 0,\n  viewerHandle: viewerOf(), cards: cards.length, likeControls: 0, liked: null,\n  references: Array.from(document.head.querySelectorAll('link[rel=\"canonical\"], meta[property=\"og:url\"]')).map(el => pathOf(el.href || el.content))\n};\nif (cards.length === 1) {\n  const controls = Array.from(cards[0].querySelectorAll(LIKE)).filter(displayed);\n  result.likeControls = controls.length;\n  if (controls.length === 1) {\n    const names = iconNames(controls[0]);\n    result.liked = names.length === 1 && names[0] === 'Unlike' ? true : names.length === 1 && names[0] === 'Like' ? false : null;\n    result.likeDisabled = controls[0].getAttribute('aria-disabled') === 'true';\n  }\n}\nreturn result;",
+  "writeReadbackDomJS": "const handle = String((params && params.handle) || '').trim().toLowerCase();\nconst code = String((params && params.shortcode) || '').trim();\nconst want = String((params && params.action) || '').trim().toLowerCase() === 'like';\nconst clean = (value, limit = 4000) => Array.from(String(value ?? '').replace(/\\s+/g, ' ').trim())\n  .filter(ch => ch.length !== 1 || ch < '\\ud800' || ch > '\\udfff').slice(0, limit).join('');\nconst displayed = el => {\n  if (!el || el.closest('[hidden], [aria-hidden=\"true\"], [inert]')) return false;\n  for (let node = el; node; node = node.parentElement) {\n    const style = getComputedStyle(node);\n    if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;\n  }\n  return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);\n};\nconst pathOf = value => {\n  try {\n    const url = new URL(value, location.href);\n    return url.origin === location.origin ? url.pathname : '';\n  } catch (_) { return ''; }\n};\n// The navigation's Profile link names the signed-in person.\nconst viewerOf = () => {\n  const found = new Set(Array.from(document.querySelectorAll('[role=\"navigation\"] a[href^=\"/@\"]'))\n    .filter(a => Array.from(a.querySelectorAll('svg title')).some(t => t.textContent.trim() === 'Profile'))\n    .map(a => (pathOf(a.getAttribute('href')).match(/^\\/@([\\w.]{1,30})\\/?$/) || [])[1]).filter(Boolean).map(h => h.toLowerCase()));\n  return found.size === 1 ? Array.from(found)[0] : '';\n};\nconst iconNames = el => Array.from(el.querySelectorAll('svg title')).map(t => t.textContent.trim());\nconst openDialogs = () => Array.from(document.querySelectorAll('[role=\"dialog\"], [role=\"alertdialog\"], dialog[open], [aria-modal=\"true\"]'))\n  .filter(el => displayed(el) && clean(el.innerText));\nconst signedOut = () => Array.from(document.querySelectorAll('form[action^=\"/login\"]')).some(displayed) ||\n  /^\\/login\\/?$/.test(location.pathname);\nconst unavailable = () => Array.from(document.querySelectorAll('h1, h2, [role=\"alert\"]')).some(el => displayed(el) &&\n  /^(?:(?:sorry, )?this page isn.t available|page not found|post unavailable|this (?:account|profile) is private)[.!]?$/i.test(clean(el.innerText)));\nconst routeOf = path => (path || '').match(/^\\/@([\\w.]{1,30})\\/post\\/([\\w-]{1,32})\\/?$/);\nconst isTarget = path => {\n  const route = routeOf(path);\n  return Boolean(route) && route[1].toLowerCase() === handle && route[2] === code;\n};\n// The innermost card holding the target's permalink time.\nconst targetCards = () => {\n  const cards = Array.from(document.querySelectorAll('[data-pressable-container]')).filter(card =>\n    displayed(card) && Array.from(card.querySelectorAll('a[href] time')).some(t => isTarget(pathOf(t.closest('a').getAttribute('href')))));\n  return cards.filter(card => !cards.some(other => other !== card && card.contains(other)));\n};\nconst LIKE = 'div:has(> div:nth-child(4) > [role=\"button\"]) > div:first-child > [role=\"button\"]:not([aria-haspopup]):has(svg)';\nlet state = {};\nfor (let attempt = 0; attempt < 16; attempt += 1) {\n  const cards = targetCards();\n  const controls = cards.length === 1 ? Array.from(cards[0].querySelectorAll(LIKE)).filter(displayed) : [];\n  const names = controls.length === 1 ? iconNames(controls[0]) : [];\n  const liked = names.length === 1 && names[0] === 'Unlike' ? true : names.length === 1 && names[0] === 'Like' ? false : null;\n  const errorText = Array.from(document.querySelectorAll('[role=\"alert\"], [role=\"status\"]')).filter(displayed)\n    .map(el => clean(el.innerText, 200)).find(text => /\\b(?:couldn.t|could not|failed|try again|something went wrong|error)\\b/i.test(text)) || '';\n  state = { pathname: location.pathname, cards: cards.length, likeControls: controls.length, liked, errorText };\n  if (errorText || liked === want) break;\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\nreturn state;"
+}

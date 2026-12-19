@@ -1,0 +1,630 @@
+[
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "followLabel": "Follow",
+        "viewerHandle": "grace.hopper"
+      },
+      "summaryDetail": "Follow Ada (@ada.dev) on Threads as @grace.hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_ready",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "followLabel": "Follow back",
+        "viewerHandle": "grace.hopper"
+      },
+      "summaryDetail": "Follow @ada.dev on Threads as @grace.hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_follow_back_ready",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow back"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": true,
+      "resolved": {
+        "followLabel": "",
+        "viewerHandle": "grace.hopper"
+      },
+      "summaryDetail": "Unfollow Ada (@ada.dev) on Threads as @grace.hopper"
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_unfollow_ready",
+    "params": {
+      "action": "unfollow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Already following @ada.dev on Threads."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_already_following",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "A follow request to @ada.dev is already pending."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_pending_request",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Requested"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Not following @ada.dev on Threads."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unfollow_when_not_following",
+    "params": {
+      "action": "unfollow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "You cannot follow your own Threads profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_own_profile",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Edit profile"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "ada.dev"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Threads tab is not the profile of @ada.dev."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_wrong_profile",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@grace.hopper",
+        "profileHandle": "grace.hopper",
+        "profileName": "Ada",
+        "references": [
+          "/@grace.hopper"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Active Threads tab is not the profile of @ada.dev."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_conflicting_title",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.devs",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show one follow button on @ada.dev's profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_two_buttons",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow",
+          "Following"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show one follow button on @ada.dev's profile."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_missing_button",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": null,
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Enter a lowercase Threads username without @."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_uppercase_handle",
+    "params": {
+      "action": "follow",
+      "handle": "Ada.Dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Sign in to Threads in this profile before following."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_signed_out",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": true,
+        "unavailable": false,
+        "viewerHandle": "grace.hopper"
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Threads did not show which account is signed in."
+    },
+    "mode": "verify_preflight",
+    "name": "preflight_rejects_unknown_viewer",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "dom": {
+        "dialog": false,
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev",
+        "profileHandle": "ada.dev",
+        "profileName": "Ada",
+        "references": [
+          "/@ada.dev"
+        ],
+        "signIn": false,
+        "unavailable": false,
+        "viewerHandle": ""
+      },
+      "origin": "https://www.threads.com"
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": true,
+        "handle": "ada.dev",
+        "requested": false,
+        "url": "https://www.threads.com/@ada.dev"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_applied",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "follow",
+        "following": false,
+        "handle": "ada.dev",
+        "requested": true,
+        "url": "https://www.threads.com/@ada.dev"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_request_applied",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [
+          "Requested"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": {
+        "action": "unfollow",
+        "following": false,
+        "handle": "ada.dev",
+        "requested": false,
+        "url": "https://www.threads.com/@ada.dev"
+      },
+      "status": "applied"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_applied",
+    "params": {
+      "action": "unfollow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The profile still shows Follow after the click.",
+      "status": "absent"
+    },
+    "mode": "verify_readback",
+    "name": "readback_follow_absent",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [
+          "Follow"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "A Threads dialog is still open. Check the profile.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unfollow_unknown_with_open_dialog",
+    "params": {
+      "action": "unfollow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": true,
+        "errorText": "",
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Threads showed an error: Something went wrong",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_on_error_with_flip",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "Something went wrong",
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "The profile's follow button was not readable after the click.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_without_button",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [],
+        "pathname": "/@ada.dev"
+      }
+    }
+  },
+  {
+    "expectedOutput": {
+      "output": null,
+      "reason": "Active Threads tab left the profile before readback completed.",
+      "status": "unknown"
+    },
+    "mode": "verify_readback",
+    "name": "readback_unknown_after_leaving_profile",
+    "params": {
+      "action": "follow",
+      "handle": "ada.dev"
+    },
+    "rawPayload": {
+      "domReadback": {
+        "dialog": false,
+        "errorText": "",
+        "headerButtons": [
+          "Following"
+        ],
+        "pathname": "/"
+      }
+    }
+  }
+]

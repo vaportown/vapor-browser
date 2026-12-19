@@ -78,6 +78,11 @@ function readback(params, dom) {
     if (dom.composerHoldsText === true) return { status: "absent", output: null, reason: "Instagram rejected the direct message: " + error };
     return { status: "unknown", output: null, reason: "Instagram showed a send failure: " + error };
   }
+  // Return can miss the editor. The preflight saw an empty composer, so our text still sitting there
+  // with no new bubble after the wait shows the press did not send.
+  if (!found && count === 0 && dom.composerHoldsText === true) {
+    return { status: "absent", output: null, reason: "Return did not send the Instagram message: the text is still in the composer." };
+  }
   if (found && cleared) {
     const output = { sent: true, threadId: resolvedThread, url: origin + "/direct/t/" + resolvedThread + "/" };
     if (goal.handle) output.recipientHandle = goal.handle;
