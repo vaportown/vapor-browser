@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "SKILL.md and VaporSkillDocument change only the Bluesky mentions sentence and still match byte for byte; the new SKILL.md digest is appended to shippedSkillDigests with earlier digests kept, so setup still replaces only unedited shipped copies and uninstall behaviour is unchanged.",
-    "fingerprint": "b8441c72aa302d91cf6fc48abb88b090da90a0e9e7de8d48ba1f07923455a924"
+    "evidence": "Vapor Browser 0.13.22 build 82. SKILL.md combines the 0.13.21 message-send examples with one changed sentence: the Bluesky mentions filter reads the Replies tab. VaporSkillDocument.markdown matches it byte for byte. Its SHA-256 713f6527601befdda6167cc8530d970df168fbcfef9cf0c8877b0f0365fea138 is last in shippedSkillDigests after every released digest, and this branch's unshipped digest was dropped. Setup paths, markers, and rules are unchanged.",
+    "fingerprint": "b39b26fcfeeb4828062f79c2c1a10ae5cec7da83afb70ca31e17d7cdb2ceb3b9"
   },
   "browser.tab-limits": {
     "assessment": "supported",
