@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.23
+
+- Read WhatsApp Web chats and conversations with `whatsapp.dm.inbox.read@1` and `whatsapp.dm.thread.read@1`. The inbox reads the chat list, the Unread filter, or the Archived list without opening a chat. The thread read opens only a chat that shows nothing unread, so it marks nothing read, closes the chat afterwards, and refuses a chat with unread messages. Both reads wait while the WhatsApp tab is visible or focused, and report QR sign-in, the app lock, and another WhatsApp Web window instead of reading.
+
 ## 0.13.22
 
 - `instagram.dm.inbox.read@1` reads past the first 15 threads. It scrolls the thread list in steps of about five threads until it has `maxItems` threads or the list ends, then reads every page it loaded. While it scrolls, the hidden tab reports itself visible, because Instagram loads more threads only for a visible page. `hasMore` is false once the last page says the list ended. A participant whose name stands in place of an Instagram username, with spaces, no longer fails the whole read. The page fallback returns the list to its top before it reads the visible rows.
