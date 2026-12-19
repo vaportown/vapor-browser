@@ -189,7 +189,16 @@ final class SocialCapabilityDOMTests: XCTestCase {
         _ expected: Bool, _ package: CapabilityPackage, _ index: Int, on page: WKWebView,
         params: [String: String], before: String = "", file: StaticString = #filePath, line: UInt = #line
     ) async throws {
-        let step = package.manifest.rung2Steps[index]
+        try await check(
+            expected, package.manifest.rung2Steps[index], origin: XCTUnwrap(package.manifest.allowedOrigins.first),
+            on: page, params: params, before: before, file: file, line: line
+        )
+    }
+
+    private func check(
+        _ expected: Bool, _ step: CapabilityUIStep, origin: String, on page: WKWebView,
+        params: [String: String], before: String = "", file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
         let data = try JSONEncoder().encode(XCTUnwrap(step.locator))
         var locator = String(decoding: data, as: UTF8.self)
         for (key, value) in params {
@@ -198,7 +207,7 @@ final class SocialCapabilityDOMTests: XCTestCase {
         let outcome = try await page.callAsyncJavaScript(
             before + CheckedUIAction.program(for: step),
             arguments: [
-                "expectedOrigin": try XCTUnwrap(package.manifest.allowedOrigins.first),
+                "expectedOrigin": origin,
                 "locatorJSON": locator, "params": params, "valueText": step.paramName.flatMap { params[$0] } ?? "",
             ], in: nil, contentWorld: .world(name: "SocialFixture")
         )
@@ -334,6 +343,88 @@ final class SocialCapabilityDOMTests: XCTestCase {
         try await check(false, create, 3, on: page, params: params)
         try await change("document.querySelector('div[slot]').textContent = ''; document.querySelector('input').value = 'swift'")
         try await check(false, create, 3, on: page, params: params)
+    }
+
+    // A checked scope crosses open shadow roots with `>>>` and must still
+    // resolve to one displayed scope.
+    func testCheckedScopeCrossesOpenShadowRootsToOneScope() async throws {
+        let page = page("www.example.com")
+        let origin = "https://www.example.com"
+        let scope = "main >>> x-room[room=\"{{room}}\"] >>> x-composer[room=\"{{room}}\"]"
+        let fill = CapabilityUIStep(
+            kind: .checkedFill, locator: SemanticLocator(cssSelector: "textarea[aria-label=\"Write message\"]", scopeSelector: scope),
+            targetCheckJS: "return target.getRootNode().host?.getAttribute('room') === params.room;", paramName: "text"
+        )
+        let send = CapabilityUIStep(
+            kind: .checkedClick, locator: SemanticLocator(cssSelector: "button[type=submit]", scopeSelector: scope),
+            targetCheckJS: "return editorMatches(target.getRootNode().querySelector('textarea'), params.text);"
+        )
+        let params = ["room": "one", "text": "Approved text"]
+        func change(_ script: String) async throws {
+            _ = try await page.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        // The send button enables one task after the textarea's input event.
+        let build = """
+            const host = (parent, tag, room, mode = 'open') => {
+              const el = document.createElement(tag);
+              el.setAttribute('room', room);
+              parent.append(el);
+              return el.attachShadow({mode});
+            };
+            const app = document.querySelector('main').attachShadow({mode: 'open'});
+            window.addRoom = (room, mode) => {
+              const outer = host(app, 'x-room', room, mode);
+              const composer = host(outer, 'x-composer', room);
+              composer.innerHTML = '<textarea aria-label="Write message"></textarea><button type="submit" disabled>Send</button>';
+              const [box, button] = composer.children;
+              box.addEventListener('input', () => setTimeout(() => { button.disabled = !box.value; }));
+              button.onclick = () => { document.body.dataset.sent = (document.body.dataset.sent || '') + room; };
+              return composer;
+            };
+            addRoom('one');
+            """
+        try await change(build)
+        try await check(true, fill, origin: origin, on: page, params: params)
+        try await change("await new Promise(resolve => setTimeout(resolve, 20))")
+        try await check(true, send, origin: origin, on: page, params: params)
+        let sent = try await page.evaluateJavaScript("document.body.dataset.sent")
+        XCTAssertEqual(sent as? String, "one")
+
+        // A second matching scope, a hidden host, and a closed root all stop the action.
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        try await change(build + "addRoom('one');")
+        try await check(false, fill, origin: origin, on: page, params: params)
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        try await change(build + "app.querySelector('x-room').hidden = true;")
+        try await check(false, fill, origin: origin, on: page, params: params)
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        // A closed room root is never searched as light DOM, even when a
+        // matching composer sits in the host's light DOM.
+        try await change(build.replacingOccurrences(of: "addRoom('one');", with: """
+            addRoom('one', 'closed');
+            const light = document.createElement('x-composer');
+            light.setAttribute('room', 'one');
+            light.attachShadow({mode: 'open'}).innerHTML = '<textarea aria-label="Write message"></textarea>';
+            app.querySelector('x-room').append(light);
+            """))
+        try await check(false, fill, origin: origin, on: page, params: params)
+        // A plain comma branch joins the piercing branch in one uniqueness check.
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        try await change(build)
+        let mixed = CapabilityUIStep(
+            kind: .checkedFill,
+            locator: SemanticLocator(cssSelector: "textarea", scopeSelector: scope + ", aside"),
+            targetCheckJS: "return true;", paramName: "text"
+        )
+        try await check(true, mixed, origin: origin, on: page, params: params)
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main><aside><textarea></textarea></aside>")
+        try await change(build)
+        try await check(false, mixed, origin: origin, on: page, params: params)
+        // Another room's composer never satisfies this room's scope.
+        try await load(page, origin: origin, path: "/chat/", html: "<main></main>")
+        try await change(build.replacingOccurrences(of: "addRoom('one');", with: "addRoom('two');"))
+        try await check(false, fill, origin: origin, on: page, params: params)
     }
 
     // Compare the same note in the editor and in the feed after Post.
