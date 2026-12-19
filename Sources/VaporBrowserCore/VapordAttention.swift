@@ -54,7 +54,7 @@ public struct VapordAttention: Sendable {
     /// How long one hold lasts before Browser must renew it.
     public static let holdSeconds = 180
     /// Renew a hold this often while its window is up.
-    public static let renewInterval: TimeInterval = 120
+    public static let renewInterval: TimeInterval = 60
     /// Stop renewing a hold this long after it was granted, so one ignored window cannot keep the
     /// person's attention from every other agent.
     public static let longestHold: TimeInterval = 600

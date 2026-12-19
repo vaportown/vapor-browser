@@ -217,8 +217,8 @@ final class WindowPresenter {
         var turn = turns[key] ?? Turn(handle: Weak(handle), id: nil, purpose: "window", now: false)
         turn.purpose = approval ? "approval" : "window"
         turn.now = now
-        // A new handoff on the tab starts the longest-hold clock again.
-        if turn.granted != nil { turn.granted = Date() }
+        // Showing again keeps the grant time: only a new handoff, after `handoffEnded` released
+        // the turn, starts the longest-hold clock again.
         turns[key] = turn
     }
 
@@ -309,7 +309,14 @@ final class WindowPresenter {
                   let client = attention() else { continue }
             // Never extend the hold past the longest hold from the grant.
             let hold = min(VapordAttention.holdSeconds, Int(left))
-            Task { _ = await client.ask(id: id, hold: hold) }
+            Task { @MainActor in
+                let reply = await client.ask(id: id, hold: hold)
+                // A hold vapord ended or forgot is not this window's any more.
+                if reply == .notFound || reply.ended, self.turns[key]?.id == id {
+                    self.turns[key]?.id = nil
+                    self.turns[key]?.granted = nil
+                }
+            }
         }
         if !turns.values.contains(where: { $0.id != nil }) {
             renewTimer?.invalidate()
