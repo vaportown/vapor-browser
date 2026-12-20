@@ -333,6 +333,10 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 
 Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
+The [Glama MCP directory](https://glama.ai/mcp/servers/vaportown/vapor-browser) lists the server's tools and its quality score.
+
+[![Vapor Browser MCP server on Glama](https://glama.ai/mcp/servers/vaportown/vapor-browser/badges/card.svg)](https://glama.ai/mcp/servers/vaportown/vapor-browser)
+
 `scripts/install.sh` also runs `vapor-browser setup-agents`, which adds Vapor Browser rules and `SKILL.md` to each harness it finds:
 
 - Claude Code uses `CLAUDE.md` and `skills/vapor-browser/SKILL.md` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`).
