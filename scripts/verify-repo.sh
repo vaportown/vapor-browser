@@ -13,6 +13,8 @@ python3 scripts/site-actions-doc.py --check
 python3 scripts/site-marks.py --check
 python3 scripts/test-private-watch-codec.py
 python3 scripts/test-staged-watch.py
+# The MCP bundle and registry server.json carry VaporBrowserVersion.current.
+node --test mcpb/publish.test.mjs
 
 python3 - <<'PY'
 import pathlib, re, runpy, sys
