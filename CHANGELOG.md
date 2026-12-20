@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.30
+
+- The agent skill calls the built-in site actions Direct mode and lists all 13 sites, including TikTok, Telegram, and WhatsApp. On any other site it points the agent to `snapshot`, `click`, and `type`.
+
 ## 0.13.29
 
 - Read TikTok with `tiktok.feed.read@1`, `tiktok.post.read@1`, `tiktok.profile.read@1`, `tiktok.search.read@1`, and `tiktok.notifications.read@1`. Feeds, search, and profile videos come from the responses the page requests. A post and a profile header come from the data TikTok embeds in the page, and comments from the opened comment panel.
