@@ -484,13 +484,35 @@ final class SiteCapabilityTests: XCTestCase {
             ],
             source: .builtIn
         )
+        let writeId = try CapabilityId(validating: "ahrefs.keywords.settlewrite@1")
+        let writePkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: writeId,
+                summary: "Save a keyword list.",
+                allowedOrigins: ["https://app.ahrefs.com"],
+                entryPathTemplate: "/keywords-explorer",
+                safety: .writeConfirmed,
+                subjectProbe: SubjectProbeSpec(
+                    signedOutSelector: "input[type='password'], a[href*='user/login']",
+                    signedOutOrigins: ["https://auth.ahrefs.com"]
+                ),
+                rung1: Rung1Spec(warmFetchEnabled: true),
+                writeReadbackDomJS: "return { ok: true };"
+            ),
+            moduleSource: "export function transform(i) { return i; }",
+            fixtures: [CapabilityFixture(name: "f", mode: "verify_readback", rawPayload: .null, expectedOutput: .null)],
+            source: .builtIn
+        )
         let store = SiteCapabilityStore(
             capabilitiesRootURL: workspace.appendingPathComponent("caps"),
             historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
-            builtInPackages: [pkg],
+            builtInPackages: [pkg, writePkg],
             pacing: .testing,
             transformEvaluator: { _, env in
-                .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
+                if env["mode"]?.stringValue == "build_fetch" {
+                    return .object(["ok": .bool(true), "path": .string("/v4/saveList"), "method": .string("POST")])
+                }
+                return .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
             }
         )
         let signedIn = ViewerSubjectSnapshot(
@@ -538,7 +560,24 @@ final class SiteCapabilityTests: XCTestCase {
             XCTAssertEqual(counts.handoffCalls, 0)
         }
 
-        // A sign-in form that stays after the page settles still asks the person to sign in.
+        // A sign-in page that moves to an origin outside the read keeps the first probe's handoff.
+        let marketing = ViewerSubjectSnapshot(
+            origin: "https://ahrefs.com", url: "https://ahrefs.com/",
+            signedOut: false, subject: nil, handle: nil
+        )
+        await driver.queueSnapshots([loginForm, marketing])
+        let movedAway = try await store.run(
+            request: CapabilityRunRequest(key: makeDigest("settle-moved-away"), capability: capId, profile: "ahrefs"),
+            driver: driver, nowMs: 450
+        )
+        XCTAssertEqual(movedAway.state, .handoffRequired)
+        XCTAssertEqual(movedAway.reason, "signed_out")
+        XCTAssertEqual(movedAway.origin, "https://app.ahrefs.com")
+        counts = await driver.counters()
+        XCTAssertEqual(counts.probeCalls, 7)
+        XCTAssertEqual(counts.handoffCalls, 1)
+
+        // A sign-in form that stays after the page settles asks the person to sign in.
         await driver.setSnapshot(loginForm)
         let signedOut = try await store.run(
             request: CapabilityRunRequest(key: makeDigest("settle-signed-out"), capability: capId, profile: "ahrefs"),
@@ -547,9 +586,39 @@ final class SiteCapabilityTests: XCTestCase {
         XCTAssertEqual(signedOut.state, .handoffRequired)
         XCTAssertEqual(signedOut.reason, "signed_out")
         counts = await driver.counters()
-        XCTAssertEqual(counts.probeCalls, 7)
-        XCTAssertEqual(counts.handoffCalls, 1)
+        XCTAssertEqual(counts.probeCalls, 9)
+        XCTAssertEqual(counts.handoffCalls, 2)
         XCTAssertEqual(counts.webMcpCalls, 3)
+
+        // Write preparation settles the same way: a transient form prepares a plan,
+        // and a form that stays hands off without a plan.
+        let viewer = ViewerSubjectSnapshot(
+            origin: "https://app.ahrefs.com", url: "https://app.ahrefs.com/keywords-explorer",
+            signedOut: false, subject: "viewer-1", handle: "@viewer_one"
+        )
+        await driver.setSnapshot(viewer)
+        await driver.queueSnapshots([loginForm, viewer])
+        let prepared = try await store.prepare(
+            request: CapabilityPrepareRequest(key: makeDigest("settle-write-transient"), capability: writeId, profile: "ahrefs"),
+            driver: driver, nowMs: 600
+        )
+        XCTAssertNotNil(prepared.planId)
+        XCTAssertNotEqual(prepared.state, .handoffRequired)
+        counts = await driver.counters()
+        XCTAssertEqual(counts.probeCalls, 11)
+        XCTAssertEqual(counts.handoffCalls, 2)
+
+        await driver.setSnapshot(loginForm)
+        let refused = try await store.prepare(
+            request: CapabilityPrepareRequest(key: makeDigest("settle-write-signed-out"), capability: writeId, profile: "ahrefs"),
+            driver: driver, nowMs: 700
+        )
+        XCTAssertEqual(refused.state, .handoffRequired)
+        XCTAssertEqual(refused.reason, "signed_out")
+        XCTAssertNil(refused.planId)
+        counts = await driver.counters()
+        XCTAssertEqual(counts.probeCalls, 13)
+        XCTAssertEqual(counts.handoffCalls, 3)
     }
 
     func testViewerSubjectParityFailsClosedOnAccountSwitchAndRequestsHandoffWhenSignedOut() async throws {
