@@ -1,7 +1,7 @@
 name: MCP Registry
 
 # release.yml calls this workflow after each app release, so the Official MCP Registry lists the
-# version that just shipped. Run it by hand to repeat a failed publish or to check the OIDC
+# version it shipped. Run it by hand to repeat a failed publish or to check the OIDC
 # namespace. Publishing an already-listed version is a no-op.
 on:
   workflow_call:
