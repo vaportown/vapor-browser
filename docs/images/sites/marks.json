@@ -1,0 +1,59 @@
+{
+  "vapor-ui": "0.1.14",
+  "archive": "8619e3fb03facda11a9c48db02ab5899704f2e9f8ca997a7e8a49ee1cfe9bce6",
+  "marks": {
+    "x": {
+      "source": "2c89d657423e4668d12422488ee4e624b5f2bfe0dec5ae6d71f2f9470306f4db",
+      "tile": "eb1f4db1657f926ea46dfe562d6d1800cd6b7f5423bd1d18fa953548c755498e"
+    },
+    "linkedin": {
+      "source": "e14ad9c44fe2388edfd215688583a79a1c27148116191b5e73a85d96b5edc673",
+      "tile": "60bffb1ed4a5d38b0089f96173b25452c6e7f6c12134b7ea874e34c37693fef2"
+    },
+    "instagram": {
+      "source": "821d3a84a192e97a1744a140afd871e8a81d8f7b81fdc33cbf54e74f09ee6143",
+      "tile": "f624e56b14ff8bb4cfd77b7b68ed44a6b1e7c93d3a0bb0c4336feebec72216f6"
+    },
+    "threads": {
+      "source": "3c58adde50280cf6afbb9c491bec61ee883b79175e1cdb563e5ff5ae9d90ae8d",
+      "tile": "299e8680f89f809ca07d7ec7aa0dfaca5e1aa29d870920a41025c3605b160091"
+    },
+    "tiktok": {
+      "source": "1b8526711b7113ace7947a874485938cfcd7fb63ae1a19101a28f296d80c662e",
+      "tile": "5d643169ea9f310a1d3274bd6371fc1f8751e24c367d4842257ce0f05a7d2668"
+    },
+    "bluesky": {
+      "source": "8dbb105da9c40ea99e165f7eb0be49c616d87b6be43510851df58500116c432f",
+      "tile": "65dd07f50435fda8df19689b60357754af040bc722b3e6924f90f89b4d7dd03a"
+    },
+    "reddit": {
+      "source": "8356f60b3e8a1277918bd8d0d4dba267ab9d0a67f537d86dde2b9f2b0f786ae9",
+      "tile": "5cda27e92cae2ae3a68eb2cd0a1f2a7fd8b22f4a81ea361860f88298ac6a01a6"
+    },
+    "hackernews": {
+      "source": "7356d19403ea0c0231b9939c7c7a4f2931745cf074603fc8372b76634d6312ea",
+      "tile": "c85add49003469efb41fd6e6399efec25bd8856d037f016b4c58c8536cb93d63"
+    },
+    "substack": {
+      "source": "b758908a43fb2de75d8fdd940dc46389a3bfce38233c944ee2bd8b9af3f0908d",
+      "tile": "e14fbf36074d9c347cd1d411e49549ead0ebfa4fcbcf8fb5fa61e8126a7bd856"
+    },
+    "telegram": {
+      "source": "9744d0980f9276493d459b6dd0aac472687b38f4896ea8c68f42d7d492306575",
+      "tile": "b669115f93f777cfdca31bc8827f97f94b2ba938487e34f5946001d10882784b"
+    },
+    "whatsapp": {
+      "source": "074e5ed6bffef226dce92efd9b16038f40a7529de60f7baaaa54c068e580cdd7",
+      "tile": "151696428709c5a6e6fc84dbf14b4e3a4b6b4a860bdd05a4e1cb9da3ea591441"
+    },
+    "ahrefs": {
+      "source": "c01708558ad4e085750f4af83f0c5e747e16c0a65d018e5b01bb7746ab6e3d65",
+      "tile": "b13602eddbb24a58e6b95297443d975c2c9cbdc1c912251036a278780a269db0"
+    },
+    "google-search-console": {
+      "source": "077e26a89e9eaba97bd5a595c1440aa4ee2dcc151324a641991d40d5c9c87b22",
+      "tile": "1edd4a4e77f0e32f294a356b6a8942661c083f0b72faea06b21f0110922af0c3"
+    }
+  },
+  "licenses": "8bad6e67adbe84803b0be663c2d086aef44c0cb615e1c46db656a829edbd577a"
+}

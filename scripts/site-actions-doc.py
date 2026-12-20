@@ -78,9 +78,8 @@ def load():
 
 
 def mark(file, size):
-    base = "docs/images/sites/" + file
-    return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{base}-dark.svg">'
-            f'<img src="{base}-light.svg" alt="" width="{size}" height="{size}"></picture>')
+    # Each logo sits on a light tile (scripts/site-marks.py), so one file serves both themes.
+    return f'<img src="docs/images/sites/{file}.svg" alt="" width="{size}" height="{size}">'
 
 
 def anchor(title):
@@ -114,7 +113,7 @@ def readme_table(actions):
         for m in actions[prefix]:
             if m["safety"] != "read":
                 writes += [w for w in write_label(m).split(", ") if w not in writes]
-        rows.append(f"| {mark(file, 20)} | [{title}](docs/site-actions.md#{anchor(title)}) | {', '.join(reads)} | {', '.join(writes) or 'None'} |")
+        rows.append(f"| {mark(file, 24)} | [{title}](docs/site-actions.md#{anchor(title)}) | {', '.join(reads)} | {', '.join(writes) or 'None'} |")
     total = sum(len(v) for v in actions.values())
     writes = sum(1 for v in actions.values() for m in v if m["safety"] != "read")
     lead = f"Vapor Browser bundles {total} site actions on {len(SITES)} sites: {total - writes} reads and {writes} writes."
