@@ -29,6 +29,9 @@ public struct CapabilityPacing: Sendable, Equatable {
     static let testing = Self(enabled: false)
     fileprivate let enabled: Bool
 
+    /// How long a page that looks signed out gets to settle before the probe runs again.
+    var signedOutSettleMs: Int { enabled ? 1_500 : 0 }
+
     fileprivate func gap(_ phase: CapabilityPhase) -> Int64 {
         guard enabled, phase != .recover else { return 0 }
         return phase == .confirm ? 5_000 : 2_000
