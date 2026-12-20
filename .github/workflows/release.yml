@@ -114,3 +114,16 @@ jobs:
       enable_sparkle: true
       create_dmg: false
     secrets: inherit
+
+  # The registry entry points at an MCP bundle stamped with the same version, released under
+  # mcpb-vX.Y.Z. If this job fails, run the MCP Registry workflow on main with publish.
+  mcp-registry:
+    name: Publish to the Official MCP Registry
+    needs: [plan, release-macos]
+    if: needs.plan.outputs.should_release == 'true'
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml
+    with:
+      operation: publish
