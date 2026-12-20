@@ -15,7 +15,7 @@
   ·
   <a href="#browser-history-cookies-and-handoffs">History &amp; handoffs</a>
   ·
-  <a href="#site-actions">Site actions</a>
+  <a href="#direct-mode">Direct mode</a>
   ·
   <a href="#teach-a-demonstrated-workflow">Workflows</a>
   ·
@@ -245,12 +245,14 @@ Select **Start teaching** in the native window and demonstrate up to 32 clicks a
 
 Collect matching IDs and integer amounts across up to eight linked, open tabs in a named profile. The `browser_read` MCP tool and `vapor-browser read --json` accept the same pinned `table.sum@1` request. A receipt key retrieves the original result after a restart. [Mission command and invoice example](https://github.com/vaportown/vapor/blob/main/docs/browser-missions.md)
 
-## Site actions
+## Direct mode
 
-Your agent can read feeds, inboxes, search results, and analytics on the sites you use. It can also post, reply, like, follow, or send a message once you approve the exact change. Each action is a versioned package that runs in the Vapor Browser profile you signed in to, so it needs no API key, OAuth app, or third-party server.
+Vapor Browser works on any site: your agent reads each page, then clicks and types the way you would. The sites below also have Direct mode, a set of built-in site actions. With them, your agent reads feeds, inboxes, search results, and analytics as JSON in one step, without clicking through each page. It can post, reply, like, follow, or send a message once you approve the exact change.
+
+There is nothing to switch on. The Vapor Browser skill tells your agent to look up a site's actions with `vapor-browser op list` and run them. Each site action is a versioned package that runs in the Vapor Browser profile you signed in to. It needs no API key, OAuth app, or third-party server.
 
 <!-- site-actions:start -->
-Vapor Browser bundles 136 site actions on 13 sites: 90 reads and 46 writes.
+Direct mode covers 13 sites with 136 site actions: 90 reads and 46 writes.
 
 | | Site | Read | Write after you approve |
 | --- | --- | --- | --- |
@@ -303,7 +305,9 @@ Browser runs one action at a time per site and profile, waits at least two secon
 
 ### Add or repair an action
 
-Each package directory holds `manifest.json`, `project.js`, and `fixtures.json`. Run `op test` to check the installed packages against their offline fixtures, and `op install --dir <directory>` to add your own. To build one from a page you are looking at, run `op capture <tabId> --as <id> --out <dir>`. When a site changes its page, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure. Run `op health --profile <name>` before retrying a failed read, and wait for `retryAfterMs` to reach zero.
+On a site without Direct mode, your agent works through the page itself. To add a Direct mode read for that site, run `op capture <tabId> --as <id> --out <dir>` on a page you open. Then run `op test` and `op install --dir <dir>`.
+
+Each package directory holds `manifest.json`, `project.js`, and `fixtures.json`. Run `op test` to check the installed packages against their offline fixtures, and `op install --dir <directory>` to add your own. When a site changes its page, [test a local repair](docs/site-capabilities-and-platforms.md#repair-a-read) against the bundled examples and a new case that reproduces the failure. Run `op health --profile <name>` before retrying a failed read, and wait for `retryAfterMs` to reach zero.
 
 For feeds that render rows only while they scroll into view, `vapor-browser scroll <tabId> --count 4 --pages 1.2 --count-selector '<css>'` scrolls a hidden tab until enough rows mount. [How site actions work](docs/site-capabilities-and-platforms.md) covers read paths, write checks, and the rate limits in detail.
 

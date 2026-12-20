@@ -77,7 +77,7 @@ Use the `browser_read` MCP tool for linked tables with named columns. Pin `table
 
 Scroll virtualized timelines and grids in offscreen tabs with `vapor-browser scroll <tabId> [--direction down|up] [--pages 1.2] [--count 4] [--selector "<css>"] [--count-selector "<css>"] [--settle-ms 250]`. Scrolling pumps animation frames so virtualized rows mount while the window stays hidden, and increments the snapshot epoch so prior `@eN` refs fail closed.
 
-Use `vapor-browser op list` to find installed site capabilities. Choose the person’s intended profile. The catalog covers X, LinkedIn, Bluesky, Reddit, Substack, Instagram, Threads, Hacker News, Ahrefs, and Google Search Console.
+Use `vapor-browser op list` to find the installed site actions, called Direct mode. Choose the person’s intended profile. The catalog covers X, LinkedIn, Instagram, Threads, TikTok, Bluesky, Reddit, Hacker News, Substack, Telegram, WhatsApp, Ahrefs, and Google Search Console. On any other site, work through the page with `snapshot`, `click`, and `type`.
 
 Use `op run` for reads. Use the same named profile for Instagram and Threads when the person wants to share it. Each site can ask for sign-in separately. Verify the active account on each site. On Instagram or Threads, stop at `needs_sign_in` or `unavailable`. Offer the person a sign-in handoff when needed. On Bluesky, the `mentions` filter reads the Replies tab. Reading an Instagram conversation marks it seen for everyone in it. Bluesky and Reddit message reads leave conversations unread.
 

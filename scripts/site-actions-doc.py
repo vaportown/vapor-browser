@@ -116,7 +116,7 @@ def readme_table(actions):
         rows.append(f"| {mark(file, 24)} | [{title}](docs/site-actions.md#{anchor(title)}) | {', '.join(reads)} | {', '.join(writes) or 'None'} |")
     total = sum(len(v) for v in actions.values())
     writes = sum(1 for v in actions.values() for m in v if m["safety"] != "read")
-    lead = f"Vapor Browser bundles {total} site actions on {len(SITES)} sites: {total - writes} reads and {writes} writes."
+    lead = f"Direct mode covers {len(SITES)} sites with {total} site actions: {total - writes} reads and {writes} writes."
     return lead + "\n\n" + "\n".join(rows)
 
 

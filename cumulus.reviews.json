@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-19",
-    "evidence": "Vapor Browser 0.13.22 build 82. SKILL.md combines the 0.13.21 message-send examples with one changed sentence: the Bluesky mentions filter reads the Replies tab. VaporSkillDocument.markdown matches it byte for byte. Its SHA-256 713f6527601befdda6167cc8530d970df168fbcfef9cf0c8877b0f0365fea138 is last in shippedSkillDigests after every released digest, and this branch's unshipped digest was dropped. Setup paths, markers, and rules are unchanged.",
-    "fingerprint": "b39b26fcfeeb4828062f79c2c1a10ae5cec7da83afb70ca31e17d7cdb2ceb3b9"
+    "date": "2026-12-20",
+    "evidence": "Branch docs/direct-mode at 98c7bd0: SKILL.md changed only the Site capabilities paragraph (Direct mode name, all 13 sites, page tools for other sites). Snapshot.swift VaporSkillDocument matches it byte for byte, and its SHA-256 9762e744 is appended to shippedSkillDigests with every earlier digest kept. AgentSetupTests (38) and SnapshotTests (15) pass locally with Xcode on macOS. Setup paths, marked blocks, the Antigravity trigger, and the linked-file rules are unchanged.",
+    "fingerprint": "4fd323f0fd7c4e6295cffc30f1b95305b99e9ab297eb6ae77cb7420d80dbbe98"
   },
   "browser.tab-limits": {
     "assessment": "supported",
