@@ -11,6 +11,10 @@ on:
         required: false
         default: publish
         type: string
+      version:
+        description: The app version release.yml shipped
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       operation:
@@ -19,6 +23,11 @@ on:
         default: preflight
         type: choice
         options: [preflight, publish]
+      version:
+        description: App release to publish (e.g. 0.13.31; defaults to VaporBrowserVersion.current on main)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -46,25 +55,33 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-      - name: Package MCP bundle and ensure immutable release asset
+      # prepare refuses until the vX.Y.Z app release is published, names a draft bundle release
+      # left by a failed upload, and builds only when this checkout carries the requested version.
+      # --latest=false keeps vX.Y.Z as Latest: Sparkle and scripts/install.sh read
+      # releases/latest and expect an app release.
+      - name: Ensure the immutable MCP bundle release
         if: inputs.operation == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
+          MCPB_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          node mcpb/publish.mjs package > "$RUNNER_TEMP/pkg.json"
-          VERSION="$(jq -r .version "$RUNNER_TEMP/pkg.json")"
-          FILE="$(jq -r .fileName "$RUNNER_TEMP/pkg.json")"
-          TAG="mcpb-v${VERSION}"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          node mcpb/publish.mjs prepare > "$RUNNER_TEMP/prepare.json"
+          cat "$RUNNER_TEMP/prepare.json"
+          if [[ "$(jq -r .create "$RUNNER_TEMP/prepare.json")" == "true" ]]; then
+            VERSION="$(jq -r .version "$RUNNER_TEMP/prepare.json")"
+            TAG="$(jq -r .tag "$RUNNER_TEMP/prepare.json")"
+            FILE="$(jq -r .fileName "$RUNNER_TEMP/prepare.json")"
             gh release create "$TAG" "dist/$FILE" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
+              --latest=false \
               --title "Vapor Browser MCP Bundle v${VERSION}" \
               --notes "Deterministic MCP bundle launcher for Vapor Browser v${VERSION}."
           fi
       - name: Run MCP Registry operation
         env:
           GH_TOKEN: ${{ github.token }}
+          MCPB_VERSION: ${{ inputs.version }}
           OPERATION: ${{ inputs.operation }}
         run: node mcpb/publish.mjs "$OPERATION"
