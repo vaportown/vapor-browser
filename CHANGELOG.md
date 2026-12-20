@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.13.31
+
+- `ahrefs.keywords.serp@1` reads a results page that shows ads. Ahrefs lists the top and bottom ad blocks at position 0, and the page table adds rows such as "2 Top ads" and "3 Sitelinks". The read skips those rows and returns the ranked results. Any other unranked row still fails the read.
+- Before a read or a write preparation asks the person to sign in, Browser waits 1.5 seconds and probes the page again. It hands off only when the page still shows the sign-in form or sign-in origin, so a page that shows one for a moment while it loads no longer pauses reads on that site.
+
 ## 0.13.30
 
 - The agent skill calls the built-in site actions Direct mode and lists all 13 sites, including TikTok, Telegram, and WhatsApp. On any other site it points the agent to `snapshot`, `click`, and `type`.

@@ -976,5 +976,1000 @@
       "signedOut": false,
       "target": ""
     }
+  },
+  {
+    "expectedInspectedCount": 6,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "linkedin mcp",
+      "results": [
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 1,
+          "referringDomains": null,
+          "title": null,
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "ai_overview",
+          "url": null,
+          "urlRating": null
+        },
+        {
+          "backlinks": 1764,
+          "domainRating": 97,
+          "keywords": 2,
+          "position": 2,
+          "referringDomains": 600,
+          "title": "stickerdaniel/linkedin-mcp-server: Open-source ...",
+          "topKeyword": "linkedin mcp",
+          "traffic": 597,
+          "trafficValue": 1576.12,
+          "type": "organic",
+          "url": "https://github.com/stickerdaniel/linkedin-mcp-server",
+          "urlRating": 4
+        },
+        {
+          "backlinks": 7,
+          "domainRating": 73,
+          "keywords": 2,
+          "position": 3,
+          "referringDomains": 6,
+          "title": "LinkedIn MCP Server",
+          "topKeyword": "linkedin mcp",
+          "traffic": 245,
+          "trafficValue": 648,
+          "type": "organic",
+          "url": "https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "urlRating": 0
+        },
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 8,
+          "referringDomains": null,
+          "title": null,
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "questions",
+          "url": null,
+          "urlRating": null
+        }
+      ],
+      "updatedAt": "2026-11-30T01:20:09Z"
+    },
+    "mode": "project_network",
+    "name": "network_serp_with_ads",
+    "params": {
+      "country": "us",
+      "keyword": "linkedin mcp",
+      "maxRows": 8
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": true,
+            "results": [
+              {
+                "country": "us",
+                "is_available": true,
+                "keyword": "linkedin mcp",
+                "language": "en",
+                "last_update": "2026-11-30T01:20:09Z"
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22target%22:null,%22country%22:%22us%22,%22keyword%22:%22linkedin%20mcp%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-11-30T01:20:09Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "paids",
+                    {
+                      "adPosition": 0,
+                      "paids": [
+                        {
+                          "description": "LinkedIn Automation API — REST API or MCP for Claude and ChatGPT. Webhooks, scheduling, dedicated IPs. The LinkedIn...",
+                          "link": [
+                            "Some",
+                            {
+                              "attribute": null,
+                              "isTarget": null,
+                              "title": "LinkedIn MCP Server",
+                              "url": {
+                                "input": {
+                                  "mode": "exact",
+                                  "protocol": "https",
+                                  "protocollessUrl": "we-link.ai/"
+                                },
+                                "url": "https://we-link.ai/"
+                              },
+                              "url_from_url_visual": false,
+                              "url_visual": "https://www.we-link.ai › api › mcp"
+                            }
+                          ],
+                          "siteLinks": [],
+                          "typePos": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "pos": 0
+                },
+                {
+                  "content": [
+                    "ai_overview",
+                    {
+                      "attribute": null,
+                      "description": "A [Highlight start] LinkedIn MCP (Model Context Protocol) server [Highlight end] connects AI assistants—such as Claude, ChatGPT, or Cursor—to LinkedIn data and actions using the standardized Model Context Protocol. LinkedIn does not publish an official MCP server, so integrations rely on third-party connectors, scrapers, or API wrappers. Main Types of LinkedIn MCP Servers Read & Scrape: Pulls profile details, company info, job listings, and posts into an AI agent's context (e.g., Apify, Bright Data). Users on Reddit r/mcp show a consensus around using LinkedIn MCP servers for natural-language profile scraping, company lookups, and job searches via a standard LinkedIn account. Post Publishing: Publishes updates to a LinkedIn profile or Company Page, typically through API integrations or automation platforms (e.g., Zapier, Composio). Session & Outreach Execution: Interacts with profiles, messages, or connection requests through a member session or outreach platform (e.g., FirstTouch, stickerdaniel/linkedin-mcp-server). Key Considerations Account & Platform Risk: Automated scraping or session-based messaging can conflict with LinkedIn's terms or trigger restrictions depending on how the connector operates. Setup & Context Limits: Some servers run remotely via a URL or CLI/config file in your MCP client, while self-hosted browser or scraper setups may require local dependencies and consume extra context window tokens. Are you looking to read/research data, publish posts, or automate outreach, and which AI client (such as Claude, Cursor, or ChatGPT) are you using?",
+                      "siteLinks": [
+                        [
+                          "Some",
+                          {
+                            "attribute": "Thumbnail",
+                            "isTarget": null,
+                            "title": "#opensource #typescript #ai #mcp #linkedin #automation #developer #aiagents | Joseph Quinn | 18 comments",
+                            "url": {
+                              "input": {
+                                "mode": "exact",
+                                "protocol": "https",
+                                "protocollessUrl": "www.linkedin.com/posts/quinnjosephr_opensource-typescript-ai-activity-7412930189854396416-fAcY"
+                              },
+                              "url": "https://www.linkedin.com/posts/quinnjosephr_opensource-typescript-ai-activity-7412930189854396416-fAcY"
+                            },
+                            "url_from_url_visual": false
+                          }
+                        ],
+                        [
+                          "Some",
+                          {
+                            "attribute": "Thumbnail",
+                            "isTarget": null,
+                            "title": "GitHub - stickerdaniel/linkedin-mcp-server: Open-source MCP server for LinkedIn. Give Claude and any MCP-compatible AI agent access to profiles, companies, jobs, and messages. · GitHub",
+                            "url": {
+                              "input": {
+                                "mode": "exact",
+                                "protocol": "https",
+                                "protocollessUrl": "github.com/stickerdaniel/linkedin-mcp-server"
+                              },
+                              "url": "https://github.com/stickerdaniel/linkedin-mcp-server"
+                            },
+                            "url_from_url_visual": false
+                          }
+                        ]
+                      ],
+                      "title": null
+                    }
+                  ],
+                  "pos": 1
+                },
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 157612,
+                            "domainRating": 97,
+                            "domains": 600,
+                            "httpCode": 200,
+                            "keywords": 2,
+                            "nrWords": 3314,
+                            "pageTypes": [
+                              [
+                                "Listing",
+                                "Product"
+                              ]
+                            ],
+                            "rank": 14,
+                            "refpages": 1764,
+                            "topKeyword": "linkedin mcp",
+                            "topVolume": 1800,
+                            "traffic": 597,
+                            "urlRating": 4
+                          },
+                          "title": "stickerdaniel/linkedin-mcp-server: Open-source ...",
+                          "url": [
+                            "Url",
+                            {
+                              "input": {
+                                "mode": "exact",
+                                "protocol": "https",
+                                "protocollessUrl": "github.com/stickerdaniel/linkedin-mcp-server"
+                              },
+                              "url": "https://github.com/stickerdaniel/linkedin-mcp-server"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "https://github.com › stickerdaniel › linkedin-mcp-server"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 2
+                },
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 64800,
+                            "domainRating": 73,
+                            "domains": 6,
+                            "httpCode": 200,
+                            "keywords": 2,
+                            "nrWords": 811,
+                            "pageTypes": [
+                              [
+                                "Listing"
+                              ]
+                            ],
+                            "rank": 61064,
+                            "refpages": 7,
+                            "topKeyword": "linkedin mcp",
+                            "topVolume": 1800,
+                            "traffic": 245,
+                            "urlRating": 0
+                          },
+                          "title": "LinkedIn MCP Server",
+                          "url": [
+                            "Url",
+                            {
+                              "input": {
+                                "mode": "exact",
+                                "protocol": "https",
+                                "protocollessUrl": "mcpservers.org/servers/felipfr/linkedin-mcpserver"
+                              },
+                              "url": "https://mcpservers.org/servers/felipfr/linkedin-mcpserver"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "https://mcpservers.org › Servers › Communication"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 3
+                },
+                {
+                  "content": [
+                    "paids",
+                    {
+                      "adPosition": 1,
+                      "paids": [
+                        {
+                          "description": "Works With Claude & ChatGPT — REST API or MCP for Claude and ChatGPT. Webhooks, scheduling, dedicated IPs. The LinkedIn execution layer for AI agents. 70+ endpoints via REST API or MCP server. Easy Team Management.",
+                          "link": [
+                            "Some",
+                            {
+                              "attribute": null,
+                              "isTarget": null,
+                              "title": "LinkedIn MCP Server",
+                              "url": {
+                                "input": {
+                                  "mode": "exact",
+                                  "protocol": "https",
+                                  "protocollessUrl": "we-link.ai/"
+                                },
+                                "url": "https://we-link.ai/"
+                              },
+                              "url_from_url_visual": false,
+                              "url_visual": "https://www.we-link.ai › api › mcp"
+                            }
+                          ],
+                          "siteLinks": [],
+                          "typePos": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "pos": 0
+                },
+                {
+                  "content": [
+                    "questions",
+                    [
+                      [
+                        "Some",
+                        {
+                          "link": "None",
+                          "title": "Does LinkedIn have an official MCP?"
+                        }
+                      ],
+                      [
+                        "Some",
+                        {
+                          "link": "None",
+                          "title": "Does LinkedIn expose MCP servers?"
+                        }
+                      ],
+                      [
+                        "Some",
+                        {
+                          "link": "None",
+                          "title": "Is there a Claude MCP for LinkedIn?"
+                        }
+                      ],
+                      [
+                        "Some",
+                        {
+                          "link": "None",
+                          "title": "Does LinkedIn ads have an MCP?"
+                        }
+                      ]
+                    ]
+                  ],
+                  "pos": 8
+                }
+              ],
+              "source": "Serps"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized SERP rows."
+    },
+    "mode": "project_network",
+    "name": "network_unknown_unranked_row",
+    "params": {
+      "country": "us",
+      "keyword": "linkedin mcp",
+      "maxRows": 8
+    },
+    "rawPayload": [
+      {
+        "body": [
+          "Ok",
+          {
+            "is_upgradable": true,
+            "results": [
+              {
+                "country": "us",
+                "is_available": true,
+                "keyword": "linkedin mcp",
+                "language": "en",
+                "last_update": "2026-11-30T01:20:09Z"
+              }
+            ]
+          }
+        ],
+        "method": "GET",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/tkGetSerpDates?input=%7B%22target%22:null,%22country%22:%22us%22,%22keyword%22:%22linkedin%20mcp%22%7D"
+      },
+      {
+        "body": [
+          "Ok",
+          {
+            "lastUpdate": "2026-11-30T01:20:09Z",
+            "overview": {
+              "results": [
+                {
+                  "content": [
+                    "paids",
+                    {
+                      "adPosition": 0,
+                      "paids": [
+                        {
+                          "description": "LinkedIn Automation API — REST API or MCP for Claude and ChatGPT. Webhooks, scheduling, dedicated IPs. The LinkedIn...",
+                          "link": [
+                            "Some",
+                            {
+                              "attribute": null,
+                              "isTarget": null,
+                              "title": "LinkedIn MCP Server",
+                              "url": {
+                                "input": {
+                                  "mode": "exact",
+                                  "protocol": "https",
+                                  "protocollessUrl": "we-link.ai/"
+                                },
+                                "url": "https://we-link.ai/"
+                              },
+                              "url_from_url_visual": false,
+                              "url_visual": "https://www.we-link.ai › api › mcp"
+                            }
+                          ],
+                          "siteLinks": [],
+                          "typePos": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "pos": 0
+                },
+                {
+                  "content": [
+                    "paids",
+                    {
+                      "adPosition": 1,
+                      "paids": [
+                        {
+                          "description": "Works With Claude & ChatGPT — REST API or MCP for Claude and ChatGPT. Webhooks, scheduling, dedicated IPs. The LinkedIn execution layer for AI agents. 70+ endpoints via REST API or MCP server. Easy Team Management.",
+                          "link": [
+                            "Some",
+                            {
+                              "attribute": null,
+                              "isTarget": null,
+                              "title": "LinkedIn MCP Server",
+                              "url": {
+                                "input": {
+                                  "mode": "exact",
+                                  "protocol": "https",
+                                  "protocollessUrl": "we-link.ai/"
+                                },
+                                "url": "https://we-link.ai/"
+                              },
+                              "url_from_url_visual": false,
+                              "url_visual": "https://www.we-link.ai › api › mcp"
+                            }
+                          ],
+                          "siteLinks": [],
+                          "typePos": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "pos": 0
+                },
+                {
+                  "content": [
+                    "carousel",
+                    {
+                      "title": "Top stories"
+                    }
+                  ],
+                  "pos": 0
+                },
+                {
+                  "content": [
+                    "organic",
+                    {
+                      "link": [
+                        "Some",
+                        {
+                          "attribute": null,
+                          "isTarget": null,
+                          "metrics": {
+                            "cost": 157612,
+                            "domainRating": 97,
+                            "domains": 600,
+                            "httpCode": 200,
+                            "keywords": 2,
+                            "nrWords": 3314,
+                            "pageTypes": [
+                              [
+                                "Listing",
+                                "Product"
+                              ]
+                            ],
+                            "rank": 14,
+                            "refpages": 1764,
+                            "topKeyword": "linkedin mcp",
+                            "topVolume": 1800,
+                            "traffic": 597,
+                            "urlRating": 4
+                          },
+                          "title": "stickerdaniel/linkedin-mcp-server: Open-source ...",
+                          "url": [
+                            "Url",
+                            {
+                              "input": {
+                                "mode": "exact",
+                                "protocol": "https",
+                                "protocollessUrl": "github.com/stickerdaniel/linkedin-mcp-server"
+                              },
+                              "url": "https://github.com/stickerdaniel/linkedin-mcp-server"
+                            }
+                          ],
+                          "url_from_url_visual": false,
+                          "url_visual": "https://github.com › stickerdaniel › linkedin-mcp-server"
+                        }
+                      ],
+                      "siteLinks": []
+                    }
+                  ],
+                  "pos": 2
+                }
+              ],
+              "source": "Serps"
+            }
+          }
+        ],
+        "method": "POST",
+        "status": 200,
+        "url": "https://app.ahrefs.com/v4/keSerpOverview"
+      }
+    ]
+  },
+  {
+    "expectedInspectedCount": 8,
+    "expectedOutput": {
+      "country": "us",
+      "hasMore": false,
+      "keyword": "linkedin mcp",
+      "results": [
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 1,
+          "referringDomains": null,
+          "title": "AI Overview",
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "feature",
+          "url": null,
+          "urlRating": null
+        },
+        {
+          "backlinks": 1764,
+          "domainRating": 97,
+          "keywords": 2,
+          "position": 2,
+          "referringDomains": 600,
+          "title": "stickerdaniel/linkedin-mcp-server: Open-source ...",
+          "topKeyword": "linkedin mcp",
+          "traffic": 597,
+          "trafficValue": 1600,
+          "type": "organic",
+          "url": "https://github.com/stickerdaniel/linkedin-mcp-server",
+          "urlRating": 4
+        },
+        {
+          "backlinks": 7,
+          "domainRating": 73,
+          "keywords": 2,
+          "position": 3,
+          "referringDomains": 6,
+          "title": "LinkedIn MCP Server",
+          "topKeyword": "linkedin mcp",
+          "traffic": 245,
+          "trafficValue": 648,
+          "type": "organic",
+          "url": "https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "urlRating": 0
+        },
+        {
+          "backlinks": 2,
+          "domainRating": 37,
+          "keywords": 1,
+          "position": 6,
+          "referringDomains": 1,
+          "title": "The LinkedIn MCP Server, Explained (2026)",
+          "topKeyword": "linkedin mcp",
+          "traffic": 104,
+          "trafficValue": 282,
+          "type": "organic",
+          "url": "https://www.firsttouch.com/blog/linkedin-mcp-server",
+          "urlRating": 4
+        },
+        {
+          "backlinks": null,
+          "domainRating": null,
+          "keywords": null,
+          "position": 8,
+          "referringDomains": null,
+          "title": "People also ask",
+          "topKeyword": null,
+          "traffic": null,
+          "trafficValue": null,
+          "type": "feature",
+          "url": null,
+          "urlRating": null
+        }
+      ],
+      "updatedAt": null
+    },
+    "mode": "project_dom",
+    "name": "dom_serp_with_ads_and_sitelinks",
+    "params": {
+      "country": "us",
+      "keyword": "linkedin mcp",
+      "maxRows": 8
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Search result",
+        "Page type",
+        "Words",
+        "DR",
+        "UR",
+        "Backlinks",
+        "Domains",
+        "Est. traffic",
+        "Est. value",
+        "Keywords",
+        "Top keyword",
+        "Volume"
+      ],
+      "hrefs": [
+        [
+          "",
+          "",
+          "https://we-link.ai/"
+        ],
+        [
+          "",
+          "",
+          "https://www.linkedin.com/posts/quinnjosephr_opensource-typescript-ai-activity-7412930189854396416-fAcY"
+        ],
+        [
+          "",
+          "",
+          "https://github.com/stickerdaniel/linkedin-mcp-server",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "https://www.reddit.com/r/gtmengineering/comments/1tzavvm/built_a_linkedin_mcp_for_myself_wondering_if_this/"
+        ],
+        [
+          "",
+          "",
+          "https://we-link.ai/"
+        ],
+        [
+          "",
+          "",
+          "https://www.firsttouch.com/blog/linkedin-mcp-server",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "linkedin mcp",
+      "locked": false,
+      "mode": "",
+      "pathname": "/keywords-explorer/google/us/overview",
+      "rows": [
+        [
+          "",
+          "",
+          "2 Top ads"
+        ],
+        [
+          "",
+          "1",
+          "AI Overview"
+        ],
+        [
+          "",
+          "2",
+          "stickerdaniel/linkedin-mcp-server: Open-source ... https://github.com/stickerdaniel/linkedin-mcp-server",
+          "Listing Product",
+          "3,314",
+          "97",
+          "4",
+          "1,764",
+          "600",
+          "597",
+          "$1.6K",
+          "2",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "3",
+          "LinkedIn MCP Server https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "Listing",
+          "811",
+          "73",
+          "0",
+          "7",
+          "6",
+          "245",
+          "$648",
+          "2",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "3 Sitelinks"
+        ],
+        [
+          "",
+          "",
+          "1 Bottom ad"
+        ],
+        [
+          "",
+          "6",
+          "The LinkedIn MCP Server, Explained (2026) https://www.firsttouch.com/blog/linkedin-mcp-server",
+          "Article",
+          "3,303",
+          "37",
+          "4",
+          "2",
+          "1",
+          "104",
+          "$282",
+          "1",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "8",
+          "People also ask"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
+  },
+  {
+    "expectedOutput": {
+      "ok": false,
+      "reason": "Ahrefs returned unrecognized SERP rows."
+    },
+    "mode": "project_dom",
+    "name": "dom_unknown_unranked_row",
+    "params": {
+      "country": "us",
+      "keyword": "linkedin mcp",
+      "maxRows": 8
+    },
+    "rawPayload": {
+      "containerFound": true,
+      "country": "",
+      "headers": [
+        "Search result",
+        "Page type",
+        "Words",
+        "DR",
+        "UR",
+        "Backlinks",
+        "Domains",
+        "Est. traffic",
+        "Est. value",
+        "Keywords",
+        "Top keyword",
+        "Volume"
+      ],
+      "hrefs": [
+        [
+          "",
+          "",
+          "https://we-link.ai/"
+        ],
+        [
+          "",
+          "",
+          "https://www.linkedin.com/posts/quinnjosephr_opensource-typescript-ai-activity-7412930189854396416-fAcY"
+        ],
+        [
+          "",
+          "",
+          "https://github.com/stickerdaniel/linkedin-mcp-server",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "https://www.reddit.com/r/gtmengineering/comments/1tzavvm/built_a_linkedin_mcp_for_myself_wondering_if_this/"
+        ],
+        [
+          "",
+          "",
+          "https://we-link.ai/"
+        ],
+        [
+          "",
+          "",
+          "https://www.firsttouch.com/blog/linkedin-mcp-server",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          ""
+        ]
+      ],
+      "keyword": "linkedin mcp",
+      "locked": false,
+      "mode": "",
+      "pathname": "/keywords-explorer/google/us/overview",
+      "rows": [
+        [
+          "",
+          "",
+          "2 Top ads"
+        ],
+        [
+          "",
+          "1",
+          "AI Overview"
+        ],
+        [
+          "",
+          "2",
+          "stickerdaniel/linkedin-mcp-server: Open-source ... https://github.com/stickerdaniel/linkedin-mcp-server",
+          "Listing Product",
+          "3,314",
+          "97",
+          "4",
+          "1,764",
+          "600",
+          "597",
+          "$1.6K",
+          "2",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "3",
+          "LinkedIn MCP Server https://mcpservers.org/servers/felipfr/linkedin-mcpserver",
+          "Listing",
+          "811",
+          "73",
+          "0",
+          "7",
+          "6",
+          "245",
+          "$648",
+          "2",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "3 Sitelinks"
+        ],
+        [
+          "",
+          "",
+          "1 Bottom ad"
+        ],
+        [
+          "",
+          "6",
+          "The LinkedIn MCP Server, Explained (2026) https://www.firsttouch.com/blog/linkedin-mcp-server",
+          "Article",
+          "3,303",
+          "37",
+          "4",
+          "2",
+          "1",
+          "104",
+          "$282",
+          "1",
+          "linkedin mcp",
+          "1.8K"
+        ],
+        [
+          "",
+          "8",
+          "People also ask"
+        ],
+        [
+          "",
+          "",
+          "Show 5 more results"
+        ]
+      ],
+      "signedOut": false,
+      "target": ""
+    }
   }
 ]

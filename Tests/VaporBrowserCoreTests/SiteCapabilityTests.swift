@@ -459,6 +459,99 @@ final class SiteCapabilityTests: XCTestCase {
 
     // MARK: - 3. ViewerSubjectParity & Signed-Out Handoff
 
+    func testSignedOutProbeMustHoldAfterThePageSettlesBeforeHandoff() async throws {
+        let workspace = try makeTemporaryWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+
+        let capId = try CapabilityId(validating: "ahrefs.keywords.settle@1")
+        let pkg = try CapabilityPackage(
+            manifest: CapabilityManifest(
+                id: capId,
+                summary: "Read a keyword overview.",
+                allowedOrigins: ["https://app.ahrefs.com"],
+                entryPathTemplate: "/keywords-explorer",
+                safety: .read,
+                subjectProbe: SubjectProbeSpec(
+                    signedOutSelector: "input[type='password'], a[href*='user/login']",
+                    signedOutOrigins: ["https://auth.ahrefs.com"]
+                ),
+                rung0ToolName: "ahrefs.overview",
+                rung2DomExtractorJS: "return { rows: [] };"
+            ),
+            moduleSource: "export function transform(i) { return { ok: true, inspectedCount: 1, output: i.payload }; }",
+            fixtures: [
+                CapabilityFixture(name: "f", mode: "project_dom", rawPayload: .object([:]), expectedOutput: .object([:])),
+            ],
+            source: .builtIn
+        )
+        let store = SiteCapabilityStore(
+            capabilitiesRootURL: workspace.appendingPathComponent("caps"),
+            historyStore: BrowserHistoryStore(databaseURL: workspace.appendingPathComponent("history.sqlite")),
+            builtInPackages: [pkg],
+            pacing: .testing,
+            transformEvaluator: { _, env in
+                .object(["ok": .bool(true), "inspectedCount": .int(1), "output": env["payload"] ?? .null])
+            }
+        )
+        let signedIn = ViewerSubjectSnapshot(
+            origin: "https://app.ahrefs.com", url: "https://app.ahrefs.com/keywords-explorer",
+            signedOut: false, subject: nil, handle: nil
+        )
+        let loginForm = ViewerSubjectSnapshot(
+            origin: "https://app.ahrefs.com", url: "https://app.ahrefs.com/user/login",
+            signedOut: true, subject: nil, handle: nil
+        )
+        let authHop = ViewerSubjectSnapshot(
+            origin: "https://auth.ahrefs.com", url: "https://auth.ahrefs.com/session",
+            signedOut: false, subject: nil, handle: nil
+        )
+        let driver = SimulatedCapabilityHostDriver(snapshot: signedIn)
+        await driver.configureReadFaults(
+            webMcpOutcome: .value(.object(["rows": .array([])])),
+            networkTapExchanges: [],
+            warmFetchResponse: WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}"),
+            uiMacroSlice: .object([:])
+        )
+
+        // A signed-in page is probed once.
+        let direct = try await store.run(
+            request: CapabilityRunRequest(key: makeDigest("settle-signed-in"), capability: capId, profile: "ahrefs"),
+            driver: driver, nowMs: 100
+        )
+        XCTAssertEqual(direct.state, .ok)
+        var counts = await driver.counters()
+        XCTAssertEqual(counts.probeCalls, 1)
+
+        // A sign-in form or a sign-in origin that clears once the page settles reads normally.
+        for (index, transient) in [loginForm, authHop].enumerated() {
+            await driver.queueSnapshots([transient, signedIn])
+            let receipt = try await store.run(
+                request: CapabilityRunRequest(
+                    key: makeDigest("settle-transient-\(index)"), capability: capId, profile: "ahrefs"
+                ),
+                driver: driver, nowMs: 200 + UInt64(index) * 100
+            )
+            XCTAssertEqual(receipt.state, .ok)
+            XCTAssertEqual(receipt.rungUsed, .webMCP)
+            counts = await driver.counters()
+            XCTAssertEqual(counts.probeCalls, 3 + index * 2)
+            XCTAssertEqual(counts.handoffCalls, 0)
+        }
+
+        // A sign-in form that stays after the page settles still asks the person to sign in.
+        await driver.setSnapshot(loginForm)
+        let signedOut = try await store.run(
+            request: CapabilityRunRequest(key: makeDigest("settle-signed-out"), capability: capId, profile: "ahrefs"),
+            driver: driver, nowMs: 500
+        )
+        XCTAssertEqual(signedOut.state, .handoffRequired)
+        XCTAssertEqual(signedOut.reason, "signed_out")
+        counts = await driver.counters()
+        XCTAssertEqual(counts.probeCalls, 7)
+        XCTAssertEqual(counts.handoffCalls, 1)
+        XCTAssertEqual(counts.webMcpCalls, 3)
+    }
+
     func testViewerSubjectParityFailsClosedOnAccountSwitchAndRequestsHandoffWhenSignedOut() async throws {
         let workspace = try makeTemporaryWorkspace()
         defer { try? FileManager.default.removeItem(at: workspace) }
@@ -6088,6 +6181,7 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         var promptApprovalCalls = 0
         var readbackDomCalls = 0
         var handoffCalls = 0
+        var probeCalls = 0
         var lastWarmFetchOrigin: String?
         var lastWarmFetchCookieMirrors: [Rung1CookieMirror] = []
         var lastTapWaitMs = 0
@@ -6102,6 +6196,8 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
     }
 
     private var currentSnapshot: ViewerSubjectSnapshot
+    /// Snapshots returned by the next probes, in order, before `currentSnapshot`.
+    private var queuedSnapshots: [ViewerSubjectSnapshot] = []
     private var webMcpOutcome: WebMCPOutcome = .nilOutput
     private var networkTapExchanges: [NetworkTapExchange] = []
     private var warmFetchResponse = WarmFetchResponse(status: 200, mimeType: "application/json", body: "{}")
@@ -6123,6 +6219,10 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
 
     func setSnapshot(_ snapshot: ViewerSubjectSnapshot) {
         currentSnapshot = snapshot
+    }
+
+    func queueSnapshots(_ snapshots: [ViewerSubjectSnapshot]) {
+        queuedSnapshots = snapshots
     }
 
     func setPromptApproval(_ approved: Bool) {
@@ -6194,7 +6294,9 @@ actor SimulatedCapabilityHostDriver: SiteCapabilityHostDriver {
         expectedOrigin: String,
         probe: SubjectProbeSpec?
     ) async throws -> ViewerSubjectSnapshot {
-        currentSnapshot
+        stats.probeCalls += 1
+        if !queuedSnapshots.isEmpty { return queuedSnapshots.removeFirst() }
+        return currentSnapshot
     }
 
     func tryWebMCP(

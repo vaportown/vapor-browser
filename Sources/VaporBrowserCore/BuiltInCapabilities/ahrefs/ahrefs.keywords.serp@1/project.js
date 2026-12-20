@@ -439,6 +439,8 @@ const CFG = {
   row(row) {
     if (!row || typeof row !== "object" || !Array.isArray(row.content) || typeof row.content[0] !== "string") return null;
     const kind = row.content[0];
+    // Ad blocks above and below the results carry position 0 and no organic rank.
+    if (kind === "paids") return { skip: true };
     const body = row.content[1] && typeof row.content[1] === "object" ? row.content[1] : {};
     const position = intOrNull(row.pos);
     if (position === null || position < 1) return null;
@@ -486,6 +488,8 @@ const CFG = {
   domRow(get, params, href, cells, rowHrefs) {
     // Rows start with edge cells and the position; SERP features have only position and label.
     const posIndex = cells.slice(0, 3).findIndex((c) => /^\d{1,3}$/.test(c));
+    // Ad blocks and sitelink toggles ("2 Top ads", "3 Sitelinks") have no position.
+    if (posIndex < 0 && cells.some((c) => /^\d+ (top ads?|bottom ads?|ads?|sitelinks?)$/i.test(c))) return { skip: true };
     if (posIndex < 0 || posIndex + 1 >= cells.length) return null;
     const position = Number(cells[posIndex]);
     const cell = cells[posIndex + 1] || "";

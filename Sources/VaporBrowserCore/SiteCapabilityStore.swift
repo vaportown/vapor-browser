@@ -679,7 +679,8 @@ public actor SiteCapabilityStore {
                     )
                 }
             ) { tabId in
-                let snapshot = try await driver.probeSubject(
+                let snapshot = try await settledSubject(
+                    driver: driver,
                     tabId: tabId,
                     expectedOrigin: primaryOrigin,
                     probe: manifest.subjectProbe
@@ -1155,7 +1156,8 @@ public actor SiteCapabilityStore {
             origin: primaryOrigin,
             entryPath: entryPath
         ) { tabId in
-            let snapshot = try await driver.probeSubject(
+            let snapshot = try await settledSubject(
+                driver: driver,
                 tabId: tabId,
                 expectedOrigin: primaryOrigin,
                 probe: manifest.subjectProbe
@@ -2249,6 +2251,25 @@ public actor SiteCapabilityStore {
     }
 
     private struct InterruptedDispatch: Error {}
+
+    /// Probes the viewer before a read or a write preparation hands the tab to the person.
+    /// A single-page app can show a sign-in form or redirect through a sign-in origin for a
+    /// moment while it loads. A sign-in handoff also pauses reads on the site, so a page that looks
+    /// signed out gets one settle interval and a second probe, and only that probe decides.
+    private func settledSubject(
+        driver: any SiteCapabilityHostDriver,
+        tabId: String,
+        expectedOrigin: String,
+        probe: SubjectProbeSpec?
+    ) async throws -> ViewerSubjectSnapshot {
+        let first = try await driver.probeSubject(tabId: tabId, expectedOrigin: expectedOrigin, probe: probe)
+        let onSignedOutOrigin = probe?.signedOutOrigins.contains(Self.normalizedOriginOrRaw(first.origin)) == true
+        guard first.signedOut || onSignedOutOrigin else { return first }
+        let delay = pacing.signedOutSettleMs
+        if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+        try Task.checkCancellation()
+        return try await driver.probeSubject(tabId: tabId, expectedOrigin: expectedOrigin, probe: probe)
+    }
 
     private func withAcquiredTab(
         permit: CapabilityPermit,
