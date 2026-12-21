@@ -4,8 +4,11 @@
 
 """Write the site action tables in README.md and docs/site-actions.md from the bundled packages.
 
-Run with no arguments to rewrite both files. Run with --check to fail when either file
-differs from the packages, so the tables cannot drift from catalog.json.
+It also writes the MCP bundle's description, which the Official MCP Registry lists and other
+directories copy, with the same site count.
+
+Run with no arguments to rewrite these files. Run with --check to fail when any of them
+differs from the packages, so the tables and the site count cannot drift from catalog.json.
 """
 
 import json
@@ -17,6 +20,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGES = ROOT / "Sources" / "VaporBrowserCore" / "BuiltInCapabilities"
 README = ROOT / "README.md"
 CATALOG_DOC = ROOT / "docs" / "site-actions.md"
+MCPB_MANIFEST = ROOT / "mcpb" / "bundle" / "manifest.json"
+MCPB_README = ROOT / "mcpb" / "bundle" / "README.md"
+# The registry's server.json schema (2025-12-11) caps description at 100 characters.
+REGISTRY_DESCRIPTION_MAX = 100
 
 # Display order, name, and mark file for each package prefix.
 SITES = [
@@ -134,10 +141,28 @@ def catalog_tables(actions):
     return "\n".join(out).rstrip()
 
 
+def listing_description():
+    text = f"A separate WebKit browser for coding agents on your Mac, with built-in actions for {len(SITES)} sites."
+    if len(text) > REGISTRY_DESCRIPTION_MAX:
+        sys.exit(f"site-actions-doc: the MCP bundle description exceeds {REGISTRY_DESCRIPTION_MAX} characters")
+    return text
+
+
+def manifest_with_description(text, description, path):
+    try:
+        manifest = json.loads(text)
+    except json.JSONDecodeError as error:
+        sys.exit(f"site-actions-doc: {path.relative_to(ROOT)} is not valid JSON: {error}")
+    if not isinstance(manifest, dict):
+        sys.exit(f"site-actions-doc: {path.relative_to(ROOT)} must hold a JSON object")
+    manifest["description"] = description
+    return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+
+
 def replace(text, tag, body, path):
     start, end = f"<!-- {tag}:start -->", f"<!-- {tag}:end -->"
     if text.count(start) != 1 or text.count(end) != 1:
-        sys.exit(f"site-actions-doc: {path.name} needs one {start} and one {end}")
+        sys.exit(f"site-actions-doc: {path.relative_to(ROOT)} needs one {start} and one {end}")
     head, rest = text.split(start, 1)
     _, tail = rest.split(end, 1)
     return f"{head}{start}\n{body}\n{end}{tail}"
@@ -148,20 +173,28 @@ def main():
         sys.exit("usage: site-actions-doc.py [--check]")
     check = sys.argv[1:] == ["--check"]
     actions = load()
+    description = listing_description()
     stale = []
-    for path, tag, body in (
-        (README, "site-actions", readme_table(actions)),
-        (CATALOG_DOC, "site-actions-catalog", catalog_tables(actions)),
+    for path, rewrite in (
+        (README, lambda text, path: replace(text, "site-actions", readme_table(actions), path)),
+        (CATALOG_DOC, lambda text, path: replace(text, "site-actions-catalog", catalog_tables(actions), path)),
+        (MCPB_README, lambda text, path: replace(text, "listing-description", description, path)),
+        (MCPB_MANIFEST, lambda text, path: manifest_with_description(text, description, path)),
     ):
         text = path.read_text(encoding="utf-8")
-        updated = replace(text, tag, body, path)
+        updated = rewrite(text, path)
         if updated != text:
             if check:
-                stale.append(str(path.relative_to(ROOT)))
+                stale.append(path)
             else:
                 path.write_text(updated, encoding="utf-8")
     if stale:
-        sys.exit("site-actions-doc: run python3 scripts/site-actions-doc.py to update " + ", ".join(stale))
+        message = "site-actions-doc: run python3 scripts/site-actions-doc.py to update "
+        message += ", ".join(str(path.relative_to(ROOT)) for path in stale)
+        if MCPB_MANIFEST in stale or MCPB_README in stale:
+            # Running the script restores the generated sentence, so say where to change it.
+            message += ". To change the bundle description, edit listing_description() in this script."
+        sys.exit(message)
 
 
 if __name__ == "__main__":

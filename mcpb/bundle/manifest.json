@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "vapor-browser",
   "display_name": "Vapor Browser",
-  "description": "Isolated macOS WebKit profiles for coding agents with epoch DOM safety and human 2FA handoff.",
+  "description": "A separate WebKit browser for coding agents on your Mac, with built-in actions for 13 sites.",
   "author": {
     "name": "Vapor",
     "url": "https://vapor.town"

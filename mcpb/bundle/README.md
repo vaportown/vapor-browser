@@ -1,6 +1,8 @@
 # Vapor Browser MCP bundle
 
-Isolated macOS WebKit profiles for coding agents with epoch DOM safety and human 2FA handoff.
+<!-- listing-description:start -->
+A separate WebKit browser for coding agents on your Mac, with built-in actions for 13 sites.
+<!-- listing-description:end -->
 
 This bundle connects an MCP client, such as Claude Desktop, to the signed `VaporBrowser.app` installation already on your Mac. It contains a small launcher that verifies the bundle identifier, minimum version, and Developer ID signature before starting `vapor-browser mcp`.
 
