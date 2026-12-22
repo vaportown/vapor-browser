@@ -25,7 +25,7 @@
   ·
   <a href="#faq">FAQ</a>
   ·
-  <a href="https://vapor.town/docs/vapor-browser">Docs</a>
+  <a href="docs/site-guides.md">Site guides</a>
   ·
   <a href="https://vapor.town/browser">vapor.town/browser</a>
 </p>
@@ -34,7 +34,7 @@
   <img alt="Vapor Browser window on a two-step verification page with a footer prompting you to enter the code and return control." src="docs/images/handoff-two-factor.png" width="860" />
 </p>
 
-Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and available standalone for any agent that runs shell commands or speaks MCP.
+Vapor Browser installs on its own and works with any agent that runs shell commands or speaks MCP. The last release of [Vapor for Mac](https://github.com/vaportown/vapor-mac), which is paused, also includes a copy.
 
 ## How it works
 
@@ -222,10 +222,6 @@ vapor-browser article "$document_id" --save
 ```
 
 The first article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
-
-With a compatible Vapor host and CLI, opening a persistent tab pins Browser in the session panel. When Vapor confirms an active Mission pass, the tab goes in that Mission's panel.
-
-Adding `--save` creates a separate entry in Links for the person to review and keep. If the receipt shows `pinned: false`, open Links to find that entry.
 
 ## Teach a demonstrated workflow
 
@@ -508,14 +504,11 @@ The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `va
 
 ## Vapor suite
 
-- **[vapor.town](https://vapor.town)** lists the apps and their documentation.
-- **[Vapor](https://github.com/vaportown/vapor)** switches subscriptions when a session reaches a quota limit.
-- **[Vapor for Mac](https://github.com/vaportown/vapor-mac)** opens your sessions from the menu bar (`⌘⇧V`) or the session window (`⌘O`).
+- **[vapor.town](https://vapor.town)** is the home of Vapor and Vapor Browser.
+- **[Vapor](https://github.com/vaportown/vapor)** is one terminal screen in Rex for Claude Code, Codex, and Antigravity. It is free and source-available.
 - **[Vapor Trail](https://github.com/vaportown/vapor-trail)** prices local coding transcripts in cents and forecasts when you’ll reach your quota.
-- **[Reset claiming](https://vapor.town/docs/reset-claiming)** covers Codex and Claude reset offers.
 - **[Vapor Diagrams](https://github.com/vaportown/vapor-diagrams)** renders both themes of the diagram below from the [Vapor Browser entry in the catalog](https://github.com/vaportown/vapor-diagrams/blob/main/src/catalog.ts).
 - **[Vapor Music](https://github.com/vaportown/vapor-music)** plays a score encoded in a URL.
-- **[Vapor Forum](https://github.com/vaportown/vapor-forum)** keeps project threads, questions, and decisions together.
 
 <a id="verification--architecture"></a>
 ## Verification & architecture
@@ -553,7 +546,7 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 - [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md): multi-site capability package scaling, network capture compiler, and cross-platform engine design for macOS, Linux, and Windows.
 - [`docs/remote-view-qualification.md`](docs/remote-view-qualification.md): WebKit snapshot capture measurements and H.264 frame budgets on GitHub hosted macOS runners.
 - [`docs/diagrams/README.md`](docs/diagrams/README.md): instructions to regenerate light and dark architecture SVGs via `vapor-diagrams`.
-- [vapor.town/docs/vapor-browser](https://vapor.town/docs/vapor-browser): full guide for profiles, passkeys, handoffs, and remote access.
+- [`docs/site-guides.md`](docs/site-guides.md): first commands for each Direct mode site, and when the site's own API serves you better.
 
 ## FAQ
 

@@ -8,7 +8,7 @@ This bundle connects an MCP client, such as Claude Desktop, to the signed `Vapor
 
 ## Before you install
 
-Install [Vapor Browser](https://vapor.town/browser) `0.7.1` or newer in `/Applications` or `~/Applications` on macOS 14 or newer. See the [CLI and MCP guide](https://vapor.town/docs/vapor-browser-cli-and-mcp) for profile setup and workflows.
+Install [Vapor Browser](https://vapor.town/browser) `0.7.1` or newer in `/Applications` or `~/Applications` on macOS 14 or newer. See the [CLI and MCP guide](https://github.com/vaportown/vapor-browser#readme) for profile setup and workflows.
 
 ## License
 

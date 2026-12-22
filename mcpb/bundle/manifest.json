@@ -12,7 +12,7 @@
     "url": "https://github.com/vaportown/vapor-browser"
   },
   "homepage": "https://vapor.town/browser",
-  "documentation": "https://vapor.town/docs/vapor-browser-cli-and-mcp",
+  "documentation": "https://github.com/vaportown/vapor-browser#readme",
   "server": {
     "type": "node",
     "entry_point": "server/index.mjs",

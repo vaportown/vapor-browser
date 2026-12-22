@@ -5,7 +5,7 @@ Vapor Browser works on any site through the page itself. On the sites below, Dir
 - **Read** actions open the page, collect items from the site's own responses or the rendered page, and return JSON. They never post, like, follow, or send. Opening some pages leaves a trace, listed in [What the site sees](#what-the-site-sees).
 - **Write, confirmed** actions run in two steps. `op prepare` checks the signed-in user and the target and returns a plan. `op confirm <planId>` shows the plan in the Browser window. After the person approves it, Browser checks the signed-in user and the site again before it writes. Some packages, such as the Instagram and Threads writes, also recheck the target before each click. Browser then reads the result back as `applied`, `absent`, or `unknown`. It never retries a write on its own.
 
-Read [how site actions work](site-capabilities-and-platforms.md) for read paths, rate limits, health reports, and local repairs.
+Read [how site actions work](site-capabilities-and-platforms.md) for read paths, rate limits, health reports, and local repairs. The [site guides](site-guides.md) give each site's first commands and say when its own API serves you better.
 
 ## Before you start
 
