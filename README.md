@@ -206,22 +206,23 @@ vapor-browser show --hide                  # hide every agent window
 | Video playing | Shows the window without taking keyboard focus and bounces the Dock icon |
 | Otherwise | Brings the window forward on the screen with the pointer, sized to fit |
 
-When vapord runs on this Mac, Browser asks it for a turn first, so the window waits while another agent has the person's attention. vapord applies the same presence rules, and Browser shows the window the way vapord answers. Without vapord, Browser reads presence itself.
+Browser reads presence itself. If Vapor 0.7.77 or a later 0.7 release runs on this Mac, Browser asks its daemon, vapord, for a turn first. vapord applies the same rules, and the window also waits while another agent has the person's attention.
 
 Click the bounced Dock icon to bring that window forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
 
-## Save an article to Links
+## Read an article as Markdown
 
-Open an article from a local Vapor session and copy its `documentId` from `context`. Check the tab and page before saving.
+In a Vapor session on this Mac, open the article and copy its `documentId` from `context`. Check the tab and page before you read it.
 
 ```sh
 vapor-browser context
 document_id='<documentId from context>'
 vapor-browser article "$document_id"
-vapor-browser article "$document_id" --save
 ```
 
-The first article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
+The command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
+
+`--save` adds the article to Links in Vapor 0.7. Vapor 0.8 has no Links, so the option fails there.
 
 ## Teach a demonstrated workflow
 
@@ -237,9 +238,23 @@ Select **Start teaching** in the native window and demonstrate up to 32 clicks a
 
 `teach` also writes an editable `transform.js` module that maps named string inputs to the demonstrated steps inside an isolated QuickJS worker. The worker enforces CPU, heap, and output caps with zero network or browser APIs. During `run`, you review and approve text fills in the native window and perform clicks on the visible control. If an invocation is interrupted, `run` returns `needsReview` so you can verify the page state before resuming at the first unverified step. All three commands are exposed over MCP as `browser_teach`, `browser_capabilities`, and `browser_run`.
 
-## Read tables from a Mission
+## Read tables
 
-Collect matching IDs and integer amounts across up to eight linked, open tabs in a named profile. The `browser_read` MCP tool and `vapor-browser read --json` accept the same pinned `table.sum@1` request. A receipt key retrieves the original result after a restart. [Mission command and invoice example](https://github.com/vaportown/vapor/blob/main/docs/browser-missions.md)
+Collect matching IDs and integer amounts across up to eight linked, open tabs in a named profile. This example adds up the October rows of an invoice table that has loaded in its tab. It takes the `sessionId` that `open` printed, and uses `jq` to write the request:
+
+```sh
+request=$(jq -n --arg key "$(openssl rand -hex 32)" --arg session '<sessionId from open>' '{
+  key: $key,
+  request: {
+    function: "table.sum@1", profile: "billing", origin: "https://billing.example",
+    pages: [{session: $session, path: "/invoices"}],
+    columns: {id: "Invoice", filter: "Month", amount: "Cents"}, equals: "2026-10"
+  }
+}')
+vapor-browser read --json "$request"
+```
+
+The answer lists the matching IDs and amounts with their total. If the invoices span several pages, open each one in its own tab and list them in the order of their `rel="next"` links. Amounts must be whole numbers, such as cents. The same key returns the original result after a restart, so use a new key for each new reading. The `browser_read` MCP tool accepts the same request.
 
 ## Direct mode
 

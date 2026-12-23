@@ -75,7 +75,7 @@ vapor-browser op prepare bluesky.post.create@1 --profile bluesky --params '{"tex
 
 Bluesky's AT Protocol API is open, and an app password lets a script act as you. Choose it for a bot or a feed generator. Choose Vapor Browser when you want the same review step and the same commands across Bluesky and other sites.
 
-[Bluesky API documentation](https://docs.bsky.app/)
+[Bluesky API documentation](https://bsky.network/docs/bluesky-api/)
 
 ## Reddit
 
@@ -85,9 +85,9 @@ vapor-browser op run reddit.feed.read@1 --profile reddit --params '{"subreddit":
 vapor-browser op prepare reddit.comment.create@1 --profile reddit --params '{"subreddit":"rust","postId":"abc123","text":"This fixed it for me, thanks."}'
 ```
 
-Reddit asks developers to request access and wait for approval before an app reads Reddit data. Vapor Browser reads the pages you can already see when signed in, and asks you before it posts, comments, or votes.
+Reddit stopped taking new requests for its public Data API on October 31, 2026, and plans to end public access in March 2027. Apps move to its Developer Platform or need a written agreement. Vapor Browser reads the pages you can already see when signed in, and asks you before it posts, comments, or votes.
 
-[Reddit Responsible Builder Policy](https://www.reddit.com/r/redditdev/comments/1oug31u/introducing_the_responsible_builder_policy_new/)
+[Reddit's post about moving Data API apps](https://www.reddit.com/r/redditdev/comments/1wubcvf/moving_data_api_apps_to_the_developer_platform/)
 
 ## Hacker News
 
