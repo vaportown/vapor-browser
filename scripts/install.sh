@@ -16,7 +16,8 @@ usage() {
     cat <<'EOF'
 Usage: install.sh [options]
 
-Install VaporBrowser.app into <app-dir> and symlink the CLI into <prefix>.
+Install VaporBrowser.app into <app-dir> and put both vapor-browser and
+vapor-browser-mcp in <prefix>. Run vapor-browser-mcp without arguments for stdio MCP.
 When piped via `curl ... | sh` (or when --from-release / --version is passed),
 downloads the prebuilt signed macOS release from GitHub Releases and verifies
 its SHA-256 checksum. When run from a local checkout without --from-release,
@@ -24,7 +25,7 @@ builds VaporBrowser.app from source.
 
 Options:
   --app-dir <dir>     App bundle directory (default: ~/Applications or $APP_DIR)
-  --prefix <dir>      CLI symlink directory (default: ~/.local/bin or $INSTALL_DIR)
+  --prefix <dir>      CLI and MCP launcher directory (default: ~/.local/bin or $INSTALL_DIR)
   --vapor-plugin      Also install ~/.config/vapor/plugins/browser/plugin.toml
   --no-agent-rules    Skip installing global agent rules and SKILL.md (Claude Code, Codex, and Antigravity)
   --from-release      Download prebuilt release from GitHub Releases instead of building
@@ -190,12 +191,35 @@ INSTALL_DIR="$(CDPATH= cd -- "$INSTALL_DIR" && pwd)"
 APP_DEST="${APP_DIR%/}/VaporBrowser.app"
 APP_BIN="${APP_DEST}/Contents/MacOS/vapor-browser"
 
+# ln -sfn would put a link inside a directory, leaving the launcher without a CLI.
+if [ -d "${INSTALL_DIR}/vapor-browser" ] && [ ! -L "${INSTALL_DIR}/vapor-browser" ]; then
+    echo "error: ${INSTALL_DIR}/vapor-browser is a directory. Choose a different --prefix." >&2
+    exit 1
+fi
+
+# Keep the launcher outside the signed bundle so it also works with pinned releases.
+MCP_BIN="${INSTALL_DIR}/vapor-browser-mcp"
+cat > "$STAGE_DIR/vapor-browser-mcp" <<'EOF'
+#!/bin/sh
+exec "${0%/*}/vapor-browser" mcp "$@"
+EOF
+
+if [ -e "$MCP_BIN" ] || [ -L "$MCP_BIN" ]; then
+    if [ -L "$MCP_BIN" ] || [ ! -f "$MCP_BIN" ] || ! cmp -s "$STAGE_DIR/vapor-browser-mcp" "$MCP_BIN"; then
+        echo "error: $MCP_BIN is in use. Choose a different directory with --prefix." >&2
+        exit 1
+    fi
+fi
+
 rm -rf "$APP_DEST"
 ditto "$APP_SRC" "$APP_DEST"
 echo "==> Installed $APP_DEST"
 
 ln -sfn "$APP_BIN" "${INSTALL_DIR}/vapor-browser"
 echo "==> Symlinked ${INSTALL_DIR}/vapor-browser -> $APP_BIN"
+
+install -m 755 "$STAGE_DIR/vapor-browser-mcp" "$MCP_BIN"
+echo "==> Installed $MCP_BIN"
 
 if [ "$INSTALL_AGENT_RULES" = "true" ]; then
     echo "==> Installing global agent rules and SKILL.md (Claude Code, Codex, and Antigravity)..."

@@ -19,9 +19,9 @@
   },
   "browser.install": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "At c83357f with bundle-app.sh blob 05bffbc, traced both installer paths, --version, and the directory overrides. In a temporary home, verified the 0.10.3 archive digest, signature, stapled ticket, arm64 binary, town.vapor.browser identifier, default link, and embedded skill. An interruption and a bad digest left both destinations empty. The ad hoc source bundle kept its identifier and executable and declared the local network service and purpose.",
-    "fingerprint": "d841962aae0ad7b5f07f1da280098e1b0f8c32e8a0033cf82dff46202c204b8a"
+    "date": "2026-12-23",
+    "evidence": "Installer blob 000038d4caf0 on aea1dc5. In temporary homes, verified the 0.13.31 digest, Developer ID signature, notarization, town.vapor.browser identifier, arm64 executable, CLI link, and embedded skill. Ran the pinned installer with default and custom paths and installed a local source build. With each install, vapor-browser-mcp took zero arguments and matched vapor-browser mcp on initialize, all 33 tools, and ping against a private daemon. A bad digest, an interrupted download, and conflicting paths left the prior app and CLI in place.",
+    "fingerprint": "b1870460dd3005965c423efadda9d15574be6c45319ac4f50ff1e4ccc69716e6"
   },
   "browser.journeys": {
     "assessment": "supported",
