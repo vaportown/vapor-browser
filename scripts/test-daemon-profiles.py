@@ -2,7 +2,8 @@
 # Copyright 2026 XTE Industries LLC
 # SPDX-License-Identifier: FSL-1.1-MIT
 
-"""Start a private daemon and list profiles before any tab exists; it must stay up."""
+"""Check profiles and the installed MCP launcher against a private daemon with no tabs."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,66 @@ base = f"http://127.0.0.1:{port}"
 def get(path):
     with urllib.request.urlopen(f"{base}{path}", timeout=10) as response:
         return response.status, json.loads(response.read())
+
+
+def check_mcp_launcher(home):
+    # Serve a pinned archive from disk. The bundle points to the same build as the private daemon.
+    bundle = home / "VaporBrowser.app"
+    executable = bundle / "Contents/MacOS/vapor-browser"
+    executable.parent.mkdir(parents=True)
+    executable.symlink_to(binary)
+    archive = home / "VaporBrowser-1.2.3-macos.zip"
+    subprocess.run(["ditto", "-ck", "--keepParent", bundle, archive], check=True)
+    (home / "SHA256SUMS").write_text(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
+    curl = home / "curl"
+    curl.write_text('#!/bin/sh\ncp "$HOME/${2##*/}" "$4"\n')
+    curl.chmod(0o755)
+
+    prefix = home / "custom prefix"
+    env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
+           "PATH": f"{home}:{prefix}:/usr/bin:/bin", "VAPOR_BROWSER_URL": base,
+           "VAPOR_TELEMETRY_DISABLED": "1", "VAPOR_DISABLE_UPDATES": "1"}
+    install = ["sh", Path(__file__).with_name("install.sh").resolve(),
+               "--version", "1.2.3", "--prefix", prefix, "--no-agent-rules"]
+    subprocess.run(install, env=env, cwd=home, check=True, capture_output=True, timeout=15)
+    launcher = prefix / "vapor-browser-mcp"
+    assert os.access(launcher, os.X_OK), launcher
+    # A different installation earlier on PATH must not take the connection.
+    (home / "vapor-browser").symlink_to("/usr/bin/false")
+    request = {"jsonrpc": "2.0", "method": "initialize", "id": 1,
+               "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                          "clientInfo": {"name": "fixture", "version": "1"}}}
+    # spec[verify identity.local.not-needed]
+    result = subprocess.run(["vapor-browser-mcp"], env=env, cwd=home, check=True, timeout=15,
+                            input=json.dumps(request) + "\n", capture_output=True, text=True)
+    reply = json.loads(result.stdout)
+    assert reply["id"] == 1 and reply["result"]["serverInfo"]["name"] == "vapor-browser", reply
+
+    subprocess.run(install, env=env, cwd=home, check=True, capture_output=True, timeout=15)
+    marker = home / "Applications/VaporBrowser.app/keep"
+    marker.touch()
+
+    def check_conflict(path):
+        conflict = subprocess.run(install, env=env, cwd=home, timeout=15, capture_output=True, text=True)
+        assert conflict.returncode != 0 and str(path) in conflict.stderr, conflict
+        assert marker.exists(), "conflict replaced the installed app"
+
+    launcher.unlink()
+    launcher.write_text("private command")
+    check_conflict(launcher)
+    assert launcher.read_text() == "private command"
+    launcher.unlink()
+    launcher.symlink_to(curl)
+    before = curl.read_bytes()
+    check_conflict(launcher)
+    assert launcher.is_symlink() and curl.read_bytes() == before
+
+    launcher.unlink()
+    cli = prefix / "vapor-browser"
+    cli.unlink()
+    cli.mkdir()
+    check_conflict(cli)
+    assert not any(cli.iterdir())
 
 
 with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
@@ -63,11 +124,12 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
         invalid = cli("passkeys", "delete", "work", "not+base64url")
         assert invalid.returncode == 1 and "credential ID" in invalid.stderr, invalid
 
+        check_mcp_launcher(Path(home).resolve())
         time.sleep(1)
         assert daemon.poll() is None, f"daemon crashed after /profiles ({daemon.returncode})"
         status, health = get("/health")
         assert status == 200 and health["status"] == "ok", health
-        print("PASS: a fresh daemon lists profiles with zero tabs open and stays up")
+        print("PASS: a fresh daemon lists profiles, initializes MCP through the launcher, and stays up")
     finally:
         daemon.terminate()
         try:

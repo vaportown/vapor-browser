@@ -2566,6 +2566,19 @@
         "browser.install"
       ]
     },
+    "install.mcp-command": {
+      "path": "scripts/install.sh",
+      "before": "exec \"${0%/*}/vapor-browser\" mcp \"$@\"",
+      "after": "exec \"${0%/*}/vapor-browser\" \"$@\"",
+      "expect": ["browser.install"]
+    },
+    "docs.mcp-launcher": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "use `vapor-browser-mcp` with no arguments",
+      "after": "use `vapor-browser-mcp` with an argument",
+      "expect": ["browser.install"]
+    },
     "install.bundle-id": {
       "path": "scripts/bundle-app.sh",
       "before": "<string>town.vapor.browser</string>",
