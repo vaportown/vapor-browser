@@ -955,7 +955,7 @@
     },
     "browser.install": {
       "maxAgeDays": 365,
-      "statement": "The installer checks the release archive against SHA256SUMS or builds from a local checkout. By default it puts VaporBrowser.app in ~/Applications and links ~/.local/bin/vapor-browser to the executable in the town.vapor.browser bundle.",
+      "statement": "The installer checks the release archive against SHA256SUMS or builds from a local checkout. By default it puts VaporBrowser.app in ~/Applications and links ~/.local/bin/vapor-browser to the executable in the town.vapor.browser bundle. The vapor-browser-mcp launcher runs that adjacent CLI with the mcp subcommand.",
       "sources": [
         {
           "path": "scripts/install.sh",
@@ -992,6 +992,10 @@
         {
           "path": "scripts/install.sh",
           "range": {"start": "APP_DIR=\"$(expand_tilde \"$APP_DIR\")\"", "end": "ln -sfn \"$APP_BIN\" \"${INSTALL_DIR}/vapor-browser\""}
+        },
+        {
+          "path": "scripts/install.sh",
+          "line": "install -m 755 \"$STAGE_DIR/vapor-browser-mcp\" \"$MCP_BIN\""
         },
         {
           "path": "scripts/bundle-app.sh",
@@ -1035,6 +1039,11 @@
         },
         {
           "path": "README.md",
+          "quote": "use `vapor-browser-mcp`",
+          "context": "line"
+        },
+        {
+          "path": "README.md",
           "quote": "./scripts/install.sh",
           "context": "line"
         },
@@ -1044,7 +1053,7 @@
           "context": "line"
         }
       ],
-      "review": "Trace both install paths and the version and path overrides. In an empty temporary home, verify the pinned release digest, signature, notarization, bundle identifier, architecture, and executable link. Compare the skill with the embedded copy."
+      "review": "Trace both install paths and the version and path overrides. In an empty temporary home, verify the pinned release digest, signature, notarization, bundle identifier, architecture, and executable link. Start vapor-browser-mcp without arguments and verify an initialize reply from a private daemon. Compare the skill with the embedded copy."
     },
     "browser.service": {
       "maxAgeDays": 365,

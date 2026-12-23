@@ -333,6 +333,8 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 
 Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
 
+If your MCP client accepts only a command, use `vapor-browser-mcp` with no arguments. The [installer](#install) puts the launcher beside `vapor-browser`.
+
 The [Glama MCP directory](https://glama.ai/mcp/servers/vaportown/vapor-browser) lists the server's tools and its quality score.
 
 [![Vapor Browser MCP server on Glama](https://glama.ai/mcp/servers/vaportown/vapor-browser/badges/card.svg)](https://glama.ai/mcp/servers/vaportown/vapor-browser)
