@@ -25,16 +25,14 @@
   ·
   <a href="#faq">FAQ</a>
   ·
-  <a href="https://vapor.town/docs/vapor-browser">Docs</a>
-  ·
-  <a href="https://vapor.town/browser">vapor.town/browser</a>
+  <a href="https://vapor.town/browser">Browser guide</a>
 </p>
 
 <p align="center">
   <img alt="Vapor Browser window on a two-step verification page with a footer prompting you to enter the code and return control." src="docs/images/handoff-two-factor.png" width="860" />
 </p>
 
-Bundled inside [Vapor for Mac](https://github.com/vaportown/vapor-mac) and available standalone for any agent that runs shell commands or speaks MCP.
+Use it on its own with any agent that runs shell commands or speaks MCP. If you run [Vapor](https://github.com/vaportown/vapor), you can open the waiting window from [Needs you](https://vapor.town/docs#answers).
 
 ## How it works
 
@@ -75,7 +73,18 @@ Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so C
 
 ## Install
 
-Install the app and CLI without editing your agents’ settings, or [ask your agent](#ask-your-agent) to check your setup.
+<!-- claim[browser.platform] -->
+On an Apple silicon Mac with macOS 14 or later, install the app and CLI with Homebrew, or [ask your agent](#ask-your-agent) to check your setup.
+
+```sh
+brew install --cask vaportown/tap/vapor-browser
+```
+
+If you use Vapor 0.7, [check which copy is running](#updates) before installing another. Keep the app that owns your open tabs.
+
+### Install without Homebrew
+
+This command leaves your agents’ settings alone.
 
 ```bash
 (setup=$(curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/scripts/install.sh) &&
@@ -115,6 +124,20 @@ Show me the next step for trying a public page.
 
 ## Quickstart
 
+Try a handoff without signing in. Open a public page in a temporary tab and pass its ID to `show`.
+
+<!-- watch[browser.profiles] -->
+```sh
+tab=$(vapor-browser open https://example.com --ephemeral |
+  plutil -extract tabId raw -o - -) &&
+  vapor-browser show "$tab" --wait --message "Check the page"
+```
+
+<!-- watch[browser.profiles] -->
+Look for **Example Domain** on your Mac. Choose **Return to agent** to finish the command and leave the tab open. Press Esc to cancel instead. To close the tab afterward, run `vapor-browser close "$tab"` in the same shell.
+
+### Reuse a sign-in
+
 To start Vapor Browser each time you log in to your Mac, run `vapor-browser service install` before your first `login`. This step is optional. If you already run a daemon manually, stop it before installing the service.
 
 Sign in to a site inside a named profile, then choose **Return to agent**. Replace `https://console.example.com` with your site in both examples. On the default local address, `login` starts the daemon if needed and leaves the sign-in tab open.
@@ -124,11 +147,12 @@ vapor-browser login work https://console.example.com --message "Sign in, then ch
 vapor-browser skill
 ```
 
-Open a second tab in `work` to reuse the sign-in. The macOS `plutil` command reads the new tab’s ID from the JSON that `open` prints.
+Open a second tab in `work` to reuse the sign-in. Check the profile and site at the bottom of the window before typing. Use another profile, such as `staging`, for a second sign-in to the same site.
 
 ```bash
-tab_id=$(vapor-browser open https://console.example.com --profile work | plutil -extract tabId raw -o - -)
-vapor-browser snapshot "$tab_id"
+tab_id=$(vapor-browser open https://console.example.com --profile work |
+  plutil -extract tabId raw -o - -) &&
+  vapor-browser snapshot "$tab_id"
 ```
 
 Choose a control in that snapshot. At the prompt, enter its ref and the snapshot epoch separated by a space, such as `@e7 3`. If the page changes, take another snapshot first.
@@ -510,16 +534,11 @@ vapor-browser telemetry reset     # new install ID
 
 The setting lives in `~/.config/vapor/telemetry.json` and is shared with the `vapor` CLI and Vapor.app, so turning it off in one turns it off in all, including the background service. If that file cannot be read, telemetry stays off until `vapor-browser telemetry enable`. `VAPOR_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1`, and `CI` turn it off for the process that has them, not for the service `launchd` runs; `telemetry disable` and the managed preference `defaults write town.vapor DisableTelemetry -bool true` cover every process. `VAPOR_TELEMETRY_DEBUG=1` prints each event to stderr and sends nothing. Builds from source, forks, and debug builds never send.
 
-## Vapor suite
+## Troubleshoot a handoff
 
-- **[vapor.town](https://vapor.town)** lists the apps and their documentation.
-- **[Vapor](https://github.com/vaportown/vapor)** switches subscriptions when a session reaches a quota limit.
-- **[Vapor for Mac](https://github.com/vaportown/vapor-mac)** opens your sessions from the menu bar (`⌘⇧V`) or the session window (`⌘O`).
-- **[Vapor Trail](https://github.com/vaportown/vapor-trail)** prices local coding transcripts in cents and forecasts when you’ll reach your quota.
-- **[Reset claiming](https://vapor.town/docs/reset-claiming)** covers Codex and Claude reset offers.
-- **[Vapor Diagrams](https://github.com/vaportown/vapor-diagrams)** renders both themes of the diagram below from the [Vapor Browser entry in the catalog](https://github.com/vaportown/vapor-diagrams/blob/main/src/catalog.ts).
-- **[Vapor Music](https://github.com/vaportown/vapor-music)** plays a score encoded in a URL.
-- **[Vapor Forum](https://github.com/vaportown/vapor-forum)** keeps project threads, questions, and decisions together.
+Run `vapor-browser check-updates` to compare the CLI and service versions. When you open a request from a remote Rex pane, look on the Mac running Browser. If the request changed, select the current one in Vapor. A step that asks you to pick an element ends with **Send selection** after you review the element.
+
+If the [public example](#quickstart) fails, [open a Browser issue](https://github.com/vaportown/vapor-browser/issues/new) with both versions, your macOS version, and the step that failed. Leave out private URLs, page contents, cookies, and login details.
 
 <a id="verification--architecture"></a>
 ## Verification & architecture
@@ -557,7 +576,7 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 - [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md): multi-site capability package scaling, network capture compiler, and cross-platform engine design for macOS, Linux, and Windows.
 - [`docs/remote-view-qualification.md`](docs/remote-view-qualification.md): WebKit snapshot capture measurements and H.264 frame budgets on GitHub hosted macOS runners.
 - [`docs/diagrams/README.md`](docs/diagrams/README.md): instructions to regenerate light and dark architecture SVGs via `vapor-diagrams`.
-- [vapor.town/docs/vapor-browser](https://vapor.town/docs/vapor-browser): full guide for profiles, passkeys, handoffs, and remote access.
+- [Try a handoff](https://vapor.town/browser#example) and [choose a profile](https://vapor.town/browser#profile).
 
 ## FAQ
 

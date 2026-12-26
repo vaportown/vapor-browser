@@ -56,14 +56,14 @@
   "browser.platform": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "Package.swift and scripts/bundle-app.sh require macOS 14. Built the checkout with Xcode and confirmed the signed 0.13.31 archive is arm64 with LSMinimumSystemVersion 14.0. Verified the source and release paths in scripts/install.sh.",
-    "fingerprint": "bb3d157e60baa90f21ebcd5574e6767686a43c2b6c6d467dc6570d2db0de4060"
+    "evidence": "Package.swift and scripts/bundle-app.sh at 0dba258 require macOS 14. The signed 0.13.31 archive has an arm64 executable and LSMinimumSystemVersion 14.0. Its SHA-256 matches the Homebrew cask, which installs VaporBrowser.app and links the enclosed CLI. The release script uses the same app.",
+    "fingerprint": "0b086fa7011483a98be902eb662005d22806e68ab1dfe16eb1a1c1264f14a52e"
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.11 build 71 on 9e347eb with presence-aware windows. login opens one persistent tab in the named profile with openTab, sends presentWindow with claim, and polls awaitHandoff with its waitToken in requests of at most 25 seconds without starting the daemon again. scripts/test-login-handoff.py passed against a private fixture host: done and cancelled, a dropped poll, an older daemon that falls back to one showWindow wait, the legacy --url page, and the /mcp suffix, with none sent to the default daemon. The 7 LoginHandoffTests passed. show requires a tab ID; profile stores, UUIDv5 names, and ephemeral stores are unchanged, and test-daemon-profiles passed in a temporary home.",
-    "fingerprint": "bd7e4eb41cc014be4ab7c5c27ea4f2f545fa4ab1c9947419e3f48baaa790a3ab"
+    "date": "2026-12-26",
+    "evidence": "On the signed 0.13.31 release, a private WebKit fixture opened work, padded work, staging, and two ephemeral tabs at one origin. The five tab IDs were distinct. Only the two work tabs shared a page preference. plutil read each ID, and a fresh snapshot ref and epoch clicked the expected button. The private login fixture kept the opened ID through presentation and a dropped poll, return, and cancel. Checked StoreId, WebKitEngine, the CLI and MCP open routes, skill, and both diagrams. StoreIdTests, LoginHandoffTests, and ephemeral ledger tests passed.",
+    "fingerprint": "540b8bbb5335f59c605487b98348db1c4712530ca0a30c91a6cbe33e9c3c791c"
   },
   "browser.review": {
     "assessment": "supported",

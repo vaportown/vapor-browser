@@ -1315,11 +1315,25 @@
         "browser.profiles"
       ]
     },
+    "docs.platform-homebrew": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "On an Apple silicon Mac with macOS 14 or later",
+      "after": "On an Apple silicon Mac with macOS 13 or later",
+      "expect": ["browser.platform"]
+    },
+    "docs.profiles-temporary-tab": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "tab=$(vapor-browser open https://example.com --ephemeral |",
+      "after": "tab=$(vapor-browser open https://example.com --profile work |",
+      "expect": ["browser.profiles"]
+    },
     "docs.profiles-neighbor": {
       "kind": "document",
       "path": "README.md",
-      "before": "renders both themes of the diagram below",
-      "after": "renders the light and dark diagram below",
+      "before": "Run the formal checks and trace validator locally",
+      "after": "Run the formal checks and trace validator on your Mac",
       "expect": []
     },
     "docs.profiles-skill": {

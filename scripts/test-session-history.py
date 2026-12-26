@@ -119,6 +119,75 @@ def daemon(env):
         process.wait(timeout=15)
 
 
+# spec[verify view.browser.profile-isolated+2]
+def check_two_profiles(cli, url, linked):
+    """Two sessions on the same site. Only their own tab follows each session."""
+    other = {**session["other"], "VAPOR_SESSION_ID": "second-wrapper"}
+    second = cli("open", url, "--profile", profile + "-other", **other)["tabId"]
+    first = linked["tabId"]
+    try:
+        def marker(tab, value):
+            # This page belongs to the loopback fixture. Use a harmless page preference.
+            reply = cli.rpc({"eval": {"tabId": tab, "expression":
+                f"localStorage.setItem('flower', '{value}'); localStorage.getItem('flower')"}})
+            assert reply["value"] == value
+
+        marker(first, "rose")
+        marker(second, "violet")
+        assert cli.rpc({"eval": {"tabId": first, "expression": "localStorage.getItem('flower')"}})["value"] == "rose"
+        left, = cli("context", **session["rotation"])
+        right, = cli("context", **other)
+        assert left == linked and right["tabId"] == second and left["link"] != right["link"]
+        cli("context", right["documentId"], reject=True)
+        cli("context", left["documentId"], reject=True, **other)
+        cli.rpc({"focusSessionRequest": {"link": right["link"], "requestId": "a" * 64}}, reject=True)
+        assert cli.rpc({"sessionNeeds": {}}) == []
+    finally:
+        cli("close", second, **other)
+    assert cli("context", **other) == []
+    assert cli("context") == [linked]
+    print("PASS: two profiles on one site, separate session destinations, and return after close", flush=True)
+
+
+# spec[verify view.browser.expand]
+def check_two_requests(cli, url, primary, link, digest):
+    """On the disposable UI runner, replace one handoff while the other waits."""
+    other = {**session["other"], "VAPOR_SESSION_ID": "second-wrapper"}
+    tab = cli("open", url, "--profile", profile + "-other", **other)["tabId"]
+    other_link, = [row["link"] for row in cli("context", **other) if row["tabId"] == tab]
+
+    def focus(owner, request, reject=False):
+        result = cli.rpc({"focusSessionRequest": {"link": owner, "requestId": request}}, reject=reject)
+        if not reject:
+            assert result is True
+
+    def request(message):
+        handoff = cli("handoff", "request", tab, "--message", message, **other)
+        rows = cli.rpc({"sessionNeeds": {}})
+        assert len(rows) == 2
+        active, = [row for row in rows if row["link"] == other_link]
+        return handoff["id"], active["requestId"]
+
+    try:
+        first, old = request("Check the second garden")
+        focus(link, old, reject=True)
+        focus(other_link, digest, reject=True)
+        focus(other_link, old)
+        cli("show", tab, "--hide", **other)
+        eventually(lambda: cli("handoff", "status", first, **other), lambda r: r["status"] == "cancelled")
+        _, current = request("Check the second garden again")
+        assert old != current
+        focus(other_link, old, reject=True)
+        focus(other_link, current)
+        focus(link, digest)
+        assert cli("handoff", "status", primary)["status"] == "needsYou"
+    finally:
+        cli("show", tab, "--hide", **other)
+        cli("close", tab, **other)
+    eventually(lambda: cli.rpc({"sessionNeeds": {}}), lambda rows: [r["requestId"] for r in rows] == [digest])
+    print("PASS: two pending requests, wrong window declined, replacement and cancellation", flush=True)
+
+
 def check_table_read(cli, origin):
     opened = cli("open", origin + "/invoices", "--profile", profile)
     request = {"function":"table.sum@1", "profile":profile, "origin":origin,
@@ -194,6 +263,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             cli.rpc({"sessionTabs": {}}, reject=True, headers={"X-Vapor-Session": scoped})
             cli.rpc({"sessionNeeds": {}}, reject=True, headers={"X-Vapor-Session": scoped})
             assert cli("context", **session["other"]) == []
+            check_two_profiles(cli, url, linked)
             cli("context", ref, VAPOR_SESSION_ID="other-wrapper", reject=True)
             cli("context", "bad-id", reject=True)
             action = dict(tabId=tab, documentId=ref, link=link, action="preview")
@@ -252,6 +322,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             cli("handoff", "request", tab, "--message", "Unrelated second task", reject=True)
             cli("show", tab, "--message", "Conflicting legacy instructions", reject=True)
             assert cli("handoff", "status", first["id"])["message"] == first["message"]
+            check_two_requests(cli, url, first["id"], link, digest)
             cli("show", tab, "--hide")
             eventually(lambda: cli("handoff", "status", first["id"]), lambda row: row["status"] == "cancelled")
             assert cli.rpc({"sessionNeeds": {}}) == []

@@ -152,6 +152,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         noticeLabel.isHidden = true
 
         subtitleLabel = NSTextField(labelWithString: Self.formatSubtitle(profile: profile, url: initialURL))
+        subtitleLabel.toolTip = subtitleLabel.stringValue
         subtitleLabel.font = secondaryFont
         subtitleLabel.textColor = BrowserSurface.muted
         subtitleLabel.maximumNumberOfLines = 1
@@ -473,11 +474,16 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         contentChanged()
     }
 
+    private func subtitle(_ text: String, color: NSColor) {
+        subtitleLabel.stringValue = text
+        subtitleLabel.toolTip = text
+        subtitleLabel.textColor = color
+    }
+
     public func updateLocation(url: URL?) {
         location = url
         if !isShowingLinkError, phoneStatus == nil {
-            subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: url)
-            subtitleLabel.textColor = BrowserSurface.muted
+            subtitle(Self.formatSubtitle(profile: profile, url: url), color: BrowserSurface.muted)
             contentChanged()
         }
     }
@@ -485,8 +491,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     func showPhoneStatus(_ status: String?) {
         if let status, status == phoneStatus { return }
         phoneStatus = status
-        subtitleLabel.stringValue = status ?? Self.formatSubtitle(profile: profile, url: location)
-        subtitleLabel.textColor = status == nil ? BrowserSurface.muted : Self.amberText
+        subtitle(status ?? Self.formatSubtitle(profile: profile, url: location),
+                 color: status == nil ? BrowserSurface.muted : Self.amberText)
         phoneButton.setLabel(status == nil ? "iPhone" : "Stop sharing")
         phoneButton.toolTip = status == nil ? "Pair your iPhone or share this tab" : "Continue on this Mac (Esc)"
         updateActions()
@@ -495,8 +501,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     package func showPhoneMessage(_ text: String) {
         guard isHandoffActive, !isLinkEntryVisible else { return }
-        subtitleLabel.stringValue = text
-        subtitleLabel.textColor = Self.amberText
+        subtitle(text, color: Self.amberText)
         contentChanged()
     }
 
@@ -739,8 +744,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         guard let url = HandoffLink.parse(linkField.stringValue) else {
             isShowingLinkError = true
             linkField.isInvalid = true
-            subtitleLabel.stringValue = Self.invalidLinkMessage
-            subtitleLabel.textColor = Self.amberText
+            subtitle(Self.invalidLinkMessage, color: Self.amberText)
             contentChanged()
             return false
         }
@@ -753,8 +757,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         guard isShowingLinkError else { return }
         isShowingLinkError = false
         linkField.isInvalid = false
-        subtitleLabel.textColor = BrowserSurface.muted
-        subtitleLabel.stringValue = Self.formatSubtitle(profile: profile, url: location)
+        subtitle(Self.formatSubtitle(profile: profile, url: location), color: BrowserSurface.muted)
         contentChanged()
     }
 
@@ -826,13 +829,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     }
 
     static func formatSubtitle(profile: String, url: URL?) -> String {
-        if let host = url?.host, !host.isEmpty {
-            return "profile: \(profile) · \(host)"
-        }
-        if let scheme = url?.scheme, !scheme.isEmpty, let abs = url?.absoluteString, abs != "about:blank" {
-            return "profile: \(profile) · \(abs)"
-        }
-        return "profile: \(profile)"
+        let name = "profile: \(profile)"
+        if url?.isFileURL == true { return "\(name) · Local file" }
+        // Two development servers can share a host. Show the origin, never the page contents.
+        guard let origin = try? LearnedWorkflow.origin(of: url) else { return name }
+        return "\(name) · \(origin)"
     }
 }
 
