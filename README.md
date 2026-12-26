@@ -6,6 +6,8 @@
 
 <h1 align="center">Vapor Browser</h1>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-vaportown-vapor-browser-19e51cdf/badge.svg)](https://www.tensorblock.co/mcp/servers/github-vaportown-vapor-browser-19e51cdf)
+
 <p align="center">
   Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). You sign in once in a native window, and each agent on that profile uses your sign-in.
   <br /><br />
