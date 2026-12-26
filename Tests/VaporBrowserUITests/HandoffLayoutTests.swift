@@ -17,6 +17,30 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         XCTAssertTrue(button.sendAction(try XCTUnwrap(button.action), to: button.target))
     }
 
+    // spec[verify ui.design.shared-language]
+    @MainActor
+    func testHandoffDistinguishesLocalSitesAndDropsThePreviousAddress() {
+        NativeTestApplication.start()
+        let footer = HandoffFooterView(profile: "work", initialMessage: "Review the report.",
+                                       initialURL: URL(string: "http://localhost:3000/report?q=1"))
+        func check(_ value: String, line: UInt = #line) {
+            XCTAssertEqual(footer.subtitleLabel.stringValue, value, line: line)
+            XCTAssertEqual(footer.subtitleLabel.toolTip, value, line: line)
+        }
+        check("profile: work · http://localhost:3000")
+        footer.updateLocation(url: URL(string: "http://localhost:4000/report#chart"))
+        check("profile: work · http://localhost:4000")
+        footer.showPhoneStatus("Sharing")
+        footer.updateLocation(url: URL(string: "https://garden.example:443/roses"))
+        check("Sharing")
+        footer.showPhoneStatus(nil)
+        check("profile: work · https://garden.example")
+        footer.updateLocation(url: URL(string: "file:///tmp/example.txt"))
+        check("profile: work · Local file")
+        footer.updateLocation(url: URL(string: "data:text/plain,hello"))
+        check("profile: work")
+    }
+
     @MainActor
     func testFooterRemeasuresChangedContentAtTheSameWidth() {
         NativeTestApplication.start()
@@ -582,7 +606,7 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         XCTAssertEqual(opened.map(\.absoluteString), ["https://example.invalid/magic-link#one-time:code="])
         XCTAssertFalse(footer.isLinkEntryVisible)
         XCTAssertEqual(footer.cancelButton.keyEquivalent, "\u{1b}")
-        XCTAssertEqual(footer.subtitleLabel.stringValue, "profile: fixture · example.invalid")
+        XCTAssertEqual(footer.subtitleLabel.stringValue, "profile: fixture · https://example.invalid")
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(footer.frame.height, closedHeight, accuracy: 0.5)
 
