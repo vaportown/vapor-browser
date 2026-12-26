@@ -15,7 +15,9 @@
   ·
   <a href="#commands">Agent tools</a>
   ·
-  <a href="https://vapor.town/browser">Browser guide</a>
+  <a href="https://vapor.town/docs/vapor-browser">Browser automation guide</a>
+  ·
+  <a href="https://vapor.town/docs">Vapor docs</a>
 </p>
 
 <p align="center">
@@ -594,6 +596,7 @@ python3 specs/validate_trace.py path/to/trace.jsonl
 - [`docs/site-capabilities-and-platforms.md`](docs/site-capabilities-and-platforms.md): multi-site capability package scaling, network capture compiler, and cross-platform engine design for macOS, Linux, and Windows.
 - [`docs/remote-view-qualification.md`](docs/remote-view-qualification.md): WebKit snapshot capture measurements and H.264 frame budgets on GitHub hosted macOS runners.
 - [`docs/diagrams/README.md`](docs/diagrams/README.md): instructions to regenerate light and dark architecture SVGs via `vapor-diagrams`.
+- [Connect the CLI or MCP](https://vapor.town/docs/vapor-browser#commands) and [choose a Vapor tool](https://vapor.town/docs).
 - [Try a handoff](https://vapor.town/browser#example) and [choose a profile](https://vapor.town/browser#profile).
 
 ## FAQ
