@@ -2594,6 +2594,13 @@
       "after": "use `vapor-browser-mcp` with an argument",
       "expect": ["browser.install"]
     },
+    "docs.mcp-launcher-install-path": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "[install without Homebrew](#install-without-homebrew)",
+      "after": "[install with Homebrew](#install)",
+      "expect": ["browser.install"]
+    },
     "install.bundle-id": {
       "path": "scripts/bundle-app.sh",
       "before": "<string>town.vapor.browser</string>",

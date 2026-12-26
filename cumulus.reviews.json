@@ -20,8 +20,8 @@
   "browser.install": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "Traced both script branches and overrides from 4ed3343 with staged replacement. Ran the README command in sh, zsh, and bash using the 0.13.31 archive at b2dac4f81af7. Verified codesign, Gatekeeper notarization, town.vapor.browser, arm64, and the executable link. test-daemon-profiles.py initialized MCP through the installed launcher, preserved conflicts, and recovered from a failed copy and rename. SnapshotTests passed. A foreign command link and an interrupted download cleanup also preserved the prior install.",
-    "fingerprint": "5ef8886cbc8b9e89f6ce5d1ccc29551f3444d780a22915597cb61bcaa549d7b2"
+    "evidence": "Traced both script branches and overrides from 4ed3343 with staged replacement. Ran the README command in sh, zsh, and bash using the 0.13.31 archive at b2dac4f81af7. Verified codesign, Gatekeeper notarization, town.vapor.browser, arm64, and the executable link. test-daemon-profiles.py initialized MCP through the installed launcher, preserved conflicts, and recovered from a failed copy and rename. SnapshotTests passed. A foreign command link and an interrupted download cleanup also preserved the prior install. Compared the single vapor-browser link in homebrew-tap d70ad3f with scripts/install.sh at 47216a5, which also installs vapor-browser-mcp. Repeated stdio initialization on the rebuilt app.",
+    "fingerprint": "669c3f05305c34bd9216c6e8d5d89dbe96d1d1589b8a9c25920134d36ce3c0b3"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -62,8 +62,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "On the signed 0.13.31 release, a private WebKit fixture opened work, padded work, staging, and two ephemeral tabs at one origin. The five tab IDs were distinct. Only the two work tabs shared a page preference. plutil read each ID, and a fresh snapshot ref and epoch clicked the expected button. The private login fixture kept the opened ID through presentation and a dropped poll, return, and cancel. Checked StoreId, WebKitEngine, the CLI and MCP open routes, skill, and both diagrams. StoreIdTests, LoginHandoffTests, and ephemeral ledger tests passed.",
-    "fingerprint": "540b8bbb5335f59c605487b98348db1c4712530ca0a30c91a6cbe33e9c3c791c"
+    "evidence": "On the signed 0.13.31 release, a private WebKit fixture opened work, padded work, staging, and two ephemeral tabs at one origin. The five tab IDs were distinct. Only the two work tabs shared a page preference. plutil read each ID, and a fresh snapshot ref and epoch clicked the expected button. The private login fixture kept the opened ID through presentation and a dropped poll, return, and cancel. Checked StoreId, WebKitEngine, the CLI and MCP open routes, skill, and both diagrams. StoreIdTests, LoginHandoffTests, and ephemeral ledger tests passed. At 47216a5, test-session-history.py --capture-only gave each profile its own tab and test-login-handoff.py exercised login and cancellation against a private HTTP fixture.",
+    "fingerprint": "fb88d84094129686e8ab9ee88351be5940d49a8fc7f32ea20a481ab238a1444f"
   },
   "browser.review": {
     "assessment": "supported",

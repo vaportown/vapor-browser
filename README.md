@@ -140,14 +140,14 @@ Look for **Example Domain** on your Mac. Choose **Return to agent** to finish th
 
 To start Vapor Browser each time you log in to your Mac, run `vapor-browser service install` before your first `login`. This step is optional. If you already run a daemon manually, stop it before installing the service.
 
-Sign in to a site inside a named profile, then choose **Return to agent**. Replace `https://console.example.com` with your site in both examples. On the default local address, `login` starts the daemon if needed and leaves the sign-in tab open.
+Sign in to a site inside a named profile. Replace `https://console.example.com` with your site in both examples. On the default local address, `login` starts the daemon if needed and opens a window. Check the profile and site at the bottom before typing. After signing in, choose **Return to agent**. This leaves the sign-in tab open.
 
 ```bash
 vapor-browser login work https://console.example.com --message "Sign in, then choose Return to agent"
 vapor-browser skill
 ```
 
-Open a second tab in `work` to reuse the sign-in. Check the profile and site at the bottom of the window before typing. Use another profile, such as `staging`, for a second sign-in to the same site.
+Open a second tab in `work` to reuse the sign-in. The snapshot lists the controls in your terminal. Use another profile, such as `staging`, for a second sign-in to the same site.
 
 ```bash
 tab_id=$(vapor-browser open https://console.example.com --profile work |
@@ -357,9 +357,9 @@ Terminal agents with shell access (Claude Code, Codex, OpenCode, and Antigravity
 | Goose | `~/.config/goose/config.yaml` | `vapor-browser mcp-config --agent goose` |
 | Generic HTTP | `mcp.json` | `vapor-browser mcp-config --agent generic --url http://127.0.0.1:7846` |
 
-Local stdio MCP clients run `vapor-browser mcp`, which bridges to the running daemon (pass `--standalone` for an isolated in-process instance).
+For local stdio MCP, set the command to `vapor-browser` and the argument to `mcp`. This connects to the running daemon. Add `--standalone` for an isolated in-process instance.
 
-If your MCP client accepts only a command, use `vapor-browser-mcp` with no arguments. The [installer](#install) puts the launcher beside `vapor-browser`.
+The Homebrew cask provides `vapor-browser`. If your client accepts only a command, [install without Homebrew](#install-without-homebrew) and use `vapor-browser-mcp` with no arguments. The installer puts this launcher beside `vapor-browser`.
 
 The [Glama MCP directory](https://glama.ai/mcp/servers/vaportown/vapor-browser) lists the server's tools and its quality score.
 
