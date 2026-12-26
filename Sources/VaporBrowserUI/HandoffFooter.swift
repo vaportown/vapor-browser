@@ -491,7 +491,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     func showPhoneStatus(_ status: String?) {
         if let status, status == phoneStatus { return }
         phoneStatus = status
-        subtitle(status ?? Self.formatSubtitle(profile: profile, url: location),
+        subtitle(status.map(localStatus) ?? Self.formatSubtitle(profile: profile, url: location),
                  color: status == nil ? BrowserSurface.muted : Self.amberText)
         phoneButton.setLabel(status == nil ? "iPhone" : "Stop sharing")
         phoneButton.toolTip = status == nil ? "Pair your iPhone or share this tab" : "Continue on this Mac (Esc)"
@@ -501,8 +501,13 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
 
     package func showPhoneMessage(_ text: String) {
         guard isHandoffActive, !isLinkEntryVisible else { return }
-        subtitle(text, color: Self.amberText)
+        subtitle(localStatus(text), color: Self.amberText)
         contentChanged()
+    }
+
+    // The same site can be open in two profiles. Keep the name on this Mac.
+    private func localStatus(_ text: String) -> String {
+        "\(text) · \(Self.formatSubtitle(profile: profile, url: nil))"
     }
 
     func beginBrowsing() {
