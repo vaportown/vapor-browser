@@ -32,13 +32,59 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         check("profile: work · http://localhost:4000")
         footer.showPhoneStatus("Sharing")
         footer.updateLocation(url: URL(string: "https://garden.example:443/roses"))
-        check("Sharing")
+        check("Sharing · profile: work")
         footer.showPhoneStatus(nil)
         check("profile: work · https://garden.example")
         footer.updateLocation(url: URL(string: "file:///tmp/example.txt"))
         check("profile: work · Local file")
         footer.updateLocation(url: URL(string: "data:text/plain,hello"))
         check("profile: work")
+    }
+
+    // spec[verify ui.design.shared-language] spec[ref view.browser.expand]
+    @MainActor
+    func testSameSiteWindowsKeepTheirProfilesWhileSharingAndAfterDisconnect() throws {
+        NativeTestApplication.start()
+        let site = "https://studio.example"
+        let status = BrowserWatchViewer.Device.iPhone.status(site)
+        let link = BrowserSessionLink(sessionId: "wrapper")
+        let profiles = ["work", "test"]
+        let tabs = profiles.enumerated().map { index, profile in
+            let request = SessionBrowserNeed(link: link, kind: "handoff",
+                                             requestId: SessionBrowserNeed.digest(of: "request-\(index)"), shared: true)
+            let bounds = NSRect(x: -12000, y: -12000, width: index == 0 ? 560 : 1100, height: 388)
+            let window = HandoffTestWindow(contentRect: bounds, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let footer = HandoffFooterView(profile: profile, initialMessage: "Review the report.",
+                                           initialURL: URL(string: site + "/report?private=1"))
+            window.contentView = footer
+            footer.onPhone = {}
+            footer.showPhoneStatus(status)
+            return (window: window, footer: footer, request: request)
+        }
+        defer { for tab in tabs { tab.window.close() } }
+        for index in [1, 0, 1] {
+            let target = try XCTUnwrap(SessionBrowserNeed.focusTarget(in: tabs, link: link,
+                                                                      requestId: tabs[index].request.requestId) { $0.request })
+            target.window.showOffscreen()
+            target.footer.layoutSubtreeIfNeeded()
+            let label = target.footer.subtitleLabel
+            XCTAssertFalse(target.footer.phoneButton.isHidden)
+            XCTAssertEqual(target.footer.phoneButton.title, "Stop sharing")
+            assertActionsInside(target.footer)
+            XCTAssertFalse(label.isHidden)
+            XCTAssertGreaterThanOrEqual(label.frame.width + 0.5, label.intrinsicContentSize.width)
+            XCTAssertEqual(label.stringValue, "\(status) · profile: \(profiles[index])")
+            XCTAssertEqual(label.toolTip, label.stringValue)
+            XCTAssertFalse(label.stringValue.contains("private"))
+        }
+        let first = tabs[0].footer
+        first.showPhoneStatus(nil)
+        first.showPhoneMessage("Sharing ended.")
+        XCTAssertEqual(first.subtitleLabel.stringValue, "Sharing ended. · profile: work")
+        XCTAssertEqual(tabs[1].footer.subtitleLabel.stringValue, "\(status) · profile: test")
+        first.updateLocation(url: URL(string: site + "/next"))
+        XCTAssertEqual(first.subtitleLabel.stringValue, "profile: work · \(site)")
     }
 
     @MainActor
@@ -245,7 +291,8 @@ final class HandoffLayoutTests: StatelessPageTestCase {
             content.layoutSubtreeIfNeeded()
             XCTAssertFalse(window.isVisible)
             XCTAssertFalse(footer.allowsNavigation)
-            XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on iPhone · https://studio.example")
+            XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on iPhone · https://studio.example · profile: fixture")
+            XCTAssertGreaterThanOrEqual(footer.subtitleLabel.frame.width + 0.5, footer.subtitleLabel.intrinsicContentSize.width)
             XCTAssertFalse(footer.subtitleLabel.isHidden)
             XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
             XCTAssertEqual(footer.phoneButton.keyEquivalent, "\u{1b}")
@@ -276,7 +323,7 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         XCTAssertFalse(mac.detail(origin).contains("iPhone"))
         footer.showPhoneStatus(mac.status(origin))
         content.layoutSubtreeIfNeeded()
-        XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on Mac · https://studio.example")
+        XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on Mac · https://studio.example · profile: fixture")
         XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
         assertActionsInside(footer)
         assertTextFullyVisible(footer)
@@ -302,8 +349,11 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         assertActionsInside(footer)
         assertTextFullyVisible(footer)
         try captureFooter(footer, name: "footer-watch-waiting-560.png")
+        let waitingHeight = footer.frame.height
         footer.showPhoneStatus("Read-only in Vapor · " + origin)
         content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.frame.height, waitingHeight)
+        XCTAssertGreaterThanOrEqual(footer.subtitleLabel.frame.width + 0.5, footer.subtitleLabel.intrinsicContentSize.width)
         assertActionsInside(footer)
         assertTextFullyVisible(footer)
         try captureFooter(footer, name: "footer-watch-local-560.png")
