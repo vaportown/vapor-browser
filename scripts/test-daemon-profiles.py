@@ -85,9 +85,14 @@ def check_mcp_launcher(home):
     move = home / "mv"
     move.write_text('#!/bin/sh\ncase "$1" in */.vapor-browser.*/VaporBrowser.app) exit 1 ;; esac\nexec /bin/mv "$@"\n')
     move.chmod(0o755)
+    # The temporary download volume can fail too. Restore before cleaning it.
+    remove = home / "rm"
+    remove.write_text('#!/bin/sh\ncase "$2" in */.vapor-browser.*) exec /bin/rm "$@" ;; esac\nexit 1\n')
+    remove.chmod(0o755)
     failed = subprocess.run(install, env=env, cwd=home, timeout=15, capture_output=True)
     assert failed.returncode != 0 and marker.exists() and b"Restored" in failed.stderr, failed
     move.unlink()
+    remove.unlink()
     info = marker.parent / "Contents/Info.plist"
     original = info.read_bytes()
     info.write_bytes(plistlib.dumps({"CFBundleIdentifier": "example.other"}))
@@ -107,6 +112,11 @@ def check_mcp_launcher(home):
     launcher.unlink()
     cli = prefix / "vapor-browser"
     cli.unlink()
+    for other in [curl, home / "missing"]:
+        cli.symlink_to(other)
+        check_conflict(cli)
+        assert cli.is_symlink() and cli.readlink() == other
+        cli.unlink()
     cli.write_text("keep")
     check_conflict(cli)
     assert cli.read_text() == "keep"

@@ -20,8 +20,8 @@
   "browser.install": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "Traced both script branches and overrides from 4ed3343 with staged replacement. Ran the README command in sh, zsh, and bash using the 0.13.31 archive at b2dac4f81af7. Verified codesign, Gatekeeper notarization, town.vapor.browser, arm64, and the executable link. test-daemon-profiles.py initialized MCP through the installed launcher, preserved conflicts, and recovered from a failed copy and rename. SnapshotTests passed.",
-    "fingerprint": "bdb03c028e0061b9b570925e2fa6b67b28751d416b401bd317daa9f2d2b6e75c"
+    "evidence": "Traced both script branches and overrides from 4ed3343 with staged replacement. Ran the README command in sh, zsh, and bash using the 0.13.31 archive at b2dac4f81af7. Verified codesign, Gatekeeper notarization, town.vapor.browser, arm64, and the executable link. test-daemon-profiles.py initialized MCP through the installed launcher, preserved conflicts, and recovered from a failed copy and rename. SnapshotTests passed. A foreign command link and an interrupted download cleanup also preserved the prior install.",
+    "fingerprint": "5ef8886cbc8b9e89f6ce5d1ccc29551f3444d780a22915597cb61bcaa549d7b2"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -86,8 +86,8 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "Compared AgentSetup.swift, the embedded skill, and SKILL.md at digest a3327617d09a. AgentSetupTests and SnapshotTests passed for prior versions, custom rules and paths, linked files, blocked writes, and removal. Verified the upgrade from 0.13.31 and removal for all three agents in a disposable home.",
-    "fingerprint": "34190547a7443b96149834cb0e404847e2608e04ba20df2af3d28fba5c2e0dfa"
+    "evidence": "Compared AgentSetup.swift, the embedded skill, and SKILL.md at digest b58283181276. AgentSetupTests and SnapshotTests passed for prior versions, custom rules and paths, linked files, blocked writes, and removal. Verified the upgrade from 0.13.31 and removal for all three agents in a disposable home.",
+    "fingerprint": "a8a99f36993019cff56ed14ef50d5e3da8018f3d1671ebbaa8f281a55247fae1"
   },
   "browser.tab-limits": {
     "assessment": "supported",

@@ -225,9 +225,9 @@ vapor-browser article "$document_id"
 
 The article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
 
-With Vapor 0.8, read the result in your terminal. When Browser needs you, open the request from **Needs you** on the Mac running Browser.
+With Vapor 0.8, read the result in your terminal. When Browser needs you, open the request from **Needs you** on the Mac running Browser. Browser 0.13.31 can suggest checking a session panel after a tab opens. Vapor 0.8 has no panel or Links, so omit `--save`.
 
-On an older host where `vapor --help` lists `vapor panel read`, opening a persistent tab can pin Browser in the session or Mission panel. If it also lists `vapor links save`, adding `--save` creates a separate entry in Links for review.
+The source build checks `~/.local/bin/vapor --help`. On an older host that lists `vapor panel read` there, opening a persistent tab can pin Browser in the session or Mission panel. If it also lists `vapor links save`, adding `--save` creates a separate entry in Links for review.
 
 ## Teach a demonstrated workflow
 

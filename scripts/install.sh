@@ -120,7 +120,7 @@ fi
 STAGE_DIR="$(mktemp -d)"
 APP_STAGE=""
 cleanup() {
-    rm -rf "$STAGE_DIR"
+    # Restore the app before touching the download volume, which may be gone.
     if [ -n "$APP_STAGE" ]; then
         if [ -d "$APP_STAGE/previous.app" ]; then
             if [ ! -e "$APP_DEST" ] && [ ! -L "$APP_DEST" ] &&
@@ -128,11 +128,12 @@ cleanup() {
                 echo "Restored $APP_DEST." >&2
             else
                 echo "Your previous app is at $APP_STAGE/previous.app." >&2
-                return
+                APP_STAGE=""
             fi
         fi
-        rm -rf "$APP_STAGE"
+        if [ -n "$APP_STAGE" ]; then rm -rf "$APP_STAGE"; fi
     fi
+    rm -rf "$STAGE_DIR"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -205,9 +206,12 @@ INSTALL_DIR="$(CDPATH= cd -- "$INSTALL_DIR" && pwd)"
 APP_DEST="${APP_DIR%/}/VaporBrowser.app"
 APP_BIN="${APP_DEST}/Contents/MacOS/vapor-browser"
 
-# Replace the link we install, never a file or directory in its place.
-if [ -e "${INSTALL_DIR}/vapor-browser" ] && [ ! -L "${INSTALL_DIR}/vapor-browser" ]; then
-    echo "error: ${INSTALL_DIR}/vapor-browser is in use. Choose a different --prefix." >&2
+# Only the absolute link this installer makes belongs to it. A broken link
+# to a different app also belongs to its creator.
+CLI="${INSTALL_DIR}/vapor-browser"
+if { [ -e "$CLI" ] || [ -L "$CLI" ]; } &&
+   { [ ! -L "$CLI" ] || [ "$(readlink "$CLI")" != "$APP_BIN" ]; }; then
+    echo "error: $CLI is in use. Choose a different --prefix." >&2
     exit 1
 fi
 
