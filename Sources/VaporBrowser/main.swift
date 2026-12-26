@@ -57,6 +57,7 @@ private func helpText() -> String {
       health                                Check daemon health
       profiles                              List known profiles and WKWebsiteDataStore UUIDs
       tabs [--profile <name>]               List open tabs
+      history sessions --profile <name> [--session <id>] [--limit N] [--offset N]
       history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]
                                             Search local page metadata and session context
       handoff request <tabId> --message "..."  Show a task and return a durable request ID
@@ -187,7 +188,7 @@ private func positionalArgs(in args: [String], valueFlags: Set<String>) -> [Stri
 // MARK: - macOS Standard Edit/App Menus (enables Cmd+C/V/A/Q in WKWebView)
 
 @MainActor
-private func installStandardMenus(quitTitle: String = "Close Vapor Browser Windows") {
+func installStandardMenus(quitTitle: String = "Close Vapor Browser Windows") {
     let mainMenu = NSMenu()
 
     let appMenuItem = NSMenuItem()
@@ -223,12 +224,107 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
     var allowTermination = false
     var opensDesktopOnLaunch = false
     var hideWindows: (() -> Void)?
-    private var desktopBrowser: DesktopBrowserWindowController?
+    private let access = WorkflowPrompt()
+    private var localServer: VaporHttpServer?
+    private var engine: WebKitEngine?
+    private lazy var workspace: BrowserWorkspace = {
+        let workspace = BrowserWorkspace()
+        workspace.configureDesktop = { browser in
+            let handoffs = SessionHandoffs.shared
+            browser.liveHandoffs = { await TransientHandoffs.shared.list() }
+            browser.onCheckPendingHandoffs = { try? await handoffs.recover() }
+            browser.onFocusHandoff = { try await handoffs.focus($0) }
+        }
+        workspace.didHide = { [weak self] in
+            if self?.opensDesktopOnLaunch == false { NSApp.setActivationPolicy(.accessory) }
+        }
+        return workspace
+    }()
 
-    var hasVisibleDesktopWindow: Bool { desktopBrowser?.isVisible == true }
+    var hasVisibleDesktopWindow: Bool { workspace.visible }
+
+    func attach(_ engine: WebKitEngine) {
+        self.engine = engine
+        engine.workspace = workspace
+        engine.startReaper()
+        engine.startMemoryPressureMonitor()
+        engine.hasVisibleDesktopWindow = { [weak self] in self?.hasVisibleDesktopWindow == true }
+        engine.keepDockIcon = opensDesktopOnLaunch
+        hideWindows = { [weak engine] in engine?.hideAllWindowsForQuit() }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if opensDesktopOnLaunch { showDesktop() }
+        guard opensDesktopOnLaunch else { return }
+        workspace.allowAgents = { [weak self] in
+            Task { @MainActor in await self?.connectAgents() }
+        }
+        // LaunchServices sometimes starts the Finder process while launchd
+        // is restoring the same app. Reopen that app without forwarding any
+        // browsing data. An incoming URL already opened here takes priority.
+        if !workspace.visible && (isInstalledServiceBinary() || otherBrowserApp() != nil) {
+            Task { await reopenServiceOrShowDesktop() }
+        } else {
+            showDesktop()
+        }
+    }
+
+    private func reopenServiceOrShowDesktop() async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !workspace.visible && ContinuousClock.now < deadline {
+            if let app = otherBrowserApp(), app.isFinishedLaunching {
+                let reopen = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                    eventID: AEEventID(kAEReopenApplication),
+                    targetDescriptor: NSAppleEventDescriptor(processIdentifier: app.processIdentifier),
+                    returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+                if let reply = try? reopen.sendEvent(options: .waitForReply, timeout: 1),
+                   (reply.paramDescriptor(forKeyword: keyErrorNumber)?.int32Value ?? 0) == 0 {
+                    NSApp.terminate(nil)
+                    return
+                }
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        if !workspace.visible { showDesktop() }
+    }
+
+    /// The download works without an installer. Starting access is a local
+    /// choice for this launch and writes no login item or agent instructions.
+    private func connectAgents() async {
+        guard localServer == nil, let engine,
+              await access.ask(in: workspace.window, title: "Connect agents on this Mac?",
+                  detail: "Local programs can use agent sign-ins and search history, including Personal. Quitting ends this connection. Agent commands can start the background service separately.",
+                  accept: "Connect agents", armAfter: .milliseconds(500)) else { return }
+        let server = VaporHttpServer(dispatcher: McpDispatcher(engine: engine),
+                                     profilesProvider: { await engine.profilesSummary() },
+                                     featuresProvider: { [engine] in
+            await MainActor.run {
+                DaemonFeatures(version: VaporBrowserVersion.current, updatePending: nil, liveSessions: engine.openTabCount,
+                               updateMode: .off, updateModeReason: "Opened from Finder")
+            }
+        })
+        localServer = server
+        do {
+            try server.start { [weak self, weak server] connected in
+                guard let self, let server, localServer === server else { return }
+                if connected {
+                    workspace.allowAgents = nil
+                    workspace.currentDesktop?.showNotice("Agents are connected on this Mac. Quit the app to end this connection.", onSeen: {})
+                } else { connectionFailed() }
+            }
+        } catch { connectionFailed() }
+    }
+
+    private func connectionFailed() {
+        workspace.allowAgents = { [weak self] in Task { @MainActor in await self?.connectAgents() } }
+        localServer?.stop()
+        localServer = nil
+        workspace.currentDesktop?.showNotice("Couldn’t connect agents. Check whether another copy of Vapor Browser is running, then try again.", onSeen: {})
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        access.cancel()
+        localServer?.stop()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -243,31 +339,18 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.last(where: DesktopBrowserWindowController.accepts) else { return }
-        if desktop().open(url) { showDesktop() }
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        opensDesktopOnLaunch
+        for url in urls where DesktopBrowserWindowController.accepts(url) {
+            guard let browser = workspace.newDesktop() else { continue }
+            if browser.open(url) { showDesktop() }
+        }
     }
 
     private func showDesktop() {
         NSApp.setActivationPolicy(.regular)
-        let browser = desktop()
-        browser.show()
-        AppTelemetry.showDesktopNoticeIfNeeded { text, onSeen in browser.showNotice(text, onSeen: onSeen) }
-    }
-
-    private func desktop() -> DesktopBrowserWindowController {
-        if let desktopBrowser { return desktopBrowser }
-        // Agent profiles always use named data stores, including the profile named "default".
-        let browser = DesktopBrowserWindowController(dataStore: .default())
-        let handoffs = SessionHandoffs.shared
-        browser.liveHandoffs = { await TransientHandoffs.shared.list() }
-        browser.onCheckPendingHandoffs = { try? await handoffs.recover() }
-        browser.onFocusHandoff = { try await handoffs.focus($0) }
-        desktopBrowser = browser
-        return browser
+        workspace.show()
+        if let browser = workspace.currentDesktop {
+            AppTelemetry.showDesktopNoticeIfNeeded { text, onSeen in browser.showNotice(text, onSeen: onSeen) }
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -276,7 +359,7 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
         }
         logStderr("Quit requested from a window; hiding windows and keeping the daemon running.")
         hideWindows?()
-        desktopBrowser?.hide()
+        workspace.hide()
         NSApp.setActivationPolicy(.accessory)
         return .terminateCancel
     }
@@ -301,8 +384,10 @@ private func runDesktopBrowser() {
     let delegate = DaemonAppDelegate()
     delegate.allowTermination = true
     delegate.opensDesktopOnLaunch = true
+    let engine = WebKitEngine()
+    delegate.attach(engine)
     app.delegate = delegate
-    installStandardMenus()
+    installStandardMenus(quitTitle: "Quit Vapor Browser")
     AppTelemetry.startDaemon()
     app.run()
     _ = delegate
@@ -584,10 +669,7 @@ private func runServe(args: [String]) -> Int32 {
 
     let reaperPolicy = TabReaperPolicy(maxTabs: maxTabs, idleTTLMs: idleTTLMs)
     let engine = WebKitEngine(reaperPolicy: reaperPolicy)
-    engine.hasVisibleDesktopWindow = { [weak appDelegate] in appDelegate?.hasVisibleDesktopWindow == true }
-    appDelegate.hideWindows = { [weak engine] in engine?.hideAllWindowsForQuit() }
-    engine.startReaper()
-    engine.startMemoryPressureMonitor()
+    appDelegate.attach(engine)
 
     let dispatcher = McpDispatcher(engine: engine, permitsLocalHistory: admission.isLoopbackOnly || admission.authToken != nil)
     let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }
@@ -960,6 +1042,17 @@ private func resolveCurrentExecutableURL() -> URL {
         .standardizedFileURL
 }
 
+/// Only an application running the same installed bundle can own this window.
+/// Command-line clients have no visible or accessory application.
+private func otherBrowserApp() -> NSRunningApplication? {
+    guard Bundle.main.bundleURL.pathExtension == "app", let identifier = Bundle.main.bundleIdentifier else { return nil }
+    let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+    return NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first {
+        $0.processIdentifier != getpid() && !$0.isTerminated && $0.activationPolicy != .prohibited
+            && $0.bundleURL?.resolvingSymlinksInPath() == bundle
+    }
+}
+
 /// Ensures the local `vapor-browser serve` daemon is running when `daemonURL` points to
 /// local loopback (`127.0.0.1:7846` or `localhost:7846`). Never spawns for remote URLs.
 func ensureLocalDaemonRunning(daemonURL: String) {
@@ -979,6 +1072,10 @@ func ensureLocalDaemonRunning(daemonURL: String) {
         return
     }
 
+    if otherBrowserApp()?.activationPolicy == .regular {
+        logStderr("Choose Connect agents in the Vapor Browser sidebar on this Mac.")
+        return
+    }
     let process = Process()
     process.executableURL = resolveCurrentExecutableURL()
     process.arguments = ["serve", "--listen", "\(VaporHttpServer.defaultHost):\(VaporHttpServer.defaultPort)"]

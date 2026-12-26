@@ -244,6 +244,14 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             assert hits[0]["reason"] == "Find a planting guide" and hits[0]["agentSessionID"] == "fixture-job"
             assert hits[0]["metadata"]["og:description"] == "Planning a rose garden"
             assert cli("history", "search", "notebooks", "--desktop") == []
+            summary, = cli("history", "sessions", "--profile", profile)
+            session_id = summary["session"]["id"]
+            assert session_id == hits[0]["sessionID"] and summary["lastVisit"]["url"] == hits[0]["url"]
+            assert cli("history", "sessions", "--profile", "other", "--session", session_id) == []
+            visits = cli.mcp("browser_sessions", {"profile": profile, "session": session_id})
+            assert json.loads(visits["content"][0]["text"])[0]["url"] == hits[0]["url"]
+            profiles = json.loads(cli.mcp("browser_profiles", {})["content"][0]["text"])["profiles"]
+            assert any(p["profile"] == profile and p["openTabs"] == 1 for p in profiles)
             origin = f"http://127.0.0.1:{site.server_port}"
             read_payload, read_receipt = check_table_read(cli, origin)
             # The history label is independent of the wrapper. Changing the

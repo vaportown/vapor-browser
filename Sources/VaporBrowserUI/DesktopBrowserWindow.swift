@@ -10,7 +10,29 @@ import WebKit
 /// goes through the same WebKit store and address policy.
 @MainActor
 public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, NSTextFieldDelegate, NSWindowDelegate {
-    let window: NSWindow
+    private let backing: NSWindow
+    private weak var host: NSWindow?
+    var window: NSWindow { host ?? backing }
+    var workspaceChanged: (() -> Void)?
+    var showingHistory: Bool { !home.isHidden }
+    var showingSettings: Bool { settings?.isHidden == false }
+    var showingLibrary: Bool { showingHistory || showingSettings }
+    var workspaceTitle: String {
+        if showingHistory { return home.welcome?.isHidden == false ? "New tab" : "History" }
+        if showingSettings { return "Settings" }
+        if let title = mountedPage?.title, !title.isEmpty { return title }
+        return committedURL?.host ?? "New tab"
+    }
+
+    func embed(in window: NSWindow?) {
+        host = window
+        headerInset?.constant = 0
+        if window == nil {
+            dismissSuggestions()
+            home.pause()
+        } else if showingHistory { home.resume() }
+    }
+
     let addressField = NSTextField()
     let statusLabel = NSTextField(labelWithString: "")
     let noticeRow = NSView()
@@ -82,7 +104,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         home = BrowserHistoryView(history: history)
         let rect = NSRect(x: 0, y: 0, width: 1060, height: 720)
         let browserWindow = DesktopBrowserWindow(rect: rect, offscreen: offscreen)
-        window = browserWindow
+        backing = browserWindow
         self.dataStore = dataStore
         super.init()
         if persistentStore { CookieObservations.shared.track(store: dataStore, profile: nil) }
@@ -339,7 +361,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         else if let committedURL { restoring = true; navigation = webView.reload() ?? loadRequest(webView, URLRequest(url: committedURL)) }
     }
 
-    private func focusAddress(showRecent: Bool = true) {
+    func focusAddress(showRecent: Bool = true) {
         window.makeFirstResponder(addressField)
         addressField.currentEditor()?.selectAll(nil)
         if showRecent { updateSuggestions(input: addressField.stringValue) }
@@ -449,7 +471,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         suggestions.fit(below: addressSurface)
     }
 
-    private func handleShortcut(_ event: NSEvent) -> Bool {
+    func handleShortcut(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
         if flags.isEmpty, !home.isHidden, suggestions.isHidden, addressField.currentEditor() == nil,
            !(window.firstResponder is NSButton && [36, 49, 76].contains(event.keyCode)),
@@ -628,7 +650,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     func tickNotice() {
-        guard !offscreen, !noticeRow.isHidden, suggestions.isHidden, window.isVisible,
+        guard !offscreen, !noticeRow.isHidden, noticeRow.window === window, suggestions.isHidden, window.isVisible,
               window.isKeyWindow, !window.isMiniaturized else { return }
         noticeKeySeconds += 1
         if noticeKeySeconds >= Self.noticeSeenSeconds { noticeWasSeen() }
@@ -681,6 +703,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     }
 
     private func updateControls() {
+        workspaceChanged?()
         let hint = showingPage ? "Web or address" : "History or address"
         if addressField.placeholderAttributedString?.string != hint {
             let label = showingPage ? "Search DuckDuckGo or enter an address" : "Search history or enter an address"

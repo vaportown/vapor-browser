@@ -639,6 +639,8 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
 /// Typed command sent between CLI / stdio MCP bridge and the local `vapor-browser` daemon.
 public enum DaemonCommand: Codable, Equatable, Sendable {
     case health
+    case profiles
+    case sessions(profile: String, session: String?, limit: Int, offset: Int)
     case searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int)
     case requestHandoff(tabId: String, message: String)
     case sessionTabs
@@ -872,6 +874,8 @@ public protocol BrowserEngine: Sendable {
     func openTab(url: String, profile: String?, ephemeral: Bool, keepOpenOnTimeout: Bool, agentSessionID: String?, reason: String?, link: BrowserSessionLink?) async throws -> BrowserTabInfo
     func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff
     func handoffStatus(id: String) async throws -> HistoryHandoff
+    func profilesSummary() async throws -> JSONValue
+    func sessions(profile: String, session: String?, limit: Int, offset: Int) async throws -> JSONValue
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit]
     func teachWorkflow(tabId: String, name: String) async throws -> JSONValue
     func browserRead(key: String, request: BrowserRead, recover: Bool) async throws -> BrowserReadReceipt
@@ -1007,6 +1011,11 @@ public extension BrowserEngine {
 
     func opCapture(request: CapabilityCaptureRequest) async throws -> CapabilityCaptureSnapshot {
         throw BrowserEngineError.unsupported("op capture")
+    }
+
+    func profilesSummary() async throws -> JSONValue { throw BrowserEngineError.unsupported("profiles") }
+    func sessions(profile: String, session: String?, limit: Int, offset: Int) async throws -> JSONValue {
+        throw BrowserEngineError.unsupported("history sessions")
     }
 
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
@@ -1272,6 +1281,15 @@ public struct McpDispatcher: Sendable {
                     "server": .string(serverName),
                     "version": .string(serverVersion),
                 ]))
+            case .profiles:
+                guard permitsLocalHistory else { return .failure("Profiles require a local or authenticated listener.") }
+                return .success(try await engine.profilesSummary())
+            case .sessions(let profile, let session, let limit, let offset):
+                guard permitsLocalHistory else { return .failure("History requires a local or authenticated listener.") }
+                guard (try? StoreId.normalizeProfile(profile)) == profile,
+                      session.map({ UUID(uuidString: $0) != nil }) ?? true, (1...100).contains(limit), offset >= 0
+                else { return .failure("Invalid profile, session, or pagination.") }
+                return .success(try await engine.sessions(profile: profile, session: session, limit: limit, offset: offset))
             case .searchHistory(let query, let profile, let desktop, let limit, let offset):
                 guard permitsLocalHistory else { return .failure("History requires a local or authenticated listener.") }
                 guard desktop == (profile == nil), !(profile ?? "ok").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

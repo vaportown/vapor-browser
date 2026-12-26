@@ -5,6 +5,7 @@ import Foundation
 
 /// Both transports require an explicit history scope. An agent profile can never alias the desktop scope.
 public enum SessionCommand: String, CaseIterable, Sendable {
+    case profiles, sessions
     case search = "history_search"
     case request = "request_handoff"
     case status = "handoff_status"
@@ -19,6 +20,16 @@ public enum SessionCommand: String, CaseIterable, Sendable {
         let required: [String]
         let description: String
         switch self {
+        case .profiles:
+            description = "List named profiles and their open tab counts. Check the intended profile before opening a signed-in tab."
+            required = []
+            properties = [:]
+        case .sessions:
+            description = "List recent agent sessions in one profile. Supply a session ID to read its visits, newest first."
+            required = ["profile"]
+            properties = ["profile": string, "session": string,
+                          "limit": .object(["type": .string("integer"), "minimum": .int(1), "maximum": .int(100)]),
+                          "offset": .object(["type": .string("integer"), "minimum": .int(0)])]
         case .pick:
             description = "Ask the person to point to an element on this Mac. Wait for a reviewed selector or cancellation. Selection does not authorize a click."
             required = ["tabId", "message"]
@@ -65,6 +76,14 @@ public enum SessionCommand: String, CaseIterable, Sendable {
         let allowed = tool.inputSchema["properties"]?.objectValue ?? [:]
         guard args.keys.allSatisfy({ allowed[$0] != nil }) else { throw error("Unrecognized argument for " + toolName) }
         switch self {
+        case .profiles: return .profiles
+        case .sessions:
+            let profile = try text("profile", max: 256)
+            _ = try StoreId.normalizeProfile(profile)
+            let id = try args["session"].map { _ in try text("session", max: 36) }
+            if let id, UUID(uuidString: id) == nil { throw error("Expected a Browser session ID.") }
+            return try .sessions(profile: profile, session: id, limit: integer("limit", fallback: 30, range: 1...100),
+                                 offset: integer("offset", fallback: 0, range: 0...Int.max))
         case .search:
             guard args["desktop"] == nil || args["desktop"]?.boolValue != nil else { throw error("Expected boolean desktop") }
             let desktop = args["desktop"]?.boolValue == true
@@ -94,11 +113,13 @@ extension SessionCommand {
         let help = switch group {
         case "pick": "Usage: vapor-browser pick <tabId> --message <question>"
         case "context": "Usage: vapor-browser context [id]"
+        case "history" where args.first == "sessions": "Usage: vapor-browser history sessions --profile <name> [--session <id>] [--limit N] [--offset N]"
         case "history": "Usage: vapor-browser history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]"
         default: "Usage: vapor-browser handoff request <tabId> --message <instruction> | handoff status <id>"
         }
         let usage = WorkflowArgumentError(detail: help)
         switch (group, args.first) {
+        case ("history", "sessions"): operation = .sessions
         case ("history", "search"): operation = .search
         case ("handoff", "request"): operation = .request
         case ("handoff", "status"): operation = .status
@@ -124,6 +145,7 @@ extension SessionCommand {
                 fields[key] = .int(n)
             } else { fields[key] = .string(value) }
         }
+        if operation == .sessions, positional.isEmpty { return try operation.command(fields) }
         if operation == .context, positional.isEmpty && fields.isEmpty { return .sessionContext(id: nil) }
         guard positional.count == 1 else { throw usage }
         let key = operation == .search ? "query" : (operation == .request || operation == .pick ? "tabId" : "id")

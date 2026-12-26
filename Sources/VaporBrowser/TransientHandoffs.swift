@@ -51,11 +51,7 @@ final class TransientHandoffs: NSObject {
 
     func focus(_ id: String) -> Bool {
         guard let tab = open[id]?.tab, tab.hasActiveHandoff else { return false }
-        NSApp.setActivationPolicy(.regular)
-        if tab.window.isMiniaturized { tab.window.deminiaturize(nil) }
-        tab.window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        return true
+        return tab.focus()
     }
 
     func list() async -> [HistoryHandoff] {

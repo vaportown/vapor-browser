@@ -445,7 +445,9 @@ final class McpDispatcherTests: XCTestCase {
         let capId = try CapabilityId(validating: "x.timeline.read@1")
         let key = String(repeating: "a", count: 64)
         for cmd in [
-            DaemonCommand.opList(domain: nil),
+            DaemonCommand.profiles,
+            .sessions(profile: "work", session: nil, limit: 20, offset: 0),
+            .opList(domain: nil),
             .opHealth(profile: "work"),
             .opRepair(package: BuiltInCapabilities.instagramFeedReadV1, base: key),
             .opRestore(id: capId, base: key),
@@ -460,6 +462,8 @@ final class McpDispatcherTests: XCTestCase {
             XCTAssertTrue(capRpc.error?.contains("authenticated listener") == true)
         }
         for (toolName, toolArgs) in [
+            ("browser_profiles", [String: JSONValue]()),
+            ("browser_sessions", ["profile": .string("work")]),
             ("browser_op_list", [String: JSONValue]()),
             ("browser_op_health", ["profile": .string("work")]),
             ("browser_op_test", ["capability": .string("x.timeline.read@1")]),
@@ -659,9 +663,11 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(repeated?.id, .string("next"))
         XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 33)
+        XCTAssertEqual(tools.count, 35)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
+            "browser_profiles",
+            "browser_sessions",
             "browser_tabs",
             "browser_open",
             "browser_navigate",

@@ -53,6 +53,17 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     private let table = BrowserTable(frame: .zero)
     private let boundary = VaporPageBoundary(frame: .zero)
     private var rows: [Row] = []
+    private(set) var welcome: BrowserWelcomeView?
+
+    func installWelcome(in workspace: BrowserWorkspace) {
+        let view = BrowserWelcomeView(frame: bounds)
+        view.workspace = workspace
+        view.focusAddress = { [weak self] in self?.focusAddress() }
+        view.update()
+        addSubview(view)
+        welcome = view
+    }
+
     private var feed = BrowserHistoryFeed()
     // Two entries in the window's Back list can show the same screen with
     // different visitor filters, selections and scroll positions.
@@ -101,6 +112,7 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
         header.frame = NSRect(x: 0, y: bounds.height - height, width: bounds.width, height: height)
         scroll.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - height)
         table.fitWidth()
+        welcome?.frame = bounds
     }
 
     func resume(monitor: Bool = true) {
@@ -301,6 +313,19 @@ final class BrowserHistoryView: NSView, NSTableViewDataSource, NSTableViewDelega
     private func render(preserving place: Place?) {
         selection = nil
         rows = []
+        if let welcome {
+            let empty = !failed && screen == .timeline && source == nil && pending.isEmpty && feed.entries.isEmpty
+            if welcome.isHidden == empty {
+                welcome.isHidden = !empty
+                welcome.workspace?.refresh()
+            }
+            header.isHidden = empty
+            scroll.isHidden = empty
+            if empty {
+                table.reloadData()
+                return
+            }
+        }
         if screen == .timeline, !pending.isEmpty {
             rows.append(.section("Needs you"))
             rows += pending.map(Row.request)

@@ -155,6 +155,22 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
         def cli(*args):
             return subprocess.run([str(binary), *args, "--url", base], env=environment,
                                   capture_output=True, text=True, timeout=30)
+        def tool(name, arguments):
+            body = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments}}
+            request = urllib.request.Request(base + "/mcp", data=json.dumps(body).encode(),
+                                             headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=15) as response:
+                reply = json.load(response)["result"]
+                assert not reply.get("isError"), reply
+                return json.loads(reply["content"][0]["text"])
+
+        assert tool("browser_profiles", {})["profiles"] == profiles
+        assert tool("browser_sessions", {"profile": "default"}) == []
+        sessions = cli("history", "sessions", "--profile", "default")
+        assert sessions.returncode == 0 and json.loads(sessions.stdout) == [], sessions
+        bad_id = cli("history", "sessions", "--profile", "default", "--session", "not-an-id")
+        assert bad_id.returncode == 2 and "session ID" in bad_id.stderr, bad_id
         usage = cli("passkeys")
         assert usage.returncode == 2 and "Usage" in usage.stderr, usage
         ephemeral = cli("passkeys", "ephemeral:tab_1")

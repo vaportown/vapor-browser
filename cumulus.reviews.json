@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-19",
-    "evidence": "Vapor Browser 0.13.19 build 79. Full Xcode with vlint 0.9.2 map --summary and walk --all passed 25 offscreen journeys in eight replay groups. Compared the 80 distinct PNG names with the map. None missing or unmapped. Checked the compact, wide, and recovery checkout captures, the desktop filter, handoff commands, and the pinned spec.",
-    "fingerprint": "0eb0c63dcc9cb459158a1dd64867f3b032f3c773b45e8a127ced7ec99504f144"
+    "date": "2026-12-26",
+    "evidence": "For 0.14.0, vlint 0.9.2 mapped and replayed all 26 public journeys with full Xcode on macOS. The eight commands passed their 118 steps. All 83 named checkpoints exist, including the fresh desktop, compact page, and profile overlay. The workspace replay also kept the pending request through Settings, History, and tab closure.",
+    "fingerprint": "f73c0f53fb15d547d7be359a8b1918dc248c361e0786cbbd2cc93615d566ac1e"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -62,8 +62,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "On the signed 0.13.31 release, a private WebKit fixture opened work, padded work, staging, and two ephemeral tabs at one origin. The five tab IDs were distinct. Only the two work tabs shared a page preference. plutil read each ID, and a fresh snapshot ref and epoch clicked the expected button. The private login fixture kept the opened ID through presentation and a dropped poll, return, and cancel. Checked StoreId, WebKitEngine, the CLI and MCP open routes, skill, and both diagrams. StoreIdTests, LoginHandoffTests, and ephemeral ledger tests passed. At 47216a5, test-session-history.py --capture-only gave each profile its own tab and test-login-handoff.py exercised login and cancellation against a private HTTP fixture.",
-    "fingerprint": "fb88d84094129686e8ab9ee88351be5940d49a8fc7f32ea20a481ab238a1444f"
+    "evidence": "For 0.14.0, LoginHandoffTests, StoreIdTests, the ledger and dispatcher suites, and the local login fixture passed. WebKitEngine calls dataStore(for:) for normalized names and nonPersistent() for each temporary tab. A synthetic named session and temporary page used distinct tab IDs. The temporary page accepted the fresh snapshot reference and epoch. The private handoff fixture checked the ID through present and completion.",
+    "fingerprint": "9d082e69da8c3daa29585c3dac23e090224febab451d42c250e2682cd4c3fe46"
   },
   "browser.review": {
     "assessment": "supported",
@@ -86,26 +86,26 @@
   "browser.setup-files": {
     "assessment": "supported",
     "date": "2026-12-26",
-    "evidence": "Compared AgentSetup.swift, the embedded skill, and SKILL.md at digest b58283181276. AgentSetupTests and SnapshotTests passed for prior versions, custom rules and paths, linked files, blocked writes, and removal. Verified the upgrade from 0.13.31 and removal for all three agents in a disposable home.",
-    "fingerprint": "a8a99f36993019cff56ed14ef50d5e3da8018f3d1671ebbaa8f281a55247fae1"
+    "evidence": "For 0.14.0, AgentSetupTests and SnapshotTests passed against disposable homes. The embedded guide matches SKILL.md and AgentSetup.swift registers its release digest. Preview, install, repair, and removal cover preserved edits, prior releases, blocked paths, cross-harness links, hard links, and the Antigravity trigger.",
+    "fingerprint": "d2d7a4da4faa6e24360c958b3a0000a1b9b4e14646e16ad239fd1e7d898b5019"
   },
   "browser.tab-limits": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.11 build 71. Hiding every window cancels each agent handoff, hides its window, and drops any presentation waiting for the person. Defaults, eviction, and memory pressure are unchanged. A window waiting for the person keeps an active handoff, so the reaper protects its tab. LifecycleTests passed and test-daemon-hardening passed against a private daemon.",
-    "fingerprint": "ea486497d52c30a130b6fe8e275fbc7dc395097e2f084702cc599ec737da5106"
+    "date": "2026-12-26",
+    "evidence": "For 0.14.0, main.swift and Lifecycle.swift agree on loopback port 7846, 16 tabs, and 30 minutes. WebKitEngine protects selected and background tabs in the tab bar, pending handoffs, minimized windows, and in-flight commands. LifecycleTests covered eviction, idle expiration, zero timeout, and both memory-pressure levels. The private daemon fixture also closed a failed open.",
+    "fingerprint": "3b0f7e18b0457cb220b38cfbce7ffdd9c49c8b55cc3f6ef84a008c83f24211dd"
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Vapor Browser 0.13.11 build 71. McpDispatcherTests passed: tools/list returns 33 tools, adding browser_presence, browser_windows, and browser_await_handoff through PresentationCommand. The README table and FAQ name each tool once and state 33. browser_show_window requires tabId to show, hides every agent window without one, returns waitToken in structuredContent without wait, and waits with awaitHandoff polls with wait. The same daemon commands serve the CLI and Streamable HTTP; stdio proxies them.",
-    "fingerprint": "6c21f32642e4a584b9b2113037470bd10fe2c155bef8940cdb20345cda53286a"
+    "date": "2026-12-26",
+    "evidence": "For 0.14.0, McpDispatcherTests verified all 35 names against the README and exercised command validation. The private daemon profile fixture calls browser_profiles and browser_sessions through HTTP. A synthetic page gave the same profile and visit through CLI and stdio MCP, excluding other profiles and private query text.",
+    "fingerprint": "77ab2d51081a36fedf42b83f02cf8a61b8b1e7f03012147d7d5478fdba8e1b28"
   },
   "browser.update-idle": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Vapor Browser 0.12.9, build 50. UpdatePolicy disables Sparkle in an embedded copy. In the standalone service, the updater invokes install and the launchd watcher stops the server and exits only after the shared tracker reports a minute of idle samples. The 15-second sample inside a simulated busy interval postponed restart. Activity between samples went unobserved. An ordinary launch starts a missing service and leaves a running one to the idle watcher. Only a matching Sparkle relaunch waits for the version probe and finishes recovery before exit. DaemonPolicyTests and UpdatePolicyTests passed, including the version and silent restart paths.",
-    "fingerprint": "18b9e902abcdd1eaeee09b6514cc09317abc350932b714a5937531fa24ecc5a2"
+    "date": "2026-12-26",
+    "evidence": "For 0.14.0, main.swift reports the shared window visibility to both the Sparkle and restart checks, including a minimized window. The service checks tabs and active connections before installing. DaemonPolicyTests and UpdatePolicyTests passed the idle interval, activity, restart, and embedded bundle cases. The Finder-only local listener reports automatic updates off.",
+    "fingerprint": "5557aeb895eefa1eda29b21a5e39eda9aa901e420ae7d389700469e0ac4b1475"
   },
   "browser.update-status": {
     "assessment": "supported",

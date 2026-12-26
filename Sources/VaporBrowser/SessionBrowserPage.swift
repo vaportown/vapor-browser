@@ -127,10 +127,15 @@ extension WebKitEngine {
         guard link.isValid else { throw WorkflowProblem("Choose a session on this Mac.") }
         let info = try await openTab(url: "about:blank", profile: nil, ephemeral: false,
                                      keepOpenOnTimeout: false, agentSessionID: nil, reason: nil, link: link)
-        let handle = try requireTabHandle(tabId: info.tabId)
-        try focusSessionTab(handle, openLink: true)
-        guard let tab = handle.sessionTab() else { throw Self.contextChanged }
-        return tab
+        do {
+            let handle = try requireTabHandle(tabId: info.tabId)
+            try focusSessionTab(handle, openLink: true)
+            guard let tab = handle.sessionTab() else { throw Self.contextChanged }
+            return tab
+        } catch {
+            _ = try? await closeTab(tabId: info.tabId)
+            throw error
+        }
     }
 
     private static var contextChanged: WorkflowProblem {
@@ -139,18 +144,10 @@ extension WebKitEngine {
 
     private func focusSessionTab(_ handle: TabHandle, openLink: Bool = false) throws {
         guard !handle.phoneHeld, !handle.workflowActive else { throw Self.contextChanged }
-        bringForward(handle)
+        guard handle.focus() else { throw Self.contextChanged }
         if !handle.hasActiveHandoff && !handle.footerView.isLinkEntryVisible {
             try handle.handoffSession.beginBrowsing(openLink: openLink)
         }
-    }
-
-    private func bringForward(_ handle: TabHandle) {
-        handle.hiddenForQuit = false
-        NSApp.setActivationPolicy(.regular)
-        if handle.window.isMiniaturized { handle.window.deminiaturize(nil) }
-        handle.window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     /// Focus an outstanding request, including while the phone has the
@@ -159,7 +156,7 @@ extension WebKitEngine {
     public func focusSessionRequest(link: BrowserSessionLink, requestId: String) async throws {
         guard let handle = SessionBrowserNeed.focusTarget(in: tabs.values, link: link, requestId: requestId,
                                                          current: { $0.sessionNeed }) else { throw Self.contextChanged }
-        bringForward(handle)
+        guard handle.focus() else { throw Self.contextChanged }
     }
 
     public func sessionTabAction(tabId: String, documentId: String, link: BrowserSessionLink,
@@ -173,7 +170,7 @@ extension WebKitEngine {
             if requestId != nil {
                 // A workflow can be waiting for a person. Only raise the
                 // matching window. Leave the workflow in charge of the tab.
-                bringForward(handle)
+                guard handle.focus() else { throw Self.contextChanged }
             } else {
                 try focusSessionTab(handle)
             }

@@ -293,7 +293,7 @@
     },
     "journeys.desktop-filter": {
       "path": "scripts/replay-desktop-browser.sh",
-      "before": "DesktopBrowserWindow|CookieSettings|WebFilePicker",
+      "before": "DesktopBrowserWindow|BrowserWorkspace|CookieSettings|WebFilePicker",
       "after": "DesktopBrowserWindow|WebFilePicker",
       "expect": [
         "browser.journeys"
@@ -1063,7 +1063,7 @@
     },
     "tools.count": {
       "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-      "before": "XCTAssertEqual(tools.count, 33)",
+      "before": "XCTAssertEqual(tools.count, 35)",
       "after": "XCTAssertEqual(tools.count, 28)",
       "expect": [
         "browser.tools"
@@ -1364,8 +1364,8 @@
     "docs.navigation": {
       "kind": "document",
       "path": "README.md",
-      "before": "href=\"#quickstart\">Quickstart",
-      "after": "href=\"#quickstart\">Start here",
+      "before": "href=\"#ask-your-agent-to-try-it\">Try it",
+      "after": "href=\"#ask-your-agent-to-try-it\">Start here",
       "expect": []
     },
     "docs.unrelated-build": {
@@ -1596,10 +1596,17 @@
       "after": "for sites that require Chrome",
       "expect": []
     },
+    "docs.catalog-profile-sessions": {
+      "kind": "document",
+      "path": "skills/vapor-browser/SKILL.md",
+      "before": "and `browser_sessions`.",
+      "after": "and `browser_visits`.",
+      "expect": ["browser.tools"]
+    },
     "docs.catalog-command-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "33 MCP tools across",
+      "before": "35 MCP tools across",
       "after": "28 MCP tools across",
       "expect": [
         "browser.tools"
@@ -1608,7 +1615,7 @@
     "docs.catalog-faq-count": {
       "kind": "document",
       "path": "README.md",
-      "before": "33 MCP tools over both",
+      "before": "35 MCP tools over both",
       "after": "26 MCP tools over both",
       "expect": [
         "browser.tools"
@@ -3351,8 +3358,8 @@
     },
     "update-status.open-count": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "liveSessions: engine.openTabCount",
-      "after": "liveSessions: 0",
+      "before": "updatePending: pending, liveSessions: engine.openTabCount",
+      "after": "updatePending: pending, liveSessions: 0",
       "expect": [
         "browser.update-status"
       ]

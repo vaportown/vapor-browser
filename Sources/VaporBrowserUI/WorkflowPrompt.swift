@@ -54,12 +54,12 @@ public final class WorkflowPrompt: NSObject {
     /// decline. Stops waiting with `.notShown` when `stillWanted` turns false, the task is
     /// cancelled, or `timeout` passes, using `waitingReason` (such as "screen locked") when it has one.
     public func reviewWhenShown(
-        in window: NSWindow, title: String, detail: String, accept: String, timeout: Duration,
+        in window: @autoclosure () -> NSWindow, title: String, detail: String, accept: String, timeout: Duration,
         armAfter: Duration? = nil, poll: Duration = .milliseconds(100), stillWanted: () -> Bool,
         waitingReason: () -> String?
     ) async -> Answer {
         let deadline = ContinuousClock.now + timeout
-        while !window.isVisible || window.isMiniaturized {
+        while !window().isVisible || window().isMiniaturized {
             guard stillWanted(), !Task.isCancelled else {
                 return .notShown(waitingReason() ?? "the review ended before the window was shown")
             }
@@ -68,7 +68,7 @@ public final class WorkflowPrompt: NSObject {
             }
             try? await Task.sleep(for: poll)
         }
-        return await review(in: window, title: title, detail: detail, accept: accept, armAfter: armAfter)
+        return await review(in: window(), title: title, detail: detail, accept: accept, armAfter: armAfter)
     }
 
     /// Offers two to six options, one button each, plus Cancel. Use ask for
