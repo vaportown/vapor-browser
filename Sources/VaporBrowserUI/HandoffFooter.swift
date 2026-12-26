@@ -310,7 +310,11 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         let textRoom = width - textX - Metrics.horizontalPadding - offer
         let below = candidate(width: width, actions: actions, besideActions: false, textWidth: max(80, textRoom))
         let besideWidth = textRoom - actions - Metrics.columnGap
-        guard besideWidth >= (isPicking ? 510 : Metrics.minimumTextWidthBesideActions) else { return below }
+        // A picker or shared tab needs the text width of the smallest handoff.
+        // Keep it independent of the status so a change from waiting to sharing
+        // can’t resize the page under the pointer.
+        let minimum = isPicking || phoneStatus != nil ? 510 : Metrics.minimumTextWidthBesideActions
+        guard besideWidth >= minimum else { return below }
         let beside = candidate(width: width, actions: actions, besideActions: true, textWidth: besideWidth)
         // Never take the shorter arrangement because it cuts text the other one shows whole.
         if beside.truncates != below.truncates { return beside.truncates ? below : beside }

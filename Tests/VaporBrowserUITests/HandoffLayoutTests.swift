@@ -58,6 +58,7 @@ final class HandoffLayoutTests: StatelessPageTestCase {
             let footer = HandoffFooterView(profile: profile, initialMessage: "Review the report.",
                                            initialURL: URL(string: site + "/report?private=1"))
             window.contentView = footer
+            footer.onPhone = {}
             footer.showPhoneStatus(status)
             return (window: window, footer: footer, request: request)
         }
@@ -68,6 +69,9 @@ final class HandoffLayoutTests: StatelessPageTestCase {
             target.window.showOffscreen()
             target.footer.layoutSubtreeIfNeeded()
             let label = target.footer.subtitleLabel
+            XCTAssertFalse(target.footer.phoneButton.isHidden)
+            XCTAssertEqual(target.footer.phoneButton.title, "Stop sharing")
+            assertActionsInside(target.footer)
             XCTAssertFalse(label.isHidden)
             XCTAssertGreaterThanOrEqual(label.frame.width + 0.5, label.intrinsicContentSize.width)
             XCTAssertEqual(label.stringValue, "\(status) · profile: \(profiles[index])")
@@ -288,6 +292,7 @@ final class HandoffLayoutTests: StatelessPageTestCase {
             XCTAssertFalse(window.isVisible)
             XCTAssertFalse(footer.allowsNavigation)
             XCTAssertEqual(footer.subtitleLabel.stringValue, "Read-only on iPhone · https://studio.example · profile: fixture")
+            XCTAssertGreaterThanOrEqual(footer.subtitleLabel.frame.width + 0.5, footer.subtitleLabel.intrinsicContentSize.width)
             XCTAssertFalse(footer.subtitleLabel.isHidden)
             XCTAssertEqual(footer.phoneButton.title, "Stop sharing")
             XCTAssertEqual(footer.phoneButton.keyEquivalent, "\u{1b}")
@@ -344,8 +349,11 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         assertActionsInside(footer)
         assertTextFullyVisible(footer)
         try captureFooter(footer, name: "footer-watch-waiting-560.png")
+        let waitingHeight = footer.frame.height
         footer.showPhoneStatus("Read-only in Vapor · " + origin)
         content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(footer.frame.height, waitingHeight)
+        XCTAssertGreaterThanOrEqual(footer.subtitleLabel.frame.width + 0.5, footer.subtitleLabel.intrinsicContentSize.width)
         assertActionsInside(footer)
         assertTextFullyVisible(footer)
         try captureFooter(footer, name: "footer-watch-local-560.png")
