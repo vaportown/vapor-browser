@@ -14,7 +14,7 @@ import WebKit
 /// and no network request is made.
 @MainActor
 enum MarketingRenderer {
-    private static let contentSize = NSSize(width: 1040, height: 700)
+    private static let contentSize = NSSize(width: 1040, height: 800)
     private static let scale: CGFloat = 2
     private static let host = "console.fernhill.example"
 
@@ -43,7 +43,7 @@ enum MarketingRenderer {
             name: "handoff-sign-in.png",
             path: "/sign-in",
             body: signInBody,
-            message: "Sign in to Fernhill once. Agents reuse this profile afterwards.",
+            message: "Sign in to Fernhill so I can check the latest staging build.",
             returned: false
         ),
         Scene(
@@ -187,7 +187,7 @@ enum MarketingRenderer {
 
     private static func document(_ body: String) -> String {
         """
-        <!doctype html><html lang="en"><meta charset="utf-8">
+        <!doctype html><html lang="en"><meta charset="utf-8"><title>Fernhill</title>
         <meta name="viewport" content="width=device-width">
         <style>
         :root{--ink:#16181d;--muted:#676d79;--line:#e3e5ea;--paper:#f6f6f3;--card:#fff;--brand:#1f5f4a;--brand-ink:#fff}
@@ -200,7 +200,8 @@ enum MarketingRenderer {
         .crumb{color:var(--muted)}
         .spacer{flex:1}
         .who{color:var(--muted);font-size:13px}
-        main.center{max-width:404px;margin:64px auto 0;padding:0 16px}
+        body:has(main.center){display:grid;min-height:100vh;grid-template-rows:auto 1fr}
+        main.center{width:100%;max-width:404px;margin:auto;padding:16px}
         .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:30px}
         h1{font-size:23px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
         p{margin:0 0 18px;color:var(--muted)}
@@ -265,13 +266,13 @@ enum MarketingRenderer {
     private static let dashboardBody = """
     <header><span class="mark"></span><span class="brand">Fernhill</span><span class="crumb">Console / atlas</span><span class="spacer"></span><span class="who">dev@atlas-team.example</span></header>
     <main class="app">
-      <div class="row"><h2>Deployments</h2><span class="pill">Production healthy</span></div>
+      <div class="row"><h2>Atlas deployments</h2><span class="pill">Production healthy</span></div>
       <div class="banner">Signed in. This session stays in the <b>work</b> profile for every agent that uses it.</div>
       <table>
         <tr><th>Deployment</th><th>Branch</th><th>Status</th><th>Commit</th><th>When</th></tr>
-        <tr><td>atlas-api</td><td>main</td><td><span class="pill">Live</span></td><td class="mono">9f2c1ab</td><td>4 min ago</td></tr>
-        <tr><td>atlas-web</td><td>main</td><td><span class="pill">Live</span></td><td class="mono">41d07e3</td><td>22 min ago</td></tr>
-        <tr><td>atlas-web</td><td>fix/flaky-sync-test</td><td><span class="pill wait">Preview building</span></td><td class="mono">c80be52</td><td>just now</td></tr>
+        <tr><td>Staging #184</td><td>main</td><td><span class="pill">Ready</span></td><td class="mono">9f2c1ab</td><td>4 min ago</td></tr>
+        <tr><td>Production #181</td><td>main</td><td><span class="pill">Ready</span></td><td class="mono">41d07e3</td><td>22 min ago</td></tr>
+        <tr><td>atlas-web</td><td>fix/flaky-sync-test</td><td><span class="pill wait">Preview building</span></td><td class="mono">c80be52</td><td>1 min ago</td></tr>
         <tr><td>atlas-worker</td><td>main</td><td><span class="pill">Live</span></td><td class="mono">7ab3390</td><td>2 h ago</td></tr>
       </table>
     </main>

@@ -148,6 +148,7 @@ final class WindowPresenter {
 
     func activate(_ handle: TabHandle) {
         guard show(handle, mode: .activate) else {
+            if handle.hasActiveHandoff { handle.mount(select: false) }
             remember(handle)
             return
         }
@@ -171,6 +172,11 @@ final class WindowPresenter {
 
     private func perform(_ handle: TabHandle, decision: PresentationDecision, presence: PresenceState?,
                          since: Date) -> PresentationOutcome {
+        var decision = decision
+        if case .activate = decision, let workspace = handle.workspace, workspace.visible,
+           handle.window !== workspace.window, !workspace.canSelectRequest {
+            decision = .showWithoutFocus("another tab needs you")
+        }
         let outcome = PresentationOutcome(decision, presence: presence)
         handle.presentation = outcome
         switch decision {

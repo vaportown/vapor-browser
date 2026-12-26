@@ -606,7 +606,8 @@ final class TabHandle {
         let footerView = installHandoffContentView(
             in: window,
             webView: webView,
-            profile: profile,
+            profile: dataStore.isPersistent ? BrowserWorkspace.Profile.named(profile).displayName
+                                            : BrowserWorkspace.Profile.temporary.displayName,
             initialMessage: HandoffDefaults.showMessage
         )
 
@@ -926,12 +927,12 @@ public final class WebKitEngine: SessionBrowserEngine {
         do {
             let info = try await openTab(url: "about:blank", profile: profile == .temporary ? nil : profile.name,
                                          ephemeral: profile == .temporary, keepOpenOnTimeout: false)
+            var opened = false
+            defer { if !opened { _ = try? closeTabSync(tabId: info.tabId) } }
             let tab = try requireTabHandle(tabId: info.tabId)
-            guard workspace.visible, tab.mount() else {
-                _ = try closeTabSync(tabId: info.tabId)
-                return
-            }
+            guard workspace.visible, tab.mount() else { return }
             try tab.handoffSession.beginBrowsing(openLink: true)
+            opened = true
         } catch {
             workspace.currentDesktop?.showNotice("Couldn’t open a tab. Close an unused tab and try again.", onSeen: {})
         }

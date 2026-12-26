@@ -241,6 +241,14 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         return await withCheckedContinuation { waiters.append($0) }
     }
 
+    /// A picker or link editor can start while presentation is deferred.
+    /// Keep its keyboard input out of the underlying page on activation.
+    func initialResponder(for page: WKWebView) -> NSResponder {
+        if let picker { return picker }
+        if footer.isLinkEntryVisible { return footer.linkField }
+        return page
+    }
+
     func focusLink() -> Bool {
         guard footer.allowsNavigation || footer.isLinkEntryVisible else { return false }
         footer.showLinkEntry()

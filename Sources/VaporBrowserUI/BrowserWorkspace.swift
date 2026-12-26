@@ -21,6 +21,14 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
             case .temporary: "Temporary"
             }
         }
+
+        // Named stores keep their identifiers even when they share a
+        // built-in label. Disambiguate them before anyone signs in.
+        package var displayName: String {
+            guard case .named(let name) = self,
+                  ["personal", "temporary"].contains(name.lowercased()) else { return self.name }
+            return "Agent · \(name)"
+        }
     }
 
     @MainActor
@@ -150,15 +158,22 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
 
     var canSwitch: Bool { window.attachedSheet == nil && (selected?.mayLeave() ?? true) }
 
+    package var canSelectRequest: Bool {
+        canSwitch && selected?.handoff?.isActive != true && selected?.desktop?.addressField.currentEditor() == nil
+    }
+
     /// A request arriving behind another app or a review must not replace
     /// the document under the person's pointer.
     @discardableResult
     package func present(_ tab: Tab, select: Bool = true) -> Bool {
+        // Explicit selection is all or nothing. A presenter may separately
+        // enqueue a genuine handoff with select: false.
+        if select, selected != nil, selected !== tab, !canSwitch { return false }
         if !tabs.contains(where: { $0 === tab }) {
             tabs.append(tab)
             tab.join(self)
         }
-        if selected !== tab, selected == nil || (select && canSwitch) {
+        if selected !== tab, selected == nil || select {
             dismissOverlay()
             unmount()
             selected = tab
@@ -169,7 +184,9 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
             chrome.layoutSubtreeIfNeeded()
             tab.desktop?.embed(in: window)
             tab.didMove?(window)
-            window.makeFirstResponder(tab.page)
+            if let handoff = tab.handoff, let page = tab.page {
+                window.makeFirstResponder(handoff.initialResponder(for: page))
+            }
         } else { refresh() }
         return selected === tab
     }
@@ -267,7 +284,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         for case let .named(name) in tabs.map(\.profile) { names.insert(name) }
         var rows: [Profile] = [.personal] + names.sorted().map(Profile.named)
         if tabs.contains(where: { $0.profile == .temporary }) { rows.append(.temporary) }
-        window.title = selected.map { "\($0.label) · \($0.profile.name) · Vapor Browser" } ?? "Vapor Browser"
+        window.title = selected.map { "\($0.label) · \($0.profile.displayName) · Vapor Browser" } ?? "Vapor Browser"
         chrome.update(rows: rows, tabs: tabs, selected: selected, access: allowAgents != nil)
     }
 

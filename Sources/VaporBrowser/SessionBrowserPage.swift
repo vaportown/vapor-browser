@@ -127,10 +127,15 @@ extension WebKitEngine {
         guard link.isValid else { throw WorkflowProblem("Choose a session on this Mac.") }
         let info = try await openTab(url: "about:blank", profile: nil, ephemeral: false,
                                      keepOpenOnTimeout: false, agentSessionID: nil, reason: nil, link: link)
-        let handle = try requireTabHandle(tabId: info.tabId)
-        try focusSessionTab(handle, openLink: true)
-        guard let tab = handle.sessionTab() else { throw Self.contextChanged }
-        return tab
+        do {
+            let handle = try requireTabHandle(tabId: info.tabId)
+            try focusSessionTab(handle, openLink: true)
+            guard let tab = handle.sessionTab() else { throw Self.contextChanged }
+            return tab
+        } catch {
+            _ = try? await closeTab(tabId: info.tabId)
+            throw error
+        }
     }
 
     private static var contextChanged: WorkflowProblem {

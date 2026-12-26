@@ -27,7 +27,7 @@ final class WorkspaceChrome: NSView {
     private let toggle = BrowserActionButton(title: "Toggle sidebar", symbol: "sidebar.left")
     private let add = BrowserActionButton(title: "New tab", symbol: "plus")
     private let close = BrowserActionButton(title: "Close tab", symbol: "xmark")
-    private let origin = BrowserSurface.label("", size: 12, color: BrowserSurface.muted, mono: true)
+    let origin = BrowserSurface.label("", size: 12, color: BrowserSurface.muted, mono: true)
     private lazy var history = BrowserListRow(icon: "clock.arrow.circlepath", title: "History", compact: true) {
         [weak self] in self?.workspace?.library(settings: false)
     }
@@ -117,7 +117,7 @@ final class WorkspaceChrome: NSView {
                 case .temporary: "clock"
                 case .named: "person.2"
                 }
-                let row = BrowserListRow(icon: icon, title: item.profile.name,
+                let row = BrowserListRow(icon: icon, title: item.profile.displayName,
                     trailing: item.count > 0 ? String(item.count) : nil, compact: true) {
                     [weak self] in self?.workspace?.choose(item.profile)
                 }
@@ -142,7 +142,7 @@ final class WorkspaceChrome: NSView {
             let waiting = tab.handoff?.isActive == true
             button.updateLabels(icon: waiting ? "hand.raised" : "globe", title: tab.label, subtitle: nil, accent: waiting)
             button.selected = tab === selected
-            let detail = "\(tab.profile.name) · \(tab.label)" + (waiting ? " · Needs you" : "")
+            let detail = "\(tab.profile.displayName) · \(tab.label)" + (waiting ? " · Needs you" : "")
             button.setAccessibilityLabel(detail)
             button.toolTip = detail
             if button.superview == nil {
@@ -155,7 +155,7 @@ final class WorkspaceChrome: NSView {
         for button in previous.values { button.removeFromSuperview() }
         origin.isHidden = selected?.handoff == nil
         if let selected, !origin.isHidden {
-            origin.stringValue = HandoffFooterView.formatSubtitle(profile: selected.profile.name, url: selected.page?.url)
+            origin.stringValue = HandoffFooterView.formatSubtitle(profile: selected.profile.displayName, url: selected.page?.url)
             origin.toolTip = origin.stringValue
         }
         let index = tabs.firstIndex { $0 === selected }

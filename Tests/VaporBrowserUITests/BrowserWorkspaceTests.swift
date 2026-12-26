@@ -8,7 +8,7 @@ import XCTest
 @testable import VaporBrowserUI
 
 @MainActor
-final class BrowserWorkspaceTests: XCTestCase {
+final class BrowserWorkspaceTests: StatelessPageTestCase {
     private func request(_ name: String) -> BrowserWorkspace.Tab {
         let window = HandoffWindow(contentRect: NSRect(x: -12000, y: -12000, width: 880, height: 680),
                                    styleMask: [.titled], backing: .buffered, defer: false)
@@ -17,7 +17,7 @@ final class BrowserWorkspaceTests: XCTestCase {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let page = WKWebView(frame: .zero, configuration: configuration)
-        let footer = installHandoffContentView(in: window, webView: page, profile: name,
+        let footer = installHandoffContentView(in: window, webView: page, profile: BrowserWorkspace.Profile.named(name).displayName,
                                                 initialMessage: "Check this page.", initialURL: URL(string: "https://example.com"))
         let session = HandoffSession(window: window, footer: footer) {
             HandoffResult(status: $0, tabId: name, url: "https://example.com", title: name)
@@ -30,13 +30,27 @@ final class BrowserWorkspaceTests: XCTestCase {
     func testOneWindowKeepsRequestsAndPageStateSeparate() throws {
         NativeTestApplication.start()
         let workspace = BrowserWorkspace(offscreen: true)
-        let first = request("work"), second = request("other")
+        let first = request("Personal"), second = request("Temporary")
         let window = workspace.window
         workspace.present(first)
         workspace.show()
         defer { workspace.hide() }
         XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(window.title.contains("Agent · Personal"))
+        XCTAssertFalse(workspace.canSelectRequest)
+        XCTAssertEqual(first.profile.name, "Personal")
+        XCTAssertEqual(BrowserWorkspace.Profile.personal.displayName, "Personal")
+        XCTAssertEqual(BrowserWorkspace.Profile.temporary.displayName, "Temporary")
+        XCTAssertEqual(BrowserWorkspace.Profile.named("temporary").displayName, "Agent · temporary")
+        XCTAssertTrue(workspace.chrome.origin.stringValue.contains("Agent · Personal"))
+        XCTAssertTrue(workspace.chrome.rows[1].accessibilityLabel()?.contains("Agent · Personal") == true)
+        XCTAssertTrue(workspace.chrome.buttons[0].accessibilityLabel()?.contains("Agent · Personal") == true)
+        first.mayLeave = { false }
+        XCTAssertFalse(workspace.present(second))
+        XCTAssertNil(second.workspace)
+        XCTAssertEqual(workspace.tabs.count, 1)
         XCTAssertFalse(workspace.present(second, select: false))
+        XCTAssertTrue(second.workspace === workspace)
         XCTAssertTrue(first.page?.window === window)
         XCTAssertFalse(second.page?.window?.isVisible == true)
         XCTAssertEqual(workspace.chrome.buttons.count, 2)
@@ -48,7 +62,6 @@ final class BrowserWorkspaceTests: XCTestCase {
         let originalButton = workspace.chrome.buttons[0]
         workspace.refresh()
         XCTAssertTrue(workspace.chrome.buttons[0] === originalButton)
-        first.mayLeave = { false }
         XCTAssertFalse(workspace.present(second))
         first.mayLeave = { true }
         workspace.chrome.buttons[1].activate()
@@ -63,7 +76,12 @@ final class BrowserWorkspaceTests: XCTestCase {
         workspace.toggleSidebar()
         workspace.chrome.layoutSubtreeIfNeeded()
         XCTAssertTrue(workspace.chrome.showsSidebar)
-        workspace.choose(.named("work"))
+        XCTAssertTrue(window.title.contains("Agent · Temporary"))
+        XCTAssertEqual(second.profile.name, "Temporary")
+        XCTAssertTrue(workspace.chrome.origin.stringValue.contains("Agent · Temporary"))
+        XCTAssertTrue(workspace.chrome.rows[2].accessibilityLabel()?.contains("Agent · Temporary") == true)
+        XCTAssertTrue(workspace.chrome.buttons[1].toolTip?.contains("Agent · Temporary") == true)
+        workspace.choose(.named("Personal"))
         workspace.chrome.layoutSubtreeIfNeeded()
         XCTAssertFalse(workspace.chrome.showsSidebar)
         XCTAssertTrue(first.page?.window === window)
@@ -80,6 +98,23 @@ final class BrowserWorkspaceTests: XCTestCase {
         XCTAssertFalse(window.isVisible)
         XCTAssertEqual(first.handoff?.result?.status, "done")
         XCTAssertTrue(workspace.tabs.isEmpty)
+    }
+
+    func testDeferredElementPickerOwnsKeyboardWhenSelected() async throws {
+        NativeTestApplication.start()
+        let workspace = BrowserWorkspace(offscreen: true)
+        let tab = request("work")
+        let page = try XCTUnwrap(tab.page)
+        defer { workspace.hide() }
+        let url = try XCTUnwrap(URL(string: "https://example.invalid/report"))
+        try await loadPage(page, description: "Local report loaded") {
+            page.loadSimulatedRequest(URLRequest(url: url), responseHTML: "<button>Export</button>")
+        }
+        try tab.handoff?.beginElementPick(in: page, message: "Select a control.")
+        let picker = try XCTUnwrap(tab.body.subviews.compactMap { $0 as? BrowserElementPicker }.first)
+        XCTAssertTrue(tab.backing.firstResponder === picker)
+        workspace.present(tab)
+        XCTAssertTrue(workspace.window.firstResponder === picker)
     }
 
     private func capture(_ workspace: BrowserWorkspace, _ name: String) throws {
