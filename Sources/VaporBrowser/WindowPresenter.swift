@@ -147,7 +147,10 @@ final class WindowPresenter {
     }
 
     func activate(_ handle: TabHandle) {
-        show(handle, mode: .activate)
+        guard show(handle, mode: .activate) else {
+            remember(handle)
+            return
+        }
         handle.presentation = PresentationOutcome(mode: .shown)
         unattended.removeAll { $0.handle == nil || $0.handle === handle }
     }
@@ -332,7 +335,9 @@ final class WindowPresenter {
 
     private enum Mode { case activate, regardless, behind }
 
-    private func show(_ handle: TabHandle, mode: Mode) {
+    @discardableResult
+    private func show(_ handle: TabHandle, mode: Mode) -> Bool {
+        guard handle.mount(select: mode == .activate || handle.workspace?.visible != true) else { return false }
         let window = handle.window
         NSApp.setActivationPolicy(.regular)
         // A window the person already sees keeps its place; only a hidden or minimized one moves.
@@ -348,6 +353,7 @@ final class WindowPresenter {
         case .behind:
             window.order(.below, relativeTo: 0)
         }
+        return true
     }
 
     /// Moves the window to the screen with the pointer, inside its visible area.

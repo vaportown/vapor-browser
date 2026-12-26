@@ -483,7 +483,12 @@ final class TabHandle {
     static var makeNetworkTap: (@MainActor (WKUserContentController) -> (any TabNetworkTapAttachment))?
     let tabId: String
     let profile: String
-    let window: NSWindow
+    private let backingWindow: NSWindow
+    var window: NSWindow { webView.window ?? backingWindow }
+    weak var workspace: BrowserWorkspace?
+    private(set) var workspaceTab: BrowserWorkspace.Tab?
+    var inTabBar: Bool { workspaceTab?.workspace != nil }
+    var onCloseTab: (() -> Void)?
     let webView: WKWebView
     let footerView: HandoffFooterView
     let delegate: TabNavigationDelegate
@@ -605,7 +610,7 @@ final class TabHandle {
             initialMessage: HandoffDefaults.showMessage
         )
 
-        self.window = window
+        self.backingWindow = window
         self.webView = webView
         self.footerView = footerView
         self.delegate = delegate
@@ -717,6 +722,48 @@ final class TabHandle {
         }
     }
 
+    /// Leave invisible automation tabs in their private, offscreen window.
+    /// A background tab cannot answer a prompt on the selected tab's behalf.
+    @discardableResult
+    func mount(select: Bool = true) -> Bool {
+        guard let workspace else { return true }
+        if workspaceTab == nil {
+            let tab = BrowserWorkspace.Tab(profile: historySession == nil ? .temporary : .named(profile),
+                                           window: backingWindow, page: webView, handoff: handoffSession)
+            tab.mayLeave = { [weak self] in
+                guard let self else { return true }
+                return !phoneHeld && !workflowActive && !handoffSession.isPickingElement
+            }
+            tab.didMove = { [weak self] parent in
+                guard let self else { return }
+                (passkeyBridge.presence as? WindowPasskeyPresence)?.window = parent
+                (passkeyBridge.phonePasskeys as? WindowPhonePasskeys)?.window = parent
+                lastActiveAtMs = WebKitEngine.nowMs()
+            }
+            tab.close = { [weak self] in
+                guard let self, !phoneHeld else { return }
+                if hasActiveHandoff || workflowActive { handoffSession.cancelAndHide() }
+                else { onCloseTab?() }
+            }
+            workspaceTab = tab
+        }
+        guard let workspaceTab else { return false }
+        return workspace.present(workspaceTab, select: select)
+    }
+
+    @discardableResult
+    func focus() -> Bool {
+        guard mount() else { return false }
+        hiddenForQuit = false
+        NSApp.setActivationPolicy(.regular)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        return true
+    }
+
+    func updateTitle(_ title: String) { backingWindow.title = title }
+
     func updateLocalNavigationAccess() {
         // After Stop sharing, the person can navigate on the Mac while the agent waits.
         handoffSession.navigationSuspended = delegate.phoneHeld || workflowActive
@@ -777,7 +824,7 @@ final class TabHandle {
 
     /// A person may be using this tab: never reap or evict it.
     var isHumanHeld: Bool {
-        window.isVisible || isMinimizedByPerson || hasActiveHandoff
+        inTabBar || window.isVisible || isMinimizedByPerson || hasActiveHandoff
     }
 
     func waitForHandoff() async -> HandoffResult {
@@ -794,6 +841,9 @@ final class TabHandle {
         invalidateSessionPage()
         delegate.filePicker.cancel()
         cancelWorkflow()
+        passkeyBridge.cancelAll()
+        workflowPrompt.cancel()
+        workspaceTab?.remove()
         handoffSession.tearDown()
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: TabDiagnosticsMessageHandler.handlerName
@@ -857,6 +907,36 @@ private final class EngineMonitorHolder: @unchecked Sendable {
 @MainActor
 public final class WebKitEngine: SessionBrowserEngine {
     var hasVisibleDesktopWindow: (() -> Bool)?
+    var keepDockIcon = false
+    weak var workspace: BrowserWorkspace? {
+        didSet {
+            workspace?.profiles = profileNames
+            workspace?.newAgentTab = { [weak self] profile in
+                Task { @MainActor in await self?.newWorkspaceTab(profile) }
+            }
+        }
+    }
+
+    private var profileNames: [String] {
+        knownProfiles.union(profileIndex.load().map(\.name)).filter { !StoreId.isEphemeralProfile($0) }.sorted()
+    }
+
+    private func newWorkspaceTab(_ profile: BrowserWorkspace.Profile) async {
+        guard let workspace, workspace.visible else { return }
+        do {
+            let info = try await openTab(url: "about:blank", profile: profile == .temporary ? nil : profile.name,
+                                         ephemeral: profile == .temporary, keepOpenOnTimeout: false)
+            let tab = try requireTabHandle(tabId: info.tabId)
+            guard workspace.visible, tab.mount() else {
+                _ = try closeTabSync(tabId: info.tabId)
+                return
+            }
+            try tab.handoffSession.beginBrowsing(openLink: true)
+        } catch {
+            workspace.currentDesktop?.showNotice("Couldn’t open a tab. Close an unused tab and try again.", onSeen: {})
+        }
+    }
+
     private var ledger = BrowserSessionLedger(recordTrace: false)
     private(set) var tabs: [String: TabHandle] = [:]
     private(set) var tabOrder: [String] = []
@@ -1034,6 +1114,14 @@ public final class WebKitEngine: SessionBrowserEngine {
             lastActiveAtMs: now, agentSessionID: agentSessionID, reason: reason,
             passkeyStore: passkeyStore
         )
+        handle.workspace = workspace
+        if !ephemeral, workspace?.profiles.contains(record.profile) == false {
+            workspace?.profiles = profileNames
+        }
+        handle.onCloseTab = { [weak self, weak handle] in
+            guard let self, let handle, tabs[handle.tabId] === handle else { return }
+            _ = try? closeTabSync(tabId: handle.tabId)
+        }
         handle.sessionPage.link = link
         handle.onWindowHidden = { [weak self] in
             self?.updateActivationPolicyIfNoWindowsVisible()
@@ -1074,7 +1162,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             if link != nil, timeoutWarning == nil { await handle.waitForHistoryCommit() }
             let finalURL = handle.webView.url?.absoluteString ?? record.url
             let finalTitle = handle.webView.title ?? record.title
-            handle.window.title = makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: finalTitle)
+            handle.updateTitle(makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: finalTitle))
 
             return BrowserTabInfo(
                 tabId: record.tabId,
@@ -1105,7 +1193,7 @@ public final class WebKitEngine: SessionBrowserEngine {
 
             let finalURL = handle.webView.url?.absoluteString ?? record.url
             let finalTitle = handle.webView.title ?? record.title
-            handle.window.title = makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: finalTitle)
+            handle.updateTitle(makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: finalTitle))
 
             return BrowserTabInfo(
                 tabId: record.tabId,
@@ -1336,7 +1424,7 @@ public final class WebKitEngine: SessionBrowserEngine {
                 _ = try ledger.navigate(tabId: tabId, url: resolvedURL)
             }
             let currentTitle = handle.webView.title ?? record.title
-            handle.window.title = makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: currentTitle)
+            handle.updateTitle(makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: currentTitle))
             return resolvedURL
         }
     }
@@ -1355,7 +1443,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             let resolvedURL = currentURL.isEmpty ? record.url : currentURL
             _ = try ledger.navigate(tabId: tabId, url: resolvedURL)
             let currentTitle = handle.webView.title ?? record.title
-            handle.window.title = makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: currentTitle)
+            handle.updateTitle(makeWindowTitle(profile: record.profile, tabId: record.tabId, pageTitle: currentTitle))
             return resolvedURL
         }
     }
@@ -1445,7 +1533,7 @@ public final class WebKitEngine: SessionBrowserEngine {
 
     /// A person chose Quit: hide every handoff window (cancelling open handoffs) and keep serving.
     public func hideAllWindowsForQuit() {
-        for handle in tabs.values where handle.window.isVisible || handle.window.isMiniaturized || handle.hasActiveHandoff {
+        for handle in tabs.values where handle.inTabBar || handle.window.isVisible || handle.window.isMiniaturized || handle.hasActiveHandoff {
             // Not deminiaturized: that animates the window back on screen right after ⌘Q.
             // The flag stops a minimized window from protecting the tab forever.
             if handle.window.isMiniaturized {
@@ -1457,6 +1545,10 @@ public final class WebKitEngine: SessionBrowserEngine {
             WindowPresenter.shared.forget(handle)
         }
         updateActivationPolicyIfNoWindowsVisible()
+    }
+
+    public func sessions(profile: String, session: String?, limit: Int, offset: Int) async throws -> JSONValue {
+        try await BrowserHistoryStore.shared.agentSessions(profile: profile, session: session, limit: limit, offset: offset)
     }
 
     public func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit] {
@@ -1630,9 +1722,9 @@ public final class WebKitEngine: SessionBrowserEngine {
             guard let handle = tabs[id], !handle.phoneHeld else { return nil }
             let window = handle.window
             let waiting = handle.presentation?.isPending == true && handle.hasActiveHandoff
-            guard window.isVisible || window.isMiniaturized || waiting else { return nil }
+            guard handle.inTabBar || window.isVisible || window.isMiniaturized || waiting else { return nil }
             let handoff: String? = handle.hasActiveHandoff ? "needsYou"
-                : (handle.presentationResult?.status == "done" && window.isVisible ? "returned" : nil)
+                : (handle.presentationResult?.status == "done" && (handle.inTabBar || window.isVisible) ? "returned" : nil)
             return BrowserWindowInfo(
                 tabId: handle.tabId, profile: handle.profile,
                 url: handle.webView.url?.absoluteString ?? "", title: handle.webView.title ?? "",
@@ -1652,13 +1744,7 @@ public final class WebKitEngine: SessionBrowserEngine {
         let persistedIdentifiers = await WKWebsiteDataStore.allDataStoreIdentifiers
         let persistedSet = Set(persistedIdentifiers)
 
-        var allProfiles = knownProfiles
-        for entry in profileIndex.load() {
-            allProfiles.insert(entry.name)
-        }
-        let sortedProfiles = allProfiles
-            .filter { !StoreId.isEphemeralProfile($0) }
-            .sorted()
+        let sortedProfiles = profileNames
 
         let profileEntries: [JSONValue] = sortedProfiles.map { profile in
             let uuid = StoreId.uuid(for: profile)
@@ -1743,7 +1829,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             TabActivitySnapshot(
                 tabId: handle.tabId,
                 lastActiveAtMs: handle.lastActiveAtMs,
-                isVisible: handle.window.isVisible,
+                isVisible: handle.inTabBar || handle.window.isVisible,
                 isBusy: handle.inFlightCount > 0,
                 hasActiveHandoff: handle.hasActiveHandoff,
                 isMiniaturized: handle.isMinimizedByPerson
@@ -1821,7 +1907,7 @@ public final class WebKitEngine: SessionBrowserEngine {
 
     private func updateActivationPolicyIfNoWindowsVisible() {
         let anyVisible = tabs.values.contains { $0.window.isVisible }
-        if !anyVisible, hasVisibleDesktopWindow?() != true {
+        if !keepDockIcon, !anyVisible, hasVisibleDesktopWindow?() != true {
             NSApp.setActivationPolicy(.accessory)
         }
     }

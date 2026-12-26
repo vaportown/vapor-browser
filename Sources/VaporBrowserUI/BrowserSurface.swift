@@ -395,10 +395,10 @@ class BrowserListRow: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func updateLabels(icon: String, title: String, subtitle: String?) {
+    func updateLabels(icon: String, title: String, subtitle: String?, accent: Bool = false) {
         guard let labels = lineLabels else { return }
         showsFavicon = false
-        labels.glyph.contentTintColor = BrowserSurface.muted
+        labels.glyph.contentTintColor = accent ? BrowserSurface.tint : BrowserSurface.muted
         labels.glyph.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         if labels.title.stringValue != title { labels.title.stringValue = title }
         let detail = subtitle ?? ""

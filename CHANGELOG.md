@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.14.0
+
+- Switch between profiles, handoffs, history, and settings in one window. Use ⌘T for a new tab, ⌘W to close it, and ⌥⌘S to toggle the sidebar.
+- Open the downloaded app and choose **Connect agents** to start a local connection. Quitting ends that connection. Agent commands can start the background service separately. You can use the app without installing a login item or changing agent instructions.
+- Agents can list named profiles with `browser_profiles` and browse one profile’s sessions with `browser_sessions` or `vapor-browser history sessions --profile work`. The agent guide uses the installed action catalog in place of a list of examples.
+
 ## 0.13.31
 
 - `ahrefs.keywords.serp@1` reads a results page that shows ads. Ahrefs lists the top and bottom ad blocks at position 0, and the page table adds rows such as "2 Top ads" and "3 Sitelinks". The read skips those rows and returns the ranked results. Any other unranked row still fails the read.

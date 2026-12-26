@@ -146,11 +146,7 @@ final class SessionHandoffs: NSObject {
     private func focusLocal(_ id: String) -> Bool {
         if id.hasPrefix("live-") { return TransientHandoffs.shared.focus(id) }
         guard let handle = requests[id]?.handle, handle.requestID == id, handle.hasActiveHandoff else { return false }
-        NSApp.setActivationPolicy(.regular)
-        if handle.window.isMiniaturized { handle.window.deminiaturize(nil) }
-        handle.window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        return true
+        return handle.focus()
     }
 
     @objc private func receiveFocus(_ note: Notification) {

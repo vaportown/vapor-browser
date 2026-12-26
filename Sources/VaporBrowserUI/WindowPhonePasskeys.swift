@@ -53,7 +53,7 @@ package final class WindowPhonePasskeys: PhonePasskeySession {
 
     private static var active = false
     private var ceremony: Ceremony?
-    private weak var window: NSWindow?
+    package weak var window: NSWindow?
     private let prompt = WorkflowPrompt()
     private let armDelay: Duration
     private let enabled: @MainActor () -> Bool

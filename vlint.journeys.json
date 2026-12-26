@@ -257,6 +257,41 @@
         "Tests/VaporBrowserUITests/WorkflowPromptTests.swift"
       ]
     },
+    "switch-browser-profiles": {
+      "title": "Switch between a page and a request in the same window",
+      "start": "Use full Xcode. This offscreen window has a temporary WebKit store, two sample profiles, and no agent connection.",
+      "steps": [
+        {
+          "action": "Open the browser.",
+          "expect": "The profile list includes Personal and both agent profiles. History, Settings, and Connect agents share the sidebar.",
+          "image": "browser-profiles.png"
+        },
+        {
+          "action": "Narrow the window to 420 points.",
+          "expect": "The sidebar folds away and the address field stays visible.",
+          "image": "browser-compact.png"
+        },
+        {
+          "action": "Show the sidebar.",
+          "expect": "Profiles appear over the page without shrinking it.",
+          "image": "browser-compact-profiles.png"
+        },
+        {
+          "action": "Receive a request, inspect Settings and History, and close a new personal tab.",
+          "expect": "The request stays active in the same window. Closing the window cancels it."
+        }
+      ],
+      "run": [
+        "bash",
+        "scripts/replay-desktop-browser.sh"
+      ],
+      "sources": [
+        "Sources/VaporBrowserUI/BrowserWorkspace.swift",
+        "Sources/VaporBrowserUI/WorkspaceChrome.swift",
+        "Sources/VaporBrowserUI/BrowserWelcomeView.swift",
+        "Tests/VaporBrowserUITests/BrowserWorkspaceTests.swift"
+      ]
+    },
     "browse-from-address": {
       "title": "Open a page from the standalone browser and recover from an unsupported address",
       "start": "An offscreen desktop window with a nonpersistent WebKit store and simulated HTTP and HTTPS responses. Requires full Xcode.",

@@ -516,7 +516,7 @@
     },
     "browser.tools": {
       "maxAgeDays": 365,
-      "statement": "The MCP catalog exposes 33 tools over stdio and Streamable HTTP.",
+      "statement": "The MCP catalog exposes 35 tools over stdio and Streamable HTTP.",
       "sources": [
         {
           "path": "Sources/VaporBrowserCore/Protocol.swift",
@@ -576,7 +576,7 @@
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
-          "line": "XCTAssertEqual(tools.count, 33)"
+          "line": "XCTAssertEqual(tools.count, 35)"
         },
         {
           "path": "Tests/VaporBrowserCoreTests/McpDispatcherTests.swift",
@@ -585,6 +585,7 @@
       ],
       "targets": [
         {"path": "README.md", "quote": "MCP over Streamable HTTP", "context": "line"},
+        {"path": "skills/vapor-browser/SKILL.md", "quote": "The MCP tools are", "context": "line"},
         {
           "path": "README.md",
           "quote": "MCP tools across"
@@ -703,6 +704,7 @@
         {"path": "vlint.journeys.json", "pointer": "/journeys/complete-browser-handoff/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/confirm-workflow-step/run", "equals": ["bash", "scripts/replay-handoff.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/browse-from-address/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
+        {"path": "vlint.journeys.json", "pointer": "/journeys/switch-browser-profiles/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/attach-a-file/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/browse-session-history/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
         {"path": "vlint.journeys.json", "pointer": "/journeys/filter-site-cookies/run", "equals": ["bash", "scripts/replay-desktop-browser.sh"]},
@@ -731,7 +733,7 @@
         {
           "path": "scripts/replay-desktop-browser.sh",
           "range": {
-            "start": "filter='VaporBrowserUITests\\.(DesktopBrowserWindow|CookieSettings|WebFilePicker|CreditWindow)Tests/'",
+            "start": "filter='VaporBrowserUITests\\.(DesktopBrowserWindow|BrowserWorkspace|CookieSettings|WebFilePicker|CreditWindow)Tests/'",
             "end": "swift test --package-path \"$ROOT_DIR\" --disable-sandbox -j 2 --filter \"$filter\""
           }
         },
@@ -1214,7 +1216,7 @@
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",
-          "range": {"start": "var isMinimizedByPerson: Bool {", "end": "window.isVisible || isMinimizedByPerson || hasActiveHandoff"}
+          "range": {"start": "var isMinimizedByPerson: Bool {", "end": "inTabBar || window.isVisible || isMinimizedByPerson || hasActiveHandoff"}
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",
@@ -1357,7 +1359,7 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "line": "var hasVisibleDesktopWindow: Bool { desktopBrowser?.isVisible == true }"
+          "line": "var hasVisibleDesktopWindow: Bool { workspace.visible }"
         },
         {
           "path": "Sources/VaporBrowser/main.swift",

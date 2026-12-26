@@ -117,7 +117,7 @@ final class VaporHttpServer: @unchecked Sendable {
     /// Connections open now, including the one asking. Read from any thread except `queue`.
     var openConnectionCount: Int { queue.sync { activeConnections } }
 
-    func start() throws {
+    func start(onState: (@MainActor @Sendable (Bool) -> Void)? = nil) throws {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw NSError(
                 domain: "VaporHttpServer",
@@ -137,6 +137,7 @@ final class VaporHttpServer: @unchecked Sendable {
         listener.stateUpdateHandler = { state in
             switch state {
             case .ready:
+                if let onState { Task { @MainActor in onState(true) } }
                 logStderr("vapor-browser daemon listening on http://\(self.host):\(self.port)")
                 logStderr("  GET  /health   — liveness check")
                 logStderr("  POST /mcp      — Streamable HTTP MCP (JSON-RPC 2.0)")
@@ -146,7 +147,8 @@ final class VaporHttpServer: @unchecked Sendable {
                 }
             case .failed(let error):
                 logStderr("HTTP listener failed on http://\(self.host):\(self.port): \(error.localizedDescription)")
-                Foundation.exit(1)
+                if let onState { Task { @MainActor in onState(false) } }
+                else { Foundation.exit(1) }
             default:
                 break
             }

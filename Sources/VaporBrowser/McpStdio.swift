@@ -86,6 +86,11 @@ enum McpStdio {
         app.setActivationPolicy(.accessory)
 
         let engine = WebKitEngine()
+        let delegate = DaemonAppDelegate()
+        delegate.allowTermination = true
+        delegate.attach(engine)
+        app.delegate = delegate
+        installStandardMenus(quitTitle: "Quit Vapor Browser")
         let dispatcher = McpDispatcher(engine: engine).forClient(SessionBrowserClient(loopback: true, headers: [:]))
 
         logStderr("MCP stdio standalone server started (in-process WebKitEngine)")
@@ -98,7 +103,7 @@ enum McpStdio {
             }
         }
 
-        app.run()
+        withExtendedLifetime(delegate) { app.run() }
     }
 
     private static func serve(_ dispatch: @escaping @Sendable (Data, String?) async -> Data?) {

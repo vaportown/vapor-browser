@@ -7,6 +7,14 @@ import WebKit
 
 @MainActor
 package final class HandoffWindow: NSWindow {
+    var offscreen = false
+    var shortcut: ((NSEvent) -> Bool)?
+    package override var canBecomeKey: Bool { !offscreen && super.canBecomeKey }
+    package override var canBecomeMain: Bool { !offscreen && super.canBecomeMain }
+    package override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        offscreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+
     #if compiler(>=6.2) && VAPOR_BROWSER_PRIVATE_WATCH && VAPOR_PRIVATE_PAIRED_WATCH && canImport(VaporWatchPairedTransport) && canImport(VaporWatchTransport)
     weak var phoneWatch: BrowserWatchHold?
     #endif
@@ -14,6 +22,7 @@ package final class HandoffWindow: NSWindow {
     var navigate: ((Navigation) -> Bool)?
 
     package override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if shortcut?(event) == true { return true }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if modifiers == .command, let key = event.charactersIgnoringModifiers?.lowercased(),
            let action = Navigation(rawValue: key), navigate?(action) == true {
@@ -40,7 +49,10 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     public var onWindowHidden: (() -> Void)?
     package var onEndSharing: (() -> Void)?
 
-    private let window: NSWindow
+    var onDismissTab: (() -> Void)?
+    var onStateChange: (() -> Void)?
+    private let backing: NSWindow
+    private var window: NSWindow { footer.window ?? backing }
     private let footer: HandoffFooterView
     private let snapshot: (String) -> HandoffResult
     private var waiters: [CheckedContinuation<HandoffResult, Never>] = []
@@ -59,7 +71,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     var pendingWaiterCount: Int { waiters.count }
 
     public init(window: NSWindow, footer: HandoffFooterView, snapshot: @escaping (String) -> HandoffResult) {
-        self.window = window
+        self.backing = window
         self.footer = footer
         self.snapshot = snapshot
         super.init()
@@ -75,7 +87,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     /// The button, window shortcuts, and WebKit gestures follow the same handoff state.
     // spec[impl ui.button.effect]
     package func connectNavigation(to page: WKWebView, onActivity: @escaping () -> Void) {
-        guard let window = window as? HandoffWindow else { return }
+        guard let window = backing as? HandoffWindow else { return }
         navigationPage = page
         historyObserver = page.observe(\.canGoBack, options: [.initial, .new]) { [weak self] page, _ in
             Task { @MainActor [weak self] in
@@ -134,6 +146,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         result = nil
         pickedElement = nil
         footer.beginBrowsing()
+        onStateChange?()
         if openLink { footer.showLinkEntry() }
     }
 
@@ -184,6 +197,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
             footer.updateMessage(trimmed)
         }
         watchEmbeddedSignIn()
+        onStateChange?()
     }
 
     // A delegated frame may never call WebAuthn. Only check during a person's
@@ -227,6 +241,12 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         return await withCheckedContinuation { waiters.append($0) }
     }
 
+    func focusLink() -> Bool {
+        guard footer.allowsNavigation || footer.isLinkEntryVisible else { return false }
+        footer.showLinkEntry()
+        return true
+    }
+
     public func returnToAgent() {
         guard !isPickingElement else { return }
         complete(status: "done")
@@ -239,6 +259,11 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
 
     private func hideWindow() {
         if footer.isLinkEntryVisible { footer.hideLinkEntry() }
+        if let onDismissTab {
+            onWindowHidden?()
+            onDismissTab()
+            return
+        }
         let wasVisible = window.isVisible
         window.orderOut(nil)
         if wasVisible { onWindowHidden?() }
@@ -278,6 +303,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         result = completed
         isActive = false
         footer.finishHandoff(status: status)
+        onStateChange?()
         let pending = waiters
         let pendingPicks = pickWaiters
         let selection = pickedElement

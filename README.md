@@ -9,21 +9,11 @@
 <p align="center">
   Vapor Browser gives your coding agents shared, isolated WebKit profiles on macOS 14+ (Apple silicon, FSL-1.1-MIT). You sign in once in a native window, and each agent on that profile uses your sign-in.
   <br /><br />
-  <a href="#install">Install</a>
+  <a href="https://vapor.town/browser#install">Download for Mac</a>
   ·
-  <a href="#quickstart">Quickstart</a>
+  <a href="#ask-your-agent-to-try-it">Try it</a>
   ·
-  <a href="#browser-history-cookies-and-handoffs">History &amp; handoffs</a>
-  ·
-  <a href="#direct-mode">Direct mode</a>
-  ·
-  <a href="#teach-a-demonstrated-workflow">Workflows</a>
-  ·
-  <a href="#why-not-a-chrome-profile">Why not Chrome</a>
-  ·
-  <a href="#commands">Commands</a>
-  ·
-  <a href="#faq">FAQ</a>
+  <a href="#commands">Agent tools</a>
   ·
   <a href="https://vapor.town/browser">Browser guide</a>
 </p>
@@ -32,14 +22,32 @@
   <img alt="Vapor Browser window on a two-step verification page with a footer prompting you to enter the code and return control." src="docs/images/handoff-two-factor.png" width="860" />
 </p>
 
-Use it on its own with any agent that runs shell commands or speaks MCP. If you run [Vapor](https://github.com/vaportown/vapor), you can open the waiting window from [Needs you](https://vapor.town/docs#answers).
+## Ask your agent to try it
+
+Open the download, move **VaporBrowser** to Applications, and open it. Choose **Connect agents** in the sidebar and review which programs can use your sign-ins and history. Quitting the app ends this connection. A later agent command can start the background service.
+
+Paste this request into Claude Code, Codex, or another agent that can run commands on this Mac.
+
+> Use Vapor Browser in Applications to open example.com in a temporary tab. Show me the page, wait for me to return it, then tell me the heading.
+
+Choose **Return to agent**. Your agent should report **Example Domain**. To try signing in with sample data, [open the demo](https://vapor.town/browser#example).
+
+If you already run the background service, skip **Connect agents**. Closing its window leaves the service running. [Ask your agent to check your setup](#ask-your-agent) before installing a second copy.
+
+## Your browser window
+
+Choose a profile in the sidebar to switch sign-ins. Personal keeps your own site data separate from the profiles agents use. Choose **History** to revisit a page or **Settings** to inspect cookies. Press ⌘T for another tab, ⌘W to close a tab, or ⌥⌘S to show the sidebar in a narrow window.
+
+Check the profile and site before you sign in. Enter passwords and codes on the site. Choose **Cancel** to stop a request. Local programs can use agent sign-ins and search history, including Personal, while connected.
+
+<details>
+<summary>How profiles, handoffs, and Chrome differ</summary>
 
 ## How it works
 
 - **Share a sign-in across tabs.** Tabs you open with `--profile work` share cookies and site data across agents. Use `--profile staging` for a separate login. Each tab you open with `--ephemeral` gets its own temporary WebKit store.
 - **Sign-ins survive subscription switches.** Profiles belong to your Mac rather than an AI vendor account. When [Vapor](https://github.com/vaportown/vapor) rotates a session to another Claude or Codex subscription at a quota limit, your browser profiles remain signed in.
 - **Interactive and reconnectable handoffs.** On a password, 2FA code, or CAPTCHA, the agent opens the window (`show --wait`) or queues a polling handoff (`handoff request`). Control returns when you click **Return to agent**.
-- **Demonstrated workflows with step review.** Record up to 32 clicks and edits (`vapor-browser teach`). Replay them with fresh inputs (`vapor-browser run`) while approving fills and clicks on the visible page.
 - **Separate browser data and cookie inspection.** Safari and Chrome keep their own profiles. Vapor Browser isolates desktop browsing from agent profiles, indexes searchable history in local SQLite, and includes a cookie inspector.
 - **Misclick-proof page snapshots.** `snapshot` numbers controls (`@e1`, `@e2`) and stamps a page version (`--epoch`). `click` and `type` stop instead of clicking a wrong button if the page changed.
 
@@ -58,6 +66,8 @@ Chrome 136 stopped honoring `--remote-debugging-port` on the default profile bec
 
 Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so Chrome-only sites, Chrome extensions, and DevTools performance traces are unavailable. Use Playwright or Chrome DevTools MCP for those jobs. Google restricts sign-in inside embedded web views, so Google OAuth may be refused on some sites. Vapor Browser supports its own passkeys and a phone QR preview in agent tabs. Isolating the browser limits what a hostile page can reach on your Mac, though it cannot stop prompt injection inside page text.
 
+</details>
+
 ## Sign-in handoff flow
 
 <table>
@@ -72,6 +82,8 @@ Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so C
 </table>
 
 ## Install
+
+For the app alone, [download Vapor Browser for Mac](https://vapor.town/browser#install). The options below also put the command on your path.
 
 <!-- claim[browser.platform] -->
 On an Apple silicon Mac with macOS 14 or later, install the app and CLI with Homebrew, or [ask your agent](#ask-your-agent) to check your setup.
@@ -124,7 +136,7 @@ Show me the next step for trying a public page.
 
 ## Quickstart
 
-Try a handoff without signing in. Open a public page in a temporary tab and pass its ID to `show`.
+[Ask your agent to try a public page](#ask-your-agent-to-try-it). To try the same handoff from a terminal, open a temporary tab and pass its ID to `show`.
 
 <!-- watch[browser.profiles] -->
 ```sh
@@ -190,7 +202,9 @@ vapor-browser passkeys delete work <credentialId>
 
 When a site asks for a file during a handoff, use the site's upload control and select the file in the macOS picker. Then click **Return to agent**.
 
-Opening Vapor Browser from Finder or the Dock displays a chronological timeline of sessions with **Needs you** requests pinned at the top. Open any request, complete the step in its browser window, and choose **Return to agent**. Closing the window or choosing **Cancel** reports cancellation, and a process exit marks the request `interrupted` on recovery.
+Choose a profile in the sidebar to switch to its tabs. **Personal** keeps your browsing separate from named agent profiles. Press `⌘T` to open a tab, `Control-Tab` to switch tabs, or `⌘W` to close the selected tab. Show or hide the sidebar with `⌥⌘S`.
+
+Open **History** to find a waiting request under **Needs you**. Check the profile and site, finish the step, and choose **Return to agent**. **Cancel** affects that tab. Closing the window cancels all its requests. A process exit marks an unfinished request `interrupted` on recovery.
 
 Press `⌘L` to focus the omnibar and enter a URL or hostname to navigate. Press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
 
@@ -228,14 +242,14 @@ vapor-browser show --hide                  # hide every agent window
 | --- | --- |
 | Screen locked, display asleep, or lid closed | Keeps the request open and shows the window when you return |
 | Fast user switching to another login | Keeps the request open until you switch back |
-| Typing, in another app or another Browser window | Shows the window after a 1.5-second pause. After 8 seconds without one, shows it and leaves keyboard focus where you type |
+| Typing in another app | Shows the window after a 1.5-second pause. After 8 seconds without one, shows it and leaves keyboard focus where you type |
 | Camera, microphone, or macOS Screen Sharing in use | Opens the window behind other apps and bounces the Dock icon, so a sign-in page stays off a screen a meeting app may be sharing |
 | Video playing | Shows the window without taking keyboard focus and bounces the Dock icon |
 | Otherwise | Brings the window forward on the screen with the pointer, sized to fit |
 
 When vapord runs on this Mac, Browser asks it for a turn first, so the window waits while another agent has the person's attention. vapord applies the same presence rules, and Browser shows the window the way vapord answers. Without vapord, Browser reads presence itself.
 
-Click the bounced Dock icon to bring that window forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
+If a request arrives while you use another Browser tab, look for the raised hand in the tab bar. Click the bounced Dock icon to bring that request forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
 
 ## Read a loaded article
 
@@ -254,6 +268,8 @@ With Vapor 0.8, read the result in your terminal. When Browser needs you, open t
 The source build checks `~/.local/bin/vapor --help`. On an older host that lists `vapor panel read` there, opening a persistent tab can pin Browser in the session or Mission panel. If it also lists `vapor links save`, adding `--save` creates a separate entry in Links for review.
 
 ## Teach a demonstrated workflow
+
+Start with the [page tools](#commands) or [Direct mode](#direct-mode). Record a demonstration only when you want to save a particular sequence for reuse.
 
 Open a page in a persistent profile and record a reusable sequence of clicks and text inputs:
 
@@ -421,10 +437,12 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 33 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 35 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
+| `profiles` | `browser_profiles` | List known agent profiles and open tab counts. | None |
+| `history sessions` | `browser_sessions` | List recent sessions in one agent profile or read the visits in a session. | `--profile <name>`, `--session <id>`, `--limit N`, `--offset N` |
 | `tabs` | `browser_tabs` | List open browser tabs, optionally filtered by profile. | `--profile <name>` |
 | `open` | `browser_open` | Open a new tab bound to a persistent profile or a non-persistent store, with optional session and task tags. | `[url]`, `--profile <name>`, `--ephemeral`, `--agent-session <id>`, `--reason <text>` |
 | `navigate` | `browser_navigate` | Navigate an open tab, incrementing its snapshot epoch and invalidating prior refs. | `<tabId> <url>` |
@@ -592,7 +610,7 @@ Headless browsers start unauthenticated or lock one persistent Chrome profile to
 
 ### Does Vapor Browser work as a browser automation MCP server?
 
-Yes. Vapor Browser exposes 33 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
+Yes. Vapor Browser exposes 35 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
 
 ### How does snapshot-epoch clicking prevent stale agent clicks?
 

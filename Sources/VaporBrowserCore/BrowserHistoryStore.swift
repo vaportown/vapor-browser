@@ -169,6 +169,17 @@ public actor BrowserHistoryStore {
             """, parameters + Self.pageBounds(limit, offset)
         ) { Self.visit($0) }
     }
+    /// The desktop and an agent can have the same profile name. Require
+    /// the agent source even when a caller already knows a session ID.
+    package func agentSessions(profile: String, session: String?, limit: Int, offset: Int) throws -> JSONValue {
+        if let session {
+            let matches = try visits(sessionID: session, profile: profile, limit: limit, offset: offset)
+            return try JSONValue.fromEncodable(matches.filter { $0.source == .agent }, dateEncoding: .iso8601)
+        }
+        let recent = try timeline(profile: profile, limit: limit, offset: offset, source: .agent)
+        return try JSONValue.fromEncodable(recent, dateEncoding: .iso8601)
+    }
+
     public func timeline(profile: String? = nil, limit: Int = 50, offset: Int = 0,
                          source: HistorySource? = nil, after cursor: HistorySessionSummary? = nil) throws -> [HistorySessionSummary] {
         var predicates: [String] = []

@@ -3,6 +3,7 @@
 
 import AppKit
 import VaporBrowserUI
+import VaporBrowserCore
 import WebKit
 
 /// Renders README and website screenshots from the shipping handoff UI.
@@ -100,36 +101,33 @@ enum MarketingRenderer {
             initialMessage: scene.message.isEmpty ? "Returning control." : scene.message,
             initialURL: pageURL
         )
-        if scene.returned {
-            footer.finishHandoff(status: "done")
+        let session = HandoffSession(window: window, footer: footer) {
+            HandoffResult(status: $0, tabId: "fixture", url: pageURL?.absoluteString ?? "", title: "Fernhill")
         }
-
-        window.showOffscreen()
-        window.contentView?.layoutSubtreeIfNeeded()
-        page.loadHTMLString(document(scene.body), baseURL: nil)
+        let workspace = BrowserWorkspace(offscreen: true, size: contentSize)
+        workspace.present(.init(profile: .named("work"), window: window, page: page, handoff: session))
+        if scene.returned { session.returnToAgent() }
+        workspace.show()
+        defer { workspace.hide() }
+        guard let root = workspace.window.contentView else { throw RenderError("Missing Browser window") }
+        root.layoutSubtreeIfNeeded()
+        page.loadHTMLString(document(scene.body), baseURL: pageURL)
         try spin(until: { !page.isLoading }, what: "page load for \(scene.name)")
         // One more turn so fonts and layout settle before the snapshot.
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        window.contentView?.layoutSubtreeIfNeeded()
-
+        root.layoutSubtreeIfNeeded()
         let pageImage = try snapshot(page)
-        let footerSize = footer.bounds.size
-        guard let footerRep = bitmap(pointSize: footerSize) else {
-            throw RenderError("could not allocate the footer bitmap")
-        }
-        footer.cacheDisplay(in: footer.bounds, to: footerRep)
-
-        let total = NSSize(width: page.frame.width, height: page.frame.height + footerSize.height)
+        let total = root.bounds.size
         guard let canvas = bitmap(pointSize: total),
               let context = NSGraphicsContext(bitmapImageRep: canvas)
         else {
             throw RenderError("could not allocate the output bitmap")
         }
+        root.cacheDisplay(in: root.bounds, to: canvas)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         context.imageInterpolation = .high
-        pageImage.draw(in: NSRect(x: 0, y: footerSize.height, width: page.frame.width, height: page.frame.height))
-        footerRep.draw(in: NSRect(origin: .zero, size: footerSize))
+        pageImage.draw(in: page.convert(page.bounds, to: nil))
         NSGraphicsContext.restoreGraphicsState()
 
         guard let data = canvas.representation(using: .png, properties: [:]) else {
