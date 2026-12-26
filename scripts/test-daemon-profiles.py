@@ -6,6 +6,7 @@
 import hashlib
 import json
 import os
+import plistlib
 from pathlib import Path
 import socket
 import subprocess
@@ -34,6 +35,7 @@ def check_mcp_launcher(home):
     executable = bundle / "Contents/MacOS/vapor-browser"
     executable.parent.mkdir(parents=True)
     executable.symlink_to(binary)
+    (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "town.vapor.browser"}))
     archive = home / "VaporBrowser-1.2.3-macos.zip"
     subprocess.run(["ditto", "-ck", "--keepParent", bundle, archive], check=True)
     (home / "SHA256SUMS").write_text(f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
@@ -65,10 +67,37 @@ def check_mcp_launcher(home):
     marker = home / "Applications/VaporBrowser.app/keep"
     marker.touch()
 
+    # Extraction succeeds, but copying to the destination volume runs out of space.
+    ditto = home / "ditto"
+    ditto.write_text('#!/bin/sh\nif [ "$1" = -xk ]; then exec /usr/bin/ditto "$@"; fi\nexit 1\n')
+    ditto.chmod(0o755)
+    interrupted = subprocess.run(install, env=env, cwd=home, timeout=15, capture_output=True)
+    assert interrupted.returncode != 0 and marker.exists(), "failed copy removed the working app"
+    assert list(marker.parent.parent.iterdir()) == [marker.parent]
+    ditto.unlink()
+
     def check_conflict(path):
         conflict = subprocess.run(install, env=env, cwd=home, timeout=15, capture_output=True, text=True)
         assert conflict.returncode != 0 and str(path) in conflict.stderr, conflict
         assert marker.exists(), "conflict replaced the installed app"
+
+    # Interrupt between the renames. The previous app comes back with the same contents.
+    move = home / "mv"
+    move.write_text('#!/bin/sh\ncase "$1" in */.vapor-browser.*/VaporBrowser.app) exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    move.chmod(0o755)
+    # The temporary download volume can fail too. Restore before cleaning it.
+    remove = home / "rm"
+    remove.write_text('#!/bin/sh\ncase "$2" in */.vapor-browser.*) exec /bin/rm "$@" ;; esac\nexit 1\n')
+    remove.chmod(0o755)
+    failed = subprocess.run(install, env=env, cwd=home, timeout=15, capture_output=True)
+    assert failed.returncode != 0 and marker.exists() and b"Restored" in failed.stderr, failed
+    move.unlink()
+    remove.unlink()
+    info = marker.parent / "Contents/Info.plist"
+    original = info.read_bytes()
+    info.write_bytes(plistlib.dumps({"CFBundleIdentifier": "example.other"}))
+    check_conflict(marker.parent)
+    info.write_bytes(original)
 
     launcher.unlink()
     launcher.write_text("private command")
@@ -82,6 +111,15 @@ def check_mcp_launcher(home):
 
     launcher.unlink()
     cli = prefix / "vapor-browser"
+    cli.unlink()
+    for other in [curl, home / "missing"]:
+        cli.symlink_to(other)
+        check_conflict(cli)
+        assert cli.is_symlink() and cli.readlink() == other
+        cli.unlink()
+    cli.write_text("keep")
+    check_conflict(cli)
+    assert cli.read_text() == "keep"
     cli.unlink()
     cli.mkdir()
     check_conflict(cli)

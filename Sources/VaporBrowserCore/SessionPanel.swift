@@ -34,12 +34,36 @@ public struct SessionPanel {
         package init() {}
     }
 
+    private static let panelUsage = "vapor panel read [--json-stdin] | set --json-stdin "
+
+    private static func advertises(_ command: String, in help: String) -> Bool {
+        help.split(separator: "\n").contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix(command) }
+    }
+
     package static func lacksContextCommand(_ help: Data) -> Bool {
-        guard let text = String(data: help, encoding: .utf8),
-              !text.contains("vapor panel context") else { return false }
-        return text.split(separator: "\n").contains {
-            $0.trimmingCharacters(in: .whitespaces).hasPrefix("vapor panel read [--json-stdin] | set --json-stdin ")
+        guard let text = String(data: help, encoding: .utf8) else { return false }
+        return advertises(panelUsage, in: text) && !text.contains("vapor panel context")
+    }
+
+    // spec[impl view.browser.pin]
+    // The Rex screen supports handoffs without a panel. Only probe a local session,
+    // and never infer support or a reason to retry from a refused write.
+    package static func installed(endpoint: URL, environment: [String: String], saving: Bool,
+                                  run: @escaping ([String], JSONValue?) throws -> Data) -> Self? {
+        let client = Self(endpoint: endpoint, environment: environment) { args, body in
+            let response: Data
+            do { response = try run(args, body) }
+            catch {
+                if args == ["panel", "context"], let help = try? run(["--help"], nil),
+                   lacksContextCommand(help) { throw MissingContextCommand() }
+                throw error
+            }
+            return try JSONDecoder().decode(JSONValue.self, from: response)
         }
+        guard let client, let data = try? run(["--help"], nil), let help = String(data: data, encoding: .utf8),
+              advertises(panelUsage, in: help),
+              !saving || advertises("vapor links save|", in: help) else { return nil }
+        return client
     }
 
     private func panel() throws -> [String: JSONValue] {

@@ -118,10 +118,25 @@ if [ -z "$LOCAL_REPO_ROOT" ]; then
 fi
 
 STAGE_DIR="$(mktemp -d)"
+APP_STAGE=""
 cleanup() {
+    # Restore the app before touching the download volume, which may be gone.
+    if [ -n "$APP_STAGE" ]; then
+        if [ -d "$APP_STAGE/previous.app" ]; then
+            if [ ! -e "$APP_DEST" ] && [ ! -L "$APP_DEST" ] &&
+                mv "$APP_STAGE/previous.app" "$APP_DEST"; then
+                echo "Restored $APP_DEST." >&2
+            else
+                echo "Your previous app is at $APP_STAGE/previous.app." >&2
+                APP_STAGE=""
+            fi
+        fi
+        if [ -n "$APP_STAGE" ]; then rm -rf "$APP_STAGE"; fi
+    fi
     rm -rf "$STAGE_DIR"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 if [ "$FROM_RELEASE" = "true" ]; then
     if [ -z "$RELEASE_VERSION" ]; then
@@ -191,9 +206,12 @@ INSTALL_DIR="$(CDPATH= cd -- "$INSTALL_DIR" && pwd)"
 APP_DEST="${APP_DIR%/}/VaporBrowser.app"
 APP_BIN="${APP_DEST}/Contents/MacOS/vapor-browser"
 
-# ln -sfn would put a link inside a directory, leaving the launcher without a CLI.
-if [ -d "${INSTALL_DIR}/vapor-browser" ] && [ ! -L "${INSTALL_DIR}/vapor-browser" ]; then
-    echo "error: ${INSTALL_DIR}/vapor-browser is a directory. Choose a different --prefix." >&2
+# Only the absolute link this installer makes belongs to it. A broken link
+# to a different app also belongs to its creator.
+CLI="${INSTALL_DIR}/vapor-browser"
+if { [ -e "$CLI" ] || [ -L "$CLI" ]; } &&
+   { [ ! -L "$CLI" ] || [ "$(readlink "$CLI")" != "$APP_BIN" ]; }; then
+    echo "error: $CLI is in use. Choose a different --prefix." >&2
     exit 1
 fi
 
@@ -211,8 +229,28 @@ if [ -e "$MCP_BIN" ] || [ -L "$MCP_BIN" ]; then
     fi
 fi
 
-rm -rf "$APP_DEST"
-ditto "$APP_SRC" "$APP_DEST"
+browser_bundle() {
+    [ ! -L "$1" ] && [ -x "$1/Contents/MacOS/vapor-browser" ] &&
+        [ "$(plutil -extract CFBundleIdentifier raw -o - "$1/Contents/Info.plist")" = town.vapor.browser ]
+}
+
+# A failed copy must leave a working app. Stage on the destination volume so
+# that both moves are renames, even with --app-dir on another drive.
+APP_STAGE=$(mktemp -d "$APP_DIR/.vapor-browser.XXXXXXXX")
+ditto "$APP_SRC" "$APP_STAGE/VaporBrowser.app"
+if ! browser_bundle "$APP_STAGE/VaporBrowser.app"; then
+    echo "error: the copy of VaporBrowser.app is incomplete." >&2
+    exit 1
+fi
+if [ -e "$APP_DEST" ] || [ -L "$APP_DEST" ]; then
+    if ! browser_bundle "$APP_DEST"; then
+        echo "error: move $APP_DEST aside or choose another --app-dir." >&2
+        exit 1
+    fi
+    mv "$APP_DEST" "$APP_STAGE/previous.app"
+fi
+mv "$APP_STAGE/VaporBrowser.app" "$APP_DEST"
+rm -rf "$APP_STAGE/previous.app"
 echo "==> Installed $APP_DEST"
 
 ln -sfn "$APP_BIN" "${INSTALL_DIR}/vapor-browser"

@@ -67,7 +67,7 @@ private func helpText() -> String {
       windows                               List agent windows: tab, profile, visible, minimized, frontmost, handoff
       pick <tabId> --message "..."           Ask the person to point to an element on this Mac
       context [id]                           List this session's tabs or resolve a prompt attachment
-      article <documentId> [--save]          Export a loaded page as Markdown or save it to Links
+      article <documentId> [--save]          Export Markdown. --save needs Vapor with Links
       open [url] [--profile <name> | --ephemeral] [--agent-session <id>] [--reason "..."]
                                             Open a new tab (default: about:blank, profile: default)
       read --json <object>                  Read a table function and return its keyed receipt
@@ -1287,13 +1287,16 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
         let save = args.count == 2
         let articleEndpoint = "\(base)/rpc"
-        let panel = SessionPanel.local(articleEndpoint)
         let environment = ProcessInfo.processInfo.environment
         guard let route = URL(string: articleEndpoint), isLocalDefaultDaemonURL(base),
               environment["VAPOR_SESSION_ID"] != nil,
-              SessionBrowserClient.headerValue(for: route, environment: environment) != nil,
-              !save || panel != nil else {
+              SessionBrowserClient.headerValue(for: route, environment: environment) != nil else {
             logStderr("Run this command in the Vapor session that opened the page on this Mac.")
+            return 1
+        }
+        let panel = save ? SessionPanel.local(articleEndpoint, saving: true) : nil
+        if save && panel == nil {
+            logStderr("Saving needs a Vapor session with Links. Omit --save to print the article.")
             return 1
         }
         guard case .success(let result) = sendDaemonRPC(daemonURL: base, command: .article(documentId: id)),
