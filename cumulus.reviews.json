@@ -19,9 +19,9 @@
   },
   "browser.install": {
     "assessment": "supported",
-    "date": "2026-12-23",
-    "evidence": "Installer blob 000038d4caf0 on aea1dc5. In temporary homes, verified the 0.13.31 digest, Developer ID signature, notarization, town.vapor.browser identifier, arm64 executable, CLI link, and embedded skill. Ran the pinned installer with default and custom paths and installed a local source build. With each install, vapor-browser-mcp took zero arguments and matched vapor-browser mcp on initialize, all 33 tools, and ping against a private daemon. A bad digest, an interrupted download, and conflicting paths left the prior app and CLI in place.",
-    "fingerprint": "b1870460dd3005965c423efadda9d15574be6c45319ac4f50ff1e4ccc69716e6"
+    "date": "2026-12-26",
+    "evidence": "Traced both script branches and overrides from 4ed3343 with staged replacement. Ran the README command in sh, zsh, and bash using the 0.13.31 archive at b2dac4f81af7. Verified codesign, Gatekeeper notarization, town.vapor.browser, arm64, and the executable link. test-daemon-profiles.py initialized MCP through the installed launcher, preserved conflicts, and recovered from a failed copy and rename. SnapshotTests passed.",
+    "fingerprint": "bdb03c028e0061b9b570925e2fa6b67b28751d416b401bd317daa9f2d2b6e75c"
   },
   "browser.journeys": {
     "assessment": "supported",
@@ -55,9 +55,9 @@
   },
   "browser.platform": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At ae34a5e, swift package dump-package, the debug executable, and the bundle template specify macOS 14.0. The signed 0.9.2 app passed codesign verification. Its Info.plist and the appcast both require 14.0.",
-    "fingerprint": "05f9ac5eaa8f21028c875cc528774d9d6bf91efbe233793511cc026915da6ae2"
+    "date": "2026-12-26",
+    "evidence": "Package.swift and scripts/bundle-app.sh require macOS 14. Built the checkout with Xcode and confirmed the signed 0.13.31 archive is arm64 with LSMinimumSystemVersion 14.0. Verified the source and release paths in scripts/install.sh.",
+    "fingerprint": "bb3d157e60baa90f21ebcd5574e6767686a43c2b6c6d467dc6570d2db0de4060"
   },
   "browser.profiles": {
     "assessment": "supported",
@@ -79,15 +79,15 @@
   },
   "browser.setup": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "At 361b27d, AgentSetupTests passed. Checked the installer and CLI flag handling. In disposable homes, 0.9.4 left preferences alone with --no-agent-rules. Default detection picked two installed agents, --agent claude selected one, and --agent all selected three. Both previews left files unchanged. Removal preserved the sample instructions.",
-    "fingerprint": "e1f1c783fa3b6cd9478a0019e92c0f68a3039deabc0c497408cfc7eea9a74da1"
+    "date": "2026-12-26",
+    "evidence": "Traced scripts/install.sh and setup-agents option parsing from 4ed3343 with the staged copy edit. In disposable homes the README command left all three agent roots untouched. Default and per-agent previews and removal previews left files unchanged. AgentSetupTests passed.",
+    "fingerprint": "9696e400a37fc074c5cc9ee7e22eded71c1f14b4b85694b39d3e4d1e81ad4ab2"
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-20",
-    "evidence": "Branch docs/direct-mode at 98c7bd0: SKILL.md changed only the Site capabilities paragraph (Direct mode name, all 13 sites, page tools for other sites). Snapshot.swift VaporSkillDocument matches it byte for byte, and its SHA-256 9762e744 is appended to shippedSkillDigests with every earlier digest kept. AgentSetupTests (38) and SnapshotTests (15) pass locally with Xcode on macOS. Setup paths, marked blocks, the Antigravity trigger, and the linked-file rules are unchanged.",
-    "fingerprint": "4fd323f0fd7c4e6295cffc30f1b95305b99e9ab297eb6ae77cb7420d80dbbe98"
+    "date": "2026-12-26",
+    "evidence": "Compared AgentSetup.swift, the embedded skill, and SKILL.md at digest a3327617d09a. AgentSetupTests and SnapshotTests passed for prior versions, custom rules and paths, linked files, blocked writes, and removal. Verified the upgrade from 0.13.31 and removal for all three agents in a disposable home.",
+    "fingerprint": "34190547a7443b96149834cb0e404847e2608e04ba20df2af3d28fba5c2e0dfa"
   },
   "browser.tab-limits": {
     "assessment": "supported",

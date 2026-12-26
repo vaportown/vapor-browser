@@ -5,7 +5,7 @@ import Foundation
 import VaporBrowserCore
 
 extension SessionPanel {
-    static func local(_ endpoint: String) -> Self? {
+    static func local(_ endpoint: String, saving: Bool = false) -> Self? {
         guard let url = URL(string: endpoint) else { return nil }
         let environment = ProcessInfo.processInfo.environment
         func run(_ args: [String], _ body: JSONValue?) throws -> Data {
@@ -50,16 +50,7 @@ extension SessionPanel {
             guard client.terminationStatus == 0 else { throw failure }
             return response
         }
-        return Self(endpoint: url, environment: environment) { args, body in
-            let response: Data
-            do { response = try run(args, body) }
-            catch {
-                if args == ["panel", "context"], let help = try? run(["--help"], nil),
-                   Self.lacksContextCommand(help) { throw MissingContextCommand() }
-                throw error
-            }
-            return try JSONDecoder().decode(JSONValue.self, from: response)
-        }
+        return installed(endpoint: url, environment: environment, saving: saving, run: run)
     }
 
     func reportOpen(_ id: String, historySessionID: String?) {

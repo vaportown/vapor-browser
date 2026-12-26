@@ -165,6 +165,35 @@ final class MissionPanelTests: XCTestCase {
         }
     }
 
+    // spec[verify view.browser.pin]
+    func testAnOpenChecksForPanelsWithoutTryingACommandThatLeftVapor() throws {
+        let session = ["VAPOR_SESSION_ID": "demo", "VAPOR_SESSION_CREDENTIAL": "fixture"]
+        let read = "  vapor panel read [--json-stdin] | set --json-stdin   Read or arrange conversation tabs\n"
+        let links = "  vapor links save|read|list|search|choices|edit|keep|forget --json-stdin\n"
+        let rex = "  vapor [--here]                          Open Vapor's screen\n"
+        var calls: [[String]] = []
+        func check(_ help: String, save: Bool = false, outside: Bool = false) -> SessionPanel? {
+            calls = []
+            return SessionPanel.installed(endpoint: endpoint, environment: outside ? [:] : session, saving: save) { args, body in
+                calls.append(args)
+                XCTAssertNil(body)
+                return Data(help.utf8)
+            }
+        }
+        XCTAssertNil(check(read, outside: true))
+        XCTAssertEqual(calls, [])
+        for help in ["", rex, "No panel here", links, "  vapor panel read"] {
+            XCTAssertNil(check(help))
+            XCTAssertEqual(calls, [["--help"]])
+        }
+        XCTAssertNil(check(read, save: true))
+        XCTAssertNotNil(check(read + links, save: true))
+        XCTAssertNotNil(check(read + "  vapor panel context   Read this session\n"))
+        XCTAssertNil(SessionPanel.installed(endpoint: endpoint, environment: session, saving: false) { _, _ in
+            throw CancellationError()
+        })
+    }
+
     func testOnlyTheLegacyPanelCommandEnablesCompatibility() {
         let usage = "  vapor panel read [--json-stdin] | set --json-stdin   Read or arrange conversation tabs\n"
         XCTAssertTrue(SessionPanel.lacksContextCommand(Data(usage.utf8)))

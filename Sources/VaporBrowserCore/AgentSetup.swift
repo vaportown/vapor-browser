@@ -256,6 +256,7 @@ public enum AgentRulesInstaller {
         "3bd24e19f2b435305e99b849e7d2704b5c1743d63c0ab4377cce1efcc067ad06", // 0.13.21 message sends
         "713f6527601befdda6167cc8530d970df168fbcfef9cf0c8877b0f0365fea138", // 0.13.22 Bluesky mentions read Replies
         "9762e744e6721a6443504bc046b053840cccfe71c8b4e5b104f9b2bae14b36e0", // 0.13.30
+        "a3327617d09a876f32a6d3ac891955105bdd634c8474170c5b82ba63a042a05b", // Vapor without Links
     ]
 
     static func skillConflict(_ text: String) -> String? {

@@ -4,8 +4,8 @@
     "setup.prompt": {
       "kind": "document",
       "path": "README.md",
-      "before": "--from-release --no-agent-rules",
-      "after": "--from-release",
+      "before": "with --from-release --no-agent-rules. Check the installed binary",
+      "after": "with --from-release. Check the installed binary",
       "expect": [
         "browser.install",
         "browser.setup"
@@ -2465,10 +2465,11 @@
     "docs.install-command": {
       "kind": "document",
       "path": "README.md",
-      "before": "main/scripts/install.sh | sh",
-      "after": "main/scripts/stage.sh | sh",
+      "before": "main/scripts/install.sh) &&",
+      "after": "main/scripts/stage.sh) &&",
       "expect": [
-        "browser.install"
+        "browser.install",
+        "browser.setup"
       ]
     },
     "docs.install-digest": {

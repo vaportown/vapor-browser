@@ -75,13 +75,16 @@ Limits to know up front: Vapor Browser uses WebKit (macOS Safari's engine), so C
 
 ## Install
 
-The installer adds rules and a skill for the coding agents it finds. To leave their settings alone, replace `| sh` with `| sh -s -- --no-agent-rules` or [ask your agent](#ask-your-agent).
+Install the app and CLI without editing your agents’ settings, or [ask your agent](#ask-your-agent) to check your setup.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/scripts/install.sh | sh
+(setup=$(curl -fsSL https://raw.githubusercontent.com/vaportown/vapor-browser/main/scripts/install.sh) &&
+  sh -c "${setup:?}" sh --from-release --no-agent-rules)
 ```
 
-This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, verifies its SHA-256 digest, and links `vapor-browser` into `~/.local/bin` (Apple silicon, macOS 14+, no Xcode required). Pin a version or customize paths with `sh -s -- --version <X.Y.Z> --app-dir /Applications --prefix <dir>`.
+This installs the signed and notarized `VaporBrowser.app` in `~/Applications`, verifies its SHA-256 digest, and links `vapor-browser` into `~/.local/bin` (Apple silicon, macOS 14+, no Xcode required). To choose a version, replace `--from-release` with `--version <X.Y.Z>`. To set both paths, add `--app-dir /Applications --prefix <dir>` with your command directory in place of `<dir>`.
+
+The installer adds rules and a skill to the agents it finds unless you pass `--no-agent-rules`. To review those changes after installing, run `vapor-browser setup-agents --dry-run`. Omit `--dry-run` to apply them.
 
 In Finder, open `~/Applications/VaporBrowser.app` to see the session timeline and browse the web. You can also open `http:` and `https:` links with the app.
 
@@ -90,7 +93,7 @@ To build and install from source (Swift 6 toolchain):
 ```bash
 git clone https://github.com/vaportown/vapor-browser.git
 cd vapor-browser
-./scripts/install.sh
+./scripts/install.sh --no-agent-rules
 ```
 
 ### Ask your agent
@@ -210,7 +213,7 @@ When vapord runs on this Mac, Browser asks it for a turn first, so the window wa
 
 Click the bounced Dock icon to bring that window forward. Pass `--now` to show the window and take focus at once. `show` prints a `waitToken`; pass it to `handoff wait` so a restarted Browser cannot answer for another request. `handoff wait` polls in short requests, so a dropped connection or a long wait does not end it. It prints `needsYou` and exits 3 when `--timeout` passes. It reports an error if the tab closed or Browser quit or restarted, and it never starts Browser again. Browser cannot see screen sharing inside a meeting app, so any call opens the window behind.
 
-## Save an article to Links
+## Read a loaded article
 
 Open an article from a local Vapor session and copy its `documentId` from `context`. Check the tab and page before saving.
 
@@ -218,14 +221,13 @@ Open an article from a local Vapor session and copy its `documentId` from `conte
 vapor-browser context
 document_id='<documentId from context>'
 vapor-browser article "$document_id"
-vapor-browser article "$document_id" --save
 ```
 
-The first article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
+The article command returns the source URL, title, and Markdown as JSON. It reads the loaded HTML without fetching the page again. If the page changes, choose its new document ID. Use a persistent profile and an address without a query or fragment.
 
-With a compatible Vapor host and CLI, opening a persistent tab pins Browser in the session panel. When Vapor confirms an active Mission pass, the tab goes in that Mission's panel.
+With Vapor 0.8, read the result in your terminal. When Browser needs you, open the request from **Needs you** on the Mac running Browser.
 
-Adding `--save` creates a separate entry in Links for the person to review and keep. If the receipt shows `pinned: false`, open Links to find that entry.
+On an older host where `vapor --help` lists `vapor panel read`, opening a persistent tab can pin Browser in the session or Mission panel. If it also lists `vapor links save`, adding `--save` creates a separate entry in Links for review.
 
 ## Teach a demonstrated workflow
 
