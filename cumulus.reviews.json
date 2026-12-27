@@ -44,8 +44,8 @@
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.15.3 on 6b01a97. WebKitEngine.logs reads entries before clearing them. test-cli-output.py compared the full saved snapshot and logs, verified the size and long title, exercised unwritable destinations and missing paths, and distinguished a failed write after clearing the log.",
-    "fingerprint": "67ccd819d29cc0c003cc8efa568e14debb49dbd42cb5492c8b700ccbc1c962b0"
+    "evidence": "Vapor Browser 0.15.4 on fe4105d. The loopback CLI suite compared complete snapshot and log JSON at 262144 bytes, saved larger replies with correct lengths, preserved the long title, and rejected missing and unwritable paths. WebKitEngine.logs reads the entries and clears the buffer before returning. A simulated spill failure after clearing reported an error without a spill path.",
+    "fingerprint": "3e423b45f7d827d6be1addce2dfa679ffa5c0f59dfb57eb19a65bf20ed181b98"
   },
   "browser.passkey-offer": {
     "assessment": "supported",

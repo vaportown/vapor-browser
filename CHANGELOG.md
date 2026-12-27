@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.5
+
+- Leave out `--submit` to type without sending a form. The CLI rejects `--submit false` and other ambiguous arguments before typing. The MCP tool accepts only a Boolean for `submit`.
+
 ## 0.15.4
 
 - With usage reporting on, Vapor Browser counts when a session requests a handoff and whether you return control or cancel. These counts exclude private tabs and workflow reviews.

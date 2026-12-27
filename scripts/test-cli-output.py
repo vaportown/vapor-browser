@@ -157,6 +157,25 @@ def check_operations(server, home, url):
     for flags in [["--xy=1,2.5"], ["--xy", "1,2.5"], ["--xy", "1", "2.5"]]:
         assert run("click", "--url", url, "tab_1", *flags) == {"clickXY": {"tabId": "tab_1", "x": 1, "y": 2.5}}
 
+    for flags in [
+        ["--epoch", "3", "--submit", "false"], ["--epoch", "3", "--submit", "0"],
+        ["--submit", "0"], ["3", "--submit=false"], ["--submit=true", "3"],
+        ["--epoch=3", "--submit", "--submit"], ["--epoch=3", "4"], ["3", "--epoch=3"],
+        ["--epoch", "3", "--epoch", "4"], ["3", "--submt"], ["3", "extra"],
+        ["--url", url, "--url", url, "3"], ["--epoch"], ["--epoch", "-1"], ["--submit"],
+    ]:
+        run("type", "tab_1", "@e1", "draft", *flags, reject=True)
+    for flags, text, submit in [
+        (["draft", "--epoch", "3"], "draft", False),
+        (["draft", "3", "--submit"], "draft", True),
+        (["draft", "--epoch=3", "--url", url, "--submit"], "draft", True),
+        (["-42", "--submit", "--epoch=3"], "-42", True),
+        (["--epoch=3", "--", "--submit"], "--submit", False),
+        (["--epoch=3", "--", "--url=literal"], "--url=literal", False),
+    ]:
+        assert run("type", "tab_1", "@e1", *flags) == {
+            "type": {"tabId": "tab_1", "ref": "@e1", "text": text, "epoch": 3, "submit": submit}}
+
     def op(*args, reject=False):
         return run("op", *args, reject=reject)
 
