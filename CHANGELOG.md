@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.14.1
+
+- The CLI and MCP reject clicks that mix a snapshot reference or epoch with viewport coordinates. Use `click tab_1 @e1 --epoch 3` or `click tab_1 --xy 120 240`.
+
 ## 0.14.0
 
 - Switch between profiles, handoffs, history, and settings in one window. Use ⌘T for a new tab, ⌘W to close it, and ⌥⌘S to toggle the sidebar.

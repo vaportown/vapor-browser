@@ -8,6 +8,7 @@ import XCTest
 /// In-memory `BrowserEngine` backed by `BrowserSessionLedger` for headless MCP testing.
 actor MockBrowserEngine: BrowserEngine {
     private var ledger = BrowserSessionLedger()
+    private(set) var clickAttempts = 0
     private var windowVisible = false
     private var diagnosticsByTab: [String: TabDiagnosticBuffer] = [:]
     private(set) var lastSnapshotSelector: String?
@@ -99,6 +100,7 @@ actor MockBrowserEngine: BrowserEngine {
     }
 
     func clickXY(tabId: String, x: Double, y: Double) async throws -> String {
+        clickAttempts += 1
         guard ledger.tab(for: tabId) != nil else {
             throw ledger.closedTabs.contains(tabId)
                 ? SessionError.tabClosed(tabId: tabId)
@@ -108,6 +110,7 @@ actor MockBrowserEngine: BrowserEngine {
     }
 
     func click(tabId: String, ref: String, epoch: UInt64) async throws -> BrowserActionResult {
+        clickAttempts += 1
         let record = try ledger.validateAction(tabId: tabId, ref: ref, expectedEpoch: epoch)
         return BrowserActionResult(
             tabId: record.tabId,
@@ -615,6 +618,45 @@ final class McpDispatcherTests: XCTestCase {
         let calls = await engine.workflowCalls
         XCTAssertTrue(calls.isEmpty)
         XCTAssertEqual(try WorkflowCommand.run.parseCLI(["t", "demo"]), .runWorkflow(tabId: "t", name: "demo", inputs: [:]))
+    }
+
+    func testClickRequiresOneCompleteTargetBeforeDispatch() async throws {
+        let engine = MockBrowserEngine()
+        let tab = try await engine.openTab(url: "https://example.invalid", profile: nil)
+        let snapshot = try await engine.snapshot(tabId: tab.tabId)
+        let dispatcher = McpDispatcher(engine: engine)
+        let ref: [String: JSONValue] = ["ref": .string("@e1"), "epoch": .int(Int64(snapshot.epoch))]
+        let stale: [String: JSONValue] = ["ref": .string("@e1"), "epoch": .int(0)]
+        let point: [String: JSONValue] = ["x": .double(2.5), "y": .int(3)]
+        let invalid: [[String: JSONValue]] = [
+            [:], ["ref": .string("@e1")], ["epoch": .int(1)], ["x": .int(2)], ["y": .int(3)],
+            ref.merging(point) { a, _ in a }, stale.merging(point) { a, _ in a },
+            point.merging(["ref": .null]) { a, _ in a }, point.merging(["epoch": .int(1)]) { a, _ in a },
+            ref.merging(["x": .int(2)]) { a, _ in a }, ["x": .double(.infinity), "y": .int(1)],
+        ]
+        for target in invalid {
+            let arguments = target.merging(["tabId": .string(tab.tabId)]) { a, _ in a }
+            let response = await dispatcher.handle(McpRequest(id: .int(1), method: "tools/call", params: .object([
+                "name": .string("browser_click"), "arguments": .object(arguments),
+            ])))
+            XCTAssertEqual(response?.error?.code, McpError.invalidParams, "\(target)")
+        }
+        let schema = try XCTUnwrap(mcpToolDefinitions().first { $0.name == "browser_click" }?.inputSchema)
+        XCTAssertEqual(schema["minProperties"], .int(3))
+        XCTAssertEqual(schema["maxProperties"], .int(3))
+        XCTAssertEqual(schema["dependentRequired"], .object([
+            "ref": .array([.string("epoch")]), "epoch": .array([.string("ref")]),
+            "x": .array([.string("y")]), "y": .array([.string("x")]),
+        ]))
+        let before = await engine.clickAttempts
+        XCTAssertEqual(before, 0)
+        for (index, target) in [ref, point, stale].enumerated() {
+            let arguments = target.merging(["tabId": .string(tab.tabId)]) { a, _ in a }
+            let result = await callTool(dispatcher, id: Int64(index), name: "browser_click", arguments: arguments)
+            XCTAssertEqual(result.isError == true, target == stale)
+            let attempts = await engine.clickAttempts
+            XCTAssertEqual(attempts, index + 1)
+        }
     }
 
     func testReadmeNamesEachMcpToolExactlyOnce() throws {

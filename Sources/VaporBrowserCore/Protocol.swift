@@ -388,20 +388,20 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
         ),
         McpToolDefinition(
             name: "browser_click",
-            description: "Click an element ref (e.g. '@e1') at a specific snapshot epoch, or click viewport coordinates (x, y). Fails closed if the epoch is stale.",
+            description: "Supply either ref and epoch or viewport coordinates x and y. Mixed targets and stale refs fail without a click.",
             inputSchema: .object([
                 "type": .string("object"),
                 "properties": .object([
                     "tabId": .object([
-                        "type": .string("string"),
+                        "type": .string("string"), "minLength": .int(1),
                         "description": .string("Target tab identifier."),
                     ]),
                     "ref": .object([
-                        "type": .string("string"),
+                        "type": .string("string"), "minLength": .int(1),
                         "description": .string("Element reference from the latest browser_snapshot, e.g. '@e1'."),
                     ]),
                     "epoch": .object([
-                        "type": .string("integer"),
+                        "type": .string("integer"), "minimum": .int(0),
                         "description": .string("Snapshot epoch from browser_snapshot to guard against stale DOM actions."),
                     ]),
                     "x": .object([
@@ -414,6 +414,11 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                     ]),
                 ]),
                 "required": .array([.string("tabId")]),
+                "minProperties": .int(3), "maxProperties": .int(3),
+                "dependentRequired": .object([
+                    "ref": .array([.string("epoch")]), "epoch": .array([.string("ref")]),
+                    "x": .array([.string("y")]), "y": .array([.string("x")]),
+                ]),
                 "additionalProperties": .bool(false),
             ])
         ),
@@ -1594,16 +1599,16 @@ public struct McpDispatcher: Sendable {
 
         case "browser_click":
             let tabId = try requireString(args, "tabId")
-            if args["x"] != nil || args["y"] != nil {
-                let x = try requireDouble(args, "x")
-                let y = try requireDouble(args, "y")
-                let msg = try await engine.clickXY(tabId: tabId, x: x, y: y)
-                return .text(msg)
+            guard let target = ClickTarget(arguments: args) else {
+                throw ToolParamError.missingOrInvalid("target", expected: "ref and epoch or x and y")
             }
-            let ref = try requireString(args, "ref")
-            let epoch = try requireUInt64(args, "epoch")
-            let res = try await engine.click(tabId: tabId, ref: ref, epoch: epoch)
-            return .text(res.message)
+            switch target {
+            case let .point(x, y):
+                return .text(try await engine.clickXY(tabId: tabId, x: x, y: y))
+            case let .element(ref, epoch):
+                let result = try await engine.click(tabId: tabId, ref: ref, epoch: epoch)
+                return .text(result.message)
+            }
 
         case "browser_type":
             let tabId = try requireString(args, "tabId")
@@ -1740,13 +1745,6 @@ public struct McpDispatcher: Sendable {
     private func requireUInt64(_ args: [String: JSONValue], _ key: String) throws -> UInt64 {
         guard let val = args[key]?.uint64Value else {
             throw ToolParamError.missingOrInvalid(key, expected: "non-negative integer")
-        }
-        return val
-    }
-
-    private func requireDouble(_ args: [String: JSONValue], _ key: String) throws -> Double {
-        guard let val = args[key]?.doubleValue, val.isFinite else {
-            throw ToolParamError.missingOrInvalid(key, expected: "finite number")
         }
         return val
     }

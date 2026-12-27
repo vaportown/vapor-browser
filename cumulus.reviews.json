@@ -43,9 +43,9 @@
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-19",
-    "evidence": "Vapor Browser 0.13.19 build 79. scripts/test-cli-output.py passed. Verified the 262,144-byte boundary, a long title, receipts, saved contents, omitted paths, and file failures with synthetic logs. WebKitEngine.logs copies entries and clears them before returning the response. New checkout refusals returned status 2 without daemon commands.",
-    "fingerprint": "6d85e7bd9473ef11b7321c8496e0c8f0f5bcb6fa5eec5f2540a485fde0fe14ad"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.14.1 on bca04b6. The CLI output script passed for the 262144-byte boundary and oversized Unicode logs and snapshots, --out receipts, and failed writes. The log handler clears on the daemon before client output. ToolOutputCapTests and PrivateSpillTests passed. The source selector ends at the next function after removing the coordinate parser.",
+    "fingerprint": "e5bf85c72e39d39cfe2865ad261afcce2983d626e19bfbd7a8e55098038ca2a6"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -61,9 +61,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, LoginHandoffTests, StoreIdTests, the ledger and dispatcher suites, and the local login fixture passed. WebKitEngine calls dataStore(for:) for normalized names and nonPersistent() for each temporary tab. A synthetic named session and temporary page used distinct tab IDs. The temporary page accepted the fresh snapshot reference and epoch. The private handoff fixture checked the ID through present and completion.",
-    "fingerprint": "9d082e69da8c3daa29585c3dac23e090224febab451d42c250e2682cd4c3fe46"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.14.1 on bca04b6. LoginHandoff, StoreId, Lifecycle, and dispatcher tests cover named and ephemeral profiles. The private login and profile scripts passed. The CLI fixture sent the requested tab, ref, and epoch together and sent nothing when coordinates were also present. WebKitEngine chooses a nonpersistent store for ephemeral tabs and the normalized UUID for named tabs, matching the diagrams and skill.",
+    "fingerprint": "f08401d30d87dd0e93b198fdd75aa08a6d070eefa8f41ff725c68a8415877dcd"
   },
   "browser.review": {
     "assessment": "supported",
@@ -97,9 +97,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, McpDispatcherTests verified all 35 names against the README and exercised command validation. The private daemon profile fixture calls browser_profiles and browser_sessions through HTTP. A synthetic page gave the same profile and visit through CLI and stdio MCP, excluding other profiles and private query text.",
-    "fingerprint": "77ab2d51081a36fedf42b83f02cf8a61b8b1e7f03012147d7d5478fdba8e1b28"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.14.1 on bca04b6. McpDispatcherTests passed with 35 distinct names in the catalog and README. The stdio client posts to the HTTP /mcp handler, which returns that catalog. The private daemon initialized MCP through the launcher. Both valid click targets worked, and mixed inputs reached neither engine method.",
+    "fingerprint": "e090e5c2002904b2cc4bc103573ee30badb1d0090f9b3b0722d19e1e9fda92e8"
   },
   "browser.update-idle": {
     "assessment": "supported",
