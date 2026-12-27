@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.4
+
+- With usage reporting on, Vapor Browser counts when a session requests a handoff and whether you return control or cancel. These counts exclude private tabs and workflow reviews.
+- Vapor Browser retries usage reports after a service outage with the same event IDs. Run `vapor-browser telemetry disable` to stop reporting and delete unsent events.
+
 ## 0.15.3
 
 - Open Vapor Browser from Finder to get automatic updates without installing a login item. Updates wait for windows, tabs, and temporary agent connections to close. A service started without `launchd` installs the download on exit.
