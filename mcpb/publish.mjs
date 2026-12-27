@@ -193,7 +193,9 @@ async function authenticateOidc(env, fetchImpl) {
   const regClaims = decodeClaims(exchange?.registry_token);
   need(
     regClaims.iss === 'mcp-registry' &&
-      isDeepStrictEqual(regClaims.permissions, [{ action: 'publish', resource: NAMESPACE }]),
+      isDeepStrictEqual(regClaims.permissions, [
+        { action: 'publish', resource: NAMESPACE, github_owner_id: Number(OWNER_ID) },
+      ]),
     'Registry did not grant io.github.vaportown/* namespace',
   );
   return { token: exchange.registry_token, sha: env.GITHUB_SHA };

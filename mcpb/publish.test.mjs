@@ -128,6 +128,7 @@ function mockFetch(routes) {
 }
 
 const gh = 'https://api.github.com/repos/vaportown/vapor-browser/releases';
+const grant = { action: 'publish', resource: 'io.github.vaportown/*', github_owner_id: 307125679 };
 const oidcRoutes = {
   'https://token.example/oidc': {
     value: jwt({
@@ -141,7 +142,7 @@ const oidcRoutes = {
   [`${REGISTRY}/v0.1/auth/github-oidc`]: {
     registry_token: jwt({
       iss: 'mcp-registry',
-      permissions: [{ action: 'publish', resource: 'io.github.vaportown/*' }],
+      permissions: [grant],
     }),
   },
 };
@@ -170,6 +171,31 @@ test('registry work runs only from release.yml or mcp-registry.yml on main', asy
       runQuiet('publish', ciEnv({ GITHUB_WORKFLOW_REF: ref }), oidcRoutes),
       /canonical workflow on main/,
     );
+  }
+});
+
+test('publish requires the registry issuer and one exact grant for the repository owner', async () => {
+  const claims = { iss: 'mcp-registry', permissions: [grant] };
+  for (const invalid of [
+    { iss: 'another-issuer' },
+    { permissions: [] },
+    { permissions: [grant, grant] },
+    { permissions: [{ action: grant.action, resource: grant.resource }] },
+    { permissions: [{ ...grant, github_owner_id: grant.github_owner_id + 1 }] },
+    { permissions: [{ ...grant, github_owner_id: String(grant.github_owner_id) }] },
+    { permissions: [{ ...grant, action: 'edit' }] },
+    { permissions: [{ ...grant, resource: 'io.github.example/*' }] },
+    { permissions: [{ ...grant, extra: true }] },
+  ]) {
+    const mock = mockFetch({
+      ...oidcRoutes,
+      [`${REGISTRY}/v0.1/auth/github-oidc`]: { registry_token: jwt({ ...claims, ...invalid }) },
+    });
+    await assert.rejects(
+      run('publish', { root, env: ciEnv(), fetch: mock.fetch }),
+      /Registry did not grant/,
+    );
+    assert.equal(mock.calls.length, 2);
   }
 });
 
