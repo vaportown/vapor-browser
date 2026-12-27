@@ -248,7 +248,7 @@ final class TelemetryAllowlistTests: XCTestCase {
         for path in ["/Applications/VaporBrowser.app", "/Users/test/Downloads/VaporBrowser.app", "/opt/homebrew/VaporBrowser.app"] {
             XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: path, isAppBundle: true, isOfficialBuild: true), .unknown)
         }
-        XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/Applications/Vapor.app/Contents/Helpers/VaporBrowser.app", isAppBundle: true, isOfficialBuild: true), .dmg)
+        XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/Applications/Vapor.app/Contents/Helpers/VaporBrowser.app", isAppBundle: true, isOfficialBuild: true), .unknown)
         XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/src/.build/debug", isAppBundle: false, isOfficialBuild: false), .source)
     }
 }
@@ -404,6 +404,65 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertEqual(applied.count, 1)
         XCTAssertEqual(applied.first?.properties["method"], .string("sparkle"))
         XCTAssertEqual(applied.first?.properties["from_version"], .string("0.7.0"))
+    }
+
+    // spec[verify telemetry.identity.re-enable-rotates]
+    func testResetRetiresTheVersionAndPendingInstaller() throws {
+        _ = try store.loadOrCreate()
+        try store.markNoticeShown()
+        let recorder = recorder()
+        recorder.noteRunningVersion("0.7.0", fallbackMethod: .unknown)
+        recorder.notePendingUpdate(method: .sparkle)
+        try store.reset()
+        recorder.noteRunningVersion("0.7.1", fallbackMethod: .unknown)
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+        recorder.noteRunningVersion("0.7.2", fallbackMethod: .unknown)
+        let events = try recorder.spooledEvents().map { try JSONDecoder().decode(TelemetryEvent.self, from: $0.data) }
+        let applied = try XCTUnwrap(events.first { $0.event == "update_applied" })
+        XCTAssertEqual(applied.properties["from_version"], .string("0.7.1"))
+        XCTAssertEqual(applied.properties["method"], .string("unknown"))
+    }
+
+    // spec[verify telemetry.consent.notice-first]
+    func testUnreportedLaunchCannotSupplyAnUpdateBaseline() throws {
+        _ = try store.loadOrCreate()
+        let recorder = recorder()
+        recorder.noteRunningVersion("0.7.0", fallbackMethod: .unknown)
+        try store.markNoticeShown()
+        recorder.noteRunningVersion("0.7.1", fallbackMethod: .unknown)
+        let blocked = self.recorder(["DO_NOT_TRACK": "1"])
+        blocked.notePendingUpdate(method: .sparkle)
+        blocked.noteRunningVersion("0.7.2", fallbackMethod: .unknown)
+        recorder.noteRunningVersion("0.7.3", fallbackMethod: .unknown)
+        XCTAssertFalse(try spooledNames(recorder).contains("update_applied"))
+    }
+
+    func testOnlyNewerStableReleasesCountAcrossRepeatLaunchesAndRollbacks() throws {
+        _ = try store.loadOrCreate()
+        try store.markNoticeShown()
+        let recorder = recorder()
+        for version in ["0.7.9", "0.7.10", "0.7.10", "0.7.8", "0.7.10", "0.8.0-rc.1", "0.7",
+                        "0.7.10+build", "0.07.99", "0.0.1.2", "1000000000.0.0", "0..10"] {
+            recorder.noteRunningVersion(version, fallbackMethod: .unknown)
+        }
+        let applied = try recorder.spooledEvents().map { try JSONDecoder().decode(TelemetryEvent.self, from: $0.data) }
+            .filter { $0.event == "update_applied" }
+        XCTAssertEqual(applied.count, 1)
+        XCTAssertEqual(applied.first?.properties["from_version"], .string("0.7.9"))
+        XCTAssertEqual(applied.first?.properties["to_version"], .string("0.7.10"))
+    }
+
+    func testFirstEligibleActivityAfterServiceStartupStartsTheComparison() throws {
+        let recorder = recorder()
+        recorder.noteRunningVersion("0.7.1", fallbackMethod: .unknown)
+        XCTAssertTrue(recorder.showNoticeIfNeeded(interactive: true) {})
+        recorder.recordDailyActive()
+        recorder.notePendingUpdate(method: .sparkle)
+        recorder.noteRunningVersion("0.7.2", fallbackMethod: .unknown)
+        let events = try recorder.spooledEvents().map { try JSONDecoder().decode(TelemetryEvent.self, from: $0.data) }
+        let applied = try XCTUnwrap(events.first { $0.event == "update_applied" })
+        XCTAssertEqual(applied.properties["from_version"], .string("0.7.1"))
+        XCTAssertEqual(applied.properties["method"], .string("sparkle"))
     }
 
     func testFlushSendsBatchesAndKeepsEventsWhenSendingFails() async throws {

@@ -43,8 +43,9 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
     /// UTC day and install ID of the last `app_daily_active`.
     public var dailyActiveDay: String?
     public var dailyActiveInstallId: String?
-    /// The version the daemon last ran, for `update_applied`.
+    /// Highest stable version seen with permission for this install ID.
     public var lastVersion: String?
+    public var versionInstallId: String?
     /// How the pending update is being installed (`sparkle`), set just before Sparkle restarts us.
     public var pendingUpdateMethod: String?
     /// The vapor.town kill switch, cached for 24 hours.
@@ -60,6 +61,7 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
         case dailyActiveDay = "daily_active_day"
         case dailyActiveInstallId = "daily_active_install_id"
         case lastVersion = "last_version"
+        case versionInstallId = "version_install_id"
         case pendingUpdateMethod = "pending_update_method"
         case remoteEnabled = "remote_enabled"
         case remoteCheckedAt = "remote_checked_at"
@@ -198,6 +200,12 @@ public final class TelemetryRecorder: @unchecked Sendable {
         guard state.records else { return }
         var pending: [(String, [String: JSONValue])] = []
         withLockedState { appState in
+            // The first notice can appear after the service started.
+            if state.sends && appState.versionInstallId != consent.installId {
+                appState.versionInstallId = consent.installId
+                appState.lastVersion = context.appVersion
+                appState.pendingUpdateMethod = nil
+            }
             if appState.firstRunInstallId != consent.installId {
                 appState.firstRunInstallId = consent.installId
                 pending.append(("install_first_run", [:]))
@@ -223,27 +231,51 @@ public final class TelemetryRecorder: @unchecked Sendable {
         record("app_daily_active")
     }
 
-    /// Called at daemon start: records `update_applied` when the version changed since the last run.
+    private static func stableRelease(_ version: String) -> [UInt32]? {
+        guard version.utf8.count <= 32 else { return nil }
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts.allSatisfy({ (1...9).contains($0.utf8.count) }) else { return nil }
+        let numbers = parts.compactMap { UInt32($0) }
+        guard numbers.map(String.init).joined(separator: ".") == version else { return nil }
+        return numbers
+    }
+
+    // spec[impl telemetry.identity.re-enable-rotates]
+    /// A rollback or opening an older bundled copy must not count as an upgrade.
     public func noteRunningVersion(_ version: String, fallbackMethod: TelemetryInstallMethod) {
+        let generation = sendingGeneration
         var previous: String?
         var method = fallbackMethod
         withLockedState { state in
-            previous = state.lastVersion
-            if let pendingMethod = state.pendingUpdateMethod.flatMap(TelemetryInstallMethod.init(rawValue:)) {
-                method = pendingMethod
+            defer { state.pendingUpdateMethod = nil }
+            guard let generation else {
+                state.lastVersion = nil
+                state.versionInstallId = nil
+                return
+            }
+            guard let current = Self.stableRelease(version) else { return }
+            if state.versionInstallId == generation, let last = state.lastVersion, let prior = Self.stableRelease(last) {
+                guard prior.lexicographicallyPrecedes(current) else { return }
+                previous = last
+                if let pendingMethod = state.pendingUpdateMethod.flatMap(TelemetryInstallMethod.init(rawValue:)) {
+                    method = pendingMethod
+                }
             }
             state.lastVersion = version
-            state.pendingUpdateMethod = nil
+            state.versionInstallId = generation
         }
-        if let previous, previous != version {
+        if let previous, let generation {
             let (name, properties) = TelemetryEvents.updateApplied(from: previous, to: version, method: method)
-            record(name, properties)
+            record(name, properties, generation: generation)
         }
     }
 
     /// Remembers that Sparkle is about to install, so the next start reports `method: sparkle`.
     public func notePendingUpdate(method: TelemetryInstallMethod) {
-        withLockedState { $0.pendingUpdateMethod = method.rawValue }
+        guard let generation = sendingGeneration else { return }
+        withLockedState { state in
+            if state.versionInstallId == generation { state.pendingUpdateMethod = method.rawValue }
+        }
     }
 
     public func storeRemoteConfig(enabled: Bool) {

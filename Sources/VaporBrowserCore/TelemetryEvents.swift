@@ -129,7 +129,8 @@ public enum TelemetryInstallMethod: String, CaseIterable, Sendable {
     /// How this copy was installed, from where its bundle lives. Paths are inspected, never sent.
     public static func detect(bundlePath: String, isAppBundle: Bool, isOfficialBuild: Bool) -> TelemetryInstallMethod {
         if !isOfficialBuild { return .source }
-        if isAppBundle && BundlePlacement.isEmbeddedInAnotherApp(bundlePath: bundlePath) { return .dmg }
+        // A parent app can arrive as a ZIP or a disk image.
+        if isAppBundle && BundlePlacement.isEmbeddedInAnotherApp(bundlePath: bundlePath) { return .unknown }
         let path = bundlePath.lowercased()
         if path.contains("/cellar/") || path.contains("/caskroom/") { return .brew }
         // The installer and a person dragging the ZIP into Applications leave the same bundle.

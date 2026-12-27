@@ -546,7 +546,9 @@ What is sent, with an anonymous install ID:
 
 Vapor Browser counts a handoff when a session requests it, then records whether you returned control or cancelled. Private tabs and workflow reviews skip these three events. Polls and retries do not add counts.
 
-After you see the notice, Vapor Browser checks `https://vapor.town/t/config` for a reporting pause while your settings allow reporting. The request carries no install ID. A failed check keeps the last setting. Standalone copies report `unknown` when Vapor Browser cannot tell how you installed the app.
+After you see the notice, Vapor Browser checks `https://vapor.town/t/config` for a reporting pause while your settings allow reporting. The request carries no install ID. A failed check keeps the last setting.
+
+Vapor Browser reports `unknown` when it cannot tell how you installed the app. It counts an update when a stable release starts above the highest version seen under the same install ID. A reset starts a new comparison.
 
 Every event also carries the app version, build, channel, macOS major and minor version, CPU architecture, and install method. Vapor Browser never sends URLs, page titles or content, selectors, element refs, profile names, typed text, file paths, or command arguments. Crash reports never include the composed exception message or termination reason; every URL and file path is replaced with `[url]` or `[path]`, email addresses, tokens, keys, and passwords are removed, and the text is cut to 1 KB.
 
