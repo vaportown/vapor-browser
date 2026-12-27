@@ -1372,7 +1372,7 @@ public struct McpDispatcher: Sendable {
             case .runWorkflow(let tabId, let name, let inputs):
                 return .success(try await engine.runWorkflow(tabId: tabId, name: name, inputs: inputs))
             case .listTabs(let profile):
-                let tabs = try await engine.listTabs(profile: profile)
+                let tabs = try await engine.listTabs(profile: TabProfileFilter(profile).name)
                 return .payload(tabs)
             case .openTab(let url, let profile, let ephemeral, let keepOpenOnTimeout, let agentSessionID, let reason):
                 let isEphemeral = ephemeral ?? false
@@ -1505,11 +1505,16 @@ public struct McpDispatcher: Sendable {
                 error: McpError(code: McpError.invalidParams, message: "Missing required parameter 'name'")
             )
         }
-        let args = params?["arguments"]?.objectValue ?? [:]
-
         let toolResult: McpCallToolResult
         do {
+            let raw = params?["arguments"] ?? .object([:])
+            if name == "browser_tabs" || name == "browser_open" {
+                try Self.validateTabArguments(raw, tool: name)
+            }
+            let args = raw.objectValue ?? [:]
             toolResult = try await executeTool(name: name, args: args)
+        } catch let profileError as StoreIdError {
+            return .failure(id: id, error: McpError(code: McpError.invalidParams, message: profileError.localizedDescription))
         } catch let paramError as WorkflowArgumentError {
             return .failure(id: id, error: McpError(code: McpError.invalidParams, message: paramError.localizedDescription))
         } catch let paramError as ToolParamError {
@@ -1522,6 +1527,24 @@ public struct McpDispatcher: Sendable {
         }
 
         return .success(id: id, result: toolResult.json)
+    }
+
+    /// Check the two tab tools against their declared optional fields before applying defaults.
+    private static func validateTabArguments(_ raw: JSONValue, tool: String) throws {
+        guard let args = raw.objectValue,
+              let definition = catalog.arrayValue?.first(where: { $0["name"] == .string(tool) }),
+              let properties = definition["inputSchema"]?["properties"]?.objectValue else {
+            throw ToolParamError.missingOrInvalid("arguments", expected: "object")
+        }
+        for (key, value) in args {
+            guard let type = properties[key]?["type"]?.stringValue else {
+                throw ToolParamError.missingOrInvalid(key, expected: "an argument declared by " + tool)
+            }
+            switch (type, value) {
+            case ("string", .string), ("boolean", .bool): break
+            default: throw ToolParamError.missingOrInvalid(key, expected: type)
+            }
+        }
     }
 
     private func executeTool(name: String, args: [String: JSONValue]) async throws -> McpCallToolResult {
@@ -1551,7 +1574,7 @@ public struct McpDispatcher: Sendable {
         switch name {
         case "browser_tabs":
             let profile = args["profile"]?.stringValue
-            let tabs = try await engine.listTabs(profile: profile)
+            let tabs = try await engine.listTabs(profile: TabProfileFilter(profile).name)
             if tabs.isEmpty {
                 return .text("No open tabs.")
             }
@@ -1563,15 +1586,8 @@ public struct McpDispatcher: Sendable {
         case "browser_open":
             let url = args["url"]?.stringValue ?? "about:blank"
             let profile = args["profile"]?.stringValue
-            let ephemeral: Bool
-            if let rawEphemeral = args["ephemeral"] {
-                guard let b = rawEphemeral.boolValue else {
-                    throw ToolParamError.missingOrInvalid("ephemeral", expected: "boolean")
-                }
-                ephemeral = b
-            } else {
-                ephemeral = false
-            }
+            let ephemeral = args["ephemeral"]?.boolValue ?? false
+            if let profile { _ = try StoreId.normalizeProfile(profile) }
             if ephemeral,
                let profile,
                !profile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -8,6 +8,7 @@ import XCTest
 /// In-memory `BrowserEngine` backed by `BrowserSessionLedger` for headless MCP testing.
 actor MockBrowserEngine: BrowserEngine {
     private var ledger = BrowserSessionLedger()
+    private(set) var tabAttempts = 0
     private(set) var clickAttempts = 0
     private var windowVisible = false
     private var diagnosticsByTab: [String: TabDiagnosticBuffer] = [:]
@@ -33,7 +34,8 @@ actor MockBrowserEngine: BrowserEngine {
     }
 
     func listTabs(profile: String?) async throws -> [BrowserTabInfo] {
-        ledger.listTabs(profile: profile).map(BrowserTabInfo.init(record:))
+        tabAttempts += 1
+        return ledger.listTabs(profile: profile).map(BrowserTabInfo.init(record:))
     }
 
     func openTab(url: String, profile: String?) async throws -> BrowserTabInfo {
@@ -41,6 +43,7 @@ actor MockBrowserEngine: BrowserEngine {
     }
 
     func openTab(url: String, profile: String?, ephemeral: Bool) async throws -> BrowserTabInfo {
+        tabAttempts += 1
         let record = try ledger.openTab(
             profile: profile,
             url: url,
@@ -1061,6 +1064,32 @@ final class McpDispatcherTests: XCTestCase {
         let cmdLogs = await dispatcher.dispatchDaemonCommand(.logs(tabId: "tab_1", clear: false))
         XCTAssertTrue(cmdLogs.ok)
         XCTAssertEqual(cmdLogs.data?.arrayValue?.count, 0)
+    }
+
+    func testInvalidTabArgumentsFailBeforeReachingTheEngine() async throws {
+        let engine = MockBrowserEngine()
+        let dispatcher = McpDispatcher(engine: engine)
+        for name in ["browser_tabs", "browser_open"] {
+            let invalid: [JSONValue] = [
+                .array([]), .null, .object(["profile": .array([.string("work")])]),
+                .object(["profile": .string("bad/name")]), .object(["proflie": .string("work")]),
+            ]
+            let extra: [JSONValue] = name == "browser_tabs" ? [.object(["ephemeral": .bool(true)])] : [
+                .object(["ephemereal": .bool(true)]), .object(["ephemeral": .string("true")]),
+                .object(["url": .bool(true)]), .object(["reason": .null]), .object(["agentSessionID": .int(1)]),
+                .object(["profile": .string("ephemeral:tab_1")]),
+            ]
+            for args in invalid + extra {
+                let request = McpRequest(id: .int(1), method: "tools/call",
+                                         params: .object(["name": .string(name), "arguments": args]))
+                let response = await dispatcher.handle(request)
+                XCTAssertEqual(response?.error?.code, McpError.invalidParams, "\(name) \(args)")
+            }
+        }
+        let listed = await dispatcher.dispatchDaemonCommand(.listTabs(profile: "bad/name"))
+        XCTAssertFalse(listed.ok)
+        let attempts = await engine.tabAttempts
+        XCTAssertEqual(attempts, 0)
     }
 
     func testEphemeralOpenAndBackwardCompatibleDaemonCommandDecoding() async throws {

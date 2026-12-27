@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.2
+
+- A misspelled tab option or invalid profile name returns an error before Vapor Browser lists or opens tabs. Omit the profile filter to list all visible tabs.
+
 ## 0.15.1
 
 - When another handoff starts in the same tab, the CLI and MCP tell the earlier waiter that its request ended. The replacement keeps its own result, page title, and URL.

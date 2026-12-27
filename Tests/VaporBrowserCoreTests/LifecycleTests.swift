@@ -9,8 +9,8 @@ final class LifecycleTests: XCTestCase {
     // MARK: - Version
 
     func testCentralizedVersionConstant() {
-        XCTAssertEqual(VaporBrowserVersion.current, "0.15.1")
-        XCTAssertEqual(VaporBrowserVersion.buildNumber, "95")
+        XCTAssertEqual(VaporBrowserVersion.current, "0.15.2")
+        XCTAssertEqual(VaporBrowserVersion.buildNumber, "96")
     }
 
     // MARK: - TabReaperPolicy
@@ -355,6 +355,20 @@ final class LifecycleTests: XCTestCase {
 
         XCTAssertTrue(ledger.trace.isEmpty)
         XCTAssertTrue(ledger.checkInvariants().isEmpty)
+    }
+
+    func testLedgerOnlyListsAllProfilesWhenFilterIsOmitted() throws {
+        var ledger = BrowserSessionLedger()
+        let work = try ledger.openTab(profile: "work")
+        let personal = try ledger.openTab(profile: nil)
+        let temporary = try ledger.openTab(profile: nil, ephemeral: true)
+        XCTAssertEqual(ledger.listTabs(), [work, personal, temporary])
+        XCTAssertEqual(ledger.listTabs(profile: "  work \n"), [work])
+        XCTAssertEqual(ledger.listTabs(profile: "  "), [personal])
+        XCTAssertEqual(ledger.listTabs(profile: " \(temporary.profile) "), [temporary])
+        for filter in ["missing", "bad/name", ".invalid", "with space"] {
+            XCTAssertEqual(ledger.listTabs(profile: filter), [], filter)
+        }
     }
 
     func testLedgerEphemeralTabIsolationAndMutualExclusivity() throws {

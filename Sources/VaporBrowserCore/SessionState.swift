@@ -120,6 +120,31 @@ public struct TraceEvent: Codable, Equatable, Sendable {
     }
 }
 
+/// Only omission selects every profile. Temporary IDs are valid filters but cannot name a persistent store.
+enum TabProfileFilter {
+    case all
+    case named(String)
+
+    init(_ raw: String?) throws {
+        guard let raw else {
+            self = .all
+            return
+        }
+        if StoreId.isEphemeralProfile(raw) {
+            self = .named(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        } else {
+            self = .named(try StoreId.normalizeProfile(raw))
+        }
+    }
+
+    var name: String? {
+        switch self {
+        case .all: return nil
+        case .named(let name): return name
+        }
+    }
+}
+
 /// Pure, zero-I/O state machine enforcing formal browser session invariants:
 ///
 /// - **ProfileIsolation**: Every tab is permanently bound to its creation `profile`;
@@ -378,21 +403,15 @@ public struct BrowserSessionLedger: Sendable, Equatable {
         return record
     }
 
-    /// Returns currently open tabs (optionally filtered by profile), sorted deterministically by `tabId`.
+    /// Invalid profile names match no tabs. Only an omitted filter returns every open tab.
     public func listTabs(profile rawProfile: String? = nil) -> [TabRecord] {
-        let filterProfile: String?
-        if let rawProfile {
-            if StoreId.isEphemeralProfile(rawProfile) {
-                filterProfile = rawProfile.trimmingCharacters(in: .whitespacesAndNewlines)
-            } else {
-                filterProfile = try? StoreId.normalizeProfile(rawProfile)
+        guard let filter = try? TabProfileFilter(rawProfile) else { return [] }
+        return openTabs.values.filter { tab in
+            switch filter {
+            case .all: return true
+            case .named(let name): return tab.profile == name
             }
-        } else {
-            filterProfile = nil
-        }
-        return openTabs.values
-            .filter { filterProfile == nil || $0.profile == filterProfile }
-            .sorted { $0.tabId < $1.tabId }
+        }.sorted { $0.tabId < $1.tabId }
     }
 
     /// Returns an open tab record by ID if present.

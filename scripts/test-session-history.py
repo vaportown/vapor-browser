@@ -65,12 +65,12 @@ def eventually(operation, ready):
 
 
 @contextmanager
-def daemon(env):
+def daemon(env, *options):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
-    process = subprocess.Popen([binary, "serve", "--listen", f"127.0.0.1:{port}"], env=env)
+    process = subprocess.Popen([binary, "serve", "--listen", f"127.0.0.1:{port}", *options], env=env)
     try:
         def health():
             assert process.poll() is None, "Fixture daemon exited before health"
@@ -91,12 +91,16 @@ def daemon(env):
             assert result.returncode == 0, (args[0], result.stderr)
             return json.loads(result.stdout)
 
-        def mcp(tool, fields, **overrides):
+        def mcp(tool, fields, invalid=False, **overrides):
             payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                        "params": {"name": tool, "arguments": fields}}
             result = subprocess.run([binary, "mcp", "--url", base], input=json.dumps(payload) + "\n",
                                     env={**env, **overrides}, text=True, capture_output=True, timeout=15, check=True)
-            return json.loads(result.stdout)["result"]
+            reply = json.loads(result.stdout)
+            if invalid:
+                assert reply.get("error", {}).get("code") == -32602, reply
+                return
+            return reply["result"]
 
         def rpc(value, reject=False, headers=None):
             req = urllib.request.Request(base + "/rpc", data=json.dumps(value).encode(),
@@ -257,6 +261,18 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
         home = str(Path(home).resolve())
         env.update(HOME=home, XDG_STATE_HOME=home + "/state", **session["launch"])
         url = f"http://127.0.0.1:{site.server_port}/garden?private=discard"
+        # spec[verify view.browser.profile-isolated+2]
+        with daemon(env, "--max-tabs", "1") as cli:
+            tab = cli("open", "about:blank", "--ephemeral")["tabId"]
+            before = cli("tabs")
+            assert [row["tabId"] for row in before] == [tab]
+            cli.mcp("browser_open", {"ephemereal": True}, invalid=True)
+            cli.mcp("browser_open", {"profile": ["work"]}, invalid=True)
+            cli.mcp("browser_tabs", {"profile": "bad/name"}, invalid=True)
+            cli("tabs", "--profile", "bad/name", reject=True)
+            cli("tabs", "--proflie", "work", reject=True)
+            cli("open", "--ephemereal", reject=True)
+            assert cli("tabs") == before
         with daemon(env) as cli:
             opened = cli("open", url, "--profile", profile, "--agent-session", "fixture-job", "--reason", "Find a planting guide")
             tab = opened["tabId"]

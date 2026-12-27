@@ -1428,23 +1428,30 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         return executeRPC(daemonURL: base, command: .listPasskeys(profile: pos[0]))
 
     case "tabs":
-        let profile = flagValue("--profile", in: args)
-        return executeRPC(daemonURL: base, command: .listTabs(profile: profile))
+        do {
+            let (pos, flags, _) = try operationOptions(args, values: ["--profile"], allowBlank: ["--profile"])
+            guard pos.isEmpty else { throw SiteCapabilityProblem("Use tabs [--profile <name>].") }
+            return executeRPC(daemonURL: base, command: .listTabs(profile: flags["--profile"]))
+        } catch { logStderr(error.localizedDescription); return 2 }
 
     case "open":
-        let pos = positionalArgs(in: args, valueFlags: ["--url", "--profile", "--agent-session", "--reason"])
-        let url = pos.first ?? "about:blank"
-        let profile = flagValue("--profile", in: args)
-        let isEphemeral = hasFlag(["--ephemeral"], in: args)
-        if isEphemeral, let profile, !profile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            logStderr("Error: Cannot specify both '--ephemeral' and '--profile' ('\(profile)'); they are mutually exclusive.")
-            return 2
-        }
-        return executeRPC(
-            daemonURL: base,
-            command: .openTab(url: url, profile: profile, ephemeral: isEphemeral ? true : nil,
-                              agentSessionID: flagValue("--agent-session", in: args), reason: flagValue("--reason", in: args))
-        )
+        do {
+            let (pos, flags, _) = try operationOptions(
+                args, values: ["--profile", "--agent-session", "--reason"], switches: ["--ephemeral"],
+                allowBlank: ["--profile", "--agent-session", "--reason"]
+            )
+            guard pos.count <= 1 else { throw SiteCapabilityProblem("Supply at most one URL to open.") }
+            let profile = flags["--profile"]
+            let isEphemeral = flags["--ephemeral"] != nil
+            if isEphemeral, let profile, !profile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw SiteCapabilityProblem("Choose either --ephemeral or --profile.")
+            }
+            return executeRPC(
+                daemonURL: base,
+                command: .openTab(url: pos.first ?? "about:blank", profile: profile, ephemeral: isEphemeral ? true : nil,
+                                  agentSessionID: flags["--agent-session"], reason: flags["--reason"])
+            )
+        } catch { logStderr(error.localizedDescription); return 2 }
 
     case "navigate":
         let pos = positionalArgs(in: args, valueFlags: ["--url"])
@@ -1897,7 +1904,8 @@ private func runAsyncCLI<T: Sendable>(_ operation: @escaping @Sendable () async 
 
 // A missing or misspelled flag must never change which action the caller requested.
 private func operationOptions(
-    _ args: [String], values: Set<String>, switches: Set<String> = [], aliases: [String: String] = [:]
+    _ args: [String], values: Set<String>, switches: Set<String> = [], aliases: [String: String] = [:],
+    allowBlank: Set<String> = []
 ) throws -> (positionals: [String], flags: [String: String], attachments: [String]) {
     var positionals: [String] = []
     var flags: [String: String] = [:]
@@ -1925,7 +1933,7 @@ private func operationOptions(
         }
         guard let value = parts.count == 2 ? String(parts[1]) : iterator.next(),
               (parts.count == 2 || !value.hasPrefix("-")),
-              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+              allowBlank.contains(name) || !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw SiteCapabilityProblem("Supply a value for \(name).")
         }
         if name == "--attach" {
