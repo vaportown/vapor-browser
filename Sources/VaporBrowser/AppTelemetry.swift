@@ -120,11 +120,9 @@ enum AppTelemetry {
     private static let handoffs = DispatchQueue(label: "town.vapor.browser.telemetry.handoffs", qos: .utility)
 
     static func recordHandoff(_ status: HistoryHandoffStatus) {
-        guard let feature = TelemetryFeature.handoff(status) else { return }
-        handoffs.async {
-            let (name, properties) = TelemetryEvents.featureUsed(feature)
-            recorder.record(name, properties)
-        }
+        guard let feature = TelemetryFeature.handoff(status),
+              let write = recorder.prepareFeature(feature) else { return }
+        handoffs.async(execute: write)
     }
 
     // MARK: Daemon

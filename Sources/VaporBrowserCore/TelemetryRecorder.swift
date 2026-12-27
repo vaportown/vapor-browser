@@ -146,9 +146,32 @@ public final class TelemetryRecorder: @unchecked Sendable {
         if isNew { record("$exception", properties) }
     }
 
+    // spec[impl telemetry.identity.re-enable-rotates]
+    /// A delayed feature must be allowed both at the action and at the write.
+    /// Keep the generation inside the recorder, never in handoff or UI state.
+    public func prepareFeature(_ feature: TelemetryFeature) -> (@Sendable () -> Void)? {
+        guard let consent = consentStore.load(),
+              TelemetryPolicy.state(consent: consent, environment: environment).records else { return nil }
+        let generation = consent.installId
+        return { [self] in
+            let (name, properties) = TelemetryEvents.featureUsed(feature)
+            record(name, properties, generation: generation)
+        }
+    }
+
+    fileprivate var sendingGeneration: String? {
+        guard let consent = consentStore.load(),
+              TelemetryPolicy.state(consent: consent, environment: environment).sends else { return nil }
+        return consent.installId
+    }
+
     /// Records one event. Also records `install_first_run` and `app_daily_active` when due.
     public func record(_ name: String, _ properties: [String: JSONValue] = [:]) {
-        guard let consent = consentStore.load() else { return }
+        record(name, properties, generation: nil)
+    }
+
+    private func record(_ name: String, _ properties: [String: JSONValue], generation: String?) {
+        guard let consent = consentStore.load(), generation == nil || consent.installId == generation else { return }
         let state = TelemetryPolicy.state(consent: consent, environment: environment)
         guard state.records else { return }
         var pending: [(String, [String: JSONValue])] = []
@@ -250,8 +273,15 @@ public final class TelemetryRecorder: @unchecked Sendable {
 
     /// Unsent events, oldest first; stale or unreadable files are removed.
     public func spooledEvents() -> [(url: URL, data: Data)] {
+        spooledEvents(generation: nil)
+    }
+
+    fileprivate func spooledEvents(generation: String?) -> [(url: URL, data: Data)] {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: paths.spool.path) else { return [] }
+        // List first. No newly enabled writer can have placed an event in this
+        // snapshot if the old generation is current after the directory read.
+        if let generation, sendingGeneration != generation { return [] }
         var result: [(URL, Data)] = []
         let cutoff = now().timeIntervalSince1970 - Self.maxSpoolAge
         let encoder = JSONEncoder()
@@ -262,6 +292,7 @@ public final class TelemetryRecorder: @unchecked Sendable {
             // What is sent is re-encoded from the decoded, allowlisted event, never the raw bytes.
             guard stampMs / 1000 >= cutoff, let raw = try? Data(contentsOf: url),
                   let event = try? JSONDecoder().decode(TelemetryEvent.self, from: raw),
+                  generation == nil || event.distinctId == generation,
                   TelemetryAllowlist.conforms(event),
                   let data = try? encoder.encode(event)
             else {
@@ -388,9 +419,8 @@ public struct TelemetryUploader: Sendable {
         guard let lock = recorder.tryFlushLock() else { return 0 }
         defer { lock.release() }
         var delivered = 0
-        for batch in Self.batches(recorder.spooledEvents()) {
-            // A `telemetry disable` while sending stops the next batch.
-            guard recorder.currentState().sends else { break }
+        guard let generation = recorder.sendingGeneration else { return 0 }
+        for batch in Self.batches(recorder.spooledEvents(generation: generation)) {
             var body = Data("{\"batch\":[".utf8)
             body.append(contentsOf: batch.map(\.data).joined(separator: Data(",".utf8)))
             body.append(contentsOf: Data("]}".utf8))
@@ -401,7 +431,8 @@ public struct TelemetryUploader: Sendable {
             // the spooled UUIDs so a lost response cannot create new events.
             request.setValue("1", forHTTPHeaderField: "X-Vapor-Confirm")
             request.httpBody = body
-            guard let (_, status) = try? await transport(request) else { break }
+            guard recorder.sendingGeneration == generation,
+                  let (_, status) = try? await transport(request) else { break }
             // 4xx other than rate limiting will never succeed: drop rather than resend forever.
             guard (200..<300).contains(status) || ((400..<500).contains(status) && status != 429) else { break }
             for event in batch { try? FileManager.default.removeItem(at: event.url) }
