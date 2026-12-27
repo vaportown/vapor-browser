@@ -195,6 +195,9 @@ final class DesktopBrowserWindowTests: XCTestCase {
         // The usage notice stays until dismissed, and an offscreen window never counts as seen.
         var seen = 0
         controller.showNotice(TelemetryPolicy.noticeShort) { seen += 1 }
+        let update = "Vapor Browser 1.2.3 will install when idle or on quit."
+        XCTAssertFalse(controller.showUpdateNotice(update))
+        XCTAssertEqual(controller.noticeLabel.stringValue, TelemetryPolicy.noticeShort)
         XCTAssertFalse(controller.noticeRow.isHidden)
         let root = try XCTUnwrap(controller.window.contentView)
         root.layoutSubtreeIfNeeded()
@@ -218,6 +221,16 @@ final class DesktopBrowserWindowTests: XCTestCase {
         XCTAssertEqual(seen, 1)
         controller.dismissNotice()
         XCTAssertEqual(seen, 1, "seen is reported once")
+        for width: CGFloat in [420, 900] {
+            controller.window.setContentSize(NSSize(width: width, height: 388))
+            XCTAssertTrue(controller.showUpdateNotice(update))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(label.stringValue, update)
+            XCTAssertFalse(dismiss.isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(dismiss.sendAction(dismiss.action, to: dismiss.target))
+            XCTAssertTrue(controller.noticeRow.isHidden)
+            XCTAssertEqual(seen, 1)
+        }
         completed("notice")
     }
 

@@ -635,6 +635,13 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
         BrowserActionButton(title: label, symbol: symbol)
     }
 
+    /// Leave an unanswered notice and its callback in place.
+    package func showUpdateNotice(_ text: String) -> Bool {
+        guard noticeRow.isHidden else { return false }
+        showNotice(text, onSeen: {})
+        return true
+    }
+
     /// Shows a one-time message, such as the usage reporting notice, under the address field until
     /// the person dismisses it. Page status never replaces it. `onSeen` runs once: when the person
     /// chooses Dismiss, or after the window has been key and on screen for `noticeSeenSeconds`.

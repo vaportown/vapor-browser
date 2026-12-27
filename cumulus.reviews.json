@@ -44,8 +44,8 @@
   "browser.output-json": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.14.1 on bca04b6. The CLI output script passed for the 262144-byte boundary and oversized Unicode logs and snapshots, --out receipts, and failed writes. The log handler clears on the daemon before client output. ToolOutputCapTests and PrivateSpillTests passed. The source selector ends at the next function after removing the coordinate parser.",
-    "fingerprint": "e5bf85c72e39d39cfe2865ad261afcce2983d626e19bfbd7a8e55098038ca2a6"
+    "evidence": "Browser 0.15.3 on 6b01a97. WebKitEngine.logs reads entries before clearing them. test-cli-output.py compared the full saved snapshot and logs, verified the size and long title, exercised unwritable destinations and missing paths, and distinguished a failed write after clearing the log.",
+    "fingerprint": "67ccd819d29cc0c003cc8efa568e14debb49dbd42cb5492c8b700ccbc1c962b0"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -62,8 +62,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.15.2 on 1123547. All 55 targeted Swift tests passed, including login handoff, store IDs, profile filtering, and tab dispatch. In the private one-tab daemon, malformed CLI and MCP options left the ephemeral tab unchanged. Login, daemon profiles, CLI output, and daemon hardening fixtures passed. The shared namespace gives work and padded work the same UUID and staging a distinct UUID. The WebKit store choice matches both diagrams and the skill.",
-    "fingerprint": "272ddb08065a92d3828736f61d16d2c8d853b9ffe07240397090ed21fe7871ec"
+    "evidence": "Browser 0.15.3 on 6b01a97 resolves the executable in ensureLocalDaemonRunning and preserves the arguments and local address. LoginHandoffTests, StoreIdTests, the ephemeral ledger and dispatcher cases, and the private login and profiles scripts passed. The open path gives each temporary tab its own WebKit store and maps a normalized profile to the shared identifier.",
+    "fingerprint": "937df40149d6356597325bade9a13e5fb010ca86597fc1f396bbe72d0ef81c72"
   },
   "browser.review": {
     "assessment": "supported",
@@ -92,8 +92,8 @@
   "browser.tab-limits": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.15.1 build 95. The serve parser and Lifecycle.swift use loopback 7846, 16 tabs, and 30 minutes. WebKitEngine checks tab bar, visibility, minimization, active handoff, and command counts. LifecycleTests passed for capacity, idle expiry, zero timeout, and both pressure levels. The isolated daemon tests verified a failed open. Offscreen HandoffSessionTests covered active, returned, replaced, and cancelled handoffs.",
-    "fingerprint": "6156781ec4333df6c4bef242af089d658e73ae2e6035a4774f8294439e371f62"
+    "evidence": "Browser 0.15.3 on 6b01a97 preserves the entire serve argument list through the CLI link. test-daemon-profiles.py reached the specified private port. LifecycleTests covered the tab limit, timeout zero, protected handoffs, minimized windows, and both pressure levels. test-daemon-hardening.py verified failed opens and timed out loads.",
+    "fingerprint": "2795bf38709e243545aa68a46db96240f18f76d335110a5b75843e6dd09d81f5"
   },
   "browser.tools": {
     "assessment": "supported",
@@ -103,15 +103,15 @@
   },
   "browser.update-idle": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, main.swift reports the shared window visibility to both the Sparkle and restart checks, including a minimized window. The service checks tabs and active connections before installing. DaemonPolicyTests and UpdatePolicyTests passed the idle interval, activity, restart, and embedded bundle cases. The Finder-only local listener reports automatic updates off.",
-    "fingerprint": "5557aeb895eefa1eda29b21a5e39eda9aa901e420ae7d389700469e0ac4b1475"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.15.3 based on 6b01a97. DaemonPolicyTests and UpdatePolicyTests cover independent and embedded apps, package paths, temporary connections, a busy sample, and activity between samples. The Finder and service paths call the same Sparkle delegate. The install callback samples idle time again. Only the service job restarts for a replacement on disk.",
+    "fingerprint": "c01303a080d4bd46d66155b4d783d482f6f176da25c00df3eb36649b5bce2b55"
   },
   "browser.update-status": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Replayed the 0.12.7 provider and HTTP encoder across 15 cases with 0, 1, and 16 tabs. Sparkle took precedence over a disk replacement. An unchanged startup mismatch returned null. With signed helpers on separate ports, the 0.12.7 CLI printed running versions 0.12.3 and 0.12.5. Tested 27 combinations of CLI, service, pending version, and tab count, plus six interrupted, malformed, and older service replies. Only a reported pending version appeared as an update. A health reply after an incomplete feature report gave the version and marked update status unavailable.",
-    "fingerprint": "d7622cd1d8d01fad78962f6b41e3c3e7ecaa215189e7320642947df797c2477c"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.15.3 on 6b01a97. GET /v1/features uses the pending Sparkle version before the replacement on disk and carries the engine tab count. UpdatePolicyTests checked the response shape. test-cli-output.py passed with a linked command, a different service version, pending and absent versions, and health fallback. test-daemon-profiles.py confirmed the service opt-out through the link.",
+    "fingerprint": "1fa4ceb509b23bcd456e221702de4ded472447706da8698c6b95e8aa1ef187ac"
   },
   "spec.pin": {
     "assessment": "supported",

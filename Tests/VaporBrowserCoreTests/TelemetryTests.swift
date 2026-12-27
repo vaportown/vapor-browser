@@ -488,6 +488,8 @@ final class UpdatePolicyTests: XCTestCase {
                        "an open tab, even a quiet one, is a live session")
         XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 1, hasVisibleDesktopWindow: false))
         XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: true))
+        XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: false,
+                                                 hasTemporaryAgentConnection: true))
         var tracker = ServiceIdleTracker()
         tracker.observe(idle: true, nowMs: 1_000)
         tracker.observe(idle: true, nowMs: 31_000)

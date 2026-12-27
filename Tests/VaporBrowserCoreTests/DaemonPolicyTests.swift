@@ -41,6 +41,15 @@ final class DaemonPolicyTests: XCTestCase {
 
     // MARK: - Bundle placement (Sparkle)
 
+    // spec[verify update.apps.own-channel]
+    func testPackageManagerKeepsControlOfBrowserUpdates() {
+        for path in ["/opt/homebrew/Caskroom/vapor-browser/1/VaporBrowser.app",
+                     "/opt/homebrew/Cellar/vapor-browser/1/VaporBrowser.app",
+                     "/nix/store/1/Applications/VaporBrowser.app"] {
+            XCTAssertFalse(BundlePlacement.allowsSelfUpdate(bundlePath: path, hasBundleIdentifier: true), path)
+        }
+    }
+
     func testEmbeddedCopiesNeverSelfUpdate() {
         let embedded = [
             "/Applications/Vapor.app/Contents/Helpers/VaporBrowser.app",

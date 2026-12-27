@@ -1347,11 +1347,19 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "let (updateMode, updateModeReason) = currentUpdateMode()", "end": "logStderr(\"Sparkle automatic updater initialized (feed: \\(feedURL); installs silently when idle).\")"}
+          "line": "if let watcher, watcher.idleForMs >= ServiceRestartPolicy.minimumIdleMs,"
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "line": "sparkleUpdaterController = controller"
+          "range": {"start": "func start(for appDelegate: DaemonAppDelegate, mode: UpdateMode, watcher: ServiceRestartWatcher) {", "end": "if mode == .notify { startInformationChecks(updater.updater) }"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func startDesktopUpdates() {", "end": "updater.start(for: self, mode: mode, watcher: watcher)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"serve\":", "end": "exit(runServe(args: subArgs))"}
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
@@ -1359,11 +1367,11 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "let restartWatcher = ServiceRestartWatcher(", "end": "updaterDelegate.isIdle = { [weak restartWatcher] in"}
+          "range": {"start": "let restartWatcher = ServiceRestartWatcher(", "end": "restartWatcher.start()"}
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "(restartWatcher?.idleForMs ?? 0) >= ServiceRestartPolicy.minimumIdleMs", "end": "restartWatcher.start()"}
+          "line": "let (updateMode, updateModeReason) = currentUpdateMode()"
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
@@ -1411,7 +1419,7 @@
         },
         {
           "path": "Sources/VaporBrowser/DaemonUpdates.swift",
-          "range": {"start": "func currentUpdateMode() -> (UpdateMode, String?) {", "end": "embeddedInAnotherApp: BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path)"}
+          "range": {"start": "func currentUpdateMode(bundle: Bundle = .main) -> (UpdateMode, String?) {", "end": "embeddedInAnotherApp: BundlePlacement.isEmbeddedInAnotherApp(bundlePath: url.path)"}
         },
         {
           "path": "Sources/VaporBrowser/DaemonUpdates.swift",
@@ -1431,7 +1439,11 @@
         },
         {
           "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
-          "range": {"start": "public static func isEmbeddedInAnotherApp(bundlePath: String) -> Bool {", "end": "return !isEmbeddedInAnotherApp(bundlePath: bundlePath)"}
+          "range": {"start": "public static func isEmbeddedInAnotherApp(bundlePath: String) -> Bool {", "end": "&& !packageManaged(URL(fileURLWithPath: bundlePath))"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
+          "line": "return !isEmbeddedInAnotherApp(bundlePath: bundlePath)"
         },
         {
           "path": "Sources/VaporBrowserCore/DaemonPolicy.swift",
@@ -1451,7 +1463,7 @@
         },
         {
           "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
-          "range": {"start": "public static func isIdle(openTabs: Int, inFlightRequests: Int, hasVisibleDesktopWindow: Bool) -> Bool {", "end": "return nowMs - idleSinceMs"}
+          "range": {"start": "public static func isIdle(openTabs: Int, inFlightRequests: Int, hasVisibleDesktopWindow: Bool,", "end": "return nowMs - idleSinceMs"}
         },
         {
           "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
@@ -1532,7 +1544,15 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }", "end": "let sparklePendingVersion: @MainActor () -> String? = { nil }"}
+          "range": {"start": "var pendingUpdate: String? {", "end": "updater.pendingVersion"}
+        },
+        {
+          "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+          "range": {"start": "func browserBundle(for executable: URL) -> Bundle? {", "end": "return bundle"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let installedVersionProvider: @Sendable () -> String? = { installedBundleVersion() }", "end": "let installedVersionAtStart = installedBundleVersion()"}
         },
         {
           "path": "Sources/VaporBrowser/main.swift",

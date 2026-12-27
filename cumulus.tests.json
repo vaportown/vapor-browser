@@ -2812,10 +2812,12 @@
       "before": "exit(runServe(args: subArgs))",
       "after": "exit(runServe(args: []))",
       "expect": [
-        "browser.tab-limits"
+        "browser.tab-limits",
+        "browser.update-idle"
       ],
       "expectBroken": [
-        "browser.tab-limits"
+        "browser.tab-limits",
+        "browser.update-idle"
       ]
     },
     "tab-limits.listen": {
@@ -2995,16 +2997,16 @@
     },
     "update-idle.updater": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "automaticallyDownloadsUpdates = true\n            controller.startUpdater()",
-      "after": "automaticallyDownloadsUpdates = true",
+      "before": "automaticallyDownloadsUpdates = mode == .auto\n        updater.startUpdater()",
+      "after": "automaticallyDownloadsUpdates = mode == .auto",
       "expect": [
         "browser.update-idle"
       ]
     },
     "update-idle.install": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "if isIdle?() == true",
-      "after": "if true",
+      "before": "currentUpdateMode().0 == .auto, otherBrowserApp() == nil",
+      "after": "true",
       "expect": [
         "browser.update-idle"
       ]
@@ -3030,8 +3032,8 @@
     },
     "update-idle.notification": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "logStderr(\"Sparkle in notify mode",
-      "after": "logStderr(\"Sparkle in notification mode",
+      "before": "logStderr(\"Sparkle update mode",
+      "after": "logStderr(\"Sparkle updater mode",
       "expect": []
     },
     "tab-limits.handoff": {
@@ -3189,8 +3191,8 @@
     },
     "update-idle.threshold-at-install": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "(restartWatcher?.idleForMs ?? 0) >= ServiceRestartPolicy.minimumIdleMs",
-      "after": "(restartWatcher?.idleForMs ?? 0) > ServiceRestartPolicy.minimumIdleMs",
+      "before": "watcher.idleForMs >= ServiceRestartPolicy.minimumIdleMs",
+      "after": "watcher.idleForMs > ServiceRestartPolicy.minimumIdleMs",
       "expect": [
         "browser.update-idle"
       ],
@@ -3349,7 +3351,7 @@
     },
     "update-status.pending": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "updaterDelegate?.pendingVersion",
+      "before": "appDelegate.pendingUpdate",
       "after": "nil",
       "expect": [
         "browser.update-status"
@@ -3362,6 +3364,18 @@
       "expect": [
         "browser.update-status"
       ]
+    },
+    "update-idle.finder": {
+      "path": "Sources/VaporBrowser/main.swift",
+      "before": "hasTemporaryAgentConnection: localServer != nil",
+      "after": "hasTemporaryAgentConnection: false",
+      "expect": ["browser.update-idle"]
+    },
+    "update-status.symlink": {
+      "path": "Sources/VaporBrowser/DaemonUpdates.swift",
+      "before": "let program = executable.resolvingSymlinksInPath()",
+      "after": "let program = executable",
+      "expect": ["browser.update-status"]
     },
     "update-status.open-count": {
       "path": "Sources/VaporBrowser/main.swift",

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.3
+
+- Open Vapor Browser from Finder to get automatic updates without installing a login item. Updates wait for windows, tabs, and temporary agent connections to close.
+- Run `vapor-browser check-updates` through the installed command to see the app’s Sparkle feed and the running service’s update status.
+
 ## 0.15.2
 
 - A misspelled tab option or invalid profile name returns an error before Vapor Browser lists or opens tabs. Omit the profile filter to list all visible tabs.

@@ -70,8 +70,10 @@ public struct ServiceIdleTracker: Equatable, Sendable {
 
     public init() {}
 
-    public static func isIdle(openTabs: Int, inFlightRequests: Int, hasVisibleDesktopWindow: Bool) -> Bool {
-        openTabs == 0 && inFlightRequests == 0 && !hasVisibleDesktopWindow
+    public static func isIdle(openTabs: Int, inFlightRequests: Int, hasVisibleDesktopWindow: Bool,
+                              hasTemporaryAgentConnection: Bool = false) -> Bool {
+        // A Finder connection lasts only for this launch. A restart would revoke access.
+        openTabs == 0 && inFlightRequests == 0 && !hasVisibleDesktopWindow && !hasTemporaryAgentConnection
     }
 
     public mutating func observe(idle: Bool, nowMs: UInt64) {
