@@ -62,8 +62,8 @@
   "browser.profiles": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.14.1 on bca04b6. LoginHandoff, StoreId, Lifecycle, and dispatcher tests cover named and ephemeral profiles. The private login and profile scripts passed. The CLI fixture sent the requested tab, ref, and epoch together and sent nothing when coordinates were also present. WebKitEngine chooses a nonpersistent store for ephemeral tabs and the normalized UUID for named tabs, matching the diagrams and skill.",
-    "fingerprint": "f08401d30d87dd0e93b198fdd75aa08a6d070eefa8f41ff725c68a8415877dcd"
+    "evidence": "Browser 0.15.2 on 1123547. All 55 targeted Swift tests passed, including login handoff, store IDs, profile filtering, and tab dispatch. In the private one-tab daemon, malformed CLI and MCP options left the ephemeral tab unchanged. Login, daemon profiles, CLI output, and daemon hardening fixtures passed. The shared namespace gives work and padded work the same UUID and staging a distinct UUID. The WebKit store choice matches both diagrams and the skill.",
+    "fingerprint": "272ddb08065a92d3828736f61d16d2c8d853b9ffe07240397090ed21fe7871ec"
   },
   "browser.review": {
     "assessment": "supported",
