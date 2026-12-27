@@ -586,8 +586,8 @@
     },
     "profiles.type-epoch": {
       "path": "Sources/VaporBrowser/main.swift",
-      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
-      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 4 ? pos[3] : nil)",
+      "before": "guard let request = parseTypeCLI(args) else {",
+      "after": "guard let request = parseTypeCLI(args + [\"--epoch\", \"0\"]) else {",
       "expect": []
     },
     "profiles.click-ref": {

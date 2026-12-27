@@ -10,6 +10,7 @@ actor MockBrowserEngine: BrowserEngine {
     private var ledger = BrowserSessionLedger()
     private(set) var tabAttempts = 0
     private(set) var clickAttempts = 0
+    private(set) var submissions: [Bool] = []
     private var windowVisible = false
     private var diagnosticsByTab: [String: TabDiagnosticBuffer] = [:]
     private(set) var lastSnapshotSelector: String?
@@ -124,6 +125,7 @@ actor MockBrowserEngine: BrowserEngine {
     }
 
     func type(tabId: String, ref: String, text: String, epoch: UInt64, submit: Bool) async throws -> BrowserActionResult {
+        submissions.append(submit)
         let record = try ledger.validateAction(tabId: tabId, ref: ref, expectedEpoch: epoch)
         return BrowserActionResult(
             tabId: record.tabId,
@@ -662,6 +664,36 @@ final class McpDispatcherTests: XCTestCase {
             let attempts = await engine.clickAttempts
             XCTAssertEqual(attempts, index + 1)
         }
+    }
+
+    func testTypingRequiresAnUnambiguousSubmitOptionBeforeDispatch() async throws {
+        let engine = MockBrowserEngine()
+        let tab = try await engine.openTab(url: "https://example.invalid", profile: nil)
+        let snapshot = try await engine.snapshot(tabId: tab.tabId)
+        let dispatcher = McpDispatcher(engine: engine)
+        let base: [String: JSONValue] = [
+            "tabId": .string(tab.tabId), "ref": .string("@e1"),
+            "text": .string("--submit"), "epoch": .int(Int64(snapshot.epoch)),
+        ]
+        let invalid: [[String: JSONValue]] = [
+            ["submit": .string("false")], ["submit": .int(0)], ["submit": .null], ["submt": .bool(true)],
+        ]
+        for extra in invalid {
+            let response = await dispatcher.handle(McpRequest(id: .int(1), method: "tools/call", params: .object([
+                "name": .string("browser_type"), "arguments": .object(base.merging(extra) { a, _ in a }),
+            ])))
+            XCTAssertEqual(response?.error?.code, McpError.invalidParams)
+        }
+        let before = await engine.submissions
+        XCTAssertTrue(before.isEmpty)
+        for flag: JSONValue? in [nil, .bool(false), .bool(true)] {
+            var args = base
+            args["submit"] = flag
+            let result = await callTool(dispatcher, id: 2, name: "browser_type", arguments: args)
+            XCTAssertFalse(result.isError == true)
+        }
+        let after = await engine.submissions
+        XCTAssertEqual(after, [false, false, true])
     }
 
     func testReadmeNamesEachMcpToolExactlyOnce() throws {

@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.4
+
+- Leave out `--submit` to type without sending a form. The CLI rejects `--submit false` and other ambiguous arguments before typing. The MCP tool accepts only a Boolean for `submit`.
+
 ## 0.15.3
 
 - Open Vapor Browser from Finder to get automatic updates without installing a login item. Updates wait for windows, tabs, and temporary agent connections to close. A service started without `launchd` installs the download on exit.

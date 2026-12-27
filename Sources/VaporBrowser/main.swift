@@ -1339,8 +1339,7 @@ private func writeFileAtomically(_ data: Data, toPath path: String) throws {
 }
 
 private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
-    let daemonURL = flagValue("--url", in: args) ?? defaultDaemonURL
-    let base = LoginHandoff.normalizeDaemonBaseURL(daemonURL)
+    lazy var base = LoginHandoff.normalizeDaemonBaseURL(flagValue("--url", in: args) ?? defaultDaemonURL)
 
     if command == "teach", hasFlag(["--capture-network"], in: args) {
         return runSiteCapabilityCaptureCLI(args: args, daemonURL: base, forceInteractive: true)
@@ -1584,17 +1583,12 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         return executeRPC(daemonURL: base, command: request)
 
     case "type":
-        let pos = positionalArgs(in: args, valueFlags: ["--url", "--epoch"])
-        let epochStr = flagValue("--epoch", in: args) ?? (pos.count >= 4 ? pos[3] : nil)
-        guard pos.count >= 3, let epochStr, let epoch = UInt64(epochStr) else {
+        guard let request = parseTypeCLI(args) else {
             logStderr("Usage: vapor-browser type <tabId> <ref> <text> --epoch <N> [--submit]")
             return 2
         }
-        let submit = hasFlag(["--submit"], in: args)
-        return executeRPC(
-            daemonURL: base,
-            command: .type(tabId: pos[0], ref: pos[1], text: pos[2], epoch: epoch, submit: submit)
-        )
+        let endpoint = LoginHandoff.normalizeDaemonBaseURL(request.url ?? defaultDaemonURL)
+        return executeRPC(daemonURL: endpoint, command: request.command)
 
     case "press":
         let pos = positionalArgs(in: args, valueFlags: ["--url"])

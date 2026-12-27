@@ -1640,7 +1640,10 @@ public struct McpDispatcher: Sendable {
             let ref = try requireString(args, "ref")
             let text = try requireString(args, "text")
             let epoch = try requireUInt64(args, "epoch")
-            let submit = args["submit"]?.boolValue ?? false
+            guard args.count == (args["submit"] == nil ? 4 : 5),
+                  let submit = (args["submit"] ?? .bool(false)).boolValue else {
+                throw ToolParamError.missingOrInvalid("submit", expected: "an optional Boolean and no extra arguments")
+            }
             let res = try await engine.type(tabId: tabId, ref: ref, text: text, epoch: epoch, submit: submit)
             return .text(res.message)
 
