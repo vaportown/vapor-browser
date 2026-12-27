@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import stat
 import subprocess
 import sys
@@ -67,6 +68,27 @@ def check_updates(server, home):
     }))
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
            "VAPOR_TELEMETRY_DISABLED": "1"}
+
+    # The installer links the CLI into the app. Neither invocation should offer a second install.
+    server.reports = {}
+    bundle = home / "VaporBrowser.app/Contents"
+    executable = bundle / "MacOS/vapor-browser"
+    executable.parent.mkdir(parents=True)
+    shutil.copy2(binary, executable)
+    executable.with_name("Sparkle.framework").symlink_to(binary.with_name("Sparkle.framework"))
+    (bundle / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleIdentifier": "town.vapor.browser", "CFBundleExecutable": "vapor-browser",
+        "CFBundlePackageType": "APPL", "SUFeedURL": "https://example.test/browser.xml",
+        "SUEnableAutomaticChecks": True, "SUAutomaticallyUpdate": True,
+    }))
+    link = home / "vapor-browser"
+    link.symlink_to(executable)
+    for command in (executable, link):
+        output = subprocess.check_output([command, "check-updates"], cwd=home, env=env, text=True, timeout=15)
+        assert "https://example.test/browser.xml" in output and "enabled via Sparkle" in output, output
+    disabled = subprocess.check_output([link, "check-updates"], cwd=home,
+                                       env={**env, "VAPOR_DISABLE_AUTOUPDATE": "1"}, text=True, timeout=15)
+    assert "Automatic updates: off" in disabled and "VAPOR_DISABLE_AUTOUPDATE" in disabled, disabled
 
     server.commands = []
     for args, reason in [

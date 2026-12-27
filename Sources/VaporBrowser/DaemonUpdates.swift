@@ -5,14 +5,34 @@ import AppKit
 import Foundation
 import VaporBrowserCore
 
-/// The daemon's update mode from the environment, `~/.config/vapor/config.toml`, and where the bundle lives.
-func currentUpdateMode() -> (UpdateMode, String?) {
+/// A CLI started through the installer's symlink can have its bin directory as Bundle.main.
+func browserBundle(for executable: URL) -> Bundle? {
+    let program = executable.resolvingSymlinksInPath()
+    let macOS = program.deletingLastPathComponent()
+    let contents = macOS.deletingLastPathComponent()
+    let app = contents.deletingLastPathComponent()
+    guard macOS.lastPathComponent == "MacOS", contents.lastPathComponent == "Contents",
+          app.pathExtension == "app", let bundle = Bundle(url: app),
+          bundle.executableURL?.resolvingSymlinksInPath() == program else { return nil }
+    return bundle
+}
+
+/// The app and the service share the same update preferences and distribution rules.
+func currentUpdateMode(bundle: Bundle = .main) -> (UpdateMode, String?) {
+    let url = bundle.bundleURL.resolvingSymlinksInPath()
+    if BundlePlacement.packageManaged(url) {
+        return (.off, "use the package manager that installed Vapor Browser")
+    }
+    guard bundle.object(forInfoDictionaryKey: "SUEnableAutomaticChecks") as? Bool == true,
+          bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String != nil else {
+        return (.off, "this build has no automatic update feed")
+    }
     let env = ProcessInfo.processInfo.environment
     let toml = try? String(contentsOf: UpdateSettings.configFileURL(env: env), encoding: .utf8)
     return UpdateSettings.mode(
         env: env,
         configTOML: toml,
-        embeddedInAnotherApp: BundlePlacement.isEmbeddedInAnotherApp(bundlePath: Bundle.main.bundleURL.path)
+        embeddedInAnotherApp: BundlePlacement.isEmbeddedInAnotherApp(bundlePath: url.path)
     )
 }
 
@@ -32,7 +52,7 @@ func installedBundleVersion() -> String? {
 /// daemon a CLI command started is not restarted by launchd and never exits for this.
 @MainActor
 final class ServiceRestartWatcher {
-    private let managedByLaunchd: Bool
+    let managedByLaunchd: Bool
     private let isIdleNow: @MainActor () -> Bool
     private let decide: @MainActor (UInt64) -> ServiceRestartPolicy.Decision
     private let restart: @MainActor () -> Void

@@ -97,12 +97,20 @@ public enum BundlePlacement {
         return false
     }
 
+    // spec[impl update.apps.own-channel]
+    public static func packageManaged(_ url: URL) -> Bool {
+        let resolved = url.resolvingSymlinksInPath()
+        return !Set(resolved.pathComponents).isDisjoint(with: ["Cellar", "Caskroom", "NixStore"])
+            || resolved.path.hasPrefix("/nix/store/")
+    }
+
     /// Whether the in-app Sparkle updater may run for this bundle.
     public static func allowsSelfUpdate(bundlePath: String, hasBundleIdentifier: Bool) -> Bool {
         guard hasBundleIdentifier, URL(fileURLWithPath: bundlePath).pathExtension.lowercased() == "app" else {
             return false
         }
         return !isEmbeddedInAnotherApp(bundlePath: bundlePath)
+            && !packageManaged(URL(fileURLWithPath: bundlePath))
     }
 }
 

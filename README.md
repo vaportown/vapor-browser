@@ -499,7 +499,7 @@ vapor-browser logs tab_1
 
 ## Updates
 
-With automatic updates enabled, Sparkle downloads a signed update for the standalone `VaporBrowser.app` in the background. The service checks every 15 seconds for open tabs, requests in flight, and visible desktop windows. Installation waits for a minute of idle checks. A check that finds activity resets the timer. A tab left open can delay installation indefinitely. After installation, `launchd` starts the new version.
+With automatic updates enabled, Sparkle downloads a signed update for the standalone `VaporBrowser.app` in the background. You can open the app from Finder without installing the service. The app and login service check every 15 seconds for open tabs, requests in flight, and visible or minimized windows. Installation waits for a minute of idle checks. A check that finds activity resets the timer. A tab left open can delay installation indefinitely. If you opened the app from Finder and chose **Connect agents**, quit the app to end that connection and install the download. Sparkle relaunches the app after an idle update. If you installed the service, `launchd` keeps it running. A service started without `launchd` downloads updates and installs them on exit to preserve your launch options.
 
 This example shows the update status from Vapor Browser 0.8.0. Your versions depend on the installed app and the running service.
 

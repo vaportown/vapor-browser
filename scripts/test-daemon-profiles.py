@@ -8,6 +8,7 @@ import json
 import os
 import plistlib
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -127,10 +128,25 @@ def check_mcp_launcher(home):
 
 
 with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
-    environment = dict(os.environ, HOME=home, XDG_STATE_HOME=f"{home}/state")
+    # Start through the same CLI link the installer creates. This build has a
+    # feed, but the opt-out must win without any contact with the feed.
+    app = Path(home) / "Service.app/Contents"
+    executable = app / "MacOS/vapor-browser"
+    executable.parent.mkdir(parents=True)
+    shutil.copy2(binary, executable)
+    executable.with_name("Sparkle.framework").symlink_to(binary.with_name("Sparkle.framework"))
+    (app / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleIdentifier": "town.vapor.browser.fixture", "CFBundleExecutable": "vapor-browser",
+        "CFBundlePackageType": "APPL", "SUFeedURL": "https://example.test/browser.xml",
+        "SUEnableAutomaticChecks": True, "SUAutomaticallyUpdate": True,
+    }))
+    link = Path(home) / "service-link"
+    link.symlink_to(executable)
+    environment = dict(os.environ, HOME=home, CFFIXED_USER_HOME=home, XDG_STATE_HOME=f"{home}/state",
+                       VAPOR_DISABLE_UPDATES="1", VAPOR_TELEMETRY_DISABLED="1")
     environment.pop("VAPOR_BROWSER_URL", None)
     daemon = subprocess.Popen(
-        [str(binary), "serve", "--listen", f"127.0.0.1:{port}"],
+        [str(link), "serve", "--listen", f"127.0.0.1:{port}"],
         env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     try:
@@ -144,6 +160,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
                 assert time.monotonic() < deadline, "daemon never answered /health"
                 time.sleep(0.2)
         assert status == 200 and health["status"] == "ok", health
+
+        status, features = get("/v1/features")
+        assert status == 200 and features["updates"]["mode"] == "off", features
+        assert "VAPOR_DISABLE_UPDATES" in features["updates"]["reason"], features
 
         status, body = get("/profiles")
         assert status == 200 and body["ok"], body

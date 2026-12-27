@@ -488,6 +488,8 @@ final class UpdatePolicyTests: XCTestCase {
                        "an open tab, even a quiet one, is a live session")
         XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 1, hasVisibleDesktopWindow: false))
         XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: true))
+        XCTAssertFalse(ServiceIdleTracker.isIdle(openTabs: 0, inFlightRequests: 0, hasVisibleDesktopWindow: false,
+                                                 hasTemporaryAgentConnection: true))
         var tracker = ServiceIdleTracker()
         tracker.observe(idle: true, nowMs: 1_000)
         tracker.observe(idle: true, nowMs: 31_000)
@@ -503,6 +505,13 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertEqual(decide(installed: "0.7.1"), .none)
         XCTAssertEqual(decide(installed: nil), .none)
         XCTAssertEqual(decide(installed: "0.8.0", atStart: "0.8.0"), .none, "a mismatched development bundle must not loop")
+    }
+
+    func testSparkleRelaunchPreservesTheTypeOfProcess() {
+        XCTAssertTrue(ServiceRestartPolicy.canRelaunch(desktop: true, managedByLaunchd: false))
+        XCTAssertTrue(ServiceRestartPolicy.canRelaunch(desktop: false, managedByLaunchd: true))
+        XCTAssertFalse(ServiceRestartPolicy.canRelaunch(desktop: false, managedByLaunchd: false),
+                       "A service started at a terminal would lose its listener and options.")
     }
 
     func testLaunchdJobDetection() {
