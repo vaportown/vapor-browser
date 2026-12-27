@@ -128,12 +128,12 @@ public enum TelemetryInstallMethod: String, CaseIterable, Sendable {
 
     /// How this copy was installed, from where its bundle lives. Paths are inspected, never sent.
     public static func detect(bundlePath: String, isAppBundle: Bool, isOfficialBuild: Bool) -> TelemetryInstallMethod {
-        let path = bundlePath.lowercased()
-        if path.contains("/cellar/") || path.contains("/homebrew/") || path.contains("/caskroom/") { return .brew }
         if !isOfficialBuild { return .source }
-        // The release ZIP is installed by scripts/install.sh, or dragged into place and then kept
-        // current by Sparkle. A copy inside another app arrived with that app.
-        if isAppBundle { return BundlePlacement.isEmbeddedInAnotherApp(bundlePath: bundlePath) ? .dmg : .script }
+        // A parent app can arrive as a ZIP or a disk image.
+        if isAppBundle && BundlePlacement.isEmbeddedInAnotherApp(bundlePath: bundlePath) { return .unknown }
+        let path = bundlePath.lowercased()
+        if path.contains("/cellar/") || path.contains("/caskroom/") { return .brew }
+        // The installer and a person dragging the ZIP into Applications leave the same bundle.
         return .unknown
     }
 }

@@ -70,7 +70,8 @@ enum AppTelemetry {
             variables: env,
             isOfficialBuild: isOfficialBuild,
             isDebugBuild: isDebugBuild,
-            managedDisable: managedDisable
+            // The recorder reads the live preference below, including between batches.
+            managedDisable: false
         )
         let context = TelemetryContext(
             appVersion: VaporBrowserVersion.current,
@@ -85,6 +86,7 @@ enum AppTelemetry {
             paths: .default(env: env),
             environment: environment,
             context: context,
+            managedDisable: { AppTelemetry.managedDisable },
             debugSink: { line in
                 FileHandle.standardError.write(Data("[vapor-browser telemetry] \(line)\n".utf8))
             }
