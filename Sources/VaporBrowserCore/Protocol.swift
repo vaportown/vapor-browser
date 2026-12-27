@@ -645,6 +645,7 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
 public enum DaemonCommand: Codable, Equatable, Sendable {
     case health
     case profiles
+    case profileIcon(profile: String, icon: String)
     case sessions(profile: String, session: String?, limit: Int, offset: Int)
     case searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int)
     case requestHandoff(tabId: String, message: String)
@@ -880,6 +881,7 @@ public protocol BrowserEngine: Sendable {
     func requestHandoff(tabId: String, message: String) async throws -> HistoryHandoff
     func handoffStatus(id: String) async throws -> HistoryHandoff
     func profilesSummary() async throws -> JSONValue
+    func setProfileIcon(profile: String, icon: String) async throws -> JSONValue
     func sessions(profile: String, session: String?, limit: Int, offset: Int) async throws -> JSONValue
     func searchHistory(query: String, profile: String?, desktop: Bool, limit: Int, offset: Int) async throws -> [HistoryVisit]
     func teachWorkflow(tabId: String, name: String) async throws -> JSONValue
@@ -1018,6 +1020,7 @@ public extension BrowserEngine {
         throw BrowserEngineError.unsupported("op capture")
     }
 
+    func setProfileIcon(profile: String, icon: String) async throws -> JSONValue { throw BrowserEngineError.unsupported("profile-icon") }
     func profilesSummary() async throws -> JSONValue { throw BrowserEngineError.unsupported("profiles") }
     func sessions(profile: String, session: String?, limit: Int, offset: Int) async throws -> JSONValue {
         throw BrowserEngineError.unsupported("history sessions")
@@ -1289,6 +1292,12 @@ public struct McpDispatcher: Sendable {
             case .profiles:
                 guard permitsLocalHistory else { return .failure("Profiles require a local or authenticated listener.") }
                 return .success(try await engine.profilesSummary())
+            case .profileIcon(let profile, let icon):
+                guard permitsLocalHistory else { return .failure("Profile icons require a local or authenticated listener.") }
+                guard (try? StoreId.normalizeProfile(profile)) == profile, (1...261).contains(icon.utf8.count) else {
+                    return .failure("Choose a named profile and a valid icon.")
+                }
+                return .success(try await engine.setProfileIcon(profile: profile, icon: icon))
             case .sessions(let profile, let session, let limit, let offset):
                 guard permitsLocalHistory else { return .failure("History requires a local or authenticated listener.") }
                 guard (try? StoreId.normalizeProfile(profile)) == profile,

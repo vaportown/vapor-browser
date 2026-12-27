@@ -165,7 +165,16 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
                 assert not reply.get("isError"), reply
                 return json.loads(reply["content"][0]["text"])
 
-        assert tool("browser_profiles", {})["profiles"] == profiles
+        catalog = tool("browser_profiles", {})
+        assert catalog["profiles"] == profiles and "chart" in catalog["icons"]
+        assert cli("profile-icon", "default", "chart").returncode == 0
+        assert tool("browser_profiles", {})["profiles"][0]["icon"] == "chart"
+        assert cli("profile-icon", "default", "favicon:https://bad.example/key").returncode != 0
+        assert cli("profile-icon", "default", "unknown").returncode != 0
+        assert cli("profile-icon", "default", "work", "--other", "key").returncode == 2
+        assert tool("browser_profiles", {})["profiles"][0]["icon"] == "chart"
+        assert tool("browser_profile_icon", {"profile": "default", "icon": "auto"})["icon"] == "auto"
+        assert tool("browser_profiles", {})["profiles"][0]["icon"] == "auto"
         assert tool("browser_sessions", {"profile": "default"}) == []
         sessions = cli("history", "sessions", "--profile", "default")
         assert sessions.returncode == 0 and json.loads(sessions.stdout) == [], sessions

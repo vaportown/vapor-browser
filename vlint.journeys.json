@@ -277,6 +277,16 @@
           "image": "browser-compact-profiles.png"
         },
         {
+          "action": "Click the icon beside work in a compact window and choose Chart.",
+          "expect": "The grid offers 64 icons. Choosing one updates work and keeps the personal tab open.",
+          "image": "browser-icon-picker.png"
+        },
+        {
+          "action": "Expand System profiles in a wide window.",
+          "expect": "Three provider profiles appear below the other profiles. Each has the provider mark.",
+          "image": "browser-system-profiles.png"
+        },
+        {
           "action": "Receive a request, inspect Settings and History, and close a new personal tab.",
           "expect": "The request stays active in the same window. Closing the window cancels it."
         }
@@ -288,6 +298,8 @@
       "sources": [
         "Sources/VaporBrowserUI/BrowserWorkspace.swift",
         "Sources/VaporBrowserUI/WorkspaceChrome.swift",
+        "Sources/VaporBrowserUI/ProfileIconPicker.swift",
+        "Sources/VaporBrowserUI/ProfileBadges.swift",
         "Sources/VaporBrowserUI/BrowserWelcomeView.swift",
         "Tests/VaporBrowserUITests/BrowserWorkspaceTests.swift"
       ]

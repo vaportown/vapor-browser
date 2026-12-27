@@ -227,6 +227,12 @@ final class BrowserActionButton: NSButton {
         }
     }
 
+    // The hit target is the entire square. Some SF Symbols have half-point
+    // optical insets that would shrink the alignment rect inside a 32 pt frame.
+    override var alignmentRectInsets: NSEdgeInsets {
+        showsSymbol ? NSEdgeInsetsZero : super.alignmentRectInsets
+    }
+
     override var intrinsicContentSize: NSSize {
         if showsSymbol { return NSSize(width: 32, height: 32) }
         let base = super.intrinsicContentSize
@@ -275,7 +281,7 @@ final class BrowserActionButton: NSButton {
         if !isEnabled {
             color = .clear
         } else if showsSymbol {
-            color = isHighlighted ? BrowserSurface.selected : hovered ? BrowserSurface.hover : .clear
+            color = isHighlighted || selected ? BrowserSurface.selected : hovered ? BrowserSurface.hover : .clear
         } else {
             switch variant {
             case .inverted:
@@ -307,6 +313,8 @@ final class BrowserActionButton: NSButton {
 class BrowserListRow: NSButton {
     static let compactHeight: CGFloat = 40
     private(set) var rowHeight: CGFloat = 54
+    private var attentionMark: NSImageView?
+    private var textTrailing: NSLayoutConstraint?
     private var lineLabels: (glyph: NSImageView, title: NSTextField, detail: NSTextField)?
     var activate: () -> Void
     var selected = false {
@@ -381,7 +389,8 @@ class BrowserListRow: NSButton {
                 lines.trailingAnchor.constraint(equalTo: end.leadingAnchor, constant: -10),
             ])
         } else {
-            lines.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10).isActive = true
+            textTrailing = lines.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10)
+            textTrailing?.isActive = true
         }
         NSLayoutConstraint.activate([
             glyph.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
@@ -406,6 +415,34 @@ class BrowserListRow: NSButton {
         if labels.detail.isHidden != detail.isEmpty { labels.detail.isHidden = detail.isEmpty }
         toolTip = [title, subtitle].compactMap { $0 }.joined(separator: "\n")
         setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    func setGlyph(_ image: NSImage?, tint: NSColor?) {
+        lineLabels?.glyph.contentTintColor = tint
+        lineLabels?.glyph.image = image
+    }
+
+    // Keep the site icon visible during a request. The hand sits at the
+    // trailing edge, independent of changes to the title and the favicon.
+    func showAttention(_ visible: Bool) {
+        guard visible != (attentionMark != nil) else { return }
+        attentionMark?.removeFromSuperview()
+        attentionMark = nil
+        textTrailing?.constant = visible ? -34 : -10
+        if visible {
+            let mark = NSImageView(image: NSImage(systemSymbolName: "hand.raised.fill", accessibilityDescription: nil) ?? NSImage())
+            mark.contentTintColor = BrowserSurface.warning
+            mark.setAccessibilityElement(false)
+            mark.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(mark)
+            NSLayoutConstraint.activate([
+                mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
+                mark.centerYAnchor.constraint(equalTo: centerYAnchor),
+                mark.widthAnchor.constraint(equalToConstant: 16),
+            ])
+            attentionMark = mark
+        }
+        updateSurface()
     }
 
     /// True once a cached favicon, not a monogram or symbol, fills the glyph.
@@ -445,7 +482,9 @@ class BrowserListRow: NSButton {
         return ok
     }
     private func updateSurface() {
-        let color = selected || isHighlighted ? BrowserSurface.selected : hovered ? BrowserSurface.hover : .clear
+        let base = selected || isHighlighted ? BrowserSurface.selected : hovered ? BrowserSurface.hover : BrowserSurface.chrome
+        let color = attentionMark == nil ? (selected || isHighlighted || hovered ? base : .clear) :
+            base.blended(withFraction: 0.12, of: BrowserSurface.warning) ?? base
         CATransaction.begin()
         CATransaction.setDisableActions(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         CATransaction.setAnimationDuration(0.08)

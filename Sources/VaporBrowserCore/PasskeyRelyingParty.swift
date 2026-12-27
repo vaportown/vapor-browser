@@ -49,6 +49,12 @@ public enum PublicSuffixList {
         return labels.last
     }
 
+    /// Explicit rules only. The implicit "*" used for site boundaries
+    /// cannot tell a private suffix from a public one.
+    package static func hasListedTopLevelDomain(_ label: String) -> Bool {
+        rules.normal.contains(label) || rules.wildcard.contains(label)
+    }
+
     public static func isPublicSuffix(_ host: String) -> Bool {
         publicSuffix(of: host) == host.lowercased()
     }

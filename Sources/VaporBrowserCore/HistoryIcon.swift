@@ -79,6 +79,11 @@ extension BrowserHistoryStore {
         ) { $0.number(0) }.isEmpty
     }
 
+    package func cachedIcon(for scope: HistoryIcon.Scope) throws -> HistoryIcon? {
+        try db().rows("SELECT pixels FROM history_icons WHERE scope=? AND length(pixels)=4096",
+                      [.blob(scope.digest)]) { $0.data(0) }.first.flatMap(HistoryIcon.init(rgba:))
+    }
+
     package func saveIcon(_ icon: HistoryIcon, for visitID: String, session: HistorySession,
                           url: URL, now: Date = Date()) throws {
         guard let scope = HistoryIcon.Scope(url: url, source: session.source, profile: session.profile),

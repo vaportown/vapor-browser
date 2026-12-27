@@ -53,7 +53,10 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
     var onStateChange: (() -> Void)?
     private let backing: NSWindow
     private var window: NSWindow { footer.window ?? backing }
-    private let footer: HandoffFooterView
+    let footer: HandoffFooterView
+    package var favicon: (url: URL, icon: HistoryIcon)? {
+        didSet { onStateChange?() }
+    }
     private let snapshot: (String) -> HandoffResult
     private var waiters: [CheckedContinuation<HandoffResult, Never>] = []
     private var isTornDown = false

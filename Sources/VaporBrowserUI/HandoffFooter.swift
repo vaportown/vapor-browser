@@ -23,7 +23,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     private enum Metrics {
         static let horizontalPadding: CGFloat = 16
         static let verticalPadding: CGFloat = 12
-        static let dotSize: CGFloat = 8
+        static let dotSize: CGFloat = 16
         static let dotGap: CGFloat = 10
         static let lineGap: CGFloat = 3
         static let columnGap: CGFloat = 16
@@ -79,7 +79,20 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     var onPasskeyOffersEnded: (() -> Void)?
     let cancelButton: BrowserActionButton
     let doneButton: BrowserActionButton
-    private let statusDot = NSView()
+    private var returned = false
+    private let statusDot = NSImageView()
+    // The workspace shows the address above the page. A standalone handoff
+    // keeps the site here, including during a transfer to a paired device.
+    var showsAddressAbovePage = false {
+        didSet {
+            guard oldValue != showsAddressAbovePage else { return }
+            updateLocation(url: location)
+        }
+    }
+
+    private var identity: String {
+        showsAddressAbovePage ? profile : Self.formatSubtitle(profile: profile, url: location)
+    }
     private let hairline = NSView()
 
     public private(set) var isHandoffActive = true
@@ -204,7 +217,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         setContentCompressionResistancePriority(.required, for: .vertical)
 
         BrowserSurface.layer(hairline, color: BrowserSurface.rule)
-        BrowserSurface.layer(statusDot, color: BrowserSurface.tint, radius: Metrics.dotSize / 2)
+        BrowserSurface.layer(statusDot)
+        statusDot.setAccessibilityElement(false)
 
         for (button, action) in [
             (backButton, #selector(handleBackClick)),
@@ -487,7 +501,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     public func updateLocation(url: URL?) {
         location = url
         if !isShowingLinkError, phoneStatus == nil {
-            subtitle(Self.formatSubtitle(profile: profile, url: url), color: BrowserSurface.muted)
+            subtitle(identity, color: BrowserSurface.muted)
             contentChanged()
         }
     }
@@ -495,7 +509,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
     func showPhoneStatus(_ status: String?) {
         if let status, status == phoneStatus { return }
         phoneStatus = status
-        subtitle(status.map(localStatus) ?? Self.formatSubtitle(profile: profile, url: location),
+        subtitle(status.map(localStatus) ?? identity,
                  color: status == nil ? BrowserSurface.muted : Self.amberText)
         phoneButton.setLabel(status == nil ? "iPhone" : "Stop sharing")
         phoneButton.toolTip = status == nil ? "Pair your iPhone or share this tab" : "Continue on this Mac (Esc)"
@@ -592,8 +606,8 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         onMacWatch = nil
         showPhoneStatus(nil)
         hideLinkEntry()
-        let returned = status == "done"
-        updateMessage(returned ? "Control returned. Page stays open." : "Handoff cancelled. Agent has control.")
+        returned = status == "done"
+        updateMessage(returned ? "Returned to agent" : "Handoff cancelled")
         doneButton.setLabel(returned ? "Returned" : "Cancelled")
         doneButton.toolTip = nil
         cancelButton.setLabel("Hide")
@@ -664,14 +678,22 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         phoneButton.keyEquivalentModifierMask = []
         openLinkButton.isHidden = isPicking || (!active && !isBrowsing) || editing
         openLinkButton.isEnabled = !openLinkButton.isHidden
-        doneButton.isHidden = editing || sharing || isBrowsing
+        doneButton.isHidden = !active
         doneButton.isEnabled = active && (!isPicking || hasSelection)
         cancelButton.isHidden = editing || sharing
         cancelButton.keyEquivalent = editing || sharing ? "" : "\u{1b}"
         linkCloseButton.keyEquivalent = editing ? "\u{1b}" : ""
         for view in [linkField, linkCloseButton, linkOpenButton] as [NSView] { view.isHidden = !editing }
-        let color = showNotice ? BrowserSurface.warning : isHandoffActive ? BrowserSurface.tint : BrowserSurface.muted
-        statusDot.layer?.backgroundColor = color.cgColor
+        // spec[impl needs-you.mark.single]
+        let needsYou = active || showNotice
+        let mark = needsYou ? "hand.raised.fill" : sharing ? "rectangle.on.rectangle" :
+            isBrowsing || editing ? "globe" : returned ? "checkmark" : "xmark"
+        statusDot.image = NSImage(systemSymbolName: mark, accessibilityDescription: nil)
+        statusDot.contentTintColor = needsYou ? Self.amberText : BrowserSurface.muted
+        messageLabel.textColor = isHandoffActive ? BrowserSurface.ink : BrowserSurface.muted
+        hairline.layer?.backgroundColor = (needsYou ? BrowserSurface.warning : BrowserSurface.rule).cgColor
+        layer?.backgroundColor = (needsYou ? BrowserSurface.chrome.blended(withFraction: 0.08, of: BrowserSurface.warning)
+            ?? BrowserSurface.chrome : BrowserSurface.chrome).cgColor
     }
 
     /// A conditional request can arrive before a person opens the tab. Wait without
@@ -766,7 +788,7 @@ public final class HandoffFooterView: NSView, NSTextFieldDelegate {
         guard isShowingLinkError else { return }
         isShowingLinkError = false
         linkField.isInvalid = false
-        subtitle(Self.formatSubtitle(profile: profile, url: location), color: BrowserSurface.muted)
+        subtitle(identity, color: BrowserSurface.muted)
         contentChanged()
     }
 

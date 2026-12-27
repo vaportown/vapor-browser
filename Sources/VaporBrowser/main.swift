@@ -56,6 +56,8 @@ private func helpText() -> String {
     BROWSER CLI COMMANDS (talk to running daemon via --url or VAPOR_BROWSER_URL; auto-starts local daemon):
       health                                Check daemon health
       profiles                              List known profiles and WKWebsiteDataStore UUIDs
+      profile-icon <profile> <name|auto|favicon:example.com>
+                                            Choose an icon from profiles or send one domain to Google for its favicon
       tabs [--profile <name>]               List open tabs
       history sessions --profile <name> [--session <id>] [--limit N] [--offset N]
       history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]
@@ -296,7 +298,6 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
                   detail: "Local programs can use agent sign-ins and search history, including Personal. Quitting ends this connection. Agent commands can start the background service separately.",
                   accept: "Connect agents", armAfter: .milliseconds(500)) else { return }
         let server = VaporHttpServer(dispatcher: McpDispatcher(engine: engine),
-                                     profilesProvider: { await engine.profilesSummary() },
                                      featuresProvider: { [engine] in
             await MainActor.run {
                 DaemonFeatures(version: VaporBrowserVersion.current, updatePending: nil, liveSessions: engine.openTabCount,
@@ -683,9 +684,6 @@ private func runServe(args: [String]) -> Int32 {
         host: parsed.host,
         port: parsed.port,
         dispatcher: dispatcher,
-        profilesProvider: {
-            await engine.profilesSummary()
-        },
         featuresProvider: {
             await MainActor.run {
                 let installed = installedVersionProvider()
@@ -1384,7 +1382,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 1
         }
 
-    case "history", "handoff", "pick", "context":
+    case "history", "handoff", "pick", "context", "profile-icon":
         do {
             let operation = try SessionCommand.parseCLI(group: command, args: args)
             return executeRPC(daemonURL: base, command: operation, timeoutSeconds: command == "pick" ? 3600 : 30)

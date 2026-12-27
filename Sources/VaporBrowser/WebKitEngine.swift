@@ -803,9 +803,11 @@ final class TabHandle {
             do { try await BrowserHistoryStore.shared.recordVisit(session: session, id: visit.id, url: visit.url,
                                                                   title: document.title, metadata: document.fields, at: visit.at) }
             catch { logStderr("Failed to update browser history metadata: " + error.localizedDescription); return }
-            await HistorySiteIcon.capture(in: view, history: .shared, session: session, visitID: visit.id, url: visit.url) {
+            let icon = await HistorySiteIcon.capture(in: view, history: .shared, session: session, visitID: visit.id, url: visit.url) {
                 self?.phoneHeld == false && self?.committedVisit?.id == visit.id
             }
+            guard let self, !phoneHeld, committedVisit?.id == visit.id, view.url == visit.url else { return }
+            handoffSession.favicon = icon.map { (visit.url, $0) }
         }
     }
 
@@ -1735,6 +1737,12 @@ public final class WebKitEngine: SessionBrowserEngine {
         }
     }
 
+    public func setProfileIcon(profile: String, icon: String) async throws -> JSONValue {
+        guard let workspace, profileNames.contains(profile) else { throw ProfileIconError.unknownProfile }
+        try await workspace.setIcon(icon, for: .named(profile))
+        return .object(["profile": .string(profile), "icon": .string(icon)])
+    }
+
     /// Returns a summary of known profiles, their deterministic store UUIDs, and open tab counts.
     public func profilesSummary() async -> JSONValue {
         let openTabs = ledger.listTabs(profile: nil)
@@ -1754,11 +1762,13 @@ public final class WebKitEngine: SessionBrowserEngine {
                 "storeId": .string(uuid.uuidString),
                 "openTabs": .int(Int64(countsByProfile[profile] ?? 0)),
                 "persisted": .bool(persistedSet.contains(uuid)),
+                "icon": .string(workspace?.iconName(for: .named(profile)) ?? "auto"),
             ])
         }
 
         return .object([
             "profiles": .array(profileEntries),
+            "icons": .array(BrowserWorkspace.iconNames.map(JSONValue.string)),
             "persistedStoreCount": .int(Int64(persistedIdentifiers.count)),
         ])
     }

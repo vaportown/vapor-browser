@@ -49,9 +49,9 @@
   },
   "browser.passkey-offer": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "Hosted run 50210366578 passed conditional selection, separate approval, phone review and cancellation, the route replacement check and footer controls. Inspected the 560 and 1100 point images and Use phone prompt. Rechecked the revised footer without a window at 560, 640, 900 and 1100 points with Watch enabled and disabled. The passkey offer remains independent and hidden during sharing.",
-    "fingerprint": "6037cdadc93ccffd15b5556994de6018cd08937089ad46faf881b7e3b2ebca6b"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.15.0 build 94. Inspected the handoff action visibility and return paths. Replayed review-passkey-offer, choose-passkey, approve-embedded-passkey, and use-phone-passkey in vlint 0.9.2. Separate approval, request cancellation, and frame checks passed. The private daemon hardening test passed, including route changes.",
+    "fingerprint": "0b00328cea7f8f229e504932e3b3ba6a0f99c7c286e252296869593b07d14a83"
   },
   "browser.platform": {
     "assessment": "supported",
@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, AgentSetupTests and SnapshotTests passed against disposable homes. The embedded guide matches SKILL.md and AgentSetup.swift registers its release digest. Preview, install, repair, and removal cover preserved edits, prior releases, blocked paths, cross-harness links, hard links, and the Antigravity trigger.",
-    "fingerprint": "d2d7a4da4faa6e24360c958b3a0000a1b9b4e14646e16ad239fd1e7d898b5019"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.15.0 build 94. All 38 AgentSetupTests and 10 SnapshotTests passed on macOS with disposable homes, including marked blocks, the Antigravity trigger, prior digests, edited files, linked paths, removal, and the byte match between the packaged and embedded skill. Verified the appended digest for the profile icon command.",
+    "fingerprint": "6a927ca173357de9c10272bdca46409b8de45fb2cf86839aff051720a8b778a6"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -98,8 +98,8 @@
   "browser.tools": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.14.1 on bca04b6. McpDispatcherTests passed with 35 distinct names in the catalog and README. The stdio client posts to the HTTP /mcp handler, which returns that catalog. The private daemon initialized MCP through the launcher. Both valid click targets worked, and mixed inputs reached neither engine method.",
-    "fingerprint": "e090e5c2002904b2cc4bc103573ee30badb1d0090f9b3b0722d19e1e9fda92e8"
+    "evidence": "Browser 0.15.0 build 94. All 20 McpDispatcherTests passed. Queried tools/list through stdio and HTTP against a disposable daemon. Both sets match the 36 names in the README including browser_profile_icon. The daemon profile test verified CLI edits, rejected inputs, and MCP read and reset.",
+    "fingerprint": "894a62b95c3ec23c99b73a3e75df29f137806baecb20121741d9bb82aef0b1bc"
   },
   "browser.update-idle": {
     "assessment": "supported",

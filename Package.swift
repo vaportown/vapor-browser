@@ -37,7 +37,7 @@ packageDependencies.append(
     .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.6.4")
 )
 packageDependencies.append(
-    .package(url: "https://github.com/vaportown/vapor-ui", exact: "0.1.13")
+    .package(url: "https://github.com/vaportown/vapor-ui", revision: "bc9b6d18f6dcd14fc349f7f6c470ddac3a8a972f")
 )
 packageProducts.append(
     .executable(
@@ -50,7 +50,7 @@ packageTargets.append(
         "VaporBrowserCore", "VaporTabLink",
         .product(name: "VaporUITokens", package: "vapor-ui"),
         .product(name: "VaporViewport", package: "vapor-ui"),
-    ])
+    ], resources: [.copy("ProviderMarks")])
 )
 packageTargets.append(
     .testTarget(name: "VaporBrowserUITests", dependencies: ["VaporBrowserUI", "VaporBrowserCore", "VaporTabLink"])

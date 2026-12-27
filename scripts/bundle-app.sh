@@ -142,6 +142,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$FRAMEWORKS_DIR"
 install -m 755 "$BINARY_PATH" "$MACOS_DIR/vapor-browser"
 install -m 755 "$WORKER_PATH" "$MACOS_DIR/vapor-engram-worker"
 install -m 755 "$PHONE_PASSKEY_BINARY" "$MACOS_DIR/vapor-phone-passkey"
+ditto --norsrc "$REPO_ROOT/Sources/VaporBrowserUI/ProviderMarks" "$RESOURCES_DIR/ProviderMarks"
 ditto --norsrc "$CORE_CAPS_DIR" "$RESOURCES_DIR/BuiltInCapabilities"
 find "$RESOURCES_DIR/BuiltInCapabilities" -name '.DS_Store' -delete
 PHONE_PASSKEY_RES="$RESOURCES_DIR/PhonePasskeys"

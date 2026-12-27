@@ -62,6 +62,7 @@ For CLI snapshots and logs over 256 KiB, use the preview to decide which part of
 Start with `vapor-browser context` in a Vapor session. Otherwise use `profiles` and `tabs --profile work` to find the intended account and tab.
 Use `history sessions --profile work` to find a past session, then add `--session <id>` for its visits. The MCP tools are `browser_profiles`, `browser_tabs`, and `browser_sessions`.
 Check the profile and page before acting. Use a new temporary tab for a public page.
+Choose a sidebar icon with `profile-icon work chart` or `browser_profile_icon`. See `profiles` for names. Use `favicon:example.com` only when asked. It sends the domain to Google.
 Use page controls or Direct mode for routine work. Only record a workflow when the person requests a reusable demonstration.
 
 ## Save reading material

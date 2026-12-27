@@ -105,6 +105,7 @@ enum MarketingRenderer {
             HandoffResult(status: $0, tabId: "fixture", url: pageURL?.absoluteString ?? "", title: "Fernhill")
         }
         let workspace = BrowserWorkspace(offscreen: true, size: contentSize)
+        workspace.profiles = ["design", "lab", "work", "claude:studio", "agy:studio", "codex:studio"]
         workspace.present(.init(profile: .named("work"), window: window, page: page, handoff: session))
         if scene.returned { session.returnToAgent() }
         workspace.show()
@@ -188,6 +189,7 @@ enum MarketingRenderer {
     private static func document(_ body: String) -> String {
         """
         <!doctype html><html lang="en"><meta charset="utf-8"><title>Fernhill</title>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f4a'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23f6f6f3'/%3E%3C/svg%3E">
         <meta name="viewport" content="width=device-width">
         <style>
         :root{--ink:#16181d;--muted:#676d79;--line:#e3e5ea;--paper:#f6f6f3;--card:#fff;--brand:#1f5f4a;--brand-ink:#fff}

@@ -439,11 +439,12 @@ Configure remote MCP clients with `http://<tailscale-ip>:7846/mcp` and `Authoriz
 
 ## Commands
 
-Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 35 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
+Every tab, history, and workflow command is available on the CLI and over MCP. Vapor Browser exposes 36 MCP tools across `vapor-browser mcp` stdio and `POST /mcp` Streamable HTTP:
 
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
-| `profiles` | `browser_profiles` | List known agent profiles and open tab counts. | None |
+| `profiles` | `browser_profiles` | List named profiles, open tab counts, and icon names. | None |
+| `profile-icon work chart` | `browser_profile_icon` | Choose a sidebar icon. Use `auto` to reset. Use `favicon:example.com` to request a site icon from Google. This sends the domain. | `profile`, `icon` |
 | `history sessions` | `browser_sessions` | List recent sessions in one agent profile or read the visits in a session. | `--profile <name>`, `--session <id>`, `--limit N`, `--offset N` |
 | `tabs` | `browser_tabs` | List open browser tabs, optionally filtered by profile. | `--profile <name>` |
 | `open` | `browser_open` | Open a new tab bound to a persistent profile or a non-persistent store, with optional session and task tags. | `[url]`, `--profile <name>`, `--ephemeral`, `--agent-session <id>`, `--reason <text>` |
@@ -613,7 +614,7 @@ Headless browsers start unauthenticated or lock one persistent Chrome profile to
 
 ### Does Vapor Browser work as a browser automation MCP server?
 
-Yes. Vapor Browser exposes 35 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
+Yes. Vapor Browser exposes 36 MCP tools over both local stdio (`vapor-browser mcp`) and Streamable HTTP (`POST http://127.0.0.1:7846/mcp`), including `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`, `browser_op_list`, `browser_op_run`, `browser_teach`, `browser_run`, and `browser_request_handoff`. Run `vapor-browser mcp-config` to generate ready-to-paste client configs.
 
 ### How does snapshot-epoch clicking prevent stale agent clicks?
 

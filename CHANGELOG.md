@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.0
+
+- Choose a profile icon in the sidebar, with `profile-icon work chart`, or with `browser_profile_icon`. Choose a site icon to send that domain to Google once.
+- Find Claude, Codex, and Antigravity profiles under System profiles. Tabs show site icons. A raised hand marks a request for you.
+- Read the site address above the page. After you return control, choose Hide to put the page away.
+
 ## 0.14.1
 
 - The CLI and MCP reject clicks that mix a snapshot reference or epoch with viewport coordinates. Use `click tab_1 @e1 --epoch 3` or `click tab_1 --xy 120 240`.

@@ -6,6 +6,7 @@ import Foundation
 /// Both transports require an explicit history scope. An agent profile can never alias the desktop scope.
 public enum SessionCommand: String, CaseIterable, Sendable {
     case profiles, sessions
+    case profileIcon = "profile_icon"
     case search = "history_search"
     case request = "request_handoff"
     case status = "handoff_status"
@@ -24,6 +25,10 @@ public enum SessionCommand: String, CaseIterable, Sendable {
             description = "List named profiles and their open tab counts. Check the intended profile before opening a signed-in tab."
             required = []
             properties = [:]
+        case .profileIcon:
+            description = "Set a named profile icon. Use an icon from browser_profiles, auto to reset, or favicon:example.com to send that domain to Google for its icon."
+            required = ["profile", "icon"]
+            properties = ["profile": string, "icon": string]
         case .sessions:
             description = "List recent agent sessions in one profile. Supply a session ID to read its visits, newest first."
             required = ["profile"]
@@ -77,6 +82,10 @@ public enum SessionCommand: String, CaseIterable, Sendable {
         guard args.keys.allSatisfy({ allowed[$0] != nil }) else { throw error("Unrecognized argument for " + toolName) }
         switch self {
         case .profiles: return .profiles
+        case .profileIcon:
+            let profile = try text("profile", max: 128)
+            _ = try StoreId.normalizeProfile(profile)
+            return try .profileIcon(profile: profile, icon: text("icon", max: 261))
         case .sessions:
             let profile = try text("profile", max: 256)
             _ = try StoreId.normalizeProfile(profile)
@@ -111,6 +120,7 @@ extension SessionCommand {
     public static func parseCLI(group: String, args: [String]) throws -> DaemonCommand {
         let operation: Self
         let help = switch group {
+        case "profile-icon": "Usage: vapor-browser profile-icon <profile> <name|auto|favicon:example.com>"
         case "pick": "Usage: vapor-browser pick <tabId> --message <question>"
         case "context": "Usage: vapor-browser context [id]"
         case "history" where args.first == "sessions": "Usage: vapor-browser history sessions --profile <name> [--session <id>] [--limit N] [--offset N]"
@@ -123,13 +133,14 @@ extension SessionCommand {
         case ("history", "search"): operation = .search
         case ("handoff", "request"): operation = .request
         case ("handoff", "status"): operation = .status
+        case ("profile-icon", _): operation = .profileIcon
         case ("pick", _): operation = .pick
         case ("context", _): operation = .context
         default: throw usage
         }
         var fields: [String: JSONValue] = [:]
         var positional: [String] = []
-        var options = args.dropFirst(operation == .pick || operation == .context ? 0 : 1)
+        var options = args.dropFirst([.pick, .context, .profileIcon].contains(operation) ? 0 : 1)
         while let token = options.popFirst() {
             guard token.hasPrefix("--") else { positional.append(token); continue }
             let parts = token.dropFirst(2).split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -144,6 +155,10 @@ extension SessionCommand {
                 guard let n = Int64(value) else { throw usage }
                 fields[key] = .int(n)
             } else { fields[key] = .string(value) }
+        }
+        if operation == .profileIcon {
+            guard positional.count == 2, fields.isEmpty else { throw usage }
+            return try operation.command(["profile": .string(positional[0]), "icon": .string(positional[1])])
         }
         if operation == .sessions, positional.isEmpty { return try operation.command(fields) }
         if operation == .context, positional.isEmpty && fields.isEmpty { return .sessionContext(id: nil) }
