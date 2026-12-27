@@ -80,23 +80,34 @@ public final class TelemetryRecorder: @unchecked Sendable {
     public let paths: TelemetryPaths
     public let context: TelemetryContext
     private let baseEnvironment: TelemetryEnvironment
+    private let managedDisable: @Sendable () -> Bool
     private let now: @Sendable () -> Date
     private let debugSink: @Sendable (String) -> Void
 
     public init(consentStore: TelemetryConsentStore, paths: TelemetryPaths, environment: TelemetryEnvironment,
                 context: TelemetryContext, now: @escaping @Sendable () -> Date = { Date() },
+                managedDisable: @escaping @Sendable () -> Bool = { false },
                 debugSink: @escaping @Sendable (String) -> Void) {
         self.consentStore = consentStore
         self.paths = paths
         self.baseEnvironment = environment
+        self.managedDisable = managedDisable
         self.context = context
         self.now = now
         self.debugSink = debugSink
     }
 
+    // spec[impl telemetry.consent.overrides+2]
+    // Managed preferences can change while the service runs.
+    private var localEnvironment: TelemetryEnvironment {
+        var environment = baseEnvironment
+        environment.managedDisable = environment.managedDisable || managedDisable()
+        return environment
+    }
+
     /// The environment with the cached kill switch applied.
     public var environment: TelemetryEnvironment {
-        var environment = baseEnvironment
+        var environment = localEnvironment
         let state = loadState()
         // The last successful fetch holds until the next one; a failed fetch changes nothing.
         if let enabled = state.remoteEnabled { environment.remoteEnabled = enabled }
@@ -110,7 +121,8 @@ public final class TelemetryRecorder: @unchecked Sendable {
     /// Whether the first-run notice should be shown now. Creates the consent file only when it
     /// is missing and no override applies; an overridden run leaves nothing behind.
     public func noticeNeeded(interactive: Bool) -> Bool {
-        guard interactive, currentState() == .awaitingNotice else { return false }
+        let environment = localEnvironment
+        guard interactive, TelemetryPolicy.state(file: consentStore.read(), environment: environment) == .awaitingNotice else { return false }
         guard let consent = try? consentStore.loadOrCreate(now: now()) else { return false }
         return TelemetryPolicy.shouldShowNotice(consent: consent, environment: environment, interactive: interactive)
     }
@@ -162,6 +174,16 @@ public final class TelemetryRecorder: @unchecked Sendable {
     fileprivate var sendingGeneration: String? {
         guard let consent = consentStore.load(),
               TelemetryPolicy.state(consent: consent, environment: environment).sends else { return nil }
+        return consent.installId
+    }
+
+    // spec[impl telemetry.consent.notice-first]
+    // spec[impl telemetry.consent.remote-off]
+    // Only a locally permitted client can check for recovery after a remote stop.
+    // Uploads obey the last valid response until that check succeeds.
+    fileprivate var configGeneration: String? {
+        guard let consent = consentStore.load(),
+              TelemetryPolicy.state(consent: consent, environment: localEnvironment).sends else { return nil }
         return consent.installId
     }
 
@@ -376,13 +398,23 @@ public struct TelemetryUploader: Sendable {
         self.transport = transport
     }
 
+    // spec[impl telemetry.proxy.only-destination]
+    final class RejectRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
     public static let urlSessionTransport: Transport = { request in
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 15
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -443,15 +475,16 @@ public struct TelemetryUploader: Sendable {
 
     /// Reads the vapor.town kill switch once a day. A failed fetch changes nothing.
     public func refreshRemoteConfig(_ recorder: TelemetryRecorder) async {
-        guard recorder.remoteConfigIsStale else { return }
+        struct Config: Decodable { let enabled: Bool }
+        guard recorder.remoteConfigIsStale, let generation = recorder.configGeneration else { return }
         var request = URLRequest(url: Self.configURL)
         request.httpMethod = "GET"
         guard let (data, status) = try? await transport(request), (200..<300).contains(status),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let enabled = object["enabled"] as? Bool
+              let config = try? JSONDecoder().decode(Config.self, from: data),
+              recorder.configGeneration == generation
         else {
             return
         }
-        recorder.storeRemoteConfig(enabled: enabled)
+        recorder.storeRemoteConfig(enabled: config.enabled)
     }
 }

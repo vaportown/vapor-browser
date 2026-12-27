@@ -6,6 +6,7 @@ All notable changes to Vapor Browser are documented in this file.
 
 - With usage reporting on, Vapor Browser counts when a session requests a handoff and whether you return control or cancel. These counts exclude private tabs and workflow reviews.
 - Vapor Browser retries usage reports after a service outage with the same event IDs. Run `vapor-browser telemetry disable` to stop reporting and delete unsent events.
+- Vapor Browser checks the reporting switch at vapor.town only after the notice appears and local settings permit reporting. Standalone copies with no installer record report an unknown install method.
 
 ## 0.15.3
 

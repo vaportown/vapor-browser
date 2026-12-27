@@ -106,6 +106,28 @@ final class TelemetryPolicyTests: XCTestCase {
         XCTAssertEqual(TelemetryPolicy.state(consent: shown, environment: env()), .on)
     }
 
+    // spec[verify telemetry.consent.overrides+2]
+    // spec[verify telemetry.consent.debug-local]
+    func testAllConsentAndOverrideCombinationsForSending() {
+        var disabled = shown
+        disabled.enabled = false
+        var unseen = shown
+        unseen.noticeShownAt = nil
+        let files: [TelemetryConsentFile] = [.missing, .unreadable, .valid(disabled), .valid(unseen), .valid(shown)]
+        let flags = ["CI", "DO_NOT_TRACK", "VAPOR_TELEMETRY_DISABLED", "VAPOR_TELEMETRY_DEBUG"]
+        // Four process flags, two build conditions, managed policy, and remote policy.
+        for mask in 0..<256 {
+            var variables: [String: String] = [:]
+            for (bit, flag) in flags.enumerated() where mask & (1 << bit) != 0 { variables[flag] = "1" }
+            let environment = env(variables, official: mask & 16 == 0, debug: mask & 32 != 0,
+                                  managed: mask & 64 != 0, remote: mask & 128 == 0)
+            for file in files {
+                XCTAssertEqual(TelemetryPolicy.state(file: file, environment: environment).sends,
+                               mask == 0 && file == .valid(shown), "mask \(mask)")
+            }
+        }
+    }
+
     func testEveryOverrideTurnsTelemetryOff() {
         let cases: [(TelemetryEnvironment, TelemetryOffReason)] = [
             (env(["VAPOR_TELEMETRY_DISABLED": "1"]), .environmentVariable),
@@ -223,7 +245,9 @@ final class TelemetryAllowlistTests: XCTestCase {
 
     func testInstallMethodDetection() {
         XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/opt/homebrew/Caskroom/x/VaporBrowser.app", isAppBundle: true, isOfficialBuild: true), .brew)
-        XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/Applications/VaporBrowser.app", isAppBundle: true, isOfficialBuild: true), .script)
+        for path in ["/Applications/VaporBrowser.app", "/Users/test/Downloads/VaporBrowser.app", "/opt/homebrew/VaporBrowser.app"] {
+            XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: path, isAppBundle: true, isOfficialBuild: true), .unknown)
+        }
         XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/Applications/Vapor.app/Contents/Helpers/VaporBrowser.app", isAppBundle: true, isOfficialBuild: true), .dmg)
         XCTAssertEqual(TelemetryInstallMethod.detect(bundlePath: "/src/.build/debug", isAppBundle: false, isOfficialBuild: false), .source)
     }
@@ -305,7 +329,8 @@ final class TelemetryRecorderTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    private func recorder(_ vars: [String: String] = [:], official: Bool = true) -> TelemetryRecorder {
+    private func recorder(_ vars: [String: String] = [:], official: Bool = true,
+                          managed: @escaping @Sendable () -> Bool = { false }) -> TelemetryRecorder {
         let clock = self.clock
         let printed = self.printed
         return TelemetryRecorder(
@@ -313,6 +338,7 @@ final class TelemetryRecorderTests: XCTestCase {
             environment: TelemetryEnvironment(variables: vars, isOfficialBuild: official, isDebugBuild: false, managedDisable: false),
             context: TelemetryContext(appVersion: "0.7.1", build: "15", channel: "stable", osVersion: "27.2", arch: "aarch64", installMethod: .script),
             now: { clock.value },
+            managedDisable: managed,
             debugSink: { printed.value.append($0) }
         )
     }
@@ -405,7 +431,7 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains(store.load()!.salt), "the salt is never sent")
     }
 
-    // spec[test telemetry.identity.re-enable-rotates]
+    // spec[verify telemetry.identity.re-enable-rotates]
     func testHandoffWorkCannotCrossNoticeOrConsentChanges() throws {
         _ = try store.loadOrCreate()
         let recorder = recorder()
@@ -494,6 +520,105 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertTrue(recorder.spooledEvents().isEmpty)
     }
 
+    // spec[verify telemetry.consent.notice-first]
+    // spec[verify telemetry.consent.overrides+2]
+    func testConfigMakesNoRequestWithoutLocalPermission() async throws {
+        let requests = Box(0)
+        let uploader = TelemetryUploader { _ in
+            requests.value += 1
+            throw URLError(.timedOut)
+        }
+        await uploader.refreshRemoteConfig(recorder())
+        _ = try store.loadOrCreate()
+        await uploader.refreshRemoteConfig(recorder())
+        _ = try store.markNoticeShown()
+        for blocked in [recorder(["VAPOR_TELEMETRY_DISABLED": "1"]), recorder(["DO_NOT_TRACK": "1"]),
+                        recorder(["CI": ""]), recorder(["VAPOR_TELEMETRY_DEBUG": "1"]), recorder(official: false)] {
+            await uploader.refreshRemoteConfig(blocked)
+        }
+        try store.disable()
+        await uploader.refreshRemoteConfig(recorder())
+        try Data("invalid".utf8).write(to: store.fileURL)
+        await uploader.refreshRemoteConfig(recorder())
+        XCTAssertEqual(requests.value, 0)
+    }
+
+    // spec[verify telemetry.consent.overrides+2]
+    func testManagedOptOutTakesEffectInTheRunningService() async throws {
+        _ = try store.loadOrCreate()
+        try store.markNoticeShown()
+        let managed = Box(false)
+        let recorder = recorder(managed: { managed.value })
+        recorder.recordDailyActive()
+        XCTAssertFalse(recorder.spooledEvents().isEmpty)
+        managed.value = true
+        XCTAssertEqual(recorder.currentState(), .off([.managedPreference]))
+        let uploader = TelemetryUploader { _ in
+            XCTFail("No request is allowed after a managed opt-out")
+            throw URLError(.cancelled)
+        }
+        await uploader.refreshRemoteConfig(recorder)
+        await uploader.flush(recorder)
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+    }
+
+    // spec[verify telemetry.identity.re-enable-rotates]
+    func testOldConfigResponseCannotEraseEventsAfterReset() async throws {
+        _ = try store.loadOrCreate()
+        try store.markNoticeShown()
+        let recorder = recorder()
+        let uploader = TelemetryUploader { _ in
+            try recorder.consentStore.reset()
+            recorder.recordDailyActive()
+            return (Data(#"{"enabled":false}"#.utf8), 200)
+        }
+        await uploader.refreshRemoteConfig(recorder)
+        XCTAssertEqual(recorder.currentState(), .on)
+        XCTAssertTrue(recorder.remoteConfigIsStale)
+        XCTAssertEqual(try spooledNames(recorder).sorted(), ["app_daily_active", "install_first_run"])
+    }
+
+    // spec[verify telemetry.proxy.only-destination]
+    func testNeverResendTelemetryToARedirectTarget() throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.dataTask(with: TelemetryUploader.batchURL)
+        let target = try XCTUnwrap(URL(string: "https://example.invalid/"))
+        let response = try XCTUnwrap(HTTPURLResponse(url: TelemetryUploader.batchURL, statusCode: 307,
+                                                     httpVersion: nil, headerFields: ["Location": target.absoluteString]))
+        let called = Box(false)
+        TelemetryUploader.RejectRedirects().urlSession(session, task: task, willPerformHTTPRedirection: response,
+                                                     newRequest: URLRequest(url: target)) { redirected in
+            called.value = true
+            XCTAssertNil(redirected)
+        }
+        XCTAssertTrue(called.value)
+    }
+
+    // spec[verify telemetry.consent.remote-off]
+    func testCachedRemoteOffCanRecoverOnlyAfterLocalNotice() async throws {
+        let recorder = recorder()
+        recorder.storeRemoteConfig(enabled: false)
+        clock.value = clock.value.addingTimeInterval(2 * 24 * 60 * 60)
+        let requests = Box(0)
+        let uploader = TelemetryUploader { request in
+            XCTAssertEqual(request.url, TelemetryUploader.configURL)
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertNil(request.httpBody)
+            requests.value += 1
+            return (Data(#"{"enabled":true}"#.utf8), 200)
+        }
+        await uploader.refreshRemoteConfig(recorder)
+        XCTAssertEqual(requests.value, 0)
+        XCTAssertTrue(recorder.showNoticeIfNeeded(interactive: true) {})
+        XCTAssertFalse(recorder.currentState().sends)
+        await uploader.refreshRemoteConfig(recorder)
+        XCTAssertEqual(requests.value, 1)
+        XCTAssertEqual(recorder.currentState(), .on)
+        await uploader.refreshRemoteConfig(recorder)
+        XCTAssertEqual(requests.value, 1)
+    }
+
     func testRemoteKillSwitchStopsRecordingAndPurgesTheSpool() async throws {
         _ = try store.loadOrCreate()
         _ = try store.markNoticeShown()
@@ -508,6 +633,9 @@ final class TelemetryRecorderTests: XCTestCase {
         clock.value = clock.value.addingTimeInterval(2 * 24 * 60 * 60)
         await failing.refreshRemoteConfig(recorder)
         XCTAssertEqual(recorder.currentState(), .off([.remoteSwitch]), "a failed fetch changes nothing")
+        let invalid = TelemetryUploader { _ in (Data(#"{"enabled":1}"#.utf8), 200) }
+        await invalid.refreshRemoteConfig(recorder)
+        XCTAssertEqual(recorder.currentState(), .off([.remoteSwitch]), "an integer cannot enable uploads")
     }
 
     func testACrashIsRecordedOnceAcrossProcesses() throws {
