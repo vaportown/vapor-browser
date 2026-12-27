@@ -149,12 +149,17 @@ public struct HandoffPoll: Codable, Equatable, Sendable {
     /// Set while the window is waiting for the person or was shown without focus.
     public var presentation: PresentationOutcome?
 
-    public init(status: String, tabId: String, url: String, title: String, presentation: PresentationOutcome? = nil) {
+    /// A pending reply binds later polls when the caller omitted a token.
+    public var waitToken: String?
+
+    public init(status: String, tabId: String, url: String, title: String, presentation: PresentationOutcome? = nil,
+                waitToken: String? = nil) {
         self.status = status
         self.tabId = tabId
         self.url = url
         self.title = title
         self.presentation = presentation
+        self.waitToken = waitToken
     }
 }
 
@@ -275,6 +280,7 @@ public struct HandoffWait: Sendable {
         var delay: TimeInterval = 0.5
         var lastMode = alreadyReported?.mode
         var lastPoll: HandoffPoll?
+        var expectedToken = token
         while true {
             var hold = pollSeconds
             if let deadline {
@@ -285,7 +291,7 @@ public struct HandoffWait: Sendable {
                 hold = max(0, min(hold, remaining))
             }
             let asked = now()
-            switch request(.awaitHandoff(tabId: tabId, token: token, timeoutSecs: hold), hold + 15) {
+            switch request(.awaitHandoff(tabId: tabId, token: expectedToken, timeoutSecs: hold), hold + 15) {
             case .failure:
                 let start = failingSince ?? now()
                 failingSince = start
@@ -303,6 +309,12 @@ public struct HandoffWait: Sendable {
                       let bytes = try? JSONEncoder().encode(data),
                       let poll = try? JSONDecoder().decode(HandoffPoll.self, from: bytes),
                       poll.tabId == tabId else { return .failure(.invalidResponse) }
+                if let returned = poll.waitToken {
+                    guard !returned.isEmpty, expectedToken == nil || expectedToken == returned else {
+                        return .failure(.invalidResponse)
+                    }
+                    expectedToken = returned
+                }
                 lastPoll = poll
                 switch poll.status {
                 case "needsYou":

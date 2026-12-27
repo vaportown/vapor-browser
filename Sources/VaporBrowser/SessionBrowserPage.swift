@@ -202,9 +202,6 @@ extension WebKitEngine {
             try focusSessionTab(handle)
             handle.sessionPage.request = nil
             handle.handoffPresented = true
-            // This handoff is not one `show` presented: a later show starts a new wait token.
-            handle.presentationToken = nil
-            handle.presentationResult = nil
             WindowPresenter.shared.forget(handle)
             handle.handoffSession.begin(message: question)
         } else {

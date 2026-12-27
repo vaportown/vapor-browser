@@ -234,6 +234,30 @@ final class HandoffPresentationTests: XCTestCase {
         XCTAssertEqual(reported, [.waitingForReturn, .shown], "Report each change once")
     }
 
+    func testImplicitWaitKeepsFirstTokenAcrossPollsAndDrops() throws {
+        let first = UUID().uuidString
+        let second = UUID().uuidString
+        func reply(_ status: String, token: String) -> Result<DaemonResult, Error> {
+            .success(.success(.object(["status": .string(status), "waitToken": .string(token),
+                                       "tabId": .string("tab_3"), "url": .string(""), "title": .string("Review")])))
+        }
+        var commands: [DaemonCommand] = []
+        let result = HandoffWait().run(tabId: "tab_3", token: nil, request: { command, _ in
+            commands.append(command)
+            switch commands.count {
+            case 1: return reply("needsYou", token: first)
+            case 2: return .failure(Dropped())
+            default: return reply("done", token: second)
+            }
+        }, sleep: { _ in })
+        XCTAssertEqual(commands, [
+            .awaitHandoff(tabId: "tab_3", token: nil, timeoutSecs: 25),
+            .awaitHandoff(tabId: "tab_3", token: first, timeoutSecs: 25),
+            .awaitHandoff(tabId: "tab_3", token: first, timeoutSecs: 25),
+        ])
+        XCTAssertEqual(result, .failure(.invalidResponse))
+    }
+
     func testWaitStopsAfterTheDaemonIsUnreachableForTheLimit() {
         var clock = Date(timeIntervalSince1970: 0)
         var calls = 0

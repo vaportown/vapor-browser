@@ -91,9 +91,9 @@
   },
   "browser.tab-limits": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, main.swift and Lifecycle.swift agree on loopback port 7846, 16 tabs, and 30 minutes. WebKitEngine protects selected and background tabs in the tab bar, pending handoffs, minimized windows, and in-flight commands. LifecycleTests covered eviction, idle expiration, zero timeout, and both memory-pressure levels. The private daemon fixture also closed a failed open.",
-    "fingerprint": "3b0f7e18b0457cb220b38cfbce7ffdd9c49c8b55cc3f6ef84a008c83f24211dd"
+    "date": "2026-12-27",
+    "evidence": "Browser 0.15.1 build 95. The serve parser and Lifecycle.swift use loopback 7846, 16 tabs, and 30 minutes. WebKitEngine checks tab bar, visibility, minimization, active handoff, and command counts. LifecycleTests passed for capacity, idle expiry, zero timeout, and both pressure levels. The isolated daemon tests verified a failed open. Offscreen HandoffSessionTests covered active, returned, replaced, and cancelled handoffs.",
+    "fingerprint": "6156781ec4333df6c4bef242af089d658e73ae2e6035a4774f8294439e371f62"
   },
   "browser.tools": {
     "assessment": "supported",

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 
 """Exercise history and reconnectable handoffs on a disposable Mac UI runner with an isolated daemon."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import base64
@@ -147,6 +148,41 @@ def check_two_profiles(cli, url, linked):
     assert cli("context", **other) == []
     assert cli("context") == [linked]
     print("PASS: two profiles on one site, separate session destinations, and return after close", flush=True)
+
+
+def check_replaced_wait(cli, tab):
+    """Two clients reuse a tab on the disposable UI runner."""
+    def show(message):
+        return cli.rpc({"presentWindow": {"tabId": tab, "message": message, "now": True, "claim": False}})["waitToken"]
+
+    def hide():
+        cli.rpc({"showWindow": {"tabId": tab, "visible": False}})
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        waiting = pool.submit(cli.mcp, "browser_show_window", {
+            "tabId": tab, "message": "First review", "now": True, "wait": True})
+        eventually(lambda: cli.rpc({"listWindows": {}}),
+                   lambda rows: any(r["tabId"] == tab and r.get("handoff") == "needsYou" for r in rows))
+        first = show("First review")
+        hide()
+        second = show("Second review")
+        assert second != first
+        pending = cli.rpc({"awaitHandoff": {"tabId": tab, "timeoutSecs": 0}})
+        assert pending["status"] == "needsYou" and pending["waitToken"] == second
+        cli.rpc({"eval": {"tabId": tab, "expression": "document.title = 'Replacement page'; true"}})
+        hide()
+        answer = waiting.result()
+        # The first poll can observe its own cancellation before a replacement.
+        if answer.get("isError"):
+            assert "replaced" in answer["content"][0]["text"], answer
+        else:
+            assert json.loads(answer["content"][0]["text"])["status"] == "cancelled", answer
+        assert "Replacement page" not in str(answer), answer
+        assert "replaced" in cli("handoff", "wait", tab, "--token", first, reject=True)
+        assert cli("handoff", "wait", tab, "--token", second)["status"] == "cancelled"
+        assert cli.mcp("browser_await_handoff", {"tabId": tab, "waitToken": first})["isError"]
+    print("PASS: CLI and MCP waits stay with their own handoff on one WebKit tab", flush=True)
+    return {"awaitHandoff": {"tabId": tab, "token": second, "timeoutSecs": 0}}
 
 
 # spec[verify view.browser.expand]
@@ -346,10 +382,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-session-history-") as home, Threa
             cli("show", private, "--message", "Updated private instruction")
             cli("show", private, "--wait", "--message", "Different private task", reject=True)
             cli("show", private, "--hide")
+            closed_wait = check_replaced_wait(cli, private)
             cli("close", private)
+            cli.rpc(closed_wait, reject=True)
             second = cli("handoff", "request", tab, "--message", "Review the garden again")
             assert second["id"] != first["id"]
         with daemon(env) as cli:
+            cli.rpc(closed_wait, reject=True)
             assert cli("read", "--json", read_payload) == read_receipt
             assert cli("context") == [] and cli.rpc({"sessionNeeds": {}}) == []
             interrupted = cli("handoff", "status", second["id"])

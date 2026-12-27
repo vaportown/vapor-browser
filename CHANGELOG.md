@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.1
+
+- When another handoff starts in the same tab, the CLI and MCP tell the earlier waiter that its request ended. The replacement keeps its own result, page title, and URL.
+
 ## 0.15.0
 
 - Choose a profile icon in the sidebar, with `profile-icon work chart`, or with `browser_profile_icon`. Choose a site icon to send that domain to Google once.

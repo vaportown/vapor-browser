@@ -3056,6 +3056,13 @@
         "browser.tab-limits"
       ]
     },
+    "tab-limits.begin-presentation": {
+      "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+      "before": "begin(message: message)",
+      "after": "return UUID().uuidString",
+      "expect": ["browser.tab-limits"],
+      "expectBroken": ["browser.tab-limits"]
+    },
     "tab-limits.handoff-complete": {
       "path": "Sources/VaporBrowserUI/HandoffSession.swift",
       "before": "isActive = false\n        footer.finishHandoff(status: status)",

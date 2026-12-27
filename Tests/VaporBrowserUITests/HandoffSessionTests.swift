@@ -141,6 +141,36 @@ final class HandoffSessionTests: XCTestCase {
     }
 
     @MainActor
+    func testPollStaysWithThePresentedRequestAcrossReplacement() throws {
+        let (window, _, session) = fixture()
+        defer { session.tearDown(); window.close() }
+        var releases = 0
+        let first = session.beginPresentation(message: "First page") { releases += 1 }
+        let implicit = try XCTUnwrap(session.presentationToken)
+        XCTAssertEqual(implicit, first)
+        XCTAssertNil(try session.poll(expectedToken: first))
+        XCTAssertEqual(session.beginPresentation(message: "Update the first page") { XCTFail() }, first)
+        session.returnToAgent()
+        XCTAssertEqual(try session.poll(expectedToken: first)?.status, "done")
+        XCTAssertEqual(releases, 1)
+        try session.beginBrowsing()
+        XCTAssertEqual(try session.poll(expectedToken: first)?.status, "done")
+
+        // A second client starts and finishes between two polls on this same window.
+        let second = session.beginPresentation(message: "Second page") { releases += 1 }
+        XCTAssertNotEqual(second, first)
+        XCTAssertThrowsError(try session.poll(expectedToken: implicit))
+        XCTAssertNil(try session.poll(expectedToken: second))
+        session.cancelAndHide()
+        XCTAssertThrowsError(try session.poll(expectedToken: first))
+        XCTAssertEqual(try session.poll(expectedToken: second)?.status, "cancelled")
+        XCTAssertEqual(releases, 2)
+        session.begin(message: "Choose an element")
+        XCTAssertNil(session.presentationToken)
+        XCTAssertThrowsError(try session.poll(expectedToken: second))
+    }
+
+    @MainActor
     func testReturnResolvesEveryWaiterAndKeepsTheActualWindow() async throws {
         let (window, footer, session) = fixture()
         defer { session.tearDown(); window.close() }

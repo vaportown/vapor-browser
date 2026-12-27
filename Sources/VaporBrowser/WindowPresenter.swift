@@ -65,9 +65,19 @@ final class WindowPresenter {
     static let awayInterval: TimeInterval = 3
     static let typingInterval: TimeInterval = 0.5
 
+    /// A delayed presence or attention decision belongs to one presentation.
+    /// The same tab can start another while the decision is in flight.
+    @MainActor
     private final class Weak {
-        weak var handle: TabHandle?
-        init(_ handle: TabHandle) { self.handle = handle }
+        private weak var tab: TabHandle?
+        private let token: String?
+        init(_ handle: TabHandle) {
+            tab = handle
+            token = handle.handoffSession.presentationToken
+        }
+        var handle: TabHandle? {
+            tab?.handoffSession.presentationToken == token ? tab : nil
+        }
     }
 
     /// Loads CoreAudio, CoreMediaIO, and IOKit once at daemon start, so the first handoff reads presence quickly.
@@ -93,13 +103,14 @@ final class WindowPresenter {
             follow(handle)
             return apply(handle, report: nil, now: true, entry: nil)
         }
+        let target = Weak(handle)
         if let decision = await turn(handle) {
-            guard handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
+            guard target.handle != nil, handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
             return perform(handle, decision: decision, presence: nil, since: Date())
         }
         let report = await report()
         // The person or another request may have ended the handoff during the reading.
-        guard handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
+        guard target.handle != nil, handle.hasActiveHandoff else { return handle.presentation ?? PresentationOutcome(mode: .shown) }
         return apply(handle, report: report, now: false, entry: nil)
     }
 
@@ -234,11 +245,11 @@ final class WindowPresenter {
     /// For a window already on screen: asks for its turn, and keeps its place in line until vapord
     /// grants it, so other agents wait until this window is done.
     private func follow(_ handle: TabHandle) {
+        let target = Weak(handle)
         Task {
-            var decision = await self.turn(handle)
-            while let waiting = decision, PresentationOutcome(waiting, presence: nil).isPending, handle.hasActiveHandoff {
+            while let current = target.handle, current.hasActiveHandoff,
+                  let decision = await self.turn(current), PresentationOutcome(decision, presence: nil).isPending {
                 try? await Task.sleep(for: .seconds(Self.turnInterval))
-                decision = await self.turn(handle)
             }
         }
     }
@@ -261,9 +272,9 @@ final class WindowPresenter {
             reply = await client.ask(id: nil, purpose: turn.purpose, now: turn.now, pid: pid)
         }
         // The handoff ended, or the window was forgotten, while vapord answered.
-        guard let current = turns[key], current.handle.handle === handle, handle.hasActiveHandoff else {
+        guard turns[key]?.handle === turn.handle, turn.handle.handle === handle, handle.hasActiveHandoff else {
             if case .answer(let answer) = reply, !reply.ended { Task { await client.release(id: answer.id) } }
-            if turns[key]?.handle.handle === handle { turns[key]?.asking = false }
+            if turns[key]?.handle === turn.handle { turns[key]?.asking = false }
             return nil
         }
         // Write back only what vapord answered: `present` may have changed the purpose meanwhile.
@@ -416,15 +427,16 @@ final class WindowPresenter {
         sampling = true
         var report: PresenceReport?
         for (key, entry) in pending {
+            guard pending[key]?.handle === entry.handle else { continue }
             pending.removeValue(forKey: key)
             guard let handle = entry.handle.handle, handle.hasActiveHandoff else { continue }
             if let decision = await turn(handle) {
-                guard handle.hasActiveHandoff else { continue }
+                guard entry.handle.handle != nil, handle.hasActiveHandoff else { continue }
                 _ = perform(handle, decision: decision, presence: nil, since: entry.since)
                 continue
             }
             if report == nil { report = await self.report() }
-            guard let report, handle.hasActiveHandoff else { continue }
+            guard let report, entry.handle.handle != nil, handle.hasActiveHandoff else { continue }
             _ = apply(handle, report: report, now: false, entry: entry)
         }
         sampling = false
