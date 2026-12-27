@@ -56,6 +56,8 @@ private func helpText() -> String {
     BROWSER CLI COMMANDS (talk to running daemon via --url or VAPOR_BROWSER_URL; auto-starts local daemon):
       health                                Check daemon health
       profiles                              List known profiles and WKWebsiteDataStore UUIDs
+      profile-icon <profile> <name|auto|favicon:example.com>
+                                            Choose an icon from profiles or send one domain to Google for its favicon
       tabs [--profile <name>]               List open tabs
       history sessions --profile <name> [--session <id>] [--limit N] [--offset N]
       history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]
@@ -1384,7 +1386,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
             return 1
         }
 
-    case "history", "handoff", "pick", "context":
+    case "history", "handoff", "pick", "context", "profile-icon":
         do {
             let operation = try SessionCommand.parseCLI(group: command, args: args)
             return executeRPC(daemonURL: base, command: operation, timeoutSeconds: command == "pick" ? 3600 : 30)

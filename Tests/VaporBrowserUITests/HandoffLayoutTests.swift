@@ -204,7 +204,7 @@ final class HandoffLayoutTests: StatelessPageTestCase {
         XCTAssertTrue(window.isVisible, "Returning control must leave the same page window open")
         XCTAssertFalse(footer.isHandoffActive)
         XCTAssertFalse(done.isEnabled)
-        XCTAssertEqual(done.title, "Returned")
+        XCTAssertTrue(done.isHidden, "Hide is the only action after return")
         XCTAssertEqual(cancel.title, "Hide")
         XCTAssertEqual(try evaluate("document.querySelector('#result').textContent", page: page) as? String, "Verification complete")
         try capture(page: page, footer: footer, name: "03-returned-page-open.png")

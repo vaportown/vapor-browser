@@ -466,6 +466,7 @@ final class McpDispatcherTests: XCTestCase {
         }
         for (toolName, toolArgs) in [
             ("browser_profiles", [String: JSONValue]()),
+            ("browser_profile_icon", ["profile": .string("work"), "icon": .string("lab")]),
             ("browser_sessions", ["profile": .string("work")]),
             ("browser_op_list", [String: JSONValue]()),
             ("browser_op_health", ["profile": .string("work")]),
@@ -705,10 +706,11 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(repeated?.id, .string("next"))
         XCTAssertEqual(repeated?.result, listResp?.result)
         let tools = listResp?.result?["tools"]?.arrayValue ?? []
-        XCTAssertEqual(tools.count, 35)
+        XCTAssertEqual(tools.count, 36)
         let toolNames = Set(tools.compactMap { $0["name"]?.stringValue })
         XCTAssertEqual(toolNames, [
             "browser_profiles",
+            "browser_profile_icon",
             "browser_sessions",
             "browser_tabs",
             "browser_open",

@@ -63,6 +63,16 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
             body = window.contentView!
         }
 
+        var address: URL? {
+            if let desktop { return desktop.showingLibrary ? nil : desktop.mountedPage?.url }
+            return page?.url
+        }
+
+        var favicon: HistoryIcon? {
+            guard let address, let value = desktop?.favicon ?? handoff?.favicon, address == value.url else { return nil }
+            return value.icon
+        }
+
         var label: String {
             if let desktop { return desktop.workspaceTitle }
             if let title = page?.title, !title.isEmpty { return title }
@@ -75,6 +85,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
             desktop?.workspaceChanged = nil
             handoff?.onDismissTab = nil
             handoff?.onStateChange = nil
+            handoff?.footer.showsAddressAbovePage = owner != nil
             guard let owner else { return }
             let changed: @MainActor () -> Void = { [weak owner] in owner?.refresh() }
             desktop?.workspaceChanged = changed
@@ -85,9 +96,24 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
             handoff?.onStateChange = changed
             if let page {
                 observers = [
+                    page.observe(\.isLoading, options: [.initial, .new]) { [weak self] _, _ in
+                        Task { @MainActor in self?.readTransientIcon() }
+                    },
                     page.observe(\.title) { _, _ in Task { @MainActor in changed() } },
                     page.observe(\.url) { _, _ in Task { @MainActor in changed() } },
                 ]
+            }
+        }
+
+        // Temporary and offscreen pages have no history writer. Only inline
+        // icons are eligible in a nonpersistent WebKit store.
+        private func readTransientIcon() {
+            guard let page, !page.configuration.websiteDataStore.isPersistent,
+                  !page.isLoading, let url = page.url, workspace != nil else { return }
+            Task { [weak self, weak page] in
+                guard let page, let icon = await HistorySiteIcon.read(from: page, expected: url),
+                      let self, workspace != nil, page.url == url else { return }
+                handoff?.favicon = (url, icon)
             }
         }
 
@@ -96,6 +122,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
 
     package let window: HandoffWindow
     let chrome: WorkspaceChrome
+    let badges: ProfileBadges
     private(set) var tabs: [Tab] = []
     private(set) var selected: Tab?
     private let offscreen: Bool
@@ -114,6 +141,8 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
 
     package init(offscreen: Bool = false, size: NSSize = NSSize(width: 1120, height: 760)) {
         self.offscreen = offscreen
+        badges = ProfileBadges(file: offscreen ? nil : ProfileIndexStore.defaultFileURL()
+            .deletingLastPathComponent().appendingPathComponent("profile-icons.json"))
         window = HandoffWindow(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
@@ -222,6 +251,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
 
     package func hide() {
         closing = true
+        if let sheet = window.attachedSheet, sheet.contentView is ProfileIconPicker { window.endSheet(sheet) }
         for tab in tabs {
             tab.handoff?.cancelAndHide()
             remove(tab)
@@ -285,6 +315,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         var rows: [Profile] = [.personal] + names.sorted().map(Profile.named)
         if tabs.contains(where: { $0.profile == .temporary }) { rows.append(.temporary) }
         window.title = selected.map { "\($0.label) · \($0.profile.displayName) · Vapor Browser" } ?? "Vapor Browser"
+        badges.register(rows)
         chrome.update(rows: rows, tabs: tabs, selected: selected, access: allowAgents != nil)
     }
 

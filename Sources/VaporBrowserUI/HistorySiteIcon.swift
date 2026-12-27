@@ -8,14 +8,18 @@ import WebKit
 /// opening History can issue a request to a site in the history database.
 @MainActor
 package enum HistorySiteIcon {
+    @discardableResult
     package static func capture(in view: WKWebView, history: BrowserHistoryStore, session: HistorySession,
-                                visitID: String, url: URL, current: () -> Bool) async {
+                                visitID: String, url: URL, current: () -> Bool) async -> HistoryIcon? {
         guard current(), view.url == url,
-              let scope = HistoryIcon.Scope(url: url, source: session.source, profile: session.profile),
-              (try? await history.reserveIcon(for: scope)) == true,
-              current(), let icon = await read(from: view, expected: url),
-              current(), view.url == url else { return }
-        try? await history.saveIcon(icon, for: visitID, session: session, url: url)
+              let scope = HistoryIcon.Scope(url: url, source: session.source, profile: session.profile) else { return nil }
+        if (try? await history.reserveIcon(for: scope)) == true, current(),
+           let icon = await read(from: view, expected: url), current(), view.url == url {
+            try? await history.saveIcon(icon, for: visitID, session: session, url: url)
+            return current() && view.url == url ? icon : nil
+        }
+        let stored = try? await history.cachedIcon(for: scope)
+        return current() && view.url == url ? stored : nil
     }
 
     /// Try the page's declared icons in `HistoryIconCandidates` order, then

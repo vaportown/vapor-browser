@@ -13,6 +13,7 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
     private let backing: NSWindow
     private weak var host: NSWindow?
     var window: NSWindow { host ?? backing }
+    private(set) var favicon: (url: URL, icon: HistoryIcon)?
     var workspaceChanged: (() -> Void)?
     var showingHistory: Bool { !home.isHidden }
     var showingSettings: Bool { settings?.isHidden == false }
@@ -754,10 +755,17 @@ public final class DesktopBrowserWindowController: NSObject, WKNavigationDelegat
             await commit?.value
             do { try await history.recordVisit(session: session, id: visit.id, url: visit.url, title: document.title, metadata: document.fields, at: visit.date) }
             catch { self?.setStatus("This page could not be saved to browsing history."); return }
-            guard self?.persistentStore == true else { return }
-            await HistorySiteIcon.capture(in: webView, history: history, session: session, visitID: visit.id, url: visit.url) {
-                self?.visit?.id == visit.id && self?.showingPage == true && self?.acceptsPageActivity == true
+            let icon: HistoryIcon?
+            if self?.persistentStore == true {
+                icon = await HistorySiteIcon.capture(in: webView, history: history, session: session, visitID: visit.id, url: visit.url) {
+                    self?.visit?.id == visit.id && self?.showingPage == true && self?.acceptsPageActivity == true
+                }
+            } else {
+                icon = await HistorySiteIcon.read(from: webView, expected: visit.url)
             }
+            guard let self, self.visit?.id == visit.id, webView.url == visit.url, acceptsPageActivity else { return }
+            favicon = icon.map { (visit.url, $0) }
+            workspaceChanged?()
         }
     }
 

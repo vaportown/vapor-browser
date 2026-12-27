@@ -3,6 +3,7 @@
 
 import AppKit
 import VaporViewport
+import VaporBrowserCore
 
 /// The profile list can overlay a compact page, but never takes width
 /// away from a sign-in form or its handoff actions below their minimum.
@@ -27,6 +28,7 @@ final class WorkspaceChrome: NSView {
     private let toggle = BrowserActionButton(title: "Toggle sidebar", symbol: "sidebar.left")
     private let add = BrowserActionButton(title: "New tab", symbol: "plus")
     private let close = BrowserActionButton(title: "Close tab", symbol: "xmark")
+    private let address = NSView()
     let origin = BrowserSurface.label("", size: 12, color: BrowserSurface.muted, mono: true)
     private lazy var history = BrowserListRow(icon: "clock.arrow.circlepath", title: "History", compact: true) {
         [weak self] in self?.workspace?.library(settings: false)
@@ -39,9 +41,16 @@ final class WorkspaceChrome: NSView {
     }
     private(set) var rows: [BrowserListRow] = []
     private(set) var buttons: [BrowserListRow] = []
+    private(set) var systemRow: BrowserListRow?
+    private var expanded = false
+    private var selectedProfile: BrowserWorkspace.Profile?
+    private(set) var iconButtons: [Int: BrowserActionButton] = [:]
+    private var systemIndex: Int?
     private struct ProfileRow: Equatable {
         let profile: BrowserWorkspace.Profile
         let count: Int
+        let pending: Bool
+        let badge: ProfileBadges.Badge?
     }
     private var displayedProfiles: [ProfileRow] = []
     private var tabButtons: [ObjectIdentifier: BrowserListRow] = [:]
@@ -60,7 +69,11 @@ final class WorkspaceChrome: NSView {
         stage.frame = bounds
         stage.autoresizesSubviews = false
         addSubview(stage)
-        addSubview(origin)
+        BrowserSurface.layer(address, color: BrowserSurface.field, radius: 8)
+        address.layer?.borderWidth = 1
+        address.layer?.borderColor = BrowserSurface.rule.cgColor
+        address.addSubview(origin)
+        addSubview(address)
         addSubview(bar)
         addSubview(sidebar)
         addSubview(rule)
@@ -87,7 +100,9 @@ final class WorkspaceChrome: NSView {
         tabs.hasVerticalScroller = false
         tabs.hasHorizontalScroller = true
         origin.alignment = .center
-        origin.lineBreakMode = .byTruncatingMiddle
+        origin.lineBreakMode = .byTruncatingTail
+        origin.isSelectable = true
+        origin.setAccessibilityLabel("Page address")
         toggle.toolTip = "Toggle sidebar (⌥⌘S)"
         add.toolTip = "New tab (⌘T)"
         close.toolTip = "Close tab (⌘W)"
@@ -100,33 +115,90 @@ final class WorkspaceChrome: NSView {
     @objc private func newTab() { workspace?.newTab(in: workspace?.selected?.profile ?? .personal) }
     @objc private func closeTab() { workspace?.closeCurrent() }
 
+    @objc private func editIcon(_ sender: BrowserActionButton) {
+        guard let workspace, workspace.canSwitch, iconButtons[sender.tag] === sender else { return }
+        ProfileIconPicker.show(in: workspace, profile: displayedProfiles[sender.tag].profile)
+    }
+
+    static func addressText(_ url: URL?) -> String {
+        guard let url else { return "" }
+        if url.isFileURL { return "Local file" }
+        if url.absoluteString == "about:blank" { return "about:blank" }
+        return BrowserHistoryPrivacy.location(url) ?? (try? LearnedWorkflow.origin(of: url)) ?? ""
+    }
+
     func update(rows profiles: [BrowserWorkspace.Profile], tabs: [BrowserWorkspace.Tab],
                 selected: BrowserWorkspace.Tab?, access showAccess: Bool) {
         access.isHidden = !showAccess
         history.selected = selected?.desktop?.showingHistory == true && selected?.desktop?.home.welcome?.isHidden != false
         settings.selected = selected?.desktop?.showingSettings == true
         let counts = Dictionary(grouping: tabs, by: \.profile)
-        let items = profiles.map { ProfileRow(profile: $0, count: counts[$0]?.count ?? 0) }
-        let changed = items != displayedProfiles
+        if selectedProfile != selected?.profile, selected?.profile.provider != nil { expanded = true }
+        selectedProfile = selected?.profile
+        let regular = profiles.filter { $0.provider == nil }
+        let system = profiles.filter { $0.provider != nil }
+        let items = (regular + system).map { profile in
+            let members = counts[profile] ?? []
+            return ProfileRow(profile: profile, count: members.count,
+                pending: members.contains { $0.handoff?.isActive == true },
+                badge: workspace?.badges.badge(for: profile))
+        }
+        let changed = items != displayedProfiles || rows.count != regular.count + (expanded ? system.count : 0)
         if changed {
             displayedProfiles = items
             rows.forEach { $0.removeFromSuperview() }
-            rows = items.map { item in
-                let icon = switch item.profile {
-                case .personal: "person.crop.circle"
-                case .temporary: "clock"
-                case .named: "person.2"
+            iconButtons.values.forEach { $0.removeFromSuperview() }
+            iconButtons.removeAll()
+            systemRow?.removeFromSuperview()
+            systemRow = nil
+            systemIndex = system.isEmpty ? nil : regular.count
+            if !system.isEmpty {
+                let waiting = items.dropFirst(regular.count).contains(where: \.pending) && !expanded
+                let section = BrowserListRow(icon: expanded ? "chevron.down" : "chevron.right",
+                    title: "System profiles", trailing: waiting ? nil : String(system.count), compact: true) { [weak self] in
+                    guard let self else { return }
+                    expanded.toggle()
+                    workspace?.refresh()
                 }
-                let row = BrowserListRow(icon: icon, title: item.profile.displayName,
-                    trailing: item.count > 0 ? String(item.count) : nil, compact: true) {
+                section.setAccessibilityExpanded(expanded)
+                section.showAttention(waiting)
+                if waiting { section.setAccessibilityLabel("System profiles, Needs you") }
+                section.frame.size = NSSize(width: 188, height: 40)
+                entries.addSubview(section)
+                systemRow = section
+            }
+            rows = items.prefix(expanded ? items.count : regular.count).enumerated().map { index, item in
+                let row = BrowserListRow(icon: "clock", title: item.profile.displayName,
+                    trailing: item.count > 0 && !item.pending ? String(item.count) : nil, compact: true) {
                     [weak self] in self?.workspace?.choose(item.profile)
                 }
                 row.frame.size = NSSize(width: 188, height: 40)
+                row.showAttention(item.pending)
+                if item.pending { row.setAccessibilityLabel(item.profile.displayName + ", Needs you") }
                 entries.addSubview(row)
+                if let provider = item.profile.provider, let mark = ProfileBadges.marks[provider] {
+                    row.setGlyph(mark, tint: nil)
+                } else if let badge = item.badge {
+                    let change = BrowserActionButton(title: "Change icon for " + item.profile.displayName, symbol: badge.glyph.symbol)
+                    change.target = self
+                    change.action = #selector(editIcon(_:))
+                    change.tag = index
+                    change.frame.size = NSSize(width: 32, height: 32)
+                    change.translatesAutoresizingMaskIntoConstraints = true
+                    change.contentTintColor = badge.tint
+                    if let icon = badge.icon {
+                        change.image = SiteIconTile.image(.init(icon: icon, host: nil), side: 20)
+                        change.contentTintColor = nil
+                    }
+                    row.setGlyph(nil, tint: nil)
+                    iconButtons[index] = change
+                    entries.addSubview(change)
+                }
                 return row
             }
         }
-        for (row, profile) in zip(rows, profiles) { row.selected = profile == selected?.profile }
+        for (row, item) in zip(rows, items) { row.selected = item.profile == selected?.profile }
+        systemRow?.selected = !expanded && selected?.profile.provider != nil
 
         // Title and address changes must leave the target under the pointer
         // and preserve the keyboard focus and scroll position of other tabs.
@@ -140,7 +212,11 @@ final class WorkspaceChrome: NSView {
                     workspace.present(tab)
                 }
             let waiting = tab.handoff?.isActive == true
-            button.updateLabels(icon: waiting ? "hand.raised" : "globe", title: tab.label, subtitle: nil, accent: waiting)
+            button.updateLabels(icon: "globe", title: tab.label, subtitle: nil)
+            if let host = tab.address?.host {
+                button.setSiteTile(.init(icon: tab.favicon, host: host))
+            }
+            button.showAttention(waiting)
             button.selected = tab === selected
             let detail = "\(tab.profile.displayName) · \(tab.label)" + (waiting ? " · Needs you" : "")
             button.setAccessibilityLabel(detail)
@@ -154,9 +230,11 @@ final class WorkspaceChrome: NSView {
         }
         for button in previous.values { button.removeFromSuperview() }
         origin.isHidden = selected?.handoff == nil
-        if let selected, !origin.isHidden {
-            origin.stringValue = HandoffFooterView.formatSubtitle(profile: selected.profile.displayName, url: selected.page?.url)
-            origin.toolTip = origin.stringValue
+        address.isHidden = origin.isHidden
+        let text = Self.addressText(selected?.address)
+        if origin.stringValue != text {
+            origin.stringValue = text
+            origin.toolTip = text
         }
         let index = tabs.firstIndex { $0 === selected }
         reveal = reveal || changed || selectedIndex != index
@@ -192,9 +270,15 @@ final class WorkspaceChrome: NSView {
         access.frame = history.frame.offsetBy(dx: 0, dy: 40)
         let bottom = (access.isHidden ? history : access).frame.maxY + 8
         profiles.frame = NSRect(x: 8, y: bottom, width: side - 16, height: max(0, heading.frame.minY - bottom - 4))
-        entries.frame.size = NSSize(width: profiles.frame.width, height: CGFloat(rows.count) * 40)
+        let count = rows.count + (systemIndex == nil ? 0 : 1)
+        entries.frame.size = NSSize(width: profiles.frame.width, height: CGFloat(count) * 40)
+        func rowFrame(_ index: Int) -> NSRect {
+            NSRect(x: 0, y: CGFloat(index) * 40, width: entries.bounds.width, height: 40)
+        }
+        if let systemIndex { systemRow?.frame = rowFrame(systemIndex) }
         for (i, row) in rows.enumerated() {
-            row.frame = NSRect(x: 0, y: CGFloat(i) * 40, width: entries.bounds.width, height: 40)
+            row.frame = rowFrame(i >= (systemIndex ?? rows.count) ? i + 1 : i)
+            iconButtons[i]?.frame = NSRect(x: 4, y: row.frame.minY + 4, width: 32, height: 32)
         }
         let actionsWidth = add.intrinsicContentSize.width + close.intrinsicContentSize.width + 10
         tabs.frame = NSRect(x: start + 4, y: (height - 40) / 2, width: max(0, width - actionsWidth - start - 8), height: 40)
@@ -208,8 +292,9 @@ final class WorkspaceChrome: NSView {
             if let selectedIndex { strip.scrollToVisible(buttons[selectedIndex].frame) }
             if let row = rows.first(where: { $0.selected }) { entries.scrollToVisible(row.frame) }
         }
-        let addressHeight: CGFloat = origin.isHidden ? 0 : 30
-        origin.frame = NSRect(x: offset + 10, y: height + 3, width: width - offset - 20, height: 22)
+        let addressHeight: CGFloat = origin.isHidden ? 0 : 38
+        address.frame = NSRect(x: offset + 10, y: height + 1, width: max(0, width - offset - 20), height: 30)
+        origin.frame = NSRect(x: 12, y: 7, width: max(0, address.bounds.width - 24), height: 16)
         let top = height + addressHeight
         stage.frame = NSRect(x: offset, y: top, width: width - offset, height: max(0, bounds.height - top))
         if let page = stage.subviews.first { page.frame = stage.bounds }
