@@ -111,10 +111,10 @@ def check_operations(server, home, url):
     key = "a" * 64
     target = ["sample.posts.read@1", "--profile", "work"]
 
-    def op(*args, reject=False):
+    def run(*args, reject=False):
         server.commands = []
         result = subprocess.run(
-            [binary, "op", *args], cwd=home, capture_output=True, timeout=15,
+            [binary, *args], cwd=home, capture_output=True, timeout=15,
             env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
                  "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
         )
@@ -123,6 +123,20 @@ def check_operations(server, home, url):
             return
         assert result.returncode == 0 and len(server.commands) == 1, (args, result.stderr)
         return server.commands[0]
+
+    for flags in [
+        [], ["@e1"], ["--xy", "1"], ["--xy", "1", "nan"], ["--xy", "1", "2", "--epoch", "3"],
+        ["@e1", "--xy=1,2"], ["@e1", "--epoch=3", "--xy", "1", "2"], ["--xy=1,2", "--xy=3,4"],
+        ["@e1", "3", "--epoch", "4"], ["@e1", "--epoch=3", "--epoch=4"], ["@e1", "3", "extra"],
+    ]:
+        run("click", "tab_1", *flags, reject=True)
+    for flags in [["@e1", "3"], ["@e1", "--epoch", "3"], ["--epoch=3", "@e1"]]:
+        assert run("click", "tab_1", *flags) == {"click": {"tabId": "tab_1", "ref": "@e1", "epoch": 3}}
+    for flags in [["--xy=1,2.5"], ["--xy", "1,2.5"], ["--xy", "1", "2.5"]]:
+        assert run("click", "--url", url, "tab_1", *flags) == {"clickXY": {"tabId": "tab_1", "x": 1, "y": 2.5}}
+
+    def op(*args, reject=False):
+        return run("op", *args, reject=reject)
 
     op("capture", "tab_1", "--as", target[0], "--out", "scratch", "--dry-run", reject=True)
     op("capture", "tab_1", "--as", target[0], "--out", "scratch", "--dir", "other", reject=True)

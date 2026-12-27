@@ -574,9 +574,9 @@
       ]
     },
     "profiles.click-epoch": {
-      "path": "Sources/VaporBrowser/main.swift",
-      "before": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
-      "after": "let epochStr = flagValue(\"--revision\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
+      "path": "Sources/VaporBrowserCore/ClickTarget.swift",
+      "before": "case \"--epoch\" where epoch == nil:",
+      "after": "case \"--revision\" where epoch == nil:",
       "expect": [
         "browser.profiles"
       ],
@@ -591,9 +591,9 @@
       "expect": []
     },
     "profiles.click-ref": {
-      "path": "Sources/VaporBrowser/main.swift",
-      "before": "command: .click(tabId: pos[0], ref: pos[1], epoch: epoch)",
-      "after": "command: .click(tabId: pos[1], ref: pos[0], epoch: epoch)",
+      "path": "Sources/VaporBrowserCore/ClickTarget.swift",
+      "before": "return .click(tabId: tab, ref: ref, epoch: epoch)",
+      "after": "return .click(tabId: ref, ref: tab, epoch: epoch)",
       "expect": [
         "browser.profiles"
       ],

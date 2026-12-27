@@ -90,9 +90,13 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "case \"click\":", "end": "case \"type\":"}
+        },
+        {
+          "path": "Sources/VaporBrowserCore/ClickTarget.swift",
           "range": {
-            "start": "let epochStr = flagValue(\"--epoch\", in: args) ?? (pos.count >= 3 ? pos[2] : nil)",
-            "end": "return executeRPC(daemonURL: base, command: .click(tabId: pos[0], ref: pos[1], epoch: epoch))"
+            "start": "case \"--epoch\" where epoch == nil:",
+            "end": "case let .element(ref, epoch): return .click(tabId: tab, ref: ref, epoch: epoch)"
           }
         },
         {
@@ -816,7 +820,7 @@
           "path": "Sources/VaporBrowser/main.swift",
           "range": {
             "start": "private func printCappedJSON(",
-            "end": "private func parseXYCoordinates(in args: [String]) -> (x: Double, y: Double, filteredArgs: [String])? {"
+            "end": "private func writeFileAtomically(_ data: Data, toPath path: String) throws {"
           }
         },
         {

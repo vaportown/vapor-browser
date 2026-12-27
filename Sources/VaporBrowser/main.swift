@@ -1295,54 +1295,6 @@ private func printCappedJSON(
     return receipt(fields)
 }
 
-private func parseXYCoordinates(in args: [String]) -> (x: Double, y: Double, filteredArgs: [String])? {
-    for i in 0..<args.count {
-        let arg = args[i]
-        if arg.hasPrefix("--xy=") {
-            let val = String(arg.dropFirst(5))
-            let parts = val.split(separator: ",", maxSplits: 1)
-            guard parts.count == 2,
-                  let x = Double(parts[0].trimmingCharacters(in: .whitespaces)),
-                  let y = Double(parts[1].trimmingCharacters(in: .whitespaces)),
-                  x.isFinite, y.isFinite
-            else {
-                return nil
-            }
-            var filtered = args
-            filtered.remove(at: i)
-            return (x, y, filtered)
-        }
-        if arg == "--xy" {
-            guard i + 1 < args.count else { return nil }
-            let next = args[i + 1]
-            if next.contains(",") {
-                let parts = next.split(separator: ",", maxSplits: 1)
-                guard parts.count == 2,
-                      let x = Double(parts[0].trimmingCharacters(in: .whitespaces)),
-                      let y = Double(parts[1].trimmingCharacters(in: .whitespaces)),
-                      x.isFinite, y.isFinite
-                else {
-                    return nil
-                }
-                var filtered = args
-                filtered.removeSubrange(i...(i + 1))
-                return (x, y, filtered)
-            }
-            guard i + 2 < args.count,
-                  let x = Double(next),
-                  let y = Double(args[i + 2]),
-                  x.isFinite, y.isFinite
-            else {
-                return nil
-            }
-            var filtered = args
-            filtered.removeSubrange(i...(i + 2))
-            return (x, y, filtered)
-        }
-    }
-    return nil
-}
-
 private func writeFileAtomically(_ data: Data, toPath path: String) throws {
     let fileURL = URL(fileURLWithPath: path)
     let parentDir = fileURL.deletingLastPathComponent()
@@ -1582,27 +1534,11 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
         }
 
     case "click":
-        let hasXY = args.contains { $0 == "--xy" || $0.hasPrefix("--xy=") }
-        if hasXY {
-            guard let xy = parseXYCoordinates(in: args) else {
-                logStderr("Usage: vapor-browser click <tabId> (<ref> --epoch <N> | --xy <x> <y>)")
-                return 2
-            }
-            let pos = positionalArgs(in: xy.filteredArgs, valueFlags: ["--url", "--epoch"])
-            guard let tabId = pos.first else {
-                logStderr("Usage: vapor-browser click <tabId> (<ref> --epoch <N> | --xy <x> <y>)")
-                return 2
-            }
-            return executeRPC(daemonURL: base, command: .clickXY(tabId: tabId, x: xy.x, y: xy.y))
-        }
-
-        let pos = positionalArgs(in: args, valueFlags: ["--url", "--epoch"])
-        let epochStr = flagValue("--epoch", in: args) ?? (pos.count >= 3 ? pos[2] : nil)
-        guard pos.count >= 2, let epochStr, let epoch = UInt64(epochStr) else {
+        guard let request = DaemonCommand.parseClickCLI(args) else {
             logStderr("Usage: vapor-browser click <tabId> (<ref> --epoch <N> | --xy <x> <y>)")
             return 2
         }
-        return executeRPC(daemonURL: base, command: .click(tabId: pos[0], ref: pos[1], epoch: epoch))
+        return executeRPC(daemonURL: base, command: request)
 
     case "type":
         let pos = positionalArgs(in: args, valueFlags: ["--url", "--epoch"])
