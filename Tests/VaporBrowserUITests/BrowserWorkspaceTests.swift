@@ -186,6 +186,13 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         tab.handoff?.returnToAgent()
         XCTAssertTrue(button.showsFavicon)
         XCTAssertFalse(button.toolTip?.contains("Needs you") == true)
+        _ = try await page.evaluateJavaScript("history.replaceState(null, '', '?sheet=2#summary')")
+        XCTAssertEqual(page.url?.fragment, "summary")
+        workspace.refresh()
+        XCTAssertTrue(button.showsFavicon, "Switching sheets keeps the icon of the current document")
+        _ = try await page.evaluateJavaScript("history.replaceState(null, '', '#inbox')")
+        workspace.refresh()
+        XCTAssertFalse(button.showsFavicon, "Private routes remain excluded")
         let next = try XCTUnwrap(URL(string: "https://other.example.org"))
         try await loadPage(page, description: "Second page without an icon") {
             page.loadSimulatedRequest(URLRequest(url: next), responseHTML: "<title>Next</title>")

@@ -449,6 +449,7 @@ final class McpDispatcherTests: XCTestCase {
         let key = String(repeating: "a", count: 64)
         for cmd in [
             DaemonCommand.profiles,
+            .profileIcon(profile: "work", icon: "lab"),
             .sessions(profile: "work", session: nil, limit: 20, offset: 0),
             .opList(domain: nil),
             .opHealth(profile: "work"),

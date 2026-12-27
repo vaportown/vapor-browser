@@ -298,7 +298,6 @@ final class DaemonAppDelegate: NSObject, NSApplicationDelegate {
                   detail: "Local programs can use agent sign-ins and search history, including Personal. Quitting ends this connection. Agent commands can start the background service separately.",
                   accept: "Connect agents", armAfter: .milliseconds(500)) else { return }
         let server = VaporHttpServer(dispatcher: McpDispatcher(engine: engine),
-                                     profilesProvider: { await engine.profilesSummary() },
                                      featuresProvider: { [engine] in
             await MainActor.run {
                 DaemonFeatures(version: VaporBrowserVersion.current, updatePending: nil, liveSessions: engine.openTabCount,
@@ -685,9 +684,6 @@ private func runServe(args: [String]) -> Int32 {
         host: parsed.host,
         port: parsed.port,
         dispatcher: dispatcher,
-        profilesProvider: {
-            await engine.profilesSummary()
-        },
         featuresProvider: {
             await MainActor.run {
                 let installed = installedVersionProvider()

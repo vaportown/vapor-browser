@@ -30,7 +30,7 @@ final class ProfileBadgeTests: XCTestCase {
 
     func testDomainsAndImagesAreBounded() throws {
         XCTAssertEqual(try ProfileFavicon.domain("Ahrefs.COM"), "ahrefs.com")
-        for raw in ["", "co.uk", "host.local", "foo.internal", "localhost", "127.0.0.1", "192.168.1.1",
+        for raw in ["", "co.uk", "host.local", "foo.internal", "docs.corp", "portal.unknownsuffix", "localhost", "127.0.0.1", "192.168.1.1",
                     "https://example.org", "a.com#fragment", "a.com?x", "a.com:443", "a.com/path", "a.com@b.org",
                     "a..com", ".org", "a.com\n", "-bad.org", "a-.org", String(repeating: "a", count: 64) + ".org"] {
             XCTAssertThrowsError(try ProfileFavicon.domain(raw), raw)

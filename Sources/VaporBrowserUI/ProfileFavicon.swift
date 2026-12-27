@@ -14,7 +14,7 @@ enum ProfileFavicon {
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
         guard raw.utf8.count <= 253, raw.utf8.allSatisfy({ $0 < 128 }), parts.count >= 2,
               let last = parts.last, last.count >= 2, last.allSatisfy(\.isLetter),
-              !["internal", "localhost", "local", "invalid", "test", "example", "onion", "home", "arpa", "lan"].contains(last),
+              last != "arpa", last != "onion", PublicSuffixList.hasListedTopLevelDomain(String(last)),
               parts.allSatisfy({ part in
                   (1...63).contains(part.count) && part.first != "-" && part.last != "-" &&
                   part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }

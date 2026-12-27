@@ -87,7 +87,6 @@ final class VaporHttpServer: @unchecked Sendable {
     let host: String
     let port: UInt16
     private let dispatcher: McpDispatcher
-    private let profilesProvider: (@Sendable () async -> JSONValue)?
     private let featuresProvider: (@Sendable () async -> DaemonFeatures)?
     private let admission: RequestAdmission
     private let queue = DispatchQueue(label: "vapor-browser.http-server", qos: .userInitiated)
@@ -102,14 +101,12 @@ final class VaporHttpServer: @unchecked Sendable {
         host: String = VaporHttpServer.defaultHost,
         port: UInt16 = VaporHttpServer.defaultPort,
         dispatcher: McpDispatcher,
-        profilesProvider: (@Sendable () async -> JSONValue)? = nil,
         featuresProvider: (@Sendable () async -> DaemonFeatures)? = nil,
         admission: RequestAdmission? = nil
     ) {
         self.host = host
         self.port = port
         self.dispatcher = dispatcher
-        self.profilesProvider = profilesProvider
         self.featuresProvider = featuresProvider
         self.admission = admission ?? RequestAdmission(listenHost: host)
     }
@@ -486,18 +483,11 @@ final class VaporHttpServer: @unchecked Sendable {
             return .json(data)
 
         case ("GET", "/profiles"):
-            if let profilesProvider {
-                let summary = await profilesProvider()
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.sortedKeys]
-                if let data = try? encoder.encode(DaemonResult.success(summary)) {
-                    return .json(data)
-                }
-            }
-            let fallback = await dispatcher.dispatchDaemonCommand(.listTabs(profile: nil))
+            // Use the same listener permission as both agent transports.
+            let summary = await dispatcher.dispatchDaemonCommand(.profiles)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            let data = (try? encoder.encode(fallback)) ?? Data("{\"ok\":false,\"error\":\"Encoding failed\"}".utf8)
+            let data = (try? encoder.encode(summary)) ?? Data("{\"ok\":false,\"error\":\"Encoding failed\"}".utf8)
             return .json(data)
 
         case ("POST", "/mcp"):

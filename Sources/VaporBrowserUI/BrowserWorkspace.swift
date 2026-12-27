@@ -69,7 +69,12 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         }
 
         var favicon: HistoryIcon? {
-            guard let address, let value = desktop?.favicon ?? handoff?.favicon, address == value.url else { return nil }
+            guard let address, let value = desktop?.favicon ?? handoff?.favicon else { return nil }
+            if address == value.url { return value.icon }
+            // History does not commit a second visit for a fragment or query
+            // change. Keep the icon only within the same eligible location.
+            guard let location = BrowserHistoryPrivacy.location(address),
+                  location == BrowserHistoryPrivacy.location(value.url) else { return nil }
             return value.icon
         }
 
