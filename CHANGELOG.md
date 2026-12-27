@@ -2,9 +2,16 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.15.4
+## 0.15.5
 
 - Leave out `--submit` to type without sending a form. The CLI rejects `--submit false` and other ambiguous arguments before typing. The MCP tool accepts only a Boolean for `submit`.
+
+## 0.15.4
+
+- With usage reporting on, Vapor Browser counts when a session requests a handoff and whether you return control or cancel. These counts exclude private tabs and workflow reviews.
+- Vapor Browser retries usage reports after a service outage with the same event IDs. Run `vapor-browser telemetry disable` to stop reporting and delete unsent events.
+- Vapor Browser checks the reporting switch at vapor.town only after the notice appears and local settings permit reporting.
+- Update counts exclude rollbacks and comparisons across install IDs. Copies without an installer record report an unknown install method.
 
 ## 0.15.3
 

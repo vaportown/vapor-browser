@@ -43,8 +43,9 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
     /// UTC day and install ID of the last `app_daily_active`.
     public var dailyActiveDay: String?
     public var dailyActiveInstallId: String?
-    /// The version the daemon last ran, for `update_applied`.
+    /// Highest stable version seen with permission for this install ID.
     public var lastVersion: String?
+    public var versionInstallId: String?
     /// How the pending update is being installed (`sparkle`), set just before Sparkle restarts us.
     public var pendingUpdateMethod: String?
     /// The vapor.town kill switch, cached for 24 hours.
@@ -60,6 +61,7 @@ public struct TelemetryAppState: Codable, Equatable, Sendable {
         case dailyActiveDay = "daily_active_day"
         case dailyActiveInstallId = "daily_active_install_id"
         case lastVersion = "last_version"
+        case versionInstallId = "version_install_id"
         case pendingUpdateMethod = "pending_update_method"
         case remoteEnabled = "remote_enabled"
         case remoteCheckedAt = "remote_checked_at"
@@ -80,23 +82,34 @@ public final class TelemetryRecorder: @unchecked Sendable {
     public let paths: TelemetryPaths
     public let context: TelemetryContext
     private let baseEnvironment: TelemetryEnvironment
+    private let managedDisable: @Sendable () -> Bool
     private let now: @Sendable () -> Date
     private let debugSink: @Sendable (String) -> Void
 
     public init(consentStore: TelemetryConsentStore, paths: TelemetryPaths, environment: TelemetryEnvironment,
                 context: TelemetryContext, now: @escaping @Sendable () -> Date = { Date() },
+                managedDisable: @escaping @Sendable () -> Bool = { false },
                 debugSink: @escaping @Sendable (String) -> Void) {
         self.consentStore = consentStore
         self.paths = paths
         self.baseEnvironment = environment
+        self.managedDisable = managedDisable
         self.context = context
         self.now = now
         self.debugSink = debugSink
     }
 
+    // spec[impl telemetry.consent.overrides+2]
+    // Managed preferences can change while the service runs.
+    private var localEnvironment: TelemetryEnvironment {
+        var environment = baseEnvironment
+        environment.managedDisable = environment.managedDisable || managedDisable()
+        return environment
+    }
+
     /// The environment with the cached kill switch applied.
     public var environment: TelemetryEnvironment {
-        var environment = baseEnvironment
+        var environment = localEnvironment
         let state = loadState()
         // The last successful fetch holds until the next one; a failed fetch changes nothing.
         if let enabled = state.remoteEnabled { environment.remoteEnabled = enabled }
@@ -110,7 +123,8 @@ public final class TelemetryRecorder: @unchecked Sendable {
     /// Whether the first-run notice should be shown now. Creates the consent file only when it
     /// is missing and no override applies; an overridden run leaves nothing behind.
     public func noticeNeeded(interactive: Bool) -> Bool {
-        guard interactive, currentState() == .awaitingNotice else { return false }
+        let environment = localEnvironment
+        guard interactive, TelemetryPolicy.state(file: consentStore.read(), environment: environment) == .awaitingNotice else { return false }
         guard let consent = try? consentStore.loadOrCreate(now: now()) else { return false }
         return TelemetryPolicy.shouldShowNotice(consent: consent, environment: environment, interactive: interactive)
     }
@@ -165,6 +179,16 @@ public final class TelemetryRecorder: @unchecked Sendable {
         return consent.installId
     }
 
+    // spec[impl telemetry.consent.notice-first]
+    // spec[impl telemetry.consent.remote-off]
+    // Only a locally permitted client can check for recovery after a remote stop.
+    // Uploads obey the last valid response until that check succeeds.
+    fileprivate var configGeneration: String? {
+        guard let consent = consentStore.load(),
+              TelemetryPolicy.state(consent: consent, environment: localEnvironment).sends else { return nil }
+        return consent.installId
+    }
+
     /// Records one event. Also records `install_first_run` and `app_daily_active` when due.
     public func record(_ name: String, _ properties: [String: JSONValue] = [:]) {
         record(name, properties, generation: nil)
@@ -176,6 +200,12 @@ public final class TelemetryRecorder: @unchecked Sendable {
         guard state.records else { return }
         var pending: [(String, [String: JSONValue])] = []
         withLockedState { appState in
+            // The first notice can appear after the service started.
+            if state.sends && appState.versionInstallId != consent.installId {
+                appState.versionInstallId = consent.installId
+                appState.lastVersion = context.appVersion
+                appState.pendingUpdateMethod = nil
+            }
             if appState.firstRunInstallId != consent.installId {
                 appState.firstRunInstallId = consent.installId
                 pending.append(("install_first_run", [:]))
@@ -201,27 +231,51 @@ public final class TelemetryRecorder: @unchecked Sendable {
         record("app_daily_active")
     }
 
-    /// Called at daemon start: records `update_applied` when the version changed since the last run.
+    private static func stableRelease(_ version: String) -> [UInt32]? {
+        guard version.utf8.count <= 32 else { return nil }
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts.allSatisfy({ (1...9).contains($0.utf8.count) }) else { return nil }
+        let numbers = parts.compactMap { UInt32($0) }
+        guard numbers.map(String.init).joined(separator: ".") == version else { return nil }
+        return numbers
+    }
+
+    // spec[impl telemetry.identity.re-enable-rotates]
+    /// A rollback or opening an older bundled copy must not count as an upgrade.
     public func noteRunningVersion(_ version: String, fallbackMethod: TelemetryInstallMethod) {
+        let generation = sendingGeneration
         var previous: String?
         var method = fallbackMethod
         withLockedState { state in
-            previous = state.lastVersion
-            if let pendingMethod = state.pendingUpdateMethod.flatMap(TelemetryInstallMethod.init(rawValue:)) {
-                method = pendingMethod
+            defer { state.pendingUpdateMethod = nil }
+            guard let generation else {
+                state.lastVersion = nil
+                state.versionInstallId = nil
+                return
+            }
+            guard let current = Self.stableRelease(version) else { return }
+            if state.versionInstallId == generation, let last = state.lastVersion, let prior = Self.stableRelease(last) {
+                guard prior.lexicographicallyPrecedes(current) else { return }
+                previous = last
+                if let pendingMethod = state.pendingUpdateMethod.flatMap(TelemetryInstallMethod.init(rawValue:)) {
+                    method = pendingMethod
+                }
             }
             state.lastVersion = version
-            state.pendingUpdateMethod = nil
+            state.versionInstallId = generation
         }
-        if let previous, previous != version {
+        if let previous, let generation {
             let (name, properties) = TelemetryEvents.updateApplied(from: previous, to: version, method: method)
-            record(name, properties)
+            record(name, properties, generation: generation)
         }
     }
 
     /// Remembers that Sparkle is about to install, so the next start reports `method: sparkle`.
     public func notePendingUpdate(method: TelemetryInstallMethod) {
-        withLockedState { $0.pendingUpdateMethod = method.rawValue }
+        guard let generation = sendingGeneration else { return }
+        withLockedState { state in
+            if state.versionInstallId == generation { state.pendingUpdateMethod = method.rawValue }
+        }
     }
 
     public func storeRemoteConfig(enabled: Bool) {
@@ -376,13 +430,23 @@ public struct TelemetryUploader: Sendable {
         self.transport = transport
     }
 
+    // spec[impl telemetry.proxy.only-destination]
+    final class RejectRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
     public static let urlSessionTransport: Transport = { request in
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 15
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -443,15 +507,16 @@ public struct TelemetryUploader: Sendable {
 
     /// Reads the vapor.town kill switch once a day. A failed fetch changes nothing.
     public func refreshRemoteConfig(_ recorder: TelemetryRecorder) async {
-        guard recorder.remoteConfigIsStale else { return }
+        struct Config: Decodable { let enabled: Bool }
+        guard recorder.remoteConfigIsStale, let generation = recorder.configGeneration else { return }
         var request = URLRequest(url: Self.configURL)
         request.httpMethod = "GET"
         guard let (data, status) = try? await transport(request), (200..<300).contains(status),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let enabled = object["enabled"] as? Bool
+              let config = try? JSONDecoder().decode(Config.self, from: data),
+              recorder.configGeneration == generation
         else {
             return
         }
-        recorder.storeRemoteConfig(enabled: enabled)
+        recorder.storeRemoteConfig(enabled: config.enabled)
     }
 }
