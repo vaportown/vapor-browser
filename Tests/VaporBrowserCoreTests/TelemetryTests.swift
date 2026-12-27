@@ -405,6 +405,33 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains(store.load()!.salt), "the salt is never sent")
     }
 
+    func testConfirmedHandoffDeliveryRetriesTheSameEventsAndExcludesPermanentRejections() async throws {
+        _ = try store.loadOrCreate()
+        _ = try store.markNoticeShown()
+        let recorder = recorder()
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffStarted).1)
+        let requests = Box<[URLRequest]>([])
+        for code in [429, 503, 200] {
+            let uploader = TelemetryUploader { request in
+                requests.value.append(request)
+                return (Data(), code)
+            }
+            let delivered = await uploader.flush(recorder)
+            XCTAssertEqual(delivered, code == 200 ? 3 : 0)
+        }
+        XCTAssertEqual(requests.value.count, 3)
+        let original = try XCTUnwrap(requests.value.first?.httpBody)
+        for request in requests.value {
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Vapor-Confirm"), "1")
+            XCTAssertEqual(request.httpBody, original)
+        }
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffDone).1)
+        let rejecting = TelemetryUploader { _ in (Data(), 400) }
+        let delivered = await rejecting.flush(recorder)
+        XCTAssertEqual(delivered, 0)
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+    }
+
     func testRemoteKillSwitchStopsRecordingAndPurgesTheSpool() async throws {
         _ = try store.loadOrCreate()
         _ = try store.markNoticeShown()

@@ -90,7 +90,8 @@ final class SessionHandoffs: NSObject {
         guard BrowserHistoryPrivacy.canStoreHandoffMessage(instruction) else { throw BrowserHistoryError.invalidHandoff }
         let id = UUID().uuidString
         let receipt = DurableHandoffReceipt(id: id, session: session, message: instruction,
-                                           ownerID: HandoffOwner.id, claimed: claim, predecessor: handle.previousReceipt)
+                                           ownerID: HandoffOwner.id, claimed: claim, predecessor: handle.previousReceipt,
+                                           observe: AppTelemetry.recordHandoff)
         handle.requestID = id
         requests[id] = Active(handle, receipt)
         handle.handoffSession.onCompletion = { [weak self, weak handle] result in

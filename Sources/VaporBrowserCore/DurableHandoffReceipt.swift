@@ -20,6 +20,7 @@ public final class DurableHandoffReceipt {
     private let session: HistorySession
     private let ownerID: String
     private let store: any HandoffStorage
+    private let observe: (HistoryHandoffStatus) -> Void
     private let original: String
     private let requestedAt = Date()
     private var message: String
@@ -32,7 +33,8 @@ public final class DurableHandoffReceipt {
 
     public init(
         id: String, session: HistorySession, message: String, ownerID: String, claimed: Bool,
-        predecessor: DurableHandoffReceipt? = nil, store: any HandoffStorage = BrowserHistoryStore.shared
+        predecessor: DurableHandoffReceipt? = nil, store: any HandoffStorage = BrowserHistoryStore.shared,
+        observe: @escaping (HistoryHandoffStatus) -> Void = { _ in }
     ) {
         self.id = id
         self.session = session
@@ -42,6 +44,9 @@ public final class DurableHandoffReceipt {
         self.claimed = claimed
         self.predecessor = predecessor
         self.store = store
+        self.observe = observe
+        // Observe the live request, never a poll, recovery read, or storage retry.
+        observe(.needsYou)
     }
 
     public var isTerminal: Bool { terminal != nil }
@@ -63,6 +68,7 @@ public final class DurableHandoffReceipt {
         guard status != .needsYou, terminal == nil else { return }
         terminal = (status, Date())
         generation += 1
+        observe(status)
     }
 
     /// Coalesce polls for the same state. Later generations wait for older writes to settle, including

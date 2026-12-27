@@ -397,12 +397,15 @@ public struct TelemetryUploader: Sendable {
             var request = URLRequest(url: Self.batchURL)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            // The proxy can report backpressure or upstream failure. A retry reuses
+            // the spooled UUIDs so a lost response cannot create new events.
+            request.setValue("1", forHTTPHeaderField: "X-Vapor-Confirm")
             request.httpBody = body
             guard let (_, status) = try? await transport(request) else { break }
             // 4xx other than rate limiting will never succeed: drop rather than resend forever.
             guard (200..<300).contains(status) || ((400..<500).contains(status) && status != 429) else { break }
             for event in batch { try? FileManager.default.removeItem(at: event.url) }
-            delivered += batch.count
+            if (200..<300).contains(status) { delivered += batch.count }
         }
         return delivered
     }
