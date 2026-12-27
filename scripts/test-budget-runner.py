@@ -53,6 +53,9 @@ LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimu
 # Keep both picker cases and the verification page in the original process.
 # They share the same stateless WKWebView. These handoffs own separate windows.
 WINDOW_UI = {
+    # The icon picker owns a compact window, sheet, and checkpoint.
+    # It does not share the element pickers' WebKit view.
+    UI + '.BrowserWorkspaceTests/testChooseProfileIconFromSidebarWithoutOpeningTheProfile',
     # The local and phone approval sheets use their own window, test keys,
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
