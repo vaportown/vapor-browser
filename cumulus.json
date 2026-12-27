@@ -1244,7 +1244,7 @@
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",
-          "range": {"start": "handle.handoffPresented = true", "end": "handle.handoffSession.begin(message: instruction)"}
+          "range": {"start": "handle.handoffPresented = true", "end": "let token = handle.handoffSession.beginPresentation(message: instruction) { [weak handle] in"}
         },
         {
           "path": "Sources/VaporBrowser/WebKitEngine.swift",
@@ -1269,6 +1269,10 @@
         {
           "path": "Sources/VaporBrowserUI/HandoffSession.swift",
           "line": "public private(set) var isActive = true"
+        },
+        {
+          "path": "Sources/VaporBrowserUI/HandoffSession.swift",
+          "range": {"start": "package func beginPresentation(message: String?, onEnd: @escaping () -> Void) -> String {", "end": "begin(message: message)"}
         },
         {
           "path": "Sources/VaporBrowserUI/HandoffSession.swift",

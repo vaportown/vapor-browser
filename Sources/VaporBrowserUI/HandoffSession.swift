@@ -144,6 +144,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         guard !isTornDown, !isPickingElement, waiters.isEmpty, !isActive || onCompletion == nil else {
             throw WorkflowProblem("Finish the request in this tab before opening a link.")
         }
+        if isActive, presentation != nil { complete(status: "cancelled") }
         stopWatchingEmbeddedSignIn()
         isActive = false
         result = nil
@@ -186,6 +187,33 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         if isPickingElement { cancelAndHide() }
     }
 
+    // Keep the completed snapshot when browsing resumes. An element pick or
+    // another presentation on this tab must never answer an earlier poll.
+    private struct Presentation {
+        let token = UUID().uuidString
+        let onEnd: () -> Void
+        var result: HandoffResult?
+    }
+    private var presentation: Presentation?
+    package var presentationToken: String? { presentation?.token }
+    package var returnedToAgent: Bool { presentation?.result?.status == "done" }
+
+    package func beginPresentation(message: String?, onEnd: @escaping () -> Void) -> String {
+        begin(message: message)
+        if let presentation { return presentation.token }
+        let next = Presentation(onEnd: onEnd)
+        presentation = next
+        return next.token
+    }
+
+    /// A matching presentation returns nil only while it waits for the person.
+    package func poll(expectedToken: String) throws -> HandoffResult? {
+        guard let presentation, presentation.token == expectedToken else {
+            throw WorkflowProblem("This handoff ended: Vapor Browser restarted or another request replaced it. Check the page with a snapshot before continuing.")
+        }
+        return presentation.result
+    }
+
     /// Explicitly showing a completed window starts a fresh handoff. Updating
     /// an active handoff keeps its existing waiters attached to the same result.
     public func begin(message: String? = nil) {
@@ -193,6 +221,7 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         pickedElement = nil
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
         if !isActive {
+            presentation = nil
             result = nil
             isActive = true
             footer.beginHandoff(message: trimmed.flatMap { $0.isEmpty ? nil : $0 } ?? HandoffDefaults.showMessage)
@@ -312,8 +341,10 @@ public final class HandoffSession: NSObject, NSWindowDelegate {
         onEndSharing?()
         let completed = snapshot(status)
         result = completed
+        presentation?.result = completed
         isActive = false
         footer.finishHandoff(status: status)
+        presentation?.onEnd()
         onStateChange?()
         let pending = waiters
         let pendingPicks = pickWaiters
