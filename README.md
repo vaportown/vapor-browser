@@ -540,9 +540,11 @@ What is sent, with an anonymous install ID:
 | --- | --- |
 | `install_first_run`, `app_daily_active` | None beyond the common ones |
 | `command_run` | Subcommand name from a fixed list (`open`, `snapshot`, `click`, and so on), exit class, and a duration bucket such as `1-10s` |
-| `feature_used` | One of `login_handoff`, `screenshot`, `snapshot`, `teach_workflow`, `run_workflow`, `history_search`, `mcp_bridge`, and `desktop_browser` |
+| `feature_used` | One of `login_handoff`, `handoff_started`, `handoff_done`, `handoff_cancelled`, `screenshot`, `snapshot`, `teach_workflow`, `run_workflow`, `history_search`, `mcp_bridge`, and `desktop_browser` |
 | `update_checked`, `update_applied` | Result (`current`, `available`, or `error`), versions, and install method |
 | `$exception` | Crash type, signal, the exception's constant format string, and module names with offsets, read from macOS crash diagnostics on the next launch |
+
+Vapor Browser counts a handoff when a session requests it, then records whether you returned control or cancelled. Private tabs and workflow reviews skip these three events. Polls and retries do not add counts.
 
 Every event also carries the app version, build, channel, macOS major and minor version, CPU architecture, and install method. Vapor Browser never sends URLs, page titles or content, selectors, element refs, profile names, typed text, file paths, or command arguments. Crash reports never include the composed exception message or termination reason; every URL and file path is replaced with `[url]` or `[path]`, email addresses, tokens, keys, and passwords are removed, and the text is cut to 1 KB.
 

@@ -405,6 +405,95 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains(store.load()!.salt), "the salt is never sent")
     }
 
+    // spec[test telemetry.identity.re-enable-rotates]
+    func testHandoffWorkCannotCrossNoticeOrConsentChanges() throws {
+        _ = try store.loadOrCreate()
+        let recorder = recorder()
+        XCTAssertNil(recorder.prepareFeature(.handoffStarted))
+        try store.markNoticeShown()
+        let queued = try XCTUnwrap(recorder.prepareFeature(.handoffDone))
+        try store.disable()
+        XCTAssertNil(recorder.prepareFeature(.handoffCancelled))
+        try store.enable()
+        queued()
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+        let current = try XCTUnwrap(recorder.prepareFeature(.handoffStarted))
+        current()
+        XCTAssertEqual(try spooledNames(recorder).filter { $0 == "feature_used" }.count, 1)
+    }
+
+    func testResetAfterProxyFailureRetiresOldEventsAndPreservesNewOnes() async throws {
+        _ = try store.loadOrCreate()
+        let old = try store.markNoticeShown()
+        let recorder = recorder()
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffDone).1)
+        let unavailable = TelemetryUploader { _ in (Data(), 503) }
+        await unavailable.flush(recorder)
+        XCTAssertEqual(recorder.spooledEvents().count, 3)
+        let current = try store.reset()
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffStarted).1)
+        let sent = Box<[URLRequest]>([])
+        let uploader = TelemetryUploader { request in
+            sent.value.append(request)
+            return (Data(), 200)
+        }
+        let count = await uploader.flush(recorder)
+        XCTAssertEqual(count, 3)
+        let body = String(decoding: try XCTUnwrap(sent.value.first?.httpBody), as: UTF8.self)
+        XCTAssertTrue(body.contains(current.installId))
+        XCTAssertFalse(body.contains(old.installId))
+        XCTAssertFalse(body.contains("handoff_done"))
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+    }
+
+    func testResetBetweenBatchesStopsFurtherSends() async throws {
+        _ = try store.loadOrCreate()
+        try store.markNoticeShown()
+        let recorder = recorder()
+        for _ in 0..<TelemetryUploader.maxBatchEvents {
+            recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffStarted).1)
+        }
+        let shared = try XCTUnwrap(store)
+        let sent = Box(0)
+        let uploader = TelemetryUploader { _ in
+            sent.value += 1
+            try shared.reset()
+            return (Data(), 200)
+        }
+        let count = await uploader.flush(recorder)
+        XCTAssertEqual(count, TelemetryUploader.maxBatchEvents)
+        await uploader.flush(recorder)
+        XCTAssertEqual(sent.value, 1)
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+    }
+
+    func testConfirmedHandoffDeliveryRetriesTheSameEventsAndExcludesPermanentRejections() async throws {
+        _ = try store.loadOrCreate()
+        _ = try store.markNoticeShown()
+        let recorder = recorder()
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffStarted).1)
+        let requests = Box<[URLRequest]>([])
+        for code in [429, 503, 200] {
+            let uploader = TelemetryUploader { request in
+                requests.value.append(request)
+                return (Data(), code)
+            }
+            let delivered = await uploader.flush(recorder)
+            XCTAssertEqual(delivered, code == 200 ? 3 : 0)
+        }
+        XCTAssertEqual(requests.value.count, 3)
+        let original = try XCTUnwrap(requests.value.first?.httpBody)
+        for request in requests.value {
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Vapor-Confirm"), "1")
+            XCTAssertEqual(request.httpBody, original)
+        }
+        recorder.record("feature_used", TelemetryEvents.featureUsed(.handoffDone).1)
+        let rejecting = TelemetryUploader { _ in (Data(), 400) }
+        let delivered = await rejecting.flush(recorder)
+        XCTAssertEqual(delivered, 0)
+        XCTAssertTrue(recorder.spooledEvents().isEmpty)
+    }
+
     func testRemoteKillSwitchStopsRecordingAndPurgesTheSpool() async throws {
         _ = try store.loadOrCreate()
         _ = try store.markNoticeShown()

@@ -49,6 +49,9 @@ public enum TelemetryCommand {
 
 public enum TelemetryFeature: String, CaseIterable, Sendable {
     case loginHandoff = "login_handoff"
+    case handoffStarted = "handoff_started"
+    case handoffDone = "handoff_done"
+    case handoffCancelled = "handoff_cancelled"
     case screenshot
     case snapshot
     case teachWorkflow = "teach_workflow"
@@ -56,6 +59,16 @@ public enum TelemetryFeature: String, CaseIterable, Sendable {
     case historySearch = "history_search"
     case mcpBridge = "mcp_bridge"
     case desktopBrowser = "desktop_browser"
+
+    // spec[impl telemetry.event.enumerated]
+    public static func handoff(_ status: HistoryHandoffStatus) -> Self? {
+        switch status {
+        case .needsYou: .handoffStarted
+        case .done: .handoffDone
+        case .cancelled: .handoffCancelled
+        case .interrupted: nil
+        }
+    }
 
     /// The feature a CLI invocation uses, from the subcommand and flag names only (never values).
     public static func forCommand(_ subcommand: String, arguments: [String]) -> TelemetryFeature? {

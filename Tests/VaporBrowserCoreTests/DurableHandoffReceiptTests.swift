@@ -82,6 +82,36 @@ final class DurableHandoffReceiptTests: XCTestCase {
         }
     }
 
+    // spec[test telemetry.event.never-content]
+    func testOnlyOneStartAndOneOutcomeAcrossPollsMessageChangesAndAmbiguousWrites() async throws {
+        for terminal in [HistoryHandoffStatus.done, .cancelled] {
+            let dir = directory
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let store = FaultingHandoffStorage(directory: dir)
+            var events = [TelemetryFeature]()
+            let request = DurableHandoffReceipt(
+                id: "id", session: session, message: "Private instructions", ownerID: "owner",
+                claimed: false, store: store, observe: { status in
+                    if let event = TelemetryFeature.handoff(status) { events.append(event) }
+                })
+            try request.prepare(message: "Other instructions", claim: false)
+            _ = try await request.flush().value
+            request.finish(.needsYou)
+            XCTAssertEqual(events, [.handoffStarted])
+            await store.failOnce(.finish, .beforeCommit)
+            request.finish(terminal)
+            request.finish(.cancelled)
+            request.finish(.done)
+            await assertInjected(request.flush())
+            await store.failOnce(.finish, .afterCommit)
+            _ = try await request.flush().value
+            _ = try await request.flush().value
+            XCTAssertEqual(events, [.handoffStarted, terminal == .done ? .handoffDone : .handoffCancelled])
+            await store.db.waitForIndex()
+        }
+        XCTAssertNil(TelemetryFeature.handoff(.interrupted))
+    }
+
     func testRetriesStableBeginAndUpdateAndCoalescesIndependentPolls() async throws {
         let dir = directory
         defer { try? FileManager.default.removeItem(at: dir) }
