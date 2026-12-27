@@ -4,7 +4,7 @@ All notable changes to Vapor Browser are documented in this file.
 
 ## 0.15.3
 
-- Open Vapor Browser from Finder to get automatic updates without installing a login item. Updates wait for windows, tabs, and temporary agent connections to close.
+- Open Vapor Browser from Finder to get automatic updates without installing a login item. Updates wait for windows, tabs, and temporary agent connections to close. A service started without `launchd` installs the download on exit.
 - Run `vapor-browser check-updates` through the installed command to see the app’s Sparkle feed and the running service’s update status.
 
 ## 0.15.2

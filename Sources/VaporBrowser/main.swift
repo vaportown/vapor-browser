@@ -535,9 +535,18 @@ final class DaemonUpdaterDelegate: NSObject, SPUUpdaterDelegate {
         let version = item.displayVersionString
         let install = UncheckedSendableBlock(immediateInstallHandler)
         MainActor.assumeIsolated {
-            logStderr("Update \(version) is ready; installing when the daemon is idle.")
-            self.pendingInstall = install.block
             self.pendingInstallVersion = version
+            guard let appDelegate, let watcher, ServiceRestartPolicy.canRelaunch(
+                desktop: appDelegate.opensDesktopOnLaunch, managedByLaunchd: watcher.managedByLaunchd
+            ) else {
+                // Sparkle keeps the download for a normal exit. A no-argument
+                // relaunch cannot reconstruct a manually configured listener.
+                logStderr("Vapor Browser \(version) will install when the service stops.")
+                self.appDelegate?.showUpdateNotice("Vapor Browser \(version) will install when the service stops.")
+                return
+            }
+            logStderr("Vapor Browser \(version) will install when idle.")
+            self.pendingInstall = install.block
             self.appDelegate?.showUpdateNotice("Vapor Browser \(version) will install when idle or on quit.")
             self.installIfIdle()
         }
@@ -707,6 +716,9 @@ private func runServe(args: [String]) -> Int32 {
     installStandardMenus()
 
     let (updateMode, updateModeReason) = currentUpdateMode()
+    let supervised = ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary()
+    let serviceReason = updateMode == .auto && !supervised
+        ? "downloads automatically and installs when this service stops" : updateModeReason
     let reaperPolicy = TabReaperPolicy(maxTabs: maxTabs, idleTTLMs: idleTTLMs)
     let engine = WebKitEngine(reaperPolicy: reaperPolicy)
     appDelegate.attach(engine)
@@ -724,7 +736,7 @@ private func runServe(args: [String]) -> Int32 {
                 let pending = appDelegate.pendingUpdate
                     ?? installed.flatMap { $0 == appVersion || $0 == installedVersionAtStart ? nil : $0 }
                 return DaemonFeatures(version: appVersion, updatePending: pending, liveSessions: engine.openTabCount,
-                                      updateMode: updateMode, updateModeReason: updateModeReason)
+                                      updateMode: updateMode, updateModeReason: serviceReason)
             }
         },
         admission: admission
@@ -741,7 +753,7 @@ private func runServe(args: [String]) -> Int32 {
     AppTelemetry.startDaemon()
     WindowPresenter.shared.warm()
     let restartWatcher = ServiceRestartWatcher(
-        managedByLaunchd: ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary(),
+        managedByLaunchd: supervised,
         isIdleNow: { [weak engine, weak appDelegate] in
             ServiceIdleTracker.isIdle(
                 openTabs: engine?.openTabCount ?? 0,
@@ -1068,8 +1080,9 @@ private func resolveCurrentExecutableURL() -> URL {
 /// Only an application running the same installed bundle can own this window.
 /// Command-line clients have no visible or accessory application.
 private func otherBrowserApp() -> NSRunningApplication? {
-    guard Bundle.main.bundleURL.pathExtension == "app", let identifier = Bundle.main.bundleIdentifier else { return nil }
-    let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+    let app = browserBundle(for: resolveCurrentExecutableURL()) ?? Bundle.main
+    guard app.bundleURL.pathExtension == "app", let identifier = app.bundleIdentifier else { return nil }
+    let bundle = app.bundleURL.resolvingSymlinksInPath()
     return NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first {
         $0.processIdentifier != getpid() && !$0.isTerminated && $0.activationPolicy != .prohibited
             && $0.bundleURL?.resolvingSymlinksInPath() == bundle
@@ -2877,7 +2890,7 @@ case "check-updates":
     } else if checkMode == .off {
         print("Automatic updates: off (\(checkModeReason ?? "disabled")).")
     } else {
-        print("Automatic updates: enabled via Sparkle 2. The app and service install updates when idle.")
+        print("Automatic updates: enabled via Sparkle 2. The app and login service install updates when idle. A manual service installs on exit.")
     }
     // The service decides for itself: its environment, not this shell's, applies to it.
     if let features = installedServiceFeatures() {

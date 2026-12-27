@@ -104,14 +104,14 @@
   "browser.update-idle": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.15.3 based on 6b01a97. DaemonPolicyTests and UpdatePolicyTests cover independent and embedded apps, package paths, temporary connections, a busy sample, and activity between samples. The Finder and service paths call the same Sparkle delegate. The install callback samples idle time again. Only the service job restarts for a replacement on disk.",
-    "fingerprint": "c01303a080d4bd46d66155b4d783d482f6f176da25c00df3eb36649b5bce2b55"
+    "evidence": "Browser 0.15.3 after d203dd5. DaemonPolicyTests and UpdatePolicyTests cover package placement, embedded copies, temporary connections, activity at and between samples, and all three process types. The Sparkle callback waits for a sampled idle minute in Finder or the login job. An unsupervised listener keeps the download for exit. The CLI also resolves the app link before checking for a running window.",
+    "fingerprint": "88c6cce9da1b0d6812eac4c9be4ea266383aaa02996d27aecf63786673e9d0ab"
   },
   "browser.update-status": {
     "assessment": "supported",
     "date": "2026-12-27",
-    "evidence": "Browser 0.15.3 on 6b01a97. GET /v1/features uses the pending Sparkle version before the replacement on disk and carries the engine tab count. UpdatePolicyTests checked the response shape. test-cli-output.py passed with a linked command, a different service version, pending and absent versions, and health fallback. test-daemon-profiles.py confirmed the service opt-out through the link.",
-    "fingerprint": "1fa4ceb509b23bcd456e221702de4ded472447706da8698c6b95e8aa1ef187ac"
+    "evidence": "Browser 0.15.3 after d203dd5. The features handler uses the Sparkle version before a replacement on disk and reports the tab count. A service without launchd explains its exit policy. UpdatePolicyTests covered the response shape and restart cases. test-cli-output.py compared a linked CLI with a different service, absent and pending updates, and health fallback. test-daemon-profiles.py verified the linked service opt-out.",
+    "fingerprint": "717e13808955e75376f4caadcc37e919419479f5e4b0a3fbc20721a23bc964d9"
   },
   "spec.pin": {
     "assessment": "supported",

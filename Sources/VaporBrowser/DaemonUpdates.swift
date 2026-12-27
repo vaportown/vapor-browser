@@ -52,7 +52,7 @@ func installedBundleVersion() -> String? {
 /// daemon a CLI command started is not restarted by launchd and never exits for this.
 @MainActor
 final class ServiceRestartWatcher {
-    private let managedByLaunchd: Bool
+    let managedByLaunchd: Bool
     private let isIdleNow: @MainActor () -> Bool
     private let decide: @MainActor (UInt64) -> ServiceRestartPolicy.Decision
     private let restart: @MainActor () -> Void

@@ -507,6 +507,13 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertEqual(decide(installed: "0.8.0", atStart: "0.8.0"), .none, "a mismatched development bundle must not loop")
     }
 
+    func testSparkleRelaunchPreservesTheTypeOfProcess() {
+        XCTAssertTrue(ServiceRestartPolicy.canRelaunch(desktop: true, managedByLaunchd: false))
+        XCTAssertTrue(ServiceRestartPolicy.canRelaunch(desktop: false, managedByLaunchd: true))
+        XCTAssertFalse(ServiceRestartPolicy.canRelaunch(desktop: false, managedByLaunchd: false),
+                       "A service started at a terminal would lose its listener and options.")
+    }
+
     func testLaunchdJobDetection() {
         XCTAssertTrue(ServiceRestartPolicy.isLaunchdJob(env: ["XPC_SERVICE_NAME": "town.vapor.browser"]))
         XCTAssertFalse(ServiceRestartPolicy.isLaunchdJob(env: ["XPC_SERVICE_NAME": "0"]))

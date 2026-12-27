@@ -1358,6 +1358,14 @@
           "range": {"start": "private func startDesktopUpdates() {", "end": "updater.start(for: self, mode: mode, watcher: watcher)"}
         },
         {
+          "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+          "range": {"start": "public static func canRelaunch(desktop: Bool, managedByLaunchd: Bool) -> Bool {", "end": "desktop || managedByLaunchd"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "private func otherBrowserApp() -> NSRunningApplication? {", "end": "&& $0.bundleURL?.resolvingSymlinksInPath() == bundle"}
+        },
+        {
           "path": "Sources/VaporBrowser/main.swift",
           "range": {"start": "case \"serve\":", "end": "exit(runServe(args: subArgs))"}
         },
@@ -1556,7 +1564,11 @@
         },
         {
           "path": "Sources/VaporBrowser/main.swift",
-          "range": {"start": "featuresProvider: {", "end": "updateMode: updateMode, updateModeReason: updateModeReason)"}
+          "range": {"start": "featuresProvider: {", "end": "updateMode: updateMode, updateModeReason: serviceReason)"}
+        },
+        {
+          "path": "Sources/VaporBrowser/main.swift",
+          "range": {"start": "let supervised = ServiceRestartPolicy.isLaunchdJob(env: environment) && isInstalledServiceBinary()", "end": "? \"downloads automatically and installs when this service stops\" : updateModeReason"}
         },
         {
           "path": "Sources/VaporBrowser/DaemonUpdates.swift",

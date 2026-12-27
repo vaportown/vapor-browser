@@ -94,6 +94,12 @@ public struct ServiceIdleTracker: Equatable, Sendable {
 /// (`scripts/install.sh`, or the app it is bundled in), the daemon exits once it has had no open
 /// tab and no request for a minute, and `launchd` (`KeepAlive`) starts the installed copy.
 public enum ServiceRestartPolicy {
+    /// LaunchServices can reopen the app, and launchd can restore its own job.
+    /// Neither can replay the caller's listener settings for a manual service.
+    public static func canRelaunch(desktop: Bool, managedByLaunchd: Bool) -> Bool {
+        desktop || managedByLaunchd
+    }
+
     public enum Decision: Equatable, Sendable {
         case none
         /// A different version is installed but a tab is open or something is in flight.

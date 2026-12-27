@@ -3371,6 +3371,13 @@
       "after": "hasTemporaryAgentConnection: false",
       "expect": ["browser.update-idle"]
     },
+    "update-idle.unsupervised": {
+      "path": "Sources/VaporBrowserCore/UpdatePolicy.swift",
+      "before": "desktop || managedByLaunchd",
+      "after": "true",
+      "expect": ["browser.update-idle"],
+      "expectBroken": ["browser.update-idle"]
+    },
     "update-status.symlink": {
       "path": "Sources/VaporBrowser/DaemonUpdates.swift",
       "before": "let program = executable.resolvingSymlinksInPath()",
