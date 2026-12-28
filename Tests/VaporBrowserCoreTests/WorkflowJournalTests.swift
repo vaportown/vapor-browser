@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import Foundation
-import VaporBrowserCore
+@testable import VaporBrowserCore
 import XCTest
 #if canImport(Darwin)
 import Darwin
@@ -20,9 +20,14 @@ final class WorkflowJournalTests: XCTestCase {
         try body(dir)
     }
 
+    private func writeScope() throws -> EngramWriteScope {
+        try EngramWriteScope(profile: "work", origin: "https://example.test",
+                             subject: LearnedWorkflow.digest("https://example.test/trip"),
+                             capability: "trip", revision: LearnedWorkflow.digest("revision"))
+    }
+
     private func dispatch(_ journal: WorkflowJournal, at index: Int, step: Int) throws -> WorkflowJournal.Intent {
-        let scope = try EngramWriteScope(profile: "work", origin: "https://example.test", subject: "subject-id",
-                                         capability: "update", revision: LearnedWorkflow.digest("revision"))
+        let scope = try writeScope()
         let plan = EngramWritePlan(scope: scope, requestDigest: LearnedWorkflow.digest("exact-\(step)"), expiresAt: 100)
         var ledger = EngramLedger()
         try ledger.prepare(plan, now: 10)
@@ -67,6 +72,53 @@ final class WorkflowJournalTests: XCTestCase {
             XCTAssertThrowsError(try journal.begin(signature: signature, actionCount: 2, replacing: UUID()))
             let fresh = try journal.begin(signature: signature, actionCount: 2, replacing: id)
             XCTAssertNotEqual(fresh.id, id)
+            XCTAssertEqual(fresh.nextAction, 0)
+        }
+    }
+
+    func testSettledActionsBelongOnlyToTheOriginalDocument() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.test/trip"))
+        let scope = try writeScope()
+        let inputs = JSONValue.object(["input1": .string("Tacoma"), "input2": .string("Everett")])
+        let actions = [WorkflowAction(step: 0, value: "Tacoma"), WorkflowAction(step: 1, value: "Everett")]
+        func signature(_ page: SessionBrowserDocument) throws -> String {
+            try WorkflowJournal.signature(documentID: page.id, scope: scope, inputs: inputs, actions: actions)
+        }
+        var original = SessionBrowserDocument()
+        original.observe(url)
+        var other = SessionBrowserDocument()
+        other.observe(url)
+        var reloaded = original
+        reloaded.leave()
+        reloaded.observe(url)
+
+        // Earlier releases signed these three fields without identifying the tab document.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let old = try encoder.encode(JSONValue.object([
+            "scope": try .fromEncodable(scope), "inputs": inputs, "actions": try .fromEncodable(actions),
+        ]))
+        XCTAssertNotEqual(try signature(original), LearnedWorkflow.digest(String(decoding: old, as: UTF8.self)))
+
+        try withDirectory { dir in
+            let id: UUID
+            do {
+                let journal = try WorkflowJournal(directory: dir)
+                id = try journal.begin(signature: signature(original), actionCount: 2).id
+                let first = try dispatch(journal, at: 0, step: 0)
+                try journal.resolve(first, scope: first.plan.scope, evidence: .applied)
+            }
+            let journal = try WorkflowJournal(directory: dir)
+            for replacement in [other, reloaded] {
+                XCTAssertThrowsError(try journal.begin(signature: signature(replacement), actionCount: 2))
+                XCTAssertEqual(try journal.progress()?.id, id)
+                XCTAssertEqual(try journal.progress()?.status, .running)
+                XCTAssertEqual(try journal.progress()?.nextAction, 1)
+                XCTAssertNil(try journal.pending())
+            }
+            XCTAssertEqual(try journal.begin(signature: signature(original), actionCount: 2).nextAction, 1)
+            try journal.abandon(runID: id)
+            let fresh = try journal.begin(signature: signature(other), actionCount: 2, replacing: id)
             XCTAssertEqual(fresh.nextAction, 0)
         }
     }
