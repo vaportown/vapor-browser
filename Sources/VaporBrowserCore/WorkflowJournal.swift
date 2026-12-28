@@ -24,7 +24,7 @@ public final class WorkflowJournal {
     public struct Progress: Codable {
         fileprivate let version: Int
         public let id: UUID
-        /// Digest of the scope, exact revision, inputs and ordered compiled action list. No raw values are stored.
+        /// Digest of the tab document, scope, revision, inputs, and compiled actions. No raw values are stored.
         public let signature: String
         public let actionCount: Int
         public fileprivate(set) var nextAction: Int
@@ -76,6 +76,19 @@ public final class WorkflowJournal {
     }
 
     public func pending() throws -> Intent? { try progress()?.pending }
+
+    /// The same workflow can run in many tabs. Only the document that received
+    /// the verified actions can resume after them, even at the same address.
+    package static func signature(documentID: String, scope: EngramWriteScope, inputs: JSONValue,
+                                  actions: [WorkflowAction]) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(JSONValue.object([
+            "scope": try .fromEncodable(scope), "inputs": inputs, "actions": try .fromEncodable(actions),
+            "document": .string(documentID),
+        ]))
+        return LearnedWorkflow.digest(String(decoding: data, as: UTF8.self))
+    }
 
     /// A finished run stays recognizable across a lost reply. Starting fresh requires a trusted
     /// choice bound to the exact terminal run that was shown to the person.

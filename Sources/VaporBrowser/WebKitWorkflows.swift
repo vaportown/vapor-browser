@@ -50,6 +50,16 @@ extension WebKitEngine {
 
     public func runWorkflow(tabId: String, name: String, inputs: [String: String]) async throws -> JSONValue {
         try await withWorkflow(tabId: tabId) { tab, url, origin in
+            let documentID = tab.sessionPage.document.id
+            @MainActor func onOriginalPage() -> Bool {
+                !tab.workflowCancelled && !tab.webView.isLoading && tab.webView.url == url &&
+                    tab.sessionPage.document.id == documentID
+            }
+            @MainActor func checkPage() throws {
+                guard onOriginalPage() else {
+                    throw WorkflowProblem("The tab closed, was hidden, or changed pages. Check the original tab before trying again.")
+                }
+            }
             let (record, module) = try self.workflowLibrary.load(profile: tab.profile, origin: origin, name: name)
             let scope = try record.writeScope(liveProfile: tab.profile, liveURL: url, module: module)
             let dir = try self.workflowLibrary.directory(profile: tab.profile, origin: origin, name: name)
@@ -71,7 +81,7 @@ extension WebKitEngine {
                             "Choose Cancel if the outcome is uncertain. Only confirm absence after checking the account and target.", accept: "Verified absent") {
                     evidence = .definitivelyAbsent
                 }
-                guard evidence != .unknown, !tab.workflowCancelled, tab.webView.url == url else {
+                guard evidence != .unknown, onOriginalPage() else {
                     return Self.workflowStatus("needsReview", completed: try journal.progress()?.nextAction ?? 0, pending: pending.step)
                 }
                 let (current, source) = try self.workflowLibrary.load(profile: tab.profile, origin: origin, name: name)
@@ -85,19 +95,24 @@ extension WebKitEngine {
             let args = JSONValue.object(inputs.mapValues(JSONValue.string))
             let output = try await Task.detached { try EngramSandbox.transform(module: module, input: args) }.value
             let actions = try record.actions(from: output)
+            let signature = try WorkflowJournal.signature(documentID: documentID, scope: scope, inputs: args, actions: actions)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            let signatureData = try encoder.encode(JSONValue.object([
-                "scope": try .fromEncodable(scope), "inputs": args, "actions": try .fromEncodable(actions),
-            ]))
-            let signature = LearnedWorkflow.digest(String(decoding: signatureData, as: UTF8.self))
-            try self.checkWorkflowTab(tab, url: url)
+            try checkPage()
             try self.presentWindow(for: tab, message: "Review the workflow and its target before each action.", resetDefaultIfNil: true)
             defer { tab.handoffSession.returnToAgent() }
             let previous = try journal.progress()
             if let previous, previous.status == .running && previous.signature != signature {
-                if await tab.workflowPrompt.ask(in: tab.window, title: "End the interrupted run?", detail:
-                    "\(context)\n\nThe saved inputs or module changed. \(previous.nextAction) actions were verified. Ending the previous run discards its remaining steps and sends no actions.", accept: "End previous run") {
+                // spec[impl ui.action.primary]
+                let detail = """
+                \(context)
+
+                Vapor Browser verified \(previous.nextAction) of \(previous.actionCount) steps. The page, inputs, or workflow may have changed. \
+                Cancel to keep your place and return to the original tab if it hasn’t reloaded. \
+                Ending the run discards the remaining steps and sends no actions.
+                """
+                if await tab.workflowPrompt.ask(in: tab.window, title: "End the interrupted run?", detail: detail, accept: "End previous run") {
+                    try checkPage()
                     try journal.abandon(runID: previous.id)
                     return Self.workflowStatus("abandoned", completed: previous.nextAction)
                 }
@@ -111,13 +126,13 @@ extension WebKitEngine {
                 }
                 replacing = previous.id
             }
-            try self.checkWorkflowTab(tab, url: url)
+            try checkPage()
             let progress = try journal.begin(signature: signature, actionCount: actions.count, replacing: replacing)
             let document = WorkflowDocument(tab.webView)
             return try await self.inDocument(document, url: url, recording: false) {
                 for index in progress.nextAction..<actions.count {
                     let action = actions[index]
-                    try self.checkWorkflowTab(tab, url: url)
+                    try checkPage()
                     let label = try await document.prepare(record.steps[action.step])
                     let instruction = action.value.map { "Set “\(label)” to “\($0)”" } ?? "You will click “\(label)” on the page."
                     let detail = "\(context)\nStep \(action.step + 1) · \(instruction)\nControl: \(record.steps[action.step].key)\n\nCheck the visible account and target before approving."
@@ -128,12 +143,13 @@ extension WebKitEngine {
                     guard await tab.workflowPrompt.ask(in: tab.window, title: "Approve workflow action", detail: detail, accept: "Approve once") else {
                         if !tab.workflowCancelled, tab.window.isVisible, await tab.workflowPrompt.ask(in: tab.window, title: "End this run?", detail:
                             "\(context)\n\n\(index) actions were verified. End this run to discard its remaining steps. Choose Cancel to keep your place.", accept: "End run") {
+                            try checkPage()
                             try journal.abandon(runID: progress.id)
                             return Self.workflowStatus("abandoned", completed: index)
                         }
                         return Self.workflowStatus("paused", completed: index)
                     }
-                    try self.checkWorkflowTab(tab, url: url)
+                    try checkPage()
                     try ledger.approve(plan, now: Self.workflowNow)
                     try ledger.beginDispatch(id: plan.id, liveScope: scope, requestDigest: LearnedWorkflow.digest(request), now: Self.workflowNow)
                     try self.invalidateWorkflowRefs(tab)
@@ -154,7 +170,7 @@ extension WebKitEngine {
                                 verified = false
                             }
                         }
-                        guard verified, !tab.workflowCancelled, (try? LearnedWorkflow.origin(of: tab.webView.url)) == origin else {
+                        guard verified, onOriginalPage() else {
                             return Self.workflowStatus("needsReview", completed: index, pending: action.step)
                         }
                         try journal.resolve(intent, scope: scope, evidence: .applied)
@@ -164,12 +180,6 @@ extension WebKitEngine {
                 }
                 return Self.workflowStatus("completed", completed: actions.count)
             }
-        }
-    }
-
-    private func checkWorkflowTab(_ tab: TabHandle, url: URL) throws {
-        guard !tab.workflowCancelled, !tab.webView.isLoading, tab.webView.url == url else {
-            throw WorkflowProblem("The tab closed, was hidden or changed location. The workflow stopped.")
         }
     }
 

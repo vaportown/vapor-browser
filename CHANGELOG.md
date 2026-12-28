@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.1
+
+- Resume a paused workflow in the original tab. If you switch tabs or reload the page, Vapor Browser asks before ending the run. Starting again requires separate confirmation.
+
 ## 0.16.0
 
 - Use `click --pointer` or set `pointer` to `true` over MCP for charts and custom controls that respond to pointer movement. Events stay inside the page. Check the result before taking another action.
