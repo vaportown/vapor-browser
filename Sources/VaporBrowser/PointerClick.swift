@@ -44,21 +44,33 @@ extension WebKitEngine {
     };
     const sequence = ['pointerover','pointerenter','mouseover','mouseenter','pointermove','mousemove',
                       'pointerdown','mousedown','pointerup','mouseup','click'];
-    for (const type of sequence) {
-      if (!ready()) return fail('The target changed or is unavailable. Check the page before continuing.');
-      const enter = type.endsWith('enter');
-      const init = {bubbles: !enter, cancelable: !enter, view: window, clientX: x, clientY: y,
-                    buttons: type.endsWith('down') ? 1 : 0, detail: type === 'click' ? 1 : 0};
-      const event = type.startsWith('pointer')
-        ? new PointerEvent(type, {...init, pointerType: 'mouse', isPrimary: true})
-        : new MouseEvent(type, init);
-      // Enter events do not bubble. A child label can cover the center of a button.
-      const recipient = enter ? control : hit;
-      if (!recipient.dispatchEvent(event) && type !== 'click') {
-        return fail('The control stopped the pointer sequence. Check the page before continuing.');
+    // A release handler can click the control itself, even before the event bubbles.
+    let requestedClick;
+    let pageClicked = false;
+    const observe = event => { if (event !== requestedClick) pageClicked = true; };
+    window.addEventListener('click', observe, true);
+    try {
+      for (const type of sequence) {
+        if (!ready()) return fail('The target changed or is unavailable. Check the page before continuing.');
+        const enter = type.endsWith('enter');
+        const init = {bubbles: !enter, cancelable: !enter, view: window, clientX: x, clientY: y,
+                      buttons: type.endsWith('down') ? 1 : 0, detail: type === 'click' ? 1 : 0};
+        const event = type.startsWith('pointer')
+          ? new PointerEvent(type, {...init, pointerType: 'mouse', isPrimary: true})
+          : new MouseEvent(type, init);
+        // Enter events do not bubble. A child label can cover the center of a button.
+        const recipient = enter ? control : hit;
+        if (type === 'click') requestedClick = event;
+        const accepted = recipient.dispatchEvent(event);
+        // Let the handler's queued DOM updates run before checking the next hit.
+        await Promise.resolve();
+        if (pageClicked) return fail('The page sent a click. Its outcome is unknown. Check the page before continuing.');
+        if (!accepted && type !== 'click') {
+          return fail('The control stopped the pointer sequence. Check the page before continuing.');
+        }
       }
-      // Let the handler's queued DOM updates run before checking the next hit.
-      await Promise.resolve();
+    } finally {
+      window.removeEventListener('click', observe, true);
     }
     return JSON.stringify({ok: true});
     """#

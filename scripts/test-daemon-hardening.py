@@ -205,6 +205,19 @@ def check_pointer_click(tab):
         assert not failed["ok"] and "click" not in names() and evaluate("chosen === 0"), (failed, names())
         assert names().count("pointermove") == 1
 
+    # Some widgets turn a release into a click themselves. A lost outcome cannot authorize a second click.
+    releases = []
+    for event, handler in [
+        ("pointerup", "chart.click()"),
+        ("mouseup", "chart.click()"),
+        ("mouseup", "queueMicrotask(() => chart.click())"),
+    ]:
+        target = chart(f"chart.addEventListener('{event}', () => {handler})")
+        reply = pointer(target)
+        releases.append((reply["ok"], "outcome is unknown" in str(reply), names().count("click"), evaluate("chosen")))
+    assert releases == [(False, True, 1, 1)] * 3, releases
+    assert pointer(chart())["ok"] and names().count("click") == 1
+
     for control in ["<input type=password>", "<form><button>Submit</button></form>", "<a href=#><svg></svg></a>"]:
         assert evaluate("document.body.innerHTML = " + json.dumps(control) + "; true")
         assert evaluate("""(() => {

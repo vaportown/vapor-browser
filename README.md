@@ -190,7 +190,9 @@ Check whether a previous click took effect. Stop if the result is uncertain. For
 | Button in the latest snapshot | `tab_1 @e1 --epoch 3 --pointer` |
 | Point on a canvas | `tab_1 --xy 420 260 --pointer` |
 
-Over MCP, set `pointer` to `true` on the click tool. Vapor Browser sends untrusted pointer and mouse events inside the page before one click. It stops if the target moves, another element covers it, or a handler cancels an event. Check the page after dispatch. For sign-in, verification, or a control that needs trusted input, [hand the page to the person](#sign-in-handoff-flow).
+Over MCP, set `pointer` to `true` on the click tool. Vapor Browser sends untrusted pointer and mouse events inside the page before one click. It stops if the target moves, another element covers it, or a handler cancels an event.
+
+If the page sends its own click during the sequence, Vapor Browser stops and reports an unknown outcome. Check the page before continuing. For sign-in, verification, CSS `:hover`, or a control that needs trusted input, [hand the page to the person](#sign-in-handoff-flow).
 
 ## Passkeys
 
