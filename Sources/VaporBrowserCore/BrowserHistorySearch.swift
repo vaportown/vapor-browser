@@ -300,23 +300,29 @@ extension BrowserHistoryStore {
             try Task.checkCancellation()
             try refreshModel(vector.model, using: db)
             let bands = vector.bands
-            let clause = bands.enumerated().map { band, bucket in
+            // Seek on (model, band, bucket) even before SQLite has statistics.
+            // A page gets one vote per matching band. Check its visits once,
+            // before an out-of-scope page can take a place in the top 384.
+            let hits = bands.enumerated().map { band, bucket in
                 let values = [bucket] + (0..<8).map { bucket ^ (1 << $0) }
-                return "(b.band=\(band) AND b.bucket IN (\(values.map(String.init).joined(separator:","))))"
-            }.joined(separator: " OR ")
+                let buckets = values.map(String.init).joined(separator: ",")
+                return "SELECT page FROM buckets WHERE model=? AND band=\(band) AND bucket IN (\(buckets))"
+            }.joined(separator: " UNION ALL ")
+            let models = Array(repeating: HistorySQLite.Value.text(vector.model), count: bands.count)
             let candidates = try db.searchRows(
                 """
-                WITH candidates AS (
-                    SELECT b.page,count(*) AS matches FROM buckets b WHERE (\(clause)) AND b.model=?
-                    AND EXISTS(SELECT 1 FROM visits v JOIN sessions s ON s.id=v.session WHERE v.page=b.page AND \(scope.predicate))
-                    GROUP BY b.page ORDER BY matches DESC,b.page DESC LIMIT 384),
+                WITH hits AS (\(hits)),
+                candidates AS (
+                    SELECT b.page,count(*) AS matches FROM hits b GROUP BY b.page
+                    HAVING EXISTS(SELECT 1 FROM visits v JOIN sessions s ON s.id=v.session WHERE v.page=b.page AND \(scope.predicate))
+                    ORDER BY matches DESC,b.page DESC LIMIT 384),
                 recent AS (
                     SELECT p.id FROM pages p WHERE p.model=? AND EXISTS(
                         SELECT 1 FROM visits v JOIN sessions s ON s.id=v.session WHERE v.page=p.id AND \(scope.predicate))
                     ORDER BY p.id DESC LIMIT 96),
                 selected AS (SELECT page FROM candidates UNION SELECT id FROM recent)
                 SELECT p.id,p.vector FROM selected c JOIN pages p ON p.id=c.page
-                """, [.text(vector.model)] + scope.bindings + [.text(vector.model)] + scope.bindings
+                """, models + scope.bindings + [.text(vector.model)] + scope.bindings
             ) { ($0.number(0), $0.data(1)) }
             for (page, bytes) in candidates {
                 try Task.checkCancellation()

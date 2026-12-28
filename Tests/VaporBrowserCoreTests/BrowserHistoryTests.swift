@@ -203,6 +203,43 @@ final class BrowserHistoryTests: XCTestCase {
         XCTAssertEqual(after.map(\.id), ["f", "e"])
     }
 
+    func testSemanticSearchCountsBandsAndScopesPagesBeforeBothLimits() async throws {
+        let dir = directory
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("history.sqlite")
+        let vector = try XCTUnwrap(HistoryVector(model: "fixture/en/v1", values: [1, 0]))
+        let db = try HistorySQLite(at: file)
+        try db.transaction {
+            try db.run("""
+                INSERT INTO sessions(id,profile,source,started,updated) VALUES
+                  ('mine','work','agent',0,0), ('other','private','agent',0,0)
+                """)
+            // The oldest page matches all four bands. It competes with
+            // 384 newer one-band hits and 384 private four-band hits.
+            try db.run("""
+                WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<770)
+                INSERT INTO pages(id,digest,url,title,meta,model,vector)
+                SELECT i,CAST(i AS BLOB),'https://example.test/'||i,'Page',x'7b7d',?,
+                    CASE WHEN i IN (1,2,386) OR i>386 THEN ? ELSE x'007f' END FROM seq
+                """, [.text(vector.model), .blob(vector.bytes)])
+            try db.run("""
+                INSERT INTO visits(id,session,page,at)
+                SELECT 'v'||id,CASE WHEN id<=386 THEN 'mine' ELSE 'other' END,id,id FROM pages
+                """)
+            // Page 386 can enter only via the recent set. Page 2 loses
+            // the one-band tie. Count neighbors as well as exact hits.
+            for (index, bucket) in vector.bands.enumerated() {
+                try db.run("""
+                    INSERT INTO buckets(model,band,bucket,page)
+                    SELECT model,?,?,id FROM pages WHERE id=1 OR id>386 OR (?=0 AND id<386)
+                    """, [.int(Int64(index)), .int(bucket ^ 1), .int(Int64(index))])
+            }
+        }
+        let history = BrowserHistoryStore(databaseURL: file) { _ in vector }
+        let results = try await history.agentSearch(query: "unlisted", profile: "work")
+        XCTAssertEqual(results.map(\.id), ["v386", "v1"])
+    }
+
     func testCompleteTextPagesDoNotWaitForRelatedVisits() async throws {
         actor Model {
             var queries = 0
