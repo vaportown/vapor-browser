@@ -43,9 +43,9 @@
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-27",
-    "evidence": "Vapor Browser 0.15.4 on fe4105d. The loopback CLI suite compared complete snapshot and log JSON at 262144 bytes, saved larger replies with correct lengths, preserved the long title, and rejected missing and unwritable paths. WebKitEngine.logs reads the entries and clears the buffer before returning. A simulated spill failure after clearing reported an error without a spill path.",
-    "fingerprint": "3e423b45f7d827d6be1addce2dfa679ffa5c0f59dfb57eb19a65bf20ed181b98"
+    "date": "2026-12-28",
+    "evidence": "Vapor Browser 0.16.0 build 101 from 2cb35d4. scripts/test-cli-output.py passed with a private loopback server. It compared complete snapshots and logs at 262144 bytes, larger files, the long title, omitted paths, and write failures after clearing logs. WebKitEngine.logs copies entries and clears them before returning to the CLI. A dropped pointer reply produced one request and an unknown outcome.",
+    "fingerprint": "cf9af8cd25082b00243172a100fedc99f3677caf15e2b5aaedb95d6858adc10c"
   },
   "browser.passkey-offer": {
     "assessment": "supported",
@@ -61,9 +61,9 @@
   },
   "browser.profiles": {
     "assessment": "supported",
-    "date": "2026-12-27",
-    "evidence": "Browser 0.15.3 on 6b01a97 resolves the executable in ensureLocalDaemonRunning and preserves the arguments and local address. LoginHandoffTests, StoreIdTests, the ephemeral ledger and dispatcher cases, and the private login and profiles scripts passed. The open path gives each temporary tab its own WebKit store and maps a normalized profile to the shared identifier.",
-    "fingerprint": "937df40149d6356597325bade9a13e5fb010ca86597fc1f396bbe72d0ef81c72"
+    "date": "2026-12-28",
+    "evidence": "Vapor Browser 0.16.0 build 101 on 2cb35d4. StoreIdTests, LoginHandoffTests, McpDispatcherTests, the private login fixture, and the daemon profile suite passed. A synthetic quickstart returned distinct tab IDs, used the selected ref and epoch for each click, and handed off the selected tab. Traced named stores through profile normalization and UUIDv5 lookup, and ephemeral tabs to nonPersistent(). Compared the diagrams and skill with these paths.",
+    "fingerprint": "bbad8bce56affa8a33a70885c11e1ed6108b3b1492c453e71827c022f76d154a"
   },
   "browser.review": {
     "assessment": "supported",
@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-27",
-    "evidence": "Browser 0.15.0 build 94. All 38 AgentSetupTests and 10 SnapshotTests passed on macOS with disposable homes, including marked blocks, the Antigravity trigger, prior digests, edited files, linked paths, removal, and the byte match between the packaged and embedded skill. Verified the appended digest for the profile icon command.",
-    "fingerprint": "6a927ca173357de9c10272bdca46409b8de45fb2cf86839aff051720a8b778a6"
+    "date": "2026-12-28",
+    "evidence": "Vapor Browser 0.16.0 build 101 on 2cb35d4. All 38 AgentSetupTests and 10 SnapshotTests passed in temporary homes. Installation, removal, previews, the Antigravity trigger, edited files, links, and prior shipped skills kept their expected behavior. The embedded skill equals SKILL.md. Both the previous f2952a1c and updated b56ac825 digests are registered.",
+    "fingerprint": "75f8ccd674d6e1f9395e9880638056f4a9912892fdd5dc95abff2080719badd7"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -97,9 +97,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-27",
-    "evidence": "Browser 0.15.0 build 94. All 20 McpDispatcherTests passed. Queried tools/list through stdio and HTTP against a disposable daemon. Both sets match the 36 names in the README including browser_profile_icon. The daemon profile test verified CLI edits, rejected inputs, and MCP read and reset.",
-    "fingerprint": "894a62b95c3ec23c99b73a3e75df29f137806baecb20121741d9bb82aef0b1bc"
+    "date": "2026-12-28",
+    "evidence": "Vapor Browser 0.16.0 build 101 on 2cb35d4. All 23 McpDispatcherTests passed, including the README table and the 36 tool names. The private daemon returned identical catalogs over stdio and HTTP, both with the optional Boolean pointer on browser_click. An ephemeral page received one click and malformed and stale targets were rejected.",
+    "fingerprint": "167316228b1a4f64ac3c4ea55164583bba48aad87686d90266188f4cf5d82c05"
   },
   "browser.update-idle": {
     "assessment": "supported",

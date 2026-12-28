@@ -77,8 +77,9 @@ private func helpText() -> String {
       navigate <tabId> <url>                Navigate an open tab (increments snapshot epoch)
       snapshot <tabId> [--selector <css>] [--max-elements <N>] [--out <file>] [--json]
                                             Capture compact interactive element tree (@e1, @e2, ...)
-      click <tabId> (<ref> --epoch <N> | --xy <x> <y>)
+      click <tabId> (<ref> --epoch <N> | --xy <x> <y>) [--pointer]
                                             Click an element ref at snapshot epoch N or viewport coords
+                                            --pointer sends page events for a visible custom control
       type <tabId> <ref> <text> --epoch <N> [--submit]
                                             Type text into an element ref at snapshot epoch N
       press <tabId> <key>                   Dispatch a keyboard key press (e.g. Enter, Escape, Tab)
@@ -1577,7 +1578,7 @@ private func runDaemonCommandCLI(command: String, args: [String]) -> Int32 {
 
     case "click":
         guard let request = DaemonCommand.parseClickCLI(args) else {
-            logStderr("Usage: vapor-browser click <tabId> (<ref> --epoch <N> | --xy <x> <y>)")
+            logStderr("Usage: vapor-browser click <tabId> (<ref> --epoch <N> | --xy <x> <y>) [--pointer]")
             return 2
         }
         return executeRPC(daemonURL: base, command: request)
@@ -2324,6 +2325,9 @@ private func executeRPC(
 ) -> Int32 {
     switch sendDaemonRPC(daemonURL: daemonURL, command: command, timeoutSeconds: timeoutSeconds) {
     case .failure(let error):
+        if case .pointerClick = command {
+            logStderr("The click outcome is unknown. Check the page before continuing.")
+        }
         logStderr("RPC failed: \(error.localizedDescription)")
         return 1
     case .success(let result):

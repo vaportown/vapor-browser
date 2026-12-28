@@ -50,6 +50,9 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             return
         assert self.path == "/rpc"
         self.server.commands.append(command)
+        if getattr(self.server, "drop_reply", False):
+            self.close_connection = True
+            return
         payload = json.dumps({"ok": True, "data": self.server.data}, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -133,13 +136,18 @@ def check_operations(server, home, url):
     key = "a" * 64
     target = ["sample.posts.read@1", "--profile", "work"]
 
-    def run(*args, reject=False):
+    def run(*args, reject=False, drop_reply=False):
         server.commands = []
+        server.drop_reply = drop_reply
         result = subprocess.run(
             [binary, *args], cwd=home, capture_output=True, timeout=15,
             env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
                  "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
         )
+        if drop_reply:
+            assert result.returncode == 1 and b"Check the page" in result.stderr, (args, result.stderr)
+            assert len(server.commands) == 1 and "pointerClick" in server.commands[0], server.commands
+            return
         if reject:
             assert not server.commands and result.returncode == 2, (args, result.returncode, server.commands)
             return
@@ -156,6 +164,21 @@ def check_operations(server, home, url):
         assert run("click", "tab_1", *flags) == {"click": {"tabId": "tab_1", "ref": "@e1", "epoch": 3}}
     for flags in [["--xy=1,2.5"], ["--xy", "1,2.5"], ["--xy", "1", "2.5"]]:
         assert run("click", "--url", url, "tab_1", *flags) == {"clickXY": {"tabId": "tab_1", "x": 1, "y": 2.5}}
+
+    for flags in [
+        ["@e1", "--epoch", "3", "--pointer=true"], ["--xy", "1", "2", "--pointer", "--pointer"],
+        ["--pointer", "@e1", "--epoch", "3", "--xy=1,2"], ["--xy", "1", "nan", "--pointer"],
+        ["--pointer", "@e1"], ["@e1", "--epoch", "3", "--pointer", "false"],
+    ]:
+        run("click", "tab_1", *flags, reject=True)
+    # If a reply is lost after dispatch, neither resend the click nor try the other mode.
+    run("click", "tab_1", "@e1", "--epoch", "3", "--pointer", drop_reply=True)
+    for flags in [["@e1", "--epoch", "3", "--pointer"], ["--pointer", "@e1", "--epoch=3"]]:
+        assert run("click", "tab_1", *flags) == {
+            "pointerClick": {"tabId": "tab_1", "target": {"element": {"ref": "@e1", "epoch": 3}}}}
+    for flags in [["--xy", "1", "2.5", "--pointer"], ["--pointer", "--xy=1,2.5"]]:
+        assert run("click", "tab_1", *flags) == {
+            "pointerClick": {"tabId": "tab_1", "target": {"point": {"x": 1, "y": 2.5}}}}
 
     for flags in [
         ["--epoch", "3", "--submit", "false"], ["--epoch", "3", "--submit", "0"],

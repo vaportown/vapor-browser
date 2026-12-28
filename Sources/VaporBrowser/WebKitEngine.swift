@@ -1218,7 +1218,9 @@ public final class WebKitEngine: SessionBrowserEngine {
 
         return try await withActiveTab(handle) {
             let script = snapshotExtractionJS(selector: selector, maxElements: maxElements ?? 150)
-            let rawResult = try await handle.webView.evaluateJavaScript(script)
+            let rawResult = try await handle.webView.callAsyncJavaScript(
+                "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
+            )
             guard let jsonString = rawResult as? String else {
                 throw WebKitEngineError.invalidSnapshotPayload("Expected JSON string from snapshotExtractionJS")
             }
@@ -1283,6 +1285,30 @@ public final class WebKitEngine: SessionBrowserEngine {
             try validateJSActionResult(rawResult, action: "click at (\(x), \(y))")
 
             return "Clicked (\(x), \(y)) on \(tabId)"
+        }
+    }
+
+    public func pointerClick(tabId: String, target: ClickTarget) async throws -> String {
+        let handle = try requireTabHandle(tabId: tabId)
+        guard handle.inFlightCount == 0, !handle.hasActiveHandoff, !handle.webView.isLoading else {
+            throw WebKitEngineError.jsActionFailed("Choose an idle, loaded tab. Finish any active handoff first.")
+        }
+        let arguments: [String: Any]
+        switch target {
+        case let .element(ref, epoch):
+            _ = try ledger.validateAction(tabId: tabId, ref: ref, expectedEpoch: epoch)
+            arguments = ["ref": SnapshotRef.parse(ref) ?? ref, "x": 0, "y": 0]
+        case let .point(x, y):
+            _ = try requireOpenRecord(tabId: tabId)
+            arguments = ["ref": "", "x": x, "y": y]
+        }
+        return try await withActiveTab(handle) {
+            try Task.checkCancellation()
+            let result = try await handle.webView.callAsyncJavaScript(
+                Self.pointerClickScript, arguments: arguments, in: nil, contentWorld: .defaultClient
+            )
+            try validateJSActionResult(result, action: "pointer click")
+            return "Sent one pointer click on \(tabId). Check the page before continuing."
         }
     }
 

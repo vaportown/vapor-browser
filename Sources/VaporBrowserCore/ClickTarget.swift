@@ -4,7 +4,7 @@
 import Foundation
 
 /// A ref always carries its epoch. Coordinates never replace an element check.
-enum ClickTarget {
+public enum ClickTarget: Codable, Equatable, Sendable {
     case element(ref: String, epoch: UInt64)
     case point(x: Double, y: Double)
 
@@ -34,10 +34,16 @@ extension DaemonCommand {
         var epoch: UInt64?
         var point: (Double, Double)?
         var hasURL = false
+        var pointer = false
         var tokens = args.makeIterator()
         while let token = tokens.next() {
             guard token.hasPrefix("--") else {
                 positionals.append(token)
+                continue
+            }
+            if token == "--pointer" {
+                guard !pointer else { return nil }
+                pointer = true
                 continue
             }
             let parts = token.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -68,6 +74,7 @@ extension DaemonCommand {
         }
         guard let target = ClickTarget(ref: positionals.dropFirst().first, epoch: epoch, x: point?.0, y: point?.1)
         else { return nil }
+        if pointer { return .pointerClick(tabId: tab, target: target) }
         switch target {
         case let .element(ref, epoch): return .click(tabId: tab, ref: ref, epoch: epoch)
         case let .point(x, y): return .clickXY(tabId: tab, x: x, y: y)

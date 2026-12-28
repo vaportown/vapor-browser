@@ -412,9 +412,13 @@ public func mcpToolDefinitions() -> [McpToolDefinition] {
                         "type": .string("number"),
                         "description": .string("Viewport Y coordinate for coordinate-based click (must be paired with x)."),
                     ]),
+                    "pointer": .object([
+                        "type": .string("boolean"),
+                        "description": .string("Send page-local pointer events before one click on a visible custom control. Check any prior action first. Leave verification to the person."),
+                    ]),
                 ]),
                 "required": .array([.string("tabId")]),
-                "minProperties": .int(3), "maxProperties": .int(3),
+                "minProperties": .int(3), "maxProperties": .int(4),
                 "dependentRequired": .object([
                     "ref": .array([.string("epoch")]), "epoch": .array([.string("ref")]),
                     "x": .array([.string("y")]), "y": .array([.string("x")]),
@@ -671,6 +675,8 @@ public enum DaemonCommand: Codable, Equatable, Sendable {
     case snapshot(tabId: String, selector: String? = nil, maxElements: Int? = nil)
     case click(tabId: String, ref: String, epoch: UInt64)
     case clickXY(tabId: String, x: Double, y: Double)
+    // Use a distinct command so an older daemon cannot ignore the mode and issue a fast click.
+    case pointerClick(tabId: String, target: ClickTarget)
     case type(tabId: String, ref: String, text: String, epoch: UInt64, submit: Bool)
     case eval(tabId: String, expression: String)
     case screenshot(tabId: String, path: String?, annotate: Bool = false)
@@ -897,6 +903,7 @@ public protocol BrowserEngine: Sendable {
     func snapshot(tabId: String, selector: String?, maxElements: Int?) async throws -> PageSnapshot
     func click(tabId: String, ref: String, epoch: UInt64) async throws -> BrowserActionResult
     func clickXY(tabId: String, x: Double, y: Double) async throws -> String
+    func pointerClick(tabId: String, target: ClickTarget) async throws -> String
     func type(tabId: String, ref: String, text: String, epoch: UInt64, submit: Bool) async throws -> BrowserActionResult
     func eval(tabId: String, expression: String) async throws -> BrowserEvalResult
     func screenshot(tabId: String, path: String?) async throws -> BrowserScreenshotResult
@@ -1059,6 +1066,10 @@ public extension BrowserEngine {
 
     func clickXY(tabId: String, x: Double, y: Double) async throws -> String {
         throw BrowserEngineError.unsupported("clickXY")
+    }
+
+    func pointerClick(tabId: String, target: ClickTarget) async throws -> String {
+        throw BrowserEngineError.unsupported("pointerClick")
     }
 
     func screenshot(tabId: String, path: String?, annotate: Bool) async throws -> BrowserScreenshotResult {
@@ -1397,6 +1408,9 @@ public struct McpDispatcher: Sendable {
             case .click(let tabId, let ref, let epoch):
                 let res = try await engine.click(tabId: tabId, ref: ref, epoch: epoch)
                 return .payload(res)
+            case .pointerClick(let tabId, let target):
+                let msg = try await engine.pointerClick(tabId: tabId, target: target)
+                return .success(.object(["message": .string(msg)]))
             case .clickXY(let tabId, let x, let y):
                 let msg = try await engine.clickXY(tabId: tabId, x: x, y: y)
                 return .success(.object(["message": .string(msg)]))
@@ -1624,9 +1638,12 @@ public struct McpDispatcher: Sendable {
 
         case "browser_click":
             let tabId = try requireString(args, "tabId")
-            guard let target = ClickTarget(arguments: args) else {
-                throw ToolParamError.missingOrInvalid("target", expected: "ref and epoch or x and y")
+            var fields = args
+            guard let pointer = (fields.removeValue(forKey: "pointer") ?? .bool(false)).boolValue,
+                  let target = ClickTarget(arguments: fields) else {
+                throw ToolParamError.missingOrInvalid("target", expected: "ref and epoch or x and y, with an optional pointer Boolean")
             }
+            if pointer { return .text(try await engine.pointerClick(tabId: tabId, target: target)) }
             switch target {
             case let .point(x, y):
                 return .text(try await engine.clickXY(tabId: tabId, x: x, y: y))

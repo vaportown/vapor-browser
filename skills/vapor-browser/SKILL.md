@@ -122,6 +122,12 @@ vapor-browser screenshot <tabId> --annotate --out /tmp/page.png
 vapor-browser click <tabId> --xy 420 260
 ```
 
+## Click a custom control that needs pointer movement
+
+Use `vapor-browser click <tabId> <ref> --epoch <N> --pointer` for a visible control that listens for pointer movement. For a canvas, use `--xy <x> <y> --pointer`. Over MCP, set `pointer` to `true` on `browser_click`.
+
+Check the page first. If a previous click might have worked, stop and verify the result. Take a fresh snapshot or screenshot before another action. The events stay inside the page. Hand sign-in, verification, and controls that require trusted input to the person.
+
 ## Ask which element the person means
 
 Run `vapor-browser pick <tabId> --message "Which chart should I update?"` on the Mac. Wait for the person to confirm a selection. A selection identifies an element. Ask separately before taking an action that needs permission. If they cancel, stop.
