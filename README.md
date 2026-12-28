@@ -179,6 +179,19 @@ vapor-browser click "$tab_id" "$ref" --epoch "$epoch"
 
 For a verification step, use `vapor-browser show "$tab_id" --wait --message "Complete verification, then choose Return to agent"`. Check service status with `vapor-browser service status` or remove the LaunchAgent with `vapor-browser service uninstall`.
 
+### Click a chart that needs pointer movement
+
+Some charts choose a point on `pointermove` and open its details on `click`. With Vapor Browser 0.16.0, add `--pointer` to the [click command](#commands) above to send both events without moving your Mac’s cursor.
+
+Check whether a previous click took effect. Stop if the result is uncertain. For a visible control, take a fresh snapshot and use its ref and epoch. For a canvas, take an annotated screenshot and use viewport coordinates. Choose one target.
+
+| Target | Arguments after `click` |
+| --- | --- |
+| Button in the latest snapshot | `tab_1 @e1 --epoch 3 --pointer` |
+| Point on a canvas | `tab_1 --xy 420 260 --pointer` |
+
+Over MCP, set `pointer` to `true` on the click tool. Vapor Browser sends untrusted pointer and mouse events inside the page before one click. It stops if the target moves, another element covers it, or a handler cancels an event. Check the page after dispatch. For sign-in, verification, or a control that needs trusted input, [hand the page to the person](#sign-in-handoff-flow).
+
 ## Passkeys
 
 Save a passkey in one profile to let an agent sign back in from the same page. Vapor Browser answers the page's WebAuthn requests with its own authenticator. It keeps each local P-256 key in your login keychain and uses the Secure Enclave when available.
@@ -451,7 +464,7 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | `navigate` | `browser_navigate` | Navigate an open tab, incrementing its snapshot epoch and invalidating prior refs. | `<tabId> <url>` |
 | `wait` | `browser_wait` | Wait for a CSS selector or visible text before taking a snapshot. | `<tabId>`, `--selector`, `--text`, `--timeout` |
 | `snapshot` | `browser_snapshot` | Capture a compact interactive element tree (`@e1`, `@e2`, ...) and current epoch. | `<tabId>`, `--selector`, `--max-elements`, `--out`, `--json` |
-| `click` | `browser_click` | Click a ref at an exact snapshot epoch (fails closed if stale), or click viewport coordinates. | `<tabId> <@eN> --epoch <N>` or `--xy <x> <y>` |
+| `click` | `browser_click` | Click a ref at its snapshot epoch or click viewport coordinates. Add pointer events for a visible custom control. | `<tabId> <@eN> --epoch <N>` or `--xy <x> <y>`, optional `--pointer` |
 | `type` | `browser_type` | Type text into an input or textbox ref at an exact epoch, optionally submitting. | `<tabId> <@eN> <text> --epoch <N>`, `--submit` |
 | `press` | `browser_press` | Dispatch a keyboard key press (`Enter`, `Escape`, `Tab`). | `<tabId> <key>` |
 | `scroll` | `browser_scroll` | Scroll a tab or container while pumping animation frames for offscreen virtualized feeds. | `<tabId>`, `--direction`, `--pages`, `--count`, `--selector`, `--count-selector`, `--settle-ms` |

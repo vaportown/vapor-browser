@@ -10,6 +10,7 @@ actor MockBrowserEngine: BrowserEngine {
     private var ledger = BrowserSessionLedger()
     private(set) var tabAttempts = 0
     private(set) var clickAttempts = 0
+    private(set) var pointerClicks: [ClickTarget] = []
     private(set) var submissions: [Bool] = []
     private var windowVisible = false
     private var diagnosticsByTab: [String: TabDiagnosticBuffer] = [:]
@@ -101,6 +102,15 @@ actor MockBrowserEngine: BrowserEngine {
             totalElementCount: allElements.count,
             diagnosticSummary: diagnosticsByTab[tabId]?.summaryLine()
         )
+    }
+
+    func pointerClick(tabId: String, target: ClickTarget) async throws -> String {
+        clickAttempts += 1
+        if case let .element(ref, epoch) = target {
+            _ = try ledger.validateAction(tabId: tabId, ref: ref, expectedEpoch: epoch)
+        }
+        pointerClicks.append(target)
+        return "Sent pointer events"
     }
 
     func clickXY(tabId: String, x: Double, y: Double) async throws -> String {
@@ -640,6 +650,10 @@ final class McpDispatcherTests: XCTestCase {
             ref.merging(point) { a, _ in a }, stale.merging(point) { a, _ in a },
             point.merging(["ref": .null]) { a, _ in a }, point.merging(["epoch": .int(1)]) { a, _ in a },
             ref.merging(["x": .int(2)]) { a, _ in a }, ["x": .double(.infinity), "y": .int(1)],
+            ref.merging(["pointer": .string("true")]) { a, _ in a },
+            point.merging(["pointer": .null]) { a, _ in a },
+            ["x": .int(2), "pointer": .bool(true)], ["pointer": .bool(true), "epoch": .int(1)],
+            ["ref": .string("@e1"), "epoch": .int(1), "x": .int(3), "y": .int(4), "pointer": .bool(true)],
         ]
         for target in invalid {
             let arguments = target.merging(["tabId": .string(tab.tabId)]) { a, _ in a }
@@ -650,7 +664,8 @@ final class McpDispatcherTests: XCTestCase {
         }
         let schema = try XCTUnwrap(mcpToolDefinitions().first { $0.name == "browser_click" }?.inputSchema)
         XCTAssertEqual(schema["minProperties"], .int(3))
-        XCTAssertEqual(schema["maxProperties"], .int(3))
+        XCTAssertEqual(schema["maxProperties"], .int(4))
+        XCTAssertEqual(schema["properties"]?["pointer"]?["type"], .string("boolean"))
         XCTAssertEqual(schema["dependentRequired"], .object([
             "ref": .array([.string("epoch")]), "epoch": .array([.string("ref")]),
             "x": .array([.string("y")]), "y": .array([.string("x")]),
@@ -664,6 +679,32 @@ final class McpDispatcherTests: XCTestCase {
             let attempts = await engine.clickAttempts
             XCTAssertEqual(attempts, index + 1)
         }
+    }
+
+    func testPointerClickIsExplicitAndNeverFallsBackToAFastClick() async throws {
+        let engine = MockBrowserEngine()
+        let tab = try await engine.openTab(url: "https://example.invalid", profile: nil)
+        let snapshot = try await engine.snapshot(tabId: tab.tabId)
+        let dispatcher = McpDispatcher(engine: engine)
+        var args: [String: JSONValue] = [
+            "tabId": .string(tab.tabId), "ref": .string("@e1"), "epoch": .int(Int64(snapshot.epoch)),
+            "pointer": .bool(false),
+        ]
+        _ = await callTool(dispatcher, id: 1, name: "browser_click", arguments: args)
+        args["pointer"] = .bool(true)
+        _ = await callTool(dispatcher, id: 2, name: "browser_click", arguments: args)
+        args["epoch"] = .int(0)
+        let stale = await callTool(dispatcher, id: 3, name: "browser_click", arguments: args)
+        XCTAssertEqual(stale.isError, true)
+        let point = ClickTarget.point(x: 3, y: 4)
+        _ = await callTool(dispatcher, id: 4, name: "browser_click", arguments: [
+            "tabId": .string(tab.tabId), "x": .int(3), "y": .int(4), "pointer": .bool(true),
+        ])
+        _ = await dispatcher.dispatchDaemonCommand(.pointerClick(tabId: tab.tabId, target: point))
+        let attempts = await engine.clickAttempts
+        let pointers = await engine.pointerClicks
+        XCTAssertEqual(attempts, 5)
+        XCTAssertEqual(pointers, [.element(ref: "@e1", epoch: snapshot.epoch), point, point])
     }
 
     func testTypingRequiresAnUnambiguousSubmitOptionBeforeDispatch() async throws {

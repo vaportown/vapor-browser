@@ -99,6 +99,125 @@ def check_conditional_route(tab):
     assert left == {**ready, "current": "AbortError"}, left
 
 
+def check_pointer_click(tab):
+    """A custom chart needs movement before a click. Every event stays in this hidden page."""
+    def evaluate(expression):
+        reply = rpc({"eval": {"tabId": tab, "expression": expression}})
+        assert reply["ok"], reply
+        return reply["data"]["value"]
+
+    def chart(extra=""):
+        assert evaluate("""(() => {
+          document.body.innerHTML = '<div role="button" id="chart" style="position:fixed;left:10px;top:20px;width:100px;height:60px">Chart</div>';
+          window.seen = [];
+          window.chosen = 0;
+          const chart = document.getElementById('chart');
+          for (const name of ['pointerover','pointerenter','pointermove','mousemove','pointerdown','pointerup','click']) {
+            chart.addEventListener(name, e => seen.push([e.type, e.clientX, e.clientY, e.isTrusted]));
+          }
+          chart.addEventListener('click', () => {
+            if (seen.some(([name]) => name === 'pointermove')) ++chosen;
+          });
+        """ + extra + ";return true;})()")
+        snapshot = rpc({"snapshot": {"tabId": tab}})
+        assert snapshot["ok"], snapshot
+        return {"tabId": tab, "ref": snapshot["data"]["elements"][0]["ref"], "epoch": snapshot["data"]["epoch"]}
+
+    def pointer(target):
+        return rpc({"pointerClick": {"tabId": tab, "target": {"element": {
+            "ref": target["ref"], "epoch": target["epoch"]}}}})
+
+    def names():
+        return json.loads(evaluate("JSON.stringify(seen.map(e => e[0]))"))
+
+    # spec[verify identity.local.not-needed]
+    target = chart()
+    assert evaluate("typeof window.__vaporSnapshotRefs === 'undefined'")
+    assert rpc({"click": target})["ok"]
+    assert evaluate("chosen") == 0 and names() == ["click"]
+    fresh = chart()
+    assert not pointer(target)["ok"] and names() == []
+    result = pointer(fresh)
+    assert result["ok"], result
+    assert names() == ["pointerover", "pointerenter", "pointermove", "mousemove", "pointerdown", "pointerup", "click"]
+    assert evaluate("chosen === 1 && seen.every(e => !e[3]) && seen.at(-1)[1] === 60 && seen.at(-1)[2] === 50")
+
+    nested = chart("chart.innerHTML = '<span style=display:block;height:100%>Point</span>'")
+    assert pointer(nested)["ok"] and names().count("pointerenter") == 1 and evaluate("chosen === 1")
+
+    chart()
+    listing = {"jsonrpc": "2.0", "id": 9, "method": "tools/list"}
+    status, _, raw = request("POST", "/mcp", listing)
+    assert status == 200
+    tools = json.loads(raw)["result"]["tools"]
+    bridge = subprocess.run(
+        [str(binary), "mcp", "--url", base], input=json.dumps(listing) + "\n",
+        env=environment, capture_output=True, text=True, timeout=60, check=True,
+    )
+    assert json.loads(bridge.stdout.strip().splitlines()[-1])["result"]["tools"] == tools
+    clicks = [tool for tool in tools if tool["name"] == "browser_click"]
+    assert len(clicks) == 1 and clicks[0]["inputSchema"]["properties"]["pointer"]["type"] == "boolean"
+    status, _, raw = request("POST", "/mcp", {
+        "jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "browser_click",
+            "arguments": {"tabId": tab, "x": 28, "y": 36, "pointer": True}},
+    })
+    assert status == 200 and not json.loads(raw)["result"].get("isError"), raw
+    assert evaluate("chosen === 1 && seen.at(-1)[1] === 28 && seen.at(-1)[2] === 36")
+    for x, y in [(-1, 30), (30, 1e7)]:
+        failed = rpc({"pointerClick": {"tabId": tab, "target": {"point": {"x": x, "y": y}}}})
+        assert not failed["ok"] and evaluate("chosen === 1")
+
+    # Exercise the CLI on a canvas without snapshot refs or a live mouse.
+    assert evaluate("""(() => {
+      document.body.innerHTML = '<canvas style="position:fixed;inset:0"></canvas>';
+      const canvas = document.querySelector("canvas");
+      window.picks = [];
+      let point;
+      canvas.addEventListener("pointermove", e => { point = [e.clientX, e.clientY]; });
+      canvas.addEventListener("click", () => picks.push(point));
+      return true;
+    })()""")
+    cli = subprocess.run(
+        [str(binary), "click", tab, "--xy", "42", "26", "--pointer", "--url", base],
+        env=environment, capture_output=True, text=True, timeout=15,
+    )
+    assert cli.returncode == 0 and evaluate("JSON.stringify(picks)") == "[[42,26]]", cli
+
+    for change in [
+        "chart.setAttribute('aria-disabled', 'true')",
+        "chart.style.opacity = '0'",
+        "chart.after(chart.cloneNode(true))",
+        "chart.outerHTML = '<input type=password>'",
+        "chart.insertAdjacentHTML('afterend', '<div style=\"position:fixed;inset:0\"></div>')",
+        "chart.replaceWith(chart.cloneNode(true))",
+    ]:
+        target = chart()
+        assert evaluate("(() => {const chart = document.getElementById('chart');" + change + ";return true;})()")
+        assert not pointer(target)["ok"] and names() == [], change
+    for interrupt in [
+        "chart.addEventListener('pointermove', () => chart.replaceWith(chart.cloneNode(true)))",
+        "chart.addEventListener('pointermove', () => chart.style.left = '300px')",
+        "chart.addEventListener('pointermove', () => queueMicrotask(() => chart.remove()))",
+        "chart.addEventListener('pointerdown', e => e.preventDefault())",
+    ]:
+        target = chart(interrupt)
+        failed = pointer(target)
+        assert not failed["ok"] and "click" not in names() and evaluate("chosen === 0"), (failed, names())
+        assert names().count("pointermove") == 1
+
+    for control in ["<input type=password>", "<form><button>Submit</button></form>", "<a href=#><svg></svg></a>"]:
+        assert evaluate("document.body.innerHTML = " + json.dumps(control) + "; true")
+        assert evaluate("""(() => {
+          window.touched = false;
+          const node = document.querySelector('input,button,svg');
+          node.style.cssText = 'position:fixed;left:0;top:0;width:60px;height:60px';
+          node.addEventListener('pointerover', () => window.touched = true);
+          return true;
+        })()""")
+        failed = rpc({"pointerClick": {"tabId": tab, "target": {"point": {"x": 30, "y": 30}}}})
+        assert not failed["ok"] and not evaluate("window.touched"), control
+
+
 def check_hidden_capture(tab):
     """A hidden page can leave animation callbacks pending indefinitely."""
     def evaluate(expression):
@@ -469,6 +588,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert bridged.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         print("PASS: the daemon never writes screenshot paths; the CLI --out and the MCP bridge save locally")
 
+        check_pointer_click(tab)
+        print("PASS: hidden custom controls receive one page-local pointer click and stop on interruption")
         check_hidden_capture(tab)
         print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
         rpc({"closeTab": {"tabId": tab}})

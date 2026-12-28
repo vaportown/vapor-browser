@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.0
+
+- Use `click --pointer` or set `pointer` to `true` over MCP for charts and custom controls that respond to pointer movement. Events stay inside the page. Check the result before taking another action.
+
 ## 0.15.6
 
 - Search large browsing histories faster. When your Mac can match pages by meaning, Vapor Browser looks up nearby matches directly in the index.

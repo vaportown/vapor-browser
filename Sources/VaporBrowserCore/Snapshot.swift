@@ -262,6 +262,9 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
         '[contenteditable="true"]'
       ].join(',');
 
+      // Keep the original node identities in WebKit's isolated world. A cloned
+      // data-vapor-ref must not authorize a pointer click on a replacement.
+      const refs = globalThis.__vaporSnapshotRefs = new WeakMap();
       // Clear stale refs from earlier snapshots.
       document.querySelectorAll('[data-vapor-ref]').forEach((el) => {
         el.removeAttribute('data-vapor-ref');
@@ -390,6 +393,7 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
         totalElementCount += 1;
         if (elements.length >= maxElements) continue;
         const ref = '@e' + totalElementCount;
+        refs.set(el, ref);
         el.setAttribute('data-vapor-ref', ref);
         const value = readValue(el);
         const item = {
@@ -808,6 +812,12 @@ public enum VaporSkillDocument {
     vapor-browser screenshot <tabId> --annotate --out /tmp/page.png
     vapor-browser click <tabId> --xy 420 260
     ```
+
+    ## Click a custom control that needs pointer movement
+
+    Use `vapor-browser click <tabId> <ref> --epoch <N> --pointer` for a visible control that listens for pointer movement. For a canvas, use `--xy <x> <y> --pointer`. Over MCP, set `pointer` to `true` on `browser_click`.
+
+    Check the page first. If a previous click might have worked, stop and verify the result. Take a fresh snapshot or screenshot before another action. The events stay inside the page. Hand sign-in, verification, and controls that require trusted input to the person.
 
     ## Ask which element the person means
 
