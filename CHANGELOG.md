@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.15.6
+
+- Search large browsing histories faster. When your Mac can match pages by meaning, Vapor Browser looks up nearby matches directly in the index.
+
 ## 0.15.5
 
 - Leave out `--submit` to type without sending a form. The CLI rejects `--submit false` and other ambiguous arguments before typing. The MCP tool accepts only a Boolean for `submit`.
