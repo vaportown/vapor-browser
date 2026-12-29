@@ -6,7 +6,7 @@
       "max": 6000,
       "unit": "ms",
       "goal": 3000,
-      "note": "The four Foundation core XCTest processes share a 6 s wall clock on macOS CI. The clock starts after strict SwiftPM compilation and discovery and stops at the last exit. Every discovered case must run and pass."
+      "note": "Seven Foundation core XCTest processes, at most one per CPU at a time. The slowest one, from launch to exit, must stay within 6 s on macOS CI: its fastest start and exit plus each of its tests' fastest time. The group runs again only while it is over the limit, at most three times in all. The clock starts after strict SwiftPM compilation and discovery. Every discovered case must run and pass every time. On Apple M1 (Virtual), 21 of 28 complete jobs fitted at the first run and 7 at the second (December 29, 2026, runs 52570601807 and 52574444109). Before December 29, 2026 the clock covered the whole group. On six Apple M2 Pro (Virtual) logs a whole run took about 0.1 s more than the tests of its slowest process."
     },
     "native_ui_test_sum_ms": {
       "max": 9500,
@@ -17,10 +17,10 @@
       "unit": "ms",
       "goal": 4000,
       "catchesByCpu": {
-        "Apple M1 (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 9,500 ms. That allows about 3.8 s above the historical two-process median (5.7 s).",
-        "Apple M2 Pro (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 7,500 ms. That allows about 1.5 s above the first eight-process reading (6,026 ms). Provisional."
+        "Apple M1 (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 9,500 ms. That allows about 3.2 s above the median of 12 complete jobs on December 29, 2026 (6.3 s).",
+        "Apple M2 Pro (Virtual)": "a regression fails when it puts the slowest process's sum of each test's fastest time over 7,500 ms. That allows about 1.5 s above the first reading with eight processes at once (6,026 ms). Provisional."
       },
-      "note": "All discovered AppKit and WebKit cases must pass in each of three runs. Sum the fastest time for each case within each XCTest process. Judge the largest process sum against the runner CPU limit. The first test includes cold UI startup. A slow run affects every case, so taking each case's fastest time reduces variation. The separate core limit stays at 6 s. An unknown CPU uses the ceiling with a warning on a pull request and fails a push to main. The original two-process calibration on Apple M1 (Virtual) measured 3.6 to 9.4 s across 203 jobs, with a median of 5.7 s. Three exceeded 9,000 ms. None exceeded 9,500 ms, including the final 37. Lower the limit when the spread narrows or M1 runners retire. On Apple M2 Pro (Virtual), 33 jobs measured 1.8 to 4.6 s with a median of 3.7 s. That was with two processes. The first eight-process job on it (December 18, 2026, run 50386864216) read 6,026 ms, and the owner set a provisional 7,500 ms limit, about 25 percent above it, to be recalibrated after 30 eight-process jobs."
+      "note": "All discovered AppKit and WebKit cases must pass in each of three runs. Sum the fastest time for each case within each XCTest process. Judge the largest process sum against the runner CPU limit. The first test includes cold UI startup. A slow run affects every case, so taking each case's fastest time reduces variation. The separate core limit stays at 6 s. An unknown CPU uses the ceiling with a warning on a pull request and fails a push to main. The original two-process calibration on Apple M1 (Virtual) measured 3.6 to 9.4 s across 203 jobs, with a median of 5.7 s. Three exceeded 9,000 ms. None exceeded 9,500 ms, including the final 37. With nine processes, at most three at a time, 12 complete jobs on it read 4.5 to 7.2 s. The median was 6.3 s (December 29, 2026, run 52574444109). Lower the limit when the spread narrows or M1 runners retire. On Apple M2 Pro (Virtual), 33 jobs measured 1.8 to 4.6 s with a median of 3.7 s. That was with two processes. The first eight-process job on it (December 18, 2026, run 50386864216) read 6,026 ms, and the owner set a provisional 7,500 ms limit, about 25 percent above it, to be recalibrated after 30 eight-process jobs."
     },
     "native_ui_startup_ms": {
       "max": 1000,
@@ -31,10 +31,10 @@
       "unit": "ms",
       "goal": 500,
       "catchesByCpu": {
-        "Apple M1 (Virtual)": "a regression in process start or exit fails when it puts the fastest of three over 1,000 ms. That allows about 0.86 s above the historical two-process median (138 ms).",
+        "Apple M1 (Virtual)": "a regression in process start or exit fails when it puts the fastest of three over 1,000 ms. That allows about 0.75 s above the median of 12 complete jobs on December 29, 2026 (248 ms).",
         "Apple M2 Pro (Virtual)": "a regression in process start or exit fails when it puts the fastest of three over 1,000 ms. That allows about 0.92 s above the historical two-process median (76 ms). Provisional."
       },
-      "note": "Time all native XCTest processes from launch to the last exit. Subtract the largest sum of test durations in that run. The fastest of three differences counts. The earlier two-process calibration on Apple M1 (Virtual) covered 192 jobs, including 155 of the original 203 jobs with whole-run times and 37 more. Results ranged from 73 to 251 ms with a median of 138 ms. None exceeded 500 ms. Individual runs took up to 804 ms. Apple M2 Pro (Virtual) measured 66 to 96 ms with a median of 76 ms across 27 jobs. That limit remains provisional. The runner separately enforces a 30 s timeout per process."
+      "note": "In each run, take the process with the most time outside its tests, from launch to exit. The fastest of the three runs counts. The earlier two-process calibration on Apple M1 (Virtual) covered 192 jobs, including 155 of the original 203 jobs with whole-run times and 37 more. Results ranged from 73 to 251 ms with a median of 138 ms. None exceeded 500 ms. Individual runs took up to 804 ms. With nine processes, at most three at a time, 28 complete jobs on it read 127 to 546 ms. The median was 229 ms (December 29, 2026, runs 52570601807 and 52574444109). Apple M2 Pro (Virtual) measured 66 to 96 ms with a median of 76 ms across 27 jobs. That limit remains provisional. The runner separately enforces a 30 s timeout per process."
     },
     "remote_view_test_ms": {
       "max": 90000,

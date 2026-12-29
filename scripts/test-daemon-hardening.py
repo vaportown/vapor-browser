@@ -21,14 +21,10 @@ import time
 import urllib.error
 import urllib.request
 
+from ports import free_port
+
 binary = Path(sys.argv[1]).resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
-
-
-def free_port():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 port = free_port()

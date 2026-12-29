@@ -19,20 +19,15 @@ import time
 import urllib.parse
 import urllib.request
 
+from ports import free_port
+
 binary = Path(sys.argv[1]).resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
 
-
-def pick_free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-site_port = pick_free_port()
-api_port = pick_free_port()
-sso_port = pick_free_port()
-daemon_port = pick_free_port()
+site_port = free_port()
+api_port = free_port()
+sso_port = free_port()
+daemon_port = free_port()
 site_origin = f"http://127.0.0.1:{site_port}"
 api_origin = f"http://127.0.0.1:{api_port}"
 sso_origin = f"http://127.0.0.1:{sso_port}"
