@@ -877,6 +877,7 @@ private struct JSActionResponse: Decodable {
     let error: String?
     let ref: String?
     let tag: String?
+    let submission: BrowserActionResult.Submission?
 }
 
 private final class EngineMonitorHolder: @unchecked Sendable {
@@ -1324,15 +1325,29 @@ public final class WebKitEngine: SessionBrowserEngine {
         let canonicalRef = SnapshotRef.parse(ref) ?? ref
 
         return try await withActiveTab(handle) {
+            try Task.checkCancellation()
             let script = typeRefJS(ref: canonicalRef, text: text, submit: submit)
-            let rawResult = try await handle.webView.evaluateJavaScript(script)
-            try validateJSActionResult(rawResult, action: "type into \(canonicalRef)")
+            let rawResult = try await handle.webView.callAsyncJavaScript(
+                "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
+            )
+            let response = try validateJSActionResult(rawResult, action: "type into \(canonicalRef)")
+            let count = text.count
+            let unit = count == 1 ? "character" : "characters"
+            var message = "Typed \(count) \(unit) into \(canonicalRef) on \(record.tabId) at epoch \(record.epoch)."
+            switch response.submission {
+            case .submitted: message += " The form fired a submit event. Check the page for confirmation."
+            case .handled: message += " The page handled Enter without a submit event."
+            case .blocked: message += " The form blocked submission. Check its fields."
+            case .noForm: message += " Sent Enter. The field has no form."
+            case nil: break
+            }
 
             return BrowserActionResult(
                 tabId: record.tabId,
                 ref: canonicalRef,
                 epoch: record.epoch,
-                message: "Typed \(text.count) chars into \(canonicalRef) on \(record.tabId) at epoch \(record.epoch) (submit=\(submit))"
+                message: message,
+                submission: response.submission
             )
         }
     }
@@ -1906,7 +1921,8 @@ public final class WebKitEngine: SessionBrowserEngine {
         return url
     }
 
-    private func validateJSActionResult(_ rawResult: Any?, action: String) throws {
+    @discardableResult
+    private func validateJSActionResult(_ rawResult: Any?, action: String) throws -> JSActionResponse {
         guard let jsonString = rawResult as? String,
               let decoded = try? JSONDecoder().decode(JSActionResponse.self, from: Data(jsonString.utf8))
         else {
@@ -1915,6 +1931,7 @@ public final class WebKitEngine: SessionBrowserEngine {
         if !decoded.ok {
             throw WebKitEngineError.jsActionFailed(decoded.error ?? "Failed to \(action)")
         }
+        return decoded
     }
 
     private func updateActivationPolicyIfNoWindowsVisible() {

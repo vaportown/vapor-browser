@@ -263,7 +263,7 @@ public func snapshotExtractionJS(selector: String? = nil, maxElements: Int = 150
       ].join(',');
 
       // Keep the original node identities in WebKit's isolated world. A cloned
-      // data-vapor-ref must not authorize a pointer click on a replacement.
+      // data-vapor-ref must not authorize an action on a replacement.
       const refs = globalThis.__vaporSnapshotRefs = new WeakMap();
       // Clear stale refs from earlier snapshots.
       document.querySelectorAll('[data-vapor-ref]').forEach((el) => {
@@ -461,88 +461,134 @@ public func clickRefJS(ref: String) -> String {
     """
 }
 
-/// Generates a safe, injection-proof JavaScript snippet that types `text` into
-/// the element tagged with `data-vapor-ref="<ref>"`, optionally submitting.
+/// Returns a JavaScript promise that resolves after typing and any requested Enter events.
 public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String {
     let refLiteral = jsStringLiteral(ref)
     let textLiteral = jsStringLiteral(text)
     let submitLiteral = submit ? "true" : "false"
     return """
-    (() => {
+    (async () => {
       const ref = \(refLiteral);
       const text = \(textLiteral);
       const shouldSubmit = \(submitLiteral);
-      const all = document.querySelectorAll('[data-vapor-ref]');
-      let target = null;
-      for (const el of all) {
-        if (el.getAttribute('data-vapor-ref') === ref) {
-          target = el;
-          break;
-        }
+      const fail = error => JSON.stringify({ ok: false, error });
+      const refs = globalThis.__vaporSnapshotRefs;
+      const [target, duplicate] = Array.from(document.querySelectorAll('[data-vapor-ref]'))
+        .filter(el => el.getAttribute('data-vapor-ref') === ref);
+      if (!target || duplicate || refs?.get(target) !== ref) {
+        return fail('The snapshot target changed. Take another snapshot.');
       }
-      if (!target) {
-        return JSON.stringify({ ok: false, error: 'Element not found for ref ' + ref });
-      }
-      if (target.disabled || target.getAttribute('aria-disabled') === 'true') {
-        return JSON.stringify({ ok: false, error: 'Element ' + ref + ' is disabled' });
-      }
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'center', inline: 'center' });
-      }
-      if (typeof target.focus === 'function') {
-        target.focus();
-      }
-
       const tag = target.tagName.toLowerCase();
-      if (tag === 'input' || tag === 'textarea') {
-        const proto = tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-        const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
-        if (descriptor && descriptor.set) {
-          descriptor.set.call(target, text);
-        } else {
-          target.value = text;
-        }
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-        target.dispatchEvent(new Event('change', { bubbles: true }));
-      } else if (tag === 'select') {
-        target.value = text;
-        target.dispatchEvent(new Event('change', { bubbles: true }));
-      } else if (target.isContentEditable) {
-        // Insert through the editing command so editors that handle
-        // beforeinput themselves, such as Lexical, keep their own state.
-        const selection = window.getSelection();
-        let inserted = false;
-        try {
-          if (selection) selection.selectAllChildren(target);
-          inserted = text === ''
-            ? document.execCommand('delete', false)
-            : document.execCommand('insertText', false, text);
-        } catch (_) {
-          inserted = false;
-        }
-        if (!inserted) {
-          target.textContent = text;
-          target.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      } else {
-        return JSON.stringify({ ok: false, error: 'Element ' + ref + ' is not editable' });
+      const form = target.form;
+      const type = target.type;
+      const name = target.name;
+      const input = tag === 'input' || tag === 'textarea';
+      const done = submission => JSON.stringify({ ok: true, ref, tag, submitted: submission === 'submitted', submission });
+      const changed = () => fail('The field changed while typing. Check the page before continuing.');
+      const ready = () => globalThis.__vaporSnapshotRefs === refs && target.getAttribute('data-vapor-ref') === ref &&
+        target.isConnected && target.ownerDocument === document && target.form === form &&
+        target.type === type && target.name === name && !target.readOnly &&
+        !target.matches(':disabled,[aria-disabled="true" i],[aria-readonly="true" i]');
+      if (!ready() || (tag === 'input' &&
+          ['button', 'checkbox', 'file', 'hidden', 'image', 'radio', 'reset', 'submit'].includes(type))) {
+        return fail('This control does not accept text. Choose an editable field.');
       }
 
-      if (shouldSubmit) {
-        const enterInit = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
-        target.dispatchEvent(new KeyboardEvent('keydown', enterInit));
-        target.dispatchEvent(new KeyboardEvent('keypress', enterInit));
-        target.dispatchEvent(new KeyboardEvent('keyup', enterInit));
-        if (target.form) {
-          if (typeof target.form.requestSubmit === 'function') {
-            target.form.requestSubmit();
-          } else {
-            target.form.submit();
+      // Let WebKit apply the field's own normalization without clearing the live value.
+      const acceptsText = () => {
+        const probe = target.cloneNode(false);
+        probe.value = text;
+        // A range can clamp or round a number. Parse the request without range constraints.
+        if (type === 'range') {
+          const selected = probe.valueAsNumber;
+          probe.type = 'number';
+          probe.value = text;
+          return selected === probe.valueAsNumber;
+        }
+        // Color inputs can replace invalid text with black. Allow upper-case hex digits.
+        if (type === 'color') return probe.value.toLowerCase() === text.toLowerCase();
+        return text === '' || probe.value !== '';
+      };
+      let choice;
+      if (input) {
+        if (!acceptsText()) return fail('The field rejected the text. Check the required format.');
+      } else if (tag === 'select') {
+        choice = Array.from(target.options).find(option => option.value === text && !option.matches(':disabled'));
+        if (!choice) return fail('No enabled option matches. Use an option value instead of its label.');
+      } else if (!target.isContentEditable) {
+        return fail('Element ' + ref + ' is not editable');
+      }
+
+      // A page can submit while handling focus, a value change, or any part of Enter.
+      let submitted = false;
+      const observe = event => { if (event.target === form) submitted = true; };
+      // A handler can queue another promise from its first callback. Let the whole
+      // microtask queue drain before deciding whether to send the next event.
+      const afterHandlers = () => new Promise(resolve => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => { port1.close(); port2.close(); resolve(); };
+        port2.postMessage(null);
+      });
+      if (shouldSubmit && form) window.addEventListener('submit', observe, true);
+      try {
+        target.scrollIntoView?.({ block: 'center', inline: 'center' });
+        target.focus?.();
+        if (shouldSubmit) await afterHandlers();
+        if (submitted) return fail('The form fired a submit event before typing. Check the page before continuing.');
+        if (!ready()) return changed();
+        if (input) {
+          if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
+          const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, 'value').set.call(target, text);
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (choice) {
+          if (target.options[choice.index] !== choice || choice.value !== text || choice.matches(':disabled')) return changed();
+          target.selectedIndex = choice.index;
+        } else {
+          // Editors such as Lexical handle beforeinput themselves.
+          const selection = window.getSelection();
+          let inserted = false;
+          try {
+            if (selection) selection.selectAllChildren(target);
+            inserted = text === ''
+              ? document.execCommand('delete', false)
+              : document.execCommand('insertText', false, text);
+          } catch (_) {
+            inserted = false;
+          }
+          if (!inserted) {
+            target.textContent = text;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
           }
         }
-      }
+        // Preserve synchronous formatting by input handlers. A later edit belongs to the page.
+        const value = target.value;
+        const intact = () => ready() && target.value === value &&
+          (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
+        if (shouldSubmit && input) await afterHandlers();
+        if (submitted) return done('submitted');
+        if (!intact() || (text && value === '')) return changed();
+        if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!shouldSubmit) return done();
+        await afterHandlers();
+        if (submitted) return done('submitted');
+        if (!intact()) return changed();
 
-      return JSON.stringify({ ok: true, ref, tag, submitted: shouldSubmit });
+        const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+        for (const event of ['keydown', 'keypress', 'keyup']) {
+          const accepted = target.dispatchEvent(new KeyboardEvent(event, enter));
+          await afterHandlers();
+          if (submitted) return done('submitted');
+          if (!accepted) return done('handled');
+          if (!intact()) return changed();
+        }
+        if (!form) return done('none');
+        if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
+        HTMLFormElement.prototype.requestSubmit.call(form);
+        return done(submitted ? 'submitted' : 'blocked');
+      } finally {
+        if (shouldSubmit && form) window.removeEventListener('submit', observe, true);
+      }
     })();
     """
 }

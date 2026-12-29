@@ -805,16 +805,24 @@ public struct BrowserTabInfo: Codable, Equatable, Sendable {
 }
 
 public struct BrowserActionResult: Codable, Equatable, Sendable {
+    /// A submit event says nothing about whether the site accepted the form.
+    public enum Submission: String, Codable, Sendable {
+        case submitted, handled, blocked
+        case noForm = "none"
+    }
+
     public let tabId: String
     public let ref: String
     public let epoch: UInt64
     public let message: String
+    public let submission: Submission?
 
-    public init(tabId: String, ref: String, epoch: UInt64, message: String) {
+    public init(tabId: String, ref: String, epoch: UInt64, message: String, submission: Submission? = nil) {
         self.tabId = tabId
         self.ref = ref
         self.epoch = epoch
         self.message = message
+        self.submission = submission
     }
 }
 
