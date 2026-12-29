@@ -19,6 +19,7 @@ IDENTIFIER = re.compile(r'^[A-Za-z_]\w*\.[A-Za-z_]\w*/[A-Za-z_]\w*$')
 CASE_LINE = re.compile(r"^Test Case ", re.MULTILINE)
 EVENT = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' (started|passed|failed|skipped)\b", re.MULTILINE)
 DURATION = re.compile(r"^Test Case '-\[([\w.]+) (\w+)\]' passed \((\d+\.\d+) seconds\)", re.MULTILINE)
+CORE = 'VaporBrowserCoreTests'
 UI = 'VaporBrowserUITests'
 # The SQLite fault simulation restarts its own store. Its packages are
 # synthetic, so it never needs the bundled catalog used by the other cases.
@@ -26,12 +27,10 @@ FAULT_SIMULATION = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicF
 # Keep the repair and large Reddit projections serial with bulk grading.
 # All three launch time-limited QuickJS workers and the grader fills every
 # available core. The MCP tests use the same process-local catalog for opRepair.
-# The batch worker cases stop, restart and pause a few workers; their pause
-# waits without using the CPU, so it stays out of the long first process.
 REPAIR_PROJECTION = 'VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest'
 CATALOG_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
-    'RedditCapabilityTests', 'McpDispatcherTests', 'EngramBatchWorkerTests',
+    'RedditCapabilityTests', 'McpDispatcherTests',
 )}
 # Setup exercises a full install in each temporary home. The other repairs
 # use synthetic packages and remove their unique temporary stores at teardown.
@@ -45,8 +44,9 @@ HISTORY_CORE = {'VaporBrowserCoreTests.' + suite for suite in (
     'BrowserHistoryTests', 'LinkedInWriteUncertaintyTests', 'PublicSocialCapabilityTests', 'SubstackCapabilityTests', 'SiteCapabilityTests',
 )}
 # Both seeded ledgers run in memory. Leave the trace exporter and validator
-# in the original process.
-LEDGER_CORE = {'VaporBrowserCoreTests.EngramLedgerTests'}
+# in the original process. The batch worker cases stop, restart and pause a few
+# workers. They mostly wait, so keep them off the longer catalog process.
+LEDGER_CORE = {'VaporBrowserCoreTests.' + suite for suite in ('EngramLedgerTests', 'EngramBatchWorkerTests')}
 LEDGER_SIMULATION = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
 # These offscreen fixtures own independent stores and write distinct checkpoint files.
 # New or unrecognized cases stay in the original serial process by default.
@@ -60,8 +60,13 @@ WINDOW_UI = {
     # and three distinct checkpoints. Run them apart from phone cancellation.
     UI + '.PasskeyBridgeTests/testEmbeddedApprovalNamesBothSitesBeforeOfferingAPhoneCodeOrLocalSignIn',
     UI + '.DesktopBrowserWindowTests/testAddressNavigationAndRecovery',
-    # The two public sites share the address fixture's nonpersistent store.
+    # The two public sites share the address fixture's nonpersistent store. Each simulated
+    # Threads page opens its own view in the store for stateless pages.
     UI + '.PublicSocialPageTests/testBundledScriptsProjectSimulatedPublicPagesAndStopAtDialogs',
+    UI + '.ThreadsCapabilityDOMTests/testThreadsFollowChecksTheProfileHeaderAndUnfollowDialog',
+    UI + '.ThreadsCapabilityDOMTests/testThreadsLikeClicksOnlyTheConfirmedPostsControl',
+    UI + '.ThreadsCapabilityDOMTests/testThreadsPostUsesOnlyThePublicHomeComposer',
+    UI + '.ThreadsCapabilityDOMTests/testThreadsReplyFillsAndPostsOnlyInTheConfirmedComposer',
 }
 # Run each Watch sheet in a separate worker. Their approval timers
 # would otherwise delay one another even when the host is idle.
@@ -154,6 +159,9 @@ HANDOFF_UI = {
     UI + '.HandoffSessionTests/testWebAuthnBlockedNoticeSetsStateAndResetsOnNewHandoff',
     UI + '.WorkflowPromptTests/testChooseHowVaporUsesOneTab',
 }
+# The profile windows and the simulated social pages: every case of these suites that
+# no other group names. None of them uses the element pickers' WebKit view.
+WORKSPACE_UI = {UI + '.BrowserWorkspaceTests', UI + '.SocialCapabilityDOMTests'}
 
 VIEW = 'VaporBrowserRemoteViewTests'
 # Remote view classes that open no web view: they run everywhere.
@@ -252,7 +260,7 @@ def bundle_for(active, module, package):
     return bundle
 
 def partition(module, cases):
-    if module == 'VaporBrowserCoreTests':
+    if module == CORE:
         pinned = {FAULT_SIMULATION, LEDGER_SIMULATION, REPAIR_PROJECTION}
         if not pinned.issubset(cases):
             raise ValueError(f'Missing required core cases: {sorted(pinned.difference(cases))}')
@@ -281,7 +289,12 @@ def partition(module, cases):
     missing = assigned.difference(cases)
     if missing:
         raise ValueError(f'Missing independent native cases: {sorted(missing)}')
-    original = [case for case in cases if case not in assigned]
+    rest = [case for case in cases if case not in assigned]
+    workspaces = [case for case in rest if case.partition('/')[0] in WORKSPACE_UI]
+    missing = WORKSPACE_UI - {case.partition('/')[0] for case in workspaces}
+    if missing:
+        raise ValueError(f'Missing workspace suites: {sorted(missing)}')
+    original = [case for case in rest if case not in workspaces]
     # A second process loading the shared WKWebView pays the full cold start.
     # Keep pure clock tests here and require explicit placement for new pages.
     for case in original:
@@ -291,7 +304,9 @@ def partition(module, cases):
             raise ValueError(f'Assign the new page fixture to INDEPENDENT_UI: {case}')
     if not original:
         raise ValueError('Missing original native XCTest cases')
-    return [original] + [[case for case in cases if case in group] for group in groups]
+    # The three longest processes come first, so none of them starts last on a small runner.
+    independent, *others = [[case for case in cases if case in group] for group in groups]
+    return [original, independent, workspaces, *others]
 
 def identities_ok(expected, output):
     events = [(f'{cls}/{method}', state) for cls, method, state in EVENT.findall(output)]
@@ -308,26 +323,32 @@ def execution_ok(expected, output, returncode):
 
 def verified_shards(cases, shards, results):
     return (len(shards) == len(results)
-            and all(execution_ok(shard, output, code) for shard, (output, code) in zip(shards, results))
-            and identities_ok(cases, '\n'.join(output for output, _ in results)))
+            and all(execution_ok(shard, output, code) for shard, (output, code, _) in zip(shards, results))
+            and identities_ok(cases, '\n'.join(output for output, _, _ in results)))
 
 def execute_shards(shards, xctest, bundle, runtime, timeout):
+    """(output, exit code, ms from launch to exit) per process, in the order of the shards.
+
+    At most one process per CPU runs at a time. More of them only slow one another, by an
+    amount that differs from run to run."""
     def execute(cases):
+        started = time.monotonic_ns()
         try:
             result = subprocess.run([xctest, '-XCTest', ','.join(cases), str(bundle)], env=runtime,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=timeout)
-            return result.stdout, result.returncode
+            output, code = result.stdout, result.returncode
         except subprocess.TimeoutExpired as error:
             partial = error.stdout or b''
             if isinstance(partial, bytes):
                 partial = partial.decode(errors='replace')
-            return partial + f'\nXCTest timed out after {timeout} seconds.\n', None
+            output, code = partial + f'\nXCTest timed out after {timeout} seconds.\n', None
         except OSError as error:
-            return f'Could not launch XCTest: {error}\n', None
+            output, code = f'Could not launch XCTest: {error}\n', None
+        return output, code, (time.monotonic_ns() - started) / 1_000_000
 
     if len(shards) == 1:
         return [execute(shards[0])]
-    with ThreadPoolExecutor(max_workers=len(shards)) as pool:
+    with ThreadPoolExecutor(max_workers=min(len(shards), os.cpu_count() or 1)) as pool:
         return list(pool.map(execute, shards))
 
 def qualifies(verified, elapsed, maximum):
@@ -336,12 +357,14 @@ def qualifies(verified, elapsed, maximum):
 # One run of the same native code read 3.8 to 14.9 s on M1 runners, mostly because the whole
 # runner was slow. The native group always runs three times: each test's fastest time is
 # summed per process and the slowest process's sum is judged against native_ui_test_sum_ms.
-# Process start and exit are judged apart, against native_ui_startup_ms: per run, the whole
-# run less that run's slowest-process sum, and the fastest of the three. A test failure in
-# any run fails. The other groups run once: the remote view group's results file describes
-# one run, and three of its 270 s timeouts would outlast the job.
+# Process start and exit are judged apart, against native_ui_startup_ms: per run, the process
+# with the most time outside its tests, and the fastest of the three. The core group is judged
+# by its slowest process from launch to exit: the fastest start and exit of that process plus
+# each of its tests' fastest time. It runs again only while that is over swift_test_ms, three
+# times at most. Processes wait for a CPU before they start, so a whole run's clock is printed
+# but not judged. A test failure in any run fails. The remote view group runs once: its results
+# file describes one run, and three of its 270 s timeouts would outlast the job.
 ATTEMPTS = 3
-RETIMED = {UI}
 SUM_METRIC = 'native_ui_test_sum_ms'
 STARTUP_METRIC = 'native_ui_startup_ms'
 # A native XCTest process still running after this is ended as hung; the run then fails.
@@ -381,9 +404,9 @@ def timing_summary(output):
             'reportedTestSumMs': round(sum(elapsed.values()) * 1000),
             'slowestMs': [(name, round(seconds * 1000)) for name, seconds in slow]}
 
-def per_test_fastest_sum(shards, runs):
+def fastest_sums(shards, runs):
     """runs: per run, per shard, {case: seconds}. For each process, the sum of each of its
-    tests' fastest time across the runs; the slowest process's sum, in ms."""
+    tests' fastest time across the runs, in ms."""
     if not runs:
         raise ValueError('No runs to judge')
     sums = []
@@ -394,8 +417,26 @@ def per_test_fastest_sum(shards, runs):
             if None in times:
                 raise ValueError(f'No duration for {case}')
             total += min(times)
-        sums.append(total)
-    return round(max(sums) * 1000)
+        sums.append(total * 1000)
+    return sums
+
+def per_test_fastest_sum(shards, runs):
+    """The slowest process's sum of each of its tests' fastest time, in ms."""
+    return round(max(fastest_sums(shards, runs)))
+
+def outside_tests(shards, run, walls):
+    """Per process, the ms from its launch to its exit that no test took: its start and exit."""
+    return [wall - total for wall, total in zip(walls, fastest_sums(shards, [run]))]
+
+def startup(shards, runs, walls):
+    """walls: per run, per shard, ms from launch to exit. Per run, the process that took longest
+    to start and exit; the fastest of the runs, in ms."""
+    return round(min(max(outside_tests(shards, run, wall)) for run, wall in zip(runs, walls)))
+
+def launch_to_exit(shards, runs, walls):
+    """The slowest process, in ms: its fastest start and exit plus each of its tests' fastest time."""
+    starts = zip(*(outside_tests(shards, run, wall) for run, wall in zip(runs, walls)))
+    return round(max(total + min(start) for total, start in zip(fastest_sums(shards, runs), starts)))
 
 def cpu_model():
     try:
@@ -524,13 +565,13 @@ def run(package, active, test_list):
         return maximum, refused
 
     for module, cases in groups.items():
-        metric, runs, per_test, ok = GROUPS[module], [], [], False
+        metric, runs, per_test, walls, ok = GROUPS[module], [], [], [], False
         maximum, refused = resolve(metric)
-        summed = module in RETIMED
+        summed = module == UI
         if summed:
             startup_limit, startup_refused = resolve(STARTUP_METRIC)
             refused = refused or startup_refused
-        sum_ms = startup_ms = None
+        sum_ms = startup_ms = core_ms = None
         try:
             bundle = bundle_for(active, module, package)
             runtime = dict(env)
@@ -552,14 +593,14 @@ def run(package, active, test_list):
                 started = time.monotonic_ns()
                 results = execute_shards(shards, xctest, bundle, runtime, timeout=hang)
                 duration = time.monotonic_ns() - started
-                elapsed = (duration + (0 if module == 'VaporBrowserCoreTests' else 999_999)) // 1_000_000
-                for output, _ in results:
+                elapsed = (duration + 999_999) // 1_000_000
+                for output, _, _ in results:
                     print(output, end='')
                 verified = verified_shards(cases, shards, results)
                 record = {'module': module, 'attempt': len(runs) + 1, 'expectedCases': len(cases),
                           'shards': shards, 'executionVerified': verified, 'elapsedMs': elapsed}
-                for number, (output, _) in enumerate(results, start=1):
-                    print(f'{module} process {number}: ' + json.dumps(timing_summary(output)))
+                for number, (output, _, wall) in enumerate(results, start=1):
+                    print(f'{module} process {number}: ' + json.dumps({**timing_summary(output), 'wallMs': round(wall)}))
                 if capture:
                     journeys = json.loads((package/'vlint.journeys.json').read_text())['journeys']
                     images = checkpoints(journeys, capture, before)
@@ -567,27 +608,33 @@ def run(package, active, test_list):
                     if images['missing'] or images['unmapped']:
                         print(f"Native checkpoints disagree with vlint.journeys.json: {images}")
                         verified = False
-                if summed:
-                    per_test.append([durations(output) for output, _ in results])
-                    if verified:
-                        record['startupMs'] = elapsed - per_test_fastest_sum(shards, per_test[-1:])
-                else:
-                    record.update(maximumMs=maximum, ok=qualifies(verified, elapsed, maximum))
+                per_test.append([durations(output) for output, _, _ in results])
+                walls.append([wall for _, _, wall in results])
+                judged = elapsed
+                if summed and verified:
+                    record['startupMs'] = startup(shards, per_test[-1:], walls[-1:])
+                if module == CORE and verified:
+                    # The slowest process across the runs so far. Another run can only lower it.
+                    judged = record['judgedMs'] = launch_to_exit(shards, per_test, walls)
+                if not summed:
+                    record.update(maximumMs=maximum, ok=qualifies(verified, judged, maximum))
                 print(json.dumps(record, sort_keys=True))
                 runs.append((verified, elapsed))
-                return runs[-1]
+                return verified, judged
 
             if summed:
                 retime(run_once, maximum, ATTEMPTS, always=True)
                 # Judged only on three verified runs.
                 if len(runs) == ATTEMPTS and all(verified for verified, _ in runs):
                     sum_ms = per_test_fastest_sum(shards, per_test)
-                    startup_ms = min(elapsed - per_test_fastest_sum(shards, [run])
-                                     for (_, elapsed), run in zip(runs, per_test))
+                    startup_ms = startup(shards, per_test, walls)
                     print(json.dumps({'module': module, SUM_METRIC: sum_ms, STARTUP_METRIC: startup_ms,
                                       'limits': {SUM_METRIC: maximum, STARTUP_METRIC: startup_limit}},
                                      sort_keys=True))
                 ok = sum_ms is not None and sum_ms <= maximum and startup_ms <= startup_limit
+            elif module == CORE:
+                ok, judged = retime(run_once, maximum, ATTEMPTS)
+                core_ms = judged[-1][1]
             else:
                 ok, _ = retime(run_once, maximum, 1)
             ok = ok and not refused
@@ -605,15 +652,22 @@ def run(package, active, test_list):
             judged_startup = f'{startup_ms} ms' if startup_ms is not None else 'none'
             rows.append(f"| `{metric}` (slowest process, each test's fastest) | {judged_sum} | "
                         f"whole runs {readings} | {maximum} ms | {status(sum_ok)} |")
-            rows.append(f"| `{STARTUP_METRIC}` (fastest of: whole run less its test sum) | {judged_startup} | "
+            rows.append(f"| `{STARTUP_METRIC}` (fastest run: longest start and exit of a process) | {judged_startup} | "
                         f"| {startup_limit} ms | {status(startup_ok)} |")
+        elif module == CORE:
+            judged_core = f'{core_ms} ms' if clean and core_ms is not None else 'none'
+            rows.append(f"| `{metric}` (slowest process, launch to exit) | {judged_core} | "
+                        f"whole runs {readings} | {maximum} ms | {status(ok)} |")
         else:
             fastest = f'{min(e for _, e in runs)} ms' if clean else 'none'
             rows.append(f"| `{metric}` | {fastest} | {readings} | {maximum} ms | {status(ok)} |")
     summary = '\n'.join(['### Required XCTest execution budgets', '', cpu, '', *[n + '\n' for n in notes],
-        'The native group runs three times. The slowest process\'s sum of each test\'s fastest time is judged '
-        f'against `{SUM_METRIC}`, and process start and exit (the fastest of: whole run less that run\'s test '
-        f'sum) against `{STARTUP_METRIC}`; a failed run fails the group.', '',
+        f'At most one test process per CPU runs at a time ({os.cpu_count() or 1} here). The core group\'s slowest '
+        f'process, from launch to exit, is judged against `{GROUPS[CORE]}`; the group runs again, up to three '
+        'times in all, while that is over the limit, and each test\'s fastest time counts. The native group '
+        'always runs three times. The slowest process\'s sum of each test\'s fastest time is judged against '
+        f'`{SUM_METRIC}`, and the longest start and exit of a process, in the fastest run, against '
+        f'`{STARTUP_METRIC}`. A failed run fails its group.', '',
         '| Metric | Judged | Readings (ms) | Maximum | Status |', '| :--- | ---: | ---: | ---: | :---: |', *rows, ''])
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):

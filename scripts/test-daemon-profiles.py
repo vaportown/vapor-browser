@@ -9,19 +9,18 @@ import os
 import plistlib
 from pathlib import Path
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
 
+from ports import free_port
+
 binary = Path(sys.argv[1]).resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
 
-with socket.socket() as probe:
-    probe.bind(("127.0.0.1", 0))
-    port = probe.getsockname()[1]
+port = free_port()
 base = f"http://127.0.0.1:{port}"
 
 

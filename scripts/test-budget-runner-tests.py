@@ -101,7 +101,7 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertFalse(runner.judge([(True, 100), (False, 100)], 10000))
         self.assertFalse(runner.judge([], 10000))
 
-    def test_run_judges_three_native_runs_by_each_tests_fastest_sum_and_by_startup(self):
+    def test_run_judges_native_sums_and_startup_and_the_slowest_core_process(self):
         # The timings below assume four independent cases; pin the set so new ones keep them valid.
         independent = sorted(runner.INDEPENDENT_UI)[:4]
         windows = [UI + 'Window']
@@ -110,25 +110,29 @@ class BudgetRunnerTests(unittest.TestCase):
         sessions = [UI + 'Session']
         handoffs = [UI + 'Handoff']
         reviews = [UI + 'Review']
-        ui = independent + windows + history + fixtures + sessions + handoffs + reviews
+        workspaces = ['VaporBrowserUITests.BrowserWorkspaceTests/testA']
+        ui = independent + windows + history + fixtures + sessions + handoffs + reviews + workspaces
         ui.append('VaporBrowserUITests.HandoffLayoutTests/testA')
         view = 'VaporBrowserRemoteViewTests.RemoteViewInputModelTests/testA'
         by_cpu = lambda m1, m2: {'Apple M1 (Virtual)': m1, 'Apple M2 Pro (Virtual)': m2}
         budgets = {'budgets': {'swift_test_ms': {'max': 6000}, 'remote_view_test_ms': {'max': 90000},
                                'native_ui_test_sum_ms': {'max': 9500, 'maxByCpu': by_cpu(9500, 5000)},
                                'native_ui_startup_ms': {'max': 1000, 'maxByCpu': by_cpu(1000, 1000)}}}
-        def scenario(ui_runs, model='Apple M1 (Virtual)', view_runs=((True, 30000),), environ=None, base=None):
-            """ui_runs: (passes, wall ms, each case's seconds) per native run; core passes at once.
-            The independent process holds four cases, so its sum is four times a case's time, and
-            the first process one."""
-            plan = [(True, 2000, 0.1), *ui_runs, *[(ok, ms, 0.1) for ok, ms in view_runs]]
+        def scenario(ui_runs, model='Apple M1 (Virtual)', view_runs=((True, 30000),), environ=None, base=None,
+                     core_runs=((True, 2000, 0.1),)):
+            """ui_runs, core_runs: (passes, wall ms, each case's seconds) per run. Every process
+            spends the same time outside its tests: the wall less the largest sum of case times. The
+            independent process holds four cases, so its sum is four times a case's time."""
+            plan = [*core_runs, *ui_runs, *[(ok, ms, 0.1) for ok, ms in view_runs]]
             clock, calls = [], []
             for _, elapsed, _ in plan:
                 clock += [0, elapsed * 1_000_000 - 999_999]
             def execute(shards, *args, **kwargs):
-                passes, _, seconds = plan[len(calls)]
+                passes, elapsed, seconds = plan[len(calls)]
                 calls.append((shards, kwargs.get('timeout')))
-                return [(self.shard_log(shard, passes, seconds), 0 if passes else 1) for shard in shards]
+                outside = elapsed - max(map(len, shards)) * seconds * 1000
+                return [(self.shard_log(shard, passes, seconds), 0 if passes else 1,
+                         outside + len(shard) * seconds * 1000) for shard in shards]
             with tempfile.TemporaryDirectory() as directory, \
                     patch.object(runner, 'execute_shards', side_effect=execute), \
                     patch.object(runner, 'bundle_for', return_value=Path(directory)), \
@@ -142,27 +146,25 @@ class BudgetRunnerTests(unittest.TestCase):
                     patch.object(runner, 'SESSION_UI', set(sessions)), \
                     patch.object(runner, 'HANDOFF_UI', set(handoffs)), \
                     patch.object(runner, 'PHONE_REVIEW_UI', set(reviews)), \
+                    patch.object(runner, 'WORKSPACE_UI', {'VaporBrowserUITests.BrowserWorkspaceTests'}), \
                     patch.object(runner, 'base_budgets', return_value=base or (None, None)), \
                     patch.dict(runner.os.environ, environ or {}, clear=True), \
                     patch('builtins.print') as printed:
                 package = Path(directory)
                 (package/'budgets.json').write_text(json.dumps(budgets))
-                suites = (runner.LEDGER_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
-                          runner.OPERATION_CORE | runner.HISTORY_CORE)
-                capability = [f'{suite}/testFixture' for suite in suites]
-                (package/'list.txt').write_text('\n'.join([CORE, *capability, runner.FAULT_SIMULATION,
-                                                          runner.LEDGER_SIMULATION, runner.REPAIR_PROJECTION, *ui, view]))
+                (package/'list.txt').write_text('\n'.join([*self.core_cases(), *ui, view]))
                 code = runner.run(package, package, package/'list.txt')
                 self.printed = '\n'.join(str(c.args[0]) for c in printed.call_args_list if c.args)
                 self.timeouts = [timeout for _, timeout in calls]
-                return code, len(calls) - 1 - len(view_runs)
+                self.runs = [shards[0][0].split('.')[0] for shards, _ in calls]
+                return code, self.runs.count(runner.UI)
         fast = (True, 4200, 1.0)  # sum 4,000 ms, startup 200 ms
         # Three runs always, even when the first is under both limits.
         self.assertEqual(scenario([fast] * 3), (0, 3))
         self.assertIn("| `native_ui_test_sum_ms` (slowest process, each test's fastest) | 4000 ms | "
                       "whole runs 4200, 4200, 4200 | 9500 ms | PASS |", self.printed)
-        self.assertIn('| `native_ui_startup_ms` (fastest of: whole run less its test sum) | 200 ms | | 1000 ms | PASS |',
-                      self.printed)
+        self.assertIn('| `native_ui_startup_ms` (fastest run: longest start and exit of a process) | 200 ms | '
+                      '| 1000 ms | PASS |', self.printed)
         # The native hang timeout is 30 s, set explicitly; the other groups keep theirs.
         self.assertEqual(self.timeouts, [30, 30, 30, 30, 270])
         # Each test's fastest time across the runs is summed: 4 x 2.0 s.
@@ -208,6 +210,38 @@ class BudgetRunnerTests(unittest.TestCase):
         # The remote view group runs once, even over its limit.
         self.assertEqual(scenario([fast] * 3, view_runs=((True, 95000),)), (1, 3))
 
+        # Core runs once while its slowest process fits. That process holds five cases here, each
+        # process starts and exits in 200 ms, and the group's own clock is not judged.
+        def core(*runs):
+            code, _ = scenario([fast] * 3, core_runs=runs)
+            return code, self.runs.count(runner.CORE)
+        five = max(map(len, runner.partition(runner.CORE, self.core_cases())))
+        self.assertEqual(five, 5)
+        self.assertEqual(core((True, 5700, 1.1)), (0, 1))
+        self.assertIn('| `swift_test_ms` (slowest process, launch to exit) | 5700 ms | whole runs 5700 | 6000 ms | PASS |',
+                      self.printed)
+        # Over the limit it runs again, and each test's fastest time counts.
+        self.assertEqual(core((True, 6200, 1.2), (True, 5950, 1.15)), (0, 2))
+        self.assertIn('| 5950 ms | whole runs 6200, 5950 | 6000 ms | PASS |', self.printed)
+        # A slower second run cannot raise the reading, and three readings over the limit fail.
+        self.assertEqual(core((True, 6200, 1.2), (True, 7200, 1.4), (True, 6100, 1.18)), (1, 3))
+        self.assertIn('| 6100 ms | whole runs 6200, 7200, 6100 | 6000 ms | FAIL |', self.printed)
+        # The fastest start and exit and the fastest tests can come from different runs.
+        self.assertEqual(core((True, 6400, 1.1), (True, 6200, 1.2)), (0, 2))
+        self.assertIn('| 5700 ms | whole runs 6400, 6200 | 6000 ms | PASS |', self.printed)
+        # A failed run fails at once, also after a slow one, and nothing is shown as judged.
+        self.assertEqual(core((False, 1000, 0.1)), (1, 1))
+        self.assertEqual(core((True, 6200, 1.2), (False, 1000, 0.1)), (1, 2))
+        self.assertIn('| none | whole runs 6200, 1000 (failed) | 6000 ms | FAIL |', self.printed)
+
+    @staticmethod
+    def core_cases():
+        """One case per core suite that has a process of its own, and one that has none."""
+        suites = (runner.LEDGER_CORE | runner.PRIVATE_CORE | runner.CATALOG_CORE |
+                  runner.OPERATION_CORE | runner.HISTORY_CORE)
+        return [CORE, *[f'{suite}/testFixture' for suite in sorted(suites)], runner.FAULT_SIMULATION,
+                runner.LEDGER_SIMULATION, runner.REPAIR_PROJECTION]
+
     def test_per_test_fastest_sum_takes_each_tests_minimum_and_the_slowest_process(self):
         shards = [['A.X/a', 'A.X/b'], ['A.Y/c']]
         runs = [[{'A.X/a': 1.0, 'A.X/b': 3.0}, {'A.Y/c': 5.0}],
@@ -226,6 +260,14 @@ class BudgetRunnerTests(unittest.TestCase):
             runner.per_test_fastest_sum(shards, [[{'A.X/a': 1.0}, {'A.Y/c': 1.0}]])
         with self.assertRaises(ValueError):
             runner.per_test_fastest_sum(shards, [])
+        # From launch to exit: the fastest start and exit of each process, plus its tests' fastest times.
+        walls = [[4500, 5100], [3900, 2300], [2700, 4900]]  # outside its tests: 500, 400, 200 and 100, 300, 900
+        self.assertEqual(runner.outside_tests(shards, runs[0], walls[0]), [500, 100])
+        self.assertEqual(runner.startup(shards, runs, walls), 400)  # the longest per run: 500, 400, 900
+        self.assertEqual(runner.startup(shards, runs[:1], walls[:1]), 500)
+        self.assertEqual(runner.launch_to_exit(shards, runs[:1], walls[:1]), 5100)
+        self.assertEqual(runner.launch_to_exit(shards, runs[:2], walls[:2]), 2900)  # max(0.4 + 1.0 + 1.5, 0.1 + 2.0)
+        self.assertEqual(runner.launch_to_exit(shards, runs, walls), 2200)  # max(0.2 + 0.5 + 1.5, 0.1 + 2.0)
         self.assertEqual(runner.durations("Test Case '-[A.X a]' passed (1.250 seconds).\n"
                                           "Test Case '-[A.X b]' failed (2.000 seconds).\n"), {'A.X/a': 1.25})
 
@@ -352,6 +394,9 @@ class BudgetRunnerTests(unittest.TestCase):
         sessions = sorted(runner.SESSION_UI)
         handoffs = sorted(runner.HANDOFF_UI)
         reviews = sorted(runner.PHONE_REVIEW_UI)
+        # Every case of these suites that no other group names, new ones included.
+        workspaces = [f'{suite}/testFutureCase' for suite in sorted(runner.WORKSPACE_UI)]
+        self.assertEqual(len(workspaces), 2)
         self.assertEqual(len(reviews), 9)
         self.assertIn('VaporBrowserUITests.WorkflowPromptTests/testWriteReviewWaitsForPresenceThenAsksOnWindowShownWithoutFocus', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPhonePasskeyRoundTrip', reviews)
@@ -369,7 +414,8 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testConditionalGetFromHiddenTabWaitsForBothPhoneChoices', fixtures)
         self.assertEqual(len(independent), 15)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testCompletionBeforeRegistrationIsCachedAndHideCannotRewriteDone', handoffs)
-        self.assertEqual(len(windows), 4)
+        self.assertEqual(len(windows), 8)
+        self.assertIn('VaporBrowserUITests.ThreadsCapabilityDOMTests/testThreadsPostUsesOnlyThePublicHomeComposer', windows)
         self.assertIn('VaporBrowserUITests.BrowserWorkspaceTests/testChooseProfileIconFromSidebarWithoutOpeningTheProfile', windows)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testHistoryControlsFollowLocalHandoffAndSheetLifetime', independent)
         self.assertIn('VaporBrowserUITests.HandoffSessionTests/testReturnResolvesEveryWaiterAndKeepsTheActualWindow', handoffs)
@@ -391,13 +437,16 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testOpenSheetClosesWhenThePageGoesAwayAndCancelPausesSaves', reviews)
         self.assertIn('VaporBrowserUITests.PasskeyBridgeTests/testPageCreatesThenSignsInWithAVerifiablePasskey', reviews)
         groups = ['INDEPENDENT_UI', 'WINDOW_UI', 'HISTORY_UI', 'FIXTURE_UI', 'SESSION_UI', 'HANDOFF_UI', 'PHONE_REVIEW_UI']
-        assigned = independent + windows + history + fixtures + sessions + handoffs + reviews
+        assigned = independent + windows + history + fixtures + sessions + handoffs + reviews + workspaces
         for index, name in enumerate(groups):
             for other in groups[:index]:
                 shared = min(getattr(runner, other))
                 with patch.object(runner, name, getattr(runner, name) | {shared}):
                     with self.assertRaisesRegex(ValueError, 'Overlapping'):
                         runner.partition(runner.UI, [original] + assigned)
+        for case in workspaces:
+            with self.assertRaisesRegex(ValueError, 'Missing workspace suites'):
+                runner.partition(runner.UI, [original] + [other for other in assigned if other != case])
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testAddressNavigationAndRecovery', windows)
         self.assertEqual(sum('.DesktopBrowserWindowTests/' in case for case in windows), 1)
         self.assertIn('VaporBrowserUITests.DesktopBrowserWindowTests/testSessionsRequestsAndOmnibar', sessions)
@@ -420,19 +469,21 @@ class BudgetRunnerTests(unittest.TestCase):
         self.assertIn('VaporBrowserUITests.WebFilePickerTests/testUnfocusableParentAndConcurrentRequestsAreDeclined', fixtures)
         self.assertNotIn('VaporBrowserUITests.BrowserElementPickerTests/testSelectionNeedsNativeApprovalAndStaysInOneRequest',
                          independent)
-        cases = [independent[0], original, unknown, *windows, *history, *fixtures, *sessions, *handoffs, *reviews, *independent[1:]]
+        cases = [independent[0], original, unknown, *windows, *history, *fixtures, *sessions, *handoffs, *reviews, *workspaces,
+                 *independent[1:]]
         shards = runner.partition(runner.UI, cases)
-        self.assertEqual(shards, [[original, unknown], independent, windows, history, fixtures, sessions, handoffs, reviews])
-        results = [(self.shard_log(shard, True), 0) for shard in shards]
+        self.assertEqual(shards, [[original, unknown], independent, workspaces, windows, history, fixtures, sessions,
+                                  handoffs, reviews])
+        results = [(self.shard_log(shard, True), 0, 100) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
-        for index, (output, _) in enumerate(results):
+        for index, (output, _, _) in enumerate(results):
             failed = results.copy()
-            failed[index] = (output, 1)
+            failed[index] = (output, 1, 100)
             self.assertFalse(runner.verified_shards(cases, shards, failed))
         with self.assertRaisesRegex(ValueError, 'Missing original native'):
             runner.partition(runner.UI, assigned)
-        for required in assigned:
+        for required in set(assigned) - set(workspaces):
             with self.subTest(missing=required), self.assertRaisesRegex(ValueError, 'Missing independent native'):
                 runner.partition(runner.UI, [case for case in cases if case != required])
 
@@ -452,7 +503,7 @@ class BudgetRunnerTests(unittest.TestCase):
     def test_isolated_capability_fixtures_run_once_beside_the_rest_of_core(self):
         catalog = [f'VaporBrowserCoreTests.{suite}/testCatalog' for suite in (
             'BuiltInCapabilitiesTests', 'ProviderFixtureCoverageTests',
-            'RedditCapabilityTests', 'McpDispatcherTests', 'EngramBatchWorkerTests',
+            'RedditCapabilityTests', 'McpDispatcherTests',
         )]
         catalog.append('VaporBrowserCoreTests.CapabilityRepairTests/testRepairChangesTheProjectionAndKeepsTheBundledRequest')
         suites = ['SiteCapabilityTests']
@@ -468,22 +519,23 @@ class BudgetRunnerTests(unittest.TestCase):
         )]
         simulation = 'VaporBrowserCoreTests.SimulationTests/testDeterministicSimulation100SeedsBy150Steps'
         fault = 'VaporBrowserCoreTests.SiteCapabilityTests/testDeterministicFaultSimulationPreservesAllCapabilityInvariants'
-        ledger = 'VaporBrowserCoreTests.EngramLedgerTests/testOneHundredDeterministicWriteHistories'
+        ledger = ['VaporBrowserCoreTests.EngramLedgerTests/testOneHundredDeterministicWriteHistories',
+                  'VaporBrowserCoreTests.EngramBatchWorkerTests/testStopsAWorker']
         trace = 'VaporBrowserCoreTests.SimulationTests/testSimulationDeterminismAndTraceExport'
-        assigned = [*capability, fault, *setup, simulation, *catalog, *operations, *history, ledger]
+        assigned = [*capability, fault, *setup, simulation, *catalog, *operations, *history, *ledger]
         cases = [CORE, *assigned, trace, other]
         shards = runner.partition('VaporBrowserCoreTests', cases)
         self.assertEqual(shards, [[CORE, trace, other], [fault], setup, catalog, operations,
-                                  [*capability, *history], [ledger, simulation]])
+                                  [*capability, *history], [*ledger, simulation]])
         self.assertCountEqual(cases, sum(shards, []))
-        results = [(self.shard_log(shard, True), 0) for shard in shards]
+        results = [(self.shard_log(shard, True), 0, 100) for shard in shards]
         self.assertTrue(runner.verified_shards(cases, shards, results))
         self.assertFalse(runner.verified_shards(cases, shards, results[:-1]))
-        for index, (output, _) in enumerate(results):
+        for index, (output, _, _) in enumerate(results):
             failed = results.copy()
-            failed[index] = (output, 1)
+            failed[index] = (output, 1, 100)
             self.assertFalse(runner.verified_shards(cases, shards, failed), index)
-            failed[index] = (self.shard_log(shards[index][1:], True), 0)
+            failed[index] = (self.shard_log(shards[index][1:], True), 0, 100)
             self.assertFalse(runner.verified_shards(cases, shards, failed), index)
         for mandatory in assigned:
             with self.assertRaises(ValueError, msg=mandatory):
@@ -508,29 +560,49 @@ class BudgetRunnerTests(unittest.TestCase):
 
     def test_each_shard_and_combined_identities_must_match(self):
         expected, shards = [CORE, UI], [[CORE], [UI]]
-        first, second = (log(CORE), 0), (log(UI), 0)
+        first, second = (log(CORE), 0, 100), (log(UI), 0, 100)
         self.assertTrue(runner.verified_shards(expected, shards, [first, second]))
         # Swapped outputs can look complete when concatenated. A mistaken partition can
         # also pass both subprocesses while skipping or duplicating a discovered case.
         self.assertFalse(runner.verified_shards(expected, shards, [second, first]))
         self.assertFalse(runner.verified_shards(expected, [[CORE], [CORE]], [first, first]))
         self.assertFalse(runner.verified_shards(expected, [[CORE]], [first]))
-        for results in ([first], [first, (log(UI), 2)], [first, (log(UI, 'failed'), 0)],
-                        [first, (log(UI, 'skipped'), 0)], [first, (log(UI) + log(UI), 0)],
-                        [first, (log(UI) + "Test Case 'unsupported(parameter:)' passed.\n", 0)]):
+        for results in ([first], [first, (log(UI), 2, 100)], [first, (log(UI, 'failed'), 0, 100)],
+                        [first, (log(UI, 'skipped'), 0, 100)], [first, (log(UI) + log(UI), 0, 100)],
+                        [first, (log(UI) + "Test Case 'unsupported(parameter:)' passed.\n", 0, 100)]):
             self.assertFalse(runner.verified_shards(expected, shards, results))
 
-    def test_independent_processes_are_dispatched_concurrently(self):
-        rendezvous = threading.Barrier(4, timeout=3)
+    def test_one_process_per_cpu_runs_at_a_time_and_results_keep_their_order(self):
+        cases = [UI + str(number) for number in range(6)]
+        shards = [[case] for case in cases]
+        # Three meet at the barrier each time, so exactly three CPUs' worth run together.
+        rendezvous, lock = threading.Barrier(3, timeout=3), threading.Lock()
+        running, most = 0, 0
         def run(argv, **kwargs):
-            rendezvous.wait()
+            nonlocal running, most
             self.assertEqual(argv[:2], ['xctest', '-XCTest'])
+            with lock:
+                running += 1
+                most = max(most, running)
+            rendezvous.wait()
+            with lock:
+                running -= 1
             return subprocess.CompletedProcess(argv, 0, log(argv[2]))
-        with patch.object(runner.subprocess, 'run', side_effect=run):
-            cases = [UI, UI + 'Picker', UI + 'Window', UI + 'History']
-            shards = [[case] for case in cases]
+        with patch.object(runner.os, 'cpu_count', return_value=3), \
+                patch.object(runner.subprocess, 'run', side_effect=run):
             results = runner.execute_shards(shards, 'xctest', 'bundle', {}, timeout=30)
+        self.assertEqual(most, 3)
+        self.assertEqual([output for output, _, _ in results], [log(case) for case in cases])
         self.assertTrue(runner.verified_shards(cases, shards, results))
+
+    def test_each_process_is_timed_from_its_own_launch_to_its_exit(self):
+        clock = iter([0, 250_000_000, 1_000_000_000, 1_400_000_000])
+        with patch.object(runner.os, 'cpu_count', return_value=None), \
+                patch.object(runner.time, 'monotonic_ns', side_effect=lambda: next(clock)), \
+                patch.object(runner.subprocess, 'run',
+                             side_effect=lambda argv, **_: subprocess.CompletedProcess(argv, 0, log(argv[2]))):
+            results = runner.execute_shards([[CORE], [UI]], 'xctest', 'bundle', {}, timeout=30)
+        self.assertEqual([wall for _, _, wall in results], [250, 400])
 
     def test_timeout_or_launch_error_fails_even_after_complete_output(self):
         for error in (subprocess.TimeoutExpired(['xctest'], 30, output=log(CORE).encode()),

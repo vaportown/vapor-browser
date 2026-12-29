@@ -2,11 +2,15 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.16.2
+## 0.16.3
 
 - `type --submit` and `browser_type` skip the fallback when the page cancels Enter or fires a submit event during typing. Check the page for confirmation after a submit event.
 - Rejected numbers, ranges, colors, and option values leave the previous value in place. If the page replaces the field, take another snapshot before typing.
 - An unnamed field can handle Enter. Vapor Browser skips the automatic submission that would omit its value.
+
+## 0.16.2
+
+- Site operations fail less often with “The transform exceeded its resource budget” when your Mac is busy. The limit of 200 ms, or 500 ms for an input over 256 KB, counts the processor time a transform uses. A transform still stops after two seconds.
 
 ## 0.16.1
 

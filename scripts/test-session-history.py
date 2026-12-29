@@ -11,7 +11,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -20,6 +19,8 @@ import threading
 import time
 import urllib.request
 import uuid
+
+from ports import free_port
 
 
 navigate_picker = threading.Event()
@@ -66,9 +67,7 @@ def eventually(operation, ready):
 
 @contextmanager
 def daemon(env, *options):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+    port = free_port()
     base = f"http://127.0.0.1:{port}"
     process = subprocess.Popen([binary, "serve", "--listen", f"127.0.0.1:{port}", *options], env=env)
     try:
