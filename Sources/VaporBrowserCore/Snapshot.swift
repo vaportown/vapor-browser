@@ -495,13 +495,23 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       }
 
       // Let WebKit apply the field's own normalization without clearing the live value.
+      const acceptsText = () => {
+        const probe = target.cloneNode(false);
+        probe.value = text;
+        // A range can clamp or round a number. Parse the request without range constraints.
+        if (type === 'range') {
+          const selected = probe.valueAsNumber;
+          probe.type = 'number';
+          probe.value = text;
+          return selected === probe.valueAsNumber;
+        }
+        // Color inputs can replace invalid text with black. Allow upper-case hex digits.
+        if (type === 'color') return probe.value.toLowerCase() === text.toLowerCase();
+        return text === '' || probe.value !== '';
+      };
       let choice;
       if (input) {
-        if (text !== '') {
-          const probe = target.cloneNode(false);
-          probe.value = text;
-          if (probe.value === '') return fail('The field rejected the text. Check the required format.');
-        }
+        if (!acceptsText()) return fail('The field rejected the text. Check the required format.');
       } else if (tag === 'select') {
         choice = Array.from(target.options).find(option => option.value === text && !option.matches(':disabled'));
         if (!choice) return fail('No enabled option matches. Use an option value instead of its label.');
@@ -527,6 +537,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (submitted) return fail('The form fired a submit event before typing. Check the page before continuing.');
         if (!ready()) return changed();
         if (input) {
+          if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
           const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
           Object.getOwnPropertyDescriptor(proto, 'value').set.call(target, text);
           target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -572,6 +583,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           if (!intact()) return changed();
         }
         if (!form) return done('none');
+        if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         HTMLFormElement.prototype.requestSubmit.call(form);
         return done(submitted ? 'submitted' : 'blocked');
       } finally {

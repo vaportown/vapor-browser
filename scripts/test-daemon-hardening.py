@@ -174,9 +174,13 @@ def check_type_submit(tab):
     assert not reply["ok"] and sent() == ["before"] and evaluate("!edits.length && !keys.length"), reply
 
     number = '<input type="number" name="q" value="12">'
+    slider = '<input type="range" name="q" min="0" max="10" value="2">'
+    color = '<input type="color" name="q" value="#123456">'
     select = '<select name="q"><option value="L">London</option><option value="T">Tokyo</option></select>'
     for control, text, original in [
         (number, "1,000", "12"), (number.replace("input", "input required"), "1,000", "12"),
+        (slider, "bad", "2"), (slider, "11", "2"), (slider, "-1", "2"), (slider, "", "2"),
+        (color, "invalid", "#123456"), (color, "", "#123456"),
         (select, "Tokyo", "L"), (select.replace('value="T"', 'value="T" disabled'), "T", "L"),
         ('<input type="checkbox" name="q" value="old">', "sample", "old"),
         ('<input type="radio" name="q" value="old">', "sample", "old"),
@@ -190,9 +194,27 @@ def check_type_submit(tab):
 
     for control, text in [
         (number, "1000"), (select, "T"), (number, ""), ('<textarea name="q"></textarea>', "a\nb"),
+        (slider, "0"), (color, "#000000"),
     ]:
         reply = type_into(install(control), text)
         assert sent() == [text] and reply["data"]["submission"] == "submitted", (control, reply)
+
+    # Equivalent numeric and color spellings must survive native normalization.
+    reply = type_into(install(slider.replace("min", 'step="0.1" min')), "2.50")
+    assert reply["ok"] and list(map(float, sent())) == [2.5], reply
+    reply = type_into(install(color), "#ABCDEF")
+    assert reply["ok"] and sent() == ["#abcdef"], reply
+    reply = type_into(install(slider, "field.onfocus = () => { field.max = '3'; }"), "4")
+    assert not reply["ok"] and not sent() and evaluate("field.value === '2' && !edits.length && !keys.length"), reply
+
+    # A page can handle Enter itself even if a native submission would omit this field.
+    unnamed = '<input value="old">'
+    reply = type_into(install(unnamed))
+    assert not reply["ok"] and not sent() and evaluate("keys.includes('Enter')"), reply
+    reply = type_into(install(unnamed, "field.onkeydown = e => e.preventDefault()"))
+    assert not sent() and reply["data"]["submission"] == "handled", reply
+    reply = type_into(install(unnamed, on_enter))
+    assert sent() == [None] and reply["data"]["submission"] == "submitted", reply
 
     reply = type_into(install(handler=on_enter), submit=False)
     assert reply["ok"] and "submission" not in reply["data"], reply

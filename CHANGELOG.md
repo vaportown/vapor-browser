@@ -5,7 +5,8 @@ All notable changes to Vapor Browser are documented in this file.
 ## 0.16.2
 
 - `type --submit` and `browser_type` skip the fallback when the page cancels Enter or fires a submit event during typing. Check the page for confirmation after a submit event.
-- Rejected numbers and unknown option values leave the previous value in place. If the page replaces the field, take another snapshot before typing.
+- Rejected numbers, ranges, colors, and option values leave the previous value in place. If the page replaces the field, take another snapshot before typing.
+- An unnamed field can handle Enter. Vapor Browser skips the automatic submission that would omit its value.
 
 ## 0.16.1
 
