@@ -99,6 +99,149 @@ def check_conditional_route(tab):
     assert left == {**ready, "current": "AbortError"}, left
 
 
+# spec[verify identity.local.not-needed]
+def check_type_submit(tab):
+    """Observe form data in the hidden tab. Cancel every submit before it can navigate."""
+    def evaluate(expression):
+        reply = rpc({"eval": {"tabId": tab, "expression": expression}})
+        assert reply["ok"], reply
+        return reply["data"]["value"]
+
+    def install(control='<input name="q">', handler="", *, in_form=True):
+        html = f"<form>{control}</form>" if in_form else control
+        assert evaluate("""(() => {
+          document.body.innerHTML = """ + json.dumps(html) + """;
+          const field = window.field = document.querySelector('input,select,textarea');
+          const form = field.form;
+          window.sends = [];
+          window.edits = [];
+          window.keys = [];
+          if (form) form.addEventListener('submit', event => {
+            event.preventDefault();
+            sends.push(new FormData(form).get('q'));
+          });
+          for (const name of ['input', 'change']) field.addEventListener(name, () => edits.push(name));
+          for (const name of ['keydown', 'keypress', 'keyup']) field.addEventListener(name, e => keys.push(e.key));
+        """ + handler + ";return true;})()")
+        snapshot = rpc({"snapshot": {"tabId": tab}})
+        assert snapshot["ok"], snapshot
+        data = snapshot["data"]
+        return {"tabId": tab, "ref": data["elements"][0]["ref"], "epoch": data["epoch"]}
+
+    def sent():
+        return json.loads(evaluate("JSON.stringify(sends)"))
+
+    def type_into(target, text="sample", submit=True):
+        return rpc({"type": {**target, "text": text, "submit": submit}})
+
+    # Both public callers must report the observed outcome, including a canceled Enter.
+    on_enter = "field.onkeydown = e => { e.preventDefault(); form.requestSubmit(); }"
+    target = install(handler=on_enter)
+    cli = subprocess.run(
+        [str(binary), "type", tab, target["ref"], "sample", "--epoch", str(target["epoch"]), "--submit", "--url", base],
+        env=environment, capture_output=True, text=True, timeout=15, check=True,
+    )
+    assert sent() == ["sample"], cli.stdout
+    assert json.loads(cli.stdout)["submission"] == "submitted", cli.stdout
+
+    target = install(handler="field.onkeydown = e => e.preventDefault()")
+    status, _, raw = request("POST", "/mcp", {
+        "jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {
+            "name": "browser_type", "arguments": {**target, "text": "sample", "submit": True}},
+    })
+    assert status == 200 and sent() == [], raw
+    result = json.loads(raw)["result"]
+    assert not result.get("isError") and "handled" in result["content"][0]["text"], result
+
+    for handler in [
+        "",
+        "field.onkeydown = () => form.requestSubmit()",
+        "field.onkeypress = e => { e.preventDefault(); form.requestSubmit(); }",
+        "field.onkeyup = () => queueMicrotask(() => form.requestSubmit())",
+        "field.onkeyup = () => queueMicrotask(() => queueMicrotask(() => form.requestSubmit()))",
+        "field.oninput = () => form.requestSubmit()",
+        "field.oninput = () => queueMicrotask(() => form.requestSubmit()); field.onchange = () => form.requestSubmit()",
+        "field.onchange = () => form.requestSubmit()",
+    ]:
+        reply = type_into(install(handler=handler))
+        assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", (handler, reply)
+
+    # The page can submit its old value on focus. Never claim to have typed in that case.
+    reply = type_into(install('<input name="q" value="before">', """
+      field.onfocus = () => queueMicrotask(() => form.requestSubmit());
+      field.oninput = () => form.requestSubmit();
+    """))
+    assert not reply["ok"] and sent() == ["before"] and evaluate("!edits.length && !keys.length"), reply
+
+    number = '<input type="number" name="q" value="12">'
+    select = '<select name="q"><option value="L">London</option><option value="T">Tokyo</option></select>'
+    for control, text, original in [
+        (number, "1,000", "12"), (number.replace("input", "input required"), "1,000", "12"),
+        (select, "Tokyo", "L"), (select.replace('value="T"', 'value="T" disabled'), "T", "L"),
+        ('<input type="checkbox" name="q" value="old">', "sample", "old"),
+        ('<input type="radio" name="q" value="old">', "sample", "old"),
+        ('<input type="submit" name="q" value="old">', "sample", "old"),
+        ('<input readonly name="q" value="old">', "sample", "old"),
+    ]:
+        for submit in (False, True):
+            reply = type_into(install(control), text, submit)
+            state = json.loads(evaluate("JSON.stringify([field.value, edits, keys, sends])"))
+            assert not reply["ok"] and state == [original, [], [], []], (control, reply, state)
+
+    for control, text in [
+        (number, "1000"), (select, "T"), (number, ""), ('<textarea name="q"></textarea>', "a\nb"),
+    ]:
+        reply = type_into(install(control), text)
+        assert sent() == [text] and reply["data"]["submission"] == "submitted", (control, reply)
+
+    reply = type_into(install(handler=on_enter), submit=False)
+    assert reply["ok"] and "submission" not in reply["data"], reply
+    assert evaluate("field.value === 'sample' && !keys.length && !sends.length")
+    reply = type_into(install(handler="field.onkeypress = e => e.preventDefault()"))
+    assert sent() == [] and reply["data"]["submission"] == "handled", reply
+    reply = type_into(install('<input type="email" name="q">'), "abc")
+    assert sent() == [] and reply["data"]["submission"] == "blocked", reply
+    reply = type_into(install(in_form=False))
+    assert evaluate("keys.includes('Enter')") and reply["data"]["submission"] == "none", reply
+
+    # A rerender can copy the ref to a different field between snapshot and type.
+    for replace in [
+        "field.replaceWith(field.cloneNode(true))",
+        "field.form.appendChild(field.cloneNode(true))",
+        """document.body.innerHTML = document.body.innerHTML;
+           document.querySelector('form').onsubmit = e => { e.preventDefault(); sends.push('replacement'); }""",
+    ]:
+        target = install('<input name="q" value="old">')
+        assert evaluate(replace + "; true")
+        reply = type_into(target)
+        assert not reply["ok"] and sent() == [] and evaluate("document.querySelector('input').value === 'old'"), reply
+
+    # An edit or replacement during the action must not authorize a different submission.
+    for handler in [
+        "field.oninput = () => { field.value = ''; }",
+        "field.oninput = () => field.remove()",
+        "field.onchange = () => queueMicrotask(() => field.replaceWith(field.cloneNode(true)))",
+        "field.onchange = () => { field.value = 'later edit'; }",
+        "field.onchange = () => queueMicrotask(() => { field.value = 'later edit'; })",
+        "field.onkeyup = () => queueMicrotask(() => queueMicrotask(() => { field.value = 'later edit'; }))",
+        "field.onkeydown = () => { field.value = 'later edit'; }",
+    ]:
+        reply = type_into(install(handler=handler))
+        assert not reply["ok"] and sent() == [], (handler, reply)
+    assert evaluate("field.value === 'later edit'")
+    reply = type_into(install(handler="field.oninput = () => { field.value = field.value.toUpperCase(); }"))
+    assert reply["ok"] and sent() == ["SAMPLE"], reply
+
+    # A new document can reuse the same ref. The previous snapshot cannot authorize the new field.
+    stale = install()
+    moved = rpc({"navigate": {"tabId": tab, "url": "data:text/html,<title>Replacement</title><body></body>"}})
+    assert moved["ok"], moved
+    current = install('<input name="q" value="old">')
+    assert current["ref"] == stale["ref"] and current["epoch"] != stale["epoch"]
+    reply = type_into(stale)
+    assert not reply["ok"] and sent() == [] and evaluate("field.value === 'old' && !edits.length && !keys.length"), reply
+
+
 def check_pointer_click(tab):
     """A custom chart needs movement before a click. Every event stays in this hidden page."""
     def evaluate(expression):
@@ -601,6 +744,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert bridged.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         print("PASS: the daemon never writes screenshot paths; the CLI --out and the MCP bridge save locally")
 
+        check_type_submit(tab)
+        print("PASS: typing preserves rejected values and respects page handling of Enter")
         check_pointer_click(tab)
         print("PASS: hidden custom controls receive one page-local pointer click and stop on interruption")
         check_hidden_capture(tab)
