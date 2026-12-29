@@ -25,15 +25,18 @@
 
 enum { OK, BAD_MODULE, MISSING_TRANSFORM, BAD_RESULT, LIMIT, BAD_INPUT };
 
-static uint64_t now_millis(void) {
+/* The VM budget counts this process's own processor time. On a busy Mac a module can wait
+ * for a processor longer than it runs, and that wait says nothing about the module. The
+ * kernel timer below bounds the wall clock. */
+static uint64_t cpu_millis(void) {
     struct timespec t;
-    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return UINT64_MAX;
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) != 0) return UINT64_MAX;
     return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
 }
 
 static int interrupt(JSContext *ctx, void *deadline) {
     (void)ctx;
-    return now_millis() >= *(uint64_t *)deadline;
+    return cpu_millis() >= *(uint64_t *)deadline;
 }
 
 /* Avoid JSON.stringify's lossy conversions (undefined, accessors, NaN, holes,
@@ -114,7 +117,7 @@ static int execute(JSContext *ctx, const char *source, size_t source_len,
     size_t n = 0;
     const char *bytes = JS_ToCStringLen(ctx, &n, output);
     if (bytes) {
-        if (n <= JSON_LIMIT && now_millis() < deadline && (*out = malloc(n ? n : 1))) {
+        if (n <= JSON_LIMIT && cpu_millis() < deadline && (*out = malloc(n ? n : 1))) {
             memcpy(*out, bytes, n);
             *out_len = n;
             status = OK;
@@ -130,7 +133,7 @@ done:
     JS_FreeValue(ctx, compiled);
     JS_FreeValue(ctx, input);
     JS_FreeValue(ctx, encode);
-    return now_millis() >= deadline ? LIMIT : status;
+    return cpu_millis() >= deadline ? LIMIT : status;
 }
 
 #define REQUEST_SECONDS 2
@@ -152,7 +155,7 @@ static int evaluate(const char *source, size_t source_len, const char *json, siz
     JS_SetMaxStackSize(rt, 512 * 1024);
     JS_SetCanBlock(rt, false);
     uint64_t budget_ms = json_len > JSON_LIMIT ? VM_MILLIS_LARGE : VM_MILLIS;
-    uint64_t deadline = now_millis() + budget_ms;
+    uint64_t deadline = cpu_millis() + budget_ms;
     JS_SetInterruptHandler(rt, interrupt, &deadline);
     JSContext *ctx = JS_NewContextRaw(rt);
     int status = ctx ? execute(ctx, source, source_len, json, json_len, deadline, out, out_len) : LIMIT;

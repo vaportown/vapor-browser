@@ -70,8 +70,9 @@ jobs:
     name: macOS (Swift build & test)
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    # Apple M2 Pro (Virtual): the three-core M1 runner cannot hold the native budget (AGENTS.md).
-    runs-on: macos-latest-xlarge # cost-lint: native-surface
+    # The standard runner (Apple M1, three cores) is free for public repositories. Larger ones are
+    # billed. The test budgets hold on it with one test process per core (AGENTS.md).
+    runs-on: macos-latest # cost-lint: native-surface
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -156,7 +157,7 @@ jobs:
               (["python3", "-u", "scripts/test-daemon-profiles.py", binary], 120),
               (["python3", "-u", "scripts/test-daemon-hardening.py", binary], 300),
               (["python3", "-u", "scripts/test-session-history.py", binary], 240),
-              (["python3", "-u", "scripts/test-site-capabilities.py", binary], 180),
+              (["python3", "-u", "scripts/test-site-capabilities.py", binary], 300),
           ]
 
           def run_suite(entry):

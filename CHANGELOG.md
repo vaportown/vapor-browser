@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.2
+
+- Site operations fail less often with “The transform exceeded its resource budget” when your Mac is busy. The limit of 200 ms, or 500 ms for an input over 256 KB, counts the processor time a transform uses. A transform still stops after two seconds.
+
 ## 0.16.1
 
 - Resume a paused workflow in the original tab. If you switch tabs or reload the page, Vapor Browser asks before ending the run. Starting again requires separate confirmation.
