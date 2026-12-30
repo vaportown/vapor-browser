@@ -569,6 +569,26 @@ final class TabHandle {
         )
         userContentController.addUserScript(diagScript)
 
+        // A page's first capture listener can hide a submit from listeners added at typing time.
+        // Install before page scripts, in the same isolated world as typeRefJS.
+        userContentController.addUserScript(WKUserScript(
+            source: """
+            (() => {
+              const guards = globalThis.__vaporFormGuards = new Set();
+              const check = event => {
+                if (event.type === 'submit' || event.isTrusted) {
+                  for (const guard of guards) guard(event);
+                }
+              };
+              window.addEventListener('submit', check, true);
+              window.addEventListener('formdata', check, true);
+            })();
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true,
+            in: .defaultClient
+        ))
+
         let diagHandler = TabDiagnosticsMessageHandler()
         userContentController.add(diagHandler, name: TabDiagnosticsMessageHandler.handlerName)
         let tapAttachment = Self.makeNetworkTap?(userContentController)

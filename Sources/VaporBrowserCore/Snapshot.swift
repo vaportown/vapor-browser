@@ -499,16 +499,31 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         return fail('This control does not accept text. Choose an editable field.');
       }
 
+      // Keep the exact digits WebKit would send. Converting both values to
+      // doubles can equate different numbers, including adjacent large integers.
+      const decimal = value => {
+        if (!value) return '';
+        const [mantissa, exponent = '0'] = value.toLowerCase().split('e');
+        const [whole, fraction = ''] = mantissa.split('.');
+        const digits = (whole + fraction).replace(/^-?0*/, '');
+        if (!digits) return '0';
+        let end = digits.length;
+        while (digits[end - 1] === '0') end--;
+        const place = Number(exponent) + (digits.length - fraction.length);
+        if (!Number.isSafeInteger(Number(exponent)) || !Number.isSafeInteger(place)) return value;
+        return (value.startsWith('-') ? '-' : '') + digits.slice(0, end) + ':' + place;
+      };
+
       // Let WebKit apply the field's own normalization without clearing the live value.
       const acceptsText = () => {
         const probe = target.cloneNode(false);
         probe.value = text;
         // A range can clamp or round a number. Parse the request without range constraints.
         if (type === 'range') {
-          const selected = probe.valueAsNumber;
+          const selected = probe.value;
           probe.type = 'number';
           probe.value = text;
-          return selected === probe.valueAsNumber;
+          return probe.value !== '' && decimal(selected) === decimal(probe.value);
         }
         // Color inputs can replace invalid text with black. Allow upper-case hex digits.
         if (type === 'color') return probe.value.toLowerCase() === text.toLowerCase();
@@ -566,24 +581,36 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       let otherForm = false;
       let invalid = false;
       let unsafeActivation;
+      // Count events before page handlers run. An event that never reaches the
+      // typing listener can mean the page already sent the data. Never replay it.
+      const guards = globalThis.__vaporFormGuards;
+      let unseen = 0;
+      const beforePage = event => {
+        // A click handler can stop propagation before Browser can defer activation.
+        if (event.type === 'submit' && unsafeActivation?.(event)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return false;
+        }
+        unseen++;
+        return true;
+      };
       const observe = event => {
         if (event.type === 'invalid') {
           if (form && event.target.form === form && event.isTrusted) invalid = true;
-        } else if (event.type === 'submit') {
-          // A click handler can stop propagation before Browser can defer activation.
-          if (unsafeActivation?.(event)) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            return;
-          }
-          if (event.target === form) submitted = true;
-          else otherForm = true;
-        } else if (event.isTrusted) {
-          if (event.target === form) builtData = true;
-          else otherForm = true;
+          return;
         }
+        if (event.type === 'formdata' && !event.isTrusted) return;
+        // A document rewrite can detach window listeners. Keep the click veto
+        // even on a document without the early listener.
+        if (!unseen && !beforePage(event)) return;
+        unseen--;
+        if (event.target !== form) otherForm = true;
+        else if (event.type === 'submit') submitted = true;
+        else builtData = true;
       };
       const receipt = phase => {
+        if (unseen) return fail(phase + ' The page may have sent form data. Check the page before retrying.');
         if (submitted) return done('submitted');
         // A separate form can send without canceling Enter. A read looks the same.
         if (otherForm) {
@@ -599,6 +626,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         port2.postMessage(null);
       });
       if (shouldSubmit) {
+        guards?.add(beforePage);
         window.addEventListener('submit', observe, true);
         window.addEventListener('formdata', observe, true);
         window.addEventListener('invalid', observe, true);
@@ -612,10 +640,18 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (focused) return focused;
         if (!sameRoute()) return routeChanged('Typing did not start.');
         if (!ready()) return changed();
+        // A synchronous input handler can change a slider's bounds and clamp the value.
+        // Preserve the native value while allowing equivalent numeric spellings.
+        const constrainedValue = () => {
+          if (type === 'number' || type === 'range') return decimal(target.value);
+          if (['color', 'date', 'time', 'month', 'week', 'datetime-local'].includes(type)) return target.value;
+        };
+        let requested;
         if (input) {
           if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
           const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
           Object.getOwnPropertyDescriptor(proto, 'value').set.call(target, text);
+          requested = constrainedValue();
           target.dispatchEvent(new Event('input', { bubbles: true }));
         } else if (choice) {
           if (target.options[choice.index] !== choice || choice.value !== text || choice.matches(':disabled')) return changed();
@@ -632,7 +668,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           } catch (_) {
             inserted = false;
           }
-          if (!inserted && !submitted && !builtData && !otherForm) {
+          if (!inserted && !submitted && !builtData && !otherForm && !unseen) {
             if (!ready()) return changed();
             target.textContent = text;
             target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -641,7 +677,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         // Preserve synchronous formatting by input handlers. A later edit belongs to the page.
         const readValue = () => editor ? target.textContent : target.value;
         const value = readValue();
-        const intact = () => ready() && readValue() === value &&
+        const intact = () => ready() && readValue() === value && (!input || constrainedValue() === requested) &&
           (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
         if (shouldSubmit && input) await afterHandlers();
         const beforeEnter = 'Typing started. Browser stopped before Enter.';
@@ -707,7 +743,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           // A handler can call requestSubmit(button) during the click. WebKit runs the
           // native action after dispatch ends, before the handler's queued send.
           unsafeActivation = event => event.submitter === button &&
-            (click.eventPhase === Event.NONE || submitted || builtData || otherForm || !canActivate());
+            (click.eventPhase === Event.NONE || submitted || builtData || otherForm || unseen || !canActivate());
           try {
             listen(button);
             button.dispatchEvent(click);
@@ -732,6 +768,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           : fail('Sent Enter. Browser could not confirm what the form did. Check the page before retrying.'));
       } finally {
         if (shouldSubmit) {
+          guards?.delete(beforePage);
           window.removeEventListener('submit', observe, true);
           window.removeEventListener('formdata', observe, true);
           window.removeEventListener('invalid', observe, true);
