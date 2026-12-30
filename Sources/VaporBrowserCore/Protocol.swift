@@ -1663,7 +1663,10 @@ public struct McpDispatcher: Sendable {
         case "browser_type":
             let tabId = try requireString(args, "tabId")
             let ref = try requireString(args, "ref")
-            let text = try requireString(args, "text")
+            // An explicit empty string clears the field, as it does in the CLI.
+            guard let text = args["text"]?.stringValue else {
+                throw ToolParamError.missingOrInvalid("text", expected: "a string")
+            }
             let epoch = try requireUInt64(args, "epoch")
             guard args.count == (args["submit"] == nil ? 4 : 5),
                   let submit = (args["submit"] ?? .bool(false)).boolValue else {

@@ -198,6 +198,59 @@ def check_type_submit(tab):
         assert reply["data"]["submission"] == "submitted", reply
     reply = type_into(install(rich))
     assert reply["data"]["submission"] == "none" and not sent(), reply
+
+    # An input handler can restore the previous draft before the first Enter.
+    for client in ("cli", "mcp"):
+        for text, restore in [("", True), ("sample", True), ("", False), ("sample", False)]:
+            target = install(rich, """
+              field.onkeydown = e => { e.preventDefault(); sends.push(field.textContent); };
+            """ + ("field.oninput = () => { field.textContent = 'edit'; }" if restore else ""))
+            if client == "cli":
+                typed = subprocess.run(
+                    [str(binary), "type", tab, target["ref"], text, "--epoch", str(target["epoch"]),
+                     "--submit", "--url", base],
+                    env=environment, capture_output=True, text=True, timeout=15,
+                )
+                ok = typed.returncode == 0
+            else:
+                status, _, raw = request("POST", "/mcp", {
+                    "jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {
+                        "name": "browser_type", "arguments": {**target, "text": text, "submit": True}},
+                })
+                assert status == 200, raw
+                result = json.loads(raw)["result"]
+                ok = not result.get("isError", False)
+            if restore:
+                assert not ok and not sent() and evaluate("keys.length === 0"), (client, text, sent())
+                assert evaluate("field.textContent === 'edit'")
+            else:
+                assert ok and sent() == [text] and evaluate("keys.length === 2"), (client, text, sent())
+
+    # Line breaks in a rich editor can disappear from textContent. Check what a
+    # key handler reads, even when an input handler only changed the markup.
+    for text, markup, expected in [
+        ("100", "1<br>00", None), ("1\n00", "1<br>00", "1\n00"),
+        ("ab", "<div>a</div><div>b</div>", None), ("a\nb", "<div>a</div><div>b</div>", "a\nb"),
+        ("ab", "a<span hidden>x</span>b", None), ("", "<br>", ""),
+        ("a\n\nb", None, "a\n\nb"),
+    ]:
+        target = install(rich, """
+          field.onkeydown = e => {
+            e.preventDefault();
+            sends.push(field.innerHTML === '<br>' ? '' : field.innerText);
+          };
+        """ + (f"field.oninput = () => {{ field.innerHTML = {json.dumps(markup)}; }}" if markup else ""))
+        reply = type_into(target, text)
+        if expected is None:
+            assert not reply["ok"] and not sent() and evaluate("keys.length === 0"), (text, markup, reply)
+        else:
+            assert reply["ok"] and sent() == [expected], (text, markup, reply, sent())
+    reply = type_into(install(rich, """
+      field.onkeydown = () => { field.innerHTML = '1<br>00'; };
+      field.onkeyup = () => sends.push(field.innerText);
+    """), "100")
+    assert not reply["ok"] and not sent() and evaluate("keys.length === 1"), reply
+
     # Message editors can put the submit button and the message in separate controls.
     for control in (rich, '<input name="q">'):
         reply = type_into(install(control, """
@@ -555,7 +608,7 @@ def check_type_submit(tab):
         (slider, "4", "field.max = '3'; field.value = field.value"),
         (number, "4", "field.value = '3'"), (color, "#abcdef", "field.value = '#000000'"),
         (number, "9007199254740992", "field.value = '9007199254740993'"),
-        (number, "0.1", "field.value = '0.10000000000000001'"),
+        (number.replace("input", 'input step="any"'), "0.1", "field.value = '0.10000000000000001'"),
     ]:
         for submitter in [preview, disabled]:
             reply = type_into(install(control + submitter, setup + f"""
@@ -614,6 +667,148 @@ def check_type_submit(tab):
     assert evaluate("field.value === 'later edit'")
     reply = type_into(install(handler="field.oninput = () => { field.value = field.value.toUpperCase(); }"))
     assert reply["ok"] and sent() == ["SAMPLE"], reply
+
+    # Use the fixture's origin for a direct fetch from a page handler.
+    opened = rpc({"navigate": {"tabId": tab, "url": f"{fixture_root}/index.html"}})
+    assert opened["ok"], opened
+    # A buttonless form with two text controls has no implicit Enter submission.
+    # Page code can send on keydown without a submit event or a canceled key.
+    two = '<input name="q"><input name="r" value="B">'
+    for controls, prepare in [
+        (two, ""),
+        ('<input name="q">', """
+          form.id = 'owner';
+          form.insertAdjacentHTML('afterend','<input name="elements" form="owner">');
+        """),
+        ('<input name="q">', "field.onkeyup = () => form.append(document.createElement('input'));"),
+        (two, "field.oninput = () => form.lastElementChild.remove();"),
+    ]:
+        reply = type_into(install(controls, prepare))
+        assert not reply["ok"] and "may have sent" in str(reply) and not sent(), (controls, prepare, reply)
+        assert evaluate("keys.length === 3"), reply
+    for controls in [two + '<button>Send</button>', '<input name="q"><input type="hidden" name="r">']:
+        reply = type_into(install(controls))
+        assert reply["data"]["submission"] == "submitted" and sent() == ["sample"], reply
+    reply = type_into(install(two, on_enter))
+    assert reply["data"]["submission"] == "submitted" and sent() == ["sample"], reply
+    reply = type_into(install(two, """
+      field.onkeydown = () => fetch('/direct-fetch?q=' + encodeURIComponent(field.value) + '&r=B');
+    """))
+    assert direct_seen["fetch"].wait(5) and direct_requests.count("/direct-fetch?q=sample&r=B") == 1, direct_requests
+    assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
+
+    # A single-line setter strips newlines. Reject before touching the original.
+    for text in ["A\nB", "A\rB", "A\r\nB"]:
+        reply = type_into(install('<input name="q" value="before">'), text)
+        assert not reply["ok"] and not sent() and evaluate("field.value === 'before' && !edits.length && !keys.length"), reply
+    reply = type_into(install('<textarea name="q"></textarea>'), "A\r\nB")
+    assert sent() == ["A\nB"] and reply["data"]["submission"] == "submitted", reply
+    for replacement in ["abc", "zyxw", "abXYd"]:
+        reply = type_into(install(handler=f"field.oninput = () => field.value = '{replacement}'"), "abcd")
+        assert not reply["ok"] and not sent() and evaluate("edits.join() === 'input' && !keys.length"), reply
+    for kind, text in [("url", "https://example.test/CaseId"), ("email", "Name@example.test"), ("password", "MixedCase")]:
+        edit = "field.oninput = () => field.value = field.value.toLowerCase()"
+        reply = type_into(install(f'<input name="q" type="{kind}">', edit), text)
+        assert not reply["ok"] and not sent() and evaluate("!keys.length"), (kind, reply)
+
+    # An edit without --submit must still deliver the page's change event.
+    reply = type_into(install(number, "field.oninput = () => field.value = '3'"), "4", submit=False)
+    assert reply["ok"] and not sent() and evaluate("field.value === '3' && edits.join() === 'input,change' && !keys.length")
+
+    # Submit listeners run after the last opportunity to stop. Inspect the native
+    # data, including changes made by formdata listeners, without replaying.
+    for phase, handler, query in [
+        ("omit", "form.onsubmit = () => { field.disabled = true; }", "k=kept"),
+        ("empty", "form.onsubmit = () => { field.value = ''; }", "q=&k=kept"),
+        ("rewrite", "form.onformdata = event => event.formData.set('q', 'edited')", "q=edited&k=kept"),
+        ("duplicate", "form.onformdata = e => { e.formData.set('q','other'); e.formData.append('q','sample'); }",
+         "q=other&k=kept&q=sample"),
+        ("appended", "form.onformdata = e => e.formData.append('q','other')", "q=sample&k=kept&q=other"),
+        ("repeated", "form.insertAdjacentHTML('beforeend', '<input type=hidden name=q value=other>')",
+         "q=sample&k=kept&q=other"),
+        ("intact", "", "q=sample&k=kept"),
+    ]:
+        target = install('<input name="q"><input type="hidden" name="k" value="kept"><button>Send</button>', f"""
+          const frame = document.createElement('iframe');
+          frame.hidden = true;
+          frame.name = 'sink';
+          document.body.append(frame);
+          form.target = frame.name;
+          form.action = '{fixture_root}/direct-{phase}';
+          {handler};
+        """, native=True)
+        reply = type_into(target)
+        assert direct_seen[phase].wait(5), (phase, reply)
+        assert [p for p in direct_requests if p.startswith(f"/direct-{phase}?")] == [f"/direct-{phase}?{query}"], direct_requests
+        if phase in ("repeated", "intact"):
+            assert reply["data"]["submission"] == "submitted", reply
+        else:
+            assert not reply["ok"] and "may have sent" in str(reply), (phase, reply)
+
+    # Let the daemon finish, then withhold the reply. A second POST would
+    # repeat a submission the page already received.
+    forwarded = []
+    failures = []
+
+    class CheckedServer(http.server.HTTPServer):
+        def handle_error(self, request_socket, address):
+            failures.append(repr(sys.exc_info()[1]))
+
+    class LostReply(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            assert self.path in ("/rpc", "/mcp")
+            data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            forwarded.append(self.path)
+            status, _, raw = request("POST", self.path, data)
+            result = json.loads(raw)
+            assert status == 200 and (result.get("ok") if self.path == "/rpc" else "result" in result), result
+            if incomplete:
+                body = {"ok": True} if self.path == "/rpc" else {"jsonrpc": "2.0", "id": 43, "result": {}}
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+            else:
+                self.send_response(204)
+                self.end_headers()
+
+    with CheckedServer(("127.0.0.1", free_port()), LostReply) as bridge:
+        address = "http://127.0.0.1:" + str(bridge.server_port)
+        thread = threading.Thread(target=bridge.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            for submit, incomplete in [(True, False), (True, True), (False, False)]:
+                for path in ("/rpc", "/mcp"):
+                    target = install()
+                    forwarded.clear()
+                    if path == "/rpc":
+                        args = ["type", tab, target["ref"], "sample", "--epoch", str(target["epoch"])]
+                        if submit:
+                            args.append("--submit")
+                        stdin = ""
+                    else:
+                        args = ["mcp"]
+                        stdin = json.dumps({"jsonrpc": "2.0", "id": 43, "method": "tools/call", "params": {
+                            "name": "browser_type", "arguments": {**target, "text": "sample", "submit": submit}}}) + "\n"
+                    proc = subprocess.run([str(binary), *args, "--url", address], input=stdin,
+                                          env=environment, capture_output=True, text=True, timeout=20)
+                    assert not failures, failures
+                    assert forwarded == [path] and sent() == (["sample"] if submit else []), (proc, sent(), forwarded)
+                    if path == "/rpc":
+                        assert proc.returncode != 0, proc
+                        message = proc.stderr
+                    else:
+                        response = json.loads(proc.stdout)
+                        assert response["id"] == 43, response
+                        message = response["error"]["message"]
+                    assert ("may have sent" in message) == submit, (path, message)
+        finally:
+            bridge.shutdown()
+            thread.join(timeout=2)
+            assert not thread.is_alive()
 
     # A new document can reuse the same ref. The previous snapshot cannot authorize the new field.
     stale = install()
@@ -807,6 +1002,7 @@ def status_of(response):
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
 direct_seen = {phase: threading.Event() for phase in (
+    "fetch", "omit", "empty", "rewrite", "duplicate", "appended", "repeated", "intact",
     "input", "keydown", "capture", "invalid", "separate", "preview", "named", "outside", "commit",
     "other-input", "other-change", "other-keydown", "other-keypress", "other-keyup", "other-click", "other-hidden",
 )}

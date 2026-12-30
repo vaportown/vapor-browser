@@ -7,6 +7,8 @@ import VaporBrowserCore
 import VaporBrowserUI
 import WebKit
 
+let lostSubmitReply = "Browser lost the reply. The page may have sent the text. Check the page before retrying."
+
 /// Errors raised by the live macOS `WKWebView` engine.
 public enum WebKitEngineError: Error, LocalizedError, Sendable {
     case invalidURL(String)
@@ -1352,13 +1354,13 @@ public final class WebKitEngine: SessionBrowserEngine {
                 rawResult = try await handle.webView.callAsyncJavaScript(
                     "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
                 )
-            } catch where submit && !(error is CancellationError) {
-                // A navigation can replace the document before the promise returns.
-                throw WebKitEngineError.jsActionFailed(
-                    "Browser lost the reply. The page may have sent the text. Check the page before retrying."
-                )
+            } catch where submit {
+                // A navigation or interruption can lose the reply after a send.
+                throw WebKitEngineError.jsActionFailed(lostSubmitReply)
             }
-            let response = try validateJSActionResult(rawResult, action: "type into \(canonicalRef)")
+            let response = try validateJSActionResult(
+                rawResult, action: "type into \(canonicalRef)", submitting: submit
+            )
             let count = text.count
             let unit = count == 1 ? "character" : "characters"
             var message = "Typed \(count) \(unit) into \(canonicalRef) on \(record.tabId) at epoch \(record.epoch)."
@@ -1950,14 +1952,21 @@ public final class WebKitEngine: SessionBrowserEngine {
     }
 
     @discardableResult
-    private func validateJSActionResult(_ rawResult: Any?, action: String) throws -> JSActionResponse {
+    private func validateJSActionResult(
+        _ rawResult: Any?, action: String, submitting: Bool = false
+    ) throws -> JSActionResponse {
         guard let jsonString = rawResult as? String,
               let decoded = try? JSONDecoder().decode(JSActionResponse.self, from: Data(jsonString.utf8))
         else {
-            throw WebKitEngineError.jsActionFailed("Unexpected JS response while performing \(action)")
+            throw WebKitEngineError.jsActionFailed(
+                submitting ? lostSubmitReply : "Unexpected JS response while performing \(action)"
+            )
         }
         if !decoded.ok {
-            throw WebKitEngineError.jsActionFailed(decoded.error ?? "Failed to \(action)")
+            throw WebKitEngineError.jsActionFailed(decoded.error ?? (submitting ? lostSubmitReply : "Failed to \(action)"))
+        }
+        if submitting, decoded.submission == nil {
+            throw WebKitEngineError.jsActionFailed(lostSubmitReply)
         }
         return decoded
     }

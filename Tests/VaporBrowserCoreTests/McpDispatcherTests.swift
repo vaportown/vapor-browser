@@ -737,6 +737,34 @@ final class McpDispatcherTests: XCTestCase {
         XCTAssertEqual(after, [false, false, true])
     }
 
+    func testTypingDistinguishesAnExplicitClearFromMissingOrInvalidText() async throws {
+        let engine = MockBrowserEngine()
+        let tab = try await engine.openTab(url: "https://example.invalid", profile: nil)
+        let snapshot = try await engine.snapshot(tabId: tab.tabId)
+        let dispatcher = McpDispatcher(engine: engine)
+        var args: [String: JSONValue] = [
+            "tabId": .string(tab.tabId), "ref": .string("@e1"),
+            "epoch": .int(Int64(snapshot.epoch)), "submit": .bool(true),
+        ]
+        for text: JSONValue? in [nil, .null, .int(0), .bool(false)] {
+            args["text"] = text
+            let response = await dispatcher.handle(McpRequest(id: .int(1), method: "tools/call", params: .object([
+                "name": .string("browser_type"), "arguments": .object(args),
+            ])))
+            XCTAssertEqual(response?.error?.code, McpError.invalidParams)
+        }
+        let before = await engine.submissions
+        XCTAssertTrue(before.isEmpty)
+        args["text"] = .string("")
+        for flag: JSONValue? in [nil, .bool(true)] {
+            args["submit"] = flag
+            let result = await callTool(dispatcher, id: 2, name: "browser_type", arguments: args)
+            XCTAssertFalse(result.isError == true)
+        }
+        let after = await engine.submissions
+        XCTAssertEqual(after, [false, true])
+    }
+
     func testReadmeNamesEachMcpToolExactlyOnce() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
