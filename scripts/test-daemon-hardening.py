@@ -189,6 +189,51 @@ def check_type_submit(tab):
         assert reply["data"]["submission"] == "submitted", reply
     reply = type_into(install(rich))
     assert reply["data"]["submission"] == "none" and not sent(), reply
+    # Message editors can put the submit button and the message in separate controls.
+    for control in (rich, '<input name="q">'):
+        reply = type_into(install(control, """
+          const other = document.createElement('form');
+          document.body.append(other);
+          other.onsubmit = e => { e.preventDefault(); sends.push(field.value || field.textContent); };
+          field.onkeydown = e => { e.preventDefault(); other.requestSubmit(); };
+          field.onkeyup = () => other.requestSubmit();
+        """, in_form=False))
+        assert not reply["ok"] and "another form" in str(reply) and sent() == ["sample"], reply
+        assert evaluate("keys.length === 1")
+    reply = type_into(install(handler="""
+      const other = document.createElement('form');
+      document.body.append(other);
+      field.onkeydown = () => new FormData(other);
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    for cancel_key in ["", "e.preventDefault()"]:
+        reply = type_into(install(handler=f"""
+          const next = document.createElement('input');
+          document.body.append(next);
+          field.onkeydown = e => {{ {cancel_key}; next.focus(); }};
+          field.onkeyup = () => sends.push('wrong field');
+        """))
+        assert not sent() and evaluate("keys.length === 1 && document.activeElement !== field"), reply
+    button = '<input name="q"><button>Send</button>'
+    for change in ["button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))"]:
+        for cancel_key in ["", "e.preventDefault()"]:
+            reply = type_into(install(button, f"""
+              const button = form.querySelector('button');
+              field.onkeydown = e => {{ {cancel_key}; sends.push(field.value); {change}; }};
+              field.onkeyup = () => form.requestSubmit();
+            """))
+            assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+            assert not reply["ok"] and "retry" in str(reply), reply
+    reply = type_into(install(button, cancel + "field.onkeyup = () => form.requestSubmit()"))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    reply = type_into(install(handler="""
+      window.addEventListener('submit', e => {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        sends.push(field.value);
+      }, {capture: true, once: true});
+    """))
+    assert not reply["ok"] and "retry" in str(reply) and sent() == ["sample"], reply
     for change in ["field.textContent = ''", "field.contentEditable = 'false'", "document.body.append(field)"]:
         reply = type_into(install(rich, "field.onkeydown = () => { " + change + "; }"))
         assert not reply["ok"] and "Sent Enter" in str(reply) and evaluate("keys.length === 1"), reply
@@ -200,6 +245,7 @@ def check_type_submit(tab):
         ("keydown", "field.onkeydown = () => form.submit()"),
         ("capture", "window.addEventListener('submit', e => e.stopImmediatePropagation(), {capture:true, once:true})"),
         ("invalid", "field.pattern = '[0-9]+'; field.oninvalid = () => queueMicrotask(() => form.submit())"),
+        ("separate", "form.before(field); form.append(field.cloneNode()); field.onkeydown = e => { e.preventDefault(); form.elements.q.value = field.value; form.submit(); }; field.onkeyup = () => sends.push('again')"),
     ]:
         target = install(handler=f"""
           const frame = document.createElement('iframe');
@@ -214,7 +260,7 @@ def check_type_submit(tab):
         assert direct_seen[phase].wait(5), reply
         assert direct_requests.count("/direct-" + phase + "?q=sample") == 1, direct_requests
         assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
-        assert evaluate("keys.length") == {"input": 0, "keydown": 1}.get(phase, 3), reply
+        assert evaluate("keys.length") == {"input": 0, "keydown": 1, "separate": 1}.get(phase, 3), reply
 
     # Reading the form is indistinguishable from a direct send. The reply must not confirm either.
     reply = type_into(install(handler="field.onkeydown = () => new FormData(form)"))
@@ -517,7 +563,7 @@ def status_of(response):
 # --- Fixture site: an http page that tries to send its tab to file:, data: and javascript: URLs.
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
-direct_seen = {phase: threading.Event() for phase in ("input", "keydown", "capture", "invalid")}
+direct_seen = {phase: threading.Event() for phase in ("input", "keydown", "capture", "invalid", "separate")}
 direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"
