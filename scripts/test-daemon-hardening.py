@@ -149,6 +149,56 @@ def check_type_submit(tab):
     result = json.loads(raw)["result"]
     assert not result.get("isError") and "handled" in result["content"][0]["text"], result
 
+    # A canceled keydown suppresses keypress and the fallback. Keyup can send on its own.
+    cancel = "field.onkeydown = e => e.preventDefault();"
+    reply = type_into(install(handler=cancel + """
+      field.onkeypress = () => sends.push('unexpected keypress');
+      field.onkeyup = () => form.requestSubmit();
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    assert evaluate("keys.length === 2")
+    reply = type_into(install(handler=on_enter + ";field.onkeyup = () => sends.push('again')"))
+    assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+
+    # A handler can use the typed text and then clear or replace the field without submitting a form.
+    for change in ["field.value = ''", "field.remove()", "field.replaceWith(field.cloneNode(true))"]:
+        target = install(handler="field.onkeydown = () => { sends.push(field.value); " + change + "; }")
+        reply = type_into(target)
+        assert not reply["ok"] and "Sent Enter" in str(reply) and "retry" in str(reply), reply
+        assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+    reply = type_into(install(handler=cancel + """
+      field.addEventListener('keydown', () => field.remove());
+      field.onkeyup = () => sends.push('wrong field');
+    """))
+    assert not sent() and evaluate("keys.length === 1"), reply
+
+    # form.submit() bypasses the submit listener. The fallback would also send through that
+    # listener. Keep the page in place and count native requests separately from the JS sends.
+    for phase in ("input", "keydown"):
+        target = install(handler=f"""
+          const frame = document.createElement('iframe');
+          frame.hidden = true;
+          frame.name = 'sink';
+          document.body.appendChild(frame);
+          form.target = frame.name;
+          form.action = '{fixture_root}/direct-{phase}';
+          field.on{phase} = () => form.submit();
+        """)
+        reply = type_into(target)
+        assert direct_seen[phase].wait(5), reply
+        assert direct_requests.count("/direct-" + phase + "?q=sample") == 1, direct_requests
+        assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
+        assert evaluate("keys.length") == int(phase == "keydown"), reply
+
+    # Reading the form is indistinguishable from a direct send. The reply must not confirm either.
+    reply = type_into(install(handler="field.onkeydown = () => new FormData(form)"))
+    assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
+    reply = type_into(install(handler="""
+      const other = document.body.appendChild(document.createElement('form'));
+      field.onkeydown = () => new FormData(other);
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+
     for handler in [
         "",
         "field.onkeydown = () => form.requestSubmit()",
@@ -441,6 +491,8 @@ def status_of(response):
 # --- Fixture site: an http page that tries to send its tab to file:, data: and javascript: URLs.
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
+direct_seen = {phase: threading.Event() for phase in ("input", "keydown")}
+direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"
     secret.write_text("VAPOR-SECRET-FILE-CONTENTS\n")
@@ -463,6 +515,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
             pass
 
         def do_GET(self):
+            for phase, seen in direct_seen.items():
+                if self.path.startswith("/direct-" + phase + "?"):
+                    direct_requests.append(self.path)
+                    seen.set()
+                    self.send_response(204)
+                    self.end_headers()
+                    return
             redirects = {
                 "/redirect-file": f"file://{secret}",
                 "/redirect-data": "data:text/html,<title>REDIRECT-DATA</title>VAPOR-SECRET-REDIRECT",

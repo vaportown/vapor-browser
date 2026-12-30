@@ -520,8 +520,16 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       }
 
       // A page can submit while handling focus, a value change, or any part of Enter.
+      // form.submit() skips the submit event. WebKit builds form data for that call and
+      // for new FormData(form). Neither observation alone confirms that a request went out.
       let submitted = false;
-      const observe = event => { if (event.target === form) submitted = true; };
+      let builtData = false;
+      const observe = event => {
+        if (event.target !== form) return;
+        if (event.type === 'submit') submitted = true;
+        else if (event.isTrusted) builtData = true;
+      };
+      const uncertain = phase => fail(phase + ' The page built form data and may have sent it. Check the page before retrying.');
       // A handler can queue another promise from its first callback. Let the whole
       // microtask queue drain before deciding whether to send the next event.
       const afterHandlers = () => new Promise(resolve => {
@@ -529,12 +537,16 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         port1.onmessage = () => { port1.close(); port2.close(); resolve(); };
         port2.postMessage(null);
       });
-      if (shouldSubmit && form) window.addEventListener('submit', observe, true);
+      if (shouldSubmit && form) {
+        window.addEventListener('submit', observe, true);
+        window.addEventListener('formdata', observe, true);
+      }
       try {
         target.scrollIntoView?.({ block: 'center', inline: 'center' });
         target.focus?.();
         if (shouldSubmit) await afterHandlers();
         if (submitted) return fail('The form fired a submit event before typing. Check the page before continuing.');
+        if (builtData) return uncertain('Typing did not start.');
         if (!ready()) return changed();
         if (input) {
           if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
@@ -567,27 +579,41 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
         if (shouldSubmit && input) await afterHandlers();
         if (submitted) return done('submitted');
+        if (builtData) return uncertain('Typing started. Browser stopped before Enter.');
         if (!intact() || (text && value === '')) return changed();
         if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
         if (!shouldSubmit) return done();
         await afterHandlers();
         if (submitted) return done('submitted');
+        if (builtData) return uncertain('Typing started. Browser stopped before Enter.');
         if (!intact()) return changed();
 
         const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+        let canceled = false;
         for (const event of ['keydown', 'keypress', 'keyup']) {
+          // Canceling keydown suppresses keypress and the default action, but a page
+          // can wait for the key to come up. Release it only on the original field.
+          if (canceled && event === 'keypress') continue;
           const accepted = target.dispatchEvent(new KeyboardEvent(event, enter));
           await afterHandlers();
           if (submitted) return done('submitted');
-          if (!accepted) return done('handled');
-          if (!intact()) return changed();
+          if (builtData) return uncertain('Sent Enter.');
+          if (!accepted) canceled = true;
+          if (!intact()) {
+            if (canceled) return done('handled');
+            return fail('Sent Enter. The field changed and the page may have sent the text. Check the page before retrying.');
+          }
         }
+        if (canceled) return done('handled');
         if (!form) return done('none');
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         HTMLFormElement.prototype.requestSubmit.call(form);
         return done(submitted ? 'submitted' : 'blocked');
       } finally {
-        if (shouldSubmit && form) window.removeEventListener('submit', observe, true);
+        if (shouldSubmit && form) {
+          window.removeEventListener('submit', observe, true);
+          window.removeEventListener('formdata', observe, true);
+        }
       }
     })();
     """
