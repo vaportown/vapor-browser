@@ -514,10 +514,13 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         return (value.startsWith('-') ? '-' : '') + digits.slice(0, end) + ':' + place;
       };
 
+      const lineTypes = ['text', 'search', 'tel', 'url', 'email', 'password'];
+      const singleLine = tag === 'input' && lineTypes.includes(type);
       // Let WebKit apply the field's own normalization without clearing the live value.
       const acceptsText = () => {
         const probe = target.cloneNode(false);
         probe.value = text;
+        if (shouldSubmit && singleLine) return probe.value === text;
         // A range can clamp or round a number. Parse the request without range constraints.
         if (type === 'range') {
           const selected = probe.value;
@@ -549,8 +552,15 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       let disabled = button?.matches(':disabled');
       // Named controls can hide form.action and other properties. Use WebKit's getters
       // to resolve relative destinations and normalize methods and encodings.
+      const read = key => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, key).get.call(form);
+      // Without a button, Enter must not force a multi-field form to submit.
+      // A page can handle that key with a request invisible to form listeners.
+      // Include inputs outside the form and remember the pre-edit state.
+      const hasOtherField = () => !button && Array.from(read('elements')).some(el =>
+        el !== target && el instanceof HTMLInputElement &&
+        (lineTypes.includes(el.type) || ['number', 'date', 'month', 'week', 'time', 'datetime-local'].includes(el.type)));
+      let ambiguous = shouldSubmit && !!form && hasOtherField();
       const route = () => {
-        const read = key => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, key).get.call(form);
         return [
           button?.type, button?.name, button?.value,
           button?.hasAttribute('formaction') ? button.formAction : read('action'),
@@ -566,6 +576,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       // during input or change, then keep its enabled state through Enter.
       const sameRoute = (afterEdit = false) => {
         if (!originalRoute) return true;
+        ambiguous ||= hasOtherField();
         if (defaultButton() !== button || !route().every((value, i) => value === originalRoute[i])) return false;
         const current = button?.matches(':disabled');
         if (afterEdit && disabled && current === false) disabled = false;
@@ -576,8 +587,37 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       // A page can submit while handling focus, a value change, or any part of Enter.
       // form.submit() skips the submit event. WebKit builds form data for that call and
       // for new FormData(form). Neither observation alone confirms that a request went out.
+      // The native setter can normalize input. Compare later edits against that
+      // value, keeping equivalent numbers, case changes, and textarea newlines.
+      let requested = text;
+      const preserved = value => {
+        if (typeof value !== 'string') return false;
+        if (tag === 'textarea') value = value.replace(/\\r\\n?/g, '\\n');
+        if (value === requested) return true;
+        if (type === 'number' || type === 'range') {
+          return /^-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:e[+-]?[0-9]+)?$/i.test(value) &&
+            decimal(value) === decimal(requested);
+        }
+        return (type === 'text' || type === 'search' || tag === 'textarea') &&
+          (value === requested.toUpperCase() || value === requested.toLowerCase());
+      };
       let submitted = false;
       let builtData = false;
+      let entered;
+      const payloads = [];
+      const capture = data => {
+        const before = data.getAll(name);
+        const value = target.value;
+        const expected = entered === undefined ? preserved(value) : value === entered;
+        const present = ready() && expected && before.some(item =>
+          typeof item === 'string' && (tag === 'textarea' ? item.replace(/\\r\\n?/g, '\\n') : item) === value);
+        // A changed first value can hide behind a later entry of the same name.
+        // A native group of repeated names is fine if the page leaves it intact.
+        payloads.push(() => {
+          const after = data.getAll(name);
+          return present && before.length === after.length && before.every((item, i) => item === after[i]);
+        });
+      };
       let otherForm = false;
       let invalid = false;
       let unsafeActivation;
@@ -592,6 +632,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           event.stopImmediatePropagation();
           return false;
         }
+        if (event.type === 'formdata' && event.target === form && name && !editor) capture(event.formData);
         unseen++;
         return true;
       };
@@ -611,7 +652,12 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       };
       const receipt = phase => {
         if (unseen) return fail(phase + ' The page may have sent form data. Check the page before retrying.');
-        if (submitted) return done('submitted');
+        if (submitted) {
+          if (payloads.some(intact => !intact())) {
+            return fail(phase + ' The page may have sent different data. Check the page before retrying.');
+          }
+          return done('submitted');
+        }
         // A separate form can send without canceling Enter. A read looks the same.
         if (otherForm) {
           return fail(phase + ' The page may have sent data through another form. Check the page before retrying.');
@@ -640,18 +686,11 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (focused) return focused;
         if (!sameRoute()) return routeChanged('Typing did not start.');
         if (!ready()) return changed();
-        // A synchronous input handler can change a slider's bounds and clamp the value.
-        // Preserve the native value while allowing equivalent numeric spellings.
-        const constrainedValue = () => {
-          if (type === 'number' || type === 'range') return decimal(target.value);
-          if (['color', 'date', 'time', 'month', 'week', 'datetime-local'].includes(type)) return target.value;
-        };
-        let requested;
         if (input) {
           if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
           const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
           Object.getOwnPropertyDescriptor(proto, 'value').set.call(target, text);
-          requested = constrainedValue();
+          requested = target.value;
           target.dispatchEvent(new Event('input', { bubbles: true }));
         } else if (choice) {
           if (target.options[choice.index] !== choice || choice.value !== text || choice.matches(':disabled')) return changed();
@@ -674,10 +713,20 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
             target.dispatchEvent(new Event('input', { bubbles: true }));
           }
         }
-        // Preserve synchronous formatting by input handlers. A later edit belongs to the page.
+        // An edit after the input handler belongs to the page.
         const readValue = () => editor ? target.textContent : target.value;
         const value = readValue();
-        const intact = () => ready() && readValue() === value && (!input || constrainedValue() === requested) &&
+        // An editor can restore a draft or add a line break without changing
+        // textContent. Check the rendered lines and guard against hidden text.
+        const editorMatches = () => {
+          // WebKit leaves a single break for the caret after deleting all text.
+          if (target.childNodes.length === 1 && target.firstChild.nodeName === 'BR') return text === '';
+          const lines = text.replace(/\\r\\n?/g, '\\n');
+          return target.innerText === lines &&
+            (value === lines || value === lines.replace(/\\n/g, ''));
+        };
+        const intact = () => ready() && readValue() === value &&
+          (!shouldSubmit || (editor ? editorMatches() : !input || preserved(value))) &&
           (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
         if (shouldSubmit && input) await afterHandlers();
         const beforeEnter = 'Typing started. Browser stopped before Enter.';
@@ -685,6 +734,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (typed) return typed;
         if (!sameRoute(true)) return routeChanged(beforeEnter);
         if (!intact() || (text && value === '')) return changed();
+        entered = value;
         if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
         if (!shouldSubmit) return done();
         await afterHandlers();
@@ -716,6 +766,9 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         }
         if (canceled) return done('handled');
         if (editor || !form) return done('none');
+        if (ambiguous) {
+          return fail('Sent Enter. The form has another field and no submit button. The page may have sent the text. Check the page before retrying.');
+        }
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         if (button?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
         invalid = false;

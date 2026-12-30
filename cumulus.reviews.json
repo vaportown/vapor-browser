@@ -43,9 +43,9 @@
   },
   "browser.output-json": {
     "assessment": "supported",
-    "date": "2026-12-28",
-    "evidence": "Vapor Browser 0.16.0 build 101 from 2cb35d4. scripts/test-cli-output.py passed with a private loopback server. It compared complete snapshots and logs at 262144 bytes, larger files, the long title, omitted paths, and write failures after clearing logs. WebKitEngine.logs copies entries and clears them before returning to the CLI. A dropped pointer reply produced one request and an unknown outcome.",
-    "fingerprint": "cf9af8cd25082b00243172a100fedc99f3677caf15e2b5aaedb95d6858adc10c"
+    "date": "2026-12-30",
+    "evidence": "Vapor Browser 0.16.8 build 109 at 61eddff, with the CLI fixture from tree 89451868. scripts/test-cli-output.py passed against a private loopback server. Snapshots and logs preserved JSON through 262,144 bytes. Larger replies matched their saved files, a long title produced a path and size, and write failures returned status 1. WebKitEngine.logs clears the entries before the CLI receives them. Unconfirmed form and pointer replies produced one request each.",
+    "fingerprint": "48ce5e34563e2dea4e1cd4537aedf1450526f3a662913315c5cd4a4e95025c80"
   },
   "browser.passkey-offer": {
     "assessment": "supported",

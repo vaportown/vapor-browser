@@ -2,6 +2,13 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.8
+
+- Pass an empty string to `browser_type` to clear a text field. Submit only when you mean to send the empty value.
+- With `type --submit` or `browser_type`, Browser sends Enter and leaves submission to the page when a form has another text field and no submit button.
+- Browser stops before Enter if the field drops a line break or a page cuts text short. Text areas keep line breaks.
+- If the page changes the entry as it sends the form or the reply goes missing, check the page before retrying. It may have sent the data.
+
 ## 0.16.7
 
 - If a page handles a form event before `type --submit` or `browser_type` can confirm it, Browser stops. Check the page before you retry. The page may have sent the data.

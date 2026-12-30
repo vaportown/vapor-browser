@@ -2328,11 +2328,19 @@ private func executeRPC(
         if case .pointerClick = command {
             logStderr("The click outcome is unknown. Check the page before continuing.")
         }
+        if case .type(_, _, _, _, true) = command {
+            logStderr(lostSubmitReply)
+        }
         logStderr("RPC failed: \(error.localizedDescription)")
         return 1
     case .success(let result):
         guard result.ok else {
             logStderr("Error: \(daemonErrorText(result.error))")
+            return 1
+        }
+        if case .type(_, _, _, _, true) = command,
+           BrowserActionResult.Submission(rawValue: result.data?["submission"]?.stringValue ?? "") == nil {
+            logStderr(lostSubmitReply)
             return 1
         }
         if case .openTab = command, let target = result.panelTabId, result.data?["tabId"] == .string(target) {

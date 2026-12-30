@@ -64,6 +64,16 @@ enum McpStdio {
                         )
                     }
                 }
+                if toolName == "browser_type",
+                   let call = try? JSONDecoder().decode(McpRequest.self, from: requestData),
+                   submitsText(call), call.id != nil {
+                    guard let reply = try? JSONDecoder().decode(McpResponse.self, from: data),
+                          reply.jsonrpc == "2.0", reply.id == call.id,
+                          hasTypeReply(reply)
+                    else {
+                        return errorResponse(requestData: requestData, message: "Invalid daemon reply.")
+                    }
+                }
                 if toolName == "browser_open", let page = SessionPanel.openedPage(request: requestData, reply: data) {
                     SessionPanel.local(mcpEndpoint)?.reportOpen(page.tabID, historySessionID: page.historySessionID)
                 }
@@ -141,12 +151,23 @@ enum McpStdio {
         FileHandle.standardOutput.write(output)
     }
 
+    private static func hasTypeReply(_ reply: McpResponse) -> Bool {
+        if reply.error != nil { return reply.result == nil }
+        guard let first = reply.result?["content"]?.arrayValue?.first else { return false }
+        return first["type"]?.stringValue == "text" && first["text"]?.stringValue?.isEmpty == false
+    }
+
+    private static func submitsText(_ request: McpRequest) -> Bool {
+        request.toolName == "browser_type" && request.params?["arguments"]?["submit"]?.boolValue == true
+    }
+
     private static func errorResponse(requestData: Data, message: String) -> Data? {
         let request = try? JSONDecoder().decode(McpRequest.self, from: requestData)
         if let request, request.id == nil { return nil }
+        let detail = request.map(submitsText) == true ? lostSubmitReply + " " + message : message
         let errResp = McpResponse.failure(
             id: request?.id,
-            error: McpError(code: McpError.internalError, message: message)
+            error: McpError(code: McpError.internalError, message: detail)
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
