@@ -363,7 +363,12 @@ def check_type_submit(tab):
         (preview, "keyup", "button.formNoValidate = true", 3),
         (preview, "click", "button.formTarget = '_blank'", 3),
         ('<input type="submit" name="mode">', "keyup", "button.type = 'image'", 3),
-        ('<button disabled>Preview</button>', "input", "button.disabled = false", 0),
+        ('<button disabled>Preview</button>', "focus", "button.disabled = false", 0),
+        ('<button disabled>Preview</button>', "keydown", "button.disabled = false", 1),
+        (preview, "input", "button.disabled = true", 0),
+        (preview, "input", "button.replaceWith(button.cloneNode(true))", 0),
+        (preview.replace('button ', 'button disabled '), "input",
+         "button.disabled = false; button.removeAttribute('formaction')", 0),
         (preview.replace('/preview', 'preview'), "click", "base.href = '/other/'", 3),
         ("", "focus", "form.setAttribute('action', '/other')", 0),
         ("", "input", "form.setAttribute('method', 'post')", 0),
@@ -378,6 +383,25 @@ def check_type_submit(tab):
         assert evaluate("keys.length") == keys, (phase, change, reply)
         if phase == "focus":
             assert evaluate("!edits.length && field.value === ''")
+
+    # A form can enable Send when text arrives. Keep the original submitter.
+    disabled = preview.replace('<button ', '<button disabled ')
+    for control, handler in [
+        (disabled, "field.oninput = () => { button.disabled = !field.value; }"),
+        (disabled, "field.oninput = () => queueMicrotask(() => { button.disabled = false; })"),
+        (disabled, "field.onchange = () => { button.disabled = false; }"),
+        ('<fieldset disabled>' + preview + '</fieldset>',
+         "field.oninput = () => { button.parentElement.disabled = false; }"),
+    ]:
+        reply = type_into(install(fields + control, setup + handler + '''
+          ;form.addEventListener('submit', e => sends.push(e.submitter === button && e.submitter.value));
+        '''))
+        assert sent() == ["sample", "preview"] and reply["data"]["submission"] == "submitted", reply
+    reply = type_into(install(fields + disabled, setup + '''
+      field.oninput = () => { button.disabled = false; };
+      field.onchange = () => { button.disabled = true; };
+    '''))
+    assert not reply["ok"] and not sent() and evaluate("keys.length") == 0, reply
 
     # Equivalent absolute and relative destinations keep the same submission.
     reply = type_into(install(fields + preview, setup + """
