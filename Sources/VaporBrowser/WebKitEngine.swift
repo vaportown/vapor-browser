@@ -1346,7 +1346,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             case .submitted: message += " The form fired a submit event. Check the page for confirmation."
             case .handled: message += " The page handled Enter by canceling a key event. Check the page before retrying."
             case .blocked: message += " The form blocked submission. Check its fields."
-            case .noForm: message += " Sent Enter. The field has no form."
+            case .noForm: message += " Sent Enter. The field has no form of its own."
             case nil: break
             }
 

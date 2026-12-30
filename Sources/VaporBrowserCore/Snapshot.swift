@@ -479,14 +479,19 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         return fail('The snapshot target changed. Take another snapshot.');
       }
       const tag = target.tagName.toLowerCase();
-      const form = target.form;
       const type = target.type;
       const name = target.name;
       const input = tag === 'input' || tag === 'textarea';
+      const editor = !input && tag !== 'select';
+      // A rich editor may submit its enclosing form through a page handler. Observe
+      // that form, but only ask the browser to submit a native form control.
+      const owner = () => editor ? target.closest('form') : target.form;
+      const form = owner();
       const done = submission => JSON.stringify({ ok: true, ref, tag, submitted: submission === 'submitted', submission });
       const changed = () => fail('The field changed while typing. Check the page before continuing.');
       const ready = () => globalThis.__vaporSnapshotRefs === refs && target.getAttribute('data-vapor-ref') === ref &&
-        target.isConnected && target.ownerDocument === document && target.form === form &&
+        target.isConnected && target.ownerDocument === document && owner() === form &&
+        (!editor || target.isContentEditable) &&
         target.type === type && target.name === name && !target.readOnly &&
         !target.matches(':disabled,[aria-disabled="true" i],[aria-readonly="true" i]');
       if (!ready() || (tag === 'input' &&
@@ -515,8 +520,6 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       } else if (tag === 'select') {
         choice = Array.from(target.options).find(option => option.value === text && !option.matches(':disabled'));
         if (!choice) return fail('No enabled option matches. Use an option value instead of its label.');
-      } else if (!target.isContentEditable) {
-        return fail('Element ' + ref + ' is not editable');
       }
 
       // A page can submit while handling focus, a value change, or any part of Enter.
@@ -568,14 +571,16 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           } catch (_) {
             inserted = false;
           }
-          if (!inserted) {
+          if (!inserted && !submitted && !builtData) {
+            if (!ready()) return changed();
             target.textContent = text;
             target.dispatchEvent(new Event('input', { bubbles: true }));
           }
         }
         // Preserve synchronous formatting by input handlers. A later edit belongs to the page.
-        const value = target.value;
-        const intact = () => ready() && target.value === value &&
+        const readValue = () => editor ? target.textContent : target.value;
+        const value = readValue();
+        const intact = () => ready() && readValue() === value &&
           (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
         if (shouldSubmit && input) await afterHandlers();
         if (submitted) return done('submitted');
@@ -605,9 +610,11 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           }
         }
         if (canceled) return done('handled');
-        if (!form) return done('none');
+        if (editor || !form) return done('none');
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         HTMLFormElement.prototype.requestSubmit.call(form);
+        if (!submitted && !builtData) await afterHandlers();
+        if (!submitted && builtData) return uncertain('Sent Enter.');
         return done(submitted ? 'submitted' : 'blocked');
       } finally {
         if (shouldSubmit && form) {

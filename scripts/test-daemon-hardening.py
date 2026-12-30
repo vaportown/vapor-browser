@@ -97,7 +97,7 @@ def check_conditional_route(tab):
 
 # spec[verify identity.local.not-needed]
 def check_type_submit(tab):
-    """Observe form data in the hidden tab. Cancel every submit before it can navigate."""
+    """Count page sends in the hidden tab. Route native sends to an isolated frame."""
     def evaluate(expression):
         reply = rpc({"eval": {"tabId": tab, "expression": expression}})
         assert reply["ok"], reply
@@ -107,8 +107,8 @@ def check_type_submit(tab):
         html = f"<form>{control}</form>" if in_form else control
         assert evaluate("""(() => {
           document.body.innerHTML = """ + json.dumps(html) + """;
-          const field = window.field = document.querySelector('input,select,textarea');
-          const form = field.form;
+          const field = window.field = document.querySelector('input,select,textarea,[contenteditable]');
+          const form = field.isContentEditable ? field.closest('form') : field.form;
           window.sends = [];
           window.edits = [];
           window.keys = [];
@@ -172,9 +172,35 @@ def check_type_submit(tab):
     """))
     assert not sent() and evaluate("keys.length === 1"), reply
 
-    # form.submit() bypasses the submit listener. The fallback would also send through that
-    # listener. Keep the page in place and count native requests separately from the JS sends.
-    for phase in ("input", "keydown"):
+    # A rich editor has no native form owner. The page can submit its enclosing form
+    # on keydown with or without clearing the editor. Neither case needs a second send.
+    rich = '<div contenteditable="true">edit</div><input type="hidden" name="q">'
+    for change in ["", "field.textContent = ''"]:
+        reply = type_into(install(rich, f"""
+          field.onkeydown = e => {{
+            e.preventDefault();
+            form.elements.q.value = field.textContent;
+            form.requestSubmit();
+            {change}
+          }};
+          field.onkeyup = () => form.requestSubmit();
+        """))
+        assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+        assert reply["data"]["submission"] == "submitted", reply
+    reply = type_into(install(rich))
+    assert reply["data"]["submission"] == "none" and not sent(), reply
+    for change in ["field.textContent = ''", "field.contentEditable = 'false'", "document.body.append(field)"]:
+        reply = type_into(install(rich, "field.onkeydown = () => { " + change + "; }"))
+        assert not reply["ok"] and "Sent Enter" in str(reply) and evaluate("keys.length === 1"), reply
+
+    # Count native requests separately from the JS sends. A direct submit skips submit
+    # listeners. During fallback a page can also hide submit or send from invalid.
+    for phase, handler in [
+        ("input", "field.oninput = () => form.submit()"),
+        ("keydown", "field.onkeydown = () => form.submit()"),
+        ("capture", "window.addEventListener('submit', e => e.stopImmediatePropagation(), {capture:true, once:true})"),
+        ("invalid", "field.pattern = '[0-9]+'; field.oninvalid = () => queueMicrotask(() => form.submit())"),
+    ]:
         target = install(handler=f"""
           const frame = document.createElement('iframe');
           frame.hidden = true;
@@ -182,13 +208,13 @@ def check_type_submit(tab):
           document.body.appendChild(frame);
           form.target = frame.name;
           form.action = '{fixture_root}/direct-{phase}';
-          field.on{phase} = () => form.submit();
+          {handler};
         """)
         reply = type_into(target)
         assert direct_seen[phase].wait(5), reply
         assert direct_requests.count("/direct-" + phase + "?q=sample") == 1, direct_requests
         assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
-        assert evaluate("keys.length") == int(phase == "keydown"), reply
+        assert evaluate("keys.length") == {"input": 0, "keydown": 1}.get(phase, 3), reply
 
     # Reading the form is indistinguishable from a direct send. The reply must not confirm either.
     reply = type_into(install(handler="field.onkeydown = () => new FormData(form)"))
@@ -491,7 +517,7 @@ def status_of(response):
 # --- Fixture site: an http page that tries to send its tab to file:, data: and javascript: URLs.
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
-direct_seen = {phase: threading.Event() for phase in ("input", "keydown")}
+direct_seen = {phase: threading.Event() for phase in ("input", "keydown", "capture", "invalid")}
 direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"
