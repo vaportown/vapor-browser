@@ -97,7 +97,7 @@ def check_conditional_route(tab):
 
 # spec[verify identity.local.not-needed]
 def check_type_submit(tab):
-    """Observe form data in the hidden tab. Cancel every submit before it can navigate."""
+    """Count page sends in the hidden tab. Route native sends to an isolated frame."""
     def evaluate(expression):
         reply = rpc({"eval": {"tabId": tab, "expression": expression}})
         assert reply["ok"], reply
@@ -107,8 +107,8 @@ def check_type_submit(tab):
         html = f"<form>{control}</form>" if in_form else control
         assert evaluate("""(() => {
           document.body.innerHTML = """ + json.dumps(html) + """;
-          const field = window.field = document.querySelector('input,select,textarea');
-          const form = field.form;
+          const field = window.field = document.querySelector('input,select,textarea,[contenteditable]');
+          const form = field.isContentEditable ? field.closest('form') : field.form;
           window.sends = [];
           window.edits = [];
           window.keys = [];
@@ -148,6 +148,138 @@ def check_type_submit(tab):
     assert status == 200 and sent() == [], raw
     result = json.loads(raw)["result"]
     assert not result.get("isError") and "handled" in result["content"][0]["text"], result
+
+    # A canceled keydown suppresses keypress and the fallback. Keyup can send on its own.
+    cancel = "field.onkeydown = e => e.preventDefault();"
+    reply = type_into(install(handler=cancel + """
+      field.onkeypress = () => sends.push('unexpected keypress');
+      field.onkeyup = () => form.requestSubmit();
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    assert evaluate("keys.length === 2")
+    reply = type_into(install(handler=on_enter + ";field.onkeyup = () => sends.push('again')"))
+    assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+
+    # A handler can use the typed text and then clear or replace the field without submitting a form.
+    for change in ["field.value = ''", "field.remove()", "field.replaceWith(field.cloneNode(true))"]:
+        target = install(handler="field.onkeydown = () => { sends.push(field.value); " + change + "; }")
+        reply = type_into(target)
+        assert not reply["ok"] and "Sent Enter" in str(reply) and "retry" in str(reply), reply
+        assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+    reply = type_into(install(handler=cancel + """
+      field.addEventListener('keydown', () => field.remove());
+      field.onkeyup = () => sends.push('wrong field');
+    """))
+    assert not sent() and evaluate("keys.length === 1"), reply
+
+    # A rich editor has no native form owner. The page can submit its enclosing form
+    # on keydown with or without clearing the editor. Neither case needs a second send.
+    rich = '<div contenteditable="true">edit</div><input type="hidden" name="q">'
+    for change in ["", "field.textContent = ''"]:
+        reply = type_into(install(rich, f"""
+          field.onkeydown = e => {{
+            e.preventDefault();
+            form.elements.q.value = field.textContent;
+            form.requestSubmit();
+            {change}
+          }};
+          field.onkeyup = () => form.requestSubmit();
+        """))
+        assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+        assert reply["data"]["submission"] == "submitted", reply
+    reply = type_into(install(rich))
+    assert reply["data"]["submission"] == "none" and not sent(), reply
+    # Message editors can put the submit button and the message in separate controls.
+    for control in (rich, '<input name="q">'):
+        reply = type_into(install(control, """
+          const other = document.createElement('form');
+          document.body.append(other);
+          other.onsubmit = e => { e.preventDefault(); sends.push(field.value || field.textContent); };
+          field.onkeydown = e => { e.preventDefault(); other.requestSubmit(); };
+          field.onkeyup = () => other.requestSubmit();
+        """, in_form=False))
+        assert not reply["ok"] and "another form" in str(reply) and sent() == ["sample"], reply
+        assert evaluate("keys.length === 1")
+    reply = type_into(install(handler="""
+      const other = document.createElement('form');
+      document.body.append(other);
+      field.onkeydown = () => new FormData(other);
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    for cancel_key in ["", "e.preventDefault()"]:
+        reply = type_into(install(handler=f"""
+          const next = document.createElement('input');
+          document.body.append(next);
+          field.onkeydown = e => {{ {cancel_key}; next.focus(); }};
+          field.onkeyup = () => sends.push('wrong field');
+        """))
+        assert not sent() and evaluate("keys.length === 1 && document.activeElement !== field"), reply
+    button = '<input name="q"><button>Send</button>'
+    for change in [
+        "button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))",
+        "button.type = 'button'", "button.before(button.cloneNode(true))",
+    ]:
+        for cancel_key in ["", "e.preventDefault()"]:
+            reply = type_into(install(button, f"""
+              const button = form.querySelector('button');
+              field.onkeydown = e => {{ {cancel_key}; sends.push(field.value); {change}; }};
+              field.onkeyup = () => form.requestSubmit();
+            """))
+            assert sent() == ["sample"] and evaluate("keys.length === 1"), reply
+            assert not reply["ok"] and "retry" in str(reply), reply
+    reply = type_into(install(button, cancel + "field.onkeyup = () => form.requestSubmit()"))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    for control, expected in [('<input name="q">', 1), (button, 2)]:
+        reply = type_into(install(control, """
+          field.onkeydown = e => { e.preventDefault(); form.append(document.createElement('button')); };
+          field.onkeyup = () => form.requestSubmit();
+        """))
+        assert evaluate("keys.length") == expected, reply
+        assert sent() == ([] if expected == 1 else ["sample"]), reply
+    reply = type_into(install(handler="""
+      window.addEventListener('submit', e => {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        sends.push(field.value);
+      }, {capture: true, once: true});
+    """))
+    assert not reply["ok"] and "retry" in str(reply) and sent() == ["sample"], reply
+    for change in ["field.textContent = ''", "field.contentEditable = 'false'", "document.body.append(field)"]:
+        reply = type_into(install(rich, "field.onkeydown = () => { " + change + "; }"))
+        assert not reply["ok"] and "Sent Enter" in str(reply) and evaluate("keys.length === 1"), reply
+
+    # Count native requests separately from the JS sends. A direct submit skips submit
+    # listeners. During fallback a page can also hide submit or send from invalid.
+    for phase, handler in [
+        ("input", "field.oninput = () => form.submit()"),
+        ("keydown", "field.onkeydown = () => form.submit()"),
+        ("capture", "window.addEventListener('submit', e => e.stopImmediatePropagation(), {capture:true, once:true})"),
+        ("invalid", "field.pattern = '[0-9]+'; field.oninvalid = () => queueMicrotask(() => form.submit())"),
+        ("separate", "form.before(field); form.append(field.cloneNode()); field.onkeydown = e => { e.preventDefault(); form.elements.q.value = field.value; form.submit(); }; field.onkeyup = () => sends.push('again')"),
+    ]:
+        target = install(handler=f"""
+          const frame = document.createElement('iframe');
+          frame.hidden = true;
+          frame.name = 'sink';
+          document.body.appendChild(frame);
+          form.target = frame.name;
+          form.action = '{fixture_root}/direct-{phase}';
+          {handler};
+        """)
+        reply = type_into(target)
+        assert direct_seen[phase].wait(5), reply
+        assert direct_requests.count("/direct-" + phase + "?q=sample") == 1, direct_requests
+        assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
+        assert evaluate("keys.length") == {"input": 0, "keydown": 1, "separate": 1}.get(phase, 3), reply
+
+    # Reading the form is indistinguishable from a direct send. The reply must not confirm either.
+    reply = type_into(install(handler="field.onkeydown = () => new FormData(form)"))
+    assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
+    reply = type_into(install(handler="""
+      const other = document.body.appendChild(document.createElement('form'));
+      field.onkeydown = () => new FormData(other);
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
 
     for handler in [
         "",
@@ -441,6 +573,8 @@ def status_of(response):
 # --- Fixture site: an http page that tries to send its tab to file:, data: and javascript: URLs.
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
+direct_seen = {phase: threading.Event() for phase in ("input", "keydown", "capture", "invalid", "separate")}
+direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"
     secret.write_text("VAPOR-SECRET-FILE-CONTENTS\n")
@@ -463,6 +597,13 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
             pass
 
         def do_GET(self):
+            for phase, seen in direct_seen.items():
+                if self.path.startswith("/direct-" + phase + "?"):
+                    direct_requests.append(self.path)
+                    seen.set()
+                    self.send_response(204)
+                    self.end_headers()
+                    return
             redirects = {
                 "/redirect-file": f"file://{secret}",
                 "/redirect-data": "data:text/html,<title>REDIRECT-DATA</title>VAPOR-SECRET-REDIRECT",

@@ -1327,18 +1327,26 @@ public final class WebKitEngine: SessionBrowserEngine {
         return try await withActiveTab(handle) {
             try Task.checkCancellation()
             let script = typeRefJS(ref: canonicalRef, text: text, submit: submit)
-            let rawResult = try await handle.webView.callAsyncJavaScript(
-                "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
-            )
+            let rawResult: Any?
+            do {
+                rawResult = try await handle.webView.callAsyncJavaScript(
+                    "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
+                )
+            } catch where submit && !(error is CancellationError) {
+                // A navigation can replace the document before the promise returns.
+                throw WebKitEngineError.jsActionFailed(
+                    "Browser lost the reply. The page may have sent the text. Check the page before retrying."
+                )
+            }
             let response = try validateJSActionResult(rawResult, action: "type into \(canonicalRef)")
             let count = text.count
             let unit = count == 1 ? "character" : "characters"
             var message = "Typed \(count) \(unit) into \(canonicalRef) on \(record.tabId) at epoch \(record.epoch)."
             switch response.submission {
             case .submitted: message += " The form fired a submit event. Check the page for confirmation."
-            case .handled: message += " The page handled Enter without a submit event."
+            case .handled: message += " The page handled Enter by canceling a key event. Check the page before retrying."
             case .blocked: message += " The form blocked submission. Check its fields."
-            case .noForm: message += " Sent Enter. The field has no form."
+            case .noForm: message += " Sent Enter. The field has no form of its own."
             case nil: break
             }
 

@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.4
+
+- `type --submit` and `browser_type` stop before a second submission when the page builds form data. A page can also build that data to read a field. Check the page before trying again.
+- If the page clears or replaces a field after Enter, the reply tells you that Browser sent the key. A page that cancels the key press can handle its release on the same field.
+
 ## 0.16.3
 
 - `type --submit` and `browser_type` skip the fallback when the page cancels Enter or fires a submit event during typing. Check the page for confirmation after a submit event.

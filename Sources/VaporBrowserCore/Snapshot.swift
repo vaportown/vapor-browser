@@ -479,14 +479,19 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         return fail('The snapshot target changed. Take another snapshot.');
       }
       const tag = target.tagName.toLowerCase();
-      const form = target.form;
       const type = target.type;
       const name = target.name;
       const input = tag === 'input' || tag === 'textarea';
+      const editor = !input && tag !== 'select';
+      // A rich editor may submit its enclosing form through a page handler. Observe
+      // that form, but only ask the browser to submit a native form control.
+      const owner = () => editor ? target.closest('form') : target.form;
+      const form = owner();
       const done = submission => JSON.stringify({ ok: true, ref, tag, submitted: submission === 'submitted', submission });
       const changed = () => fail('The field changed while typing. Check the page before continuing.');
       const ready = () => globalThis.__vaporSnapshotRefs === refs && target.getAttribute('data-vapor-ref') === ref &&
-        target.isConnected && target.ownerDocument === document && target.form === form &&
+        target.isConnected && target.ownerDocument === document && owner() === form &&
+        (!editor || target.isContentEditable) &&
         target.type === type && target.name === name && !target.readOnly &&
         !target.matches(':disabled,[aria-disabled="true" i],[aria-readonly="true" i]');
       if (!ready() || (tag === 'input' &&
@@ -515,13 +520,36 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       } else if (tag === 'select') {
         choice = Array.from(target.options).find(option => option.value === text && !option.matches(':disabled'));
         if (!choice) return fail('No enabled option matches. Use an option value instead of its label.');
-      } else if (!target.isContentEditable) {
-        return fail('Element ' + ref + ' is not editable');
       }
 
       // A page can submit while handling focus, a value change, or any part of Enter.
+      // form.submit() skips the submit event. WebKit builds form data for that call and
+      // for new FormData(form). Neither observation alone confirms that a request went out.
       let submitted = false;
-      const observe = event => { if (event.target === form) submitted = true; };
+      let builtData = false;
+      let otherSubmit = false;
+      let otherData = false;
+      let invalid = false;
+      const observe = event => {
+        if (event.type === 'invalid') {
+          if (form && event.target.form === form && event.isTrusted) invalid = true;
+        } else if (event.type === 'submit') {
+          if (event.target === form) submitted = true;
+          else otherSubmit = true;
+        } else if (event.isTrusted) {
+          if (event.target === form) builtData = true;
+          else otherData = true;
+        }
+      };
+      const receipt = (phase, canceled = false) => {
+        if (submitted) return done('submitted');
+        // A message editor can use a separate form. An unrelated form data read alone
+        // need not interrupt typing. If the page also canceled Enter, leave it in charge.
+        if (otherSubmit || (otherData && canceled)) {
+          return fail(phase + ' The page may have sent data through another form. Check the page before retrying.');
+        }
+        if (builtData) return fail(phase + ' The page built form data and may have sent it. Check the page before retrying.');
+      };
       // A handler can queue another promise from its first callback. Let the whole
       // microtask queue drain before deciding whether to send the next event.
       const afterHandlers = () => new Promise(resolve => {
@@ -529,12 +557,18 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         port1.onmessage = () => { port1.close(); port2.close(); resolve(); };
         port2.postMessage(null);
       });
-      if (shouldSubmit && form) window.addEventListener('submit', observe, true);
+      if (shouldSubmit) {
+        window.addEventListener('submit', observe, true);
+        window.addEventListener('formdata', observe, true);
+        window.addEventListener('invalid', observe, true);
+      }
       try {
         target.scrollIntoView?.({ block: 'center', inline: 'center' });
         target.focus?.();
         if (shouldSubmit) await afterHandlers();
         if (submitted) return fail('The form fired a submit event before typing. Check the page before continuing.');
+        const focused = receipt('Typing did not start.');
+        if (focused) return focused;
         if (!ready()) return changed();
         if (input) {
           if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
@@ -556,38 +590,79 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           } catch (_) {
             inserted = false;
           }
-          if (!inserted) {
+          if (!inserted && !submitted && !builtData && !otherSubmit) {
+            if (!ready()) return changed();
             target.textContent = text;
             target.dispatchEvent(new Event('input', { bubbles: true }));
           }
         }
         // Preserve synchronous formatting by input handlers. A later edit belongs to the page.
-        const value = target.value;
-        const intact = () => ready() && target.value === value &&
+        const readValue = () => editor ? target.textContent : target.value;
+        const value = readValue();
+        const intact = () => ready() && readValue() === value &&
           (!choice || (target.selectedOptions[0] === choice && choice.value === text && !choice.matches(':disabled')));
         if (shouldSubmit && input) await afterHandlers();
-        if (submitted) return done('submitted');
+        const beforeEnter = 'Typing started. Browser stopped before Enter.';
+        const typed = receipt(beforeEnter);
+        if (typed) return typed;
         if (!intact() || (text && value === '')) return changed();
         if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
         if (!shouldSubmit) return done();
         await afterHandlers();
-        if (submitted) return done('submitted');
+        const edited = receipt(beforeEnter);
+        if (edited) return edited;
         if (!intact()) return changed();
 
         const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+        const focus = document.activeElement;
+        if (focus !== target && !(editor && target.contains(focus))) {
+          return fail('The field lost focus before Enter. Check the page before continuing.');
+        }
+        // A send handler can disable or replace the button before the key comes up.
+        // The default button may sit outside the form and refer to it by ID.
+        const defaultButton = () => {
+          if (!form) return null;
+          for (const el of document.querySelectorAll('button,input[type="submit" i],input[type="image" i]')) {
+            if (el.form === form && (el.type === 'submit' || el.type === 'image')) return el;
+          }
+          return null;
+        };
+        const button = defaultButton();
+        const enabled = button && !button.matches(':disabled');
+        let canceled = false;
         for (const event of ['keydown', 'keypress', 'keyup']) {
+          // Canceling keydown suppresses keypress and the default action, but a page
+          // can wait for the key to come up. Release it only on the original field.
+          if (canceled && event === 'keypress') continue;
+          otherData = false;
           const accepted = target.dispatchEvent(new KeyboardEvent(event, enter));
           await afterHandlers();
-          if (submitted) return done('submitted');
-          if (!accepted) return done('handled');
-          if (!intact()) return changed();
+          if (!accepted) canceled = true;
+          const result = receipt('Sent Enter.', canceled);
+          if (result) return result;
+          if (defaultButton() !== button || (enabled && button.matches(':disabled'))) {
+            return fail('Sent Enter. The submit button changed. Check the page before retrying.');
+          }
+          if (!intact() || document.activeElement !== focus) {
+            if (canceled) return done('handled');
+            return fail('Sent Enter. The field or focus changed. The page may have sent the text. Check the page before retrying.');
+          }
         }
-        if (!form) return done('none');
+        if (canceled) return done('handled');
+        if (editor || !form) return done('none');
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
+        if (button?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
+        invalid = false;
         HTMLFormElement.prototype.requestSubmit.call(form);
-        return done(submitted ? 'submitted' : 'blocked');
+        if (!submitted && !builtData) await afterHandlers();
+        return receipt('Sent Enter.') || (invalid ? done('blocked')
+          : fail('Sent Enter. Browser could not confirm what the form did. Check the page before retrying.'));
       } finally {
-        if (shouldSubmit && form) window.removeEventListener('submit', observe, true);
+        if (shouldSubmit) {
+          window.removeEventListener('submit', observe, true);
+          window.removeEventListener('formdata', observe, true);
+          window.removeEventListener('invalid', observe, true);
+        }
       }
     })();
     """
